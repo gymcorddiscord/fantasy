@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Button, Dialog, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
-import { GYMCORD_LIST } from '../lib/gymcordList';
 import { FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
+import { GYMCORD_LIST } from '../lib/gymcordList';
 
 /**
  * A team's ranked wish list for autodraft. At draft time each team, in turn,
@@ -35,6 +35,30 @@ export function DraftListDialog({
     const [mobileTab, setMobileTab] = useState<'list' | 'find'>('list');
     const [adding, setAdding] = useState(false);
     const [note, setNote] = useState<string | null>(null);
+
+    async function addGymcordList() {
+        if (!list) return;
+        setAdding(true);
+        setError(null);
+        const { data, error: err } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_LIST).eq('active', true);
+        setAdding(false);
+        if (err) {
+            setError(tradeErrorMessage(err));
+            return;
+        }
+        const byId = new Map((data ?? []).map((r: any) => [r.id, toGymnast(r)]));
+        const have = new Set(list.map((g) => g.id));
+        const toAdd = GYMCORD_LIST.filter((id) => byId.has(id) && !have.has(id)).map((id) => byId.get(id)!);
+        const room = MAX_LIST - list.length;
+        const added = toAdd.slice(0, Math.max(0, room));
+        setList([...list, ...added]);
+        setMobileTab('list');
+        setNote(
+            added.length === 0
+                ? 'Everyone on the Gymcord list is already on yours.'
+                : `Added ${added.length} from the Gymcord list${list.length > 0 ? ' after your picks' : ''}${added.length < toAdd.length ? `. Your list is full at ${MAX_LIST}` : ''}. Save to keep them.`
+        );
+    }
 
     useEffect(() => {
         (async () => {
@@ -72,37 +96,6 @@ export function DraftListDialog({
             const [g] = n.splice(i, 1);
             return [g, ...n];
         });
-    }
-
-    /** Adds the Gymcord list after whatever is already ranked, skipping repeats. Nothing is stored until Save. */
-    async function addGymcordList() {
-        if (!list) return;
-        setAdding(true);
-        setError(null);
-        setNote(null);
-        try {
-            const { data, error: loadError } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_LIST).eq('active', true);
-            if (loadError) throw loadError;
-            const byId = new Map((data ?? []).map((r: any) => [r.id as number, toGymnast(r)]));
-            const have = new Set(list.map((g) => g.id));
-            const toAdd = GYMCORD_LIST.flatMap((id) => {
-                const g = byId.get(id);
-                return g && !have.has(id) ? [g] : [];
-            });
-            const added = toAdd.slice(0, MAX_LIST - list.length);
-            const n = added.length;
-            setList([...list, ...added]);
-            setMobileTab('list');
-            setNote(
-                n === 0
-                    ? 'Everyone on the Gymcord list is already on yours.'
-                    : `Added ${n} from the Gymcord list${list.length > 0 ? ' after your picks' : ''}${n < toAdd.length ? `. Your list is full at ${MAX_LIST}` : ''}. Save to keep them.`
-            );
-        } catch (e) {
-            setError(tradeErrorMessage(e));
-        } finally {
-            setAdding(false);
-        }
     }
 
     async function save() {
@@ -169,11 +162,7 @@ export function DraftListDialog({
                                 {adding ? 'Adding' : list.length === 0 ? 'Use this list' : 'Add to mine'}
                             </Button>
                         </div>
-                        {note && (
-                            <p className="dl-note" role="status">
-                                {note}
-                            </p>
-                        )}
+                        {note && <p className="dl-note" role="status">{note}</p>}
                         <p className={`dl-count${list.length >= suggestedListLength(rosterSize) ? ' dl-count--ok' : ''}`}>
                             {list.length} listed{list.length < suggestedListLength(rosterSize) ? ` · ${suggestedListLength(rosterSize) - list.length} more suggested` : ''}
                         </p>
@@ -239,7 +228,7 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
             ) : list.length === 0 ? (
                 <div className="dls__empty">
                     <p className="tr-muted">Your list is empty. If you don't make one, you'll get the best available gymnasts by season average.</p>
-                    <Button onClick={onEdit}>Start my list</Button>
+                    <Button onClick={onEdit}>Build my draft list</Button>
                 </div>
             ) : (
                 <>

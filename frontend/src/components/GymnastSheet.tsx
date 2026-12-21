@@ -3,7 +3,7 @@ import { Dialog, LoadingIndicator } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore } from '../lib/lineups';
-import { formatShortDate } from '../lib/season';
+import { meetWhenLocal } from '../lib/season';
 import { SchoolLogo } from './SchoolLogo';
 import { Sparkline } from './Sparkline';
 
@@ -144,8 +144,7 @@ export function GymnastSheet({
                                             {m.opponent ?? 'TBA'}
                                         </span>
                                         <span className="gsheet__when">
-                                            {formatShortDate(m.meetDate)}
-                                            {m.meetTime ? `, ${m.meetTime}` : ''}
+                                            {meetWhenLocal(m.meetDate, m.meetTime)}
                                             {m.meetFormat ? ` · ${m.meetFormat} meet` : ''}
                                         </span>
                                     </li>

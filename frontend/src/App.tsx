@@ -22,6 +22,7 @@ import { Analytics } from './pages/Analytics';
 import { LeagueInfo } from './pages/LeagueInfo';
 import { Trades } from './pages/Trades';
 import { Credits } from './pages/Credits';
+import { Updates } from './pages/Updates';
 import { AdminScoresImport } from './pages/AdminScoresImport';
 import { Admin } from './pages/Admin';
 import { takePendingJoinCode } from './lib/pendingJoin';
@@ -261,6 +262,7 @@ function Shell() {
                         }
                     />
                     <Route path="/credits" element={<Credits />} />
+                    <Route path="/updates" element={<Updates />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             )}

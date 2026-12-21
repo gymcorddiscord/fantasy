@@ -494,7 +494,7 @@ function FeedbackAdmin() {
         load();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [show]);
-    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
     return (
         <section className="ad-card">
             <div className="ad-card__head">

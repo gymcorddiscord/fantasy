@@ -49,6 +49,8 @@ import {
 import { api, DraftOrder, DraftStyle, LeagueIcon, TradeMode, WaiverPriority } from '../lib/api';
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
+import { autodraftDeadline, formatLock } from '../lib/season';
+import { waiverDayLabel } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
 
 export const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.Element }[] = [
@@ -117,7 +119,8 @@ function defaultAutodraftStart(): Date {
     const d = new Date();
     d.setDate(d.getDate() + 7);
     d.setHours(20, 0, 0, 0);
-    return d;
+    const latest = autodraftDeadline();
+    return d.getTime() > latest.getTime() ? latest : d;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -252,6 +255,7 @@ export function CreateLeague() {
         setActivePresetLabel(null);
     }
 
+    const autodraftTooLate = draftStyle === 'autodraft' && autodraftStart.getTime() > autodraftDeadline().getTime();
     const step0Valid =
         leagueName.trim().length > 0 &&
         (hostPlaying === 'No' || (teamName.trim().length > 0 && teamColors.length === 2));
@@ -489,6 +493,13 @@ export function CreateLeague() {
                                     )}
                                 </div>
                             </div>
+                            <TextField
+                                label="Theme (optional)"
+                                value={themeText}
+                                onChange={setThemeText}
+                                placeholder="e.g. Academic Baddies Only"
+                                disabled={submitting}
+                            />
                             <div className="toggle-block">
                                 <Text size="caption" tone="secondary">
                                     Are you as the league host playing in the league?
@@ -515,13 +526,6 @@ export function CreateLeague() {
                                     disabled={submitting}
                                 />
                             )}
-                            <TextField
-                                label="Theme (optional)"
-                                value={themeText}
-                                onChange={setThemeText}
-                                placeholder="e.g. Academic Baddies Only"
-                                disabled={submitting}
-                            />
                         </>
                     )}
 
@@ -664,6 +668,9 @@ export function CreateLeague() {
                                             </div>
                                         </div>
                                         <DateTimePicker label="Autodraft Start Time" value={autodraftStart} onChange={setAutodraftStart} />
+                                        <p className={`cl-deadline${autodraftTooLate ? ' cl-deadline--error' : ''}`} role={autodraftTooLate ? 'alert' : undefined}>
+                                            {autodraftTooLate ? 'Too late. ' : ''}The autodraft has to run by {formatLock(autodraftDeadline())}.
+                                        </p>
                                     </>
                                 )}
                             </div>
@@ -735,7 +742,7 @@ export function CreateLeague() {
                                     <Dropdown
                                         placeholder="Select"
                                         value={waiverProcessDay}
-                                        options={WAIVER_DAY_OPTIONS}
+                                        options={WAIVER_DAY_OPTIONS.map((o) => ({ ...o, label: waiverDayLabel(o.value) }))}
                                         onChange={setWaiverProcessDay}
                                     />
                                     <div className="priority-list">
@@ -772,11 +779,11 @@ export function CreateLeague() {
                             </Button>
                         )}
                         {step === 3 ? (
-                            <Button onClick={handleCreate} disabled={submitting}>
+                            <Button onClick={handleCreate} disabled={submitting || autodraftTooLate}>
                                 {submitting ? 'Creating' : 'Create League'}
                             </Button>
                         ) : (
-                            <Button onClick={goNext} disabled={step === 0 && !step0Valid}>
+                            <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 2 && autodraftTooLate)}>
                                 Next Step →
                             </Button>
                         )}

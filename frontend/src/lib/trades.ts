@@ -1,3 +1,4 @@
+import { waiverRunLocal } from './season';
 /**
  * Waiver wire, commissioner roster moves and transaction history. Every rule
  * (who may file, roster size, one award per round, idempotent processing) is
@@ -312,13 +313,10 @@ export function sortForDrop<T extends { id: number; seasonAverage?: number | nul
     );
 }
 
-const DAY_NAMES: Record<string, string> = {
-    sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday'
-};
 
-/** 'wed_2359' -> 'Wednesday 11:59 PM ET' (waivers always run at 11:59 PM Eastern). */
+/** 'wed_2359' -> when waivers run, in the viewer's own time zone (they run at 11:59 PM Eastern). */
 export function waiverDayLabel(v: string | null | undefined): string {
-    return `${DAY_NAMES[(v ?? 'wed_2359').slice(0, 3)] ?? 'Wednesday'} 11:59 PM ET`;
+    return waiverRunLocal(v);
 }
 
 /** One line on how roster changes work in this league, from its current settings. */

@@ -21,7 +21,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
 import { Metric } from '../lib/scoreMetrics';
 import { loadSeasonMetrics, metricFor, SeasonMetrics } from '../lib/metrics';
-import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekStatus, WeekStatus } from '../lib/season';
+import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekStatus, WeekStatus, meetDayLocal } from '../lib/season';
 import {
     EVENTS,
     EVENT_LONG,
@@ -741,7 +741,7 @@ function MeetLine({ gymnast, status }: { gymnast: Gymnast; status: GymnastStatus
     if (status.bye) return <span className="lu-name__meet lu-name__meet--bye">{school} · bye week</span>;
     if (status.meets.length === 0) return <span className="lu-name__meet">{school}</span>;
     const m = status.meets[0];
-    const day = new Date(`${m.meetDate}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+    const day = meetDayLocal(m.meetDate, m.meetTime);
     const extra = status.meets.length > 1 ? ` + ${status.meets.length - 1} more` : '';
     return (
         <span className="lu-name__meet">

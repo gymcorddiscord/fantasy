@@ -141,7 +141,7 @@ export function LeagueInfo() {
                     <h2>Lineups</h2>
                     <dl>
                         <Rule label="Lock time">
-                            Lineups lock every {lockLocal.day} at {lockLocal.time} (9:00 AM Eastern). After that you can't change that week, and you can see everyone else's.
+                            Lineups lock every {lockLocal.day} at {lockLocal.time}. After that you can't change that week, and you can see everyone else's.
                         </Rule>
                         <Rule label="Season start">
                             Week 1 locks {formatLock(week1Lock)}. Meets before Week 1 don't count toward team scores.

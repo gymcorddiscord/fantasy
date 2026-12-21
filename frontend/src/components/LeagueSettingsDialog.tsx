@@ -1,3 +1,4 @@
+import { waiverDayLabel } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Dialog, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { League, LeagueIcon, TradeMode, WaiverPriority } from '../lib/api';
@@ -222,7 +223,7 @@ export function LeagueSettingsDialog({
                             <>
                                 <label className="ls-field">
                                     <span className="ls-label">Waivers run</span>
-                                    <Dropdown options={WAIVER_DAY_OPTIONS.map((o) => ({ ...o, label: `${o.label} ET` }))} value={waiverDay} onChange={setWaiverDay} />
+                                    <Dropdown options={WAIVER_DAY_OPTIONS.map((o) => ({ ...o, label: waiverDayLabel(o.value) }))} value={waiverDay} onChange={setWaiverDay} />
                                 </label>
                                 <label className="ls-field">
                                     <span className="ls-label">Waiver order</span>

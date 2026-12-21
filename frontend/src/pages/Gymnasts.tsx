@@ -389,6 +389,9 @@ function compareValues(a: string | number | null, b: string | number | null, dir
 
 const DIVISION_OPTIONS: Division[] = ['Div I', 'Div II', 'Div III'];
 
+/** Rows drawn at a time; drawing all 1,700+ froze phones. */
+const PAGE_SIZE = 200;
+
 export function Gymnasts() {
     const [teams, setTeams]       = useState<NcaaTeam[]>([]);
     const [selectedTeams, setSelectedTeams]         = useState<Set<string>>(new Set());
@@ -447,6 +450,7 @@ export function Gymnasts() {
     }, [selectedTeams, selectedDivisions, search]);
 
 
+    const [shown, setShown] = useState(PAGE_SIZE);
     const sortedItems = useMemo(() => {
         // While searching, best matches come first (unless a column sort is picked).
         const base = search.trim() ? rankBySearch(items, search, (a, b) => a.lastName.localeCompare(b.lastName)) : items;
@@ -461,6 +465,7 @@ export function Gymnasts() {
         if (sortedItems.length === 0) return 'No gymnasts match those filters.';
         return `${sortedItems.length} gymnast${sortedItems.length === 1 ? '' : 's'}`;
     }, [loading, sortedItems.length]);
+    useEffect(() => setShown(PAGE_SIZE), [sortedItems]);
 
     function handleSort(key: SortKey) {
         setSort(prev => {
@@ -703,7 +708,7 @@ export function Gymnasts() {
                         </tr>
                     </thead>
                     <tbody>
-                        {sortedItems.map(g => {
+                        {sortedItems.slice(0, shown).map(g => {
                             const gymnastMetrics = metrics[g.id];
                             return (
                                 <tr
@@ -763,6 +768,14 @@ export function Gymnasts() {
                     </tbody>
                 </table>
             </div>
+            {sortedItems.length > shown && (
+                <div className="gt-more">
+                    <button type="button" className="gds-button gds-button--secondary" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+                        Show {Math.min(PAGE_SIZE, sortedItems.length - shown)} more
+                    </button>
+                    <span>{shown} of {sortedItems.length}</span>
+                </div>
+            )}
 
             {selected && (
                 <GymnastDetailModal gymnast={selected} metrics={metrics[selected.id]} onClose={() => setSelected(null)} />

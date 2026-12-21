@@ -21,6 +21,7 @@ import { useModals } from '../lib/ModalsContext';
 import { LeagueBadge } from './LeagueBadge';
 import { WeekArrows } from './WeekArrows';
 import { LeagueNavExtras } from './LeagueNavExtras';
+import { useToast } from './Toast';
 import { LEAGUES_CHANGED } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 
@@ -35,6 +36,7 @@ function draftIsOver(m: LeagueMembership | undefined, preseason: boolean): boole
 export function AppHeader() {
     const { user, logout } = useAuth();
     const { openCreateLeague } = useModals();
+    const toast = useToast();
     const navigate = useNavigate();
     const location = useLocation();
     const [theme, setTheme] = useState<Theme>(getInitialTheme());
@@ -200,8 +202,10 @@ export function AppHeader() {
                 ? navigate(`/leagues/${membershipId}/leaderboard?week=${week}`)
                 : navigate(`/leagues/${membershipId}/lineups/${week}`);
         const hideDraft = draftIsOver(thisMembership, season.phase === 'preseason');
+        // Until an autodraft runs there are no lineups to set, so the week pill just says Preseason.
+        const predraft = Boolean(thisMembership && thisMembership.league.draftStyle === 'autodraft' && !thisMembership.league.autodraftCompletedAt && season.phase === 'preseason');
         return (
-            <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}`}>
+            <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}${predraft ? ' app-header--predraft' : ''}`}>
                 <LeagueNavExtras
                     key={location.pathname}
                     active={section === 'info'}
@@ -209,14 +213,22 @@ export function AppHeader() {
                     onInfo={() => navigate(`/leagues/${membershipId}/info`)}
                     onLeagueSettings={() => navigate(`/leagues/${membershipId}/info?settings=league`)}
                     onTeamSettings={() => navigate(`/leagues/${membershipId}/info?settings=team`)}
+                    onCopyInvite={
+                        thisMembership
+                            ? () => {
+                                  navigator.clipboard.writeText(`${window.location.origin}${import.meta.env.BASE_URL}#/join/${thisMembership.league.joinCode}`);
+                                  toast('Invite link copied', 'success');
+                              }
+                            : undefined
+                    }
                 />
-                <WeekArrows
+                {!predraft && <WeekArrows
                     key={`wk-${location.pathname}`}
                     week={viewedWeek}
                     min={1}
                     max={section === 'leaderboard' ? latestLocked : season.lastWeek}
                     onChange={goWeek}
-                />
+                />}
                 <DSAppHeader
                     logoHref="#/home"
                     phase="season"

@@ -2724,6 +2724,7 @@ html:root, html:root[data-theme='light'] {
 /* Once the draft is over the Draft tab goes away (it's always the first DS tab). */
 .app-header--no-draft .gds-m3-navbar__row > .gds-m3-tab:first-child { display: none; }
 
+
 /* Gear menu in the league nav: fixed so the nav row's sideways scroll can't clip it. */
 .nav-gear-menu { position: fixed; left: auto; min-width: 200px; z-index: 300; }
 .nav-gear-menu .gds-dropdown__item { gap: 10px; }
@@ -2828,22 +2829,77 @@ html:root, html:root[data-theme='light'] {
 .landing-discord { display: inline-flex; }
 @media (max-width: 640px) { .landing-discord { width: 100%; justify-content: center; } }
 
-/* Phone design pass. */
-@media (max-width: 480px) { .gymnast-table th.th-sticky--team, .gymnast-table td.td-sticky--team { position: static; left: auto; min-width: 0; max-width: none; overflow: visible; box-shadow: none; white-space: nowrap; } }
-html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop), html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden; }
+/* Phones: only the name column sticks, so scores keep their room */
+@media (max-width: 480px) {
+  .gymnast-table th.th-sticky--team,
+  .gymnast-table td.td-sticky--team { position: static; left: auto; min-width: 0; max-width: none; overflow: visible; box-shadow: none; white-space: nowrap; }
+}
+
+/* Pop-ups: page behind stays still, and the pop-up always fits the screen */
+html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop),
+html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden; }
 .gymnast-modal-backdrop { overscroll-behavior: contain; }
 .gymnast-modal { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
 .gds-dialog { max-height: min(85vh, calc(100dvh - 32px)); }
 .gds-dialog-backdrop { overscroll-behavior: contain; }
-@media (max-width: 600px) { .columns-menu__panel { width: calc(100vw - 64px); max-width: 420px; flex-wrap: wrap; gap: 14px 18px; max-height: 70vh; overflow-y: auto; } .columns-menu__group { flex: 1 1 72px; } }
+
+/* Columns menu: wrap into rows so it fits a phone screen */
 @media (max-width: 600px) {
-    .gds-dialog-backdrop, .gymnast-modal-backdrop { padding: 0; align-items: stretch; top: var(--test-banner-h, 0px); }
-    .gds-dialog, .gds-dialog--lg { max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
-    .gds-dialog__body { flex: 1; }
-    .gymnast-modal { max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .columns-menu__panel { width: calc(100vw - 64px); max-width: 420px; flex-wrap: wrap; gap: 14px 18px; max-height: 70vh; overflow-y: auto; }
+  .columns-menu__group { flex: 1 1 72px; }
 }
-@media (hover: none) { .gds-tooltip { display: none !important; } }
+
+/* Phones: every pop-up is a full screen page with one scroll area */
+@media (max-width: 600px) {
+  .gds-dialog-backdrop,
+  .gymnast-modal-backdrop { padding: 0; align-items: stretch; top: var(--test-banner-h, 0px); }
+  .gds-dialog,
+  .gds-dialog--lg {
+    max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .gds-dialog__body { flex: 1; }
+  .gymnast-modal { max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+}
+
+/* Touch screens: hover tooltips get stuck and cover things, so they're off */
+@media (hover: none) {
+  .gds-tooltip { display: none !important; }
+}
 .league-summary__rules { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-secondary); font-size: 0.9rem; line-height: 1.45; }
 .gear-button--on { background: var(--surface-2); color: var(--accent); }
-@media (max-width: 600px) { .page { padding: 16px 12px 88px; } .page-narrow { margin: 16px auto; padding: 0 12px 88px; } .card { padding: 16px; } h1.page-title { font-size: 24px; } }
+
+/* Phones: use the width */
+@media (max-width: 600px) {
+  .page { padding: 16px 12px 88px; }
+  .page-narrow { margin: 16px auto; padding: 0 12px 88px; }
+  .card { padding: 16px; }
+  h1.page-title { font-size: 24px; }
+}
+
+/* Week menu: always drops down under the week pill and fits the screen */
 .week-pill .gds-week-switcher__menu { position: absolute !important; top: calc(100% + 6px) !important; bottom: auto !important; left: 50% !important; max-height: min(60vh, 420px) !important; }
+
+/* League page: draft timing sits on its own, no double box */
+.lg-panel[aria-label="Draft"] { background: none; border: 0; padding: 0; box-shadow: none; }
+.league-summary--bare { justify-content: flex-end; }
+
+/* Autodraft countdown on the league page: one quiet line */
+.ad-countdown { align-self: center; font-size: 0.9rem; color: var(--text-secondary); }
+.ad-countdown strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.league-summary--bare:has(.ad-countdown) { justify-content: space-between; align-items: center; gap: 12px; }
+.league-summary--bare .ad-countdown { flex: 1; min-width: 0; }
+
+/* Before an autodraft: the week pill reads Preseason */
+.app-header--predraft .week-pill { pointer-events: none; }
+.app-header--predraft .week-pill > * { display: none !important; }
+.app-header--predraft .week-pill::before { content: 'Preseason'; display: inline-flex; align-items: center; height: 36px; padding: 0 14px; font-weight: 700; font-size: 15px; color: var(--text); }
+.cl-deadline { margin: 6px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+.cl-deadline--error { color: var(--danger); font-weight: 600; }
+
+.gt-more { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 16px 0 8px; color: var(--text-secondary); font-size: 0.85rem; }
+
+.updates { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-direction: column; gap: 28px; max-width: 680px; }
+.updates__head { margin: 0 0 8px; font-size: 1.1rem; }
+.updates__head span { margin-left: 8px; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); }
+.updates__release ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); line-height: 1.45; }

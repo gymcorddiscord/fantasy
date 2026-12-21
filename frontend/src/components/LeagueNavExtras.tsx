@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GearIcon, InfoIcon, PeopleIcon } from 'gymcord-design-system';
+import { GearIcon, InfoIcon, LinkSimpleIcon, PeopleIcon } from 'gymcord-design-system';
 
 /**
  * A settings gear at the end of the design system's league nav bar. It opens a
@@ -14,13 +14,15 @@ export function LeagueNavExtras({
     isHost,
     onInfo,
     onLeagueSettings,
-    onTeamSettings
+    onTeamSettings,
+    onCopyInvite
 }: {
     active: boolean;
     isHost: boolean;
     onInfo: () => void;
     onLeagueSettings: () => void;
     onTeamSettings: () => void;
+    onCopyInvite?: () => void;
 }) {
     const [row, setRow] = useState<HTMLElement | null>(null);
     const [open, setOpen] = useState(false);
@@ -106,6 +108,11 @@ export function LeagueNavExtras({
                         <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onTeamSettings)}>
                             <PeopleIcon size={18} /> Team settings
                         </button>
+                        {onCopyInvite && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onCopyInvite)}>
+                                <LinkSimpleIcon size={18} /> Copy invite link
+                            </button>
+                        )}
                     </div>,
                     document.body
                 )}

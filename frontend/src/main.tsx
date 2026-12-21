@@ -1,6 +1,15 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+// Fonts are served from this site, not Google, so visitors' IP addresses aren't sent to Google.
+import '@fontsource/m-plus-1p/latin-400.css';
+import '@fontsource/m-plus-1p/latin-500.css';
+import '@fontsource/m-plus-1p/latin-700.css';
+import '@fontsource/m-plus-1p/latin-800.css';
+import '@fontsource/m-plus-1p/latin-ext-400.css';
+import '@fontsource/m-plus-1p/latin-ext-700.css';
+import '@fontsource/space-mono/latin-400.css';
+import '@fontsource/space-mono/latin-700.css';
 import 'gymcord-design-system/styles.css';
 import './index.css';
 import './styles/shared.css';

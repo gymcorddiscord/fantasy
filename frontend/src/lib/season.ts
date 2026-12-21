@@ -88,6 +88,11 @@ export function lockAt(season: number, week: number): Date {
     return easternInstant(season, 0, firstFridayDay(season) + (Math.max(week, 1) - 1) * 7, 9);
 }
 
+/** Latest time a league host can schedule an autodraft: noon ET the day before Week 1 locks (Jan 7, 12 PM ET in 2027). */
+export function autodraftDeadline(season: number = seasonFor()): Date {
+    return easternInstant(season, 0, firstFridayDay(season) - 1, 12);
+}
+
 export function isWeekLocked(season: number, week: number, at: Date = now()): boolean {
     return at.getTime() >= lockAt(season, week).getTime();
 }
@@ -192,4 +197,38 @@ export function weekRangeShort(season: number, week: number): string {
 export function effectiveWeek(iso: string | Date): number {
     const at = typeof iso === 'string' ? new Date(iso) : iso;
     return currentLineupWeek(seasonFor(at), at);
+}
+
+const DAY_INDEX: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+
+/** Waivers run at 11:59 PM Eastern on the league's day. Shown in the viewer's zone: "Thursday 4:59 AM GMT". */
+export function waiverRunLocal(dayCode: string | null | undefined, season: number = seasonFor()): string {
+    const want = DAY_INDEX[(dayCode ?? 'wed').slice(0, 3)] ?? 3;
+    // Any January week of the season works; find the date whose weekday matches.
+    let day = 10;
+    while (new Date(Date.UTC(season, 0, day)).getUTCDay() !== want) day++;
+    const at = new Date(easternInstant(season, 0, day, 23).getTime() + 59 * 60000);
+    return new Intl.DateTimeFormat('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(at);
+}
+
+/** Short weekday of a meet in the viewer's zone ("Fri"). Uses the ET clock time when known, else the calendar date. */
+export function meetDayLocal(date: string, time: string | null | undefined): string {
+    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)\s*ET$/i.exec((time ?? '').trim());
+    if (!m) return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+    const [y, mo, d] = date.split('-').map(Number);
+    let h = Number(m[1]) % 12;
+    if (m[3].toUpperCase() === 'PM') h += 12;
+    const at = new Date(easternInstant(y, mo - 1, d, h).getTime() + Number(m[2]) * 60000);
+    return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(at);
+}
+
+/** A meet's date and "7:00 PM ET" time, shown in the viewer's zone. Falls back to the date alone when the time isn't a clock time. */
+export function meetWhenLocal(date: string, time: string | null | undefined): string {
+    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)\s*ET$/i.exec((time ?? '').trim());
+    if (!m) return time ? `${formatShortDate(date)}, ${time}` : formatShortDate(date);
+    const [y, mo, d] = date.split('-').map(Number);
+    let h = Number(m[1]) % 12;
+    if (m[3].toUpperCase() === 'PM') h += 12;
+    const at = new Date(easternInstant(y, mo - 1, d, h).getTime() + Number(m[2]) * 60000);
+    return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(at);
 }
