@@ -2715,3 +2715,6 @@ html:root, html:root[data-theme='light'] {
     .gds-app-header__actions .gds-theme-toggle { width: 36px; height: 36px; }
     .gds-app-header__actions { gap: 2px; }
 }
+
+/* Once the draft is over the Draft tab goes away (it's always the first DS tab). */
+.app-header--no-draft .gds-m3-navbar__row > .gds-m3-tab:first-child { display: none; }

@@ -38,6 +38,13 @@ const TAB_PATHS: Record<NavTab, string> = {
     gymnasts: '/gymnasts'
 };
 
+/** The Draft tab only matters until rosters are set: once Week 1 locks, or an autodraft has run. */
+function draftIsOver(m: LeagueMembership | undefined, preseason: boolean): boolean {
+    if (!m) return false;
+    if (!preseason) return true;
+    return m.league.draftStyle === 'autodraft' && Boolean(m.league.autodraftCompletedAt);
+}
+
 export function AppHeader() {
     const { user, logout } = useAuth();
     const { openCreateLeague } = useModals();
@@ -95,6 +102,14 @@ export function AppHeader() {
             window.removeEventListener(LEAGUES_CHANGED, load);
         };
     }, [user?.id]);
+
+    // After the draft, a league's front door is Lineups rather than the Draft tab.
+    useEffect(() => {
+        const m = location.pathname.match(/^\/leagues\/(\d+)\/?$/);
+        if (!m) return;
+        const mem = myLeagues.find((x) => String(x.id) === m[1]);
+        if (draftIsOver(mem, season.phase === 'preseason')) navigate(`/leagues/${m[1]}/lineups`, { replace: true });
+    }, [location.pathname, myLeagues, season.phase, navigate]);
 
     // Real leagues, plus two synthetic entries so "Join a League" / "Create
     // a League" stay reachable from the same top-corner switcher now that
@@ -209,8 +224,9 @@ export function AppHeader() {
         const activeTab = (section === 'info' ? 'gymnasts' : section) as AppHeaderTab;
         const thisMembership = myLeagues.find((m) => String(m.id) === membershipId);
         const isHost = Boolean(thisMembership && thisMembership.league.commissionerId === user.id);
+        const hideDraft = draftIsOver(thisMembership, season.phase === 'preseason');
         return (
-            <div className="app-header--authed">
+            <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}`}>
                 <LeagueNavExtras
                     key={location.pathname}
                     active={section === 'info'}
