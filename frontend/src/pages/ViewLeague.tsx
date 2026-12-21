@@ -20,6 +20,16 @@ import { api, Gymnast, League, JoinLeagueError, LeagueMembership } from '../lib/
 import { useAuth } from '../lib/AuthContext';
 import { useModals } from '../lib/ModalsContext';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
+import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
+import { DraftListDialog } from '../components/DraftListDialog';
+import { useSeason } from '../lib/SeasonContext';
+import { formatCountdown, formatLock, lockAt } from '../lib/season';
+import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
+import { useToast } from '../components/Toast';
+import { supabase } from '../lib/supabase';
+import { tradeErrorMessage } from '../lib/trades';
+import { Link } from 'react-router-dom';
+import '../styles/league.css';
 
 // Multi-item drag (select several rows, then drag any of them together) is
 // an opt-in plugin, not part of Sortable's core — must be mounted once.
@@ -65,6 +75,48 @@ export function ViewLeague() {
     const [leaving, setLeaving] = useState(false);
 
     const [linkCopied, setLinkCopied] = useState(false);
+    const season = useSeason();
+    const toast = useToast();
+    const [teams, setTeams] = useState<LeagueTeam[]>([]);
+    const [maxRoster, setMaxRoster] = useState(0);
+    const [leagueSettingsOpen, setLeagueSettingsOpen] = useState(false);
+    const [draftListOpen, setDraftListOpen] = useState(false);
+    const [draftConfirm, setDraftConfirm] = useState(false);
+    const [drafting, setDrafting] = useState(false);
+
+    async function loadLeagueSide(m: LeagueMembership) {
+        const [t, lr] = await Promise.all([fetchLeagueTeams(m.leagueId), api.rosterForLeague(m.leagueId)]);
+        setTeams(t);
+        const counts = new Map<number, number>();
+        for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
+        setMaxRoster(Math.max(0, ...Array.from(counts.values())));
+    }
+
+    async function reloadMembership() {
+        if (!membership) return;
+        const m = await api.getMembershipById(membership.id);
+        if (m) {
+            setMembership(m);
+            loadLeagueSide(m).catch(() => {});
+            api.rosterForMember(m.id).then(setRosterRows);
+        }
+    }
+
+    async function runDraftNow() {
+        if (!membership) return;
+        setDrafting(true);
+        try {
+            const { data, error } = await supabase.rpc('run_autodraft_now', { p_league: membership.leagueId });
+            if (error) throw error;
+            toast(`Draft done: ${data} picks made`, 'success');
+            setDraftConfirm(false);
+            await reloadMembership();
+        } catch (e) {
+            toast(tradeErrorMessage(e), 'warning');
+        } finally {
+            setDrafting(false);
+        }
+    }
 
     useEffect(() => {
         // Wait for auth to resolve — user starts out null while the session
@@ -87,6 +139,7 @@ export function ViewLeague() {
             setMemberCount(count);
             setRosterRows(roster);
             setLoading(false);
+            loadLeagueSide(m).catch(() => {});
         })();
         return () => {
             cancelled = true;
@@ -162,8 +215,9 @@ export function ViewLeague() {
         setRosterRows(prev.filter((r) => r.gymnastId !== gymnastId));
         try {
             await api.removeFromRoster(membership.id, gymnastId);
-        } catch {
+        } catch (e) {
             setRosterRows(prev);
+            toast(tradeErrorMessage(e), 'warning');
         }
     }
 
@@ -207,17 +261,32 @@ export function ViewLeague() {
         );
     }
 
+    const league = membership.league;
+    const rostersLocked = season.phase !== 'preseason';
+    const isCommish = Boolean(user && (league.commissionerId === user.id || user.role === 'admin'));
+    const canAdd = !rostersLocked || (league.tradeMode === 'no_trades' && league.lateRosterAdds);
+    const canRemove = !rostersLocked;
+    const autodraftPending = league.draftStyle === 'autodraft' && !league.autodraftCompletedAt;
+    const week1Lock = lockAt(season.season, 1);
+
     return (
         <main className="page">
             <div className="roster-page">
                 <div className="league-summary league-summary--bare">
-                    <button
-                        type="button"
-                        className={`gds-button gds-button--${rosterRows.length >= membership.league.rosterSize ? 'secondary' : 'primary'}`}
-                        onClick={() => openRoster(membership.id)}
-                    >
-                        Build Your Roster ({rosterRows.length}/{membership.league.rosterSize})
-                    </button>
+                    {canAdd ? (
+                        <button
+                            type="button"
+                            className={`gds-button gds-button--${rosterRows.length >= league.rosterSize ? 'secondary' : 'primary'}`}
+                            onClick={() => openRoster(membership.id)}
+                            disabled={rosterRows.length >= league.rosterSize && rostersLocked}
+                        >
+                            Build Your Roster ({rosterRows.length}/{league.rosterSize})
+                        </button>
+                    ) : (
+                        <Link to={`/leagues/${membership.id}/trades`} className="gds-button gds-button--secondary">
+                            {league.tradeMode === 'waiver' ? 'Change roster with a waiver claim' : 'Rosters are locked'}
+                        </Link>
+                    )}
                     <div className="league-summary__icon-actions">
                         <Tooltip side="bottom" content={linkCopied ? 'Copied!' : 'Copy invite link'}>
                             <button type="button" className="gear-button" aria-label="Copy invite link" onClick={copyInviteLink}>
@@ -254,9 +323,9 @@ export function ViewLeague() {
                                         <tr>
                                             <th aria-hidden="true" />
                                             <th>Name</th>
-                                            <th>School</th>
-                                            <th>Year</th>
-                                            <th aria-hidden="true" />
+                                            <th className="roster-table__wide">School</th>
+                                            <th className="roster-table__wide">Year</th>
+                                            {canRemove && <th aria-hidden="true" />}
                                         </tr>
                                     </thead>
                                     <tbody ref={tbodyRef}>
@@ -272,9 +341,14 @@ export function ViewLeague() {
                                                 </td>
                                                 <td>
                                                     {row.gymnast.firstName} {row.gymnast.lastName}
+                                                    <span className="roster-table__meta">
+                                                        {row.gymnast.team.shortName}
+                                                        {row.gymnast.classYear ? ` · ${row.gymnast.classYear}` : ''}
+                                                    </span>
                                                 </td>
-                                                <td>{row.gymnast.team.shortName}</td>
-                                                <td>{row.gymnast.classYear ?? 'N/A'}</td>
+                                                <td className="roster-table__wide">{row.gymnast.team.shortName}</td>
+                                                <td className="roster-table__wide">{row.gymnast.classYear ?? 'N/A'}</td>
+                                                {canRemove && (
                                                 <td className="roster-table__remove-cell">
                                                     <button
                                                         type="button"
@@ -288,6 +362,7 @@ export function ViewLeague() {
                                                         <CloseIcon size={14} />
                                                     </button>
                                                 </td>
+                                                )}
                                             </tr>
                                         ))}
                                     </tbody>
@@ -296,6 +371,97 @@ export function ViewLeague() {
                         )}
                     </div>
                 </Card>
+
+                <section className="lg-panel" aria-label="League">
+                    <div className="lg-panel__head">
+                        <div>
+                            <span className="lg-kicker">League</span>
+                            <h2 className="lg-title">{league.name}</h2>
+                        </div>
+                        {isCommish && (
+                            <Button variant="secondary" icon={<GearIcon size={16} />} onClick={() => setLeagueSettingsOpen(true)}>
+                                League settings
+                            </Button>
+                        )}
+                    </div>
+                    <dl className="lg-facts">
+                        <div>
+                            <dt>Format</dt>
+                            <dd>
+                                {league.rosterSize} gymnasts · {league.upCount} up · {league.countScore} count
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Teams</dt>
+                            <dd>{memberCount}</dd>
+                        </div>
+                        <div>
+                            <dt>Roster moves</dt>
+                            <dd>
+                                {league.tradeMode === 'waiver'
+                                    ? `Waiver wire, ${(league.waiverProcessDay ?? 'wed_2359').slice(0, 3).replace(/^./, (c) => c.toUpperCase())} 11:59 PM ET`
+                                    : league.lateRosterAdds
+                                      ? 'No trades (open spots can be filled)'
+                                      : 'No trades'}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt>Rosters</dt>
+                            <dd>{rostersLocked ? 'Locked since Week 1' : `Open until ${formatLock(week1Lock)}`}</dd>
+                        </div>
+                        {league.otherTradeRules && (
+                            <div className="lg-facts__wide">
+                                <dt>House rules</dt>
+                                <dd>{league.otherTradeRules}</dd>
+                            </div>
+                        )}
+                    </dl>
+
+                    {league.draftStyle === 'autodraft' && (
+                        <div className="lg-draft">
+                            <div>
+                                <span className="lg-kicker">Autodraft</span>
+                                {league.autodraftCompletedAt ? (
+                                    <p>The draft is done. Rosters were filled in turn order.</p>
+                                ) : league.autodraftStartAt ? (
+                                    <p>
+                                        Runs {formatLock(new Date(league.autodraftStartAt))}
+                                        {new Date(league.autodraftStartAt).getTime() > season.now.getTime() &&
+                                            ` · in ${formatCountdown(new Date(league.autodraftStartAt).getTime() - season.now.getTime())}`}
+                                        . Rank the gymnasts you want; anyone left is picked by season average.
+                                    </p>
+                                ) : (
+                                    <p>No draft time set yet.</p>
+                                )}
+                            </div>
+                            {autodraftPending && (
+                                <div className="lg-draft__actions">
+                                    <Button onClick={() => setDraftListOpen(true)}>Edit my draft list</Button>
+                                    {isCommish && (
+                                        <Button variant="secondary" onClick={() => setDraftConfirm(true)}>
+                                            Run draft now
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {teams.length > 0 && (
+                        <ol className="lg-teams">
+                            {teams.map((t) => (
+                                <li key={t.memberId} className={t.memberId === membership.id ? 'lg-teams--you' : undefined}>
+                                    <span className="lg-teams__swatch" style={{ background: `linear-gradient(135deg, ${t.color1 ?? '#555'} 50%, ${t.color2 ?? t.color1 ?? '#555'} 50%)` }} />
+                                    <span className="lg-teams__name">{t.teamName}</span>
+                                    <span className="lg-teams__owner">
+                                        {t.ownerName}
+                                        {t.userId === league.commissionerId && ' · commissioner'}
+                                    </span>
+                                </li>
+                            ))}
+                        </ol>
+                    )}
+                </section>
             </div>
 
             <Dialog
@@ -355,6 +521,37 @@ export function ViewLeague() {
                     Leaving removes your team "{membership.teamName}" from {membership.league.name} and frees every
                     gymnast on your roster back to the pool for other teams to draft. This can't be undone.
                 </Text>
+            </Dialog>
+            {leagueSettingsOpen && (
+                <LeagueSettingsDialog
+                    league={league}
+                    teams={teams}
+                    maxRoster={maxRoster}
+                    onClose={() => setLeagueSettingsOpen(false)}
+                    onSaved={() => {
+                        setLeagueSettingsOpen(false);
+                        toast('League settings saved', 'success');
+                        reloadMembership();
+                    }}
+                />
+            )}
+            {draftListOpen && <DraftListDialog memberId={membership.id} leagueId={membership.leagueId} onClose={() => setDraftListOpen(false)} />}
+            <Dialog
+                open={draftConfirm}
+                onClose={() => !drafting && setDraftConfirm(false)}
+                title="Run the draft now?"
+                actions={
+                    <>
+                        <Button variant="tertiary" disabled={drafting} onClick={() => setDraftConfirm(false)}>
+                            Not yet
+                        </Button>
+                        <Button disabled={drafting} onClick={runDraftNow}>
+                            {drafting ? 'Drafting' : 'Run draft'}
+                        </Button>
+                    </>
+                }
+            >
+                <Text>Every team's roster is filled right now from their draft lists, in draft order. It runs once and can't be undone.</Text>
             </Dialog>
         </main>
     );

@@ -19,7 +19,8 @@ import {
 import { useAuth } from '../lib/AuthContext';
 import { applyTheme, getInitialTheme, Theme } from '../lib/theme';
 import { api, LeagueMembership } from '../lib/api';
-import { CURRENT_WEEK, SEASON_END_WEEK } from '../lib/lineups';
+import { useSeason } from '../lib/SeasonContext';
+import { weekStatus } from '../lib/season';
 import { useModals } from '../lib/ModalsContext';
 import { LeagueBadge } from './LeagueBadge';
 
@@ -29,14 +30,6 @@ const NAV_TABS: SegmentedToggleOption<NavTab>[] = [
     { value: 'draft', label: 'Draft', icon: <ClipboardTextIcon size={16} /> },
     { value: 'gymnasts', label: 'Gymnasts', icon: <PeopleIcon size={16} /> }
 ];
-
-// Every week in the season, for the header's week-switcher dropdown —
-// shared by the Lineups and View League headers below.
-const WEEK_OPTIONS: WeekOption[] = Array.from({ length: SEASON_END_WEEK }, (_, i) => {
-    const value = i + 1;
-    const statusLabel = value === CURRENT_WEEK ? 'CURRENT' : value < CURRENT_WEEK ? 'LOCKED' : 'UPCOMING';
-    return { value, label: `Week ${value}`, statusLabel };
-});
 
 const TAB_PATHS: Record<NavTab, string> = {
     draft: '/home',
@@ -52,6 +45,23 @@ export function AppHeader() {
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const accountRef = useRef<HTMLDivElement>(null);
     const [myLeagues, setMyLeagues] = useState<LeagueMembership[]>([]);
+    const season = useSeason();
+
+    // Every week in the season for the header's week switcher, labeled by
+    // where it stands right now: OPEN (picks editable), LIVE (locked, meets
+    // under way), FINAL, or UPCOMING (opens after the current week locks —
+    // you can still plan ahead there).
+    const weekOptions: WeekOption[] = useMemo(
+        () =>
+            Array.from({ length: season.lastWeek }, (_, i) => {
+                const value = i + 1;
+                const st = weekStatus(season.season, value, season.now);
+                const statusLabel =
+                    st === 'final' ? 'FINAL' : st === 'live' ? 'LIVE' : value === season.week ? 'OPEN' : 'UPCOMING';
+                return { value, label: `Week ${value}`, statusLabel };
+            }),
+        [season.lastWeek, season.season, season.week, season.now]
+    );
 
     useEffect(() => { applyTheme(theme); }, [theme]);
 
@@ -137,15 +147,14 @@ export function AppHeader() {
         navigate(tab === 'gymnasts' ? '/gymnasts' : '/home');
     }
 
-    // Shared by every season-phase header below (Lineups, Draft/View League,
-    // Leaderboard, Analytics) so the 5-tab nav routes the same way no matter
-    // which of those pages is currently showing it. "Trades" has no
-    // destination yet — its tab renders but does nothing when clicked.
+    // Shared by every league page so the 5-tab nav routes the same way no
+    // matter which of those pages is showing it.
     function onSeasonTabChange(membershipId: string, viewedWeek: number) {
         return (tab: AppHeaderTab) => {
             if (tab === 'draft') navigate(`/leagues/${membershipId}`);
             else if (tab === 'lineups') navigate(`/leagues/${membershipId}/lineups/${viewedWeek}`);
-            else if (tab === 'leaderboard') navigate(`/leagues/${membershipId}/leaderboard`);
+            else if (tab === 'leaderboard') navigate(`/leagues/${membershipId}/leaderboard?week=${viewedWeek}`);
+            else if (tab === 'trades') navigate(`/leagues/${membershipId}/trades`);
             else if (tab === 'analytics') navigate(`/leagues/${membershipId}/analytics`);
         };
     }
@@ -166,103 +175,38 @@ export function AppHeader() {
         );
     }
 
-    const lineupsMatch = location.pathname.match(/^\/leagues\/(\d+)\/lineups(?:\/(\d+))?/);
-    if (lineupsMatch) {
-        const lineupsMembershipId = lineupsMatch[1];
-        const viewedWeek = lineupsMatch[2] ? Number(lineupsMatch[2]) : CURRENT_WEEK;
+    // Every league page (View League = the Draft tab, Lineups, Leaderboard,
+    // Trades, Analytics) shares one season header. The week switcher moves
+    // the Leaderboard between weeks in place; everywhere else it opens that
+    // week's Lineups.
+    const leagueMatch = location.pathname.match(/^\/leagues\/(\d+)(?:\/(lineups|leaderboard|trades|analytics)(?:\/(\d+))?)?\/?$/);
+    if (leagueMatch) {
+        const membershipId = leagueMatch[1];
+        const section = leagueMatch[2] ?? 'draft';
+        const params = new URLSearchParams(location.search);
+        const routeWeek = leagueMatch[3] ? Number(leagueMatch[3]) : section === 'leaderboard' && params.get('week') ? Number(params.get('week')) : NaN;
+        // The leaderboard defaults to the newest locked week (standings only exist once a week locks).
+        const latestLocked = season.phase === 'preseason' ? 1 : season.phase === 'postseason' ? season.lastWeek : Math.max(1, season.week - 1);
+        const fallbackWeek = section === 'leaderboard' ? latestLocked : season.week;
+        let viewedWeek = Number.isFinite(routeWeek) && routeWeek >= 1 ? routeWeek : fallbackWeek;
+        if (section === 'leaderboard') viewedWeek = Math.min(viewedWeek, latestLocked);
+        const activeTab = section as AppHeaderTab;
         return (
             <div className="app-header--authed">
                 <DSAppHeader
                     logoHref="#/home"
                     phase="season"
-                    activeTab="lineups"
-                    onTabChange={onSeasonTabChange(lineupsMembershipId, viewedWeek)}
-                    weeks={WEEK_OPTIONS}
+                    activeTab={activeTab}
+                    onTabChange={onSeasonTabChange(membershipId, viewedWeek)}
+                    weeks={weekOptions}
                     activeWeek={viewedWeek}
-                    onWeekChange={(week) => navigate(`/leagues/${lineupsMembershipId}/lineups/${week}`)}
+                    onWeekChange={(week) =>
+                        section === 'leaderboard'
+                            ? navigate(`/leagues/${membershipId}/leaderboard?week=${week}`)
+                            : navigate(`/leagues/${membershipId}/lineups/${week}`)
+                    }
                     leagues={leagueOptions}
-                    activeLeagueId={lineupsMembershipId}
-                    onLeagueChange={handleLeagueChange}
-                    theme={theme}
-                    onThemeToggle={setTheme}
-                    onLogOut={onLogout}
-                />
-            </div>
-        );
-    }
-
-    // View League (the Draft tab's destination) shows the switcher pointed
-    // at whichever league is on screen, so the player can jump straight to
-    // another one without detouring through the dashboard. It uses the same
-    // 5-tab season nav as Lineups (not the 2-tab preseason Draft/Gymnasts
-    // set) since Draft is now one of those five tabs rather than a
-    // separate phase of its own.
-    const viewLeagueMatch = location.pathname.match(/^\/leagues\/(\d+)$/);
-    if (viewLeagueMatch) {
-        const viewLeagueMembershipId = viewLeagueMatch[1];
-        return (
-            <div className="app-header--authed">
-                <DSAppHeader
-                    logoHref="#/home"
-                    phase="season"
-                    activeTab="draft"
-                    onTabChange={onSeasonTabChange(viewLeagueMembershipId, CURRENT_WEEK)}
-                    weeks={WEEK_OPTIONS}
-                    activeWeek={CURRENT_WEEK}
-                    onWeekChange={(week) => navigate(`/leagues/${viewLeagueMembershipId}/lineups/${week}`)}
-                    leagues={leagueOptions}
-                    activeLeagueId={viewLeagueMembershipId}
-                    onLeagueChange={handleLeagueChange}
-                    theme={theme}
-                    onThemeToggle={setTheme}
-                    onLogOut={onLogout}
-                />
-            </div>
-        );
-    }
-
-    // Leaderboard and Analytics (mock 2027 data, see mockSeasonData.ts) —
-    // same 5-tab season nav as Lineups/View League, neither has a per-week
-    // route of its own so the week switcher always targets Lineups.
-    const leaderboardMatch = location.pathname.match(/^\/leagues\/(\d+)\/leaderboard/);
-    if (leaderboardMatch) {
-        const leaderboardMembershipId = leaderboardMatch[1];
-        return (
-            <div className="app-header--authed">
-                <DSAppHeader
-                    logoHref="#/home"
-                    phase="season"
-                    activeTab="leaderboard"
-                    onTabChange={onSeasonTabChange(leaderboardMembershipId, CURRENT_WEEK)}
-                    weeks={WEEK_OPTIONS}
-                    activeWeek={CURRENT_WEEK}
-                    onWeekChange={(week) => navigate(`/leagues/${leaderboardMembershipId}/lineups/${week}`)}
-                    leagues={leagueOptions}
-                    activeLeagueId={leaderboardMembershipId}
-                    onLeagueChange={handleLeagueChange}
-                    theme={theme}
-                    onThemeToggle={setTheme}
-                    onLogOut={onLogout}
-                />
-            </div>
-        );
-    }
-
-    const analyticsMatch = location.pathname.match(/^\/leagues\/(\d+)\/analytics/);
-    if (analyticsMatch) {
-        const analyticsMembershipId = analyticsMatch[1];
-        return (
-            <div className="app-header--authed">
-                <DSAppHeader
-                    logoHref="#/home"
-                    phase="season"
-                    activeTab="analytics"
-                    onTabChange={onSeasonTabChange(analyticsMembershipId, CURRENT_WEEK)}
-                    weeks={WEEK_OPTIONS}
-                    activeWeek={CURRENT_WEEK}
-                    onWeekChange={(week) => navigate(`/leagues/${analyticsMembershipId}/lineups/${week}`)}
-                    leagues={leagueOptions}
-                    activeLeagueId={analyticsMembershipId}
+                    activeLeagueId={membershipId}
                     onLeagueChange={handleLeagueChange}
                     theme={theme}
                     onThemeToggle={setTheme}
@@ -331,10 +275,10 @@ export function AppHeader() {
                                             className="gds-dropdown__item"
                                             onClick={() => {
                                                 setAccountMenuOpen(false);
-                                                navigate('/admin/scores-import');
+                                                navigate('/admin');
                                             }}
                                         >
-                                            Scores Import
+                                            Admin
                                         </button>
                                     )}
                                     <button type="button" role="menuitem" className="gds-dropdown__item" onClick={onLogout}>

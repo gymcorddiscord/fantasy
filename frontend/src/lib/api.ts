@@ -119,6 +119,7 @@ export interface League {
     waiverProcessDay: string | null;
     waiverPriority: WaiverPriority | null;
     leagueIcon: LeagueIcon;
+    autodraftCompletedAt: string | null;
 }
 
 export interface LeagueMembership {
@@ -185,7 +186,8 @@ function toLeague(row: any): League {
         tradeMode: row.trade_mode,
         waiverProcessDay: row.waiver_process_day,
         waiverPriority: row.waiver_priority,
-        leagueIcon: row.league_icon
+        leagueIcon: row.league_icon,
+        autodraftCompletedAt: row.autodraft_completed_at ?? null
     };
 }
 
@@ -193,7 +195,7 @@ function toLeague(row: any): League {
 // it behaves like a normal join here, and it's required (not just safe)
 // wherever a caller filters by ncaa_teams.slug/division (PostgREST only
 // supports filtering an embedded resource when it's an inner join).
-const GYMNAST_SELECT = `
+export const GYMNAST_SELECT = `
     id, first_name, last_name, class_year,
     competes_vault, competes_bars, competes_beam, competes_floor, is_all_around,
     vault_avg, bars_avg, beam_avg, floor_avg, season_average,
@@ -202,7 +204,7 @@ const GYMNAST_SELECT = `
     ncaa_teams!inner ( id, slug, name, short_name, conference, primary_color, division, logo_url )
 `;
 
-function toGymnast(g: any): Gymnast {
+export function toGymnast(g: any): Gymnast {
     return {
         id: g.id,
         firstName: g.first_name,

@@ -6,6 +6,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
 import { supabase } from './supabase';
 import type { User } from './api';
+import { setClockOffset } from './season';
 
 interface AuthState {
     user: User | null;
@@ -20,7 +21,20 @@ async function loadUser(): Promise<User | null> {
     const {
         data: { session }
     } = await supabase.auth.getSession();
-    if (!session?.user) return null;
+    if (!session?.user) {
+        setClockOffset(0);
+        return null;
+    }
+
+    // QA time travel: the server's app_now() includes this user's clock
+    // offset, if they have one. Measure it so the screens agree with the
+    // database's lock rules.
+    const before = Date.now();
+    const { data: serverNow } = await supabase.rpc('app_now');
+    if (typeof serverNow === 'string') {
+        const offset = new Date(serverNow).getTime() - (before + Date.now()) / 2;
+        setClockOffset(Math.abs(offset) > 60000 ? offset : 0);
+    }
 
     const { data: profile } = await supabase
         .from('profiles')

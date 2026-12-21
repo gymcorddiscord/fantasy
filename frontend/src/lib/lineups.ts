@@ -1,26 +1,18 @@
 /**
- * Data access for the Lineups page — lineup_selections and
- * gymnast_meet_schedule (see lineups-page-requirements.md §0). Kept out of
- * api.ts since that file is scoped to public catalog reads.
+ * Data access + scoring logic for lineups: lineup_selections, the meet
+ * schedule (gymnast_meet_schedule view over ncaa_meets), and per-week
+ * results. The week/season calendar lives in season.ts.
  */
 import { supabase } from './supabase';
 import { MeetLocation } from './scoreMetrics';
 
 export type Event = 'vault' | 'bars' | 'beam' | 'floor';
-
-// This is a prototype build against mock 2027 data (see
-// lineups-page-requirements.md §14) — there's no real season calendar to
-// derive "today's week" from yet, so both are hardcoded here rather than
-// computed. Real week-resolution logic is future work, not a gap in this
-// page's own logic.
-export const SEASON_YEAR = 2027;
-export const CURRENT_WEEK = 3;
-// Typical NCAA regular-season length — used only as the upper bound for
-// "Populate All Future Weeks." Weeks beyond CURRENT_WEEK have no mock
-// schedule/score data yet, same as a real season's not-yet-scheduled weeks.
-export const SEASON_END_WEEK = 12;
+export const EVENTS: Event[] = ['vault', 'bars', 'beam', 'floor'];
+export const EVENT_SHORT: Record<Event, string> = { vault: 'VT', bars: 'UB', beam: 'BB', floor: 'FX' };
+export const EVENT_LONG: Record<Event, string> = { vault: 'Vault', bars: 'Bars', beam: 'Beam', floor: 'Floor' };
 
 export interface MeetScheduleEntry {
+    meetId: number | null;
     meetDate: string;
     meetTime: string | null;
     opponent: string | null;
@@ -28,8 +20,8 @@ export interface MeetScheduleEntry {
     meetFormat: 'dual' | 'tri' | 'quad' | null;
 }
 
-// Zero entries = bye, one = normal week, two+ = double meet — derived from
-// row count rather than a stored flag (see requirements §0.2).
+// Zero entries = bye (if the school has a schedule at all), one = normal
+// week, two+ = double meet — derived from row count, not a stored flag.
 export async function fetchMeetSchedule(
     gymnastIds: number[],
     seasonYear: number,
@@ -38,7 +30,7 @@ export async function fetchMeetSchedule(
     if (gymnastIds.length === 0) return {};
     const { data, error } = await supabase
         .from('gymnast_meet_schedule')
-        .select('gymnast_id, meet_date, meet_time, opponent, location, meet_format')
+        .select('gymnast_id, meet_id, meet_date, meet_time, opponent, location, meet_format')
         .eq('season_year', seasonYear)
         .eq('week_number', weekNumber)
         .in('gymnast_id', gymnastIds)
@@ -48,9 +40,26 @@ export async function fetchMeetSchedule(
     const result: Record<number, MeetScheduleEntry[]> = {};
     for (const row of data || []) {
         const list = result[row.gymnast_id] ?? (result[row.gymnast_id] = []);
-        list.push({ meetDate: row.meet_date, meetTime: row.meet_time, opponent: row.opponent, location: row.location, meetFormat: row.meet_format });
+        list.push({
+            meetId: row.meet_id,
+            meetDate: row.meet_date,
+            meetTime: row.meet_time,
+            opponent: row.opponent,
+            location: row.location,
+            meetFormat: row.meet_format
+        });
     }
     return result;
+}
+
+/** NCAA team ids that have at least one meet loaded for the season. A team not in this set has no schedule yet, so "no meet this week" means unknown, not bye. */
+export async function fetchScheduledTeamIds(seasonYear: number): Promise<Set<number>> {
+    const { data, error } = await supabase
+        .from('ncaa_meet_teams')
+        .select('ncaa_team_id, ncaa_meets!inner(season_year)')
+        .eq('ncaa_meets.season_year', seasonYear);
+    if (error) throw error;
+    return new Set((data || []).map((r: any) => r.ncaa_team_id as number));
 }
 
 // gymnastId -> set of events currently selected for that gymnast this week.
@@ -74,8 +83,17 @@ export async function fetchSelections(leagueMemberId: number, seasonYear: number
     return map;
 }
 
-// Selecting inserts a row, deselecting deletes it — no boolean flag to keep
-// in sync (same convention as roster_gymnasts).
+/** Turns a Postgres/PostgREST error from a lineup write into a sentence a player can act on. */
+export function lineupWriteErrorMessage(err: unknown): string {
+    const e = err as { code?: string; message?: string };
+    if (e?.code === '42501' || /row-level security/i.test(e?.message ?? '')) {
+        return 'This week is locked, so the lineup can no longer change.';
+    }
+    if (e?.code === '23514' && /up on/i.test(e?.message ?? '')) return e.message as string;
+    return "Couldn't save that change. Check your connection and try again.";
+}
+
+// Selecting inserts a row, deselecting deletes it.
 export async function setSelection(
     leagueMemberId: number,
     leagueId: number,
@@ -91,15 +109,18 @@ export async function setSelection(
             .insert({ league_member_id: leagueMemberId, league_id: leagueId, gymnast_id: gymnastId, event, season_year: seasonYear, week_number: weekNumber });
         if (error && error.code !== '23505') throw error; // ignore duplicate-select races
     } else {
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('lineup_selections')
             .delete()
             .eq('league_member_id', leagueMemberId)
             .eq('gymnast_id', gymnastId)
             .eq('event', event)
             .eq('season_year', seasonYear)
-            .eq('week_number', weekNumber);
+            .eq('week_number', weekNumber)
+            .select('id');
         if (error) throw error;
+        // RLS silently filters a delete on a locked week down to zero rows.
+        if (!data || data.length === 0) throw { code: '42501', message: 'row-level security' };
     }
 }
 
@@ -113,16 +134,48 @@ export async function clearWeek(leagueMemberId: number, seasonYear: number, week
     if (error) throw error;
 }
 
+/** Writes a whole week's lineup at once (Import last week, Fill future weeks). */
+export async function replaceWeek(
+    leagueMemberId: number,
+    leagueId: number,
+    seasonYear: number,
+    week: number,
+    selections: SelectionMap
+): Promise<void> {
+    await clearWeek(leagueMemberId, seasonYear, week);
+    const rows = [...selections.entries()].flatMap(([gymnastId, events]) =>
+        [...events].map((event) => ({ league_member_id: leagueMemberId, league_id: leagueId, gymnast_id: gymnastId, event, season_year: seasonYear, week_number: week }))
+    );
+    if (rows.length === 0) return;
+    const { error } = await supabase.from('lineup_selections').insert(rows);
+    if (error) throw error;
+}
+
+/** Weeks (after `fromWeek`) that already have at least one selection — so "Fill future weeks" can warn before overwriting. */
+export async function weeksWithSelections(leagueMemberId: number, seasonYear: number, fromWeek: number): Promise<number[]> {
+    const { data, error } = await supabase
+        .from('lineup_selections')
+        .select('week_number')
+        .eq('league_member_id', leagueMemberId)
+        .eq('season_year', seasonYear)
+        .gt('week_number', fromWeek);
+    if (error) throw error;
+    return [...new Set((data || []).map((r) => r.week_number as number))].sort((a, b) => a - b);
+}
+
+// ---- results --------------------------------------------------------------
+
 export interface WeekScoreRow {
     gymnastId: number;
     event: Event;
     score: number;
 }
 
+/** Each gymnast's best score per event for the week (double-meet rule, PRD 10.2). */
 export async function fetchWeekScores(gymnastIds: number[], seasonYear: number, weekNumber: number): Promise<WeekScoreRow[]> {
     if (gymnastIds.length === 0) return [];
     const { data, error } = await supabase
-        .from('scores')
+        .from('gymnast_event_week_scores')
         .select('gymnast_id, event, score')
         .eq('season_year', seasonYear)
         .eq('week_number', weekNumber)
@@ -131,51 +184,102 @@ export async function fetchWeekScores(gymnastIds: number[], seasonYear: number, 
     return (data || []).map((r) => ({ gymnastId: r.gymnast_id, event: r.event, score: Number(r.score) }));
 }
 
-export type Outcome = 'counted' | 'dropped';
+/**
+ * The result states from PRD 8.2 C, per (gymnast, event):
+ *  counted — was up, in the top COUNT
+ *  missed  — not up, but would have counted
+ *  dropped — was up, outside the top COUNT (or scratched)
+ *  bench   — not up, and wouldn't have counted anyway
+ * No entry: didn't compete and wasn't up.
+ */
+export type CellState = 'counted' | 'missed' | 'dropped' | 'bench';
 
-// Outcomes keyed by "gymnastId-event". For each apparatus, ranks that
-// week's scores among only the gymnasts who were actually selected —
-// the top `countScore` counted toward the team total, the rest were
-// dropped, mirroring the "X up, Y count" model (PRD §3.1). A gymnast
-// absent from the map simply wasn't selected that week — nothing to report.
-export function computeWeekOutcomes(selections: SelectionMap, scores: WeekScoreRow[], countScore: number): Map<string, Outcome> {
-    const scoreByKey = new Map<string, number>();
-    for (const s of scores) scoreByKey.set(`${s.gymnastId}-${s.event}`, s.score);
-
-    const byEvent: Record<Event, { gymnastId: number; score: number }[]> = { vault: [], bars: [], beam: [], floor: [] };
-    for (const [gymnastId, events] of selections) {
-        for (const event of events) {
-            const score = scoreByKey.get(`${gymnastId}-${event}`);
-            if (score != null) byEvent[event].push({ gymnastId, score });
-        }
-    }
-
-    const outcomes = new Map<string, Outcome>();
-    (Object.keys(byEvent) as Event[]).forEach((event) => {
-        const ranked = [...byEvent[event]].sort((a, b) => b.score - a.score);
-        ranked.forEach((row, i) => {
-            outcomes.set(`${row.gymnastId}-${event}`, i < countScore ? 'counted' : 'dropped');
-        });
-    });
-    return outcomes;
+export interface CellResult {
+    state: CellState;
+    score: number | null;
+    /** 1-based rank among the selected scores on this event, for counted/dropped. */
+    rank?: number;
 }
 
-// Replaces every selection in `toWeek` with a copy of `fromWeek`'s —
-// backs both "Import Last Week" (one target week) and "Populate All Future
-// Weeks" (called once per remaining week).
-export async function copyWeekSelections(
-    leagueMemberId: number,
-    leagueId: number,
-    seasonYear: number,
-    fromWeek: number,
-    toWeek: number
-): Promise<void> {
-    const source = await fetchSelections(leagueMemberId, seasonYear, fromWeek);
-    await clearWeek(leagueMemberId, seasonYear, toWeek);
-    const rows = [...source.entries()].flatMap(([gymnastId, events]) =>
-        [...events].map((event) => ({ league_member_id: leagueMemberId, league_id: leagueId, gymnast_id: gymnastId, event, season_year: seasonYear, week_number: toWeek }))
-    );
-    if (rows.length === 0) return;
-    const { error } = await supabase.from('lineup_selections').insert(rows);
-    if (error) throw error;
+export interface EventBreakdown {
+    total: number;
+    best: number;
+    up: number;
+    counted: number[];
+    dropped: number[];
+}
+
+export interface WeekBreakdown {
+    cells: Map<string, CellResult>;
+    events: Record<Event, EventBreakdown>;
+    total: number;
+    maxPossible: number;
+    missed: { gymnastId: number; event: Event; score: number; wouldRank: number }[];
+    hasAnyScores: boolean;
+}
+
+export const cellKey = (gymnastId: number, event: Event) => `${gymnastId}-${event}`;
+
+export function computeWeekBreakdown(rosterIds: number[], selections: SelectionMap, scores: WeekScoreRow[], countScore: number): WeekBreakdown {
+    const scoreByKey = new Map<string, number>();
+    for (const s of scores) scoreByKey.set(cellKey(s.gymnastId, s.event), s.score);
+
+    const cells = new Map<string, CellResult>();
+    const events = {} as Record<Event, EventBreakdown>;
+    const missed: WeekBreakdown['missed'] = [];
+    let total = 0;
+    let maxPossible = 0;
+
+    for (const event of EVENTS) {
+        const up = rosterIds
+            .filter((id) => selections.get(id)?.has(event))
+            .map((id) => ({ id, score: scoreByKey.get(cellKey(id, event)) ?? null }));
+        const ranked = [...up].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+        const counted: number[] = [];
+        const dropped: number[] = [];
+        ranked.forEach((row, i) => {
+            const isCounted = row.score !== null && i < countScore;
+            if (isCounted) counted.push(row.score as number);
+            else if (row.score !== null) dropped.push(row.score);
+            if (row.score !== null) cells.set(cellKey(row.id, event), { state: isCounted ? 'counted' : 'dropped', score: row.score, rank: i + 1 });
+        });
+        const eventTotal = counted.reduce((a, b) => a + b, 0);
+
+        // Not up: would she have counted if she had been?
+        const selectedScores = ranked.map((r) => r.score ?? 0);
+        for (const id of rosterIds) {
+            if (selections.get(id)?.has(event)) continue;
+            const score = scoreByKey.get(cellKey(id, event));
+            if (score == null) continue;
+            const better = selectedScores.filter((s) => s > score).length;
+            const wouldCount = better < countScore;
+            cells.set(cellKey(id, event), { state: wouldCount ? 'missed' : 'bench', score });
+            if (wouldCount) missed.push({ gymnastId: id, event, score, wouldRank: better + 1 });
+        }
+
+        // Best possible: the top COUNT scores anyone on the roster posted this week.
+        const best = rosterIds
+            .map((id) => scoreByKey.get(cellKey(id, event)))
+            .filter((s): s is number => s != null)
+            .sort((a, b) => b - a)
+            .slice(0, countScore)
+            .reduce((a, b) => a + b, 0);
+
+        events[event] = { total: eventTotal, best, up: up.length, counted, dropped };
+        total += eventTotal;
+        maxPossible += best;
+    }
+
+    missed.sort((a, b) => b.score - a.score);
+    return { cells, events, total, maxPossible, missed, hasAnyScores: scores.length > 0 };
+}
+
+export function fmtScore(n: number | null | undefined, digits = 3): string {
+    return n == null ? '—' : n.toFixed(digits);
+}
+
+export function ordinal(n: number): string {
+    const s = ['th', 'st', 'nd', 'rd'];
+    const v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }

@@ -49,7 +49,7 @@ import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { useModals } from '../lib/ModalsContext';
 
-const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.Element }[] = [
+export const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.Element }[] = [
     { value: 'books', label: 'Books', icon: <BooksIcon size={20} /> },
     { value: 'butterfly', label: 'Butterfly', icon: <ButterflyIcon size={20} /> },
     { value: 'coins', label: 'Coins', icon: <CoinsIcon size={20} /> },
@@ -82,14 +82,14 @@ const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.Element
 
 const STEP_LABELS = ['League Details', 'League Rules', 'Draft Settings', 'Trade Settings'];
 
-const PRESETS: { label: string; rosterSize: number; upCount: number; countScore: number }[] = [
+export const PRESETS: { label: string; rosterSize: number; upCount: number; countScore: number }[] = [
     { label: 'Standard', rosterSize: 20, upCount: 10, countScore: 5 },
     { label: 'Hardcore', rosterSize: 20, upCount: 5, countScore: 5 },
     { label: 'Florida', rosterSize: 20, upCount: 20, countScore: 5 },
     { label: 'Deep', rosterSize: 30, upCount: 20, countScore: 5 }
 ];
 
-const WAIVER_DAY_OPTIONS: { value: string; label: string }[] = [
+export const WAIVER_DAY_OPTIONS: { value: string; label: string }[] = [
     { value: 'sun_2359', label: 'Sunday 11:59 PM' },
     { value: 'mon_2359', label: 'Monday 11:59 PM' },
     { value: 'tue_2359', label: 'Tuesday 11:59 PM' },
@@ -99,13 +99,13 @@ const WAIVER_DAY_OPTIONS: { value: string; label: string }[] = [
     { value: 'sat_2359', label: 'Saturday 11:59 PM' }
 ];
 
-const DRAFT_ORDER_OPTIONS: { value: DraftOrder; label: string }[] = [
+export const DRAFT_ORDER_OPTIONS: { value: DraftOrder; label: string }[] = [
     { value: 'snake', label: 'Snake (1,2,3,4,4,3,2,1)' },
     { value: 'rotating', label: 'Rotating (1,2,3,4,2,3,4,1)' },
     { value: 'fixed', label: 'Fixed (1,2,3,4,1,2,3,4)' }
 ];
 
-const WAIVER_PRIORITY_OPTIONS: { value: WaiverPriority; label: string }[] = [
+export const WAIVER_PRIORITY_OPTIONS: { value: WaiverPriority; label: string }[] = [
     { value: 'reverse_snake', label: 'Reverse draft order snake (4,3,2,1,1,2,3,4)' },
     { value: 'reverse_rotating', label: 'Reverse draft order rotating (1,2,3,4,2,3,4,1)' },
     { value: 'reverse_fixed', label: 'Reverse draft order fixed (1,2,3,4,1,2,3,4)' }

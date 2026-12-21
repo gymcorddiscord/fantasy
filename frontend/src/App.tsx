@@ -2,6 +2,9 @@ import { HashRouter, Route, Routes, Navigate } from 'react-router-dom';
 import { LoadingIndicator } from 'gymcord-design-system';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { ModalsProvider } from './lib/ModalsContext';
+import { SeasonProvider } from './lib/SeasonContext';
+import { ToastProvider } from './components/Toast';
+import { TestSiteBanner } from './components/TestSiteBanner';
 import { AppHeader } from './components/AppHeader';
 import { FeedbackButton } from './components/FeedbackButton';
 import { Footer } from './components/Footer';
@@ -17,26 +20,13 @@ import { AddGymnasts } from './pages/AddGymnasts';
 import { Lineups } from './pages/Lineups';
 import { Leaderboard } from './pages/Leaderboard';
 import { Analytics } from './pages/Analytics';
+import { Trades } from './pages/Trades';
 import { Credits } from './pages/Credits';
 import { AdminScoresImport } from './pages/AdminScoresImport';
+import { Admin } from './pages/Admin';
 import { takePendingJoinCode } from './lib/pendingJoin';
 import { api } from './lib/api';
-import { randomTeamName, randomTeamColors } from './lib/randomTeam';
 import { ReactElement, useEffect, useState } from 'react';
-
-// The QA Sandbox League every new user gets auto-joined into so they land
-// somewhere with real data to try the Lineups page — see RedirectIfAuthed
-// below. Prototype-only convenience (lineups-page-requirements.md §14),
-// gated on IS_PROTOTYPE_BUILD below so real production users are never
-// auto-enrolled into a fake league.
-const QA_SANDBOX_LEAGUE_CODE = 'QATEST';
-
-// True only for the prototype build deployed by deploy-prototype.yml, which
-// passes --base=/gymcord-fantasy-web-app/prototype/<slug>/ — the production
-// build (deploy.yml) always uses the default '/' base. Used to keep
-// prototype-only conveniences (like QA_SANDBOX_LEAGUE_CODE auto-join) out of
-// real production, without needing a separate build-time secret/env var.
-const IS_PROTOTYPE_BUILD = import.meta.env.BASE_URL.includes('/prototype/');
 
 // HashRouter (not BrowserRouter) because this deploys as a static site on
 // GitHub Pages, which has no server-side rewrite rule for deep links —
@@ -74,14 +64,11 @@ function RequireAdmin({ children }: { children: ReactElement }) {
     return children;
 }
 
-// Resolves where a signed-in user's "default view" should be: their first
-// league's Lineups page, auto-joining them into the QA Sandbox League first
-// if they don't have any league yet and this is the prototype build (see
-// QA_SANDBOX_LEAGUE_CODE/IS_PROTOTYPE_BUILD above). `target` is `undefined`
-// while still resolving, `null` once resolved if there's genuinely nowhere
-// better to send them (production build, or auto-join failed) — callers
-// must treat `null` as "show the real dashboard, don't redirect again," or a
-// failed lookup loops forever between /home and here.
+// Resolves where a signed-in user's "default view" should be: a pending
+// invite first, then their league's Lineups page if they have exactly one.
+// `target` is `undefined` while resolving and `null` when the Home dashboard
+// is the right place (no leagues, or several) — callers must treat `null` as
+// "show the dashboard, don't redirect again," or /home would loop.
 function useDefaultLeagueTarget(): string | null | undefined {
     const { user } = useAuth();
     const [target, setTarget] = useState<string | null | undefined>(undefined);
@@ -99,23 +86,15 @@ function useDefaultLeagueTarget(): string | null | undefined {
                 return;
             }
             try {
+                // One league: straight to its lineup. Two or more: the Home
+                // dashboard, which shows every league at a glance.
                 const leagues = await api.myLeagues();
-                if (leagues.length > 0) {
+                if (leagues.length === 1) {
                     if (!cancelled) setTarget(`/leagues/${leagues[0].id}/lineups`);
                     return;
                 }
-                if (IS_PROTOTYPE_BUILD) {
-                    const qaLeague = await api.getLeagueByCode(QA_SANDBOX_LEAGUE_CODE);
-                    if (qaLeague) {
-                        const [color1, color2] = randomTeamColors();
-                        const membership = await api.joinLeague(qaLeague.id, randomTeamName(), color1, color2);
-                        if (!cancelled) setTarget(`/leagues/${membership.id}/lineups`);
-                        return;
-                    }
-                }
             } catch {
-                // Auto-join failed (name collision, QATEST missing, network) —
-                // fall back to the real dashboard rather than getting stuck.
+                // Fall back to the dashboard rather than getting stuck.
             }
             if (!cancelled) setTarget(null);
         })();
@@ -160,6 +139,7 @@ function Shell() {
     const { loading } = useAuth();
     return (
         <div className="app-shell">
+            <TestSiteBanner />
             <AppHeader />
             {/* Create League and Build Your Roster are modals, not routes —
                 mounted here so opening either one never navigates away from
@@ -213,6 +193,14 @@ function Shell() {
                         }
                     />
                     <Route
+                        path="/admin"
+                        element={
+                            <RequireAdmin>
+                                <Admin />
+                            </RequireAdmin>
+                        }
+                    />
+                    <Route
                         path="/admin/scores-import"
                         element={
                             <RequireAdmin>
@@ -255,6 +243,14 @@ function Shell() {
                         }
                     />
                     <Route
+                        path="/leagues/:membershipId/trades"
+                        element={
+                            <RequireAuth>
+                                <Trades />
+                            </RequireAuth>
+                        }
+                    />
+                    <Route
                         path="/leagues/:membershipId/analytics"
                         element={
                             <RequireAuth>
@@ -276,9 +272,13 @@ export default function App() {
     return (
         <HashRouter>
             <AuthProvider>
-                <ModalsProvider>
-                    <Shell />
-                </ModalsProvider>
+                <SeasonProvider>
+                    <ToastProvider>
+                        <ModalsProvider>
+                            <Shell />
+                        </ModalsProvider>
+                    </ToastProvider>
+                </SeasonProvider>
             </AuthProvider>
         </HashRouter>
     );

@@ -11,7 +11,7 @@ const STEPS = [
     },
     {
         title: 'Track real scores',
-        body: 'Every 2026 meet result feeds your team total, straight from vault, bars, beam, and floor.',
+        body: 'Every NCAA meet result feeds your team total, straight from vault, bars, beam, and floor.',
     },
 ];
 
