@@ -2644,3 +2644,17 @@ a.nav-tile:hover {
         grid-column: auto;
     }
 }
+
+/* Test site banner (beta branch only, see main.tsx) */
+.test-site-banner {
+    background: #ff8a00;
+    color: #1a1000;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 6px 12px;
+}
+.test-site-banner a {
+    color: inherit;
+    text-decoration: underline;
+}
