@@ -2827,3 +2827,34 @@ html:root, html:root[data-theme='light'] {
 .gds-logged-out-header__actions > .gds-button { display: none; }
 .landing-discord { display: inline-flex; }
 @media (max-width: 640px) { .landing-discord { width: 100%; justify-content: center; } }
+
+/* Phones: only the name column sticks, so scores keep their room */
+@media (max-width: 480px) {
+  .gymnast-table th.th-sticky--team,
+  .gymnast-table td.td-sticky--team { position: static; left: auto; min-width: 0; max-width: none; overflow: visible; box-shadow: none; white-space: nowrap; }
+}
+
+/* Pop-ups: page behind stays still, and the pop-up always fits the screen */
+html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop),
+html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden; }
+.gymnast-modal-backdrop { overscroll-behavior: contain; }
+.gymnast-modal { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+.gds-dialog { max-height: min(85vh, calc(100dvh - 32px)); }
+.gds-dialog-backdrop { overscroll-behavior: contain; }
+
+/* Columns menu: wrap into rows so it fits a phone screen */
+@media (max-width: 600px) {
+  .columns-menu__panel { width: calc(100vw - 64px); max-width: 420px; flex-wrap: wrap; gap: 14px 18px; max-height: 70vh; overflow-y: auto; }
+  .columns-menu__group { flex: 1 1 72px; }
+}
+
+/* Create a league: full screen on phones, one scroll area */
+@media (max-width: 600px) {
+  .gds-dialog-backdrop:has(> .gds-dialog[aria-label="Create a League"]),
+  .gds-dialog-backdrop:has(> .gds-dialog[aria-label="League created"]) { padding: 0; align-items: stretch; top: var(--test-banner-h, 0px); }
+  .gds-dialog[aria-label="Create a League"],
+  .gds-dialog[aria-label="League created"] {
+    max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+}
