@@ -68,6 +68,7 @@ export function ViewLeague() {
     const [leaving, setLeaving] = useState(false);
 
     const [linkCopied, setLinkCopied] = useState(false);
+    const [rulesOpen, setRulesOpen] = useState(false);
     const season = useSeason();
     const toast = useToast();
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
@@ -295,7 +296,13 @@ export function ViewLeague() {
                             side="left"
                             content={`${memberCount} team${memberCount === 1 ? '' : 's'} · ${membership.league.upCount} up, ${membership.league.countScore} count · ${tradeRulesSummary(membership.league)} · Preseason`}
                         >
-                            <button type="button" className="gear-button" aria-label="League rules">
+                            <button
+                                type="button"
+                                className={`gear-button${rulesOpen ? ' gear-button--on' : ''}`}
+                                aria-label="League rules"
+                                aria-expanded={rulesOpen}
+                                onClick={() => setRulesOpen((o) => !o)}
+                            >
                                 <InfoIcon size={18} />
                             </button>
                         </Tooltip>
@@ -307,6 +314,11 @@ export function ViewLeague() {
                     </div>
                 </div>
 
+                {rulesOpen && (
+                    <p className="league-summary__rules" role="status">
+                        {`${memberCount} team${memberCount === 1 ? '' : 's'} · ${membership.league.upCount} up, ${membership.league.countScore} count · ${tradeRulesSummary(membership.league)}`}
+                    </p>
+                )}
                 {autodraftPending ? (
                     <DraftListSummary
                         key={draftListVersion}

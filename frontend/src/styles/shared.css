@@ -265,3 +265,11 @@ img.school-logo {
 @media (max-width: 480px) {
     .school-logo:not(.school-logo--lg) { width: 22px !important; height: 22px !important; }
 }
+
+/* Draft list: one-tap Gymcord list. */
+.dl-gcl { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.dl-gcl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dl-gcl strong { font-size: 0.95rem; }
+.dl-gcl span { font-size: 0.8rem; color: var(--text-secondary); }
+.dl-gcl .gds-button { flex: none; height: 38px; padding: 0 14px; font-size: 13px; }
+.dl-note { margin: 0 0 10px; font-size: 0.85rem; color: var(--accent); }

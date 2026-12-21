@@ -2827,3 +2827,23 @@ html:root, html:root[data-theme='light'] {
 .gds-logged-out-header__actions > .gds-button { display: none; }
 .landing-discord { display: inline-flex; }
 @media (max-width: 640px) { .landing-discord { width: 100%; justify-content: center; } }
+
+/* Phone design pass. */
+@media (max-width: 480px) { .gymnast-table th.th-sticky--team, .gymnast-table td.td-sticky--team { position: static; left: auto; min-width: 0; max-width: none; overflow: visible; box-shadow: none; white-space: nowrap; } }
+html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop), html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden; }
+.gymnast-modal-backdrop { overscroll-behavior: contain; }
+.gymnast-modal { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+.gds-dialog { max-height: min(85vh, calc(100dvh - 32px)); }
+.gds-dialog-backdrop { overscroll-behavior: contain; }
+@media (max-width: 600px) { .columns-menu__panel { width: calc(100vw - 64px); max-width: 420px; flex-wrap: wrap; gap: 14px 18px; max-height: 70vh; overflow-y: auto; } .columns-menu__group { flex: 1 1 72px; } }
+@media (max-width: 600px) {
+    .gds-dialog-backdrop, .gymnast-modal-backdrop { padding: 0; align-items: stretch; top: var(--test-banner-h, 0px); }
+    .gds-dialog, .gds-dialog--lg { max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+    .gds-dialog__body { flex: 1; }
+    .gymnast-modal { max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+}
+@media (hover: none) { .gds-tooltip { display: none !important; } }
+.league-summary__rules { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-secondary); font-size: 0.9rem; line-height: 1.45; }
+.gear-button--on { background: var(--surface-2); color: var(--accent); }
+@media (max-width: 600px) { .page { padding: 16px 12px 88px; } .page-narrow { margin: 16px auto; padding: 0 12px 88px; } .card { padding: 16px; } h1.page-title { font-size: 24px; } }
+.week-pill .gds-week-switcher__menu { position: absolute !important; top: calc(100% + 6px) !important; bottom: auto !important; left: 50% !important; max-height: min(60vh, 420px) !important; }
