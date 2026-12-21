@@ -44,3 +44,4 @@
 .tour__foot .gds-button { height: 38px; padding: 0 18px; }
 @keyframes tour-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tour__card, .tour__hole, .tour__arrow { animation: none; transition: none; } }
+.tour__foot .gds-button, .tour__foot .gds-button:focus, .tour__foot .gds-button:focus-visible { outline: none; box-shadow: none; border-color: transparent; }

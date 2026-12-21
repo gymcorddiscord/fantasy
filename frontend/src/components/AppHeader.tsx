@@ -144,14 +144,20 @@ export function AppHeader() {
         navigate('/');
     }
 
+    // Remember the last league opened, so /home can send people back to it.
+    const lastLeagueId = location.pathname.match(/^\/leagues\/(\d+)/)?.[1];
+    useEffect(() => {
+        if (lastLeagueId && user) localStorage.setItem(`gymcord-last-league:${user.id}`, lastLeagueId);
+    }, [lastLeagueId, user?.id]);
+
     if (!user) {
         return (
             <LoggedOutHeader
                 logoHref="#/home"
                 theme={theme}
                 onThemeToggle={setTheme}
-                onLogIn={() => navigate('/login')}
-                onSignUp={() => navigate('/register')}
+                onLogIn={() => navigate('/')}
+                onSignUp={() => navigate('/')}
             />
         );
     }
@@ -260,7 +266,7 @@ export function AppHeader() {
                     <Link to="/home" className="gds-app-header__logo-link">
                         <Logo />
                     </Link>
-                    {leagueOptions.length > 0 && (
+                    {myLeagues.length > 0 && (
                         <LeagueSwitcher leagues={leagueOptions} activeLeagueId={null} onChange={handleLeagueChange} />
                     )}
                     <div className="gds-app-header__actions">

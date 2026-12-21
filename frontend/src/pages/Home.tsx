@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LoadingIndicator, PlusIcon } from 'gymcord-design-system';
+import { LoadingIndicator } from 'gymcord-design-system';
 import { api, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useModals } from '../lib/ModalsContext';
@@ -100,123 +100,164 @@ export function Home() {
     const lock = openWeek ? lockAt(season.season, openWeek) : null;
     const msLeft = lock ? lock.getTime() - season.now.getTime() : 0;
 
+    const doneCount = (cards ?? []).filter((c) => EVENTS.every((e) => c.picks[e] >= c.membership.league.upCount)).length;
+    const firstName = user?.displayName?.split(' ')[0];
+
+    const sideLinks = (
+        <aside className="hm-side">
+            <Link to="/gymnasts" className="hm-side__link">
+                <span className="hm-side__t">Gymnast stats</span>
+                <span className="hm-side__s">Averages and NQS for every gymnast</span>
+            </Link>
+            <Link to="/join" className="hm-side__link">
+                <span className="hm-side__t">Join a league</span>
+                <span className="hm-side__s">Got an invite code? Enter it here</span>
+            </Link>
+            <button type="button" className="hm-side__link" onClick={openCreateLeague}>
+                <span className="hm-side__t">Start a league</span>
+                <span className="hm-side__s">Host your own and invite friends</span>
+            </button>
+            {user?.role === 'admin' && (
+                <Link to="/admin" className="hm-side__link">
+                    <span className="hm-side__t">Admin</span>
+                </Link>
+            )}
+        </aside>
+    );
+
     return (
         <main className="page page--wide hm">
             <header className="hm-head">
-                <div>
-                    <h1 className="hm-title">{greeting}</h1>
-                    <p className="hm-sub">
-                        {user?.displayName ? `${user.displayName} · ` : ''}
-                        {season.phase === 'preseason'
-                            ? `Preseason. Week 1 locks ${lock ? formatLock(lock) : ''}.`
-                            : season.phase === 'postseason'
-                              ? `The ${season.season} season is complete.`
-                              : `Week ${season.week} is open.`}
-                    </p>
-                </div>
-                {lock && (
-                    <div className={`hm-lock${msLeft < 24 * 3600 * 1000 ? ' hm-lock--soon' : ''}`}>
-                        <span className="hm-lock__label">Week {openWeek} locks in</span>
-                        <span className="hm-lock__time">{formatCountdown(msLeft)}</span>
+                <p className="hm-hello">{firstName ? `Hi, ${firstName}` : 'Welcome back'}</p>
+                <h1 className="hm-title">{greeting}</h1>
+            </header>
+
+            {lock && cards && cards.length > 0 && (
+                <section className={`hm-lock${msLeft < 24 * 3600 * 1000 ? ' hm-lock--soon' : ''}`}>
+                    <div className="hm-lock__left">
+                        <span className="hm-lock__label">
+                            {season.phase === 'preseason' ? 'Season starts soon' : `Week ${openWeek} is open`}
+                        </span>
+                        <span className="hm-lock__line">
+                            Lineups lock in <strong className="hm-lock__time">{formatCountdown(msLeft)}</strong>
+                        </span>
                         <span className="hm-lock__when">{formatLock(lock)}</span>
                     </div>
-                )}
-            </header>
+                    {cards && cards.length > 0 && (
+                        <div className="hm-lock__right">
+                            <span className="hm-lock__count">
+                                {doneCount}/{cards.length}
+                            </span>
+                            <span className="hm-lock__countl">lineups set</span>
+                        </div>
+                    )}
+                </section>
+            )}
+            {!lock && season.phase === 'postseason' && <p className="hm-sub">The {season.season} season is over. See you next year.</p>}
 
             {cards === null ? (
                 <div className="full-page-loader">
                     <LoadingIndicator />
                 </div>
             ) : cards.length === 0 ? (
-                <section className="hm-empty">
-                    <h2>You're not in a league yet</h2>
-                    <p>Create one and invite friends with a link, or join with the code someone sent you.</p>
-                    <div className="hm-actions">
-                        <Link to="/join" className="gds-button gds-button--primary">
-                            Join a League
+                <section className="hm-start">
+                    <h2 className="hm-start__title">Get into a league</h2>
+                    <p className="hm-start__sub">Join a friend's league or host your own.</p>
+                    <div className="hm-start__grid">
+                        <Link to="/join" className="hm-opt">
+                            <span className="hm-opt__t">Join a league</span>
+                            <span className="hm-opt__s">Use the invite link or code your league host sent you.</span>
+                            <span className="gds-button gds-button--primary hm-opt__btn">Enter code</span>
                         </Link>
-                        <button type="button" className="gds-button gds-button--secondary" onClick={openCreateLeague}>
-                            Create a League
+                        <button type="button" className="hm-opt" onClick={openCreateLeague}>
+                            <span className="hm-opt__t">Host a league</span>
+                            <span className="hm-opt__s">Pick the rules and draft style, then share the invite link.</span>
+                            <span className="gds-button gds-button--secondary hm-opt__btn">Start a league</span>
                         </button>
                     </div>
+                    <Link to="/gymnasts" className="hm-start__more">Browse gymnast stats while you wait</Link>
                 </section>
             ) : (
-                <>
-                    <ul className="hm-grid">
-                        {cards.map((c) => {
-                            const m = c.membership;
-                            const up = m.league.upCount;
-                            const set = EVENTS.reduce((s, e) => s + Math.min(c.picks[e], up), 0);
-                            const full = set === up * 4;
-                            const empty = set === 0;
-                            return (
-                                <li key={m.id} className="hm-card">
-                                    <Link to={`/leagues/${m.id}/lineups`} className="hm-card__main">
-                                        <span className="hm-card__head">
-                                            <LeagueBadge icon={m.league.leagueIcon} color1={m.teamColor1} color2={m.teamColor2} size="md" />
-                                            <span className="hm-card__names">
-                                                <span className="hm-card__team">{m.teamName}</span>
-                                                <span className="hm-card__league">{m.league.name}</span>
+                <div className="hm-layout">
+                    <section>
+                        <h2 className="hm-h2">Your leagues</h2>
+                        <ul className="hm-list">
+                            {cards.map((c) => {
+                                const m = c.membership;
+                                const up = m.league.upCount;
+                                const set = EVENTS.reduce((s, e) => s + Math.min(c.picks[e], up), 0);
+                                const full = set === up * 4;
+                                return (
+                                    <li key={m.id} className="hm-card">
+                                        <div className="hm-card__top">
+                                            <Link to={`/leagues/${m.id}`} className="hm-card__id">
+                                                <span className="hm-badge">
+                                                    <LeagueBadge icon={m.league.leagueIcon} color1={m.teamColor1} color2={m.teamColor2} size="md" />
+                                                </span>
+                                                <span className="hm-card__names">
+                                                    <span className="hm-card__team">{m.teamName}</span>
+                                                    <span className="hm-card__league">{m.league.name}</span>
+                                                </span>
+                                            </Link>
+                                            <span className="hm-rank">
+                                                <span className="hm-rank__v">{c.rank ? ordinal(c.rank) : '—'}</span>
+                                                <span className="hm-rank__l">of {c.teamsCount || '—'}</span>
                                             </span>
-                                        </span>
-                                        <span className="hm-card__stats">
+                                        </div>
+                                        <div className="hm-card__stats">
                                             <span className="hm-stat">
-                                                <span className="hm-stat__v">{c.rank ? ordinal(c.rank) : '—'}</span>
-                                                <span className="hm-stat__l">of {c.teamsCount || '—'}</span>
-                                            </span>
-                                            <span className="hm-stat">
+                                                <span className="hm-stat__l">Season</span>
                                                 <span className="hm-stat__v">{c.total != null ? fmtScore(c.total) : '—'}</span>
-                                                <span className="hm-stat__l">season</span>
                                             </span>
                                             <span className="hm-stat">
+                                                <span className="hm-stat__l">{c.lastWeek ? `Week ${c.lastWeek}` : 'Last week'}</span>
                                                 <span className="hm-stat__v">{c.lastWeekScore != null ? fmtScore(c.lastWeekScore) : '—'}</span>
-                                                <span className="hm-stat__l">{c.lastWeek ? `week ${c.lastWeek}` : 'last week'}</span>
                                             </span>
-                                        </span>
+                                        </div>
                                         {openWeek && (
-                                            <span className={`hm-lineup${full ? ' hm-lineup--full' : empty ? ' hm-lineup--empty' : ''}`}>
-                                                <span className="hm-lineup__text">
-                                                    {full ? `Week ${openWeek} lineup is set` : empty ? `No Week ${openWeek} lineup yet` : `Week ${openWeek} lineup: ${set} of ${up * 4} spots`}
-                                                </span>
-                                                <span className="hm-lineup__evts">
-                                                    {EVENTS.map((e) => (
-                                                        <span key={e} className={`hm-evt${c.picks[e] >= up ? ' hm-evt--full' : c.picks[e] > 0 ? ' hm-evt--part' : ''}`}>
-                                                            {EVENT_SHORT[e]} {c.picks[e]}/{up}
-                                                        </span>
-                                                    ))}
-                                                </span>
-                                            </span>
+                                            <div className="hm-lineup">
+                                                <div className="hm-lineup__head">
+                                                    <span className="hm-lineup__title">Week {openWeek} lineup</span>
+                                                    <span className={`hm-lineup__state${full ? ' is-full' : set === 0 ? ' is-empty' : ''}`}>
+                                                        {full ? 'Set' : set === 0 ? 'Not started' : `${set} of ${up * 4}`}
+                                                    </span>
+                                                </div>
+                                                <div className="hm-bars">
+                                                    {EVENTS.map((e) => {
+                                                        const n = Math.min(c.picks[e], up);
+                                                        return (
+                                                            <span key={e} className="hm-bar">
+                                                                <span className="hm-bar__track">
+                                                                    <span className={`hm-bar__fill${n >= up ? ' is-full' : ''}`} style={{ width: `${(n / up) * 100}%` }} />
+                                                                </span>
+                                                                <span className="hm-bar__l">
+                                                                    {EVENT_SHORT[e]} <span className="hm-bar__n">{n}/{up}</span>
+                                                                </span>
+                                                            </span>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
                                         )}
-                                    </Link>
-                                    <span className="hm-card__links">
-                                        <Link to={`/leagues/${m.id}/leaderboard`}>Standings</Link>
-                                        <Link to={`/leagues/${m.id}/trades`}>Trades</Link>
-                                        <Link to={`/leagues/${m.id}`}>Roster</Link>
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                    <div className="hm-actions">
-                        <Link to="/join" className="gds-button gds-button--secondary">
-                            <span className="gds-button__icon">
-                                <PlusIcon size={16} />
-                            </span>
-                            Join a League
-                        </Link>
-                        <button type="button" className="gds-button gds-button--secondary" onClick={openCreateLeague}>
-                            <span className="gds-button__icon">
-                                <PlusIcon size={16} />
-                            </span>
-                            Create a League
-                        </button>
-                        {user?.role === 'admin' && (
-                            <Link to="/admin" className="gds-button gds-button--tertiary">
-                                Admin
-                            </Link>
-                        )}
-                    </div>
-                </>
+                                        <div className="hm-card__foot">
+                                            <Link
+                                                to={`/leagues/${m.id}/lineups`}
+                                                className={`gds-button ${full ? 'gds-button--secondary' : 'gds-button--primary'} hm-card__cta`}
+                                            >
+                                                {full ? 'Review lineup' : 'Set lineup'}
+                                            </Link>
+                                            <span className="hm-card__links">
+                                                <Link to={`/leagues/${m.id}/leaderboard`}>Standings</Link>
+                                                <Link to={`/leagues/${m.id}/trades`}>Trades</Link>
+                                            </span>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </section>
+                    {sideLinks}
+                </div>
             )}
         </main>
     );

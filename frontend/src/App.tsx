@@ -10,8 +10,6 @@ import { SwitcherTour } from './components/SwitcherTour';
 import { FeedbackButton } from './components/FeedbackButton';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
-import { Login } from './pages/Login';
-import { Register } from './pages/Register';
 import { Home } from './pages/Home';
 import { Gymnasts } from './pages/Gymnasts';
 import { CreateLeague } from './pages/CreateLeague';
@@ -53,7 +51,7 @@ function RequireAuth({ children }: { children: ReactElement }) {
     const { user, loading } = useAuth();
     if (DEV_BYPASS_AUTH) return children;
     if (loading) return <PageLoader />;
-    if (!user) return <Navigate to="/login" replace />;
+    if (!user) return <Navigate to="/" replace />;
     return children;
 }
 
@@ -61,15 +59,15 @@ function RequireAdmin({ children }: { children: ReactElement }) {
     const { user, loading } = useAuth();
     if (DEV_BYPASS_AUTH) return children;
     if (loading) return <PageLoader />;
-    if (!user) return <Navigate to="/login" replace />;
+    if (!user) return <Navigate to="/" replace />;
     if (user.role !== 'admin') return <Navigate to="/home" replace />;
     return children;
 }
 
 // Resolves where a signed-in user's "default view" should be: a pending
-// invite first, then their league's Lineups page if they have exactly one.
-// `target` is `undefined` while resolving and `null` when the Home dashboard
-// is the right place (no leagues, or several) — callers must treat `null` as
+// invite first, then a league's Lineups page if they're in any league.
+// `target` is `undefined` while resolving and `null` when the Home page
+// is the right place (no leagues yet) — callers must treat `null` as
 // "show the dashboard, don't redirect again," or /home would loop.
 function useDefaultLeagueTarget(): string | null | undefined {
     const { user } = useAuth();
@@ -88,11 +86,14 @@ function useDefaultLeagueTarget(): string | null | undefined {
                 return;
             }
             try {
-                // One league: straight to its lineup. Two or more: the Home
-                // dashboard, which shows every league at a glance.
+                // Anyone in a league goes straight to a Lineups page: the
+                // league they last opened, else their first one. Home is
+                // only for people with no league yet.
                 const leagues = await api.myLeagues();
-                if (leagues.length === 1) {
-                    if (!cancelled) setTarget(`/leagues/${leagues[0].id}/lineups`);
+                if (leagues.length > 0) {
+                    const last = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
+                    const pick = leagues.find((l) => l.id === last) ?? leagues[0];
+                    if (!cancelled) setTarget(`/leagues/${pick.id}/lineups`);
                     return;
                 }
             } catch {
@@ -163,22 +164,9 @@ function Shell() {
                             </RedirectIfAuthed>
                         }
                     />
-                    <Route
-                        path="/login"
-                        element={
-                            <RedirectIfAuthed>
-                                <Login />
-                            </RedirectIfAuthed>
-                        }
-                    />
-                    <Route
-                        path="/register"
-                        element={
-                            <RedirectIfAuthed>
-                                <Register />
-                            </RedirectIfAuthed>
-                        }
-                    />
+                    {/* Sign-in lives on the landing page now; old links land there. */}
+                    <Route path="/login" element={<Navigate to="/" replace />} />
+                    <Route path="/register" element={<Navigate to="/" replace />} />
                     <Route
                         path="/home"
                         element={

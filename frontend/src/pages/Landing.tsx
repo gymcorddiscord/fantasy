@@ -1,21 +1,15 @@
-import { Link } from 'react-router-dom';
+import { SignInWithDiscordButton } from 'gymcord-design-system';
+import { useAuth } from '../lib/AuthContext';
 
 export function Landing() {
+    const { signInWithDiscord } = useAuth();
     return (
         <main className="page">
             <section className="landing-hero">
                 <h1>Fantasy gymnastics for gym fans, by gym fans.</h1>
-                <p>
-                    Create a team, set your lineup each week across all four events, and see how your
-                    picks stack up once the routines are scored.
-                </p>
+                <p>Free to use for Gymcord members and no ads!</p>
                 <div className="cta-row">
-                    <Link to="/register" className="gds-button gds-button--primary">
-                        Create an account
-                    </Link>
-                    <Link to="/login" className="gds-button gds-button--secondary">
-                        Log In
-                    </Link>
+                    <SignInWithDiscordButton label="Log in with Discord" onClick={signInWithDiscord} className="landing-discord" />
                 </div>
             </section>
         </main>

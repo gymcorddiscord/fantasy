@@ -44,6 +44,7 @@ import { useToast } from '../components/Toast';
 import { GymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
 import { withHostOverride } from '../lib/hostOverride';
+import { rankBySearch } from '../lib/search';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
 type EventPick = 'all' | Event;
@@ -562,11 +563,13 @@ export function FreeAgentPicker({
     useEffect(() => setLimit(60), [q, event]);
     const matches = useMemo(() => {
         if (!free) return [];
-        const term = q.trim().toLowerCase();
-        return free
-            .filter((g) => (event === 'all' ? true : g.events[event]))
-            .filter((g) => !term || `${g.firstName} ${g.lastName} ${g.team.shortName} ${g.team.name}`.toLowerCase().includes(term))
-            .sort((a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0));
+        const term = q.trim();
+        // Best text match first when searching; season average breaks ties (and orders everything otherwise).
+        return rankBySearch(
+            free.filter((g) => (event === 'all' ? true : g.events[event])),
+            term,
+            (a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0)
+        );
     }, [free, q, event]);
     const list = matches.slice(0, limit);
 
