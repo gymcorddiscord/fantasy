@@ -1,20 +1,5 @@
 import { Link } from 'react-router-dom';
 
-const STEPS = [
-    {
-        title: 'Draft your roster',
-        body: "Pick gymnasts from any NCAA program before the season's first salute. Your league sets the roster size.",
-    },
-    {
-        title: 'Set your weekly lineup',
-        body: 'Choose who competes each week, per apparatus. Your league’s UP and COUNT rules decide how many scores count.',
-    },
-    {
-        title: 'Track real scores',
-        body: 'Every NCAA meet result feeds your team total, straight from vault, bars, beam, and floor.',
-    },
-];
-
 export function Landing() {
     return (
         <main className="page">
@@ -32,16 +17,6 @@ export function Landing() {
                         Log In
                     </Link>
                 </div>
-            </section>
-
-            <section className="feature-grid">
-                {STEPS.map((step, i) => (
-                    <div className="feature-card" key={step.title}>
-                        <span className="feature-card__step">{i + 1}</span>
-                        <h3>{step.title}</h3>
-                        <p>{step.body}</p>
-                    </div>
-                ))}
             </section>
         </main>
     );
