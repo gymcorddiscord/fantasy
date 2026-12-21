@@ -178,7 +178,11 @@ export function LeagueInfo() {
                                 <Rule label="Order">{PRIORITY[league.waiverPriority ?? 'reverse_fixed']}</Rule>
                             </>
                         ) : (
-                            <Rule label="How it works">Rosters stay set after the draft. You can't trade gymnasts with other teams.</Rule>
+                            <Rule label="How it works">
+                                {league.lateRosterAdds
+                                    ? 'After Week 1 locks, a team with an open roster spot can still add a free agent.'
+                                    : "Rosters stay set after the draft. You can't trade gymnasts with other teams."}
+                            </Rule>
                         )}
                         {injuryRequests && (
                             <Rule label={isWaiver ? 'Injuries' : 'Swaps'}>

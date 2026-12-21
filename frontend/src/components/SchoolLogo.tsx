@@ -15,7 +15,7 @@ export function SchoolLogo({ team, size = 28 }: { team: Pick<NcaaTeam, 'shortNam
     if (team.logoUrl && !failed) {
         return (
             <img
-                className="school-logo"
+                className={`school-logo${size >= 40 ? ' school-logo--lg' : ''}`}
                 src={`${import.meta.env.BASE_URL}${team.logoUrl}`}
                 alt={team.shortName}
                 width={size}
@@ -27,7 +27,7 @@ export function SchoolLogo({ team, size = 28 }: { team: Pick<NcaaTeam, 'shortNam
         );
     }
     return (
-        <span className="school-logo school-logo--initials" style={{ width: size, height: size, background: team.color ?? undefined }} aria-label={team.shortName}>
+        <span className={`school-logo school-logo--initials${size >= 40 ? ' school-logo--lg' : ''}`} style={{ width: size, height: size, background: team.color ?? undefined }} aria-label={team.shortName}>
             {initials}
         </span>
     );

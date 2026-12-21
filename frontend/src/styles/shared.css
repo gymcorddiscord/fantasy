@@ -261,3 +261,7 @@ img.school-logo {
     .test-host-toggle { padding: 2px 8px; font-size: 0.92em; }
 }
 @media (max-width: 760px) { .test-host-toggle__long { display: none; } }
+/* Phones: smaller logos to save room (the detail sheet keeps its big one). */
+@media (max-width: 480px) {
+    .school-logo:not(.school-logo--lg) { width: 22px !important; height: 22px !important; }
+}
