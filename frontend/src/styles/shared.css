@@ -21,12 +21,12 @@
     object-fit: contain;
     vertical-align: middle;
     box-sizing: border-box;
-    border-radius: 50%;
-    background: #fff;
-    border: 1.5px solid #fff;
-    padding: 2px;
+    padding: 1px;
 }
-[data-theme='light'] .school-logo { border-color: var(--border-default, #d9dce3); }
+/* White outline that follows the logo's own shape, so dark logos stay visible in dark mode. */
+img.school-logo {
+    filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}
 .school-logo--initials {
     display: inline-grid;
     place-items: center;
