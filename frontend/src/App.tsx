@@ -195,6 +195,9 @@ function Shell() {
                             </RequireAuth>
                         }
                     />
+                    {/* Same gymnast pool, readable without signing in: the
+                        gymnasts, ncaa_teams and score tables are public. */}
+                    <Route path="/public/gymnasts" element={<Gymnasts />} />
                     <Route
                         path="/admin"
                         element={
