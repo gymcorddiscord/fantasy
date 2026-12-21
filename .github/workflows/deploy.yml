@@ -1,8 +1,16 @@
-name: Deploy to GitHub Pages
+name: Deploy to GitHub Pages (stable + beta)
+
+# GitHub Pages serves one site per repo, so every deploy publishes BOTH sites
+# together in a single artifact. Otherwise a push to one branch would wipe
+# the other site out.
+#   main -> https://gymcorddiscord.github.io/gymcord-fantasy-web-app/        (stable)
+#   beta -> https://gymcorddiscord.github.io/gymcord-fantasy-web-app/beta/   (test site, shows a TEST banner)
+# A push to either branch rebuilds both. Keep this file identical on main and
+# beta, since GitHub runs the copy from whichever branch was pushed.
 
 on:
   push:
-    branches: [main]
+    branches: [main, beta]
   workflow_dispatch:
 
 permissions:
@@ -18,14 +26,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout stable (main)
+        uses: actions/checkout@v4
         with:
-          path: gymcord-fantasy-web-app
+          ref: main
+          path: stable
+
+      - name: Checkout test site (beta)
+        uses: actions/checkout@v4
+        with:
+          ref: beta
+          path: beta
 
       # frontend/package.json depends on gymcord-design-system via a
-      # file:../../gymcord-design-system path (local dev uses a sibling
-      # checkout) — check that repo out at the same relative path here so
-      # npm ci can resolve it, and build its dist/ since that's gitignored.
+      # file:../../gymcord-design-system path. From stable/frontend and
+      # beta/frontend that resolves to the same folder, so one build serves both.
       - name: Checkout design system
         uses: actions/checkout@v4
         with:
@@ -37,27 +52,42 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: |
-            gymcord-fantasy-web-app/frontend/package-lock.json
+            stable/frontend/package-lock.json
+            beta/frontend/package-lock.json
             gymcord-design-system/package-lock.json
 
       - name: Build design system
         run: npm ci && npm run build
         working-directory: gymcord-design-system
 
-      - name: Install dependencies
-        run: npm ci --prefix gymcord-fantasy-web-app/frontend
-
-      - name: Build
-        run: npm run build --prefix gymcord-fantasy-web-app/frontend
+      - name: Build stable site
+        run: |
+          npm ci --prefix stable/frontend
+          npm run build --prefix stable/frontend
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Build test site
+        run: |
+          npm ci --prefix beta/frontend
+          npm run build --prefix beta/frontend -- --base=/gymcord-fantasy-web-app/beta/
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SITE_ENV: test
+
+      - name: Combine into one Pages artifact
+        run: |
+          mkdir -p site/beta
+          cp -r stable/frontend/dist/. site/
+          cp -r beta/frontend/dist/. site/beta/
 
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: gymcord-fantasy-web-app/frontend/dist
+          path: site
 
   deploy:
     needs: build
