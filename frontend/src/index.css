@@ -1761,6 +1761,7 @@ a.nav-tile:hover {
 }
 .league-summary__icon-actions {
     display: flex;
+    margin-left: auto;
     align-items: center;
     gap: 8px;
 }

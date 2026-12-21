@@ -266,11 +266,8 @@ export function ViewLeague() {
         <main className="page">
             <div className="roster-page">
                 <div className="league-summary league-summary--bare">
-                    {autodraftPending ? (
-                        <button type="button" className="gds-button gds-button--primary" onClick={() => setDraftListOpen(true)}>
-                            Edit my draft list
-                        </button>
-                    ) : canAdd ? (
+                    {/* Before an autodraft, the draft list card below has its own button. */}
+                    {autodraftPending ? null : canAdd ? (
                         <button
                             type="button"
                             className={`gds-button gds-button--${rosterRows.length >= league.rosterSize ? 'secondary' : 'primary'}`}
