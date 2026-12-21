@@ -23,6 +23,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { weekRangeShort, weekStatus } from '../lib/season';
 import { useModals } from '../lib/ModalsContext';
 import { LeagueBadge } from './LeagueBadge';
+import { WeekArrows } from './WeekArrows';
 import { LeagueNavExtras } from './LeagueNavExtras';
 import { LEAGUES_CHANGED } from '../lib/firstRun';
 
@@ -224,6 +225,10 @@ export function AppHeader() {
         const activeTab = (section === 'info' ? 'gymnasts' : section) as AppHeaderTab;
         const thisMembership = myLeagues.find((m) => String(m.id) === membershipId);
         const isHost = Boolean(thisMembership && thisMembership.league.commissionerId === user.id);
+        const goWeek = (week: number) =>
+            section === 'leaderboard'
+                ? navigate(`/leagues/${membershipId}/leaderboard?week=${week}`)
+                : navigate(`/leagues/${membershipId}/lineups/${week}`);
         const hideDraft = draftIsOver(thisMembership, season.phase === 'preseason');
         return (
             <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}`}>
@@ -235,6 +240,13 @@ export function AppHeader() {
                     onLeagueSettings={() => navigate(`/leagues/${membershipId}/info?settings=league`)}
                     onTeamSettings={() => navigate(`/leagues/${membershipId}/info?settings=team`)}
                 />
+                <WeekArrows
+                    key={`wk-${location.pathname}`}
+                    week={viewedWeek}
+                    min={1}
+                    max={section === 'leaderboard' ? latestLocked : season.lastWeek}
+                    onChange={goWeek}
+                />
                 <DSAppHeader
                     logoHref="#/home"
                     phase="season"
@@ -242,11 +254,7 @@ export function AppHeader() {
                     onTabChange={onSeasonTabChange(membershipId, viewedWeek)}
                     weeks={weekOptions}
                     activeWeek={viewedWeek}
-                    onWeekChange={(week) =>
-                        section === 'leaderboard'
-                            ? navigate(`/leagues/${membershipId}/leaderboard?week=${week}`)
-                            : navigate(`/leagues/${membershipId}/lineups/${week}`)
-                    }
+                    onWeekChange={goWeek}
                     leagues={leagueOptions}
                     activeLeagueId={membershipId}
                     onLeagueChange={handleLeagueChange}
