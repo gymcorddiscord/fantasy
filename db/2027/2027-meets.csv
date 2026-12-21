@@ -1,0 +1,358 @@
+rtn_meet_id,meet_date,meet_time,name,host,teams,sessions,also_on_cgn
+32864,2027-01-08,7:00 PM ET,,Kentucky,Kentucky; Ohio State,1,yes
+32847,2027-01-08,7:30 PM ET,,Minnesota,Minnesota; Gustavus Adolphus; Hamline; Winona State,1,yes
+32853,2027-01-08,7:30 PM ET,Mizzou to the Lou,(neutral),Illinois; Iowa; Missouri; Nebraska,1,yes
+32860,2027-01-08,8:00 PM ET,,Arkansas,Arkansas; S.E. Missouri; West Virginia,1,yes
+32862,2027-01-08,8:00 PM ET,,Auburn,Auburn; Arizona,1,yes
+32849,2027-01-08,8:30 PM ET,,Southern Utah,Southern Utah; Utah State,1,yes
+32843,2027-01-08,9:00 PM ET,,Stanford,Stanford; Michigan,1,yes
+32857,2027-01-08,9:00 PM ET,,Arizona State,Arizona State; Air Force; Rutgers; UW-La Crosse,1,yes
+32868,2027-01-08,10:30 PM ET,,California,California; Alaska; Central Michigan; San Jose State,1,yes
+32870,2027-01-09,1:00 PM ET,,Greenville,Greenville; UW-Eau Claire,1,yes
+32880,2027-01-09,2:00 PM ET,SFM Collegiate Quad,(neutral),Florida; LSU; Oklahoma; UCLA,1,yes
+32876,2027-01-09,3:00 PM ET,,Simpson,Simpson; UW-Whitewater,1,yes
+32874,2027-01-09,5:00 PM ET,,Oregon State,Oregon State; Alabama; BYU; Washington,1,yes
+32882,2027-01-09,7:00 PM ET,,Michigan State,Michigan State; North Carolina State,1,yes
+32886,2027-01-09,7:00 PM ET,Next Level,(neutral),Illinois State; Northern Illinois; UW-Oshkosh; Western Michigan,1,yes
+32889,2027-01-10,12:00 PM ET,,Cornell,Cornell; Bridgeport; Yale,1,yes
+32891,2027-01-10,1:00 PM ET,,Eastern Michigan,Eastern Michigan; Bowling Green,1,yes
+32893,2027-01-10,1:00 PM ET,,Kent State,Kent State; Wilberforce,1,yes
+32897,2027-01-10,1:00 PM ET,,Maryland,Maryland; Centenary College; LIU; Temple,1,yes
+32900,2027-01-10,1:00 PM ET,,Towson,Towson; New Hampshire; West Chester,1,yes
+32904,2027-01-10,1:00 PM ET,SFM Collegiate Quad,(neutral),Clemson; Georgia; North Carolina; Utah,1,yes
+32908,2027-01-10,2:00 PM ET,,Brown,Brown; Cortland State; Rhode Island College; Springfield College,1,yes
+32915,2027-01-10,2:00 PM ET,,Penn State,Penn State; George Washington; Pittsburgh; Ursinus College,1,yes
+32911,2027-01-10,4:00 PM ET,,Denver,Denver; Boise State; Texas Woman's,1,yes
+32921,2027-01-10,4:00 PM ET,,Ithaca College,Ithaca College; Brockport,1,yes
+32919,2027-01-10,5:00 PM ET,,Sacramento State,Sacramento State; Alaska; UC Davis; UW-Stout,1,yes
+32923,2027-01-15,7:00 PM ET,,Missouri,Missouri; Georgia,1,yes
+32925,2027-01-15,7:00 PM ET,,UW-Stout,UW-Stout; UW-Oshkosh,1,yes
+32938,2027-01-15,7:00 PM ET,,Bowling Green,Bowling Green; Ball State; UW-Whitewater; Wilberforce,1,yes
+32943,2027-01-15,7:00 PM ET,,Utica,Utica; Rhode Island College; Springfield College,1,yes
+32927,2027-01-15,7:30 PM ET,,Alabama,Alabama; Auburn,1,yes
+32929,2027-01-15,7:45 PM ET,,Oklahoma,Oklahoma; Kentucky,1,yes
+32931,2027-01-15,8:00 PM ET,,Arkansas,Arkansas; Florida,1,yes
+32947,2027-01-15,8:30 PM ET,,LSU,LSU; Arizona State,1,yes
+32934,2027-01-15,9:00 PM ET,,Boise State,Boise State; BYU; Sacramento State,1,yes
+32940,2027-01-15,9:00 PM ET,,Utah State,Utah State; Oregon State,1,yes
+32949,2027-01-15,9:00 PM ET,,Minnesota,Minnesota; Nebraska,1,yes
+32945,2027-01-15,10:30 PM ET,,California,California; Clemson,1,yes
+32953,2027-01-16,2:00 PM ET,,UW-Eau Claire,UW-Eau Claire; Gustavus Adolphus; UW-La Crosse; Winona State,1,yes
+32957,2027-01-16,3:00 PM ET,,Greenville,Greenville; Simpson,1,yes
+32961,2027-01-16,4:00 PM ET,,Ohio State,Ohio State; Michigan State,1,yes
+32955,2027-01-16,5:00 PM ET,,Stanford,Stanford; North Carolina State,1,yes
+32959,2027-01-16,5:00 PM ET,,Iowa,Iowa; Washington,1,yes
+32963,2027-01-16,6:00 PM ET,,Penn State,Penn State; Rutgers,1,yes
+32966,2027-01-16,6:00 PM ET,,LIU,LIU; S.E. Missouri; Temple,1,yes
+32970,2027-01-17,1:00 PM ET,,Eastern Michigan,Eastern Michigan; Ball State; Central Michigan; UW-Whitewater,1,yes
+32974,2027-01-17,1:00 PM ET,,George Washington,George Washington; Brockport; Cornell; William & Mary,1,yes
+32978,2027-01-17,1:00 PM ET,,Southern Conn.,Southern Conn.; Bridgeport; Brown; Utica,1,yes
+32981,2027-01-17,1:00 PM ET,,Ursinus College,Ursinus College; Cortland State; Ithaca College,1,yes
+32989,2027-01-17,2:00 PM ET,,New Hampshire,New Hampshire; Pennsylvania; Western Michigan; Yale,1,yes
+33001,2027-01-17,2:00 PM ET,,West Virginia,West Virginia; Kent State,1,yes
+32985,2027-01-17,3:00 PM ET,,Illinois State,Illinois State; Greenville; Northern Illinois; West Chester,1,yes
+32993,2027-01-17,3:00 PM ET,,Texas Woman's,Texas Woman's; Air Force; Arizona; Centenary College,1,yes
+33003,2027-01-17,4:00 PM ET,,Maryland,Maryland; Michigan,1,yes
+33005,2027-01-17,4:00 PM ET,,Pittsburgh,Pittsburgh; North Carolina,1,yes
+32997,2027-01-17,5:00 PM ET,,UC Davis,UC Davis; Denver; Hamline; San Jose State,1,yes
+32999,2027-01-17,5:00 PM ET,,UCLA,UCLA; Illinois,1,yes
+33007,2027-01-18,7:00 PM ET,,Utah,Utah; Southern Utah,1,yes
+33009,2027-01-19,6:00 PM ET,,Towson,Towson; William & Mary,1,yes
+33011,2027-01-22,5:30 PM ET,,Georgia,Georgia; Oklahoma,1,yes
+33015,2027-01-22,6:00 PM ET,,Florida,Florida; Missouri,1,yes
+33021,2027-01-22,6:00 PM ET,,Temple,Temple; George Washington,1,yes
+33059,2027-01-22,6:00 PM ET,,Washington,Washington; Ohio State,1,yes
+33037,2027-01-22,6:30 PM ET,,Utica,Utica; Cortland State,1,yes
+33017,2027-01-22,7:00 PM ET,,Gustavus Adolphus,Gustavus Adolphus; UW-Eau Claire,1,yes
+33019,2027-01-22,7:00 PM ET,,Northern Illinois,Northern Illinois; Bowling Green,1,yes
+33023,2027-01-22,7:00 PM ET,,Winona State,Winona State; UW-Stout,1,yes
+33025,2027-01-22,7:00 PM ET,,UW-La Crosse,UW-La Crosse; Greenville,1,yes
+33029,2027-01-22,7:00 PM ET,,UW-Oshkosh,UW-Oshkosh; Hamline; Simpson; Ursinus College,1,yes
+33045,2027-01-22,7:00 PM ET,,Clemson,Clemson; North Carolina,1,yes
+33033,2027-01-22,7:30 PM ET,,Alabama,Alabama; New Hampshire; S.E. Missouri; Sacramento State,1,yes
+33047,2027-01-22,7:45 PM ET,,Kentucky,Kentucky; LSU,1,yes
+33035,2027-01-22,8:30 PM ET,,Arizona,Arizona; Denver,1,yes
+33039,2027-01-22,9:00 PM ET,,Arizona State,Arizona State; West Virginia,1,yes
+33041,2027-01-22,9:00 PM ET,,BYU,BYU; Utah,1,yes
+33043,2027-01-22,9:00 PM ET,,Utah State,Utah State; Boise State,1,yes
+33049,2027-01-22,9:30 PM ET,,Auburn,Auburn; Arkansas,1,yes
+33013,2027-01-22,10:00 PM ET,,Alaska,Alaska; Cornell,1,yes
+33053,2027-01-23,12:00 PM ET,,Rhode Island College,Rhode Island College; Ithaca College; Springfield College; Wilberforce,1,yes
+33055,2027-01-23,2:00 PM ET,,Brockport,Brockport; Centenary College,1,yes
+33057,2027-01-23,5:00 PM ET,,Oregon State,Oregon State; Southern Utah,1,yes
+33061,2027-01-23,5:00 PM ET,,Minnesota,Minnesota; Penn State,1,yes
+33065,2027-01-23,5:00 PM ET,,North Carolina State,North Carolina State; California,1,yes
+33063,2027-01-23,6:00 PM ET,,Illinois,Illinois; Iowa,1,yes
+33067,2027-01-23,7:00 PM ET,,Michigan State,Michigan State; Nebraska,1,yes
+33069,2027-01-24,1:00 PM ET,,Ball State,Ball State; New Hampshire,1,yes
+33071,2027-01-24,1:00 PM ET,,Western Michigan,Western Michigan; Eastern Michigan,1,yes
+33074,2027-01-24,1:00 PM ET,,Yale,Yale; Southern Conn.; West Chester,1,yes
+33076,2027-01-24,2:00 PM ET,,Bridgeport,Bridgeport; LIU,1,yes
+33078,2027-01-24,2:00 PM ET,,Central Michigan,Central Michigan; Illinois State,1,yes
+33082,2027-01-24,2:00 PM ET,,Pennsylvania,Pennsylvania; Temple; Towson; William & Mary,1,yes
+33084,2027-01-24,2:00 PM ET,,Rutgers,Rutgers; Maryland,1,yes
+33087,2027-01-24,3:00 PM ET,,Texas Woman's,Texas Woman's; LSU; San Jose State,1,yes
+33094,2027-01-24,4:00 PM ET,,Michigan,Michigan; UCLA,1,yes
+33096,2027-01-24,4:00 PM ET,,Pittsburgh,Pittsburgh; Stanford,1,yes
+33090,2027-01-24,5:00 PM ET,,UC Davis,UC Davis; Air Force; Brown,1,yes
+33092,2027-01-24,7:00 PM ET,,Alaska,Alaska; Cornell,1,yes
+33098,2027-01-28,7:00 PM ET,,Hamline,Hamline; Winona State,1,yes
+33100,2027-01-28,7:30 PM ET,,Nebraska,Nebraska; Simpson,1,yes
+33102,2027-01-29,5:00 PM ET,,Western Michigan,Western Michigan; UW-La Crosse,1,yes
+33104,2027-01-29,6:00 PM ET,,Florida,Florida; Auburn,1,yes
+33108,2027-01-29,6:00 PM ET,,Temple,Temple; Pennsylvania; Towson; Ursinus College,1,yes
+33111,2027-01-29,7:00 PM ET,,UW-Stout,UW-Stout; Gustavus Adolphus; UW-Whitewater,1,yes
+33128,2027-01-29,7:00 PM ET,,Michigan,Michigan; Ohio State,1,yes
+33115,2027-01-29,7:30 PM ET,,Iowa,Iowa; Minnesota,1,yes
+33117,2027-01-29,7:30 PM ET,,S.E. Missouri,S.E. Missouri; Illinois State,1,yes
+33121,2027-01-29,7:45 PM ET,,Arkansas,Arkansas; Alabama,1,yes
+33124,2027-01-29,7:45 PM ET,,Oklahoma,Oklahoma; Texas Woman's; Utah State,1,yes
+33126,2027-01-29,8:00 PM ET,,LSU,LSU; Georgia,1,yes
+33113,2027-01-29,8:30 PM ET,,Air Force,Air Force; UC Davis,1,yes
+33119,2027-01-29,8:30 PM ET,,Southern Utah,Southern Utah; Oregon State,1,yes
+33130,2027-01-29,9:00 PM ET,,Utah,Utah; Boise State,1,yes
+33134,2027-01-29,9:30 PM ET,,Missouri,Missouri; Kentucky,1,yes
+33132,2027-01-29,11:00 PM ET,,UCLA,UCLA; Michigan State,1,yes
+33138,2027-01-30,1:00 PM ET,,West Chester,West Chester; Cortland State; Ithaca College; William & Mary,1,yes
+33140,2027-01-30,4:00 PM ET,,Illinois,Illinois; Washington,1,yes
+33142,2027-01-30,5:00 PM ET,,Greenville,Greenville; Hamline,1,yes
+33148,2027-01-30,6:00 PM ET,,LIU,LIU; Bridgeport; Kent State; UW-Oshkosh,1,yes
+33144,2027-01-30,7:00 PM ET,,Northern Illinois,Northern Illinois; UW-Eau Claire,1,yes
+33150,2027-01-30,9:00 PM ET,,Denver,Denver; BYU,1,yes
+33152,2027-01-31,1:00 PM ET,,Central Michigan,Central Michigan; Eastern Michigan,1,yes
+33154,2027-01-31,1:00 PM ET,,Southern Conn.,Southern Conn.; Wilberforce,1,yes
+33158,2027-01-31,1:00 PM ET,,Springfield College,Springfield College; Brockport; Rhode Island College; Utica,1,yes
+33160,2027-01-31,1:00 PM ET,,Yale,Yale; Brown,1,yes
+33162,2027-01-31,2:00 PM ET,,Bowling Green,Bowling Green; Ball State,1,yes
+33170,2027-01-31,2:00 PM ET,,New Hampshire,New Hampshire; George Washington,1,yes
+33177,2027-01-31,2:00 PM ET,,West Virginia,West Virginia; Arizona,1,yes
+33166,2027-01-31,3:00 PM ET,,Centenary College,Centenary College; Texas Woman's,1,yes
+33168,2027-01-31,3:00 PM ET,,Nebraska,Nebraska; Rutgers,1,yes
+33179,2027-01-31,4:00 PM ET,,Maryland,Maryland; Penn State,1,yes
+33181,2027-01-31,4:00 PM ET,,Clemson,Clemson; North Carolina State,1,yes
+33164,2027-01-31,5:00 PM ET,,California,California; Pittsburgh,1,yes
+33173,2027-01-31,5:00 PM ET,,Sacramento State,Sacramento State; Arizona State; San Jose State,1,yes
+33175,2027-01-31,5:00 PM ET,,Stanford,Stanford; North Carolina,1,yes
+33183,2027-02-04,6:00 PM ET,,UW-Eau Claire,UW-Eau Claire; Hamline,1,yes
+33185,2027-02-04,7:00 PM ET,,Gustavus Adolphus,Gustavus Adolphus; Greenville,1,yes
+33191,2027-02-05,6:00 PM ET,,North Carolina State,North Carolina State; North Carolina,1,yes
+33193,2027-02-05,6:00 PM ET,,Ohio State,Ohio State; Nebraska,1,yes
+33196,2027-02-05,6:00 PM ET,,Temple,Temple; New Hampshire; Southern Conn.,1,yes
+33198,2027-02-05,6:00 PM ET,,Towson,Towson; Yale,1,yes
+33189,2027-02-05,7:00 PM ET,,Illinois State,Illinois State; Centenary College; Eastern Michigan; Northern Illinois,1,yes
+33201,2027-02-05,7:00 PM ET,,UW-La Crosse,UW-La Crosse; Simpson; Winona State,1,yes
+33203,2027-02-05,7:00 PM ET,,UW-Whitewater,UW-Whitewater; UW-Oshkosh,1,yes
+33220,2027-02-05,7:00 PM ET,,Georgia,Georgia; Arkansas,1,yes
+33212,2027-02-05,7:30 PM ET,,S.E. Missouri,S.E. Missouri; Alaska; Texas Woman's; UW-Stout,1,yes
+33216,2027-02-05,8:00 PM ET,,Auburn,Auburn; LSU,1,yes
+33206,2027-02-05,8:30 PM ET,,Air Force,Air Force; Pennsylvania; San Jose State,1,yes
+33208,2027-02-05,8:30 PM ET,,Arizona,Arizona; Oregon State,1,yes
+33224,2027-02-05,8:45 PM ET,,Oklahoma,Oklahoma; Missouri,1,yes
+33218,2027-02-05,9:00 PM ET,,BYU,BYU; West Virginia,1,yes
+33222,2027-02-05,9:00 PM ET,,Utah State,Utah State; Southern Utah,1,yes
+33226,2027-02-05,9:00 PM ET,,Alabama,Alabama; Florida,1,yes
+33214,2027-02-05,9:30 PM ET,,Washington,Washington; UCLA,1,yes
+33228,2027-02-05,10:30 PM ET,,Utah,Utah; Denver,1,yes
+33232,2027-02-06,4:00 PM ET,,Rutgers,Rutgers; Minnesota,1,yes
+33230,2027-02-06,5:00 PM ET,,Stanford,Stanford; California,1,yes
+33235,2027-02-06,6:00 PM ET,,Cornell,Cornell; West Chester; William & Mary,1,yes
+33237,2027-02-06,6:00 PM ET,,Maryland,Maryland; Iowa,1,yes
+33239,2027-02-06,6:00 PM ET,,Penn State,Penn State; Illinois,1,yes
+33243,2027-02-06,8:30 PM ET,Metroplex Challenge,(neutral),Arizona State; Clemson; Kentucky; Pittsburgh,1,yes
+33246,2027-02-07,12:00 PM ET,,Ithaca College,Ithaca College; Brockport; Springfield College,1,yes
+33249,2027-02-07,1:00 PM ET,,Ball State,Ball State; Central Michigan; Wilberforce,1,yes
+33252,2027-02-07,1:00 PM ET,,George Washington,George Washington; Bowling Green; LIU,1,yes
+33254,2027-02-07,1:00 PM ET,,Kent State,Kent State; Western Michigan,1,yes
+33256,2027-02-07,2:00 PM ET,,S.E. Missouri,S.E. Missouri; Alaska,1,yes
+33260,2027-02-07,2:00 PM ET,,Brown,Brown; Bridgeport; Rhode Island College; Southern Conn.,1,yes
+33262,2027-02-07,2:00 PM ET,,Michigan State,Michigan State; Michigan,1,yes
+33267,2027-02-07,3:30 PM ET,,Cortland State,Cortland State; Ursinus College; Utica,1,yes
+33271,2027-02-07,4:30 PM ET,Metroplex Challenge,(neutral),Georgia; Missouri; North Carolina State; Oklahoma,1,yes
+33264,2027-02-07,5:00 PM ET,,UC Davis,UC Davis; Sacramento State,1,yes
+33273,2027-02-08,2:00 PM ET,,Southern Utah,Southern Utah; West Virginia,1,yes
+33277,2027-02-08,9:00 PM ET,,Denver,Denver; Air Force; Pennsylvania; San Jose State,1,yes
+33279,2027-02-10,6:30 PM ET,,Ithaca College,Ithaca College; Cortland State,1,yes
+33281,2027-02-11,7:00 PM ET,,UW-La Crosse,UW-La Crosse; Gustavus Adolphus,1,yes
+33285,2027-02-12,7:00 PM ET,,Hamline,Hamline; UW-Stout,1,yes
+33287,2027-02-12,7:00 PM ET,,Illinois,Illinois; Rutgers,1,yes
+33289,2027-02-12,7:00 PM ET,,UW-Oshkosh,UW-Oshkosh; UW-Eau Claire,1,yes
+33291,2027-02-12,7:00 PM ET,,UW-Whitewater,UW-Whitewater; Greenville,1,yes
+33301,2027-02-12,7:00 PM ET,,Florida,Florida; Georgia,1,yes
+33303,2027-02-12,7:00 PM ET,,Kentucky,Kentucky; Auburn,1,yes
+33305,2027-02-12,7:00 PM ET,,Michigan State,Michigan State; Washington,1,yes
+33307,2027-02-12,7:00 PM ET,,North Carolina,North Carolina; North Carolina State,1,yes
+33309,2027-02-12,7:00 PM ET,,Penn State,Penn State; UCLA,1,yes
+33317,2027-02-12,7:00 PM ET,,West Virginia,West Virginia; Utah,1,yes
+33315,2027-02-12,8:00 PM ET,,Texas Woman's,Texas Woman's; Arkansas; Utah State,1,yes
+33295,2027-02-12,8:30 PM ET,,Air Force,Air Force; Ball State; Centenary College; Temple,1,yes
+33297,2027-02-12,8:30 PM ET,,Arizona State,Arizona State; Arizona,1,yes
+33299,2027-02-12,8:30 PM ET,,Southern Utah,Southern Utah; Boise State,1,yes
+33321,2027-02-12,8:45 PM ET,,Missouri,Missouri; Alabama,1,yes
+33323,2027-02-12,9:00 PM ET,,LSU,LSU; Oklahoma,1,yes
+33283,2027-02-12,10:00 PM ET,,Alaska,Alaska; BYU,1,yes
+33312,2027-02-12,10:00 PM ET,,San Jose State,San Jose State; Sacramento State; UC Davis,1,yes
+33319,2027-02-12,10:30 PM ET,,California,California; Stanford,1,yes
+33325,2027-02-13,1:00 PM ET,,Southern Conn.,Southern Conn.; Brown,1,yes
+33331,2027-02-13,2:00 PM ET,,Brockport,Brockport; Cornell; Cortland State; Ithaca College; LIU; Utica,1,yes
+33333,2027-02-13,3:00 PM ET,,Simpson,Simpson; Winona State,1,yes
+33335,2027-02-13,4:00 PM ET,,Minnesota,Minnesota; Ohio State,1,yes
+33339,2027-02-13,4:00 PM ET,,Pittsburgh,Pittsburgh; Clemson,1,yes
+33337,2027-02-13,5:00 PM ET,,Nebraska,Nebraska; Maryland,1,yes
+33341,2027-02-13,9:00 PM ET,,Iowa,Iowa; Michigan,1,yes
+33345,2027-02-14,1:00 PM ET,,Eastern Michigan,Eastern Michigan; Illinois State; Kent State; S.E. Missouri,1,yes
+33349,2027-02-14,1:00 PM ET,,George Washington,George Washington; Pennsylvania; Towson; William & Mary,1,yes
+33356,2027-02-14,1:00 PM ET,,Ursinus College,Ursinus College; Rhode Island College; Springfield College; West Chester,1,yes
+33358,2027-02-14,1:00 PM ET,,Yale,Yale; Bridgeport,1,yes
+33352,2027-02-14,2:00 PM ET,,Northern Illinois,Northern Illinois; Air Force; Central Michigan,1,yes
+33360,2027-02-14,2:00 PM ET,,Bowling Green,Bowling Green; Western Michigan,1,yes
+33365,2027-02-14,2:00 PM ET,,New Hampshire,New Hampshire; Southern Conn.,1,yes
+33363,2027-02-14,4:00 PM ET,,Denver,Denver; Ball State; Temple,1,yes
+33369,2027-02-14,4:00 PM ET,Elevate the Stage,(neutral),Alabama; Auburn; Illinois; North Carolina,1,yes
+33373,2027-02-14,4:30 PM ET,Metroplex Challenge,(neutral),Arkansas; Boise State; Texas Woman's; Utah State,1,yes
+33375,2027-02-19,6:00 PM ET,,Georgia,Georgia; Kentucky,1,yes
+33381,2027-02-19,6:00 PM ET,,Pennsylvania,Pennsylvania; LIU,1,yes
+33385,2027-02-19,6:00 PM ET,,Temple,Temple; Towson; William & Mary; Yale,1,yes
+33377,2027-02-19,7:00 PM ET,,Gustavus Adolphus,Gustavus Adolphus; Hamline,1,yes
+33379,2027-02-19,7:00 PM ET,,Illinois State,Illinois State; S.E. Missouri,1,yes
+33388,2027-02-19,7:00 PM ET,,Winona State,Winona State; UW-Oshkosh; UW-Whitewater,1,yes
+33399,2027-02-19,7:00 PM ET,,Florida,Florida; North Carolina,1,yes
+33401,2027-02-19,7:00 PM ET,,Michigan,Michigan; Illinois,1,yes
+33407,2027-02-19,7:00 PM ET,,Rutgers,Rutgers; Michigan State,1,yes
+33413,2027-02-19,7:00 PM ET,,Clemson,Clemson; Stanford,1,yes
+33393,2027-02-19,7:45 PM ET,,Auburn,Auburn; Oklahoma,1,yes
+33403,2027-02-19,8:00 PM ET,,Nebraska,Nebraska; Iowa,1,yes
+33391,2027-02-19,8:30 PM ET,,Arizona,Arizona; Eastern Michigan; Sacramento State,1,yes
+33395,2027-02-19,9:00 PM ET,,BYU,BYU; Arizona State,1,yes
+33397,2027-02-19,9:00 PM ET,,Boise State,Boise State; Southern Utah,1,yes
+33411,2027-02-19,9:00 PM ET,,Utah,Utah; California,1,yes
+33415,2027-02-19,9:00 PM ET,,Alabama,Alabama; LSU,1,yes
+33417,2027-02-19,9:30 PM ET,,Arkansas,Arkansas; Missouri,1,yes
+33405,2027-02-19,10:00 PM ET,,Oregon State,Oregon State; Utah State,1,yes
+33409,2027-02-19,10:00 PM ET,,San Jose State,San Jose State; Northern Illinois,1,yes
+33419,2027-02-20,5:00 PM ET,,UCLA,UCLA; Minnesota,1,yes
+33421,2027-02-20,5:00 PM ET,,UW-Eau Claire,UW-Eau Claire; Simpson,1,yes
+33425,2027-02-20,5:00 PM ET,,Bridgeport,Bridgeport; Rhode Island College; West Chester; Wilberforce,1,yes
+33427,2027-02-20,7:00 PM ET,,Centenary College,Centenary College; Greenville,1,yes
+33429,2027-02-20,8:30 PM ET,,Air Force,Air Force; George Washington,1,yes
+33432,2027-02-21,1:00 PM ET,,Ball State,Ball State; Illinois State; Wilberforce,1,yes
+33434,2027-02-21,1:00 PM ET,,Brockport,Brockport; Ursinus College,1,yes
+33436,2027-02-21,1:00 PM ET,,Ithaca College,Ithaca College; Utica,1,yes
+33439,2027-02-21,1:00 PM ET,,Springfield College,Springfield College; Cortland State; Southern Conn.,1,yes
+33443,2027-02-21,1:00 PM ET,,Western Michigan,Western Michigan; Central Michigan,1,yes
+33445,2027-02-21,2:00 PM ET,,Bowling Green,Bowling Green; Kent State,1,yes
+33447,2027-02-21,2:00 PM ET,,Brown,Brown; New Hampshire,1,yes
+33451,2027-02-21,2:00 PM ET,,Ohio State,Ohio State; Penn State,1,yes
+33457,2027-02-21,2:00 PM ET,,LIU,LIU; Cornell,1,yes
+33455,2027-02-21,3:00 PM ET,,UW-Stout,UW-Stout; UW-La Crosse,1,yes
+33459,2027-02-21,3:00 PM ET,,Georgia,Georgia; Clemson,1,yes
+33441,2027-02-21,4:00 PM ET,,Washington,Washington; Maryland,1,yes
+33449,2027-02-21,4:00 PM ET,,Denver,Denver; West Virginia,1,yes
+33461,2027-02-21,4:00 PM ET,,North Carolina State,North Carolina State; Pittsburgh,1,yes
+33453,2027-02-21,5:00 PM ET,,UC Davis,UC Davis; Northern Illinois,1,yes
+33464,2027-02-24,6:00 PM ET,,Towson,Towson; Temple; West Virginia,1,yes
+33472,2027-02-26,6:00 PM ET,,Kentucky,Kentucky; Alabama,1,yes
+33468,2027-02-26,7:00 PM ET,,Centenary College,Centenary College; Bowling Green,1,yes
+33470,2027-02-26,7:00 PM ET,,Hamline,Hamline; UW-La Crosse,1,yes
+33474,2027-02-26,7:00 PM ET,,Winona State,Winona State; Gustavus Adolphus,1,yes
+33476,2027-02-26,7:00 PM ET,,UW-Oshkosh,UW-Oshkosh; Greenville,1,yes
+33478,2027-02-26,7:00 PM ET,,UW-Whitewater,UW-Whitewater; UW-Eau Claire,1,yes
+33498,2027-02-26,7:00 PM ET,,Clemson,Clemson; Auburn; Georgia; Pittsburgh,1,yes
+33488,2027-02-26,7:45 PM ET,,Oklahoma,Oklahoma; Arkansas,1,yes
+33480,2027-02-26,8:30 PM ET,,Arizona,Arizona; BYU,1,yes
+33482,2027-02-26,8:30 PM ET,,Southern Utah,Southern Utah; Stanford,1,yes
+33490,2027-02-26,9:00 PM ET,,Boise State,Boise State; Oregon State,1,yes
+33494,2027-02-26,9:00 PM ET,,Utah State,Utah State; Denver,1,yes
+33500,2027-02-26,9:00 PM ET,,LSU,LSU; Florida,1,yes
+33486,2027-02-26,9:30 PM ET,,Washington,Washington; Michigan; Nebraska; Penn State,1,yes
+33466,2027-02-26,10:00 PM ET,,Alaska,Alaska; Wilberforce,1,yes
+33492,2027-02-26,10:00 PM ET,,San Jose State,San Jose State; Air Force,1,yes
+33504,2027-02-27,1:00 PM ET,,West Chester,West Chester; Bridgeport; Southern Conn.; Ursinus College,1,yes
+33506,2027-02-27,3:00 PM ET,,Simpson,Simpson; UW-Stout,1,yes
+33510,2027-02-27,4:00 PM ET,,Rutgers,Rutgers; Iowa; Ohio State; UCLA,1,yes
+33512,2027-02-27,7:00 PM ET,,New Hampshire,New Hampshire; LIU,1,yes
+33515,2027-02-28,11:00 AM ET,,Rhode Island College,Rhode Island College; Springfield College; Utica,1,yes
+33517,2027-02-28,1:00 PM ET,,Ball State,Ball State; Western Michigan,1,yes
+33520,2027-02-28,1:00 PM ET,,Cortland State,Cortland State; Brockport; Ithaca College,1,yes
+33522,2027-02-28,1:00 PM ET,,George Washington,George Washington; North Carolina State,1,yes
+33524,2027-02-28,1:00 PM ET,,Kent State,Kent State; Central Michigan,1,yes
+33526,2027-02-28,2:00 PM ET,,Northern Illinois,Northern Illinois; Illinois State,1,yes
+33534,2027-02-28,2:00 PM ET,,West Virginia,West Virginia; Eastern Michigan; Temple,1,yes
+33538,2027-02-28,2:30 PM ET,,Brown,Brown; Cornell; Pennsylvania; Yale,1,yes
+33531,2027-02-28,3:00 PM ET,,Texas Woman's,Texas Woman's; Bowling Green; S.E. Missouri,1,yes
+33544,2027-02-28,4:00 PM ET,,North Carolina,North Carolina; California,1,yes
+33528,2027-02-28,5:00 PM ET,,Sacramento State,Sacramento State; UC Davis,1,yes
+33542,2027-02-28,6:00 PM ET,,Arizona State,Arizona State; Utah,1,yes
+33546,2027-02-28,6:00 PM ET,,Missouri,Missouri; Auburn,1,yes
+33550,2027-02-28,6:00 PM ET,,Michigan State,Michigan State; Illinois; Maryland; Minnesota,1,yes
+33540,2027-02-28,7:00 PM ET,,Alaska,Alaska; Wilberforce,1,yes
+33553,2027-03-05,6:00 PM ET,,North Carolina State,North Carolina State; George Washington; Minnesota,1,yes
+33570,2027-03-05,7:00 PM ET,,Florida,Florida; Kentucky,1,yes
+33572,2027-03-05,7:00 PM ET,,North Carolina,North Carolina; Texas Woman's,1,yes
+33575,2027-03-05,7:00 PM ET,,Rutgers,Rutgers; Pennsylvania; Towson,1,yes
+33579,2027-03-05,7:00 PM ET,,West Virginia,West Virginia; Penn State,1,yes
+33582,2027-03-05,7:00 PM ET,,Western Michigan,Western Michigan; Air Force; Michigan State,1,yes
+33555,2027-03-05,7:30 PM ET,,Iowa,Iowa; Missouri,1,yes
+33562,2027-03-05,8:00 PM ET,,Arkansas,Arkansas; LSU,1,yes
+33564,2027-03-05,8:00 PM ET,,Auburn,Auburn; Georgia,1,yes
+33560,2027-03-05,9:00 PM ET,,Arizona State,Arizona State; Michigan,1,yes
+33566,2027-03-05,9:00 PM ET,,BYU,BYU; Southern Utah,1,yes
+33568,2027-03-05,9:00 PM ET,,Boise State,Boise State; Utah State,1,yes
+33577,2027-03-05,9:00 PM ET,,Utah,Utah; Arizona,1,yes
+33558,2027-03-05,9:30 PM ET,,Sacramento State,Sacramento State; Bridgeport; S.E. Missouri,1,yes
+33585,2027-03-05,10:30 PM ET,,California,California; San Jose State; Washington,1,yes
+33602,2027-03-06,1:00 PM ET,NCGA East Regionals,(neutral),Brockport; Cortland State; Ithaca College; Rhode Island College; Springfield College; Ursinus College; Utica,1,NO
+33595,2027-03-06,,WAIC Championships,(neutral),Greenville; Gustavus Adolphus; Hamline; Simpson; UW-Eau Claire; UW-La Crosse; UW-Oshkosh; UW-Stout; UW-Whitewater; Winona State,2,yes
+33604,2027-03-06,2:00 PM ET,,William & Mary,William & Mary; West Chester,1,yes
+33930,2027-03-06,6:00 PM ET,,Temple,Temple; Maryland; Southern Conn.,1,yes
+33614,2027-03-06,7:00 PM ET,,Centenary College,Centenary College; Wilberforce,1,yes
+33618,2027-03-07,12:00 PM ET,,Western Michigan,Western Michigan; Pittsburgh,1,yes
+33620,2027-03-07,1:00 PM ET,,Central Michigan,Central Michigan; Bowling Green,1,yes
+33623,2027-03-07,1:00 PM ET,,Kent State,Kent State; Ball State; Cornell,1,yes
+33625,2027-03-07,1:00 PM ET,,Michigan State,Michigan State; Eastern Michigan,1,yes
+33634,2027-03-07,2:00 PM ET,,New Hampshire,New Hampshire; Brown; Rutgers,1,yes
+33638,2027-03-07,2:00 PM ET,,Ohio State,Ohio State; Illinois State; LIU; Towson,1,yes
+33642,2027-03-07,2:00 PM ET,,Penn State,Penn State; North Carolina State; Pennsylvania; West Virginia,1,yes
+33631,2027-03-07,3:00 PM ET,,Nebraska,Nebraska; Northern Illinois,1,yes
+33629,2027-03-07,4:00 PM ET,,Washington,Washington; Arizona; Oregon State; Yale,1,yes
+33645,2027-03-07,5:00 PM ET,,UC Davis,UC Davis; Bridgeport; S.E. Missouri,1,yes
+33649,2027-03-07,5:30 PM ET,,North Carolina,North Carolina; Clemson,1,yes
+33647,2027-03-07,6:00 PM ET,,Alabama,Alabama; Oklahoma,1,yes
+33651,2027-03-07,9:00 PM ET,,UCLA,UCLA; Stanford,1,yes
+33653,2027-03-08,9:00 PM ET,,Denver,Denver; Arizona State,1,yes
+33657,2027-03-12,6:00 PM ET,,Towson,Towson; George Washington; Maryland; Pennsylvania,1,yes
+33666,2027-03-12,7:00 PM ET,,Kentucky,Kentucky; Arkansas,1,yes
+33671,2027-03-12,7:00 PM ET,,West Chester,West Chester; Cornell; Wilberforce,1,yes
+33675,2027-03-12,7:00 PM ET,,Clemson,Clemson; Michigan State; Penn State; West Virginia,1,yes
+33660,2027-03-12,7:30 PM ET,,Iowa,Iowa; Ball State; Northern Illinois,1,yes
+33662,2027-03-12,7:30 PM ET,,S.E. Missouri,S.E. Missouri; Centenary College,1,yes
+33664,2027-03-12,7:45 PM ET,,Oklahoma,Oklahoma; Florida,1,yes
+33677,2027-03-12,8:30 PM ET,,LSU,LSU; Missouri,1,yes
+33668,2027-03-12,10:00 PM ET,,San Jose State,San Jose State; Sacramento State,1,yes
+33679,2027-03-13,12:00 PM ET,,Ohio State,Ohio State; Auburn,1,yes
+33683,2027-03-13,2:00 PM ET,,Eastern Michigan,Eastern Michigan; Kent State,1,yes
+33681,2027-03-13,4:00 PM ET,,Arizona,Arizona; Nebraska,1,yes
+33689,2027-03-13,4:00 PM ET,,Illinois,Illinois; Denver,1,yes
+33693,2027-03-13,4:00 PM ET,,Michigan,Michigan; New Hampshire,1,yes
+33701,2027-03-13,4:00 PM ET,,North Carolina State,North Carolina State; Rutgers; Temple; William & Mary,1,yes
+33703,2027-03-13,4:00 PM ET,,Pittsburgh,Pittsburgh; Western Michigan,1,yes
+33687,2027-03-13,5:00 PM ET,,Oregon State,Oregon State; Boise State; Texas Woman's; UC Davis,1,yes
+33697,2027-03-13,5:00 PM ET,,Minnesota,Minnesota; Air Force; Central Michigan; Illinois State,1,yes
+33691,2027-03-13,6:00 PM ET,,UCLA,UCLA; California,1,yes
+33705,2027-03-13,6:00 PM ET,,LIU,LIU; Yale,1,yes
+33709,2027-03-13,6:00 PM ET,Best of Utah,(neutral),BYU; Southern Utah; Utah; Utah State,1,yes
+33713,2027-03-14,1:00 PM ET,,Maryland,Maryland; Bowling Green; George Washington; Towson,1,yes
+33716,2027-03-14,2:00 PM ET,,Bridgeport,Bridgeport; Brown; Southern Conn.,1,yes
+33720,2027-03-14,5:00 PM ET,,Stanford,Stanford; Arizona State; Sacramento State; Washington,1,yes
+33722,2027-03-14,5:15 PM ET,,Georgia,Georgia; Alabama,1,yes
+33739,2027-03-19,3:00 PM ET,NCGA Championships,(neutral),Brockport; Cortland State; Greenville; Gustavus Adolphus; Hamline; Ithaca College; Rhode Island College; Simpson; Springfield College; Ursinus College; Utica; UW-Eau Claire; UW-La Crosse; UW-Oshkosh; UW-Stout; UW-Whitewater; Winona State,1,NO
+33751,2027-03-19,,Big Ten Conference,(neutral),Illinois; Iowa; Maryland; Michigan; Michigan State; Minnesota; Nebraska; Ohio State; Penn State; Rutgers; UCLA; Washington,3,yes
+33754,2027-03-19,7:00 PM ET,MIC Conference,(neutral),Centenary College; Illinois State; S.E. Missouri,1,NO
+33762,2027-03-20,,GEC Conference,(neutral),Bridgeport; Brown; Cornell; Pennsylvania; Southern Conn.; West Chester; William & Mary; Yale,2,yes
+33786,2027-03-20,2:00 PM ET,MAC Conference,(neutral),Ball State; Bowling Green; Central Michigan; Eastern Michigan; Kent State; Western Michigan,1,NO
+33792,2027-03-20,,ACC Conference,(neutral),California; Clemson; North Carolina; North Carolina State; Pittsburgh; Stanford,2,yes
+33803,2027-03-20,,SEC Conference,(neutral),Alabama; Arkansas; Auburn; Florida; Georgia; Kentucky; LSU; Missouri; Oklahoma,2,yes
+33780,2027-03-20,,Big 12 Conference,(neutral),Arizona; Arizona State; BYU; Denver; Utah; West Virginia,2,yes
+33794,2027-03-20,6:00 PM ET,MPSF Conference,(neutral),Alaska; Sacramento State,1,NO
+33807,2027-03-20,6:00 PM ET,Mountain West Conference,(neutral),Air Force; Northern Illinois; San Jose State; UC Davis,1,NO
+33832,2027-03-20,6:00 PM ET,EAGL Conference,(neutral),George Washington; LIU; New Hampshire; Temple; Towson,1,NO
+33836,2027-03-20,9:00 PM ET,Pac-12 Conference,(neutral),Boise State; Oregon State; Southern Utah; Utah State,1,NO

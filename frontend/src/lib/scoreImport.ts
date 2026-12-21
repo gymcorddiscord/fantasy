@@ -36,7 +36,10 @@ export function deriveWeekNumber(meetDateIso: string): number {
     const [y, m, d] = meetDateIso.split('-').map(Number);
     const meetMs = Date.UTC(y, m - 1, d);
     const diffDays = Math.floor((meetMs - firstFridayOfSeason(y)) / 86400000);
-    return Math.max(1, Math.floor(diffDays / 7) + 1);
+    // Meets before the first Friday lock (e.g. Jan 2-7) are Week 0: stored,
+    // but they don't count toward fantasy team totals.
+    if (diffDays < 0) return 0;
+    return Math.floor(diffDays / 7) + 1;
 }
 
 // ---------- CSV parsing ----------

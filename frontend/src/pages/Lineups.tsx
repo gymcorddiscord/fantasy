@@ -5,7 +5,6 @@ import checkSuccessAnimation from '../assets/check-success-animation.json';
 import {
     Button,
     Card,
-    Checkbox,
     Dialog,
     Dropdown,
     LoadingIndicator,
@@ -107,8 +106,6 @@ export function Lineups() {
 
     const [metric, setMetric] = useState<Metric>('average');
     const [sort, setSort] = useState<SortState | null>(null);
-    const [hideBye, setHideBye] = useState(false);
-    const [hideInjured, setHideInjured] = useState(false);
     const [justSaved, setJustSaved] = useState(false);
 
     function flashSaved() {
@@ -173,18 +170,10 @@ export function Lineups() {
         };
     }, [membershipId, viewedWeek, isHistorical, navigate]);
 
-    const filteredRoster = useMemo(() => {
-        return roster.filter((row) => {
-            if (hideBye && (schedule[row.gymnastId]?.length ?? 0) === 0) return false;
-            if (hideInjured && row.gymnast.injuryStatus !== 'healthy') return false;
-            return true;
-        });
-    }, [roster, schedule, hideBye, hideInjured]);
-
     const sortedRoster = useMemo(() => {
-        if (!sort) return filteredRoster;
-        return [...filteredRoster].sort((a, b) => compareValues(getSortValue(a, metrics, metric, sort.key), getSortValue(b, metrics, metric, sort.key), sort.dir));
-    }, [filteredRoster, metrics, metric, sort]);
+        if (!sort) return roster;
+        return [...roster].sort((a, b) => compareValues(getSortValue(a, metrics, metric, sort.key), getSortValue(b, metrics, metric, sort.key), sort.dir));
+    }, [roster, metrics, metric, sort]);
 
     function handleSort(key: SortKey) {
         setSort((prev) => {
@@ -206,8 +195,8 @@ export function Lineups() {
     }
 
     // Per-apparatus selection counts, across the FULL roster (not the
-    // filtered/sorted view) — enforcement and the header counter are
-    // roster-wide, unaffected by Hide Bye/Hide Injured or sorting.
+    // sorted view) — enforcement and the header counter are roster-wide,
+    // unaffected by sorting.
     const counts = useMemo(() => {
         const c: Record<Event, number> = { vault: 0, bars: 0, beam: 0, floor: 0 };
         for (const events of selections.values()) {
@@ -219,11 +208,8 @@ export function Lineups() {
     const upCount = membership?.league.upCount ?? 10;
 
     // Drag-to-reorder only applies to the roster's own custom order — once a
-    // column sort is active the displayed order is derived, not draggable,
-    // same reasoning as disabling it while Hide Bye/Hide Injured are
-    // filtering rows out (the DOM wouldn't have every roster row to read
-    // positions back from).
-    const dragEnabled = sort === null && !hideBye && !hideInjured && !isHistorical;
+    // column sort is active the displayed order is derived, not draggable.
+    const dragEnabled = sort === null && !isHistorical;
     useEffect(() => {
         if (!dragEnabled || loading || !tbodyRef.current || !membership) return;
         const tbody = tbodyRef.current;
@@ -362,12 +348,6 @@ export function Lineups() {
                 </div>
                 <div className="lineup-controls__right">
                     <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
-                    <div className="lineup-toggle">
-                        <Checkbox checked={hideBye} onChange={setHideBye} label="Hide Bye" />
-                    </div>
-                    <div className="lineup-toggle">
-                        <Checkbox checked={hideInjured} onChange={setHideInjured} label="Hide Injured" />
-                    </div>
                     {!isHistorical && (
                         <Button
                             variant="tertiary"
@@ -378,13 +358,13 @@ export function Lineups() {
                             Clear All
                         </Button>
                     )}
+                    {justSaved ? (
+                        <div className="lineup-saved-indicator">
+                            <Lottie src={checkSuccessAnimation} autoplay loop={false} className="lineup-saved-indicator__anim" />
+                            Saved
+                        </div>
+                    ) : null}
                 </div>
-                {justSaved ? (
-                    <div className="lineup-saved-indicator">
-                        <Lottie src={checkSuccessAnimation} autoplay loop={false} className="lineup-saved-indicator__anim" />
-                        Saved
-                    </div>
-                ) : null}
             </div>
 
             <Card elevation="raised">
@@ -465,9 +445,7 @@ export function Lineups() {
                     </table>
                     {sortedRoster.length === 0 && (
                         <div className="empty-state">
-                            <Text tone="tertiary">
-                                {roster.length === 0 ? 'Your roster is empty.' : 'No gymnasts match Hide Bye / Hide Injured.'}
-                            </Text>
+                            <Text tone="tertiary">Your roster is empty.</Text>
                         </div>
                     )}
                 </div>

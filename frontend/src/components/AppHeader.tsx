@@ -137,6 +137,19 @@ export function AppHeader() {
         navigate(tab === 'gymnasts' ? '/gymnasts' : '/home');
     }
 
+    // Shared by every season-phase header below (Lineups, Draft/View League,
+    // Leaderboard, Analytics) so the 5-tab nav routes the same way no matter
+    // which of those pages is currently showing it. "Trades" has no
+    // destination yet — its tab renders but does nothing when clicked.
+    function onSeasonTabChange(membershipId: string, viewedWeek: number) {
+        return (tab: AppHeaderTab) => {
+            if (tab === 'draft') navigate(`/leagues/${membershipId}`);
+            else if (tab === 'lineups') navigate(`/leagues/${membershipId}/lineups/${viewedWeek}`);
+            else if (tab === 'leaderboard') navigate(`/leagues/${membershipId}/leaderboard`);
+            else if (tab === 'analytics') navigate(`/leagues/${membershipId}/analytics`);
+        };
+    }
+
     if (location.pathname.startsWith('/gymnasts')) {
         return (
             <div className="app-header--authed">
@@ -163,10 +176,7 @@ export function AppHeader() {
                     logoHref="#/home"
                     phase="season"
                     activeTab="lineups"
-                    onTabChange={(tab) => {
-                        if (tab === 'lineups') navigate(`/leagues/${lineupsMembershipId}/lineups/${viewedWeek}`);
-                        else if (tab === 'draft') navigate(`/leagues/${lineupsMembershipId}`);
-                    }}
+                    onTabChange={onSeasonTabChange(lineupsMembershipId, viewedWeek)}
                     weeks={WEEK_OPTIONS}
                     activeWeek={viewedWeek}
                     onWeekChange={(week) => navigate(`/leagues/${lineupsMembershipId}/lineups/${week}`)}
@@ -196,14 +206,63 @@ export function AppHeader() {
                     logoHref="#/home"
                     phase="season"
                     activeTab="draft"
-                    onTabChange={(tab) => {
-                        if (tab === 'lineups') navigate(`/leagues/${viewLeagueMembershipId}/lineups`);
-                    }}
+                    onTabChange={onSeasonTabChange(viewLeagueMembershipId, CURRENT_WEEK)}
                     weeks={WEEK_OPTIONS}
                     activeWeek={CURRENT_WEEK}
                     onWeekChange={(week) => navigate(`/leagues/${viewLeagueMembershipId}/lineups/${week}`)}
                     leagues={leagueOptions}
                     activeLeagueId={viewLeagueMembershipId}
+                    onLeagueChange={handleLeagueChange}
+                    theme={theme}
+                    onThemeToggle={setTheme}
+                    onLogOut={onLogout}
+                />
+            </div>
+        );
+    }
+
+    // Leaderboard and Analytics (mock 2027 data, see mockSeasonData.ts) —
+    // same 5-tab season nav as Lineups/View League, neither has a per-week
+    // route of its own so the week switcher always targets Lineups.
+    const leaderboardMatch = location.pathname.match(/^\/leagues\/(\d+)\/leaderboard/);
+    if (leaderboardMatch) {
+        const leaderboardMembershipId = leaderboardMatch[1];
+        return (
+            <div className="app-header--authed">
+                <DSAppHeader
+                    logoHref="#/home"
+                    phase="season"
+                    activeTab="leaderboard"
+                    onTabChange={onSeasonTabChange(leaderboardMembershipId, CURRENT_WEEK)}
+                    weeks={WEEK_OPTIONS}
+                    activeWeek={CURRENT_WEEK}
+                    onWeekChange={(week) => navigate(`/leagues/${leaderboardMembershipId}/lineups/${week}`)}
+                    leagues={leagueOptions}
+                    activeLeagueId={leaderboardMembershipId}
+                    onLeagueChange={handleLeagueChange}
+                    theme={theme}
+                    onThemeToggle={setTheme}
+                    onLogOut={onLogout}
+                />
+            </div>
+        );
+    }
+
+    const analyticsMatch = location.pathname.match(/^\/leagues\/(\d+)\/analytics/);
+    if (analyticsMatch) {
+        const analyticsMembershipId = analyticsMatch[1];
+        return (
+            <div className="app-header--authed">
+                <DSAppHeader
+                    logoHref="#/home"
+                    phase="season"
+                    activeTab="analytics"
+                    onTabChange={onSeasonTabChange(analyticsMembershipId, CURRENT_WEEK)}
+                    weeks={WEEK_OPTIONS}
+                    activeWeek={CURRENT_WEEK}
+                    onWeekChange={(week) => navigate(`/leagues/${analyticsMembershipId}/lineups/${week}`)}
+                    leagues={leagueOptions}
+                    activeLeagueId={analyticsMembershipId}
                     onLeagueChange={handleLeagueChange}
                     theme={theme}
                     onThemeToggle={setTheme}

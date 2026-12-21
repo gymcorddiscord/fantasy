@@ -15,6 +15,8 @@ import { JoinLeague } from './pages/JoinLeague';
 import { ViewLeague } from './pages/ViewLeague';
 import { AddGymnasts } from './pages/AddGymnasts';
 import { Lineups } from './pages/Lineups';
+import { Leaderboard } from './pages/Leaderboard';
+import { Analytics } from './pages/Analytics';
 import { Credits } from './pages/Credits';
 import { AdminScoresImport } from './pages/AdminScoresImport';
 import { takePendingJoinCode } from './lib/pendingJoin';
@@ -24,10 +26,17 @@ import { ReactElement, useEffect, useState } from 'react';
 
 // The QA Sandbox League every new user gets auto-joined into so they land
 // somewhere with real data to try the Lineups page — see RedirectIfAuthed
-// below. Prototype-only convenience (lineups-page-requirements.md §14) —
-// reconsider (or gate behind an env flag) before this ever reaches real
-// production, where auto-enrolling real users into a fake league is wrong.
+// below. Prototype-only convenience (lineups-page-requirements.md §14),
+// gated on IS_PROTOTYPE_BUILD below so real production users are never
+// auto-enrolled into a fake league.
 const QA_SANDBOX_LEAGUE_CODE = 'QATEST';
+
+// True only for the prototype build deployed by deploy-prototype.yml, which
+// passes --base=/gymcord-fantasy-web-app/prototype/<slug>/ — the production
+// build (deploy.yml) always uses the default '/' base. Used to keep
+// prototype-only conveniences (like QA_SANDBOX_LEAGUE_CODE auto-join) out of
+// real production, without needing a separate build-time secret/env var.
+const IS_PROTOTYPE_BUILD = import.meta.env.BASE_URL.includes('/prototype/');
 
 // HashRouter (not BrowserRouter) because this deploys as a static site on
 // GitHub Pages, which has no server-side rewrite rule for deep links —
@@ -66,12 +75,13 @@ function RequireAdmin({ children }: { children: ReactElement }) {
 }
 
 // Resolves where a signed-in user's "default view" should be: their first
-// league's Lineups page, auto-joining them into the QA Sandbox League
-// first if they don't have any league yet (see QA_SANDBOX_LEAGUE_CODE
-// above). `target` is `undefined` while still resolving, `null` once
-// resolved if there's genuinely nowhere better to send them (auto-join
-// failed) — callers must treat `null` as "show the real dashboard, don't
-// redirect again," or a failed lookup loops forever between /home and here.
+// league's Lineups page, auto-joining them into the QA Sandbox League first
+// if they don't have any league yet and this is the prototype build (see
+// QA_SANDBOX_LEAGUE_CODE/IS_PROTOTYPE_BUILD above). `target` is `undefined`
+// while still resolving, `null` once resolved if there's genuinely nowhere
+// better to send them (production build, or auto-join failed) — callers
+// must treat `null` as "show the real dashboard, don't redirect again," or a
+// failed lookup loops forever between /home and here.
 function useDefaultLeagueTarget(): string | null | undefined {
     const { user } = useAuth();
     const [target, setTarget] = useState<string | null | undefined>(undefined);
@@ -94,12 +104,14 @@ function useDefaultLeagueTarget(): string | null | undefined {
                     if (!cancelled) setTarget(`/leagues/${leagues[0].id}/lineups`);
                     return;
                 }
-                const qaLeague = await api.getLeagueByCode(QA_SANDBOX_LEAGUE_CODE);
-                if (qaLeague) {
-                    const [color1, color2] = randomTeamColors();
-                    const membership = await api.joinLeague(qaLeague.id, randomTeamName(), color1, color2);
-                    if (!cancelled) setTarget(`/leagues/${membership.id}/lineups`);
-                    return;
+                if (IS_PROTOTYPE_BUILD) {
+                    const qaLeague = await api.getLeagueByCode(QA_SANDBOX_LEAGUE_CODE);
+                    if (qaLeague) {
+                        const [color1, color2] = randomTeamColors();
+                        const membership = await api.joinLeague(qaLeague.id, randomTeamName(), color1, color2);
+                        if (!cancelled) setTarget(`/leagues/${membership.id}/lineups`);
+                        return;
+                    }
                 }
             } catch {
                 // Auto-join failed (name collision, QATEST missing, network) —
@@ -231,6 +243,22 @@ function Shell() {
                         element={
                             <RequireAuth>
                                 <Lineups />
+                            </RequireAuth>
+                        }
+                    />
+                    <Route
+                        path="/leagues/:membershipId/leaderboard"
+                        element={
+                            <RequireAuth>
+                                <Leaderboard />
+                            </RequireAuth>
+                        }
+                    />
+                    <Route
+                        path="/leagues/:membershipId/analytics"
+                        element={
+                            <RequireAuth>
+                                <Analytics />
                             </RequireAuth>
                         }
                     />

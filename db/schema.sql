@@ -251,8 +251,8 @@ create policy "Users can join a league as themselves"
 -- through the following Thursday, so weeks are anchored to Fridays:
 -- Week 1 = the first Friday on/after Jan 2 of that season through the
 -- following Thursday; each later week is a 7-day block from there. Any
--- meet_date before that first Friday (e.g. an early exhibition) clamps
--- into Week 1 rather than going negative.
+-- meet_date before that first Friday (e.g. Jan 2-7) is Week 0, which
+-- does not count toward fantasy team totals (decided Dec 20 2026).
 create or replace function public.week_number_for_meet_date(meet_date date)
 returns integer
 language sql
@@ -266,7 +266,10 @@ as $$
         select season_start + ((5 - extract(dow from season_start)::int + 7) % 7) as first_friday
         from season
     )
-    select greatest(1, ((meet_date - first_friday) / 7) + 1)
+    select case
+        when meet_date < first_friday then 0  -- Week 0: before the first lock, doesn't count (see db/2027/)
+        else ((meet_date - first_friday) / 7) + 1
+    end
     from lock;
 $$;
 
