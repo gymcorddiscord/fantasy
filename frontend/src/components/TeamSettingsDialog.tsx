@@ -79,7 +79,7 @@ export function TeamSettingsDialog({
         <Dialog
             open
             onClose={onClose}
-            title="Settings"
+            title="Team settings"
             actions={
                 <>
                     <Button variant="tertiary" onClick={onClose} disabled={saving}>

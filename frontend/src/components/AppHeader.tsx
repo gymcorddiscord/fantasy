@@ -232,7 +232,8 @@ export function AppHeader() {
                     active={section === 'info'}
                     isHost={isHost}
                     onInfo={() => navigate(`/leagues/${membershipId}/info`)}
-                    onSettings={() => navigate(`/leagues/${membershipId}/info?settings=team`)}
+                    onLeagueSettings={() => navigate(`/leagues/${membershipId}/info?settings=league`)}
+                    onTeamSettings={() => navigate(`/leagues/${membershipId}/info?settings=team`)}
                 />
                 <DSAppHeader
                     logoHref="#/home"

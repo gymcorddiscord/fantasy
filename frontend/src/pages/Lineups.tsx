@@ -844,7 +844,12 @@ function PickCell(props: {
                 {competes || value.value != null ? fmtScore(value.value) : '—'}
                 {value.fromLastSeason && <span className="lu-pick__prev-mark">’</span>}
             </span>
-            {lastWeekCounted && <span className="lu-pick__last" aria-label="Counted last week" />}
+            {lastWeekCounted && <span
+                    className="lu-pick__last"
+                    role="img"
+                    aria-label="Counted last week"
+                    title="That gymnast's score counted for your team last week."
+                />}
         </button>
     );
 }

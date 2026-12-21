@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, GearIcon, LoadingIndicator } from 'gymcord-design-system';
+import { LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
@@ -104,9 +104,6 @@ export function LeagueInfo() {
                         {league.themeText && <> · {league.themeText}</>}
                     </p>
                 </div>
-                <Button variant="secondary" icon={<GearIcon size={16} />} onClick={() => openSettings('team')}>
-                    Settings
-                </Button>
             </header>
 
             <section className="li-numbers" aria-label="League at a glance">
@@ -219,7 +216,7 @@ export function LeagueInfo() {
             {teamOpen && (
                 <TeamSettingsDialog
                     membership={membership}
-                    isHost={isHost}
+                    isHost={false}
                     onClose={closeSettings}
                     onOpenLeagueSettings={() => openSettings('league')}
                     onSaved={(m) => {

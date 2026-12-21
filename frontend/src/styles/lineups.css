@@ -507,6 +507,16 @@
     border-top: 7px solid var(--lu-counted);
     border-left: 7px solid transparent;
     border-top-right-radius: 3px;
+    cursor: help;
+}
+/* Bigger hover target for the tooltip than the 7px corner itself. */
+.lu-pick__last::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 18px;
+    height: 18px;
 }
 .lu-pick--big {
     min-width: 116px;
