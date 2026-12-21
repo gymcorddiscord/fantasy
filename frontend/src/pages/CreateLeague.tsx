@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/AuthContext';
+import { announceLeaguesChanged, queueSwitcherTour } from '../lib/firstRun';
 import confetti from 'canvas-confetti';
 import {
     BooksIcon,
@@ -174,6 +176,8 @@ function ChoiceCard({ selected, icon, title, desc, onClick }: ChoiceCardProps) {
 
 export function CreateLeague() {
     const { createLeagueOpen, closeCreateLeague, openRoster } = useModals();
+    const { user } = useAuth();
+    const navigate = useNavigate();
 
     const [step, setStep] = useState(0);
     const [submitting, setSubmitting] = useState(false);
@@ -288,6 +292,12 @@ export function CreateLeague() {
             setCreatedLeague(result.league);
             setCreatedMembership(result.membership);
             setCreated(true);
+            // Land on the new league underneath the success screen, so closing
+            // it (or finishing the roster) shows the league, and the header
+            // switchers, ready for the first-run tour.
+            announceLeaguesChanged();
+            if (user) queueSwitcherTour(user.id);
+            if (result.membership) navigate(`/leagues/${result.membership.id}`);
             launchConfetti();
         } catch {
             setFormError('Something went wrong creating your league. Please try again.');

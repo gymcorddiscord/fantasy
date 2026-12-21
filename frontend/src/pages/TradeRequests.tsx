@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Button, Dialog, TextField } from 'gymcord-design-system';
 import { Gymnast, LeagueMembership } from '../lib/api';
 import { fmtScore } from '../lib/lineups';
-import { effectiveWeek, now as clockNow } from '../lib/season';
+import { effectiveWeek, formatWhen, now as clockNow } from '../lib/season';
 import { LeagueTeam } from '../lib/standings';
 import {
     cancelTradeRequest,
@@ -29,7 +29,6 @@ const STATUS_LABEL: Record<RequestStatus, string> = {
     failed: "Couldn't happen"
 };
 
-const fmtWhen = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** The two sides of a request, drawn as a ticket: what leaves, what arrives. */
 function RequestTicket({ req, onOpen, stack }: { req: TradeRequest; onOpen?: (g: Gymnast) => void; stack?: boolean }) {
@@ -120,7 +119,7 @@ export function RequestsPanel({
                             <li key={r.id} className="tq-item">
                                 <div className="tq-item__head">
                                     <span className="tr-chip tr-chip--pending">{STATUS_LABEL.pending}</span>
-                                    <time className="tr-muted">Sent {fmtWhen.format(new Date(r.createdAt))} ET</time>
+                                    <time className="tr-muted">Sent {formatWhen(r.createdAt)}</time>
                                 </div>
                                 <RequestTicket req={r} onOpen={onOpen} />
                                 <p className="tq-reason">“{r.reason}”</p>
@@ -352,7 +351,7 @@ export function ReviewQueue({
                                         <TeamBadge color1={team?.color1 ?? null} color2={team?.color2 ?? null} size="sm" />
                                         {team?.teamName ?? 'Team'}
                                     </span>
-                                    <time className="tr-muted">{fmtWhen.format(new Date(r.createdAt))} ET</time>
+                                    <time className="tr-muted">{formatWhen(r.createdAt)}</time>
                                 </div>
                                 <RequestTicket req={r} />
                                 <p className="tq-reason">“{r.reason}”</p>

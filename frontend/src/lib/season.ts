@@ -134,8 +134,22 @@ export function weekStatus(season: number, week: number, at: Date = now()): Week
 
 // ---- formatting -----------------------------------------------------------
 
+/** A moment in the viewer's own time zone, e.g. "Fri, Jan 15, 2:00 PM GMT". */
 export function formatLock(d: Date): string {
-    return new Intl.DateTimeFormat('en-US', { timeZone: ET, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d) + ' ET';
+    return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(d);
+}
+
+/** "Jan 15, 2:00 PM GMT" in the viewer's time zone (timestamps in lists). */
+export function formatWhen(d: Date | string): string {
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(d));
+}
+
+/** Weekday and time of a lock in the viewer's zone: { day: "Friday", time: "2:00 PM GMT" }. */
+export function lockDayTime(d: Date): { day: string; time: string } {
+    return {
+        day: new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(d),
+        time: new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(d)
+    };
 }
 
 export function formatShortDate(isoDate: string): string {
@@ -162,6 +176,16 @@ export function weekRangeLabel(season: number, week: number): string {
     const end = new Date(lockAt(season, week + 1).getTime() - 86400000);
     const f = new Intl.DateTimeFormat('en-US', { timeZone: ET, month: 'short', day: 'numeric' });
     return `${f.format(start)} – ${f.format(end)}`;
+}
+
+/** Compact week window for tight spots: "Jan 15–21", or "Jan 29–Feb 4" across months. */
+export function weekRangeShort(season: number, week: number): string {
+    const start = lockAt(season, week);
+    const end = new Date(lockAt(season, week + 1).getTime() - 86400000);
+    const md = new Intl.DateTimeFormat('en-US', { timeZone: ET, month: 'short', day: 'numeric' });
+    const d = new Intl.DateTimeFormat('en-US', { timeZone: ET, day: 'numeric' });
+    const m = new Intl.DateTimeFormat('en-US', { timeZone: ET, month: 'short' });
+    return m.format(start) === m.format(end) ? `${md.format(start)}–${d.format(end)}` : `${md.format(start)}–${md.format(end)}`;
 }
 
 /** The first week a roster change made at `iso` counts for (the next week to lock). */

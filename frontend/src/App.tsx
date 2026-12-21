@@ -6,6 +6,7 @@ import { SeasonProvider } from './lib/SeasonContext';
 import { ToastProvider } from './components/Toast';
 import { TestSiteBanner } from './components/TestSiteBanner';
 import { AppHeader } from './components/AppHeader';
+import { SwitcherTour } from './components/SwitcherTour';
 import { FeedbackButton } from './components/FeedbackButton';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
@@ -149,6 +150,7 @@ function Shell() {
                 otherwise. */}
             <CreateLeague />
             <AddGymnasts />
+            <SwitcherTour />
             {loading ? (
                 <PageLoader />
             ) : (

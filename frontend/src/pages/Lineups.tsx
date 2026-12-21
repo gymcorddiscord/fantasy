@@ -21,7 +21,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
 import { Metric } from '../lib/scoreMetrics';
 import { loadSeasonMetrics, metricFor, SeasonMetrics } from '../lib/metrics';
-import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekRangeLabel, weekStatus, WeekStatus } from '../lib/season';
+import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekStatus, WeekStatus } from '../lib/season';
 import {
     EVENTS,
     EVENT_LONG,
@@ -695,18 +695,13 @@ function WeekRibbon(props: {
     saving: boolean;
     savedAt: Date | null;
 }) {
-    const { season, week, status, results, upCount, counts, editable, saving, savedAt } = props;
+    const { season, week, status, results, editable, saving, savedAt } = props;
     const lock = lockAt(season, week);
     const msLeft = lock.getTime() - now().getTime();
     const urgent = status === 'open' && msLeft < 24 * 3600 * 1000;
-    const short = EVENTS.filter((e) => counts[e] < upCount);
 
     return (
         <section className={`lu-ribbon lu-ribbon--${status}${urgent ? ' lu-ribbon--urgent' : ''}`}>
-            <div className="lu-ribbon__week">
-                <span className="lu-ribbon__num">Week {week}</span>
-                <span className="lu-ribbon__dates">{weekRangeLabel(season, week)}</span>
-            </div>
             <div className="lu-ribbon__state">
                 {status === 'open' ? (
                     <>
@@ -732,7 +727,7 @@ function WeekRibbon(props: {
                     </span>
                 ) : editable ? (
                     <span className="lu-ribbon__save" aria-live="polite">
-                        {saving ? 'Saving…' : short.length === 0 ? 'Lineup full' : short.map((e) => `${EVENT_SHORT[e]} ${counts[e]}/${upCount}`).join(' · ')}
+                        {saving ? 'Saving…' : ''}
                         {!saving && savedAt && <span className="lu-ribbon__saved"> · saved</span>}
                     </span>
                 ) : null}

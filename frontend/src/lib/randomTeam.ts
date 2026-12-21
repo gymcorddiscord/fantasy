@@ -15,7 +15,7 @@ export function randomTeamName(): string {
 const TEAM_COLOR_PAIRS: [string, string][] = [
     ['#22d3ee', '#8b5cf6'],
     ['#fb923c', '#3b82f6'],
-    ['#34d399', '#ec4899'],
+    ['#249e6b', '#ec4899'],
     ['#fbbf24', '#22d3ee']
 ];
 

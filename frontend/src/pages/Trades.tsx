@@ -4,7 +4,7 @@ import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle,
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
-import { effectiveWeek, formatCountdown, formatLock, lockAt } from '../lib/season';
+import { effectiveWeek, formatCountdown, formatLock, formatWhen, lockAt } from '../lib/season';
 import { EVENT_SHORT, EVENTS, Event, fmtScore, ordinal } from '../lib/lineups';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import {
@@ -768,7 +768,6 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
         if (mine && !t.items.some((i) => i.memberId === myMemberId)) return false;
         return true;
     });
-    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
     return (
         <section className="tr-history">
@@ -802,7 +801,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                             <li key={t.id} className={`tr-tx tr-tx--${t.kind}`}>
                                 <div className="tr-tx__head">
                                     <span className={`tr-chip tr-chip--${t.kind}`}>{KIND_LABEL[t.kind]}</span>
-                                    <time className="tr-muted">{fmt.format(new Date(t.createdAt))} ET</time>
+                                    <time className="tr-muted">{formatWhen(t.createdAt)}</time>
                                     <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
                                 </div>
                                 <div className="tr-tx__teams">
@@ -923,7 +922,7 @@ function CommishPanel({
                     <p className="tr-muted">
                         {totalPending} pending claim{totalPending === 1 ? '' : 's'}.{' '}
                         {last?.finishedAt
-                            ? `Last run ${new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(last.finishedAt))} ET (${last.manual ? 'manual' : 'scheduled'}), ${last.awarded} awarded.`
+                            ? `Last run ${formatWhen(last.finishedAt)} (${last.manual ? 'manual' : 'scheduled'}), ${last.awarded} awarded.`
                             : 'Waivers have not run yet.'}
                     </p>
                     <ul className="tr-counts">

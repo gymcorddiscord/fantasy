@@ -4,7 +4,7 @@ import { Button, GearIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
-import { formatLock, lockAt } from '../lib/season';
+import { formatLock, lockAt, lockDayTime } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { LeagueBadge } from '../components/LeagueBadge';
 import { TeamBadge } from '../components/TeamBadge';
@@ -86,6 +86,7 @@ export function LeagueInfo() {
     const openSettings = (w: 'team' | 'league') => setParams({ settings: w }, { replace: true });
     const closeSettings = () => setParams({}, { replace: true });
     const week1Lock = lockAt(season.season, 1);
+    const lockLocal = lockDayTime(week1Lock);
     const isWaiver = league.tradeMode === 'waiver';
     const injuryRequests = !isWaiver || league.manualInjuryTrades;
 
@@ -144,7 +145,7 @@ export function LeagueInfo() {
                     <h2>Lineups</h2>
                     <dl>
                         <Rule label="Lock time">
-                            Lineups lock every Friday at 9:00 AM ET. After that you can't change that week, and you can see everyone else's.
+                            Lineups lock every {lockLocal.day} at {lockLocal.time} (9:00 AM Eastern). After that you can't change that week, and you can see everyone else's.
                         </Rule>
                         <Rule label="Season start">
                             Week 1 locks {formatLock(week1Lock)}. Meets before Week 1 don't count toward team scores.

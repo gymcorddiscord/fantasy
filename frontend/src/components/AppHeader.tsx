@@ -20,10 +20,11 @@ import { useAuth } from '../lib/AuthContext';
 import { applyTheme, getInitialTheme, Theme } from '../lib/theme';
 import { api, LeagueMembership } from '../lib/api';
 import { useSeason } from '../lib/SeasonContext';
-import { weekStatus } from '../lib/season';
+import { weekRangeShort, weekStatus } from '../lib/season';
 import { useModals } from '../lib/ModalsContext';
 import { LeagueBadge } from './LeagueBadge';
 import { LeagueNavExtras } from './LeagueNavExtras';
+import { LEAGUES_CHANGED } from '../lib/firstRun';
 
 type NavTab = 'draft' | 'gymnasts';
 
@@ -59,7 +60,15 @@ export function AppHeader() {
                 const st = weekStatus(season.season, value, season.now);
                 const statusLabel =
                     st === 'final' ? 'FINAL' : st === 'live' ? 'LOCKED' : value === season.week ? 'OPEN' : 'UPCOMING';
-                return { value, label: `Week ${value}`, statusLabel };
+                // The DS types label as a string but renders it as-is, so a node
+                // lets the date range sit beside the week name in smaller text.
+                const label = (
+                    <>
+                        Week {value}
+                        <span className="week-range">{weekRangeShort(season.season, value)}</span>
+                    </>
+                ) as unknown as string;
+                return { value, label, statusLabel };
             }),
         [season.lastWeek, season.season, season.week, season.now]
     );
@@ -74,11 +83,16 @@ export function AppHeader() {
             return;
         }
         let cancelled = false;
-        api.myLeagues().then((leagues) => {
-            if (!cancelled) setMyLeagues(leagues);
-        });
+        const load = () =>
+            api.myLeagues().then((leagues) => {
+                if (!cancelled) setMyLeagues(leagues);
+            });
+        load();
+        // Refetch after a league is created or joined, so the switcher lists it right away.
+        window.addEventListener(LEAGUES_CHANGED, load);
         return () => {
             cancelled = true;
+            window.removeEventListener(LEAGUES_CHANGED, load);
         };
     }, [user?.id]);
 

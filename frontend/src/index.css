@@ -2673,29 +2673,19 @@ a.nav-tile:hover {
     text-decoration: underline;
 }
 
-/* ---------- Neutral accent ----------
-   The teal accent pulled attention everywhere at once. Interactive and
-   "selected" states now use the text colour (near-white in dark mode,
-   near-black in light), so colour is left for things that carry meaning:
-   scores, counted/dropped, warnings, team colours. Overrides the design
+/* ---------- Accent: Gymcord green #249E6B ----------
+   One green for everything: buttons, selected states, "counted" scores,
+   success messages and the green team colour. Overrides the design
    system's brand tokens too, so its buttons, tabs and toggles follow. */
-html:root {
-    --accent:             #C4C6D3;
-    --accent-hover:       #D6D8E3;
-    --accent-fg:          #14141F;
-    --brand-primary:      #C4C6D3;
-    --brand-primary-hover:#D6D8E3;
-    --on-brand-fg:        #14141F;
-    --shadow-glow:        0 0 24px rgba(255, 255, 255, 0.05);
-}
-html:root[data-theme='light'] {
-    --accent:             #4B5563;
-    --accent-hover:       #374151;
+html:root, html:root[data-theme='light'] {
+    --accent:             #249E6B;
+    --accent-hover:       #1E8A5D;
     --accent-fg:          #FFFFFF;
-    --brand-primary:      #4B5563;
-    --brand-primary-hover:#374151;
+    --brand-primary:      #249E6B;
+    --brand-primary-hover:#1E8A5D;
     --on-brand-fg:        #FFFFFF;
-    --shadow-glow:        0 0 24px rgba(15, 23, 42, 0.07);
+    --success:            #249E6B;
+    --shadow-glow:        0 0 24px rgba(36, 158, 107, 0.12);
 }
 
 /* Feedback button: a soft lavender so it's findable without pulling focus. */
@@ -2707,3 +2697,21 @@ html:root[data-theme='light'] {
 .gds-feedback-fab:hover { background: #4A4378; color: #E1DBFF; }
 [data-theme='light'] .gds-feedback-fab { background: #E4DEFB; color: #5B4BB0; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1); }
 [data-theme='light'] .gds-feedback-fab:hover { background: #D7CFF8; }
+
+/* Date range beside the week name in the header week switcher and its menu. */
+.week-range {
+    margin-left: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+}
+@media (max-width: 420px) {
+    .week-range { font-size: 10.5px; margin-left: 4px; }
+    .gds-week-switcher { padding: 6px 4px; gap: 4px; }
+    .gds-app-header__row { gap: 10px; }
+}
+@media (max-width: 380px) {
+    .gds-app-header__actions .gds-theme-toggle { width: 36px; height: 36px; }
+    .gds-app-header__actions { gap: 2px; }
+}

@@ -6,7 +6,7 @@
    ============================================================ */
 
 .lu {
-    --lu-counted: #22c55e;
+    --lu-counted: #249E6B;
     --lu-missed: #f59e0b;
     --lu-dropped: #94a3b8;
     --lu-bench: #64748b;
@@ -14,7 +14,7 @@
     padding-top: 28px;
 }
 [data-theme='light'] .lu {
-    --lu-counted: #10b981;
+    --lu-counted: #249E6B;
     --lu-missed: #d97706;
     --lu-dropped: #64748b;
     --lu-bench: #475569;
@@ -999,3 +999,10 @@
 .lu-ribbon--live .lu-ribbon__pill::after {
     display: none;
 }
+
+/* Week name and dates live in the header now; the ribbon is just status. */
+.lu-ribbon { grid-template-columns: 1fr auto; }
+.lu-ribbon::before { display: none; }
+.lu--mobile .lu-ribbon { padding-left: 14px; }
+.lu--mobile .lu-ribbon__state { grid-row: 1; }
+.lu--mobile .lu-ribbon__aside { grid-row: 2; }

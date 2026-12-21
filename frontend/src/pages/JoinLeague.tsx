@@ -1,3 +1,4 @@
+import { announceLeaguesChanged } from '../lib/firstRun';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Card, Heading, LoadingIndicator, Text, TextField } from 'gymcord-design-system';
@@ -114,6 +115,7 @@ export function JoinLeague() {
         setTeamNameError(null);
         try {
             const result = await api.joinLeague(league.id, trimmedName, colors[0], colors[1]);
+            announceLeaguesChanged();
             setMembership(result);
             setStep('welcome');
         } catch (err) {
