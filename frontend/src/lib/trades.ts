@@ -311,3 +311,32 @@ export function sortForDrop<T extends { id: number; seasonAverage?: number | nul
         (a, b) => (contrib.get(a.id) ?? 0) - (contrib.get(b.id) ?? 0) || (a.seasonAverage ?? 0) - (b.seasonAverage ?? 0)
     );
 }
+
+const DAY_NAMES: Record<string, string> = {
+    sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday'
+};
+
+/** 'wed_2359' -> 'Wednesday 11:59 PM ET' (waivers always run at 11:59 PM Eastern). */
+export function waiverDayLabel(v: string | null | undefined): string {
+    return `${DAY_NAMES[(v ?? 'wed_2359').slice(0, 3)] ?? 'Wednesday'} 11:59 PM ET`;
+}
+
+/** One line on how roster changes work in this league, from its current settings. */
+export function tradeRulesSummary(league: {
+    tradeMode: string;
+    manualInjuryTrades: boolean;
+    seasonEndingOnly?: boolean;
+    lateRosterAdds?: boolean;
+    waiverProcessDay?: string | null;
+}): string {
+    const parts: string[] = [];
+    if (league.tradeMode === 'waiver') {
+        parts.push(`Waiver wire, runs ${waiverDayLabel(league.waiverProcessDay)}`);
+        if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Injury swaps for season-ending injuries, approved by the league host' : 'Injury swaps approved by the league host');
+    } else {
+        parts.push('No waiver wire. Swaps with free agents need the league host’s OK');
+        if (league.lateRosterAdds) parts.push('Open roster spots can be filled any time');
+    }
+    parts.push('No team-to-team trades');
+    return parts.join(' · ');
+}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { LoadingIndicator } from 'gymcord-design-system';
+import { ChevronDownIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, LeagueMembership, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
@@ -26,6 +26,8 @@ export function Analytics() {
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
     const [weeks, setWeeks] = useState<Map<number, Map<number, TeamWeek>>>(new Map());
     const [contributors, setContributors] = useState<Contributor[]>([]);
+    const [eventContrib, setEventContrib] = useState<Partial<Record<Event, { gymnast: Gymnast; points: number; counted: number }[]>>>({});
+    const [openEvent, setOpenEvent] = useState<Event | null>(null);
     const [bestPossible, setBestPossible] = useState<Map<number, number>>(new Map());
     const [loading, setLoading] = useState(true);
 
@@ -63,8 +65,17 @@ export function Analytics() {
 
             // Who scored the counted points.
             const agg = new Map<number, { points: number; counted: number; dropped: number }>();
+            const perEvent = new Map<string, Map<number, { points: number; counted: number }>>();
             for (const r of picks.data ?? []) {
                 if (r.score == null) continue;
+                if (r.counted) {
+                    const em = perEvent.get(r.event) ?? new Map<number, { points: number; counted: number }>();
+                    const e = em.get(r.gymnast_id) ?? { points: 0, counted: 0 };
+                    e.points += Number(r.score);
+                    e.counted += 1;
+                    em.set(r.gymnast_id, e);
+                    perEvent.set(r.event, em);
+                }
                 const a = agg.get(r.gymnast_id) ?? { points: 0, counted: 0, dropped: 0 };
                 if (r.counted) {
                     a.points += Number(r.score);
@@ -84,6 +95,18 @@ export function Analytics() {
                     .filter((id) => gyms.has(id))
                     .map((id) => ({ gymnast: gyms.get(id)!, ...agg.get(id)! }))
                     .sort((a, b) => b.points - a.points)
+            );
+
+            setEventContrib(
+                Object.fromEntries(
+                    Array.from(perEvent.entries()).map(([ev, em]) => [
+                        ev,
+                        Array.from(em.entries())
+                            .filter(([id]) => gyms.has(id))
+                            .map(([id, v]) => ({ gymnast: gyms.get(id)!, ...v }))
+                            .sort((a, b) => b.points - a.points)
+                    ])
+                )
             );
 
             // Best lineup the current roster could have fielded each week.
@@ -158,7 +181,7 @@ export function Analytics() {
                     <h2>Your numbers start after Week 1</h2>
                     <p>
                         Once Week 1 locks ({formatLock(lockAt(season.season, 1))}) and scores come in, this page tracks your weekly totals against the
-                        league, which events carry your team, who scores your points, and how many points sat on your bench.
+                        league, which events carry your team, who scores your points, and how many points sat in the dungeon.
                     </p>
                     <Link className="an-cta" to={`/leagues/${membership.id}/lineups`}>
                         Set your lineup
@@ -204,13 +227,13 @@ export function Analytics() {
                 <div className="an-tile">
                     <span className="an-tile__label">Lineup efficiency</span>
                     <span className="an-tile__value">{effPct == null ? '—' : `${effPct.toFixed(1)}%`}</span>
-                    <span className="an-tile__sub">{effPct == null ? 'needs scores' : `${fmtScore(left)} pts left on the bench`}</span>
+                    <span className="an-tile__sub">{effPct == null ? 'needs scores' : `${fmtScore(left)} pts left in the dungeon`}</span>
                 </div>
             </section>
 
             <section className="an-card">
                 <h2 className="an-h2">Week by week</h2>
-                <p className="an-sub">Your weekly total against the league average.</p>
+                <p className="an-sub">Your score each week next to the league average.</p>
                 <WeekLineChart
                     weeks={weekNums}
                     series={[
@@ -223,17 +246,45 @@ export function Analytics() {
             <div className="an-two">
                 <section className="an-card">
                     <h2 className="an-h2">By event</h2>
-                    <p className="an-sub">Season points per event, against the league average.</p>
+                    <p className="an-sub">Your points on each event so far, next to the rest of the league. Tap one to see who scored them.</p>
                     <ul className="an-events">
                         {EVENTS.map((e) => {
                             const d = byEvent[e].mine - byEvent[e].avg;
+                            const open = openEvent === e;
+                            const who = eventContrib[e] ?? [];
                             return (
-                                <li key={e}>
-                                    <span className="an-events__name">{EVENT_LONG[e]}</span>
-                                    <span className="an-events__val">{fmtScore(byEvent[e].mine)}</span>
-                                    <span className={`an-delta an-delta--${d >= 0 ? 'up' : 'down'}`}>
-                                        {d >= 0 ? '▲' : '▼'} {fmtScore(Math.abs(d))} vs avg
-                                    </span>
+                                <li key={e} className={open ? 'is-open' : undefined}>
+                                    <button
+                                        type="button"
+                                        className="an-events__row"
+                                        aria-expanded={open}
+                                        onClick={() => setOpenEvent(open ? null : e)}
+                                    >
+                                        <span className="an-events__name">{EVENT_LONG[e]}</span>
+                                        <span className="an-events__val">{fmtScore(byEvent[e].mine)}</span>
+                                        <span className={`an-delta an-delta--${d >= 0 ? 'up' : 'down'}`}>
+                                            {d >= 0 ? '▲' : '▼'} {fmtScore(Math.abs(d))} vs league average
+                                        </span>
+                                        <ChevronDownIcon size={14} className="an-events__caret" />
+                                    </button>
+                                    {open && (
+                                        <ol className="an-events__who">
+                                            {who.length === 0 ? (
+                                                <li className="an-fine">No counted {EVENT_LONG[e].toLowerCase()} scores yet.</li>
+                                            ) : (
+                                                who.slice(0, 5).map((c) => (
+                                                    <li key={c.gymnast.id}>
+                                                        <SchoolLogo team={c.gymnast.team} size={20} />
+                                                        <span className="an-events__who-name">
+                                                            {c.gymnast.firstName} {c.gymnast.lastName}
+                                                            <span className="an-fine"> · counted {c.counted}×</span>
+                                                        </span>
+                                                        <span className="an-events__who-pts">{fmtScore(c.points)}</span>
+                                                    </li>
+                                                ))
+                                            )}
+                                        </ol>
+                                    )}
                                 </li>
                             );
                         })}
@@ -243,7 +294,7 @@ export function Analytics() {
 
                 <section className="an-card">
                     <h2 className="an-h2">Who scores your points</h2>
-                    <p className="an-sub">Counted points this season, by gymnast.</p>
+                    <p className="an-sub">The gymnasts whose scores counted for you.</p>
                     {contributors.length === 0 ? (
                         <p className="an-fine">No counted scores yet.</p>
                     ) : (
@@ -272,8 +323,8 @@ export function Analytics() {
 
             {eff.length > 0 && (
                 <section className="an-card">
-                    <h2 className="an-h2">Points left on the bench</h2>
-                    <p className="an-sub">Your score each week against the best lineup your current roster could have set.</p>
+                    <h2 className="an-h2">Points left in the dungeon</h2>
+                    <p className="an-sub">How close you got to your best possible lineup each week.</p>
                     <ul className="an-eff">
                         {eff.map((x) => {
                             const pct = (x.actual / x.best) * 100;
@@ -291,7 +342,14 @@ export function Analytics() {
                             );
                         })}
                     </ul>
-                    <p className="an-fine">Uses today's roster, so weeks before a roster move compare against gymnasts you have now.</p>
+                    <h3 className="an-h3">Week to week</h3>
+                    <WeekLineChart
+                        weeks={eff.map((x) => x.w)}
+                        series={[{ key: 'eff', label: 'Lineup efficiency', className: 'wlc-s1', values: eff.map((x) => (x.actual / x.best) * 100) }]}
+                        format={(n) => `${n.toFixed(1)}%`}
+                        height={170}
+                    />
+                    <p className="an-fine">Based on your roster today, including for weeks before any roster moves.</p>
                 </section>
             )}
         </main>

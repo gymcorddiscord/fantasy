@@ -9,6 +9,7 @@ import { useModals } from '../lib/ModalsContext';
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { TeamBadge } from '../components/TeamBadge';
+import { tradeRulesSummary } from '../lib/trades';
 
 type Step = 'code' | 'preview' | 'identity' | 'welcome';
 
@@ -24,15 +25,6 @@ function parseJoinCode(input: string): string {
     return trimmed.slice(idx + marker.length).split(/[/?#]/)[0];
 }
 
-function tradeRulesSummary(league: League): string {
-    const parts: string[] = [];
-    if (league.injuryTradesAllowed) {
-        parts.push(`Preseason injury trades (${league.injuryTradeTiming === 'draft' ? 'draft window' : 'as-it-happens'})`);
-    }
-    if (league.manualInjuryTrades) parts.push('In-season injury trades, approved by the league host');
-    parts.push(league.regularSeasonTrades ? 'Regular season trades allowed' : 'No regular season trades');
-    return parts.join(' · ');
-}
 
 export function JoinLeague() {
     const { code: codeParam } = useParams<{ code: string }>();

@@ -23,6 +23,7 @@ import {
     Transaction,
     TxKind,
     tradeErrorMessage,
+    tradeRulesSummary,
     updateClaim,
     waiverBaseOrder,
     WaiverClaim,
@@ -42,6 +43,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { GymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
+import { withHostOverride } from '../lib/hostOverride';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
 type EventPick = 'all' | Event;
@@ -125,7 +127,7 @@ export function Trades() {
     const seasonYear = season.season;
     const [sheet, setSheet] = useState<Gymnast | null>(null);
 
-    const isCommish = Boolean(membership && user && (membership.league.commissionerId === user.id || user.role === 'admin'));
+    const isCommish = withHostOverride(membership?.id, Boolean(membership && user && (membership.league.commissionerId === user.id || user.role === 'admin')));
     const rostersLocked = season.phase !== 'preseason';
 
     const reload = useCallback(async (m: LeagueMembership, commish: boolean) => {
@@ -168,7 +170,7 @@ export function Trades() {
             setMembership(m);
             if (m.league.tradeMode !== 'waiver' && tradeRequestsOpen(m.league)) setTab('requests');
             try {
-                await reload(m, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin')));
+                await reload(m, withHostOverride(m.id, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin'))));
             } catch (e) {
                 toast(tradeErrorMessage(e), 'warning');
             }
@@ -201,6 +203,20 @@ export function Trades() {
         ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `League host (${queue.length})` : 'League host' }] : [])
     ];
 
+    const preseasonCard = (
+        <section className="tr-card tr-empty">
+            <span className="tr-kicker">Preseason</span>
+            <h2>Trades open when the season starts</h2>
+            <p>
+                Waiver claims and injury trades start once Week 1 locks on {formatLock(lockAt(season.season, 1))}. Until then, add and drop
+                gymnasts from your roster page. It's first come, first served.
+            </p>
+            <Link to={`/leagues/${membership.id}`} className="tr-cta">
+                Go to my roster
+            </Link>
+        </section>
+    );
+
     return (
         <ContribContext.Provider value={contrib}>
         <main className="page page--wide tr">
@@ -216,6 +232,22 @@ export function Trades() {
                 </div>
             </header>
 
+            <p className="tr-rules-line">
+                {tradeRulesSummary(league)}
+                {league.otherTradeRules && (
+                    <>
+                        <br />
+                        <span className="tr-rules-line__house">Host's notes: {league.otherTradeRules}</span>
+                    </>
+                )}
+            </p>
+
+            {!rostersLocked && (tab === 'history' || tab === 'commish') && (
+                <p className="tr-preseason-note" role="status">
+                    No trades until the season starts. They open when Week 1 locks on {formatLock(lockAt(season.season, 1))}.
+                </p>
+            )}
+
             {tab === 'waivers' &&
                 (league.tradeMode !== 'waiver' ? (
                     <section className="tr-card tr-empty">
@@ -227,17 +259,7 @@ export function Trades() {
                         {league.lateRosterAdds && <p>Your league allows adding gymnasts to fill open roster spots from your roster page.</p>}
                     </section>
                 ) : !rostersLocked ? (
-                    <section className="tr-card tr-empty">
-                        <span className="tr-kicker">Preseason</span>
-                        <h2>Rosters are open until Week 1 locks</h2>
-                        <p>
-                            Until {formatLock(lockAt(season.season, 1))}, add and drop gymnasts freely from your roster page, first come first
-                            served. After that, every change goes through waiver claims.
-                        </p>
-                        <Link to={`/leagues/${membership.id}`} className="tr-cta">
-                            Go to my roster
-                        </Link>
-                    </section>
+                    preseasonCard
                 ) : (
                     <WaiverPanel
                         membership={membership}
@@ -253,7 +275,8 @@ export function Trades() {
                     />
                 ))}
 
-            {tab === 'requests' && reqOpen && (
+            {tab === 'requests' && reqOpen && !rostersLocked && preseasonCard}
+            {tab === 'requests' && reqOpen && rostersLocked && (
                 <RequestsPanel
                     membership={membership}
                     requests={requests}
@@ -535,15 +558,17 @@ export function FreeAgentPicker({
     const free = useFreeAgents(rostered);
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
-    const list = useMemo(() => {
+    const [limit, setLimit] = useState(60);
+    useEffect(() => setLimit(60), [q, event]);
+    const matches = useMemo(() => {
         if (!free) return [];
         const term = q.trim().toLowerCase();
         return free
             .filter((g) => (event === 'all' ? true : g.events[event]))
             .filter((g) => !term || `${g.firstName} ${g.lastName} ${g.team.shortName} ${g.team.name}`.toLowerCase().includes(term))
-            .sort((a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0))
-            .slice(0, 60);
+            .sort((a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0));
     }, [free, q, event]);
+    const list = matches.slice(0, limit);
 
     return (
         <div className="tr-fa">
@@ -582,7 +607,12 @@ export function FreeAgentPicker({
                     })}
                 </ul>
             )}
-            <p className="tr-fine">Sorted by {event === 'all' ? 'season average' : `${EVENT_SHORT[event]} average`}. Showing the top 60 matches.</p>
+            {matches.length > list.length && (
+                <button type="button" className="tr-more" onClick={() => setLimit((n) => n + 60)}>
+                    Show more ({matches.length - list.length} left)
+                </button>
+            )}
+            <p className="tr-fine">Sorted by {event === 'all' ? 'season average' : `${EVENT_SHORT[event]} average`}.</p>
         </div>
     );
 }

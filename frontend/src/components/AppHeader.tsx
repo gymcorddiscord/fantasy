@@ -5,15 +5,11 @@ import {
     Logo,
     LoggedOutHeader,
     LeagueSwitcher,
-    SegmentedToggle,
     ThemeToggle,
     UserCircleIcon,
-    PeopleIcon,
-    ClipboardTextIcon,
     PlusIcon,
     type AppHeaderTab,
     type LeagueOption,
-    type SegmentedToggleOption,
     type WeekOption
 } from 'gymcord-design-system';
 import { useAuth } from '../lib/AuthContext';
@@ -26,18 +22,8 @@ import { LeagueBadge } from './LeagueBadge';
 import { WeekArrows } from './WeekArrows';
 import { LeagueNavExtras } from './LeagueNavExtras';
 import { LEAGUES_CHANGED } from '../lib/firstRun';
+import { withHostOverride } from '../lib/hostOverride';
 
-type NavTab = 'draft' | 'gymnasts';
-
-const NAV_TABS: SegmentedToggleOption<NavTab>[] = [
-    { value: 'draft', label: 'Draft', icon: <ClipboardTextIcon size={16} /> },
-    { value: 'gymnasts', label: 'Gymnasts', icon: <PeopleIcon size={16} /> }
-];
-
-const TAB_PATHS: Record<NavTab, string> = {
-    draft: '/home',
-    gymnasts: '/gymnasts'
-};
 
 /** The Draft tab only matters until rosters are set: once Week 1 locks, or an autodraft has run. */
 function draftIsOver(m: LeagueMembership | undefined, preseason: boolean): boolean {
@@ -170,13 +156,6 @@ export function AppHeader() {
         );
     }
 
-    // Draft <-> Gymnasts tabs stay switchable everywhere below, including
-    // mid-flow (Join/Create League wizards, View League, Add Gymnasts) —
-    // "Draft" routes to the home dashboard since there's no dedicated
-    // /draft page yet.
-    function onPreseasonTabChange(tab: AppHeaderTab) {
-        navigate(tab === 'gymnasts' ? '/gymnasts' : '/home');
-    }
 
     // Shared by every league page so the 5-tab nav routes the same way no
     // matter which of those pages is showing it.
@@ -190,21 +169,6 @@ export function AppHeader() {
         };
     }
 
-    if (location.pathname.startsWith('/gymnasts')) {
-        return (
-            <div className="app-header--authed">
-                <DSAppHeader
-                    logoHref="#/home"
-                    phase="preseason"
-                    activeTab="gymnasts"
-                    onTabChange={onPreseasonTabChange}
-                    theme={theme}
-                    onThemeToggle={setTheme}
-                    onLogOut={onLogout}
-                />
-            </div>
-        );
-    }
 
     // Every league page (View League = the Draft tab, Lineups, Leaderboard,
     // Trades, Analytics) shares one season header. The week switcher moves
@@ -224,7 +188,7 @@ export function AppHeader() {
         // 'gymnasts' isn't one of the season tabs, so no DS tab lights up on Info.
         const activeTab = (section === 'info' ? 'gymnasts' : section) as AppHeaderTab;
         const thisMembership = myLeagues.find((m) => String(m.id) === membershipId);
-        const isHost = Boolean(thisMembership && thisMembership.league.commissionerId === user.id);
+        const isHost = withHostOverride(membershipId, Boolean(thisMembership && thisMembership.league.commissionerId === user.id));
         const goWeek = (week: number) =>
             section === 'leaderboard'
                 ? navigate(`/leagues/${membershipId}/leaderboard?week=${week}`)
@@ -288,7 +252,6 @@ export function AppHeader() {
         );
     }
 
-    const activeTab = NAV_TABS.find((t) => location.pathname.startsWith(TAB_PATHS[t.value]))?.value ?? NAV_TABS[0].value;
 
     return (
         <div className="app-header--authed">
@@ -300,9 +263,6 @@ export function AppHeader() {
                     {leagueOptions.length > 0 && (
                         <LeagueSwitcher leagues={leagueOptions} activeLeagueId={null} onChange={handleLeagueChange} />
                     )}
-                    <div className="gds-app-header__tabs app-header-tabs--pushed">
-                        <SegmentedToggle size="lg" value={activeTab} onChange={(tab) => navigate(TAB_PATHS[tab])} options={NAV_TABS} />
-                    </div>
                     <div className="gds-app-header__actions">
                         <ThemeToggle theme={theme} onToggle={setTheme} />
                         <div className="gds-dropdown" ref={accountRef}>
@@ -318,6 +278,17 @@ export function AppHeader() {
                             {accountMenuOpen ? (
                                 <div className="gds-dropdown__menu gds-app-header__account-menu" role="menu">
                                     <div className="app-header-account-name">{user.displayName}</div>
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        className="gds-dropdown__item"
+                                        onClick={() => {
+                                            setAccountMenuOpen(false);
+                                            navigate('/gymnasts');
+                                        }}
+                                    >
+                                        Gymnast stats
+                                    </button>
                                     {user.role === 'admin' && (
                                         <button
                                             type="button"

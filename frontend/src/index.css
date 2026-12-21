@@ -2778,3 +2778,26 @@ html:root, html:root[data-theme='light'] {
     .week-pill__arrow { width: 26px; height: 26px; }
     .app-header--authed .week-pill .gds-week-switcher__status { font-size: 9.5px; padding: 0 5px; }
 }
+/* One line in the pill: "Week 2  OPEN". Dates stay in the dropdown list. */
+.week-pill .gds-week-switcher__text { flex-direction: row; align-items: center; gap: 8px; }
+.week-pill .gds-week-switcher .week-range { display: none; }
+.week-pill .gds-week-switcher { padding: 6px 12px; }
+@media (max-width: 420px) {
+    .week-pill .gds-week-switcher__text { gap: 5px; }
+    .week-pill .gds-week-switcher { padding: 4px 4px; }
+}
+@media (max-width: 420px) {
+    .gds-week-switcher-root.week-pill { padding: 2px; gap: 0; }
+    .week-pill__arrow { width: 24px; height: 24px; }
+    .week-pill .gds-week-switcher { padding: 2px 2px; }
+    .app-header--authed .week-pill .gds-week-switcher__status { letter-spacing: 0.03em; }
+}
+@media (max-width: 420px) {
+    .gds-app-header__actions .gds-theme-toggle { width: 36px; height: 36px; }
+    .gds-app-header__actions { gap: 2px; }
+    .gds-app-header__row { gap: 8px; }
+}
+@media (max-width: 380px) {
+    .app-header--authed .gds-league-switcher > svg:last-child { display: none; }
+    .gds-app-header__row { gap: 6px; }
+}

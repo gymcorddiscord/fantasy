@@ -621,8 +621,9 @@ export function Gymnasts() {
 
     return (
         <main className="page page--wide">
+            <h1 className="page-title">Gymnast stats</h1>
             <p className="page-subtitle">
-                Review 2026 season data to help you draft your teams.
+                Last season's numbers for every gymnast, to help you pick your team.
             </p>
 
             <div className="results-row">

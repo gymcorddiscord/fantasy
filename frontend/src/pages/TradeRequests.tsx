@@ -238,6 +238,9 @@ export function RequestDialog({
                 )
             }
         >
+            {membership.league.tradeMode === 'waiver' && membership.league.seasonEndingOnly && (
+                <p className="tr-rule-note">In this league, swaps are only for a gymnast with a season-ending injury or who has left her school's roster.</p>
+            )}
             <div className="tr-steps" aria-hidden="true">
                 <span className={step === 1 ? 'on' : 'done'}>1 Add</span>
                 <span className={step === 2 ? 'on' : ''}>2 Drop + reason</span>

@@ -203,3 +203,12 @@
 .tr-tabs { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .tr-tabs::-webkit-scrollbar { display: none; }
 .tr-move__intro { margin: 0 0 1rem; }
+.tr-preseason-note { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning, #f59e0b) 12%, transparent); color: var(--text-primary); font-weight: 600; font-size: 0.9rem; }
+.tr-more { align-self: center; margin: 8px auto 0; display: block; background: none; border: 1px solid var(--border-default); border-radius: var(--radius-pill); padding: 6px 14px; color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer; }
+/* Selected rows: quiet. Only the check mark is green. */
+.tr-pick--on { border-color: var(--border-default); background: var(--bg-2); }
+.tr-pick--on .tr-pick__mark { box-shadow: none; }
+.tr-pick--on .tr-pick__mark--box { background: var(--brand-primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat; }
+.tr-rules-line { margin: -6px 0 14px; color: var(--text-tertiary); font-size: 0.85rem; line-height: 1.5; }
+.tr-rules-line__house { color: var(--text-secondary); }
+.tr-rule-note { margin: 0 0 12px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--bg-2); color: var(--text-secondary); font-size: 0.85rem; }

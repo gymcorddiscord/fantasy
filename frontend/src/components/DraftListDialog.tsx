@@ -10,7 +10,23 @@ import { tradeErrorMessage } from '../lib/trades';
  * gets the highest gymnast on its list who's still free; if the list runs dry,
  * the best available by season average is picked for them.
  */
-export function DraftListDialog({ memberId, leagueId, onClose }: { memberId: number; leagueId: number; onClose: () => void }) {
+/** How many to suggest listing: other teams want some of the same gymnasts, so go well past the roster size. */
+export function suggestedListLength(rosterSize: number) {
+    return Math.min(MAX_LIST, Math.max(200, rosterSize));
+}
+const MAX_LIST = 300;
+
+export function DraftListDialog({
+    memberId,
+    leagueId,
+    rosterSize,
+    onClose
+}: {
+    memberId: number;
+    leagueId: number;
+    rosterSize: number;
+    onClose: () => void;
+}) {
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [rostered, setRostered] = useState<Map<number, number>>(new Map());
     const [busy, setBusy] = useState(false);
@@ -31,7 +47,8 @@ export function DraftListDialog({ memberId, leagueId, onClose }: { memberId: num
     function toggle(g: Gymnast) {
         setList((cur) => {
             if (!cur) return cur;
-            return cur.some((x) => x.id === g.id) ? cur.filter((x) => x.id !== g.id) : [...cur, g];
+            if (cur.some((x) => x.id === g.id)) return cur.filter((x) => x.id !== g.id);
+            return cur.length >= MAX_LIST ? cur : [...cur, g];
         });
     }
     function move(i: number, dir: -1 | 1) {
@@ -42,6 +59,15 @@ export function DraftListDialog({ memberId, leagueId, onClose }: { memberId: num
             const n = [...cur];
             [n[i], n[j]] = [n[j], n[i]];
             return n;
+        });
+    }
+
+    function toTop(i: number) {
+        setList((cur) => {
+            if (!cur || i <= 0) return cur;
+            const n = [...cur];
+            const [g] = n.splice(i, 1);
+            return [g, ...n];
         });
     }
 
@@ -99,14 +125,21 @@ export function DraftListDialog({ memberId, leagueId, onClose }: { memberId: num
                         </button>
                     </div>
                     <div className="dl-list">
+                        <p className="dl-hint">For an autodraft league we recommend 200+ gymnasts on your draft list.</p>
+                        <p className={`dl-count${list.length >= suggestedListLength(rosterSize) ? ' dl-count--ok' : ''}`}>
+                            {list.length} listed{list.length < suggestedListLength(rosterSize) ? ` · ${suggestedListLength(rosterSize) - list.length} more suggested` : ''}
+                        </p>
                         {list.length === 0 ? (
-                            <p className="tr-muted">Nobody yet. Add gymnasts in the order you want them. Anyone you don't list is picked by season average.</p>
+                            <p className="tr-muted">Nobody yet. Add gymnasts in the order you want them.</p>
                         ) : (
                             <ol className="ls-order">
                                 {list.map((g, i) => (
                                     <li key={g.id}>
                                         <span className="ls-order__n">{i + 1}</span>
                                         <GymnastLine g={g} />
+                                        <button type="button" aria-label="Move to top" title="Move to top" disabled={i === 0} onClick={() => toTop(i)}>
+                                            ⤒
+                                        </button>
                                         <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
                                             ↑
                                         </button>
@@ -128,5 +161,53 @@ export function DraftListDialog({ memberId, leagueId, onClose }: { memberId: num
                 </div>
             )}
         </Dialog>
+    );
+}
+
+/** The draft list on the league page before an autodraft runs: count, top names, and a way in to edit. */
+export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: number; rosterSize: number; onEdit: () => void }) {
+    const [list, setList] = useState<Gymnast[] | null>(null);
+    useEffect(() => {
+        (async () => {
+            const { data } = await supabase.from('draft_list_entries').select(`rank, gymnasts ( ${GYMNAST_SELECT} )`).eq('league_member_id', memberId).order('rank');
+            setList((data ?? []).map((r: any) => toGymnast(r.gymnasts)));
+        })();
+    }, [memberId]);
+    const target = suggestedListLength(rosterSize);
+    const shown = (list ?? []).slice(0, 25);
+    return (
+        <section className="dls">
+            <div className="dls__head">
+                <div>
+                    <h3 className="dls__title">Your draft list</h3>
+                    <p className="dls__sub">For an autodraft league we recommend 200+ gymnasts on your draft list.</p>
+                </div>
+                <span className={`dl-count${list && list.length >= target ? ' dl-count--ok' : ''}`}>
+                    {list ? `${list.length} / ${target} suggested` : ''}
+                </span>
+            </div>
+            {!list ? (
+                <LoadingIndicator />
+            ) : list.length === 0 ? (
+                <div className="dls__empty">
+                    <p className="tr-muted">Your list is empty. If you don't make one, you'll get the best available gymnasts by season average.</p>
+                    <Button onClick={onEdit}>Start my list</Button>
+                </div>
+            ) : (
+                <>
+                    <ol className="dls__list">
+                        {shown.map((g, i) => (
+                            <li key={g.id}>
+                                <span className="dls__n">{i + 1}</span>
+                                <GymnastLine g={g} />
+                            </li>
+                        ))}
+                    </ol>
+                    <button type="button" className="dls__more" onClick={onEdit}>
+                        See all {list.length} and edit
+                    </button>
+                </>
+            )}
+        </section>
     );
 }

@@ -12,6 +12,8 @@ import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
 import { useToast } from '../components/Toast';
 import '../styles/info.css';
+import { withHostOverride } from '../lib/hostOverride';
+import { waiverDayLabel } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
     reverse_snake: 'Lowest-ranked team picks first, and the order flips every round.',
@@ -25,9 +27,6 @@ const DRAFT_ORDER: Record<string, string> = {
     fixed: 'the same order every round'
 };
 
-function cap(s: string) {
-    return s.charAt(0).toUpperCase() + s.slice(1);
-}
 
 function Rule({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -78,7 +77,7 @@ export function LeagueInfo() {
     }
 
     const league: League = membership.league;
-    const isHost = Boolean(user && league.commissionerId === user.id);
+    const isHost = withHostOverride(membership.id, Boolean(user && league.commissionerId === user.id));
     const host = teams.find((t) => t.userId === league.commissionerId);
     const which = params.get('settings');
     const teamOpen = which === 'team';
@@ -173,7 +172,7 @@ export function LeagueInfo() {
                                     After Week 1 locks, you can claim free agents. Each claim names who you'd drop if your roster is full.
                                 </Rule>
                                 <Rule label="When">
-                                    Waivers run every {league.waiverProcessDay ? cap(league.waiverProcessDay) : 'week'} night. Claims you win count from the
+                                    Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Claims you win count from the
                                     next week that hasn't locked.
                                 </Rule>
                                 <Rule label="Order">{PRIORITY[league.waiverPriority ?? 'reverse_fixed']}</Rule>

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { hostOverride, setHostOverride } from '../lib/hostOverride';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { clockOffsetMs, formatLock, now } from '../lib/season';
@@ -25,7 +27,17 @@ export function TestSiteBanner() {
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const location = useLocation();
     if (!IS_TEST_SITE) return null;
+    const leagueMember = location.pathname.match(/^\/leagues\/(\d+)/)?.[1] ?? null;
+    const hostView = leagueMember ? hostOverride(leagueMember) : null;
+
+    function toggleHost() {
+        if (!leagueMember) return;
+        // Cycle: user role (real) -> league host -> player -> user role.
+        setHostOverride(leagueMember, hostView == null ? true : hostView ? false : null);
+        window.location.reload();
+    }
 
     const canTravel = Boolean(user && (user.role === 'admin' || (user.email ?? '').endsWith('@gymcord.test')));
     const traveling = Math.abs(clockOffsetMs()) > 60000;
@@ -81,6 +93,17 @@ export function TestSiteBanner() {
                         </div>
                     )}
                 </span>
+            )}
+            {user && leagueMember && (
+                <button
+                    type="button"
+                    className={`test-host-toggle${hostView != null ? ' test-host-toggle--set' : ''}`}
+                    onClick={toggleHost}
+                    title="Test site only: see this league as its league host or as a player. Tap to switch."
+                >
+                    <span className="test-host-toggle__long">View: </span>
+                    {hostView == null ? 'User role' : hostView ? 'League host' : 'Player'}
+                </button>
             )}
             {!traveling && (
                 <a href="/gymcord-fantasy-web-app/" className="test-site-banner__stable">
