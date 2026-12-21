@@ -10,7 +10,6 @@ import {
     DotsSixIcon,
     GearIcon,
     Heading,
-    InfoIcon,
     LinkSimpleIcon,
     LoadingIndicator,
     Text,
@@ -31,7 +30,7 @@ import { tradeErrorMessage } from '../lib/trades';
 import { Link } from 'react-router-dom';
 import '../styles/league.css';
 import { withHostOverride } from '../lib/hostOverride';
-import { tradeRulesSummary, waiverDayLabel } from '../lib/trades';
+import { waiverDayLabel } from '../lib/trades';
 
 // Multi-item drag (select several rows, then drag any of them together) is
 // an opt-in plugin, not part of Sortable's core — must be mounted once.
@@ -68,7 +67,6 @@ export function ViewLeague() {
     const [leaving, setLeaving] = useState(false);
 
     const [linkCopied, setLinkCopied] = useState(false);
-    const [rulesOpen, setRulesOpen] = useState(false);
     const season = useSeason();
     const toast = useToast();
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
@@ -292,20 +290,6 @@ export function ViewLeague() {
                                 {linkCopied ? <CheckIcon size={18} /> : <LinkSimpleIcon size={18} />}
                             </button>
                         </Tooltip>
-                        <Tooltip
-                            side="left"
-                            content={`${memberCount} team${memberCount === 1 ? '' : 's'} · ${membership.league.upCount} up, ${membership.league.countScore} count · ${tradeRulesSummary(membership.league)} · Preseason`}
-                        >
-                            <button
-                                type="button"
-                                className={`gear-button${rulesOpen ? ' gear-button--on' : ''}`}
-                                aria-label="League rules"
-                                aria-expanded={rulesOpen}
-                                onClick={() => setRulesOpen((o) => !o)}
-                            >
-                                <InfoIcon size={18} />
-                            </button>
-                        </Tooltip>
                         <Tooltip side="bottom" content="Team settings">
                             <button type="button" className="gear-button" aria-label="Team settings" onClick={openSettings}>
                                 <GearIcon size={20} />
@@ -314,11 +298,6 @@ export function ViewLeague() {
                     </div>
                 </div>
 
-                {rulesOpen && (
-                    <p className="league-summary__rules" role="status">
-                        {`${memberCount} team${memberCount === 1 ? '' : 's'} · ${membership.league.upCount} up, ${membership.league.countScore} count · ${tradeRulesSummary(membership.league)}`}
-                    </p>
-                )}
                 {autodraftPending ? (
                     <DraftListSummary
                         key={draftListVersion}
