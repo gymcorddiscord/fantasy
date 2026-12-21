@@ -43,8 +43,8 @@
 .an-eff__num { font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-secondary); }
 .an-eff__pct { text-align: right; font-weight: 700; }
 
-:root { --an-s1: #0eaac4; --an-s2: #8b5cf6; --an-surface: var(--bg-1); }
-[data-theme='light'] { --an-s1: #0891b2; --an-s2: #7c3aed; }
+:root { --an-s1: #9ca3af; --an-s2: #8b5cf6; --an-surface: var(--bg-1); }
+[data-theme='light'] { --an-s1: #4b5563; --an-s2: #7c3aed; }
 
 /* week line chart */
 .wlc { display: flex; flex-direction: column; gap: 8px; }

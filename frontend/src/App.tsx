@@ -20,6 +20,7 @@ import { AddGymnasts } from './pages/AddGymnasts';
 import { Lineups } from './pages/Lineups';
 import { Leaderboard } from './pages/Leaderboard';
 import { Analytics } from './pages/Analytics';
+import { LeagueInfo } from './pages/LeagueInfo';
 import { Trades } from './pages/Trades';
 import { Credits } from './pages/Credits';
 import { AdminScoresImport } from './pages/AdminScoresImport';
@@ -255,6 +256,14 @@ function Shell() {
                         element={
                             <RequireAuth>
                                 <Analytics />
+                            </RequireAuth>
+                        }
+                    />
+                    <Route
+                        path="/leagues/:membershipId/info"
+                        element={
+                            <RequireAuth>
+                                <LeagueInfo />
                             </RequireAuth>
                         }
                     />

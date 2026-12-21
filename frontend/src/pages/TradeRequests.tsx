@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Button, Dialog, TextField } from 'gymcord-design-system';
 import { Gymnast, LeagueMembership } from '../lib/api';
 import { fmtScore } from '../lib/lineups';
+import { effectiveWeek, now as clockNow } from '../lib/season';
 import { LeagueTeam } from '../lib/standings';
 import {
     cancelTradeRequest,
@@ -21,7 +22,7 @@ import { useToast } from '../components/Toast';
 import { FreeAgentPicker, GymnastLine } from './Trades';
 
 const STATUS_LABEL: Record<RequestStatus, string> = {
-    pending: 'Waiting on commissioner',
+    pending: 'Waiting on league host',
     approved: 'Approved',
     declined: 'Declined',
     cancelled: 'Withdrawn',
@@ -31,9 +32,9 @@ const STATUS_LABEL: Record<RequestStatus, string> = {
 const fmtWhen = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** The two sides of a request, drawn as a ticket: what leaves, what arrives. */
-function RequestTicket({ req, onOpen }: { req: TradeRequest; onOpen?: (g: Gymnast) => void }) {
+function RequestTicket({ req, onOpen, stack }: { req: TradeRequest; onOpen?: (g: Gymnast) => void; stack?: boolean }) {
     return (
-        <div className="tq-ticket">
+        <div className={`tq-ticket${stack ? ' tq-ticket--stack' : ''}`}>
             <div className="tq-side tq-side--out">
                 <span className="tq-side__label">Leaves</span>
                 {req.drop.length === 0 ? (
@@ -97,14 +98,15 @@ export function RequestsPanel({
                 <div className="tr-card__head">
                     <div>
                         <span className="tr-kicker">{isWaiver ? 'Injury trades' : 'Trade requests'}</span>
-                        <h2>Swap with the free agent pool</h2>
+                        <h2>{isWaiver ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
                     </div>
                     <Button onClick={onNew}>Request a trade</Button>
                 </div>
                 <p className="tr-muted">
-                    Pick a free agent you want and who leaves your roster, then tell {isCommish ? 'the league (you are the commissioner)' : 'your commissioner'}{' '}
-                    why. {isWaiver ? 'Use this for injuries; everything else goes through waiver claims. ' : ''}Nothing changes until the commissioner
-                    approves, and approved trades are posted to History.
+                    {isWaiver
+                        ? "Got a gymnast who's hurt or no longer on her school's roster? Pick a free agent to replace her and tell your league host what happened. "
+                        : 'Need a roster change? Pick a free agent, choose who she replaces, and tell your league host why. '}
+                    Nothing changes until {isCommish ? 'you approve it' : 'they approve it'}, and approved swaps show up in History.
                 </p>
             </section>
 
@@ -144,6 +146,7 @@ export function RequestsPanel({
                                     Add {r.add.map((g) => `${g.firstName} ${g.lastName}`).join(', ')}
                                     {r.drop.length > 0 && <span className="tr-muted"> · drop {r.drop.map((g) => `${g.firstName} ${g.lastName}`).join(', ')}</span>}
                                 </span>
+                                {r.status === 'approved' && <span className="tr-muted tq-past__why">Counts from Week {effectiveWeek(r.updatedAt)}</span>}
                                 {r.resultNote && <span className="tr-muted tq-past__why">{r.resultNote}</span>}
                             </li>
                         ))}
@@ -177,7 +180,7 @@ export function RequestDialog({
 
     const after = myRoster.length - drop.size + add.size;
     const mustDrop = Math.max(0, after - size);
-    const sorted = [...myRoster].sort((a, b) => (a.seasonAverage ?? 0) - (b.seasonAverage ?? 0));
+    const sorted = myRoster; // already in drop order: fewest points for this team first
 
     function toggleAdd(g: Gymnast) {
         setAdd((cur) => {
@@ -230,7 +233,7 @@ export function RequestDialog({
                             Back
                         </Button>
                         <Button disabled={busy || mustDrop > 0 || reason.trim().length < 3} onClick={submit}>
-                            {busy ? 'Sending' : 'Send to commissioner'}
+                            {busy ? 'Sending' : 'Send to league host'}
                         </Button>
                     </>
                 )
@@ -252,15 +255,12 @@ export function RequestDialog({
             ) : (
                 <>
                     <div className={`tq-meter${mustDrop > 0 ? ' tq-meter--over' : ''}`} aria-live="polite">
-                        <span className="tq-meter__n">
-                            {after}/{size}
-                        </span>
                         <span>
                             {mustDrop > 0
-                                ? `Pick ${mustDrop} more to drop so your roster fits.`
+                                ? `Pick ${mustDrop === 1 ? 'one gymnast' : `${mustDrop} gymnasts`} to drop.`
                                 : drop.size === 0
                                   ? 'You have room, so nobody has to leave.'
-                                  : 'Roster fits.'}
+                                  : 'All set.'}
                         </span>
                     </div>
                     <ul className="tr-pick-list tr-pick-list--short" role="group" aria-label="Gymnasts to drop">
@@ -270,21 +270,21 @@ export function RequestDialog({
                                 <li key={g.id}>
                                     <button type="button" className={`tr-pick${on ? ' tr-pick--on tr-pick--drop' : ''}`} aria-pressed={on} onClick={() => toggleDrop(g.id)}>
                                         <span className="tr-pick__mark tr-pick__mark--box" aria-hidden="true" />
-                                        <GymnastLine g={g} />
+                                        <GymnastLine g={g} showPts />
                                     </button>
                                 </li>
                             );
                         })}
                     </ul>
                     <TextField
-                        label="Why? (your commissioner sees this)"
+                        label="Why? (your league host sees this)"
                         value={reason}
                         onChange={setReason}
                         multiline
                         rows={2}
-                        placeholder="e.g. Out for the season with an Achilles injury"
+                        placeholder="e.g. Out for the season with an Achilles injury, or no longer on the roster"
                     />
-                    <p className="tr-fine">Lowest season averages are listed first. If anyone you drop is in an unlocked lineup, they come out of it.</p>
+                    <p className="tr-fine">Gymnasts who've scored the fewest points for your team are listed first. Points shown are only scores that counted toward your team total, so a gymnast with a good average can still show 0 if she sat out of your lineup or her score was dropped. Anyone you drop is also taken out of lineups you've set for upcoming weeks.</p>
                     {error && <p className="tr-error">{error}</p>}
                 </>
             )}
@@ -391,10 +391,10 @@ export function ReviewQueue({
             >
                 {deciding && (
                     <>
-                        <RequestTicket req={deciding.req} />
+                        <RequestTicket req={deciding.req} stack />
                         <p className="tr-muted">
                             {deciding.approve
-                                ? 'Rosters change right away and the trade is posted to History for the whole league.'
+                                ? `Rosters change right away and the swap counts from Week ${effectiveWeek(clockNow())}. It's posted to History for the whole league.`
                                 : 'The team sees that you declined, with your note if you add one.'}
                         </p>
                         <TextField

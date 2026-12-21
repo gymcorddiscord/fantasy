@@ -23,6 +23,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { weekStatus } from '../lib/season';
 import { useModals } from '../lib/ModalsContext';
 import { LeagueBadge } from './LeagueBadge';
+import { LeagueNavExtras } from './LeagueNavExtras';
 
 type NavTab = 'draft' | 'gymnasts';
 
@@ -57,7 +58,7 @@ export function AppHeader() {
                 const value = i + 1;
                 const st = weekStatus(season.season, value, season.now);
                 const statusLabel =
-                    st === 'final' ? 'FINAL' : st === 'live' ? 'LIVE' : value === season.week ? 'OPEN' : 'UPCOMING';
+                    st === 'final' ? 'FINAL' : st === 'live' ? 'LOCKED' : value === season.week ? 'OPEN' : 'UPCOMING';
                 return { value, label: `Week ${value}`, statusLabel };
             }),
         [season.lastWeek, season.season, season.week, season.now]
@@ -179,7 +180,7 @@ export function AppHeader() {
     // Trades, Analytics) shares one season header. The week switcher moves
     // the Leaderboard between weeks in place; everywhere else it opens that
     // week's Lineups.
-    const leagueMatch = location.pathname.match(/^\/leagues\/(\d+)(?:\/(lineups|leaderboard|trades|analytics)(?:\/(\d+))?)?\/?$/);
+    const leagueMatch = location.pathname.match(/^\/leagues\/(\d+)(?:\/(lineups|leaderboard|trades|analytics|info)(?:\/(\d+))?)?\/?$/);
     if (leagueMatch) {
         const membershipId = leagueMatch[1];
         const section = leagueMatch[2] ?? 'draft';
@@ -190,9 +191,19 @@ export function AppHeader() {
         const fallbackWeek = section === 'leaderboard' ? latestLocked : season.week;
         let viewedWeek = Number.isFinite(routeWeek) && routeWeek >= 1 ? routeWeek : fallbackWeek;
         if (section === 'leaderboard') viewedWeek = Math.min(viewedWeek, latestLocked);
-        const activeTab = section as AppHeaderTab;
+        // 'gymnasts' isn't one of the season tabs, so no DS tab lights up on Info.
+        const activeTab = (section === 'info' ? 'gymnasts' : section) as AppHeaderTab;
+        const thisMembership = myLeagues.find((m) => String(m.id) === membershipId);
+        const isHost = Boolean(thisMembership && thisMembership.league.commissionerId === user.id);
         return (
             <div className="app-header--authed">
+                <LeagueNavExtras
+                    key={location.pathname}
+                    active={section === 'info'}
+                    isHost={isHost}
+                    onInfo={() => navigate(`/leagues/${membershipId}/info`)}
+                    onSettings={() => navigate(`/leagues/${membershipId}/info?settings=team`)}
+                />
                 <DSAppHeader
                     logoHref="#/home"
                     phase="season"

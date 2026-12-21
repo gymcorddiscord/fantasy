@@ -178,3 +178,28 @@
     .tq-ticket { grid-template-columns: minmax(0, 1fr); }
     .tq-arrow { transform: rotate(90deg); }
 }
+.tq-ticket--stack { grid-template-columns: minmax(0, 1fr); }
+.tq-ticket--stack .tq-arrow { transform: rotate(90deg); }
+.tr-g__evs { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 10px; flex: none; }
+.tr-g__ev { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.tr-g__evk { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; color: var(--text-tertiary); }
+.tr-g__evv { font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.82rem; color: var(--text-secondary); }
+@media (max-width: 760px) {
+    .tr-g__evs { grid-template-columns: repeat(2, auto); gap: 2px 8px; }
+}
+.tr-pts { color: var(--text-tertiary); }
+.tr-eff { margin: 2px 0 0; }
+.tr-week { margin-left: auto; font-size: 0.75rem; font-weight: 700; color: var(--text-secondary); padding: 2px 8px; border-radius: 999px; background: var(--bg-3); }
+/* Event scores drop under the name when the row is too narrow for both. */
+.tr-g { flex-wrap: wrap; row-gap: 4px; }
+.tr-g__text { min-width: 8.5em; }
+.tr-swap__side .tr-g__evs { margin-left: 36px; }
+/* Narrow columns (league host move dialog, request tickets): scores always go under the name. */
+.tr-move .tr-g__evs, .tq-side .tr-g__evs { width: 100%; padding-left: 36px; justify-content: start; grid-template-columns: repeat(4, auto); }
+.tr-move .tr-g__ev, .tq-side .tr-g__ev { align-items: flex-start; }
+.tr-move .tr-g__text, .tq-side .tr-g__text { min-width: 0; }
+
+/* Tabs scroll sideways on phones instead of widening the page */
+.tr-tabs { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tr-tabs::-webkit-scrollbar { display: none; }
+.tr-move__intro { margin: 0 0 1rem; }

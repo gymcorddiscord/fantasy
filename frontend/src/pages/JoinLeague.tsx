@@ -11,7 +11,7 @@ import { TeamBadge } from '../components/TeamBadge';
 
 type Step = 'code' | 'preview' | 'identity' | 'welcome';
 
-const MAX_TEAMS = 50; // PRD §3.3 — hard system-wide cap, not commissioner-configurable
+const MAX_TEAMS = 50; // PRD §3.3 — hard system-wide cap, not league host-configurable
 
 // Accepts either a bare code or a full ".../join/:code" link (including the
 // app's own hash-routed URLs) — pulls just the code segment out either way.
@@ -28,7 +28,7 @@ function tradeRulesSummary(league: League): string {
     if (league.injuryTradesAllowed) {
         parts.push(`Preseason injury trades (${league.injuryTradeTiming === 'draft' ? 'draft window' : 'as-it-happens'})`);
     }
-    if (league.manualInjuryTrades) parts.push('In-season injury trades, commissioner-approved');
+    if (league.manualInjuryTrades) parts.push('In-season injury trades, approved by the league host');
     parts.push(league.regularSeasonTrades ? 'Regular season trades allowed' : 'No regular season trades');
     return parts.join(' · ');
 }
@@ -87,7 +87,7 @@ export function JoinLeague() {
             }
             const count = await api.leagueMemberCount(found.id);
             if (count >= MAX_TEAMS) {
-                setCodeError('This league is full. Contact the commissioner.');
+                setCodeError('This league is full. Contact the league host.');
                 return;
             }
             const existing = await api.getMembership(found.id);

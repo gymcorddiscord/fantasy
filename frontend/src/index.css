@@ -199,6 +199,20 @@ input, select, textarea {
     .gds-app-header__row > * {
         flex-shrink: 0;
     }
+    /* The row scrolls sideways, which would clip the week, league and
+       account menus. Fixed positioning with auto offsets keeps each menu
+       right under its button but lets it escape the clipping. */
+    .gds-app-header__row .gds-dropdown__menu {
+        position: fixed;
+        top: auto;
+        left: auto;
+        margin-top: 6px;
+        max-height: 60vh;
+        overflow-y: auto;
+    }
+    .gds-app-header__row .gds-app-header__account-menu {
+        right: 8px;
+    }
 }
 
 /* ---------- Pages ---------- */
@@ -2658,3 +2672,38 @@ a.nav-tile:hover {
     color: inherit;
     text-decoration: underline;
 }
+
+/* ---------- Neutral accent ----------
+   The teal accent pulled attention everywhere at once. Interactive and
+   "selected" states now use the text colour (near-white in dark mode,
+   near-black in light), so colour is left for things that carry meaning:
+   scores, counted/dropped, warnings, team colours. Overrides the design
+   system's brand tokens too, so its buttons, tabs and toggles follow. */
+html:root {
+    --accent:             #C4C6D3;
+    --accent-hover:       #D6D8E3;
+    --accent-fg:          #14141F;
+    --brand-primary:      #C4C6D3;
+    --brand-primary-hover:#D6D8E3;
+    --on-brand-fg:        #14141F;
+    --shadow-glow:        0 0 24px rgba(255, 255, 255, 0.05);
+}
+html:root[data-theme='light'] {
+    --accent:             #4B5563;
+    --accent-hover:       #374151;
+    --accent-fg:          #FFFFFF;
+    --brand-primary:      #4B5563;
+    --brand-primary-hover:#374151;
+    --on-brand-fg:        #FFFFFF;
+    --shadow-glow:        0 0 24px rgba(15, 23, 42, 0.07);
+}
+
+/* Feedback button: a soft lavender so it's findable without pulling focus. */
+.gds-feedback-fab {
+    background: #3B3561;
+    color: #C9C0F5;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.gds-feedback-fab:hover { background: #4A4378; color: #E1DBFF; }
+[data-theme='light'] .gds-feedback-fab { background: #E4DEFB; color: #5B4BB0; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1); }
+[data-theme='light'] .gds-feedback-fab:hover { background: #D7CFF8; }

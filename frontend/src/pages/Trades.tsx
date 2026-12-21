@@ -1,10 +1,10 @@
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
-import { formatCountdown, formatLock, lockAt } from '../lib/season';
+import { effectiveWeek, formatCountdown, formatLock, lockAt } from '../lib/season';
 import { EVENT_SHORT, EVENTS, Event, fmtScore, ordinal } from '../lib/lineups';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import {
@@ -29,8 +29,13 @@ import {
     fetchMyRequests,
     fetchPendingRequests,
     TradeRequest,
-    tradeRequestsOpen
+    tradeRequestsOpen,
+    fetchContributions,
+    sortForDrop
 } from '../lib/trades';
+
+/** Points each of my gymnasts has scored for my team this season (for drop pickers). */
+export const ContribContext = createContext<Map<number, number>>(new Map());
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
@@ -41,10 +46,10 @@ import '../styles/trades.css';
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
 type EventPick = 'all' | Event;
 
-const PRIORITY_LABEL: Record<string, string> = {
-    reverse_snake: 'Snake (order flips every round)',
-    reverse_rotating: 'Rotating (first team moves to the back each round)',
-    reverse_fixed: 'Fixed (same order every round)'
+const PRIORITY_NOTE: Record<string, string> = {
+    reverse_snake: 'The order flips every round.',
+    reverse_rotating: 'Whoever picks first moves to the back after each round.',
+    reverse_fixed: 'The order stays the same every round.'
 };
 
 function gymnastAvg(g: Gymnast, event: EventPick): number | null {
@@ -52,9 +57,13 @@ function gymnastAvg(g: Gymnast, event: EventPick): number | null {
     return g.eventAverages[event] ?? null;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean }) {
+    const contrib = useContext(ContribContext);
+    const pts = showPts ? contrib.get(g.id) ?? 0 : null;
     const avg = gymnastAvg(g, event);
     const events = EVENTS.filter((e) => g.events[e]).map((e) => EVENT_SHORT[e]);
+    // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
+    const evScores = (g.events.allAround ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, g.eventAverages[e]] as const);
     return (
         <span className="tr-g">
             <SchoolLogo team={g.team} size={26} />
@@ -70,11 +79,24 @@ export function GymnastLine({ g, event = 'all', onOpen }: { g: Gymnast; event?: 
                 )}
                 <span className="tr-g__sub">
                     {g.team.shortName}
-                    {events.length > 0 && ` · ${events.length === 4 ? 'AA' : events.join(' ')}`}
+                    {event !== 'all' && events.length > 0 && ` · ${events.length === 4 ? 'AA' : events.join(' ')}`}
+                    {event === 'all' && g.events.allAround && ' · AA'}
+                    {pts != null && <span className="tr-pts"> · {`${pts > 0 ? fmtScore(pts) : '0'} pts counted for you`}</span>}
                     {g.injuryStatus && g.injuryStatus !== 'healthy' && <span className="tr-inj"> · injured</span>}
                 </span>
             </span>
-            {avg != null && <span className="tr-g__avg">{fmtScore(avg)}</span>}
+            {event === 'all' && evScores.length > 0 ? (
+                <span className="tr-g__evs" aria-label="Event averages">
+                    {evScores.map(([e, v]) => (
+                        <span key={e} className="tr-g__ev">
+                            <span className="tr-g__evk">{EVENT_SHORT[e]}</span>
+                            <span className="tr-g__evv">{v == null ? '–' : fmtScore(v)}</span>
+                        </span>
+                    ))}
+                </span>
+            ) : (
+                avg != null && <span className="tr-g__avg">{fmtScore(avg)}</span>
+            )}
         </span>
     );
 }
@@ -99,6 +121,8 @@ export function Trades() {
     const [requests, setRequests] = useState<TradeRequest[]>([]);
     const [queue, setQueue] = useState<TradeRequest[]>([]);
     const [requestOpen, setRequestOpen] = useState(false);
+    const [contrib, setContrib] = useState<Map<number, number>>(new Map());
+    const seasonYear = season.season;
     const [sheet, setSheet] = useState<Gymnast | null>(null);
 
     const isCommish = Boolean(membership && user && (membership.league.commissionerId === user.id || user.role === 'admin'));
@@ -106,7 +130,7 @@ export function Trades() {
 
     const reload = useCallback(async (m: LeagueMembership, commish: boolean) => {
         const reqOpen = tradeRequestsOpen(m.league);
-        const [t, roster, leagueRoster, c, o, nr, h, mine, q] = await Promise.all([
+        const [t, roster, leagueRoster, c, o, nr, h, mine, q, contrib] = await Promise.all([
             fetchLeagueTeams(m.leagueId),
             api.rosterForMember(m.id),
             api.rosterForLeague(m.leagueId),
@@ -115,12 +139,14 @@ export function Trades() {
             m.league.tradeMode === 'waiver' ? nextWaiverRun(m.leagueId) : Promise.resolve(null),
             fetchHistory(m.leagueId),
             reqOpen ? fetchMyRequests(m.id) : Promise.resolve([] as TradeRequest[]),
-            reqOpen && commish ? fetchPendingRequests(m.leagueId) : Promise.resolve([] as TradeRequest[])
+            reqOpen && commish ? fetchPendingRequests(m.leagueId) : Promise.resolve([] as TradeRequest[]),
+            fetchContributions(m.id, seasonYear).catch(() => new Map<number, number>())
         ]);
+        setContrib(contrib);
         setRequests(mine);
         setQueue(q);
         setTeams(t);
-        setMyRoster(roster.map((r) => r.gymnast));
+        setMyRoster(sortForDrop(roster.map((r) => r.gymnast), contrib));
         setRostered(new Map(leagueRoster.map((r) => [r.gymnastId, r.leagueMemberId])));
         setClaims(c);
         setOrder(o);
@@ -172,19 +198,22 @@ export function Trades() {
         ...(isWaiver || !reqOpen ? [{ value: 'waivers' as Tab, label: isWaiver ? 'Waiver wire' : 'Trades' }] : []),
         ...(reqOpen ? [{ value: 'requests' as Tab, label: isWaiver ? 'Injury trades' : 'Requests' }] : []),
         { value: 'history' as Tab, label: 'History' },
-        ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `Commissioner (${queue.length})` : 'Commissioner' }] : [])
+        ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `League host (${queue.length})` : 'League host' }] : [])
     ];
 
     return (
+        <ContribContext.Provider value={contrib}>
         <main className="page page--wide tr">
             <header className="tr-head">
                 <div>
                     <h1 className="tr-title">Trades</h1>
                     <p className="tr-meta">
-                        {league.name} · {isWaiver ? 'Waiver wire' : 'Commissioner-approved trades'}
+                        {league.name} · {isWaiver ? 'Waiver wire' : 'Host-approved trades'}
                     </p>
                 </div>
-                <SegmentedToggle size="sm" value={tab} onChange={setTab} options={tabs} />
+                <div className="tr-tabs">
+                    <SegmentedToggle size="sm" value={tab} onChange={setTab} options={tabs} />
+                </div>
             </header>
 
             {tab === 'waivers' &&
@@ -193,7 +222,7 @@ export function Trades() {
                         <h2>Trading is off in this league</h2>
                         <p>
                             Rosters stay as drafted all season. If a gymnast is hurt or something needs fixing, ask{' '}
-                            {isCommish ? 'yourself, the commissioner,' : 'your commissioner'} to make a roster move. Every move shows up in History.
+                            {isCommish ? 'yourself, the league host,' : 'your league host'} to make a roster move. Every move shows up in History.
                         </p>
                         {league.lateRosterAdds && <p>Your league allows adding gymnasts to fill open roster spots from your roster page.</p>}
                     </section>
@@ -265,13 +294,14 @@ export function Trades() {
                     onClose={() => setRequestOpen(false)}
                     onSent={() => {
                         setRequestOpen(false);
-                        toast('Sent to your commissioner', 'success');
+                        toast('Sent to your league host', 'success');
                         refresh();
                     }}
                 />
             )}
             <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
         </main>
+        </ContribContext.Provider>
     );
 }
 
@@ -360,20 +390,28 @@ function WaiverPanel({
                     })}
                 </div>
                 <p className="tr-fine">
-                    {myPos >= 0 ? `You pick ${ordinal(myPos + 1)} in round 1. ` : ''}
-                    {PRIORITY_LABEL[membership.league.waiverPriority ?? 'reverse_fixed']}. Each round a team can win one claim; yours are
-                    tried top to bottom.
+                    {myPos >= 0 ? `You're ${ordinal(myPos + 1)} in line. ` : ''}
+                    If two teams claim the same gymnast, the team higher in line gets her.{' '}
+                    {PRIORITY_NOTE[membership.league.waiverPriority ?? 'reverse_fixed']} Each team can win one claim per round, starting with
+                    the one you ranked first.
                 </p>
             </section>
 
             <section className="tr-card tr-claims">
                 <div className="tr-card__head">
-                    <h2>Your claims</h2>
+                    <div>
+                        <h2>Your claims</h2>
+                        <p className="tr-fine">
+                            A claim is your request to add a free agent, and drop someone if your roster is full. Nothing happens until
+                            waivers run.
+                        </p>
+                        {nextRun && <p className="tr-fine tr-eff">Wins count from Week {effectiveWeek(nextRun)}</p>}
+                    </div>
                     <Button onClick={onNew}>New claim</Button>
                 </div>
                 {pending.length === 0 ? (
                     <p className="tr-muted">
-                        No claims yet. File one to pick up a free agent; it runs at the next processing time. Only you can see your claims.
+                        You haven't made any claims yet. Tap New claim to pick a free agent you want. Other teams can't see your claims.
                     </p>
                 ) : (
                     <ol className="tr-claim-list">
@@ -433,7 +471,11 @@ function WaiverPanel({
                                     Add {c.add.firstName} {c.add.lastName}
                                     {c.drop && <span className="tr-muted"> · drop {c.drop.firstName} {c.drop.lastName}</span>}
                                 </span>
-                                {c.resultNote && c.status !== 'won' && <span className="tr-muted tr-results__why">{c.resultNote}</span>}
+                                {c.status === 'won' ? (
+                                    <span className="tr-muted tr-results__why">Counts from Week {effectiveWeek(c.updatedAt)}</span>
+                                ) : (
+                                    c.resultNote && <span className="tr-muted tr-results__why">{c.resultNote}</span>
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -584,7 +626,7 @@ function DropPicker({
 }
 
 function DropList({ roster, canSkip, value, onChange }: { roster: Gymnast[]; canSkip: boolean; value: number | null; onChange: (id: number | null) => void }) {
-    const sorted = [...roster].sort((a, b) => (a.seasonAverage ?? 0) - (b.seasonAverage ?? 0));
+    const sorted = roster; // already in drop order: fewest points for this team first
     return (
         <ul className="tr-pick-list" role="listbox">
             {canSkip && (
@@ -599,7 +641,7 @@ function DropList({ roster, canSkip, value, onChange }: { roster: Gymnast[]; can
                 <li key={g.id}>
                     <button type="button" className={`tr-pick${value === g.id ? ' tr-pick--on tr-pick--drop' : ''}`} aria-pressed={value === g.id} onClick={() => onChange(g.id)}>
                         <span className="tr-pick__mark" aria-hidden="true" />
-                        <GymnastLine g={g} />
+                        <GymnastLine g={g} showPts />
                     </button>
                 </li>
             ))}
@@ -694,7 +736,7 @@ function ClaimDialog({
                     </div>
                     <DropList roster={myRoster} canSkip={canSkip} value={drop} onChange={setDrop} />
                     <p className="tr-fine">
-                        This becomes choice #{nextRank}. Your roster only changes if the claim wins. Lowest season averages are listed first.
+                        This becomes choice #{nextRank}. Your roster only changes if the claim wins. Gymnasts who've scored the fewest points for your team are listed first. Points shown are only scores that counted toward your team total, so a gymnast with a good average can still show 0 if she sat out of your lineup or her score was dropped.
                     </p>
                     {error && <p className="tr-error">{error}</p>}
                 </>
@@ -710,7 +752,7 @@ const KIND_LABEL: Record<TxKind, string> = {
     drop: 'Drop',
     waiver: 'Waiver',
     trade: 'Trade',
-    commissioner: 'Commissioner',
+    commissioner: 'League host',
     autodraft: 'Autodraft'
 };
 
@@ -747,7 +789,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                 </label>
             </div>
             {shown.length === 0 ? (
-                <p className="tr-card tr-muted">Nothing here yet. Roster moves after Week 1 locks, waiver results and commissioner trades all show up here.</p>
+                <p className="tr-card tr-muted">Nothing here yet. Roster moves after Week 1 locks, waiver results and league host moves all show up here.</p>
             ) : (
                 <ol className="tr-timeline">
                     {shown.map((t) => {
@@ -761,6 +803,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                                 <div className="tr-tx__head">
                                     <span className={`tr-chip tr-chip--${t.kind}`}>{KIND_LABEL[t.kind]}</span>
                                     <time className="tr-muted">{fmt.format(new Date(t.createdAt))} ET</time>
+                                    <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
                                 </div>
                                 <div className="tr-tx__teams">
                                     {Array.from(byTeam.entries()).map(([k, items]) => {
@@ -858,8 +901,8 @@ function CommishPanel({
                     <Button onClick={() => setMoveOpen(true)}>Make a move</Button>
                 </div>
                 <p className="tr-muted">
-                    Swap gymnasts between two teams, or trade a team's gymnast for a free agent (for example an injury replacement). Every move
-                    needs a note, happens all at once, and is posted to History for the whole league.
+                    Swap a team's gymnast for a free agent, fill an open spot, or release someone. Each move needs a short note and shows up
+                    in History for the whole league.
                 </p>
             </section>
 
@@ -920,6 +963,7 @@ function CommishPanel({
             {moveOpen && (
                 <MoveDialog
                     leagueId={league.id}
+                    leagueName={league.name}
                     rosterSize={league.rosterSize}
                     teams={teams}
                     rostered={rostered}
@@ -939,6 +983,7 @@ const FREE = -1;
 
 function MoveDialog({
     leagueId,
+    leagueName,
     rosterSize,
     teams,
     rostered,
@@ -946,6 +991,7 @@ function MoveDialog({
     onDone
 }: {
     leagueId: number;
+    leagueName: string;
     rosterSize: number;
     teams: LeagueTeam[];
     rostered: Map<number, number>;
@@ -953,7 +999,8 @@ function MoveDialog({
     onDone: () => void;
 }) {
     const [a, setA] = useState<number>(teams[0]?.memberId ?? 0);
-    const [b, setB] = useState<number>(teams[1]?.memberId ?? FREE);
+    // Moves are always between one team and the free agent pool: no team-to-team swaps.
+    const b = FREE;
     const [rosters, setRosters] = useState<Record<number, Gymnast[]>>({});
     const [fromA, setFromA] = useState<Set<number>>(new Set());
     const [fromB, setFromB] = useState<Map<number, Gymnast>>(new Map());
@@ -972,12 +1019,8 @@ function MoveDialog({
     useEffect(() => {
         setFromA(new Set());
     }, [a]);
-    useEffect(() => {
-        setFromB(new Map());
-    }, [b]);
 
     const teamOpts = teams.map((t) => ({ value: String(t.memberId), label: t.teamName }));
-    const bOpts = [...teamOpts.filter((o) => o.value !== String(a)), { value: String(FREE), label: 'Free agents' }];
     const aName = teams.find((t) => t.memberId === a)?.teamName ?? '';
     const bName = b === FREE ? 'Free agents' : teams.find((t) => t.memberId === b)?.teamName ?? '';
     const rosterA = rosters[a] ?? [];
@@ -1030,7 +1073,7 @@ function MoveDialog({
             open
             size="lg"
             onClose={onClose}
-            title="Roster move"
+            title={`Roster move · ${leagueName}`}
             actions={
                 <>
                     <Button variant="tertiary" onClick={onClose}>
@@ -1042,8 +1085,13 @@ function MoveDialog({
                 </>
             }
         >
+            <p className="tr-fine tr-move__intro">
+                As league host you can change any team's roster here: swap one of their gymnasts for a free agent, fill an open spot, or
+                release someone. The whole league sees the move and your note in History.
+            </p>
             <div className="tr-move">
                 <div className="tr-move__side">
+                    <p className="tr-kicker">Team in {leagueName}</p>
                     <Dropdown options={teamOpts} value={String(a)} onChange={(v) => setA(Number(v))} />
                     <p className="tr-fine">Pick who leaves {aName}.</p>
                     <ul className="tr-pick-list tr-pick-list--short">
@@ -1058,7 +1106,7 @@ function MoveDialog({
                     </ul>
                 </div>
                 <div className="tr-move__side">
-                    <Dropdown options={bOpts} value={String(b)} onChange={(v) => setB(Number(v))} />
+                    <p className="tr-kicker">Free agents</p>
                     <p className="tr-fine">{b === FREE ? `Pick free agents who join ${aName}.` : `Pick who leaves ${bName}.`}</p>
                     {b === FREE ? (
                         <FreeAgentPicker rostered={rostered} selected={new Set(fromB.keys())} onToggle={toggleB} multi />

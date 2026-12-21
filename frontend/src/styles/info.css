@@ -1,0 +1,61 @@
+.li { display: flex; flex-direction: column; gap: 20px; }
+.li-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.li-head__text { flex: 1; min-width: 0; }
+.li-title { margin: 0; font-size: 1.6rem; font-weight: 800; }
+.li-meta { margin: 4px 0 0; color: var(--text-secondary); font-size: 0.9rem; }
+
+/* The three numbers that define a league, read like a scoreboard. */
+.li-numbers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-1);
+    overflow: hidden;
+}
+.li-numbers > div { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; }
+.li-numbers > div + div { border-left: 1px solid var(--border-subtle); }
+.li-numbers strong { font-family: 'Space Mono', monospace; font-size: 2rem; line-height: 1; color: var(--text-primary); }
+.li-numbers span { font-size: 0.8rem; color: var(--text-secondary); }
+
+.li-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.li-card { background: var(--bg-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 18px 20px; }
+.li-card h2 { margin: 0 0 10px; font-size: 1.05rem; font-weight: 800; }
+.li-card dl { margin: 0; }
+.li-rule { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
+.li-rule:first-child { border-top: 0; padding-top: 2px; }
+.li-rule dt { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-tertiary); padding-top: 3px; }
+.li-rule dd { margin: 0; font-size: 0.92rem; line-height: 1.5; color: var(--text-primary); white-space: pre-line; }
+
+.li-teams ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 20px; }
+.li-teams li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 0; }
+.li-teams__text { display: flex; flex-direction: column; min-width: 0; }
+.li-teams__name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li-teams__owner { font-size: 0.82rem; color: var(--text-secondary); display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; }
+.li-host { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--brand-primary); }
+.li-fine { margin: 12px 0 0; font-size: 0.82rem; color: var(--text-tertiary); }
+
+/* Host shortcut inside the settings dialog */
+.ts-host {
+    all: unset; box-sizing: border-box; cursor: pointer;
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    padding: 12px 14px; margin-bottom: 8px;
+    border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-3);
+}
+.ts-host:hover { border-color: var(--brand-primary); }
+.ts-host:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.ts-host > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
+.ts-host strong { font-size: 0.95rem; }
+.ts-host > span:nth-child(2) span { font-size: 0.8rem; color: var(--text-secondary); }
+.ts-host > span:last-child { font-size: 1.4rem; color: var(--text-tertiary); }
+
+@media (max-width: 760px) {
+    .li-grid { grid-template-columns: minmax(0, 1fr); }
+    .li-numbers strong { font-size: 1.6rem; }
+    .li-numbers > div { padding: 12px; }
+    .li-rule { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .li-title { font-size: 1.35rem; }
+    .li-head .gds-button { display: none; } /* the gear in the nav does this on phones */
+}
+
+.li-badge { width: 48px; height: 48px; border-radius: 14px; overflow: hidden; flex-shrink: 0; display: inline-flex; }

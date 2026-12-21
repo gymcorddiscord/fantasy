@@ -478,7 +478,7 @@ export function Lineups() {
                         </div>
                     </div>
 
-                    {results && <Legend countScore={countScore} upCount={upCount} highlight={highlight} onHighlight={setHighlight} />}
+                    {results && <Legend countScore={countScore} highlight={highlight} onHighlight={setHighlight} />}
 
                     {hiddenPicks && <p className="lu-hidden-note">Their Week {viewedWeek} picks stay hidden until lineups lock, {formatLock(lockAt(season.season, viewedWeek))}.</p>}
 
@@ -718,9 +718,9 @@ function WeekRibbon(props: {
                 ) : (
                     <>
                         <span className="lu-ribbon__pill">
-                            <LockIcon size={12} /> {status === 'live' ? 'Live' : 'Final'}
+                            <LockIcon size={12} /> {status === 'live' ? 'Locked' : 'Final'}
                         </span>
-                        <span>{status === 'live' ? 'Locked. Scores update as meets finish.' : 'Locked and final.'}</span>
+                        <span>{status === 'live' ? 'Scores update as meets finish.' : 'All scores are in.'}</span>
                     </>
                 )}
             </div>
@@ -789,7 +789,7 @@ function StatusIcons({ gymnast, status }: { gymnast: Gymnast; status: GymnastSta
 const STATE_LABEL: Record<string, string> = {
     counted: 'Up, counted',
     missed: 'Not up, would have counted',
-    dropped: 'Up, dropped',
+    dropped: 'Score dropped',
     bench: 'Not up, too low'
 };
 
@@ -843,7 +843,7 @@ function PickCell(props: {
             title={editable && !checked && atCap ? `${EVENT_LONG[event]} is full. Take someone off first.` : undefined}
         >
             <span className="lu-pick__box" aria-hidden="true">
-                {checked && <CheckIcon size={big ? 16 : 13} />}
+                {checked && <CheckIcon size={big ? 17 : 15} />}
             </span>
             <span className={`lu-pick__score${value.fromLastSeason ? ' lu-pick__score--prev' : ''}`}>
                 {competes || value.value != null ? fmtScore(value.value) : '—'}
@@ -854,12 +854,13 @@ function PickCell(props: {
     );
 }
 
-function Legend({ countScore, upCount, highlight, onHighlight }: { countScore: number; upCount: number; highlight: string | null; onHighlight: (s: string | null) => void }) {
+function Legend({ countScore, highlight, onHighlight }: { countScore: number; highlight: string | null; onHighlight: (s: string | null) => void }) {
     const items: { key: string; label: string }[] = [
         { key: 'counted', label: `Up, counted (top ${countScore})` },
         { key: 'missed', label: 'Not up, would have counted' },
-        { key: 'dropped', label: upCount > countScore ? `Up, dropped (${countScore + 1}–${upCount})` : 'Up, dropped' },
-        { key: 'bench', label: 'Not up, too low' }
+        { key: 'dropped', label: 'Score dropped' },
+        { key: 'bench', label: 'Not up, too low' },
+        { key: 'dnc', label: 'Up, didn’t compete (0)' }
     ];
     return (
         <div className="lu-legend" role="group" aria-label="What the colors mean">
@@ -874,7 +875,7 @@ function Legend({ countScore, upCount, highlight, onHighlight }: { countScore: n
                     onClick={() => onHighlight(highlight === i.key ? null : i.key)}
                 >
                     <span className={`lu-res lu-res--${i.key} lu-res--chip`}>
-                        <span className="lu-res__mark" aria-hidden="true" />
+                        {i.key === 'dnc' ? 'DNC' : <span className="lu-res__mark" aria-hidden="true" />}
                     </span>
                     {i.label}
                 </button>
@@ -989,15 +990,6 @@ function MobileList(props: {
                                     <StatusIcons gymnast={g} status={st} />
                                 </span>
                                 <MeetLine gymnast={g} status={st} />
-                                {!hidePicks && !results && (
-                                    <span className="lu-mrow__dots" aria-label={`Up on ${EVENTS.filter((e) => picked?.has(e)).map((e) => EVENT_SHORT[e]).join(', ') || 'nothing yet'}`}>
-                                        {EVENTS.map((e) => (
-                                            <span key={e} className={`lu-dot${picked?.has(e) ? ' lu-dot--on' : ''}${e === event ? ' lu-dot--current' : ''}`}>
-                                                {EVENT_SHORT[e]}
-                                            </span>
-                                        ))}
-                                    </span>
-                                )}
                             </button>
                             <PickCell
                                 gymnast={g}

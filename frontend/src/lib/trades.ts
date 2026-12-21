@@ -188,7 +188,9 @@ export async function fetchHistory(leagueId: number, limit = 80): Promise<Transa
 
 /** Friendly copy for database rule errors. */
 export function tradeErrorMessage(err: unknown): string {
-    const e = err as { code?: string; message?: string };
+    const raw = err as { code?: string; message?: string };
+    // The database still says "commissioner"; the site calls the role "league host".
+    const e = { ...raw, message: raw?.message?.replace(/Commissioner/g, 'League host').replace(/commissioner/g, 'league host') };
     if (e?.code === '23505') return 'You already have that exact claim pending.';
     if (e?.message && (e.code === '23514' || e.code === '42501' || e.code === 'P0001')) return e.message;
     if (e?.message && !/fetch|network/i.test(e.message)) return e.message;
@@ -287,4 +289,25 @@ export async function pendingRequestCount(leagueId: number): Promise<number> {
     const { data, error } = await supabase.rpc('pending_trade_requests', { p_league: leagueId });
     if (error) return 0;
     return (data as number) ?? 0;
+}
+
+/** Points each gymnast has scored for this team this season (counted scores only). */
+export async function fetchContributions(memberId: number, season: number): Promise<Map<number, number>> {
+    const { data, error } = await supabase
+        .from('team_week_event_results')
+        .select('gymnast_id, score')
+        .eq('league_member_id', memberId)
+        .eq('season_year', season)
+        .eq('counted', true);
+    if (error) throw error;
+    const out = new Map<number, number>();
+    for (const r of data ?? []) out.set(r.gymnast_id, (out.get(r.gymnast_id) ?? 0) + Number(r.score ?? 0));
+    return out;
+}
+
+/** Drop order: fewest points for this team first, then lowest season average. */
+export function sortForDrop<T extends { id: number; seasonAverage?: number | null }>(roster: T[], contrib: Map<number, number>): T[] {
+    return [...roster].sort(
+        (a, b) => (contrib.get(a.id) ?? 0) - (contrib.get(b.id) ?? 0) || (a.seasonAverage ?? 0) - (b.seasonAverage ?? 0)
+    );
 }

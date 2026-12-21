@@ -45,7 +45,7 @@ function tradeRulesSummary(league: League): string {
     if (league.injuryTradesAllowed) {
         parts.push(`Preseason injury trades (${league.injuryTradeTiming === 'draft' ? 'draft window' : 'as-it-happens'})`);
     }
-    if (league.manualInjuryTrades) parts.push('In-season injury trades, commissioner-approved');
+    if (league.manualInjuryTrades) parts.push('In-season injury trades, approved by the league host');
     parts.push(league.regularSeasonTrades ? 'Regular season trades allowed' : 'No regular season trades');
     return parts.join(' · ');
 }
@@ -401,8 +401,8 @@ export function ViewLeague() {
                                 {league.tradeMode === 'waiver'
                                     ? `Waiver wire, ${(league.waiverProcessDay ?? 'wed_2359').slice(0, 3).replace(/^./, (c) => c.toUpperCase())} 11:59 PM ET`
                                     : league.lateRosterAdds
-                                      ? 'Commissioner trades (open spots can be filled)'
-                                      : 'Commissioner trades'}
+                                      ? 'Host-approved trades (open spots can be filled)'
+                                      : 'Host-approved trades'}
                             </dd>
                         </div>
                         <div>

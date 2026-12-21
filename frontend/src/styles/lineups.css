@@ -581,8 +581,11 @@
     font-family: var(--font-family);
     font-size: 11px;
     letter-spacing: 0.06em;
-    color: var(--danger);
-    background: color-mix(in srgb, var(--danger) 10%, transparent);
+    color: var(--spectrum-blue);
+    background: color-mix(in srgb, var(--spectrum-blue) 14%, transparent);
+}
+[data-theme='light'] .lu-res--dnc {
+    color: #1d4ed8;
 }
 .lu-res--chip {
     height: 22px;
@@ -595,7 +598,8 @@
 .lu-matrix-card--hl-counted .lu-res--counted,
 .lu-matrix-card--hl-missed .lu-res--missed,
 .lu-matrix-card--hl-dropped .lu-res--dropped,
-.lu-matrix-card--hl-bench .lu-res--bench {
+.lu-matrix-card--hl-bench .lu-res--bench,
+.lu-matrix-card--hl-dnc .lu-res--dnc {
     opacity: 1 !important;
     filter: none !important;
 }
@@ -876,7 +880,6 @@
 .lu-evtab--on {
     background: var(--bg-0);
     color: var(--text-primary);
-    box-shadow: inset 0 -2px 0 var(--brand-primary);
 }
 .lu-mlist {
     list-style: none;
@@ -948,7 +951,9 @@
 }
 .lu-mrow .lu-pick {
     min-width: 0;
+    width: 112px;
     padding: 0 8px;
+    gap: 10px;
 }
 .lu-mrow .lu-res {
     justify-self: end;
@@ -983,4 +988,14 @@
         gap: 7px;
         padding: 0 8px;
     }
+}
+
+/* The check glyph sits a hair low in its viewBox; lift it to the optical centre. */
+.lu-pick__box svg {
+    transform: translateY(-0.5px);
+}
+
+/* A locked week reads as locked, not "live": no pulsing dot on the pill. */
+.lu-ribbon--live .lu-ribbon__pill::after {
+    display: none;
 }

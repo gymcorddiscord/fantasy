@@ -163,3 +163,9 @@ export function weekRangeLabel(season: number, week: number): string {
     const f = new Intl.DateTimeFormat('en-US', { timeZone: ET, month: 'short', day: 'numeric' });
     return `${f.format(start)} – ${f.format(end)}`;
 }
+
+/** The first week a roster change made at `iso` counts for (the next week to lock). */
+export function effectiveWeek(iso: string | Date): number {
+    const at = typeof iso === 'string' ? new Date(iso) : iso;
+    return currentLineupWeek(seasonFor(at), at);
+}

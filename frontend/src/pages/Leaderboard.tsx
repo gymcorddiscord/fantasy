@@ -10,7 +10,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import '../styles/leaderboard.css';
 
-const TRADE_LABEL: Record<string, string> = { waiver: 'Waiver wire', no_trades: 'Commissioner trades' };
+const TRADE_LABEL: Record<string, string> = { waiver: 'Waiver wire', no_trades: 'Host-approved trades' };
 
 export function Leaderboard() {
     const { membershipId } = useParams<{ membershipId: string }>();
@@ -82,7 +82,7 @@ export function Leaderboard() {
 
     const league = membership.league;
     const configLine = `${league.rosterSize} gymnasts · ${league.upCount} up · ${league.countScore} count`;
-    const tradeLine = TRADE_LABEL[league.tradeMode] ?? 'Commissioner trades';
+    const tradeLine = TRADE_LABEL[league.tradeMode] ?? 'Host-approved trades';
     const viewTeamHref = (memberId: number) =>
         memberId === membership.id ? `/leagues/${membership.id}/lineups/${week}` : `/leagues/${membership.id}/lineups/${week}?team=${memberId}`;
 

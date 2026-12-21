@@ -215,7 +215,7 @@ export function LeagueSettingsDialog({
                             onChange={setTradeMode}
                             options={[
                                 { value: 'waiver' as TradeMode, label: 'Waiver wire' },
-                                { value: 'no_trades' as TradeMode, label: 'Commissioner trades' }
+                                { value: 'no_trades' as TradeMode, label: 'Host-approved trades' }
                             ]}
                         />
                         {tradeMode === 'waiver' ? (
@@ -230,7 +230,7 @@ export function LeagueSettingsDialog({
                                 </label>
                                 <label className="ls-check">
                                     <input type="checkbox" checked={injuryTrades} onChange={(e) => setInjuryTrades(e.target.checked)} />
-                                    Let teams request injury trades with free agents, outside of waivers (you approve each one)
+                                    Let teams request trades with free agents for injuries or roster removals, outside of waivers (you approve each one)
                                 </label>
                             </>
                         ) : (
@@ -245,8 +245,8 @@ export function LeagueSettingsDialog({
                         <TextField label="Extra house rules (optional)" value={rules} onChange={setRules} multiline rows={3} />
                         <p className="ls-fine">
                             {tradeMode === 'waiver'
-                                ? 'You can always make roster moves yourself from the Commissioner tab on Trades.'
-                                : 'Teams can send you trade requests with free agents; you approve or decline each one on the Commissioner tab.'}
+                                ? 'You can always make roster moves yourself from the League host tab on Trades.'
+                                : 'Teams can send you trade requests with free agents; you approve or decline each one on the League host tab.'}
                         </p>
                     </div>
                 )}

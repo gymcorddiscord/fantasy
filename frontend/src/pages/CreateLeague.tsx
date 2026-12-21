@@ -401,7 +401,7 @@ export function CreateLeague() {
                             </div>
                             <div className="summary-card__row">
                                 <dt>Trades</dt>
-                                <dd>{createdLeague.tradeMode === 'waiver' ? 'Waiver Wire' : 'Commissioner Trades'}</dd>
+                                <dd>{createdLeague.tradeMode === 'waiver' ? 'Waiver Wire' : 'Host-Approved Trades'}</dd>
                             </div>
                         </dl>
 
@@ -672,7 +672,7 @@ export function CreateLeague() {
                                             Injury trades allowed between season start and the regular trading window?
                                         </Text>
                                         <Text size="caption" tone="tertiary">
-                                            You'll approve these manually as commissioner.
+                                            You'll approve these manually as league host.
                                         </Text>
                                         <SegmentedToggle
                                             size="sm"
@@ -707,8 +707,8 @@ export function CreateLeague() {
                                 <ChoiceCard
                                     selected={!isWaiver}
                                     icon={<LockIcon size={22} />}
-                                    title="Commissioner Trades"
-                                    desc="Rosters lock after the draft. Teams ask the commissioner for free agent swaps."
+                                    title="Host-Approved Trades"
+                                    desc="Rosters lock after the draft. Teams ask the league host for free agent swaps."
                                     onClick={() => setTradeMode('no_trades')}
                                 />
                                 <ChoiceCard
