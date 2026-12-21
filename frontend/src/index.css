@@ -1704,6 +1704,12 @@ a.nav-tile:hover {
     justify-content: center;
     border-radius: inherit;
 }
+/* A thin white outline around the glyph so it stays legible on any pair of team colors. */
+.league-badge svg {
+    filter:
+        drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff)
+        drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}
 
 /* ---------- Add Gymnasts / roster building ---------- */
 
