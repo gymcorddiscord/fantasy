@@ -96,3 +96,10 @@
 .dl-list .tr-g__name { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .dl-list .ls-order button { width: 26px; height: 26px; }
 .dl-list .ls-order li { gap: 4px; }
+/* Importing a Gymcord draft list file */
+.dl-import { margin: 0 0 10px; }
+.dl-result { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-subtle); background: var(--bg-2); font-size: 0.85rem; line-height: 1.45; overflow-wrap: anywhere; }
+.dl-result p { margin: 0; }
+.dl-result__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dl-result summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+.dl-result ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-secondary); }
