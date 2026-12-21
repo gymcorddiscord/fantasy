@@ -20,6 +20,7 @@ export function SchoolLogo({ team, size = 28 }: { team: Pick<NcaaTeam, 'shortNam
                 alt={team.shortName}
                 width={size}
                 height={size}
+                style={{ width: size, height: size, padding: Math.max(2, Math.round(size * 0.12)) }}
                 loading="lazy"
                 onError={() => setFailed(true)}
             />
