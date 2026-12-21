@@ -284,7 +284,7 @@ export function ViewLeague() {
                         </button>
                     ) : (
                         <Link to={`/leagues/${membership.id}/trades`} className="gds-button gds-button--secondary">
-                            {league.tradeMode === 'waiver' ? 'Change roster with a waiver claim' : 'Rosters are locked'}
+                            {league.tradeMode === 'waiver' ? 'Change roster with a waiver claim' : 'Request a trade'}
                         </Link>
                     )}
                     <div className="league-summary__icon-actions">
@@ -401,8 +401,8 @@ export function ViewLeague() {
                                 {league.tradeMode === 'waiver'
                                     ? `Waiver wire, ${(league.waiverProcessDay ?? 'wed_2359').slice(0, 3).replace(/^./, (c) => c.toUpperCase())} 11:59 PM ET`
                                     : league.lateRosterAdds
-                                      ? 'No trades (open spots can be filled)'
-                                      : 'No trades'}
+                                      ? 'Commissioner trades (open spots can be filled)'
+                                      : 'Commissioner trades'}
                             </dd>
                         </div>
                         <div>

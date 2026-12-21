@@ -401,7 +401,7 @@ export function CreateLeague() {
                             </div>
                             <div className="summary-card__row">
                                 <dt>Trades</dt>
-                                <dd>{createdLeague.tradeMode === 'waiver' ? 'Waiver Wire' : 'No Trades'}</dd>
+                                <dd>{createdLeague.tradeMode === 'waiver' ? 'Waiver Wire' : 'Commissioner Trades'}</dd>
                             </div>
                         </dl>
 
@@ -707,8 +707,8 @@ export function CreateLeague() {
                                 <ChoiceCard
                                     selected={!isWaiver}
                                     icon={<LockIcon size={22} />}
-                                    title="No Trades"
-                                    desc="Rosters are locked after the draft."
+                                    title="Commissioner Trades"
+                                    desc="Rosters lock after the draft. Teams ask the commissioner for free agent swaps."
                                     onClick={() => setTradeMode('no_trades')}
                                 />
                                 <ChoiceCard

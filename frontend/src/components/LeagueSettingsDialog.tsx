@@ -59,6 +59,7 @@ export function LeagueSettingsDialog({
     const [waiverDay, setWaiverDay] = useState(league.waiverProcessDay ?? 'wed_2359');
     const [priority, setPriority] = useState<WaiverPriority>(league.waiverPriority ?? 'reverse_snake');
     const [lateAdds, setLateAdds] = useState(league.lateRosterAdds);
+    const [injuryTrades, setInjuryTrades] = useState(league.manualInjuryTrades);
     const [rules, setRules] = useState(league.otherTradeRules ?? '');
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
@@ -86,9 +87,10 @@ export function LeagueSettingsDialog({
         if (tradeMode === 'waiver' && waiverDay !== league.waiverProcessDay) p.waiver_process_day = waiverDay;
         if (tradeMode === 'waiver' && priority !== league.waiverPriority) p.waiver_priority = priority;
         if (lateAdds !== league.lateRosterAdds) p.late_roster_adds = lateAdds;
+        if (injuryTrades !== league.manualInjuryTrades) p.manual_injury_trades = injuryTrades;
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, waiverDay, priority, lateAdds, rules, league]);
+    }, [name, icon, rosterSize, up, count, tradeMode, waiverDay, priority, lateAdds, injuryTrades, rules, league]);
 
     const dirty = Object.keys(patch).length > 0 || orderDirty;
 
@@ -213,7 +215,7 @@ export function LeagueSettingsDialog({
                             onChange={setTradeMode}
                             options={[
                                 { value: 'waiver' as TradeMode, label: 'Waiver wire' },
-                                { value: 'no_trades' as TradeMode, label: 'No trades' }
+                                { value: 'no_trades' as TradeMode, label: 'Commissioner trades' }
                             ]}
                         />
                         {tradeMode === 'waiver' ? (
@@ -226,6 +228,10 @@ export function LeagueSettingsDialog({
                                     <span className="ls-label">Waiver order</span>
                                     <Dropdown options={WAIVER_PRIORITY_OPTIONS} value={priority} onChange={setPriority} />
                                 </label>
+                                <label className="ls-check">
+                                    <input type="checkbox" checked={injuryTrades} onChange={(e) => setInjuryTrades(e.target.checked)} />
+                                    Let teams request injury trades with free agents, outside of waivers (you approve each one)
+                                </label>
                             </>
                         ) : (
                             <label className="ls-check">
@@ -237,7 +243,11 @@ export function LeagueSettingsDialog({
                             <p className="ls-warn">Turning off the waiver wire cancels every pending claim.</p>
                         )}
                         <TextField label="Extra house rules (optional)" value={rules} onChange={setRules} multiline rows={3} />
-                        <p className="ls-fine">You can always make roster moves and trades yourself from the Commissioner tab on Trades.</p>
+                        <p className="ls-fine">
+                            {tradeMode === 'waiver'
+                                ? 'You can always make roster moves yourself from the Commissioner tab on Trades.'
+                                : 'Teams can send you trade requests with free agents; you approve or decline each one on the Commissioner tab.'}
+                        </p>
                     </div>
                 )}
 

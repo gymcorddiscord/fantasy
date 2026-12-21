@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
@@ -25,15 +25,20 @@ import {
     tradeErrorMessage,
     updateClaim,
     waiverBaseOrder,
-    WaiverClaim
+    WaiverClaim,
+    fetchMyRequests,
+    fetchPendingRequests,
+    TradeRequest,
+    tradeRequestsOpen
 } from '../lib/trades';
+import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { GymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
 
-type Tab = 'waivers' | 'history' | 'commish';
+type Tab = 'waivers' | 'requests' | 'history' | 'commish';
 type EventPick = 'all' | Event;
 
 const PRIORITY_LABEL: Record<string, string> = {
@@ -91,21 +96,29 @@ export function Trades() {
     const [loading, setLoading] = useState(true);
     const [tab, setTab] = useState<Tab>('waivers');
     const [claimOpen, setClaimOpen] = useState(false);
+    const [requests, setRequests] = useState<TradeRequest[]>([]);
+    const [queue, setQueue] = useState<TradeRequest[]>([]);
+    const [requestOpen, setRequestOpen] = useState(false);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
 
     const isCommish = Boolean(membership && user && (membership.league.commissionerId === user.id || user.role === 'admin'));
     const rostersLocked = season.phase !== 'preseason';
 
-    const reload = useCallback(async (m: LeagueMembership) => {
-        const [t, roster, leagueRoster, c, o, nr, h] = await Promise.all([
+    const reload = useCallback(async (m: LeagueMembership, commish: boolean) => {
+        const reqOpen = tradeRequestsOpen(m.league);
+        const [t, roster, leagueRoster, c, o, nr, h, mine, q] = await Promise.all([
             fetchLeagueTeams(m.leagueId),
             api.rosterForMember(m.id),
             api.rosterForLeague(m.leagueId),
             m.league.tradeMode === 'waiver' ? fetchMyClaims(m.id) : Promise.resolve({ pending: [], recent: [] }),
             m.league.tradeMode === 'waiver' ? waiverBaseOrder(m.leagueId) : Promise.resolve([] as number[]),
             m.league.tradeMode === 'waiver' ? nextWaiverRun(m.leagueId) : Promise.resolve(null),
-            fetchHistory(m.leagueId)
+            fetchHistory(m.leagueId),
+            reqOpen ? fetchMyRequests(m.id) : Promise.resolve([] as TradeRequest[]),
+            reqOpen && commish ? fetchPendingRequests(m.leagueId) : Promise.resolve([] as TradeRequest[])
         ]);
+        setRequests(mine);
+        setQueue(q);
         setTeams(t);
         setMyRoster(roster.map((r) => r.gymnast));
         setRostered(new Map(leagueRoster.map((r) => [r.gymnastId, r.leagueMemberId])));
@@ -127,8 +140,9 @@ export function Trades() {
                 return;
             }
             setMembership(m);
+            if (m.league.tradeMode !== 'waiver' && tradeRequestsOpen(m.league)) setTab('requests');
             try {
-                await reload(m);
+                await reload(m, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin')));
             } catch (e) {
                 toast(tradeErrorMessage(e), 'warning');
             }
@@ -150,12 +164,15 @@ export function Trades() {
 
     const league = membership.league;
     const teamById = new Map(teams.map((t) => [t.memberId, t]));
-    const refresh = () => reload(membership).catch((e) => toast(tradeErrorMessage(e), 'warning'));
+    const refresh = () => reload(membership, isCommish).catch((e) => toast(tradeErrorMessage(e), 'warning'));
+    const reqOpen = tradeRequestsOpen(league);
+    const isWaiver = league.tradeMode === 'waiver';
 
     const tabs = [
-        { value: 'waivers' as Tab, label: league.tradeMode === 'waiver' ? 'Waiver wire' : 'Trades' },
+        ...(isWaiver || !reqOpen ? [{ value: 'waivers' as Tab, label: isWaiver ? 'Waiver wire' : 'Trades' }] : []),
+        ...(reqOpen ? [{ value: 'requests' as Tab, label: isWaiver ? 'Injury trades' : 'Requests' }] : []),
         { value: 'history' as Tab, label: 'History' },
-        ...(isCommish ? [{ value: 'commish' as Tab, label: 'Commissioner' }] : [])
+        ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `Commissioner (${queue.length})` : 'Commissioner' }] : [])
     ];
 
     return (
@@ -164,7 +181,7 @@ export function Trades() {
                 <div>
                     <h1 className="tr-title">Trades</h1>
                     <p className="tr-meta">
-                        {league.name} · {league.tradeMode === 'waiver' ? 'Waiver wire' : 'No trades'}
+                        {league.name} · {isWaiver ? 'Waiver wire' : 'Commissioner-approved trades'}
                     </p>
                 </div>
                 <SegmentedToggle size="sm" value={tab} onChange={setTab} options={tabs} />
@@ -207,10 +224,23 @@ export function Trades() {
                     />
                 ))}
 
+            {tab === 'requests' && reqOpen && (
+                <RequestsPanel
+                    membership={membership}
+                    requests={requests}
+                    isCommish={isCommish}
+                    onNew={() => setRequestOpen(true)}
+                    onChanged={refresh}
+                    onOpen={setSheet}
+                />
+            )}
+
             {tab === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} />}
 
             {tab === 'commish' && isCommish && (
-                <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh} />
+                <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh}>
+                    {reqOpen && <ReviewQueue requests={queue} teamById={teamById} onChanged={refresh} />}
+                </CommishPanel>
             )}
 
             {claimOpen && (
@@ -223,6 +253,19 @@ export function Trades() {
                     onFiled={() => {
                         setClaimOpen(false);
                         toast('Claim filed', 'success');
+                        refresh();
+                    }}
+                />
+            )}
+            {requestOpen && (
+                <RequestDialog
+                    membership={membership}
+                    myRoster={myRoster}
+                    rostered={rostered}
+                    onClose={() => setRequestOpen(false)}
+                    onSent={() => {
+                        setRequestOpen(false);
+                        toast('Sent to your commissioner', 'success');
                         refresh();
                     }}
                 />
@@ -760,12 +803,14 @@ function CommishPanel({
     membership,
     teams,
     rostered,
-    onChanged
+    onChanged,
+    children
 }: {
     membership: LeagueMembership;
     teams: LeagueTeam[];
     rostered: Map<number, number>;
     onChanged: () => void;
+    children?: ReactNode;
 }) {
     const toast = useToast();
     const league = membership.league;
@@ -805,7 +850,8 @@ function CommishPanel({
     }
 
     return (
-        <div className="tr-grid">
+        <div className="tr-grid tr-grid--commish">
+            {children}
             <section className="tr-card">
                 <div className="tr-card__head">
                     <h2>Roster moves</h2>

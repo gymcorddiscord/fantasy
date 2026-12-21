@@ -143,3 +143,38 @@
     .tr-swap__arrow { display: none; }
     .tr-card { padding: 14px; }
 }
+
+/* Commissioner tab: one column of cards, review queue on top. */
+.tr-grid--commish { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
+.tr-grid--commish > .tr-card:not(.tr-clock) { grid-column: auto; }
+
+/* ---- Trade requests ---------------------------------------------------- */
+.tq { display: grid; gap: 16px; max-width: 860px; }
+.tq-intro { background: linear-gradient(135deg, color-mix(in srgb, var(--brand-primary) 9%, var(--bg-1)), var(--bg-1) 60%); }
+.tq-intro h2 { margin: 2px 0 0; }
+.tq-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.tq-item { border: 1px solid var(--border-subtle); background: var(--bg-2); border-radius: var(--radius-lg, 14px); padding: 14px; display: grid; gap: 10px; }
+.tq-item__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tq-item__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.tq-ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.tq-side { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg-1); border-left: 3px solid var(--border-default); min-width: 0; }
+.tq-side--out { border-left-color: var(--danger); }
+.tq-side--in { border-left-color: var(--success); }
+.tq-side__label { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-tertiary); }
+.tq-arrow { color: var(--text-tertiary); display: grid; place-items: center; }
+.tq-reason { margin: 0; font-style: italic; color: var(--text-secondary); }
+.tq-past { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: baseline; }
+.tq-past__why { grid-column: 2; font-size: 0.85rem; }
+.tq-list--compact { gap: 10px; }
+.tq-count { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--brand-primary); color: var(--text-on-brand, #0b0d14); font-size: 0.8rem; vertical-align: middle; }
+.tq-picked { margin: 0 0 8px; color: var(--text-secondary); }
+.tq-meter { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 10px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--success) 12%, var(--bg-2)); }
+.tq-meter--over { background: color-mix(in srgb, var(--warning, #f59e0b) 16%, var(--bg-2)); }
+.tq-meter__n { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; font-size: 1.2rem; }
+.tr-chip--pending { background: color-mix(in srgb, var(--scoreboard-glow) 18%, transparent); color: var(--scoreboard-glow); }
+.tr-chip--approved { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.tr-chip--declined, .tr-chip--failed { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+@media (max-width: 760px) {
+    .tq-ticket { grid-template-columns: minmax(0, 1fr); }
+    .tq-arrow { transform: rotate(90deg); }
+}

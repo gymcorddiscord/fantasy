@@ -194,3 +194,97 @@ export function tradeErrorMessage(err: unknown): string {
     if (e?.message && !/fetch|network/i.test(e.message)) return e.message;
     return "Couldn't save that. Check your connection and try again.";
 }
+
+// ---- trade requests (player -> commissioner, free agents only) -------------
+
+export type RequestStatus = 'pending' | 'approved' | 'declined' | 'cancelled' | 'failed';
+
+export interface TradeRequest {
+    id: number;
+    memberId: number;
+    drop: Gymnast[];
+    add: Gymnast[];
+    reason: string;
+    status: RequestStatus;
+    resultNote: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+/** Requests are open in no-trade leagues and in waiver leagues that allow injury trades. */
+export function tradeRequestsOpen(league: { tradeMode: string; manualInjuryTrades: boolean }) {
+    return league.tradeMode !== 'waiver' || league.manualInjuryTrades;
+}
+
+async function hydrateRequests(rows: any[]): Promise<TradeRequest[]> {
+    const ids = Array.from(new Set(rows.flatMap((r) => [...(r.drop_ids ?? []), ...(r.add_ids ?? [])])));
+    const byId = new Map<number, Gymnast>();
+    if (ids.length) {
+        const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', ids);
+        if (error) throw error;
+        for (const g of data ?? []) {
+            const gy = toGymnast(g);
+            byId.set(gy.id, gy);
+        }
+    }
+    const pick = (list: number[]) => (list ?? []).map((id) => byId.get(id)).filter(Boolean) as Gymnast[];
+    return rows.map((r) => ({
+        id: r.id,
+        memberId: r.league_member_id,
+        drop: pick(r.drop_ids),
+        add: pick(r.add_ids),
+        reason: r.reason,
+        status: r.status,
+        resultNote: r.result_note,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at
+    }));
+}
+
+const REQUEST_COLS = 'id, league_member_id, drop_ids, add_ids, reason, status, result_note, created_at, updated_at';
+
+export async function fetchMyRequests(memberId: number): Promise<TradeRequest[]> {
+    const { data, error } = await supabase
+        .from('trade_requests')
+        .select(REQUEST_COLS)
+        .eq('league_member_id', memberId)
+        .order('created_at', { ascending: false })
+        .limit(20);
+    if (error) throw error;
+    return hydrateRequests(data ?? []);
+}
+
+/** Commissioner queue (RLS lets only the commissioner see other teams' requests). */
+export async function fetchPendingRequests(leagueId: number): Promise<TradeRequest[]> {
+    const { data, error } = await supabase
+        .from('trade_requests')
+        .select(REQUEST_COLS)
+        .eq('league_id', leagueId)
+        .eq('status', 'pending')
+        .order('created_at');
+    if (error) throw error;
+    return hydrateRequests(data ?? []);
+}
+
+export async function requestTrade(leagueId: number, dropIds: number[], addIds: number[], reason: string) {
+    const { error } = await supabase.rpc('request_trade', { p_league: leagueId, p_drop: dropIds, p_add: addIds, p_reason: reason });
+    if (error) throw error;
+}
+
+export async function reviewTradeRequest(id: number, approve: boolean, note: string): Promise<RequestStatus> {
+    const { data, error } = await supabase.rpc('review_trade_request', { p_id: id, p_approve: approve, p_note: note });
+    if (error) throw error;
+    return data as RequestStatus;
+}
+
+export async function cancelTradeRequest(id: number): Promise<RequestStatus> {
+    const { data, error } = await supabase.rpc('cancel_trade_request', { p_id: id });
+    if (error) throw error;
+    return data as RequestStatus;
+}
+
+export async function pendingRequestCount(leagueId: number): Promise<number> {
+    const { data, error } = await supabase.rpc('pending_trade_requests', { p_league: leagueId });
+    if (error) return 0;
+    return (data as number) ?? 0;
+}
