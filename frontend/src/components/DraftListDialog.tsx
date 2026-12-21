@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Dialog, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
+import { DraftListMatch, matchDraftList, readDraftListFile } from '../lib/draftListImport';
 
 /**
  * A team's ranked wish list for autodraft. At draft time each team, in turn,
@@ -32,6 +33,9 @@ export function DraftListDialog({
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [mobileTab, setMobileTab] = useState<'list' | 'find'>('list');
+    const [imported, setImported] = useState<ImportResult | null>(null);
+    const [importing, setImporting] = useState(false);
+    const fileInput = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         (async () => {
@@ -69,6 +73,37 @@ export function DraftListDialog({
             const [g] = n.splice(i, 1);
             return [g, ...n];
         });
+    }
+
+    async function importFile(file: File) {
+        setImporting(true);
+        setImported(null);
+        setError(null);
+        try {
+            const rows = await readDraftListFile(file);
+            const match = matchDraftList(rows, (await api.gymnasts({})).gymnasts);
+            const free = match.gymnasts.filter((g) => !rostered.has(g.id));
+            const result = { ...match, gymnasts: free, fileName: file.name, total: rows.length, onTeams: match.gymnasts.length - free.length };
+            // With nothing on the list yet there's nothing to choose between, so load it straight in.
+            const applied = free.length > 0 && list?.length === 0;
+            if (applied) setList(free.slice(0, MAX_LIST));
+            setImported({ ...result, applied });
+            setMobileTab('list');
+        } catch (e) {
+            setError(tradeErrorMessage(e));
+        } finally {
+            setImporting(false);
+        }
+    }
+
+    function applyImport(mode: 'replace' | 'append') {
+        if (!imported) return;
+        setList((cur) => {
+            const keep = mode === 'append' ? cur ?? [] : [];
+            const have = new Set(keep.map((g) => g.id));
+            return [...keep, ...imported.gymnasts.filter((g) => !have.has(g.id))].slice(0, MAX_LIST);
+        });
+        setImported({ ...imported, applied: true });
     }
 
     async function save() {
@@ -126,6 +161,24 @@ export function DraftListDialog({
                     </div>
                     <div className="dl-list">
                         <p className="dl-hint">For an autodraft league we recommend 200+ gymnasts on your draft list.</p>
+                        <div className="dl-import">
+                            <input
+                                ref={fileInput}
+                                type="file"
+                                accept=".xlsx,.csv"
+                                hidden
+                                aria-label="Gymcord draft list file"
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    e.target.value = ''; // so picking the same file again still counts as a change
+                                    if (file) importFile(file);
+                                }}
+                            />
+                            <Button variant="secondary" disabled={importing} onClick={() => fileInput.current?.click()}>
+                                {importing ? 'Importing' : 'Import a Gymcord draft list'}
+                            </Button>
+                        </div>
+                        {imported && <ImportSummary result={imported} listLength={list.length} onApply={applyImport} />}
                         <p className={`dl-count${list.length >= suggestedListLength(rosterSize) ? ' dl-count--ok' : ''}`}>
                             {list.length} listed{list.length < suggestedListLength(rosterSize) ? ` · ${suggestedListLength(rosterSize) - list.length} more suggested` : ''}
                         </p>
@@ -164,6 +217,68 @@ export function DraftListDialog({
     );
 }
 
+interface ImportResult extends DraftListMatch {
+    fileName: string;
+    total: number;
+    /** Found, but already on a team in this league, so left out. */
+    onTeams: number;
+    applied: boolean;
+}
+
+/** What an import found, plus the replace-or-add choice when there's already a list. */
+function ImportSummary({ result, listLength, onApply }: { result: ImportResult; listLength: number; onApply: (mode: 'replace' | 'append') => void }) {
+    const { gymnasts, loose, unmatched, onTeams, total, fileName, applied } = result;
+    return (
+        <div className="dl-result" role="status">
+            <p>
+                <strong>
+                    {gymnasts.length + onTeams} of {total} gymnasts found
+                </strong>{' '}
+                in {fileName}.{onTeams > 0 && ` ${onTeams} already on a team here, so left out.`}
+                {applied && ' Check the order, then save your list to keep it.'}
+            </p>
+            {!applied && gymnasts.length > 0 && (
+                <>
+                    <p>You already have {listLength} listed.</p>
+                    <div className="dl-result__actions">
+                        <Button onClick={() => onApply('replace')}>
+                            Replace my list
+                        </Button>
+                        <Button variant="secondary" onClick={() => onApply('append')}>
+                            Add to the end
+                        </Button>
+                    </div>
+                </>
+            )}
+            {unmatched.length > 0 && (
+                <details>
+                    <summary>{unmatched.length} not found</summary>
+                    <ul>
+                        {unmatched.map((r, i) => (
+                            <li key={i}>
+                                {r.name}
+                                {r.school && `, ${r.school}`}
+                            </li>
+                        ))}
+                    </ul>
+                </details>
+            )}
+            {loose.length > 0 && (
+                <details>
+                    <summary>{loose.length} matched under a different name or school</summary>
+                    <ul>
+                        {loose.map(({ row, gymnast: g }) => (
+                            <li key={g.id}>
+                                {row.name}, {row.school} → {g.firstName} {g.lastName}, {g.team.shortName}
+                            </li>
+                        ))}
+                    </ul>
+                </details>
+            )}
+        </div>
+    );
+}
+
 /** The draft list on the league page before an autodraft runs: count, top names, and a way in to edit. */
 export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: number; rosterSize: number; onEdit: () => void }) {
     const [list, setList] = useState<Gymnast[] | null>(null);
@@ -190,7 +305,7 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                 <LoadingIndicator />
             ) : list.length === 0 ? (
                 <div className="dls__empty">
-                    <p className="tr-muted">Your list is empty. If you don't make one, you'll get the best available gymnasts by season average.</p>
+                    <p className="tr-muted">Your list is empty. If you don't make one, you'll get the best available gymnasts by season average. You can add gymnasts yourself or import a Gymcord draft list.</p>
                     <Button onClick={onEdit}>Start my list</Button>
                 </div>
             ) : (
