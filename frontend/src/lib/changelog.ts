@@ -34,6 +34,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    // Test dates exist only on the test site, so the live site doesn't announce them.
+    ...(IS_TEST_SITE
+        ? [{ version: 'v0.3.23', date: '2026-12-22', changes: [
+              'Anyone signed in can pick a test date from the top bar to see the season ahead. Your leagues are look-only on a test date; tap Today to go back.'
+          ] }]
+        : []),
     { version: 'v0.3.22', date: '2026-12-22', changes: [
         'Search your own draft list to find a gymnast and move them, on the Draft tab, in the pop-up and in live drafts.',
         'Your draft list can be as long as you like.',
