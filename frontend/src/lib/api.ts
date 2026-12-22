@@ -360,6 +360,8 @@ export const api = {
         const { data, error } = await supabase
             .from('ncaa_teams')
             .select('id, slug, name, short_name, conference, primary_color, division')
+            // Not schools anyone can pick: two dropped programs and the placeholder for uncommitted gymnasts.
+            .not('slug', 'in', '(fisk,iowa-state,uncommitted)')
             .order('name');
         if (error) throw error;
         return { teams: (data || []).map(toNcaaTeam) };
@@ -561,7 +563,8 @@ export const api = {
         const { count, error } = await supabase
             .from('league_members')
             .select('*', { count: 'exact', head: true })
-            .eq('league_id', leagueId);
+            .eq('league_id', leagueId)
+            .eq('is_playing', true);
         if (error) throw error;
         return count ?? 0;
     },

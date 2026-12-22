@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
     Button,
     Card,
@@ -20,6 +19,8 @@ import { useAuth } from '../lib/AuthContext';
 import { matchGymnastName, NameMatchResult } from '../lib/nameMatch';
 import { TeamBadge } from '../components/TeamBadge';
 import { useModals } from '../lib/ModalsContext';
+import { useToast } from '../components/Toast';
+import { tradeErrorMessage } from '../lib/trades';
 
 type Method = 'search' | 'paste';
 
@@ -49,8 +50,8 @@ function initials(g: Gymnast): string {
 }
 
 const ADD_METHOD_OPTIONS: SegmentedToggleOption<Method>[] = [
-    { value: 'paste', label: 'Paste from Clipboard' },
-    { value: 'search', label: 'Search & Add' }
+    { value: 'paste', label: 'Paste a list' },
+    { value: 'search', label: 'Search' }
 ];
 
 export function AddGymnasts() {
@@ -60,6 +61,7 @@ export function AddGymnasts() {
 
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
     const [loading, setLoading] = useState(true);
+    const toast = useToast();
     const [method, setMethod] = useState<Method>('paste');
 
     const [allGymnasts, setAllGymnasts] = useState<Gymnast[]>([]);
@@ -132,7 +134,8 @@ export function AddGymnasts() {
         setRoster((prev) => new Map(prev).set(gymnast.id, { leagueMemberId: membership.id, teamName: membership.teamName }));
         try {
             await api.addToRoster(membership.leagueId, membership.id, gymnast.id);
-        } catch {
+        } catch (e) {
+            toast(tradeErrorMessage(e), 'warning');
             // Roll back the optimistic add if the insert failed (e.g. raced by another team).
             setRoster((prev) => {
                 const next = new Map(prev);
@@ -222,6 +225,11 @@ export function AddGymnasts() {
             });
             setPasteText('');
             setPasteRows(null);
+            const missed = matchedToAdd.length - inserted.length;
+            if (missed > 0) toast(`${missed} couldn't be added. Another team may have taken them.`, 'warning');
+            else toast(`Added ${inserted.length} gymnast${inserted.length === 1 ? '' : 's'}`, 'success');
+        } catch (e) {
+            toast(tradeErrorMessage(e), 'warning');
         } finally {
             setConfirming(false);
         }
@@ -231,7 +239,7 @@ export function AddGymnasts() {
 
     if (loading || !membership) {
         return (
-            <Dialog open size="lg" ariaLabel="Build Your Roster" onClose={closeRoster}>
+            <Dialog open size="lg" ariaLabel="Add gymnasts" onClose={closeRoster}>
                 <div className="full-page-loader">
                     <LoadingIndicator />
                 </div>
@@ -240,29 +248,26 @@ export function AddGymnasts() {
     }
 
     return (
-        <Dialog open size="lg" ariaLabel="Build Your Roster" onClose={closeRoster}>
+        <Dialog open size="lg" ariaLabel="Add gymnasts" onClose={closeRoster}>
             <div className="roster-page">
             <div className="roster-header">
                 <div>
-                    <Heading level={1}>Build Your Roster</Heading>
+                    <Heading level={1}>Add gymnasts</Heading>
                     <div className="roster-header__team">
                         <TeamBadge color1={membership.teamColor1} color2={membership.teamColor2} teamName={membership.teamName} size="sm" />
                         <Text tone="secondary">in {membership.league.name}</Text>
-                        <Link to={`/leagues/${membership.id}`} className="team-settings-link" onClick={closeRoster}>
-                            View League
-                        </Link>
                     </div>
                 </div>
                 <div className="roster-progress">
                     <Text tone={full ? 'primary' : 'secondary'}>
-                        {rosterCount} / {rosterSize} gymnasts added
+                        {rosterCount} of {rosterSize} on your roster
                     </Text>
                 </div>
             </div>
 
             {full && (
                 <div className="roster-banner">
-                    Maximum roster size reached ({rosterCount}/{rosterSize})
+                    Your roster is full. To add someone else, remove a gymnast on the Draft tab first.
                 </div>
             )}
 
@@ -271,7 +276,7 @@ export function AddGymnasts() {
             {method === 'search' ? (
                 <Card elevation="flat">
                     <div className="wizard-panel">
-                    <SearchBar value={searchQuery} onChange={setSearchQuery} placeholder="e.g. Lily Pederson" />
+                    <SearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search by name or school" />
                     <div className="gymnast-result-list">
                         {searchResults.map((g) => {
                             const entry = roster.get(g.id);
@@ -299,7 +304,7 @@ export function AddGymnasts() {
                                         </Button>
                                     ) : takenByOther ? (
                                         <Button variant="tertiary" disabled>
-                                            Already Rostered
+                                            Taken
                                         </Button>
                                     ) : (
                                         <Button onClick={() => handleAdd(g)} disabled={full}>
@@ -310,7 +315,7 @@ export function AddGymnasts() {
                             );
                         })}
                         {searchQuery.trim() && searchResults.length === 0 && (
-                            <Text tone="tertiary">No gymnasts match "{searchQuery}".</Text>
+                            <Text tone="tertiary">No gymnast matches "{searchQuery}". Check the spelling or try just her last name.</Text>
                         )}
                     </div>
                     </div>
@@ -320,21 +325,21 @@ export function AddGymnasts() {
                     {!pasteRows ? (
                         <div className="wizard-panel">
                             <TextField
-                                label="Paste gymnast names (one per line)"
+                                label="Gymnast names, one per line"
                                 value={pasteText}
                                 onChange={setPasteText}
                                 multiline
                                 rows={8}
-                                placeholder="Carsyn Coleman, Anika Most, Summer Gronski"
+                                placeholder="Paste or type names here"
                             />
                             <Button onClick={handleMatchNames} disabled={!pasteText.trim()}>
-                                Match Names
+                                Find these gymnasts
                             </Button>
                         </div>
                     ) : (
                         <div className="wizard-panel">
                             <Text size="caption" tone="tertiary">
-                                Ambiguous / Unmatched / Already Rostered rows don't count toward the total and aren't auto-added.
+                                Only rows with a check mark get added. Fix the others here, or leave them out.
                             </Text>
                             <div className="paste-result-list">
                                 {pasteRows.map((row, i) => (
@@ -347,7 +352,7 @@ export function AddGymnasts() {
                                                 <Text>
                                                     {row.gymnast.firstName} {row.gymnast.lastName} · {row.gymnast.team.shortName}
                                                     {!includedMatchedSet.has(row) && (
-                                                        <span className="paste-result-row__overflow"> · Roster full, not added</span>
+                                                        <span className="paste-result-row__overflow"> · won't fit, roster full</span>
                                                     )}
                                                 </Text>
                                             )}
@@ -358,9 +363,9 @@ export function AddGymnasts() {
                                             )}
                                             {row.kind === 'ambiguous' && (
                                                 <>
-                                                    <Text tone="secondary">"{row.pasted}" matches multiple gymnasts:</Text>
+                                                    <Text tone="secondary">Which "{row.pasted}"?</Text>
                                                     <Dropdown
-                                                        placeholder="Pick the right gymnast"
+                                                        placeholder="Pick a gymnast"
                                                         value=""
                                                         options={row.candidates.map((c) => ({
                                                             value: String(c.id),
@@ -375,20 +380,20 @@ export function AddGymnasts() {
                                             )}
                                             {row.kind === 'unmatched' && (
                                                 <div className="paste-result-row__retry">
-                                                    <Text tone="secondary">No match found for "{row.pasted}"</Text>
+                                                    <Text tone="secondary">No match for "{row.pasted}"</Text>
                                                     <TextField
-                                                        label="Retry"
+                                                        label="Fix the name"
                                                         value={row.retryText}
                                                         onChange={(v) => updateRow(i, { ...row, retryText: v })}
                                                     />
                                                     <Button variant="secondary" onClick={() => retryUnmatched(i, row)}>
-                                                        Retry
+                                                        Try again
                                                     </Button>
                                                 </div>
                                             )}
                                             {row.kind === 'rostered' && (
                                                 <Text tone="secondary">
-                                                    {row.gymnast.firstName} {row.gymnast.lastName} · Already on {row.teamName}'s roster
+                                                    {row.gymnast.firstName} {row.gymnast.lastName} · already on {row.teamName}
                                                 </Text>
                                             )}
                                         </div>
@@ -406,12 +411,12 @@ export function AddGymnasts() {
                             </div>
                             <div className="wizard-footer">
                                 <Button variant="tertiary" onClick={() => setPasteRows(null)} disabled={confirming}>
-                                    Start Over
+                                    Start over
                                 </Button>
                                 <Button onClick={handleConfirmPaste} disabled={matchedToAdd.length === 0 || confirming}>
                                     {confirming
                                         ? 'Adding'
-                                        : `Add ${matchedToAdd.length} Matched Gymnast${matchedToAdd.length === 1 ? '' : 's'}`}
+                                        : `Add ${matchedToAdd.length} gymnast${matchedToAdd.length === 1 ? '' : 's'}`}
                                     {matchedOverflow > 0 ? ` (${matchedOverflow} won't fit)` : ''}
                                 </Button>
                             </div>

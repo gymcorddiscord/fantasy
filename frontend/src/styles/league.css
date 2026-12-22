@@ -8,7 +8,7 @@
 .lg-facts__wide { grid-column: 1 / -1; }
 .lg-facts dt { font-size: 0.75rem; color: var(--text-tertiary); font-weight: 700; }
 .lg-facts dd { margin: 0; font-weight: 600; }
-.lg-draft { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--scoreboard-glow) 8%, var(--bg-2)); border: 1px solid color-mix(in srgb, var(--scoreboard-glow) 30%, transparent); }
+.lg-draft { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--radius-md); background: var(--bg-1); border: 1px solid var(--border-subtle); }
 .lg-draft p { margin: 2px 0 0; color: var(--text-secondary); font-size: 0.9rem; }
 .lg-draft__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .lg-teams { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
@@ -35,7 +35,7 @@
 .ls-stepper__ctl { display: flex; align-items: center; gap: 10px; }
 .ls-stepper__ctl button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border-default); background: var(--bg-1); color: var(--text-primary); font-size: 1.1rem; cursor: pointer; }
 .ls-stepper__ctl button:disabled { opacity: 0.3; cursor: default; }
-.ls-stepper__val { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1.6rem; font-weight: 700; min-width: 2ch; color: var(--scoreboard-glow); }
+.ls-stepper__val { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1.6rem; font-weight: 700; min-width: 2ch; color: var(--text-primary); }
 .ls-stepper__hint { font-size: 0.72rem; color: var(--text-tertiary); }
 .ls-check { display: flex; align-items: flex-start; gap: 10px; font-size: 0.92rem; cursor: pointer; }
 .ls-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--brand-primary); }
@@ -62,6 +62,8 @@
     .dl-tabs { display: flex; gap: 6px; }
     .dl-tabs button { flex: 1; min-height: 40px; border-radius: var(--radius-pill); border: 1px solid var(--border-default); background: var(--bg-2); color: var(--text-secondary); font: inherit; font-weight: 700; }
     .dl-tabs button.on { background: var(--brand-primary); color: var(--on-brand-fg, #04131a); border-color: transparent; }
+    /* The pop-up is the whole screen here, so it scrolls as one page instead of a small box inside it. */
+    .gds-dialog .dl-list { max-height: none; overflow: visible; }
     .dl--list .dl-find { display: none; }
     .dl--find .dl-list { display: none; }
     .lg-panel { padding: 14px; }

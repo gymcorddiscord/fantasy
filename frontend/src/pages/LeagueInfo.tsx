@@ -5,7 +5,7 @@ import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, lockDayTime } from '../lib/season';
-import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
+import { fetchDisplayName, fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { LeagueBadge } from '../components/LeagueBadge';
 import { TeamBadge } from '../components/TeamBadge';
 import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
@@ -16,9 +16,9 @@ import { withHostOverride } from '../lib/hostOverride';
 import { waiverDayLabel } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
-    reverse_snake: 'Lowest-ranked team picks first, and the order flips every round.',
-    reverse_rotating: 'Lowest-ranked team picks first. Whoever picks first moves to the back after each round.',
-    reverse_fixed: 'Lowest-ranked team picks first, in the same order every round.'
+    reverse_snake: 'The team lowest in the standings goes first, and the order flips every round.',
+    reverse_rotating: 'The team lowest in the standings goes first. After each round, whoever went first moves to the back.',
+    reverse_fixed: 'The team lowest in the standings goes first, in the same order every round.'
 };
 
 const DRAFT_ORDER: Record<string, string> = {
@@ -46,6 +46,7 @@ export function LeagueInfo() {
     const toast = useToast();
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
+    const [hostName, setHostName] = useState<string | null>(null);
     const [maxRoster, setMaxRoster] = useState(0);
 
     async function load() {
@@ -58,13 +59,15 @@ export function LeagueInfo() {
         const counts = new Map<number, number>();
         for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
         setMaxRoster(Math.max(0, ...Array.from(counts.values())));
+        const hostTeam = t.find((x) => x.userId === m.league.commissionerId);
+        setHostName(hostTeam ? hostTeam.ownerName : await fetchDisplayName(m.league.commissionerId).catch(() => null));
         setTeams(t);
         setMembership(m);
     }
 
     useEffect(() => {
         setMembership(null);
-        load().catch(() => toast('Could not load this league', 'warning'));
+        load().catch(() => toast("Couldn't load this league", 'warning'));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [membershipId]);
 
@@ -99,7 +102,7 @@ export function LeagueInfo() {
                     <h1 className="li-title">{league.name}</h1>
                     <p className="li-meta">
                         {teams.length} team{teams.length === 1 ? '' : 's'}
-                        {host && <> · Hosted by {host.ownerName}</>}
+                        {hostName && <> · Hosted by {hostName}</>}
                         {league.themeText && <> · {league.themeText}</>}
                     </p>
                 </div>
@@ -157,7 +160,7 @@ export function LeagueInfo() {
                         <Rule label="Draft">
                             {league.draftStyle === 'autodraft'
                                 ? `Rosters are drafted automatically from each team's draft list${league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : ''}.`
-                                : 'Teams bring the rosters they drafted outside the app.'}
+                                : 'Teams drafted before joining, then each added their own roster here.'}
                         </Rule>
                         <Rule label="Draft pool">Any active gymnast who isn't on a team in this league is in the draft pool.</Rule>
                     </dl>
@@ -169,7 +172,7 @@ export function LeagueInfo() {
                         {isWaiver ? (
                             <>
                                 <Rule label="How it works">
-                                    After Week 1 locks, you can claim gymnasts from the draft pool. Each claim names who you'd drop if your roster is full.
+                                    After Week 1 locks, you can claim gymnasts from the draft pool. If your roster is full, you pick who to drop.
                                 </Rule>
                                 <Rule label="When">
                                     Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Claims you win count from the
@@ -181,7 +184,7 @@ export function LeagueInfo() {
                             <Rule label="How it works">
                                 {league.lateRosterAdds
                                     ? 'After Week 1 locks, a team with an open roster spot can still add a gymnast from the draft pool.'
-                                    : "Rosters stay set after the draft. You can't trade gymnasts with other teams."}
+                                    : "Rosters stay the same after the draft, unless the league host approves a swap."}
                             </Rule>
                         )}
                         {injuryRequests && (
@@ -191,8 +194,8 @@ export function LeagueInfo() {
                                 The host approves each one.
                             </Rule>
                         )}
-                        <Rule label="Team to team">Gymnasts never move straight from one team to another. Every move goes through the draft pool.</Rule>
-                        {league.otherTradeRules && <Rule label="Host's notes">{league.otherTradeRules}</Rule>}
+                        <Rule label="Team to team">Teams can't trade with each other. Every move goes through the draft pool.</Rule>
+                        {league.otherTradeRules && <Rule label="House rules">{league.otherTradeRules}</Rule>}
                     </dl>
                 </section>
             </div>
@@ -216,7 +219,7 @@ export function LeagueInfo() {
                 {isHost && <p className="li-fine">Invite code: <strong>{league.joinCode}</strong></p>}
             </section>
 
-            {teamOpen && (
+            {teamOpen && membership.isPlaying && (
                 <TeamSettingsDialog
                     membership={membership}
                     isHost={false}

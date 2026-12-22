@@ -253,23 +253,20 @@ export function ViewLeague() {
                                 <AutodraftCountdown at={new Date(league.autodraftStartAt)} />
                             </div>
                         )}
-                        <HostOnlyNotice membership={membership} />
+                        <HostOnlyNotice membership={membership} invite={season.phase === 'preseason'} />
                     </>
                 )}
                 {membership.isPlaying && (
                 <div className="league-summary league-summary--bare">
                     {autodraftPending ? (league.autodraftStartAt ? <AutodraftCountdown at={new Date(league.autodraftStartAt)} /> : null) : canAdd ? (
-                        <button
-                            type="button"
-                            className={`gds-button gds-button--${rosterRows.length >= league.rosterSize ? 'secondary' : 'primary'}`}
-                            onClick={() => openRoster(membership.id)}
-                            disabled={rosterRows.length >= league.rosterSize && rostersLocked}
-                        >
-                            Build Your Roster ({rosterRows.length}/{league.rosterSize})
-                        </button>
+                        rosterRows.length < league.rosterSize && (
+                            <button type="button" className="gds-button gds-button--primary" onClick={() => openRoster(membership.id)}>
+                                Add gymnasts
+                            </button>
+                        )
                     ) : (
                         <Link to={`/leagues/${membership.id}/trades`} className="gds-button gds-button--secondary">
-                            {league.tradeMode === 'waiver' ? 'Change roster with a waiver claim' : 'Request a trade'}
+                            {league.tradeMode === 'waiver' ? 'Go to waivers' : 'Go to trades'}
                         </Link>
                     )}
                 </div>
@@ -286,10 +283,10 @@ export function ViewLeague() {
                 <Card elevation="raised">
                     <div className="wizard-panel">
                         <Heading level={3}>
-                            Your Roster ({rosterRows.length}/{membership.league.rosterSize})
+                            Your roster ({rosterRows.length}/{membership.league.rosterSize})
                         </Heading>
                         {rosterRows.length === 0 ? (
-                            <Text tone="tertiary">No gymnasts added yet.</Text>
+                            <Text tone="tertiary">No gymnasts yet.</Text>
                         ) : (
                             <div className="roster-table-wrap">
                                 <table className="roster-table">
@@ -347,12 +344,18 @@ export function ViewLeague() {
                 </Card>
                 )}
 
+                {!autodraftPending && canRemove && rosterRows.length >= league.rosterSize && (
+                    <p className="roster-next">
+                        Your roster is full. <Link to={`/leagues/${membership.id}/lineups`}>Set your Week 1 lineup</Link>
+                    </p>
+                )}
+
                 {autodraftPending && (isCommish || !league.autodraftStartAt) && (
                     <section className="lg-panel" aria-label="Draft">
                         <div className="lg-draft">
                             <div>
                                 <span className="lg-kicker">Autodraft</span>
-                                <p>{league.autodraftStartAt ? 'You can run the draft early once every team has joined.' : 'No draft time set yet.'}</p>
+                                <p>{!league.autodraftStartAt ? "The league host hasn't set a draft time yet." : 'Everyone here already? You can run the draft early.'}</p>
                             </div>
                             {isCommish && (
                                 <div className="lg-draft__actions">
@@ -364,7 +367,7 @@ export function ViewLeague() {
                         </div>
                     </section>
                 )}
-                <LiveDraftCard membershipId={membership.id} />
+                {membership.isPlaying && <LiveDraftCard membershipId={membership.id} />}
             </div>
 
             <Dialog
@@ -464,7 +467,7 @@ export function ViewLeague() {
                     </>
                 }
             >
-                <Text>Every team's roster is filled right now from their draft lists, in draft order. It runs once and can't be undone.</Text>
+                <Text>This fills every team's roster right now from their draft lists. It runs once and you can't undo it, so check that every team has joined.</Text>
             </Dialog>
         </main>
     );

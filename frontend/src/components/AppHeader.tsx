@@ -22,6 +22,7 @@ import { LeagueBadge } from './LeagueBadge';
 import { WeekArrows } from './WeekArrows';
 import { LeagueNavExtras } from './LeagueNavExtras';
 import { useToast } from './Toast';
+import { copyText, inviteLink } from '../lib/clipboard';
 import { LEAGUES_CHANGED } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 
@@ -100,8 +101,8 @@ export function AppHeader() {
         if (draftIsOver(mem, season.phase === 'preseason')) navigate(`/leagues/${m[1]}/lineups`, { replace: true });
     }, [location.pathname, myLeagues, season.phase, navigate]);
 
-    // Real leagues, plus two synthetic entries so "Join a League" / "Create
-    // a League" stay reachable from the same top-corner switcher now that
+    // Real leagues, plus two synthetic entries so "Join a league" / "Create
+    // a league" stay reachable from the same top-corner switcher now that
     // Home (where they used to live front-and-center) isn't the default
     // landing page anymore. The switcher has no other extension point.
     const leagueOptions: LeagueOption[] = useMemo(
@@ -112,8 +113,8 @@ export function AppHeader() {
                 leagueName: m.league.name,
                 icon: <LeagueBadge icon={m.league.leagueIcon} color1={m.teamColor1} color2={m.teamColor2} size="sm" />
             })),
-            { id: '__join__', teamName: 'Join a League', leagueName: 'Enter an invite code', icon: <PlusIcon size={16} /> },
-            { id: '__create__', teamName: 'Create a League', leagueName: 'Start a new league', icon: <PlusIcon size={16} /> }
+            { id: '__join__', teamName: 'Join a league', leagueName: 'Use an invite link or code', icon: <PlusIcon size={16} /> },
+            { id: '__create__', teamName: 'Create a league', leagueName: 'Host your own', icon: <PlusIcon size={16} /> }
         ],
         [myLeagues]
     );
@@ -212,12 +213,14 @@ export function AppHeader() {
                     isHost={isHost}
                     onInfo={() => navigate(`/leagues/${membershipId}/info`)}
                     onLeagueSettings={() => navigate(`/leagues/${membershipId}/info?settings=league`)}
-                    onTeamSettings={() => navigate(`/leagues/${membershipId}/info?settings=team`)}
+                    onTeamSettings={thisMembership?.isPlaying === false ? undefined : () => navigate(`/leagues/${membershipId}/info?settings=team`)}
+                    onGymnastStats={() => navigate('/gymnasts')}
+                    onAdmin={user.role === 'admin' ? () => navigate('/admin') : undefined}
                     onCopyInvite={
                         thisMembership
-                            ? () => {
-                                  navigator.clipboard.writeText(`${window.location.origin}${import.meta.env.BASE_URL}#/join/${thisMembership.league.joinCode}`);
-                                  toast('Invite link copied', 'success');
+                            ? async () => {
+                                  if (await copyText(inviteLink(thisMembership.league.joinCode))) toast('Invite link copied', 'success');
+                                  else toast(`Couldn't copy the link. Invite code: ${thisMembership.league.joinCode}`, 'warning');
                               }
                             : undefined
                     }
@@ -269,17 +272,18 @@ export function AppHeader() {
             </div>
         );
     }
-
+    // The draft room keeps its own full page, but it still belongs to a league.
+    const draftRoomId = location.pathname.match(/^\/leagues\/(\d+)\/draft\/?$/)?.[1] ?? null;
 
     return (
-        <div className="app-header--authed">
+        <div className={`app-header--authed${draftRoomId ? '' : ' app-header--no-league'}`}>
             <header className="gds-app-header">
                 <div className="gds-app-header__row">
                     <Link to="/home" className="gds-app-header__logo-link">
                         <Logo />
                     </Link>
                     {myLeagues.length > 0 && (
-                        <LeagueSwitcher leagues={leagueOptions} activeLeagueId={null} onChange={handleLeagueChange} />
+                        <LeagueSwitcher leagues={leagueOptions} activeLeagueId={draftRoomId} onChange={handleLeagueChange} />
                     )}
                     <div className="gds-app-header__actions">
                         <ThemeToggle theme={theme} onToggle={setTheme} />

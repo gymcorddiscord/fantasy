@@ -86,6 +86,12 @@ export async function fetchLeagueTeams(leagueId: number): Promise<LeagueTeam[]> 
     }));
 }
 
+/** The league host's name, for hosts who aren't playing and so have no team to read it from. */
+export async function fetchDisplayName(userId: string): Promise<string | null> {
+    const { data } = await supabase.from('public_profiles').select('display_name').eq('id', userId).maybeSingle();
+    return data?.display_name || null;
+}
+
 /** memberId -> week -> totals. Only weeks the viewer may see come back (the view hides other teams' unlocked picks). */
 export async function fetchTeamWeeks(leagueId: number, season: number): Promise<Map<number, Map<number, TeamWeek>>> {
     const { data, error } = await supabase

@@ -10,15 +10,15 @@ import '../styles/tour.css';
 const STEPS = [
     {
         target: '.gds-league-switcher',
-        title: 'Your leagues live here',
-        body: 'Tap here to move between your leagues, or to join or start another one.',
-        button: 'Got it'
+        title: 'Switch leagues',
+        body: 'Tap here to move between your leagues, or to join or create another one.',
+        button: 'Next'
     },
     {
         target: '.gds-week-switcher',
         title: 'Pick a week',
-        body: 'Set lineups for any week before it locks, or go back and check past results.',
-        button: 'Okay'
+        body: 'Set a lineup for any week that hasn’t locked, or go back to see past results.',
+        button: 'Done'
     }
 ] as const;
 

@@ -13,6 +13,7 @@ import './styles/info.css';
 import './styles/live-draft.css';
 import './styles/admin.css';
 import App from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 // Fonts are served from this site, not Google, so visitors' IP addresses aren't sent to Google.
 import '@fontsource/m-plus-1p/latin-400.css';
 import '@fontsource/m-plus-1p/latin-500.css';
@@ -37,6 +38,8 @@ if (isTestSite) document.title = `[TEST] ${document.title}`;
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-        <App />
+        <ErrorBoundary>
+            <App />
+        </ErrorBoundary>
     </React.StrictMode>
 );

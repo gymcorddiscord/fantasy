@@ -133,7 +133,7 @@ const EVENT_ROW: { key: ApparatusKey; label: string }[] = [
 const METRICS: { key: MetricKey; label: string; title: string }[] = [
     { key: 'avg',  label: 'Avg',  title: 'Season average' },
     { key: 'last', label: 'Last', title: 'Most recent meet score' },
-    { key: 'nqs',  label: 'NQS',  title: 'National Qualifying Score (2026 regular season)' }
+    { key: 'nqs',  label: 'NQS',  title: 'National Qualifying Score, the official ranking average' }
 ];
 
 function columnId(event: ApparatusKey, metric: MetricKey): ColumnId {
@@ -144,10 +144,10 @@ function columnId(event: ApparatusKey, metric: MetricKey): ColumnId {
 // across apparatus — not stored data, computed per row.
 type CompositeKey = 'aa4' | 'top3' | 'top2' | 'top1';
 const COMPOSITE_COLUMNS: { key: CompositeKey; n: number; label: string; title: string }[] = [
-    { key: 'aa4',  n: 4, label: 'AA',    title: 'All-around average: sum of all 4 apparatus averages' },
-    { key: 'top3', n: 3, label: '3-Evt', title: 'Sum of the 3 highest apparatus averages' },
-    { key: 'top2', n: 2, label: '2-Evt', title: 'Sum of the 2 highest apparatus averages' },
-    { key: 'top1', n: 1, label: '1-Evt', title: 'Highest single apparatus average' }
+    { key: 'aa4',  n: 4, label: 'AA',    title: 'All-around: her four event averages added up' },
+    { key: 'top3', n: 3, label: 'Best 3', title: 'Her 3 highest event averages added up' },
+    { key: 'top2', n: 2, label: 'Best 2', title: 'Her 2 highest event averages added up' },
+    { key: 'top1', n: 1, label: 'Best 1', title: 'Her highest event average' }
 ];
 
 // Requires at least `n` non-null apparatus averages — a specialist with
@@ -167,7 +167,7 @@ const COLUMNS_STORAGE_KEY = 'gymcordGymnastsColumns';
 // Identity columns beyond Name — togglable like any stat column, just
 // rendered outside the per-apparatus grid.
 const INFO_COLUMNS: { key: 'university' | 'division'; label: string }[] = [
-    { key: 'university', label: 'University' },
+    { key: 'university', label: 'School' },
     { key: 'division', label: 'Division' }
 ];
 
@@ -320,7 +320,7 @@ function GymnastDetailModal({
                                 <div className="event-bar-row__track">
                                     {scores && <Sparkline scores={scores} />}
                                     {!scores && weeklyScores && competes && (
-                                        <span className="event-bar-row__no-data">No 2026 meet data yet</span>
+                                        <span className="event-bar-row__no-data">No scores last season</span>
                                     )}
                                 </div>
                                 <div className="event-bar-row__value">
@@ -342,7 +342,7 @@ function GymnastDetailModal({
 
                 {weeklyScores && (
                     <p className="gymnast-modal__note">
-                        Weekly trend shows real 2026 season meet scores.
+                        Lines show her scores week by week last season.
                     </p>
                 )}
 
@@ -505,7 +505,7 @@ export function Gymnasts() {
                 setAll(gymnasts);
                 setMetrics(computed);
             })
-            .catch(() => { if (!cancelled) setError('Could not load gymnasts.'); })
+            .catch(() => { if (!cancelled) setError("Couldn't load gymnasts. Check your connection and try again."); })
             .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
     }, []);
@@ -530,7 +530,7 @@ export function Gymnasts() {
 
     const resultsLabel = useMemo(() => {
         if (error) return null;
-        if (sortedItems.length === 0) return 'No gymnasts match those filters.';
+        if (sortedItems.length === 0) return 'No matches. Try a different name or clear the filters.';
         return `${sortedItems.length} gymnast${sortedItems.length === 1 ? '' : 's'}`;
     }, [error, sortedItems.length]);
     useEffect(() => setShown(PAGE_SIZE), [sortedItems]);
@@ -631,8 +631,18 @@ export function Gymnasts() {
         <main className="page page--wide">
             <h1 className="page-title">Gymnast stats</h1>
             <p className="page-subtitle">
-                Last season's numbers for every gymnast, to help you pick your team.
+                Scores from last season. Tap a gymnast for more.
             </p>
+            <details className="gt-key">
+                <summary>What the columns mean</summary>
+                <dl>
+                    <dt>Avg</dt><dd>Season average</dd>
+                    <dt>Last</dt><dd>Score from her most recent meet</dd>
+                    <dt>NQS</dt><dd>National Qualifying Score, the official average used for rankings</dd>
+                    <dt>AA</dt><dd>All-around: her four event averages added up</dd>
+                    <dt>Best 3, 2, 1</dt><dd>Her highest three, two or one event averages added up</dd>
+                </dl>
+            </details>
 
             <div className="gt-search">
                 <SearchIcon />
@@ -730,7 +740,7 @@ export function Gymnasts() {
                             </th>
                             {!hiddenCols.has('university') && (
                                 <th rowSpan={2} className="th-sticky th-sticky--team th-sortable" onClick={() => handleSort('university')}>
-                                    University{sortIndicator('university')}
+                                    School{sortIndicator('university')}
                                     <ColumnFilterPopover
                                         options={teamOptions}
                                         selected={selectedTeams}

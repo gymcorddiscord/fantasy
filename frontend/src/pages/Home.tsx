@@ -111,10 +111,10 @@ export function Home() {
             </Link>
             <Link to="/join" className="hm-side__link">
                 <span className="hm-side__t">Join a league</span>
-                <span className="hm-side__s">Got an invite code? Enter it here</span>
+                <span className="hm-side__s">Use an invite link or code</span>
             </Link>
             <button type="button" className="hm-side__link" onClick={openCreateLeague}>
-                <span className="hm-side__t">Start a league</span>
+                <span className="hm-side__t">Create a league</span>
                 <span className="hm-side__s">Host your own and invite friends</span>
             </button>
             {user?.role === 'admin' && (
@@ -162,7 +162,7 @@ export function Home() {
             ) : cards.length === 0 ? (
                 <section className="hm-start">
                     <h2 className="hm-start__title">Get into a league</h2>
-                    <p className="hm-start__sub">Join a friend's league or host your own.</p>
+                    <p className="hm-start__sub">Join a league you've been invited to, or host your own.</p>
                     <div className="hm-start__grid">
                         <Link to="/join" className="hm-opt">
                             <span className="hm-opt__t">Join a league</span>
@@ -170,12 +170,12 @@ export function Home() {
                             <span className="gds-button gds-button--primary hm-opt__btn">Enter code</span>
                         </Link>
                         <button type="button" className="hm-opt" onClick={openCreateLeague}>
-                            <span className="hm-opt__t">Host a league</span>
-                            <span className="hm-opt__s">Pick the rules and draft style, then share the invite link.</span>
-                            <span className="gds-button gds-button--secondary hm-opt__btn">Start a league</span>
+                            <span className="hm-opt__t">Create a league</span>
+                            <span className="hm-opt__s">Set the rules, then share an invite link with your players.</span>
+                            <span className="gds-button gds-button--secondary hm-opt__btn">Create league</span>
                         </button>
                     </div>
-                    <Link to="/gymnasts" className="hm-start__more">Browse gymnast stats while you wait</Link>
+                    <Link to="/gymnasts" className="hm-start__more">Browse gymnast stats</Link>
                 </section>
             ) : (
                 <div className="hm-layout">

@@ -269,18 +269,33 @@ export function Lineups() {
     const warnings = useMemo(() => {
         if (!editable) return [];
         const out: string[] = [];
-        let byeUp = 0;
-        let injuredUp = 0;
+        const byeUp: string[] = [];
+        const injuredUp: string[] = [];
         for (const r of roster) {
             const picked = selections.get(r.gymnastId);
             if (!picked || picked.size === 0) continue;
-            if (statusFor(r.gymnast).bye) byeUp++;
-            if (r.gymnast.injuryStatus !== 'healthy') injuredUp++;
+            const name = `${r.gymnast.firstName} ${r.gymnast.lastName}`;
+            if (statusFor(r.gymnast).bye) byeUp.push(name);
+            if (r.gymnast.injuryStatus !== 'healthy') injuredUp.push(name);
         }
-        if (byeUp) out.push(`${byeUp} gymnast${byeUp === 1 ? ' you have up is' : 's you have up are'} on a bye this week and won't score.`);
-        if (injuredUp) out.push(`${injuredUp} gymnast${injuredUp === 1 ? ' you have up is' : 's you have up are'} listed as injured.`);
+        // Name them, so nobody has to hunt through four events to find who it is.
+        const list = (names: string[]) =>
+            names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : new Intl.ListFormat('en-US').format(names);
+        if (byeUp.length) out.push(`No meet this week, so no score: ${list(byeUp)}.`);
+        if (injuredUp.length) out.push(`Listed as injured: ${list(injuredUp)}.`);
         return out;
     }, [editable, roster, selections, statusFor]);
+
+    // Which status icons this roster shows, so the key only explains those.
+    const rosterStatus = useMemo(() => {
+        const st = roster.map((r) => statusFor(r.gymnast));
+        return {
+            home: st.some((s) => s.location === 'home'),
+            away: st.some((s) => s.location === 'away'),
+            double: st.some((s) => s.double),
+            injured: roster.some((r) => r.gymnast.injuryStatus !== 'healthy')
+        };
+    }, [roster, statusFor]);
 
     // ---- drag to reorder (desktop, own team, custom order) --------------------
     const dragEnabled = isOwnTeam && sortKey === 'custom' && !isMobile;
@@ -324,14 +339,14 @@ export function Lineups() {
         }
         const checked = !(selections.get(g.id)?.has(event) ?? false);
         if (checked && counts[event] >= upCount) {
-            toast(`${EVENT_LONG[event]} is full (${upCount} of ${upCount}). Take someone off first.`, 'warning');
+            toast(`You already have ${upCount} up on ${EVENT_LONG[event].toLowerCase()}. Take someone off first.`, 'warning');
             return;
         }
         if (isWeekLocked(season.season, viewedWeek, now())) {
             toast(`Week ${viewedWeek} just locked.`, 'warning');
             return;
         }
-        if (checked && !g.events[event]) toast(`Heads up: ${g.firstName} isn't usually on ${EVENT_LONG[event].toLowerCase()}.`, 'info');
+        if (checked && !g.events[event]) toast(`${g.firstName} doesn't usually compete ${EVENT_LONG[event].toLowerCase()}.`, 'info');
         setSelections((cur) => {
             const next = new Map(cur);
             const set = new Set(next.get(g.id) ?? []);
@@ -365,19 +380,19 @@ export function Lineups() {
             if (kind === 'clear') {
                 await clearWeek(viewing.id, season.season, viewedWeek);
                 setSelections(new Map());
-                toast(`Week ${viewedWeek} cleared.`, 'success');
+                toast(`Week ${viewedWeek} lineup cleared`, 'success');
             } else if (kind === 'import') {
                 const rosterIds = new Set(roster.map((r) => r.gymnastId));
                 const source = await fetchSelections(viewing.id, season.season, viewedWeek - 1);
                 const filtered: SelectionMap = new Map([...source].filter(([id]) => rosterIds.has(id)));
                 await replaceWeek(viewing.id, viewing.leagueId, season.season, viewedWeek, filtered);
                 setSelections(await fetchSelections(viewing.id, season.season, viewedWeek));
-                toast(`Copied Week ${viewedWeek - 1}'s lineup.`, 'success');
+                toast(`Copied your Week ${viewedWeek - 1} lineup`, 'success');
             } else {
                 for (let w = viewedWeek + 1; w <= season.lastWeek; w++) {
                     await replaceWeek(viewing.id, viewing.leagueId, season.season, w, selections);
                 }
-                toast(`Weeks ${viewedWeek + 1}–${season.lastWeek} now match this lineup.`, 'success');
+                toast(`Copied to Weeks ${viewedWeek + 1} to ${season.lastWeek}`, 'success');
             }
             setSavedAt(new Date());
         } catch (err) {
@@ -435,6 +450,12 @@ export function Lineups() {
             )}
 
             {!(isPreDraft(league) && roster.length === 0) && (
+                <>
+                {isMobile && isOwnTeam && (
+                    <p className="lu-team">
+                        <strong>{viewing.teamName}</strong> <span>{league.name}</span>
+                    </p>
+                )}
                 <WeekRibbon
                     season={season.season}
                     week={viewedWeek}
@@ -446,6 +467,7 @@ export function Lineups() {
                     saving={saving}
                     savedAt={savedAt}
                 />
+                </>
             )}
 
             {roster.length === 0 ? (
@@ -466,11 +488,11 @@ export function Lineups() {
                                 <>
                                     {viewedWeek > 1 && (
                                         <Button variant="secondary" icon={<DownloadSimpleIcon size={16} />} disabled={bulkBusy} onClick={() => setConfirm('import')}>
-                                            {isMobile ? `Copy Wk ${viewedWeek - 1}` : `Copy Week ${viewedWeek - 1}`}
+                                            Use Week {viewedWeek - 1}
                                         </Button>
                                     )}
                                     <Button variant="secondary" icon={<ShareFatIcon size={16} />} disabled={bulkBusy || !hasAny || viewedWeek >= season.lastWeek} onClick={askFill}>
-                                        {isMobile ? 'Fill ahead' : 'Use for later weeks'}
+                                        Copy to later weeks
                                     </Button>
                                 </>
                             )}
@@ -479,10 +501,10 @@ export function Lineups() {
                             {!results && <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />}
                             <Dropdown<SortKey>
                                 options={[
-                                    { value: 'custom', label: isOwnTeam ? 'My order' : 'Roster order' },
+                                    { value: 'custom', label: isOwnTeam ? 'My order' : 'Their order' },
                                     { value: 'name', label: 'Name' },
                                     { value: 'school', label: 'School' },
-                                    ...EVENTS.map((e) => ({ value: e as SortKey, label: `Best on ${EVENT_SHORT[e]}` }))
+                                    ...EVENTS.map((e) => ({ value: e as SortKey, label: `Highest on ${EVENT_SHORT[e]}` }))
                                 ]}
                                 value={sortKey}
                                 onChange={setSortKey}
@@ -497,7 +519,7 @@ export function Lineups() {
 
                     {results && <Legend countScore={countScore} highlight={highlight} onHighlight={setHighlight} />}
 
-                    {hiddenPicks && <p className="lu-hidden-note">Their Week {viewedWeek} picks stay hidden until lineups lock, {formatLock(lockAt(season.season, viewedWeek))}.</p>}
+                    {hiddenPicks && <p className="lu-hidden-note">You can see their Week {viewedWeek} lineup once it locks, {formatLock(lockAt(season.season, viewedWeek))}.</p>}
 
                     {isMobile ? (
                         <MobileList
@@ -601,14 +623,46 @@ export function Lineups() {
                         </div>
                     )}
 
-                    {results && <ResultsSummary results={results} roster={roster} status={status} onOpen={setSheetGymnast} />}
+                    {results && <ResultsSummary results={results} roster={roster} status={status} isOwn={isOwnTeam} onOpen={setSheetGymnast} />}
 
                     {!results && (
-                        <p className="lu-footnote">
-                            {metric === 'nqs' ? 'NQS is last season’s official National Qualifying Score. ' : 'Numbers marked ’ are last season’s, shown until she competes that event this year. '}
-                            {lastWeekResults ? 'A green corner means that score counted for you last week. ' : ''}
-                            Tap a name for her schedule and stats.
-                        </p>
+                        <div className="lu-footnote">
+                            <p>Tap a name for her schedule and stats.</p>
+                            <ul className="lu-key">
+                                {metric === 'nqs' ? (
+                                    <li>NQS is last season’s official National Qualifying Score.</li>
+                                ) : (
+                                    <li>
+                                        <b>9.850’</b> last season’s score, until she competes that event this year
+                                    </li>
+                                )}
+                                {lastWeekResults && (
+                                    <li>
+                                        <i className="lu-key__corner" aria-hidden="true" /> green corner: counted for {isOwnTeam ? 'you' : 'them'} last week
+                                    </li>
+                                )}
+                                {rosterStatus.home && (
+                                    <li>
+                                        <span className="lu-icon lu-icon--home"><HomeIcon size={14} /></span> home meet
+                                    </li>
+                                )}
+                                {rosterStatus.away && (
+                                    <li>
+                                        <span className="lu-icon lu-icon--away"><AwayIcon size={14} /></span> away meet
+                                    </li>
+                                )}
+                                {rosterStatus.double && (
+                                    <li>
+                                        <span className="lu-icon lu-icon--double">2×</span> two meets this week, best score counts
+                                    </li>
+                                )}
+                                {rosterStatus.injured && (
+                                    <li>
+                                        <span className="lu-icon lu-icon--injury-short_term"><InjuryIcon size={14} /></span> injured, tap her name for details
+                                    </li>
+                                )}
+                            </ul>
+                        </div>
                     )}
                 </>
             )}
@@ -637,13 +691,13 @@ export function Lineups() {
                     </>
                 }
             >
-                <p>All {totalUp} picks for Week {viewedWeek} come off. Your roster stays the same.</p>
+                <p>This takes off {totalUp === 1 ? 'your 1 pick' : `all ${totalUp} picks`}. Your roster stays the same.</p>
             </Dialog>
 
             <Dialog
                 open={confirm === 'import'}
                 onClose={() => setConfirm(null)}
-                title={`Copy Week ${viewedWeek - 1} into Week ${viewedWeek}?`}
+                title={`Use your Week ${viewedWeek - 1} lineup for Week ${viewedWeek}?`}
                 actions={
                     <>
                         <Button variant="tertiary" onClick={() => setConfirm(null)} disabled={bulkBusy}>
@@ -655,31 +709,31 @@ export function Lineups() {
                     </>
                 }
             >
-                <p>{hasAny ? `This replaces the ${totalUp} picks you have now. ` : ''}Anyone who has left your roster since then is skipped.</p>
+                <p>{hasAny ? `This replaces the ${totalUp} pick${totalUp === 1 ? '' : 's'} you have now. ` : ''}Anyone who has left your roster is skipped.</p>
             </Dialog>
 
             <Dialog
                 open={confirm === 'fill'}
                 onClose={() => setConfirm(null)}
-                title={`Use this lineup for Weeks ${viewedWeek + 1}–${season.lastWeek}?`}
+                title={viewedWeek + 1 === season.lastWeek ? `Copy this lineup to Week ${season.lastWeek}?` : `Copy this lineup to Weeks ${viewedWeek + 1} to ${season.lastWeek}?`}
                 actions={
                     <>
                         <Button variant="tertiary" onClick={() => setConfirm(null)} disabled={bulkBusy}>
                             Cancel
                         </Button>
                         <Button onClick={() => runBulk('fill')} disabled={bulkBusy}>
-                            {bulkBusy ? 'Filling' : 'Fill later weeks'}
+                            {bulkBusy ? 'Copying' : 'Copy lineup'}
                         </Button>
                     </>
                 }
             >
                 <p>
-                    A safety net, so you never score zero if you forget a week. You can still change any week until it locks.
+                    Then you'll have a lineup even if you forget a week. You can still change any week until it locks.
                     {fillConflicts.length > 0 && (
                         <>
                             {' '}
                             <strong>
-                                This overwrites what you've already set for Week{fillConflicts.length > 1 ? 's' : ''} {fillConflicts.join(', ')}.
+                                This replaces the lineups you've already set for Week{fillConflicts.length > 1 ? 's' : ''} {fillConflicts.join(', ')}.
                             </strong>
                         </>
                     )}
@@ -732,7 +786,7 @@ function WeekRibbon(props: {
                         <span className="lu-ribbon__pill">
                             <LockIcon size={12} /> {status === 'live' ? 'Locked' : 'Final'}
                         </span>
-                        <span>{status === 'live' ? 'Scores update as meets finish.' : 'All scores are in.'}</span>
+                        <span>{status === 'live' ? 'Scores update as meets finish.' : 'Week finished.'}</span>
                     </>
                 )}
             </div>
@@ -744,8 +798,8 @@ function WeekRibbon(props: {
                     </span>
                 ) : editable ? (
                     <span className="lu-ribbon__save" aria-live="polite">
-                        {saving ? 'Saving…' : ''}
-                        {!saving && savedAt && <span className="lu-ribbon__saved"> · saved</span>}
+                        {saving ? 'Saving' : ''}
+                        {!saving && savedAt && <span className="lu-ribbon__saved">Saved</span>}
                     </span>
                 ) : null}
             </div>
@@ -755,7 +809,7 @@ function WeekRibbon(props: {
 
 function MeetLine({ gymnast, status }: { gymnast: Gymnast; status: GymnastStatus }) {
     const school = gymnast.team.shortName;
-    if (status.bye) return <span className="lu-name__meet lu-name__meet--bye">{school} · bye week</span>;
+    if (status.bye) return <span className="lu-name__meet lu-name__meet--bye">{school} · no meet this week</span>;
     if (status.meets.length === 0) return <span className="lu-name__meet">{school}</span>;
     const m = status.meets[0];
     const day = meetDayLocal(m.meetDate, m.meetTime);
@@ -801,8 +855,8 @@ function StatusIcons({ gymnast, status }: { gymnast: Gymnast; status: GymnastSta
 const STATE_LABEL: Record<string, string> = {
     counted: 'Up, counted',
     missed: 'Not up, would have counted',
-    dropped: 'Score dropped',
-    bench: 'Not up, too low'
+    dropped: 'Up, not in the top scores',
+    bench: 'Not up, wouldn’t have counted'
 };
 
 function PickCell(props: {
@@ -852,7 +906,7 @@ function PickCell(props: {
             aria-disabled={disabled}
             className={`lu-pick${checked ? ' lu-pick--on' : ''}${disabled ? ' lu-pick--disabled' : ''}${!competes ? ' lu-pick--off-event' : ''}${big ? ' lu-pick--big' : ''}${!editable ? ' lu-pick--readonly' : ''}`}
             onClick={onToggle}
-            title={editable && !checked && atCap ? `${EVENT_LONG[event]} is full. Take someone off first.` : undefined}
+            title={editable && !checked && atCap ? `${EVENT_LONG[event]} is full` : undefined}
         >
             <span className="lu-pick__box" aria-hidden="true">
                 {checked && <CheckIcon size={big ? 17 : 15} />}
@@ -875,8 +929,8 @@ function Legend({ countScore, highlight, onHighlight }: { countScore: number; hi
     const items: { key: string; label: string }[] = [
         { key: 'counted', label: `Up, counted (top ${countScore})` },
         { key: 'missed', label: 'Not up, would have counted' },
-        { key: 'dropped', label: 'Score dropped' },
-        { key: 'bench', label: 'Not up, too low' },
+        { key: 'dropped', label: `Up, not in the top ${countScore}` },
+        { key: 'bench', label: 'Not up, wouldn’t have counted' },
         { key: 'dnc', label: 'Up, didn’t compete (0)' }
     ];
     return (
@@ -901,7 +955,7 @@ function Legend({ countScore, highlight, onHighlight }: { countScore: number; hi
     );
 }
 
-function ResultsSummary({ results, roster, status, onOpen }: { results: WeekBreakdown; roster: RosterRow[]; status: WeekStatus; onOpen: (g: Gymnast) => void }) {
+function ResultsSummary({ results, roster, status, isOwn, onOpen }: { results: WeekBreakdown; roster: RosterRow[]; status: WeekStatus; isOwn: boolean; onOpen: (g: Gymnast) => void }) {
     const byId = new Map(roster.map((r) => [r.gymnastId, r.gymnast]));
     if (!results.hasAnyScores) {
         return (
@@ -917,15 +971,15 @@ function ResultsSummary({ results, roster, status, onOpen }: { results: WeekBrea
             <div className="lu-summary__stats">
                 <div className="lu-stat">
                     <span className="lu-stat__value">{fmtScore(results.total)}</span>
-                    <span className="lu-stat__label">Your score{status === 'live' ? ' so far' : ''}</span>
+                    <span className="lu-stat__label">{isOwn ? 'Your' : 'Their'} score{status === 'live' ? ' so far' : ''}</span>
                 </div>
                 <div className="lu-stat">
                     <span className="lu-stat__value">{fmtScore(results.maxPossible)}</span>
-                    <span className="lu-stat__label">Best possible from your roster</span>
+                    <span className="lu-stat__label">Best possible with this roster</span>
                 </div>
                 <div className="lu-stat">
                     <span className="lu-stat__value">{efficiency.toFixed(1)}%</span>
-                    <span className="lu-stat__label">Lineup efficiency</span>
+                    <span className="lu-stat__label">of the best possible score</span>
                     <span className="lu-meter" aria-hidden="true">
                         <span style={{ width: `${Math.min(efficiency, 100)}%` }} />
                     </span>
@@ -934,7 +988,7 @@ function ResultsSummary({ results, roster, status, onOpen }: { results: WeekBrea
             {results.missed.length > 0 ? (
                 <div className="lu-missed">
                     <h3 className="lu-section-title">
-                        Left on the bench <span className="lu-missed__gap">+{gap.toFixed(3)} was available</span>
+                        Not up, but would have counted <span className="lu-missed__gap">{gap.toFixed(3)} points missed</span>
                     </h3>
                     <ul>
                         {results.missed.slice(0, 6).map((m) => {
@@ -945,14 +999,14 @@ function ResultsSummary({ results, roster, status, onOpen }: { results: WeekBrea
                                     <button type="button" className="lu-link" onClick={() => onOpen(g)}>
                                         {g.firstName} {g.lastName}
                                     </button>{' '}
-                                    scored <strong>{fmtScore(m.score)}</strong> on {EVENT_LONG[m.event].toLowerCase()}, which would have been your {ordinal(m.wouldRank)} best there.
+                                    scored <strong>{fmtScore(m.score)}</strong> on {EVENT_LONG[m.event].toLowerCase()}, {isOwn ? 'your' : 'their'} {m.wouldRank === 1 ? 'best' : `${ordinal(m.wouldRank)} best`} there.
                                 </li>
                             );
                         })}
                     </ul>
                 </div>
             ) : (
-                <p className="lu-perfect">Every score that could count did count. A perfect lineup.</p>
+                <p className="lu-perfect">Perfect lineup: every score that could count did.</p>
             )}
         </section>
     );
@@ -1044,7 +1098,7 @@ function EmptyRoster({ membershipId, isOwn, league }: { membershipId: number; is
                 <p>{draftWhen(league, season.now)} {isOwn ? "You'll get your gymnasts then." : ''}</p>
                 {isOwn && (
                     <Link to={`/leagues/${membershipId}`} className="gds-button gds-button--primary">
-                        Build my draft list
+                        Go to my draft list
                     </Link>
                 )}
             </section>
@@ -1055,9 +1109,9 @@ function EmptyRoster({ membershipId, isOwn, league }: { membershipId: number; is
             <h2>{isOwn ? 'No gymnasts on your roster yet' : 'This team has no gymnasts yet'}</h2>
             {isOwn && (
                 <>
-                    <p>Build your roster first. You can paste a whole list of names at once.</p>
+                    <p>Add the gymnasts you drafted first. You can paste the whole list at once.</p>
                     <Link to={`/leagues/${membershipId}`} className="gds-button gds-button--primary">
-                        Build my roster
+                        Add gymnasts
                     </Link>
                 </>
             )}

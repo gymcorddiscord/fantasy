@@ -723,8 +723,8 @@
 .lu-missed {
     padding: 16px;
     border-radius: var(--radius-md);
-    border: 1px solid color-mix(in srgb, var(--lu-missed) 35%, transparent);
-    background: color-mix(in srgb, var(--lu-missed) 6%, transparent);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-1);
 }
 .lu-missed__gap {
     font-family: 'Space Mono', monospace;
@@ -766,6 +766,13 @@
     font-size: 12.5px;
     color: var(--text-tertiary);
 }
+.lu-footnote p { margin: 0 0 8px; }
+.lu-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; }
+.lu-key li { display: inline-flex; align-items: center; gap: 6px; }
+.lu-key b { font-family: 'Space Mono', monospace; font-weight: 400; color: var(--text-secondary); }
+.lu-key__corner { border-top: 8px solid var(--lu-counted); border-left: 8px solid transparent; }
+.lu-team { margin: 0 0 10px; font-size: 14px; color: var(--text-secondary); }
+.lu-team strong { font-size: 18px; color: var(--text-primary); margin-right: 6px; }
 
 .lu-empty {
     text-align: center;

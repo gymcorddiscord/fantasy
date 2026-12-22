@@ -198,7 +198,7 @@ export function tradeErrorMessage(err: unknown): string {
     return "Couldn't save that. Check your connection and try again.";
 }
 
-// ---- trade requests (player -> commissioner, free agents only) -------------
+// ---- trade requests (player -> commissioner, draft pool only) -------------
 
 export type RequestStatus = 'pending' | 'approved' | 'declined' | 'cancelled' | 'failed';
 
@@ -329,10 +329,10 @@ export function tradeRulesSummary(league: {
 }): string {
     const parts: string[] = [];
     if (league.tradeMode === 'waiver') {
-        parts.push(`Waiver wire, runs ${waiverDayLabel(league.waiverProcessDay)}`);
-        if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Injury swaps for season-ending injuries, approved by the league host' : 'Injury swaps approved by the league host');
+        parts.push(`Waivers run ${waiverDayLabel(league.waiverProcessDay)}`);
+        if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Swaps for season-ending injuries need the league host’s OK' : 'Injury swaps need the league host’s OK');
     } else {
-        parts.push('No waiver wire. Swaps with the draft pool need the league host’s OK');
+        parts.push('Swaps with the draft pool need the league host’s OK');
         if (league.lateRosterAdds) parts.push('Open roster spots can be filled any time');
     }
     parts.push('No team-to-team trades');

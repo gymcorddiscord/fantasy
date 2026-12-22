@@ -48,7 +48,9 @@ import {
 import { api, DraftOrder, DraftStyle, LeagueIcon, TradeMode, WaiverPriority } from '../lib/api';
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
-import { autodraftDeadline, formatLock } from '../lib/season';
+import { autodraftDeadline, formatLock, now } from '../lib/season';
+import { useSeason } from '../lib/SeasonContext';
+import { copyText } from '../lib/clipboard';
 import { waiverDayLabel } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
 
@@ -59,31 +61,31 @@ export const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.
     { value: 'confetti', label: 'Confetti', icon: <ConfettiIcon size={20} /> },
     { value: 'crown', label: 'Crown', icon: <CrownIcon size={20} /> },
     { value: 'dice-three', label: 'Dice', icon: <DiceThreeIcon size={20} /> },
-    { value: 'evergreen-tree', label: 'Evergreen Tree', icon: <EvergreenTreeIcon size={20} /> },
+    { value: 'evergreen-tree', label: 'Evergreen tree', icon: <EvergreenTreeIcon size={20} /> },
     { value: 'exam', label: 'Exam', icon: <ExamIcon size={20} /> },
-    { value: 'fast-forward', label: 'Fast Forward', icon: <FastForwardIcon size={20} /> },
+    { value: 'fast-forward', label: 'Fast forward', icon: <FastForwardIcon size={20} /> },
     { value: 'fire', label: 'Fire', icon: <FireIcon size={20} /> },
     { value: 'gift', label: 'Gift', icon: <GiftIcon size={20} /> },
     { value: 'globe', label: 'Globe', icon: <GlobeIcon size={20} /> },
-    { value: 'graduation-cap', label: 'Graduation Cap', icon: <GraduationCapIcon size={20} /> },
-    { value: 'hand-peace', label: 'Hand Peace', icon: <HandPeaceIcon size={20} /> },
-    { value: 'magic-wand', label: 'Magic Wand', icon: <MagicWandIcon size={20} /> },
+    { value: 'graduation-cap', label: 'Graduation cap', icon: <GraduationCapIcon size={20} /> },
+    { value: 'hand-peace', label: 'Peace sign', icon: <HandPeaceIcon size={20} /> },
+    { value: 'magic-wand', label: 'Magic wand', icon: <MagicWandIcon size={20} /> },
     { value: 'medal', label: 'Medal', icon: <MedalIcon size={20} /> },
-    { value: 'moon-stars', label: 'Moon & Stars', icon: <MoonStarsIcon size={20} /> },
-    { value: 'music-notes', label: 'Music Notes', icon: <MusicNotesIcon size={20} /> },
+    { value: 'moon-stars', label: 'Moon and stars', icon: <MoonStarsIcon size={20} /> },
+    { value: 'music-notes', label: 'Music notes', icon: <MusicNotesIcon size={20} /> },
     { value: 'palette', label: 'Palette', icon: <PaletteIcon size={20} /> },
-    { value: 'paw-print', label: 'Paw Print', icon: <PawPrintIcon size={20} /> },
-    { value: 'shooting-star', label: 'Shooting Star', icon: <ShootingStarIcon size={20} /> },
+    { value: 'paw-print', label: 'Paw print', icon: <PawPrintIcon size={20} /> },
+    { value: 'shooting-star', label: 'Shooting star', icon: <ShootingStarIcon size={20} /> },
     { value: 'snowflake', label: 'Snowflake', icon: <SnowflakeIcon size={20} /> },
     { value: 'sparkle', label: 'Sparkle', icon: <SparkleIcon size={20} /> },
     { value: 'star', label: 'Star', icon: <StarIcon size={20} /> },
     { value: 'student', label: 'Student', icon: <StudentIcon size={20} /> },
     { value: 'trophy', label: 'Trophy', icon: <TrophyIcon size={20} /> },
     { value: 'unicorn', label: 'Unicorn', icon: <UnicornIcon size={20} /> },
-    { value: 'yin-yang', label: 'Yin Yang', icon: <YinYangIcon size={20} /> }
+    { value: 'yin-yang', label: 'Yin yang', icon: <YinYangIcon size={20} /> }
 ];
 
-const STEP_LABELS = ['League Details', 'League Rules', 'Draft Settings', 'Trade Settings'];
+const STEP_LABELS = ['Details', 'Rules', 'Draft', 'Trades'];
 
 export const PRESETS: { label: string; rosterSize: number; upCount: number; countScore: number }[] = [
     { label: 'Standard', rosterSize: 20, upCount: 10, countScore: 5 },
@@ -103,19 +105,20 @@ export const WAIVER_DAY_OPTIONS: { value: string; label: string }[] = [
 ];
 
 export const DRAFT_ORDER_OPTIONS: { value: DraftOrder; label: string }[] = [
-    { value: 'snake', label: 'Snake (1,2,3,4,4,3,2,1)' },
-    { value: 'rotating', label: 'Rotating (1,2,3,4,2,3,4,1)' },
-    { value: 'fixed', label: 'Fixed (1,2,3,4,1,2,3,4)' }
+    { value: 'snake', label: 'Snake (1, 2, 3, 3, 2, 1)' },
+    { value: 'rotating', label: 'Rotating (1, 2, 3, 2, 3, 1)' },
+    { value: 'fixed', label: 'Fixed (1, 2, 3, 1, 2, 3)' }
 ];
 
+/** Round one always starts with the team lowest in the standings; these say what happens after that. */
 export const WAIVER_PRIORITY_OPTIONS: { value: WaiverPriority; label: string }[] = [
-    { value: 'reverse_snake', label: 'Reverse draft order snake (4,3,2,1,1,2,3,4)' },
-    { value: 'reverse_rotating', label: 'Reverse draft order rotating (1,2,3,4,2,3,4,1)' },
-    { value: 'reverse_fixed', label: 'Reverse draft order fixed (1,2,3,4,1,2,3,4)' }
+    { value: 'reverse_snake', label: 'Snake: flips every round' },
+    { value: 'reverse_rotating', label: 'Rotating: first team moves to the back' },
+    { value: 'reverse_fixed', label: 'Fixed: same every round' }
 ];
 
 function defaultAutodraftStart(): Date {
-    const d = new Date();
+    const d = now();
     d.setDate(d.getDate() + 7);
     d.setHours(20, 0, 0, 0);
     const latest = autodraftDeadline();
@@ -159,12 +162,13 @@ interface ChoiceCardProps {
     icon: React.ReactNode;
     title: string;
     desc: string;
+    disabled?: boolean;
     onClick: () => void;
 }
 
-function ChoiceCard({ selected, icon, title, desc, onClick }: ChoiceCardProps) {
+function ChoiceCard({ selected, icon, title, desc, disabled, onClick }: ChoiceCardProps) {
     return (
-        <button type="button" className={`choice-card${selected ? ' choice-card--selected' : ''}`} onClick={onClick}>
+        <button type="button" className={`choice-card${selected ? ' choice-card--selected' : ''}`} aria-pressed={selected} disabled={disabled} onClick={onClick}>
             {selected && (
                 <span className="choice-card__badge">
                     <CheckIcon size={12} />
@@ -180,6 +184,7 @@ function ChoiceCard({ selected, icon, title, desc, onClick }: ChoiceCardProps) {
 export function CreateLeague() {
     const { createLeagueOpen, closeCreateLeague, openRoster } = useModals();
     const { user } = useAuth();
+    const season = useSeason();
     const navigate = useNavigate();
 
     const [step, setStep] = useState(0);
@@ -256,10 +261,18 @@ export function CreateLeague() {
     }
 
     const autodraftTooLate = draftStyle === 'autodraft' && autodraftStart.getTime() > autodraftDeadline().getTime();
+    const autodraftInPast = draftStyle === 'autodraft' && autodraftStart.getTime() <= season.now.getTime();
+    const autodraftClosed = season.now.getTime() >= autodraftDeadline().getTime();
+    const badDraftTime = autodraftTooLate || autodraftInPast;
     const step0Valid =
         leagueName.trim().length > 0 &&
         (hostPlaying === 'No' || (teamName.trim().length > 0 && teamColors.length === 2));
     const isWaiver = tradeMode === 'waiver';
+
+    // Each step starts at its top, not wherever the last one was scrolled to.
+    useEffect(() => {
+        document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
+    }, [step, created]);
 
     function goBack() {
         setStep((s) => Math.max(0, s - 1));
@@ -304,22 +317,22 @@ export function CreateLeague() {
             if (result.membership) navigate(`/leagues/${result.membership.id}`);
             launchConfetti();
         } catch {
-            setFormError('Something went wrong creating your league. Please try again.');
+            setFormError("Couldn't create your league. Try again.");
         } finally {
             setSubmitting(false);
         }
     }
 
-    function copyInviteLink() {
+    async function copyInviteLink() {
         if (!createdLeague) return;
         const url = `${window.location.origin}${import.meta.env.BASE_URL}#/join/${createdLeague.joinCode}`;
-        navigator.clipboard.writeText(url);
+        if (!(await copyText(url))) return;
         setLinkCopied(true);
         setTimeout(() => setLinkCopied(false), 2000);
     }
-    function copyInviteCode() {
+    async function copyInviteCode() {
         if (!createdLeague) return;
-        navigator.clipboard.writeText(createdLeague.joinCode);
+        if (!(await copyText(createdLeague.joinCode))) return;
         setCodeCopied(true);
         setTimeout(() => setCodeCopied(false), 2000);
     }
@@ -358,10 +371,14 @@ export function CreateLeague() {
         setWaiverPriority('reverse_snake');
     }
 
-    function handleBuildRoster() {
+    // The league page is already open underneath, so an autodraft host only
+    // has to close this to reach their draft list.
+    const addsRoster = createdLeague?.draftStyle !== 'autodraft' && season.phase === 'preseason';
+    function handleNextStep() {
         if (!createdMembership) return;
-        closeCreateLeague();
-        openRoster(createdMembership.id);
+        const id = createdMembership.id;
+        handleClose();
+        if (addsRoster) openRoster(id);
     }
 
     if (!createLeagueOpen) return null;
@@ -373,32 +390,30 @@ export function CreateLeague() {
                     <span className="create-success__check">
                         <CheckIcon size={28} />
                     </span>
-                    <Heading level={2}>League Created!</Heading>
-                    <Text tone="secondary">Share the invite link with your players to get started.</Text>
+                    <Heading level={2}>{createdLeague.name} is ready</Heading>
+                    <Text tone="secondary">Send this link to your players. They'll log in with Discord and set up a team.</Text>
 
                         <div className="invite-code-box">
                             <span className="invite-code-box__value invite-code-box__value--link">
                                 {`${window.location.origin}${import.meta.env.BASE_URL}#/join/${createdLeague.joinCode}`}
                             </span>
                             <button type="button" className="copy-btn" onClick={copyInviteLink} aria-label="Copy invite link">
-                                {linkCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+                                {linkCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />} {linkCopied ? 'Copied' : 'Copy'}
                             </button>
                         </div>
                         <div className="invite-code-box">
-                            <span className="invite-code-box__value">{createdLeague.joinCode}</span>
+                            <span className="invite-code-box__value">
+                                <span className="invite-code-box__label">Code</span> {createdLeague.joinCode}
+                            </span>
                             <button type="button" className="copy-btn" onClick={copyInviteCode} aria-label="Copy invite code">
-                                {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+                                {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />} {codeCopied ? 'Copied' : 'Copy'}
                             </button>
                         </div>
 
                         <dl className="summary-card">
-                            <div className="summary-card__row">
-                                <dt>League</dt>
-                                <dd>{createdLeague.name}</dd>
-                            </div>
                             {createdMembership?.isPlaying ? (
                                 <div className="summary-card__row">
-                                    <dt>Your Team</dt>
+                                    <dt>Your team</dt>
                                     <dd>{createdMembership.teamName}</dd>
                                 </div>
                             ) : (
@@ -410,24 +425,26 @@ export function CreateLeague() {
                             <div className="summary-card__row">
                                 <dt>Format</dt>
                                 <dd>
-                                    {createdLeague.rosterSize} gymnasts / {createdLeague.upCount} up / {createdLeague.countScore} count
+                                    {createdLeague.rosterSize} gymnasts, {createdLeague.upCount} up, {createdLeague.countScore} count
                                 </dd>
                             </div>
                             <div className="summary-card__row">
                                 <dt>Trades</dt>
-                                <dd>{createdLeague.tradeMode === 'waiver' ? 'Waiver Wire' : 'Host-Approved Trades'}</dd>
+                                <dd>{createdLeague.tradeMode === 'waiver' ? 'Waiver wire' : 'Host-approved trades'}</dd>
                             </div>
                         </dl>
 
                         <div className="wizard-footer wizard-footer--stacked">
                             {createdMembership?.isPlaying && (
-                                <Button onClick={handleBuildRoster} style={{ width: '100%' }}>
-                                    Build Your Roster
+                                <Button onClick={handleNextStep} style={{ width: '100%' }}>
+                                    {createdLeague.draftStyle === 'autodraft' ? 'Go to my draft list' : addsRoster ? 'Add my gymnasts' : 'Go to my league'}
                                 </Button>
                             )}
-                            <Button variant="secondary" onClick={handleClose} style={{ width: '100%' }}>
-                                Done
-                            </Button>
+                            {(addsRoster || !createdMembership?.isPlaying) && (
+                                <Button variant="secondary" onClick={handleClose} style={{ width: '100%' }}>
+                                    {createdMembership?.isPlaying ? 'Do this later' : 'Go to my league'}
+                                </Button>
+                            )}
                         </div>
                 </div>
             </Dialog>
@@ -435,9 +452,9 @@ export function CreateLeague() {
     }
 
     return (
-        <Dialog open size="lg" ariaLabel="Create a League" onClose={handleClose}>
-            <Heading level={1}>Create a League</Heading>
-            <Text tone="secondary">Hosting a league? Set up your league in a few steps to generate an invite link.</Text>
+        <Dialog open size="lg" ariaLabel="Create a league" onClose={handleClose}>
+            <Heading level={1}>Create a league</Heading>
+            {step === 0 && <Text tone="secondary">Set it up in four short steps, then invite your players. You can change most settings later.</Text>}
             <div style={{ marginTop: 24 }}>
                 <StepIndicator steps={STEP_LABELS} currentIndex={step} />
             </div>
@@ -454,7 +471,7 @@ export function CreateLeague() {
                             <div className="league-name-row">
                                 <div className="league-name-row__field">
                                     <TextField
-                                        label="League Name"
+                                        label="League name"
                                         value={leagueName}
                                         onChange={setLeagueName}
                                         placeholder="e.g. Gymopoly"
@@ -502,7 +519,7 @@ export function CreateLeague() {
                             />
                             <div className="toggle-block">
                                 <Text size="caption" tone="secondary">
-                                    Are you as the league host playing in the league?
+                                    Are you playing in this league too?
                                 </Text>
                                 <SegmentedToggle
                                     size="sm"
@@ -531,10 +548,10 @@ export function CreateLeague() {
 
                     {step === 1 && (
                         <>
-                            <Heading level={2}>League Rules</Heading>
+                            <Heading level={2}>League rules</Heading>
                             <div>
                                 <Text size="caption" tone="secondary">
-                                    Presets
+                                    Start from a common setup, or set your own below
                                 </Text>
                                 <div className="preset-row" style={{ marginTop: 8 }}>
                                     {PRESETS.map((p) => (
@@ -546,7 +563,7 @@ export function CreateLeague() {
                                         >
                                             {p.label}
                                             <span>
-                                                {p.rosterSize}g / {p.upCount}u / {p.countScore}c
+                                                {p.rosterSize} gymnasts, {p.upCount} up, {p.countScore} count
                                             </span>
                                         </button>
                                     ))}
@@ -556,7 +573,7 @@ export function CreateLeague() {
                             <div className="slider-block">
                                 <div className="slider-row">
                                     <Text size="caption" tone="secondary">
-                                        Gymnasts per Team (Roster Size)
+                                        Gymnasts per team
                                     </Text>
                                     <input
                                         type="number"
@@ -578,7 +595,7 @@ export function CreateLeague() {
                             <div className="slider-block">
                                 <div className="slider-row">
                                     <Text size="caption" tone="secondary">
-                                        "Up" per Week (Lineup Size)
+                                        Up: gymnasts each team puts on each event, every week
                                     </Text>
                                     <input
                                         type="number"
@@ -594,7 +611,7 @@ export function CreateLeague() {
                             <div className="slider-block">
                                 <div className="slider-row">
                                     <Text size="caption" tone="secondary">
-                                        "Count" per Week (Scores That Count)
+                                        Count: best scores that count on each event
                                     </Text>
                                     <input
                                         type="number"
@@ -608,36 +625,31 @@ export function CreateLeague() {
                                 <input type="range" min={1} max={upCount} value={countScore} onChange={(e) => onCountScoreChange(Number(e.target.value))} />
                             </div>
 
-                            <div className="callout">
-                                <Text tone="secondary">
-                                    Each team drafts <strong>{rosterSize}</strong> gymnasts. Weekly, they'll put <strong>{upCount}</strong> gymnasts
-                                    on each apparatus, and the top <strong>{countScore}</strong> scores on each apparatus will count toward their
-                                    total.
-                                </Text>
-                            </div>
+                            <Text tone="secondary">
+                                Each team drafts <strong>{rosterSize}</strong> gymnasts. Every week they put up to <strong>{upCount}</strong> on each
+                                event, and the best <strong>{countScore}</strong> scores on each event add up to the team score.
+                            </Text>
                         </>
                     )}
 
                     {step === 2 && (
                         <>
-                            <Heading level={2}>Draft Settings</Heading>
+                            <Heading level={2}>How is your league drafting?</Heading>
                             <div className="panel">
-                                <Text size="caption" tone="secondary">
-                                    Draft Style
-                                </Text>
-                                <div className="card-grid" style={{ marginTop: 8 }}>
+                                <div className="card-grid">
                                     <ChoiceCard
                                         selected={draftStyle === 'previously_drafted'}
                                         icon={<ClipboardTextIcon size={22} />}
-                                        title="Previously Drafted"
-                                        desc="Draft already took place live on Discord."
+                                        title="We draft ourselves"
+                                        desc="Hold your draft on Discord or anywhere else. Then each player adds the gymnasts they drafted."
                                         onClick={() => setDraftStyle('previously_drafted')}
                                     />
                                     <ChoiceCard
                                         selected={draftStyle === 'autodraft'}
                                         icon={<SwapIcon size={22} />}
                                         title="Autodraft"
-                                        desc="Waiver wire selects gymnasts for you, in turn order, from your draft list on a specific time and date."
+                                        desc={autodraftClosed ? `Closed for this season. It had to run by ${formatLock(autodraftDeadline())}.` : 'Each player ranks the gymnasts they want. At the time you set, the site drafts every team from those lists.'}
+                                        disabled={autodraftClosed}
                                         onClick={() => setDraftStyle('autodraft')}
                                     />
                                 </div>
@@ -646,7 +658,7 @@ export function CreateLeague() {
                                     <>
                                         <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
-                                                Autodraft Order
+                                                Pick order (you can change which team goes first later)
                                             </Text>
                                             <div className="priority-list">
                                                 {DRAFT_ORDER_OPTIONS.map((o) => {
@@ -667,9 +679,9 @@ export function CreateLeague() {
                                                 })}
                                             </div>
                                         </div>
-                                        <DateTimePicker label="Autodraft Start Time" value={autodraftStart} onChange={setAutodraftStart} />
-                                        <p className={`cl-deadline${autodraftTooLate ? ' cl-deadline--error' : ''}`} role={autodraftTooLate ? 'alert' : undefined}>
-                                            {autodraftTooLate ? 'Too late. ' : ''}The autodraft has to run by {formatLock(autodraftDeadline())}.
+                                        <DateTimePicker label="Autodraft time" value={autodraftStart} onChange={setAutodraftStart} />
+                                        <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
+                                            {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The autodraft has to run by {formatLock(autodraftDeadline())}.
                                         </p>
                                     </>
                                 )}
@@ -679,17 +691,66 @@ export function CreateLeague() {
 
                     {step === 3 && (
                         <>
-                            <Heading level={2}>Trading Rules</Heading>
-                            <Text tone="secondary">Choose how teams can exchange gymnasts after the draft.</Text>
+                            <Heading level={2}>How can rosters change after the draft?</Heading>
+                            <Text tone="secondary">Teams swap gymnasts with the draft pool (anyone not on a team). They can't trade with each other.</Text>
+
+                            <div className="card-grid">
+                                <ChoiceCard
+                                    selected={isWaiver}
+                                    icon={<SwapIcon size={22} />}
+                                    title="Waiver wire"
+                                    desc="Teams put in claims during the week. Once a week the site hands them out in order."
+                                    onClick={() => setTradeMode('waiver')}
+                                />
+                                <ChoiceCard
+                                    selected={!isWaiver}
+                                    icon={<LockIcon size={22} />}
+                                    title="Host-approved trades"
+                                    desc="Teams ask you for a swap, and you approve or decline each one."
+                                    onClick={() => setTradeMode('no_trades')}
+                                />
+                            </div>
 
                             {isWaiver && (
-                                <>
-                                    <div className="toggle-block toggle-block--indented">
+                                <div className="panel">
+                                    <div className="toggle-block">
                                         <Text size="caption" tone="secondary">
-                                            Injury trades allowed between season start and the regular trading window?
+                                            Waivers run every
                                         </Text>
-                                        <Text size="caption" tone="tertiary">
-                                            You'll approve these manually as league host.
+                                        <Dropdown
+                                            placeholder="Select"
+                                            value={waiverProcessDay}
+                                            options={WAIVER_DAY_OPTIONS.map((o) => ({ ...o, label: waiverDayLabel(o.value) }))}
+                                            onChange={setWaiverProcessDay}
+                                        />
+                                    </div>
+                                    <div className="toggle-block">
+                                        <Text size="caption" tone="secondary">
+                                            Waiver order. The team lowest in the standings always goes first in round one.
+                                        </Text>
+                                        <div className="priority-list">
+                                            {WAIVER_PRIORITY_OPTIONS.map((o) => {
+                                                const on = waiverPriority === o.value;
+                                                return (
+                                                    <button
+                                                        type="button"
+                                                        key={o.value}
+                                                        className="priority-opt"
+                                                        aria-pressed={on}
+                                                        onClick={() => setWaiverPriority(o.value)}
+                                                    >
+                                                        <span className={`priority-check${on ? ' priority-check--on' : ''}`}>
+                                                            {on ? <CheckIcon size={12} /> : null}
+                                                        </span>
+                                                        <Text size="caption">{o.label}</Text>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                    <div className="toggle-block">
+                                        <Text size="caption" tone="secondary">
+                                            Can teams also ask you for an injury swap, outside of waivers?
                                         </Text>
                                         <SegmentedToggle
                                             size="sm"
@@ -704,7 +765,7 @@ export function CreateLeague() {
                                     {manualInjuryTrades === 'Yes' && (
                                         <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
-                                                Must these injury trades be season-ending (e.g. Achilles, ACL, surgery)?
+                                                Only for season-ending injuries (ACL, Achilles, surgery)?
                                             </Text>
                                             <SegmentedToggle
                                                 size="sm"
@@ -717,52 +778,6 @@ export function CreateLeague() {
                                             />
                                         </div>
                                     )}
-                                </>
-                            )}
-
-                            <div className="card-grid">
-                                <ChoiceCard
-                                    selected={!isWaiver}
-                                    icon={<LockIcon size={22} />}
-                                    title="Host-Approved Trades"
-                                    desc="Rosters lock after the draft. Teams ask the league host for draft pool swaps."
-                                    onClick={() => setTradeMode('no_trades')}
-                                />
-                                <ChoiceCard
-                                    selected={isWaiver}
-                                    icon={<SwapIcon size={22} />}
-                                    title="Waiver Wire"
-                                    desc="Automated weekly claims based on priority."
-                                    onClick={() => setTradeMode('waiver')}
-                                />
-                            </div>
-
-                            {isWaiver && (
-                                <div className="panel">
-                                    <Dropdown
-                                        placeholder="Select"
-                                        value={waiverProcessDay}
-                                        options={WAIVER_DAY_OPTIONS.map((o) => ({ ...o, label: waiverDayLabel(o.value) }))}
-                                        onChange={setWaiverProcessDay}
-                                    />
-                                    <div className="priority-list">
-                                        {WAIVER_PRIORITY_OPTIONS.map((o) => {
-                                            const on = waiverPriority === o.value;
-                                            return (
-                                                <button
-                                                    type="button"
-                                                    key={o.value}
-                                                    className="priority-opt"
-                                                    onClick={() => setWaiverPriority(o.value)}
-                                                >
-                                                    <span className={`priority-check${on ? ' priority-check--on' : ''}`}>
-                                                        {on ? <CheckIcon size={12} /> : null}
-                                                    </span>
-                                                    <Text size="caption">{o.label}</Text>
-                                                </button>
-                                            );
-                                        })}
-                                    </div>
                                 </div>
                             )}
                         </>
@@ -779,12 +794,12 @@ export function CreateLeague() {
                             </Button>
                         )}
                         {step === 3 ? (
-                            <Button onClick={handleCreate} disabled={submitting || autodraftTooLate}>
-                                {submitting ? 'Creating' : 'Create League'}
+                            <Button onClick={handleCreate} disabled={submitting || badDraftTime}>
+                                {submitting ? 'Creating' : 'Create league'}
                             </Button>
                         ) : (
-                            <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 2 && autodraftTooLate)}>
-                                Next Step →
+                            <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 2 && badDraftTime)}>
+                                Next →
                             </Button>
                         )}
                     </div>
@@ -792,7 +807,7 @@ export function CreateLeague() {
 
             <p style={{ textAlign: 'center', marginTop: 16 }}>
                 <Link to="/join" onClick={handleClose}>
-                    Joining someone else's league instead?
+                    Got an invite? Join a league instead
                 </Link>
             </p>
         </Dialog>

@@ -179,7 +179,7 @@ export function Analytics() {
         return (
             <main className="page page--wide an">
                 <h1 className="an-title">Analytics</h1>
-                <HostOnlyNotice membership={membership} what="Analytics follow a team, and you aren't playing in this league." />
+                <HostOnlyNotice membership={membership} what="Analytics are about your own team, so there's nothing to show here." />
             </main>
         );
     }
@@ -191,16 +191,16 @@ export function Analytics() {
                 <section className="an-card an-empty">
                     <h2>Your numbers start after Week 1</h2>
                     <p>
-                        Once Week 1 locks ({formatLock(lockAt(season.season, 1))}) and scores come in, this page tracks your weekly totals against the
-                        league, which events carry your team, who scores your points, and how many points sat in the dungeon.
+                        Week 1 locks {formatLock(lockAt(season.season, 1))}. Once scores come in, you'll see how you compare with the league each
+                        week, who scores your points, and how many you left in the dungeon (good scores from gymnasts you didn't put up).
                     </p>
                     {isPreDraft(membership.league) ? (
                         <Link className="an-cta" to={`/leagues/${membership.id}`}>
-                            Build my draft list
+                            Go to my draft list
                         </Link>
                     ) : (
                         <Link className="an-cta" to={`/leagues/${membership.id}/lineups`}>
-                            Set your lineup
+                            Set your Week 1 lineup
                         </Link>
                     )}
                 </section>
@@ -219,7 +219,7 @@ export function Analytics() {
             <header className="an-head">
                 <h1 className="an-title">Analytics</h1>
                 <p className="an-meta">
-                    {membership.teamName} · through Week {latestLocked}
+                    {membership.teamName} · Weeks 1 to {latestLocked}
                 </p>
             </header>
 
@@ -232,7 +232,7 @@ export function Analytics() {
                 <div className="an-tile">
                     <span className="an-tile__label">Season total</span>
                     <span className="an-tile__value">{fmtScore(me.total)}</span>
-                    <span className="an-tile__sub">{me.behind > 0 ? `${fmtScore(me.behind)} behind 1st` : 'leading the league'}</span>
+                    <span className="an-tile__sub">{me.behind > 0 ? `${fmtScore(me.behind)} behind 1st` : '1st place'}</span>
                 </div>
                 <div className="an-tile">
                     <span className="an-tile__label">Average week</span>
@@ -242,15 +242,15 @@ export function Analytics() {
                     </span>
                 </div>
                 <div className="an-tile">
-                    <span className="an-tile__label">Lineup efficiency</span>
+                    <span className="an-tile__label">Best possible score reached</span>
                     <span className="an-tile__value">{effPct == null ? '—' : `${effPct.toFixed(1)}%`}</span>
-                    <span className="an-tile__sub">{effPct == null ? 'needs scores' : `${fmtScore(left)} pts left in the dungeon`}</span>
+                    <span className="an-tile__sub">{effPct == null ? 'no scores yet' : `${fmtScore(left)} points in the dungeon`}</span>
                 </div>
             </section>
 
             <section className="an-card">
                 <h2 className="an-h2">Week by week</h2>
-                <p className="an-sub">Your score each week next to the league average.</p>
+                <p className="an-sub">Your score compared with the league average.</p>
                 <WeekLineChart
                     weeks={weekNums}
                     series={[
@@ -263,7 +263,7 @@ export function Analytics() {
             <div className="an-two">
                 <section className="an-card">
                     <h2 className="an-h2">By event</h2>
-                    <p className="an-sub">Your points on each event so far, next to the rest of the league. Tap one to see who scored them.</p>
+                    <p className="an-sub">Your points compared with the league average. Tap an event to see who scored them.</p>
                     <ul className="an-events">
                         {EVENTS.map((e) => {
                             const d = byEvent[e].mine - byEvent[e].avg;
@@ -280,7 +280,7 @@ export function Analytics() {
                                         <span className="an-events__name">{EVENT_LONG[e]}</span>
                                         <span className="an-events__val">{fmtScore(byEvent[e].mine)}</span>
                                         <span className={`an-delta an-delta--${d >= 0 ? 'up' : 'down'}`}>
-                                            {d >= 0 ? '▲' : '▼'} {fmtScore(Math.abs(d))} vs league average
+                                            {fmtScore(Math.abs(d))} {d >= 0 ? 'above' : 'below'} average
                                         </span>
                                         <ChevronDownIcon size={14} className="an-events__caret" />
                                     </button>
@@ -294,7 +294,7 @@ export function Analytics() {
                                                         <SchoolLogo team={c.gymnast.team} size={20} />
                                                         <span className="an-events__who-name">
                                                             {c.gymnast.firstName} {c.gymnast.lastName}
-                                                            <span className="an-fine"> · counted {c.counted}×</span>
+                                                            <span className="an-fine"> · {c.counted} score{c.counted === 1 ? '' : 's'}</span>
                                                         </span>
                                                         <span className="an-events__who-pts">{fmtScore(c.points)}</span>
                                                     </li>
@@ -306,7 +306,7 @@ export function Analytics() {
                             );
                         })}
                     </ul>
-                    <p className="an-fine">{fmtScore(dropped)} points came from gymnasts you had up whose scores were dropped.</p>
+                    <p className="an-fine">Another {fmtScore(dropped)} points came from gymnasts you had up whose scores weren't high enough to count.</p>
                 </section>
 
                 <section className="an-card">
@@ -324,7 +324,7 @@ export function Analytics() {
                                             {c.gymnast.firstName} {c.gymnast.lastName}
                                         </span>
                                         <span className="an-fine">
-                                            counted {c.counted}×{c.dropped ? `, dropped ${c.dropped}×` : ''}
+                                            {c.counted} score{c.counted === 1 ? '' : 's'} counted{c.dropped ? `, ${c.dropped} didn't` : ''}
                                         </span>
                                     </span>
                                     <span className="an-contrib__bar" aria-hidden="true">
@@ -341,13 +341,13 @@ export function Analytics() {
             {eff.length > 0 && (
                 <section className="an-card">
                     <h2 className="an-h2">Points left in the dungeon</h2>
-                    <p className="an-sub">How close you got to your best possible lineup each week.</p>
+                    <p className="an-sub">Your score each week, and the best you could have scored with the gymnasts on your roster.</p>
                     <ul className="an-eff">
                         {eff.map((x) => {
                             const pct = (x.actual / x.best) * 100;
                             return (
                                 <li key={x.w}>
-                                    <span className="an-eff__wk">W{x.w}</span>
+                                    <span className="an-eff__wk">Week {x.w}</span>
                                     <span className="an-eff__track" aria-hidden="true">
                                         <span className="an-eff__fill" style={{ width: `${Math.min(100, pct)}%` }} />
                                     </span>
@@ -362,11 +362,11 @@ export function Analytics() {
                     <h3 className="an-h3">Week to week</h3>
                     <WeekLineChart
                         weeks={eff.map((x) => x.w)}
-                        series={[{ key: 'eff', label: 'Lineup efficiency', className: 'wlc-s1', values: eff.map((x) => (x.actual / x.best) * 100) }]}
+                        series={[{ key: 'eff', label: 'Percent of best possible', className: 'wlc-s1', values: eff.map((x) => (x.actual / x.best) * 100) }]}
                         format={(n) => `${n.toFixed(1)}%`}
                         height={170}
                     />
-                    <p className="an-fine">Based on your roster today, including for weeks before any roster moves.</p>
+                    <p className="an-fine">This uses today's roster for every week, even weeks before a roster change.</p>
                 </section>
             )}
         </main>

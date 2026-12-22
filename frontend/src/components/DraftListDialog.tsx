@@ -56,7 +56,7 @@ export function DraftListDialog({
         setNote(
             added.length === 0
                 ? 'Everyone on the Gymcord list is already on yours.'
-                : `Added ${added.length} from the Gymcord list${list.length > 0 ? ' after your picks' : ''}${added.length < toAdd.length ? `. Your list is full at ${MAX_LIST}` : ''}. Save to keep them.`
+                : `Added ${added.length} from the Gymcord list${list.length > 0 ? ' after your picks' : ''}${added.length < toAdd.length ? `. Your list is full at ${MAX_LIST}` : ''}. Tap Save list to keep them.`
         );
     }
 
@@ -152,7 +152,7 @@ export function DraftListDialog({
                         </button>
                     </div>
                     <div className="dl-list">
-                        <p className="dl-hint">For an autodraft league we recommend 200+ gymnasts on your draft list.</p>
+                        <p className="dl-hint">The draft takes the highest gymnast on your list who isn't taken yet. List 200+ so you don't run out.</p>
                         <div className="dl-gcl">
                             <div>
                                 <strong>Gymcord list</strong>
@@ -164,10 +164,10 @@ export function DraftListDialog({
                         </div>
                         {note && <p className="dl-note" role="status">{note}</p>}
                         <p className={`dl-count${list.length >= suggestedListLength(rosterSize) ? ' dl-count--ok' : ''}`}>
-                            {list.length} listed{list.length < suggestedListLength(rosterSize) ? ` · ${suggestedListLength(rosterSize) - list.length} more suggested` : ''}
+                            {list.length === 0 ? '' : list.length < suggestedListLength(rosterSize) ? `${list.length} on your list. Add ${suggestedListLength(rosterSize) - list.length} more to reach ${suggestedListLength(rosterSize)}.` : `${list.length} on your list`}
                         </p>
                         {list.length === 0 ? (
-                            <p className="tr-muted">Nobody yet. Add gymnasts in the order you want them.</p>
+                            <p className="tr-muted">Your list is empty. Start with the Gymcord list, or add gymnasts one by one.</p>
                         ) : (
                             <ol className="ls-order">
                                 {list.map((g, i) => (
@@ -217,17 +217,17 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
             <div className="dls__head">
                 <div>
                     <h3 className="dls__title">Your draft list</h3>
-                    <p className="dls__sub">For an autodraft league we recommend 200+ gymnasts on your draft list.</p>
+                    <p className="dls__sub">The draft takes the highest gymnast on your list who isn't taken yet. We recommend listing 200+.</p>
                 </div>
                 <span className={`dl-count${list && list.length >= target ? ' dl-count--ok' : ''}`}>
-                    {list ? `${list.length} / ${target} suggested` : ''}
+                    {list && list.length > 0 ? `${list.length} listed` : ''}
                 </span>
             </div>
             {!list ? (
                 <LoadingIndicator />
             ) : list.length === 0 ? (
                 <div className="dls__empty">
-                    <p className="tr-muted">Your list is empty. If you don't make one, you'll get the best available healthy gymnasts by season average.</p>
+                    <p className="tr-muted">Your list is empty. Without one, you'll get the best healthy gymnast left each time it's your pick.</p>
                     <Button onClick={onEdit}>Build my draft list</Button>
                 </div>
             ) : (
@@ -241,7 +241,7 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                         ))}
                     </ol>
                     <button type="button" className="dls__more" onClick={onEdit}>
-                        See all {list.length} and edit
+                        {list.length > shown.length ? `See all ${list.length} and edit` : 'Edit my list'}
                     </button>
                 </>
             )}

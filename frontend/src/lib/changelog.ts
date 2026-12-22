@@ -19,6 +19,14 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.7', date: '2026-12-22', changes: [
+        'Clearer wording on every page.',
+        'On phones, the tabs have names and the feedback button no longer covers the page.',
+        'An invite link takes you straight to the league.',
+        'Gymnast stats is in the More menu from any league page.',
+        'Lineup warnings name the gymnasts who are injured or have no meet.',
+        'When the season ends, the leaderboard shows the winner.'
+    ] },
     { version: 'v0.3.6', date: '2026-12-22', changes: [
         'The site opens faster, especially on phones.',
         'Gymnast stats load in about half the time, and searching them is instant.'

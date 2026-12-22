@@ -121,3 +121,5 @@
     .lb-head { align-items: stretch; flex-direction: column; }
     .lb-stepper { align-self: flex-start; }
 }
+
+.lb-hint { margin: 0 0 10px; font-size: 0.88rem; color: var(--text-tertiary); }

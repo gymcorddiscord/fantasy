@@ -189,7 +189,11 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
 
     const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
     const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
-    const byAverage = useMemo(() => [...pool].sort((a, b) => (b.seasonAverage ?? 0) - (a.seasonAverage ?? 0)).map((g) => g.id), [pool]);
+    // Same rule as the autodraft: healthy gymnasts first, then season average.
+    const byAverage = useMemo(() => {
+        const hurt = (g: Gymnast) => (g.injuryStatus && g.injuryStatus !== 'healthy' ? 1 : 0);
+        return [...pool].sort((a, b) => hurt(a) - hurt(b) || (b.seasonAverage ?? 0) - (a.seasonAverage ?? 0)).map((g) => g.id);
+    }, [pool]);
     const gymcordRanked = useMemo(() => GYMCORD_LIST.filter((id) => byId.has(id)), [byId]);
 
     const n = s.picks.length;
@@ -617,7 +621,7 @@ function Lobby({
                     <section className="tr-card">
                         <h2>Your draft list</h2>
                         <p className="tr-fine">
-                            If your time runs out, you get the top gymnast left on your draft list. Without one, you get the best season average left.
+                            If your time runs out, you get the top gymnast left on your draft list. Without one, you get the best healthy gymnast left.
                         </p>
                         {top.length > 0 ? (
                             <p className="ls-preview">

@@ -19,7 +19,7 @@ export function Admin() {
                 <div>
                     <h1 className="ad-title">Admin</h1>
                     <p className="ad-sub">
-                        Site-wide data. Changes here affect every league. <Link to="/admin/scores-import">Import scores</Link>
+                        Changes here affect every league. <Link to="/admin/scores-import">Add scores</Link>
                     </p>
                 </div>
                 <SegmentedToggle
@@ -143,13 +143,13 @@ function MeetsAdmin() {
                     <LoadingIndicator />
                 ) : meets.length === 0 ? (
                     <p className="ad-muted">
-                        No {season.season} meets for {teamName(school)}. A school with no schedule shows no status icons in lineups (not a bye).
+                        No {season.season} meets for {teamName(school)}. Until you add one, lineups won't show meet info for this school.
                     </p>
                 ) : (
                     <ol className="ad-weeks">
                         {Array.from(byWeek.entries()).map(([wk, list]) => (
                             <li key={wk}>
-                                <span className="ad-weeks__wk">{wk >= 1 ? `Week ${wk}` : 'Week 0'}</span>
+                                <span className="ad-weeks__wk">{wk >= 1 ? `Week ${wk}` : 'Before Week 1 (doesn’t count)'}</span>
                                 <ul>
                                     {list.map((m) => {
                                         const others = m.teamIds.filter((t) => t !== school).map(teamName);
@@ -161,7 +161,7 @@ function MeetsAdmin() {
                                                     {home ? 'Home' : m.hostId ? 'Away' : 'Neutral'}
                                                 </span>
                                                 <span className="ad-meet__who">
-                                                    {others.length ? `${home ? 'vs' : '@'} ${others.join(', ')}` : 'Exhibition'}
+                                                    {others.length ? `${home || !m.hostId ? 'vs' : '@'} ${others.join(', ')}` : 'Exhibition'}
                                                     {m.name && <span className="ad-muted"> · {m.name}</span>}
                                                 </span>
                                                 <span className="ad-meet__acts">
@@ -182,11 +182,11 @@ function MeetsAdmin() {
                 )}
                 {meets && meets.length > 0 && (
                     <p className="ad-muted">
-                        Weeks with no meet for {teamName(school)} show as a bye in lineups:{' '}
+                        Lineups show “no meet this week” for {teamName(school)} in:{' '}
                         {Array.from({ length: season.lastWeek }, (_, i) => i + 1)
                             .filter((w) => !byWeek.has(w))
-                            .map((w) => `W${w}`)
-                            .join(', ') || 'none'}
+                            .map((w) => `Week ${w}`)
+                            .join(', ') || 'no weeks'}
                         .
                     </p>
                 )}
@@ -194,7 +194,7 @@ function MeetsAdmin() {
 
             <section className="ad-card">
                 <h2>Schools with no {season.season} schedule</h2>
-                <p className="ad-muted">{unscheduled.length} schools. Their gymnasts show no meet icons until a meet is added.</p>
+                <p className="ad-muted">{unscheduled.length} schools. Tap one to add its meets.</p>
                 <ul className="ad-chips">
                     {unscheduled.map((t) => (
                         <li key={t.id}>
@@ -246,7 +246,7 @@ function MeetsAdmin() {
             >
                 <p>
                     {deleting && `${formatShortDate(deleting.date)}: ${deleting.teamIds.map(teamName).join(', ')}.`} Every school in it loses this meet,
-                    and their gymnasts may show a bye that week.
+                    and their gymnasts may show no meet that week.
                 </p>
             </Dialog>
         </div>
@@ -317,7 +317,7 @@ function MeetDialog({ meet, teams, seasonYear, onClose, onSaved }: { meet: Meet;
                 <TextField label="Meet name (optional)" value={name} onChange={setName} />
                 <TextField label="Venue (optional)" value={venue} onChange={setVenue} />
                 <div className="ad-field ad-field--wide">
-                    <span>Schools competing (tap a school to make it the host)</span>
+                    <span>Schools competing. Tap one to make it the host.</span>
                     <ul className="ad-chips">
                         {teamIds.map((id) => {
                             const t = teams.find((x) => x.id === id);
@@ -352,7 +352,7 @@ function MeetDialog({ meet, teams, seasonYear, onClose, onSaved }: { meet: Meet;
                             ))}
                         </ul>
                     )}
-                    <p className="ad-muted">No host means a neutral site. Meets on a Thursday count toward the week that locked the Friday before.</p>
+                    <p className="ad-muted">No host means a neutral site. Weeks run Friday to Thursday.</p>
                 </div>
                 {error && <p className="tr-error">{error}</p>}
             </div>
@@ -362,7 +362,7 @@ function MeetDialog({ meet, teams, seasonYear, onClose, onSaved }: { meet: Meet;
 
 // ---------------------------------------------------------------- injuries
 
-const INJURY_LABEL: Record<InjuryStatus, string> = { healthy: 'Healthy', short_term: 'Short-term', long_term: 'Long-term / out' };
+const INJURY_LABEL: Record<InjuryStatus, string> = { healthy: 'Healthy', short_term: 'Short term', long_term: 'Out long term' };
 
 function InjuriesAdmin() {
     const toast = useToast();
@@ -413,7 +413,7 @@ function InjuriesAdmin() {
             <section className="ad-card">
                 <h2>Currently injured</h2>
                 {injured === null ? <LoadingIndicator /> : injured.length === 0 ? <p className="ad-muted">Nobody is marked injured.</p> : <ul className="ad-list">{injured.map(row)}</ul>}
-                <p className="ad-muted">Injured gymnasts show the injury icon in lineups, and players get a warning if they put one up.</p>
+                <p className="ad-muted">Lineups show an injury icon, and warn players who put an injured gymnast up.</p>
             </section>
             {editing && (
                 <InjuryDialog
@@ -515,15 +515,15 @@ function FeedbackAdmin() {
             {rows === null ? (
                 <LoadingIndicator />
             ) : rows.length === 0 ? (
-                <p className="ad-muted">Nothing new.</p>
+                <p className="ad-muted">{show === 'new' ? 'No new feedback.' : 'No feedback yet.'}</p>
             ) : (
                 <ul className="ad-list">
                     {rows.map((r) => (
                         <li key={r.id} className="ad-fb">
                             <div className="ad-fb__meta">
-                                <span>{fmt.format(new Date(r.createdAt))} ET</span>
+                                <span>{fmt.format(new Date(r.createdAt))}</span>
                                 <code>{r.page}</code>
-                                {r.status !== 'new' && <span className="ad-muted">· {r.status}</span>}
+                                {r.status !== 'new' && <span className="ad-muted">· {r.status === 'done' ? 'Handled' : r.status}</span>}
                             </div>
                             <p className="ad-fb__msg">{r.message}</p>
                             {r.status === 'new' && (

@@ -68,7 +68,7 @@ export function TeamSettingsDialog({
                 }
             >
                 <Text>
-                    This removes "{membership.teamName}" from {membership.league.name} and puts every gymnast on your roster back in the draft
+                    This removes {membership.teamName} from {membership.league.name} and puts every gymnast on your roster back in the draft
                     pool. You can't undo it.
                 </Text>
             </Dialog>

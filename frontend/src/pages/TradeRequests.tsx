@@ -1,9 +1,9 @@
 /**
  * Trade requests: a player asks the commissioner to swap gymnasts on their
- * roster for free agents (there are no team-to-team trades). The commissioner
+ * roster for ones in the draft pool (there are no team-to-team trades). The commissioner
  * approves or declines; an approved request is one atomic trade in History.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Dialog, TextField } from 'gymcord-design-system';
 import { Gymnast, LeagueMembership } from '../lib/api';
 import { fmtScore } from '../lib/lineups';
@@ -26,7 +26,7 @@ const STATUS_LABEL: Record<RequestStatus, string> = {
     approved: 'Approved',
     declined: 'Declined',
     cancelled: 'Withdrawn',
-    failed: "Couldn't happen"
+    failed: 'Not possible'
 };
 
 
@@ -95,17 +95,13 @@ export function RequestsPanel({
         <div className="tq">
             <section className="tr-card tq-intro">
                 <div className="tr-card__head">
-                    <div>
-                        <span className="tr-kicker">{isWaiver ? 'Injury trades' : 'Trade requests'}</span>
-                        <h2>{isWaiver ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
-                    </div>
+                    <h2>{isWaiver ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
                     <Button onClick={onNew}>Request a trade</Button>
                 </div>
                 <p className="tr-muted">
-                    {isWaiver
-                        ? "Got a gymnast who's hurt or no longer on her school's roster? Pick someone from the draft pool to replace her and tell your league host what happened. "
-                        : 'Need a roster change? Pick someone from the draft pool, choose who she replaces, and tell your league host why. '}
-                    Nothing changes until {isCommish ? 'you approve it' : 'they approve it'}, and approved swaps show up in History.
+                    {isWaiver ? "For a gymnast who's hurt or has left her school's roster. " : ''}
+                    Pick someone from the draft pool, who she replaces, and say why. Nothing changes until{' '}
+                    {isCommish ? 'you approve it on the Host tab' : 'your league host approves it'}.
                 </p>
             </section>
 
@@ -136,7 +132,7 @@ export function RequestsPanel({
 
             {past.length > 0 && (
                 <section className="tr-card">
-                    <h2 className="tr-h2">Answered</h2>
+                    <h2 className="tr-h2">Past requests</h2>
                     <ul className="tq-list tq-list--compact">
                         {past.map((r) => (
                             <li key={r.id} className="tq-past">
@@ -171,6 +167,9 @@ export function RequestDialog({
 }) {
     const size = membership.league.rosterSize;
     const [step, setStep] = useState<1 | 2>(1);
+    useEffect(() => {
+        document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
+    }, [step]);
     const [add, setAdd] = useState<Map<number, Gymnast>>(new Map());
     const [drop, setDrop] = useState<Set<number>>(new Set());
     const [reason, setReason] = useState('');
@@ -215,7 +214,7 @@ export function RequestDialog({
             open
             size="lg"
             onClose={onClose}
-            title={step === 1 ? 'Who do you want?' : 'Who leaves, and why?'}
+            title={step === 1 ? 'Who do you want?' : 'Who would she replace, and why?'}
             actions={
                 step === 1 ? (
                     <>
@@ -239,11 +238,11 @@ export function RequestDialog({
             }
         >
             {membership.league.tradeMode === 'waiver' && membership.league.seasonEndingOnly && (
-                <p className="tr-rule-note">In this league, swaps are only for a gymnast with a season-ending injury or who has left her school's roster.</p>
+                <p className="tr-rule-note">In this league, swaps are only for season-ending injuries or gymnasts who've left their school's roster.</p>
             )}
             <div className="tr-steps" aria-hidden="true">
                 <span className={step === 1 ? 'on' : 'done'}>1 Add</span>
-                <span className={step === 2 ? 'on' : ''}>2 Drop + reason</span>
+                <span className={step === 2 ? 'on' : ''}>2 Drop and reason</span>
             </div>
             {step === 1 ? (
                 <>
@@ -262,7 +261,7 @@ export function RequestDialog({
                                 ? `Pick ${mustDrop === 1 ? 'one gymnast' : `${mustDrop} gymnasts`} to drop.`
                                 : drop.size === 0
                                   ? 'You have room, so nobody has to leave.'
-                                  : 'All set.'}
+                                  : 'Your roster fits.'}
                         </span>
                     </div>
                     <ul className="tr-pick-list tr-pick-list--short" role="group" aria-label="Gymnasts to drop">
@@ -286,7 +285,7 @@ export function RequestDialog({
                         rows={2}
                         placeholder="e.g. Out for the season with an Achilles injury, or no longer on the roster"
                     />
-                    <p className="tr-fine">Gymnasts who've scored the fewest points for your team are listed first. Points shown are only scores that counted toward your team total, so a gymnast with a good average can still show 0 if she sat out of your lineup or her score was dropped. Anyone you drop is also taken out of lineups you've set for upcoming weeks.</p>
+                    <p className="tr-fine">Anyone you drop also comes out of the lineups you've set for upcoming weeks.</p>
                     {error && <p className="tr-error">{error}</p>}
                 </>
             )}
@@ -316,11 +315,11 @@ export function ReviewQueue({
             const s = await reviewTradeRequest(deciding.req.id, deciding.approve, note);
             toast(
                 s === 'approved'
-                    ? 'Approved. The trade is done and posted to History.'
+                    ? 'Approved. Rosters are updated.'
                     : s === 'declined'
                       ? 'Declined'
                       : s === 'failed'
-                        ? "That trade can't happen any more, so it was closed."
+                        ? "That trade isn't possible anymore, so it was closed."
                         : `Already ${STATUS_LABEL[s].toLowerCase()}`,
                 s === 'failed' ? 'warning' : 'success'
             );
@@ -341,7 +340,7 @@ export function ReviewQueue({
                 </h2>
             </div>
             {requests.length === 0 ? (
-                <p className="tr-muted">Nothing waiting on you. When a team asks to swap in someone from the draft pool, it shows up here.</p>
+                <p className="tr-muted">No requests waiting for you.</p>
             ) : (
                 <ul className="tq-list">
                     {requests.map((r) => {
@@ -396,11 +395,11 @@ export function ReviewQueue({
                         <RequestTicket req={deciding.req} stack />
                         <p className="tr-muted">
                             {deciding.approve
-                                ? `Rosters change right away and the swap counts from Week ${effectiveWeek(clockNow())}. It's posted to History for the whole league.`
-                                : 'The team sees that you declined, with your note if you add one.'}
+                                ? `Rosters change right away, and the swap counts from Week ${effectiveWeek(clockNow())}. The whole league sees it in History.`
+                                : 'The team will see that you declined, and your note if you add one.'}
                         </p>
                         <TextField
-                            label={deciding.approve ? 'Note for History (optional, defaults to their reason)' : 'Note for the team (optional)'}
+                            label={deciding.approve ? 'Note for History (optional, their reason shows if blank)' : 'Note for the team (optional)'}
                             value={note}
                             onChange={setNote}
                             multiline
