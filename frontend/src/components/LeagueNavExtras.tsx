@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnalyticsIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon } from 'gymcord-design-system';
+import { AnalyticsIcon, ClipboardTextIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon } from 'gymcord-design-system';
 
 /**
  * The "More" tab at the end of the design system's league nav bar. It opens a
- * small menu: League info, League settings (league host only), Team settings,
+ * small menu: League info, Draft results (once an autodraft has run), League settings (league host only), Team settings,
  * the invite link, and the pages that sit outside a league (gymnast stats, and
  * Admin for admins), which have no other way in from here. The design system's tab list is fixed, and the
  * stable site builds from the same design system, so the gear is rendered into
@@ -14,6 +14,7 @@ export function LeagueNavExtras({
     active,
     isHost,
     onInfo,
+    onDraftResults,
     onLeagueSettings,
     onTeamSettings,
     onCopyInvite,
@@ -23,6 +24,8 @@ export function LeagueNavExtras({
     active: boolean;
     isHost: boolean;
     onInfo: () => void;
+    /** Left out until the league's autodraft has run. */
+    onDraftResults?: () => void;
     onLeagueSettings: () => void;
     /** Left out for a host who isn't playing. */
     onTeamSettings?: () => void;
@@ -106,6 +109,11 @@ export function LeagueNavExtras({
                         <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onInfo)}>
                             <InfoIcon size={18} /> League info
                         </button>
+                        {onDraftResults && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onDraftResults)}>
+                                <ClipboardTextIcon size={18} /> Draft results
+                            </button>
+                        )}
                         {isHost && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onLeagueSettings)}>
                                 <GearIcon size={18} /> League settings

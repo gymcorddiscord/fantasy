@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
@@ -27,6 +27,16 @@ const DRAFT_ORDER: Record<string, string> = {
     fixed: 'the same order every round'
 };
 
+/** Where and how the league drafts, starting with the kind of draft. */
+function howDrafted(league: League): string {
+    const done = Boolean(league.autodraftCompletedAt);
+    const order = league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : '';
+    // Live drafts between players aren't out yet; 'live' is the value they'll use.
+    const style: string = league.draftStyle;
+    if (style === 'autodraft') return `Autodraft. The site ${done ? 'picked' : 'picks'} for every team from the players' draft lists${order}.`;
+    if (style === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.`;
+    return 'On Discord, or anywhere else outside this site. Each player then adds the gymnasts they drafted.';
+}
 
 function Rule({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -89,6 +99,7 @@ export function LeagueInfo() {
     const closeSettings = () => setParams({}, { replace: true });
     const week1Lock = lockAt(season.season, 1);
     const lockLocal = lockDayTime(week1Lock);
+    const drafted = Boolean(league.autodraftCompletedAt);
     const isWaiver = league.tradeMode === 'waiver';
     const injuryRequests = !isWaiver || league.manualInjuryTrades;
 
@@ -154,14 +165,19 @@ export function LeagueInfo() {
                 </section>
 
                 <section className="li-card">
-                    <h2>Roster</h2>
+                    <h2>Draft and roster</h2>
                     <dl>
+                        <Rule label="Draft">{howDrafted(league)}</Rule>
+                        {drafted ? (
+                            <Rule label="Drafted">
+                                {formatLock(new Date(league.autodraftCompletedAt!))}. <Link to={`/leagues/${membership.id}/draft-results`}>Draft results</Link>
+                            </Rule>
+                        ) : (
+                            league.draftStyle === 'autodraft' && (
+                                <Rule label="Draft time">{league.autodraftStartAt ? formatLock(new Date(league.autodraftStartAt)) : 'Not set yet'}</Rule>
+                            )
+                        )}
                         <Rule label="Size">Each team has up to {league.rosterSize} gymnasts. No two teams in the league can have the same gymnast.</Rule>
-                        <Rule label="Draft">
-                            {league.draftStyle === 'autodraft'
-                                ? `Rosters are drafted automatically from each team's draft list${league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : ''}.`
-                                : 'Teams drafted before joining, then each added their own roster here.'}
-                        </Rule>
                         <Rule label="Draft pool">Any active gymnast who isn't on a team in this league is in the draft pool.</Rule>
                     </dl>
                 </section>

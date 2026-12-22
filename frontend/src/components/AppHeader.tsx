@@ -183,7 +183,7 @@ export function AppHeader() {
     // Trades, Analytics) shares one season header. The week switcher moves
     // the Leaderboard between weeks in place; everywhere else it opens that
     // week's Lineups.
-    const leagueMatch = location.pathname.match(/^\/leagues\/(\d+)(?:\/(lineups|leaderboard|trades|analytics|info)(?:\/(\d+))?)?\/?$/);
+    const leagueMatch = location.pathname.match(/^\/leagues\/(\d+)(?:\/(lineups|leaderboard|trades|analytics|info|draft-results)(?:\/(\d+))?)?\/?$/);
     if (leagueMatch) {
         const membershipId = leagueMatch[1];
         const section = leagueMatch[2] ?? 'draft';
@@ -194,8 +194,8 @@ export function AppHeader() {
         const fallbackWeek = section === 'leaderboard' ? latestLocked : season.week;
         let viewedWeek = Number.isFinite(routeWeek) && routeWeek >= 1 ? routeWeek : fallbackWeek;
         if (section === 'leaderboard') viewedWeek = Math.min(viewedWeek, latestLocked);
-        // 'gymnasts' isn't one of the season tabs, so no DS tab lights up on Info.
-        const activeTab = (section === 'info' ? 'gymnasts' : section) as AppHeaderTab;
+        // 'gymnasts' isn't one of the season tabs, so no DS tab lights up on Info or Draft results.
+        const activeTab = (section === 'info' || section === 'draft-results' ? 'gymnasts' : section) as AppHeaderTab;
         const thisMembership = myLeagues.find((m) => String(m.id) === membershipId);
         const isHost = withHostOverride(membershipId, Boolean(thisMembership && thisMembership.league.commissionerId === user.id));
         const goWeek = (week: number) =>
@@ -209,9 +209,14 @@ export function AppHeader() {
             <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}${predraft ? ' app-header--predraft' : ''}`}>
                 <LeagueNavExtras
                     key={location.pathname}
-                    active={section === 'info'}
+                    active={section === 'info' || section === 'draft-results'}
                     isHost={isHost}
                     onInfo={() => navigate(`/leagues/${membershipId}/info`)}
+                    onDraftResults={
+                        thisMembership?.league.autodraftCompletedAt
+                            ? () => navigate(`/leagues/${membershipId}/draft-results`)
+                            : undefined
+                    }
                     onLeagueSettings={() => navigate(`/leagues/${membershipId}/info?settings=league`)}
                     onTeamSettings={thisMembership?.isPlaying === false ? undefined : () => navigate(`/leagues/${membershipId}/info?settings=team`)}
                     onGymnastStats={() => navigate('/gymnasts')}

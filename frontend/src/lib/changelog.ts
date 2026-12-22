@@ -19,6 +19,10 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.9', date: '2026-12-22', changes: [
+        'After an autodraft, open More and tap Draft results to see every pick in order and why you got each gymnast.',
+        'League info says how your league drafts: autodraft, or on Discord.'
+    ] },
     { version: 'v0.3.8', date: '2026-12-22', changes: [
         'Shorter trade rules.',
         'The buttons for adding a pasted list of gymnasts fit on phones.'
