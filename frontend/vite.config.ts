@@ -96,7 +96,7 @@ function webManifest(): Plugin {
 // repo is ever renamed, or drop it to '/' if this moves to a custom domain
 // or a user/org root page instead.
 export default defineConfig({
-    base: '/gymcord-fantasy-web-app/',
+    base: '/fantasy/',
     plugins: [stripGoogleFontImports(), dropUnusedIconWeights(), webManifest(), react()],
     server: {
         port: Number(process.env.PORT) || 5173
