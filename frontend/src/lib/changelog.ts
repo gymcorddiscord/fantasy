@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.44', date: '2026-12-22', changes: [
+        'League History, on the Trades page, now shows when the league host changes the rules or the draft order, and when a team leaves.'
+    ] },
     { version: 'v0.3.43', date: '2026-12-22', changes: [
         'New league option: Live draft. Everyone comes to the site at the time you set and takes turns picking on a clock.',
         'If you can\u2019t make it, the site picks from your draft list. League hosts can pause, take back the last pick, or pick for a team.',
