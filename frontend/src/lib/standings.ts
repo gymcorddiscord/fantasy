@@ -34,6 +34,8 @@ export interface StandingRow {
     movement: number;
     /** Season total through the viewed week. */
     total: number;
+    /** The week left out of the total as this team's lowest, or null when nothing is dropped yet. */
+    droppedWeek: number | null;
     week: TeamWeek | null;
     /** Rank within the viewed week alone. */
     weekRank: number;
@@ -41,6 +43,21 @@ export interface StandingRow {
     /** Points behind first place. */
     behind: number;
 }
+
+/** What a league counts toward the season total. waiver_base_order() in the database follows the same rules. */
+export interface SeasonRules {
+    /** The league's first week, as a season week number. */
+    firstWeek: number;
+    /** The first week is practice, and each team's lowest finished week after it is dropped. */
+    practiceAndDrop: boolean;
+    /** The viewed week is still being played, so it can't be the dropped one yet. */
+    live: boolean;
+}
+
+const EVERY_WEEK: SeasonRules = { firstWeek: 1, practiceAndDrop: false, live: false };
+
+/** The first week that adds to the season total. */
+const firstCounting = (rules: SeasonRules) => rules.firstWeek + (rules.practiceAndDrop ? 1 : 0);
 
 const EMPTY_WEEK = (): TeamWeek => ({
     total: 0,
@@ -135,38 +152,51 @@ function rankWeek(teams: LeagueTeam[], weeks: Map<number, Map<number, TeamWeek>>
     return new Map(rows.map((r, i) => [r.id, ranks[i]]));
 }
 
+/** One team's season total. A week with no lineup is a 0, so it can be the one dropped. */
+function seasonTotal(byWeek: Map<number, TeamWeek> | undefined, throughWeek: number, rules: SeasonRules): { total: number; droppedWeek: number | null } {
+    const score = (w: number) => byWeek?.get(w)?.total ?? 0;
+    const first = firstCounting(rules);
+    const lastFinished = rules.live ? throughWeek - 1 : throughWeek;
+    let total = 0;
+    for (let w = first; w <= throughWeek; w++) total += score(w);
+    // With only one finished week there's nothing to choose between, so it stays.
+    if (!rules.practiceAndDrop || lastFinished <= first) return { total: r3(total), droppedWeek: null };
+    let droppedWeek = first;
+    for (let w = first + 1; w <= lastFinished; w++) if (r3(score(w)) < r3(score(droppedWeek))) droppedWeek = w;
+    return { total: r3(total - score(droppedWeek)), droppedWeek };
+}
+
 /**
  * Season ranking through `throughWeek`: total, then weekly wins, then the
  * most recent week's score (PRD 10.4 season tiebreaks; there is no
- * head-to-head in this format).
+ * head-to-head in this format). A practice week adds no points or weekly wins, so
+ * while it's the only week, teams rank by its score.
  */
-function rankSeason(teams: LeagueTeam[], weeks: Map<number, Map<number, TeamWeek>>, throughWeek: number) {
+function rankSeason(teams: LeagueTeam[], weeks: Map<number, Map<number, TeamWeek>>, throughWeek: number, rules: SeasonRules) {
     const winsBy = new Map<number, number>();
-    for (let w = 1; w <= throughWeek; w++) {
+    for (let w = firstCounting(rules); w <= throughWeek; w++) {
         const wr = rankWeek(teams, weeks, w);
         const anyScore = teams.some((t) => (weeks.get(t.memberId)?.get(w)?.total ?? 0) > 0);
         if (!anyScore) continue;
         for (const [id, rank] of wr) if (rank === 1) winsBy.set(id, (winsBy.get(id) ?? 0) + 1);
     }
     const rows = teams.map((t) => {
-        let total = 0;
-        for (let w = 1; w <= throughWeek; w++) total += weeks.get(t.memberId)?.get(w)?.total ?? 0;
         return {
             id: t.memberId,
-            total: r3(total),
+            ...seasonTotal(weeks.get(t.memberId), throughWeek, rules),
             wins: winsBy.get(t.memberId) ?? 0,
             last: r3(weeks.get(t.memberId)?.get(throughWeek)?.total ?? 0)
         };
     });
     rows.sort((a, b) => b.total - a.total || b.wins - a.wins || b.last - a.last || a.id - b.id);
     const ranks = assignRanks(rows, (a, b) => a.total === b.total && a.wins === b.wins && a.last === b.last);
-    return new Map(rows.map((r, i) => [r.id, { rank: ranks[i], total: r.total, wins: r.wins }]));
+    return new Map(rows.map((r, i) => [r.id, { rank: ranks[i], total: r.total, droppedWeek: r.droppedWeek, wins: r.wins }]));
 }
 
-export function buildStandings(teams: LeagueTeam[], weeks: Map<number, Map<number, TeamWeek>>, week: number): StandingRow[] {
+export function buildStandings(teams: LeagueTeam[], weeks: Map<number, Map<number, TeamWeek>>, week: number, rules: SeasonRules = EVERY_WEEK): StandingRow[] {
     if (teams.length === 0) return [];
-    const now = rankSeason(teams, weeks, week);
-    const prev = week > 1 ? rankSeason(teams, weeks, week - 1) : null;
+    const now = rankSeason(teams, weeks, week, rules);
+    const prev = week > rules.firstWeek ? rankSeason(teams, weeks, week - 1, { ...rules, live: false }) : null;
     const weekRanks = rankWeek(teams, weeks, week);
     const leader = Math.max(...Array.from(now.values()).map((v) => v.total));
     const rows: StandingRow[] = teams.map((team) => {
@@ -180,6 +210,7 @@ export function buildStandings(teams: LeagueTeam[], weeks: Map<number, Map<numbe
             prevRank,
             movement: prevRank === null ? 0 : prevRank - s.rank,
             total: s.total,
+            droppedWeek: s.droppedWeek,
             week: weeks.get(team.memberId)?.get(week) ?? null,
             weekRank: weekRanks.get(team.memberId) ?? teams.length,
             weeklyWins: s.wins,

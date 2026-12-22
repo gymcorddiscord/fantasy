@@ -138,6 +138,10 @@ export interface League {
     maxTeams: number | null;
     /** Teams with no lineup 3 weeks in a row are removed (never in a league without trades). */
     removeInactive: boolean;
+    /** The season week this league starts in. */
+    firstWeek: number;
+    /** The league's first week is practice and each team's lowest week after it is dropped. On unless the host turns it off. */
+    practiceAndDrop: boolean;
 }
 
 export interface LeagueMembership {
@@ -213,7 +217,9 @@ function toLeague(row: any, joinCode: string | null = null): League {
         leagueIcon: row.league_icon,
         autodraftCompletedAt: row.autodraft_completed_at ?? null,
         maxTeams: row.max_teams ?? null,
-        removeInactive: row.remove_inactive ?? true
+        removeInactive: row.remove_inactive ?? true,
+        firstWeek: row.first_week ?? 1,
+        practiceAndDrop: row.practice_and_drop ?? true
     };
 }
 
@@ -297,7 +303,8 @@ const LEAGUE_COLUMNS = `
     id, name, commissioner_id, roster_size, up_count, count_score, injury_trades_allowed, injury_trade_timing,
     late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
-    waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive
+    waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
+    first_week, practice_and_drop
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, leagues (${LEAGUE_COLUMNS})`;

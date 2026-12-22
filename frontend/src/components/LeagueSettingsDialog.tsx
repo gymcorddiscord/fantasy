@@ -58,6 +58,7 @@ export function LeagueSettingsDialog({
     const [rosterSize, setRosterSize] = useState(league.rosterSize);
     const [up, setUp] = useState(league.upCount);
     const [count, setCount] = useState(league.countScore);
+    const [practiceAndDrop, setPracticeAndDrop] = useState(league.practiceAndDrop);
     const [tradeMode, setTradeMode] = useState<TradeChoice>(tradeChoice(league));
     const usesWaivers = hasWaivers(tradeMode);
     const waiversStarted = league.tradeMode === 'waiver' && season.now.getTime() >= waiversOpenAt(league, season.season).getTime();
@@ -105,6 +106,7 @@ export function LeagueSettingsDialog({
         if (rosterSize !== league.rosterSize) p.roster_size = rosterSize;
         if (up !== league.upCount) p.up_count = up;
         if (count !== league.countScore) p.count_score = count;
+        if (practiceAndDrop !== league.practiceAndDrop) p.practice_and_drop = practiceAndDrop;
         const savedMode = tradeMode === 'both' ? 'waiver' : tradeMode;
         if (savedMode !== league.tradeMode) p.trade_mode = savedMode;
         if (usesWaivers && waiverDay !== league.waiverProcessDay) p.waiver_process_day = waiverDay;
@@ -122,7 +124,7 @@ export function LeagueSettingsDialog({
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
+    }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
 
     const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged || removeInactive !== league.removeInactive;
 
@@ -239,6 +241,18 @@ export function LeagueSettingsDialog({
                         )}
                         {scoringChanged && !seasonStarted && up < league.upCount && (
                             <p className="ls-warn">Teams with more than {up} up on an event lose their newest extra picks.</p>
+                        )}
+                        <label className="ls-check">
+                            <input type="checkbox" checked={practiceAndDrop} onChange={(e) => setPracticeAndDrop(e.target.checked)} />
+                            Week {league.firstWeek} is practice, and each team’s lowest week after that is dropped
+                        </label>
+                        <p className="ls-fine">
+                            {practiceAndDrop
+                                ? `Week ${league.firstWeek} scores show but don’t count toward the season total. Dropping starts when Week ${league.firstWeek + 2} ends.`
+                                : `Every week counts toward the season total, including Week ${league.firstWeek}.`}
+                        </p>
+                        {practiceAndDrop !== league.practiceAndDrop && seasonStarted && (
+                            <p className="ls-warn">This changes everyone’s season total right away, including weeks that already locked.</p>
                         )}
                     </div>
                 )}

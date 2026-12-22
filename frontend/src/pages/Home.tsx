@@ -6,7 +6,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useModals } from '../lib/ModalsContext';
 import { useSeason } from '../lib/SeasonContext';
 import { supabase } from '../lib/supabase';
-import { formatCountdown, formatLock, lockAt } from '../lib/season';
+import { formatCountdown, formatLock, lockAt, weekStatus } from '../lib/season';
 import { buildStandings, fetchLeagueTeams, fetchTeamWeeks } from '../lib/standings';
 import { EVENTS, EVENT_SHORT, Event, fmtScore, ordinal } from '../lib/lineups';
 import { LeagueBadge } from '../components/LeagueBadge';
@@ -71,7 +71,11 @@ export function Home() {
                         teamsCount = teams.length;
                         if (latestLocked >= 1) {
                             const weeks = await fetchTeamWeeks(m.leagueId, season.season);
-                            const row = buildStandings(teams, weeks, latestLocked).find((r) => r.team.memberId === m.id);
+                            const row = buildStandings(teams, weeks, latestLocked, {
+                                firstWeek: m.league.firstWeek,
+                                practiceAndDrop: m.league.practiceAndDrop,
+                                live: weekStatus(season.season, latestLocked, season.now) === 'live'
+                            }).find((r) => r.team.memberId === m.id);
                             rank = row?.rank ?? null;
                             total = row?.total ?? null;
                             lastWeekScore = row?.week?.total ?? 0;

@@ -75,7 +75,9 @@ export function Leaderboard() {
         return () => window.clearInterval(id);
     }, [status, membership, season.season]);
 
-    const standings = useMemo(() => (week >= 1 ? buildStandings(teams, weeks, week) : []), [teams, weeks, week]);
+    const practiceAndDrop = membership?.league.practiceAndDrop ?? true;
+    const firstWeek = membership?.league.firstWeek ?? 1;
+    const standings = useMemo(() => (week >= 1 ? buildStandings(teams, weeks, week, { firstWeek, practiceAndDrop, live: status === 'live' }) : []), [teams, weeks, week, firstWeek, practiceAndDrop, status]);
 
     if (loading || !membership) {
         return (
@@ -109,6 +111,7 @@ export function Leaderboard() {
     const you = standings.find((r) => r.team.memberId === membership.id) ?? null;
     const topWeek = [...standings].filter((r) => (r.week?.total ?? 0) > 0).sort((a, b) => a.weekRank - b.weekRank)[0] ?? null;
     const anyScores = standings.some((r) => (r.week?.scored ?? 0) > 0);
+    const practice = practiceAndDrop && week === firstWeek;
     const second = standings.find((r) => r.rank > 1) ?? null;
 
     return (
@@ -146,13 +149,13 @@ export function Leaderboard() {
                     <div className="lb-board__you">
                         <div className="lb-board__stat">
                             <span className="lb-board__big">{ordinal(you.rank)}</span>
-                            <span className="lb-board__cap">your place</span>
+                            <span className="lb-board__cap">{practice ? 'in practice' : 'your place'}</span>
                         </div>
                         <div className="lb-board__stat">
-                            <span className="lb-board__big">{fmtScore(you.total)}</span>
-                            <span className="lb-board__cap">season total</span>
+                            <span className="lb-board__big">{fmtScore(practice ? you.week?.total ?? 0 : you.total)}</span>
+                            <span className="lb-board__cap">{practice ? 'practice score' : 'season total'}</span>
                         </div>
-                        <div className="lb-board__stat">
+                        {!practice && <div className="lb-board__stat">
                             <span className="lb-board__big lb-board__big--sm">
                                 {you.rank === 1 && second
                                     ? `+${fmtScore(you.total - second.total)}`
@@ -161,7 +164,7 @@ export function Leaderboard() {
                                       : '—'}
                             </span>
                             <span className="lb-board__cap">{you.rank === 1 ? 'lead' : 'behind 1st'}</span>
-                        </div>
+                        </div>}
                     </div>
                 )}
                 {champion && champion.total > 0 && (
@@ -192,6 +195,8 @@ export function Leaderboard() {
                 </p>
             )}
 
+            {practice && <p className="lb-note">Week {week} is practice. These scores don’t count toward the season total, which starts with Week {week + 1}.</p>}
+
             {isMobile && <p className="lb-hint">Tap a team to see its lineup.</p>}
             {isMobile ? (
                 <ol className="lb-list">
@@ -208,6 +213,7 @@ export function Leaderboard() {
                                     <span className="lb-card__sub">
                                         {row.team.ownerName} · Week {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
                                     </span>
+                                    {row.droppedWeek !== null && <span className="lb-card__sub">Drops Week {row.droppedWeek}</span>}
                                 </span>
                                 <span className="lb-card__right">
                                     <span className="lb-num lb-card__total">{fmtScore(row.total)}</span>
@@ -257,6 +263,7 @@ export function Leaderboard() {
                                                     <span className="lb-team__owner">
                                                         {row.team.ownerName}
                                                         {row.weeklyWins > 0 && ` · ${row.weeklyWins} weekly win${row.weeklyWins === 1 ? '' : 's'}`}
+                                                        {row.droppedWeek !== null && ` · drops Week ${row.droppedWeek}`}
                                                     </span>
                                                 </span>
                                             </span>
@@ -292,6 +299,14 @@ export function Leaderboard() {
             )}
             {standings.some((r) => removed(r.team.memberId)) && (
                 <p className="lb-foot">Removed teams had no lineup 3 weeks in a row. They keep the points they earned.</p>
+            )}
+            {practiceAndDrop && !practice && (
+                <p className="lb-foot">
+                    Totals leave out Week {firstWeek} (practice) and each team’s lowest week after that.
+                    {week === firstWeek + 1 || (week === firstWeek + 2 && status === 'live')
+                        ? ` Dropping starts when Week ${firstWeek + 2} ends.`
+                        : status === 'live' && ` Week ${week} can be dropped once it ends.`}
+                </p>
             )}
             <p className="lb-foot">If teams tie, the one with more weekly wins ranks higher, then the one with the better score in the latest week.</p>
         </main>

@@ -215,6 +215,10 @@ function changeText({ what, from, to }: LeagueChange): string {
             return `changed Up ${fromTo()}`;
         case 'count_score':
             return `changed Count ${fromTo()}`;
+        case 'practice_and_drop':
+            return to === false
+                ? 'made every week count: no practice week, and no dropped week'
+                : 'made the first week practice and turned on dropping each team’s lowest week';
         case 'trade_mode':
             return `changed trades ${fromTo((v) => TRADE_CHOICE_LABEL[v as TradeMode] ?? v)}`;
         case 'waiver_process_day':
