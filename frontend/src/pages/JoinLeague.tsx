@@ -56,6 +56,7 @@ export function JoinLeague() {
     const [colors, setColors] = useState<string[]>([]);
 
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
+    const draftName = league?.draftStyle === 'live' ? 'Live draft' : 'Autodraft';
 
     // Someone who opens an invite link has already given us the code. Signed
     // in, they go straight to the league preview; signed out, they see which
@@ -200,13 +201,13 @@ export function JoinLeague() {
                             <div>
                                 <dt>Draft</dt>
                                 <dd>
-                                    {league.draftStyle !== 'autodraft'
+                                    {league.draftStyle === 'previously_drafted'
                                         ? `Already held. Add the ${league.rosterSize} gymnasts you drafted after you join.`
                                         : league.autodraftCompletedAt
-                                          ? 'The autodraft has already run.'
+                                          ? 'The draft is already done.'
                                           : league.autodraftStartAt
-                                            ? `Autodraft, ${formatLock(new Date(league.autodraftStartAt))}`
-                                            : 'Autodraft, time not set yet'}
+                                            ? `${draftName}, ${formatLock(new Date(league.autodraftStartAt))}`
+                                            : `${draftName}, time not set yet`}
                                 </dd>
                             </div>
                             <div>
@@ -263,8 +264,8 @@ export function JoinLeague() {
 
     if (step === 'welcome' && league && membership) {
         const next = isPreDraft(league)
-            ? { text: 'Next, rank the gymnasts you want so the autodraft can pick for you.', button: 'Go to my draft list', addsRoster: false }
-            : league.draftStyle !== 'autodraft' && season.phase === 'preseason'
+            ? { text: league.draftStyle === 'live' ? 'Next, rank the gymnasts you want before the live draft.' : 'Next, rank the gymnasts you want so the autodraft can pick for you.', button: 'Go to my draft list', addsRoster: false }
+            : league.draftStyle === 'previously_drafted' && season.phase === 'preseason'
               ? { text: 'Next, add the gymnasts you drafted.', button: 'Add my gymnasts', addsRoster: true }
               : { text: '', button: 'Go to my league', addsRoster: false };
         return (

@@ -312,18 +312,16 @@ function Shell() {
                                     </RequireAuth>
                                 }
                             />
-                            {/* Practice live draft. Test site only until picks are shared between players. */}
+                            {/* Practice live draft, test site only. Leagues that chose a live draft hold the real one at /draft. */}
                             {IS_TEST_SITE && <Route path="/live-draft" element={<LiveDraftEntry />} />}
-                            {IS_TEST_SITE && (
-                                <Route
-                                    path="/leagues/:membershipId/draft"
-                                    element={
-                                        <RequireAuth>
-                                            <LiveDraft />
-                                        </RequireAuth>
-                                    }
-                                />
-                            )}
+                            <Route
+                                path="/leagues/:membershipId/draft"
+                                element={
+                                    <RequireAuth>
+                                        <LiveDraft />
+                                    </RequireAuth>
+                                }
+                            />
                             <Route path="/credits" element={<Credits />} />
                             <Route path="/updates" element={<Updates />} />
                             <Route path="*" element={<Navigate to="/" replace />} />

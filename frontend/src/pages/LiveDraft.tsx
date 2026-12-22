@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button, Dropdown, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { useToast } from '../components/Toast';
 import { api, DraftOrder, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { GYMCORD_LIST } from '../lib/gymcordList';
+import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { MAX_LIST } from '../lib/draftList';
 import { EVENT_SHORT, EVENTS } from '../lib/lineups';
@@ -17,9 +19,11 @@ import {
     teamForPick,
     totalPicks
 } from '../lib/liveDraft';
+import { formatLock } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
 import { supabase } from '../lib/supabase';
+import { DraftControls, SettingsPatch, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
 import { GymnastSheet } from '../components/GymnastSheet';
@@ -130,11 +134,11 @@ export function LiveDraft() {
                     fetchLeagueTeams(m.leagueId),
                     supabase.from('draft_list_entries').select('gymnast_id').eq('league_member_id', m.id).order('rank')
                 ]);
-                teams = ts.map((t) => ({ id: t.memberId, name: t.teamName, color1: t.color1, color2: t.color2, owner: t.ownerName }));
+                teams = ts.map(toDraftTeam);
                 list = (saved.data ?? []).map((r) => r.gymnast_id as number);
             }
             if (cancelled) return;
-            const missing = Math.max(0, PRACTICE_TEAMS - teams.length);
+            const missing = m?.league.draftStyle === 'live' ? 0 : Math.max(0, PRACTICE_TEAMS - teams.length);
             teams = [...teams, ...FILLERS.slice(0, missing).map((f, i) => ({ ...f, id: -1 - i }))];
             const active = new Set(pool.map((g) => g.id));
             setSetup({
@@ -171,41 +175,62 @@ export function LiveDraft() {
         );
     }
     if (!setup) return <Loading />;
-    return <DraftRoom key={membershipId ?? 'sample'} setup={setup} saveKey={storageKey(membershipId)} />;
+    return setup.membership?.league.draftStyle === 'live' ? (
+        <SharedDraft key={membershipId} setup={setup} membership={setup.membership} />
+    ) : (
+        <PracticeDraft key={membershipId ?? 'sample'} setup={setup} saveKey={storageKey(membershipId)} />
+    );
 }
 
-function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
-    const { membership, pool, myTeamId, upCount, fresh } = setup;
-    const { user } = useAuth();
-    const season = useSeason();
-    const phone = useMediaQuery(MOBILE_QUERY);
+/** The real thing: everyone in the league picks in the same draft. */
+function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMembership }) {
+    const toast = useToast();
+    const draft = useSharedDraft({
+        leagueId: membership.leagueId,
+        myTeamId: setup.myTeamId,
+        initialTeams: setup.fresh.teams,
+        initialList: setup.fresh.list,
+        onError: useCallback((message: string) => toast(message, 'warning'), [toast])
+    });
+    // The league now has rosters, so the header's tabs change.
+    const phase = draft?.s.phase;
+    const before = useRef(phase);
+    useEffect(() => {
+        if (before.current === 'live' && phase === 'done') announceLeaguesChanged();
+        before.current = phase;
+    }, [phase]);
+    if (!draft) return <Loading />;
+    return <DraftRoom setup={setup} draft={draft} />;
+}
+
+interface PracticeControls extends DraftControls {
+    /** Play out every pick up to your next turn, or to the end if you're on autopick. */
+    skipAhead: () => void;
+    startOver: () => void;
+}
+
+/** Practice: this browser runs the draft, and the other teams pick on their own. */
+function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
+    const { pool, myTeamId, fresh } = setup;
     const [s, dispatch] = useReducer(draftReducer, fresh, (f) => loadSaved(saveKey, f));
-    const [tab, setTab] = useState<Tab>('pick');
-    const [selected, setSelected] = useState<Gymnast | null>(null);
-    const [sheet, setSheet] = useState<Gymnast | null>(null);
-    const [viewTeam, setViewTeam] = useState(myTeamId);
 
     useEffect(() => {
         localStorage.setItem(saveKey, JSON.stringify(s));
     }, [s, saveKey]);
 
-    const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
-    const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
     // Same rule as the autodraft: healthy gymnasts first, then season average.
     const byAverage = useMemo(() => {
         const hurt = (g: Gymnast) => (g.injuryStatus && g.injuryStatus !== 'healthy' ? 1 : 0);
         return [...pool].sort((a, b) => hurt(a) - hurt(b) || (b.seasonAverage ?? 0) - (a.seasonAverage ?? 0)).map((g) => g.id);
     }, [pool]);
-    const gymcordRanked = useMemo(() => GYMCORD_LIST.filter((id) => byId.has(id)), [byId]);
+    const gymcordRanked = useMemo(() => {
+        const ids = new Set(pool.map((g) => g.id));
+        return GYMCORD_LIST.filter((id) => ids.has(id));
+    }, [pool]);
 
     const n = s.picks.length;
     const live = s.phase === 'live';
-    const paused = live && s.pausedMs != null;
     const onClock = live ? teamForPick(s, n) : null;
-    const myTurn = onClock?.id === myTeamId;
-    const until = live ? picksUntil(s, myTeamId) : null;
-    const isHost = !membership || withHostOverride(membership.id, membership.league.commissionerId === user?.id || user?.role === 'admin');
-    const teamById = useMemo(() => new Map(s.teams.map((t) => [t.id, t])), [s.teams]);
 
     /** Who the site would pick for a team right now. Practice teams vary a little so drafts don't all look alike. */
     const autoChoice = useCallback(
@@ -230,6 +255,69 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
         // The list is read when the timer is set, so changing it resets only the wait that's left.
     }, [live, s.endsAt, onClock, myTeamId, s.autopick, s.picks, s.list, n, autoChoice]);
 
+    function skipAhead() {
+        const gone = new Set(s.picks.map((p) => p.gymnastId));
+        const picks: DraftPick[] = [];
+        for (let i = n; i < totalPicks(s); i++) {
+            const t = teamForPick(s, i);
+            if (t.id === myTeamId && !s.autopick) break;
+            const g = autoChoice(t.id, gone, s.list);
+            if (g == null) break;
+            gone.add(g);
+            picks.push({ teamId: t.id, gymnastId: g, auto: t.id === myTeamId });
+        }
+        dispatch({ type: 'pickMany', picks, at: Date.now() });
+    }
+
+    const draft: PracticeControls = {
+        s,
+        practice: true,
+        busy: false,
+        offline: false,
+        here: null,
+        settings: (patch) => dispatch({ type: 'settings', patch }),
+        start: () => dispatch({ type: 'start', at: Date.now() }),
+        pick: async (gymnastId) => {
+            dispatch({ type: 'pick', n, gymnastId, auto: false, at: Date.now() });
+            return true;
+        },
+        pause: () => dispatch({ type: 'pause', at: Date.now() }),
+        resume: () => dispatch({ type: 'resume', at: Date.now() }),
+        undo: () => dispatch({ type: 'undo' }),
+        setList: (list) => dispatch({ type: 'list', list }),
+        setAutopick: (on) => dispatch({ type: 'autopick', on }),
+        skipAhead,
+        startOver: () => dispatch({ type: 'reset', state: { ...fresh, order: s.order, seconds: s.seconds, teams: s.teams } })
+    };
+    return <DraftRoom setup={setup} draft={draft} />;
+}
+
+function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | PracticeControls }) {
+    const { membership, pool, myTeamId, upCount } = setup;
+    const { s, practice, busy } = draft;
+    const { user } = useAuth();
+    const season = useSeason();
+    const phone = useMediaQuery(MOBILE_QUERY);
+    const [tab, setTab] = useState<Tab>('pick');
+    const [selected, setSelected] = useState<Gymnast | null>(null);
+    const [sheet, setSheet] = useState<Gymnast | null>(null);
+    // A host who isn't playing watches and runs the draft without a team.
+    const playing = s.teams.some((t) => t.id === myTeamId);
+    const [viewTeam, setViewTeam] = useState(playing ? myTeamId : s.teams[0]?.id ?? 0);
+
+    const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
+    const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
+    const gymcordRanked = useMemo(() => GYMCORD_LIST.filter((id) => byId.has(id)), [byId]);
+
+    const n = s.picks.length;
+    const live = s.phase === 'live';
+    const paused = live && s.pausedMs != null;
+    const onClock = live ? teamForPick(s, n) : null;
+    const myTurn = onClock?.id === myTeamId;
+    const until = live ? picksUntil(s, myTeamId) : null;
+    const isHost = !membership || withHostOverride(membership.id, membership.league.commissionerId === user?.id || user?.role === 'admin');
+    const teamById = useMemo(() => new Map(s.teams.map((t) => [t.id, t])), [s.teams]);
+
     // If someone else drafts the gymnast you were looking at, clear her.
     useEffect(() => {
         if (selected && taken.has(selected.id)) setSelected(null);
@@ -253,33 +341,17 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
     }, [myTurn, paused, s.autopick]);
 
     function toggleList(g: Gymnast) {
-        dispatch({ type: 'list', list: s.list.includes(g.id) ? s.list.filter((id) => id !== g.id) : [...s.list, g.id] });
+        draft.setList(s.list.includes(g.id) ? s.list.filter((id) => id !== g.id) : [...s.list, g.id]);
     }
 
-    function draft(g: Gymnast) {
-        dispatch({ type: 'pick', n, gymnastId: g.id, auto: false, at: Date.now() });
-        setSelected(null);
-    }
-
-    /** Practice only: play out every pick up to your next turn, or to the end if you're on autopick. */
-    function skipAhead() {
-        const gone = new Set(s.picks.map((p) => p.gymnastId));
-        const picks: DraftPick[] = [];
-        for (let i = n; i < totalPicks(s); i++) {
-            const t = teamForPick(s, i);
-            if (t.id === myTeamId && !s.autopick) break;
-            const g = autoChoice(t.id, gone, s.list);
-            if (g == null) break;
-            gone.add(g);
-            picks.push({ teamId: t.id, gymnastId: g, auto: t.id === myTeamId });
-        }
-        dispatch({ type: 'pickMany', picks, at: Date.now() });
+    async function pick(g: Gymnast) {
+        if (await draft.pick(g.id)) setSelected(null);
     }
 
     function startOver() {
         setSelected(null);
         setTab('pick');
-        dispatch({ type: 'reset', state: { ...fresh, order: s.order, seconds: s.seconds, teams: s.teams } });
+        if ('startOver' in draft) draft.startOver();
         window.scrollTo(0, 0);
     }
 
@@ -298,14 +370,15 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
             <main className="page ld">
                 {back}
                 <Lobby
-                    s={s}
                     myTeamId={myTeamId}
                     isHost={isHost}
                     byId={byId}
-                    onSettings={(patch) => dispatch({ type: 'settings', patch })}
-                    onUseGymcord={() => dispatch({ type: 'list', list: gymcordRanked })}
+                    draft={draft}
+                    playing={playing}
+                    startAt={practice ? null : membership?.league.autodraftStartAt ?? null}
+                    onUseGymcord={() => draft.setList(gymcordRanked)}
                     onStart={() => {
-                        dispatch({ type: 'start', at: Date.now() });
+                        draft.start();
                         window.scrollTo(0, 0);
                     }}
                 />
@@ -322,14 +395,19 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
             <main className="page ld">
                 {back}
                 <section className="tr-card ld-done">
-                    <span className="tr-kicker">Practice draft</span>
+                    <span className="tr-kicker">{practice ? 'Practice draft' : 'Live draft'}</span>
                     <h1 className="tr-title">Draft finished</h1>
                     <p className="tr-meta">
-                        All {totalPicks(s)} picks are in. This was practice, so no real rosters changed.
+                        All {totalPicks(s)} picks are in. {practice ? 'This was practice, so no real rosters changed.' : playing ? 'Your team is ready.' : 'Every team is set.'}
                     </p>
                     <div className="ld-actions">
-                        <Button onClick={startOver}>Draft again</Button>
-                        {membership && (
+                        {practice && <Button onClick={startOver}>Draft again</Button>}
+                        {!practice && membership && playing && (
+                            <Link to={`/leagues/${membership.id}/lineups`} className="gds-button gds-button--primary">
+                                Set your Week 1 lineup
+                            </Link>
+                        )}
+                        {practice && membership && (
                             <Link to={`/leagues/${membership.id}`} className="gds-button gds-button--secondary">
                                 Back to league
                             </Link>
@@ -350,11 +428,13 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
 
     const last = n > 0 ? s.picks[n - 1] : null;
     const lastG = last && byId.get(last.gymnastId);
-    const lastLine = last && lastG ? `${last.teamId === myTeamId ? 'You' : teamById.get(last.teamId)?.name} picked ${lastG.firstName} ${lastG.lastName}` : null;
+    const lastLine = last && lastG ? `${last.teamId === myTeamId ? 'You' : teamById.get(last.teamId)?.name} ${last.auto && !practice ? 'automatically got' : 'picked'} ${lastG.firstName} ${lastG.lastName}` : null;
     const turnLine = paused
         ? 'Draft paused'
         : myTurn
           ? 'Your pick'
+          : !playing
+            ? `${onClock?.name} is up`
           : until == null
             ? 'Your team is full'
             : until === 1
@@ -376,11 +456,11 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
             taken={taken}
             byId={byId}
             autopick={s.autopick}
-            onAutopick={(on) => dispatch({ type: 'autopick', on })}
-            onChange={(list) => dispatch({ type: 'list', list })}
+            onAutopick={draft.setAutopick}
+            onChange={draft.setList}
             onUseGymcord={() => {
                 const have = new Set(s.list);
-                dispatch({ type: 'list', list: [...s.list, ...gymcordRanked.filter((id) => !have.has(id) && !taken.has(id))] });
+                draft.setList([...s.list, ...gymcordRanked.filter((id) => !have.has(id) && !taken.has(id))]);
             }}
             onPick={myTurn && !paused ? setSelected : undefined}
             onOpen={setSheet}
@@ -397,7 +477,7 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
                             Round {Math.floor(n / s.teams.length) + 1} of {s.rounds} · Pick {n + 1}
                         </span>
                         <strong className="ld-top__turn">{turnLine}</strong>
-                        {onClock && !myTurn && (
+                        {onClock && !myTurn && (playing || paused) && (
                             <span className="ld-top__team">
                                 <TeamBadge color1={onClock.color1} color2={onClock.color2} size="sm" />
                                 <span className="tr-ellipsis">{onClock.name} {paused ? 'is next' : 'is picking'}</span>
@@ -409,34 +489,38 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
                             </span>
                         )}
                     </div>
-                    <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} />
+                    <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
                 </div>
                 <UpNext s={s} myTeamId={myTeamId} />
             </section>
 
             <div className="ld-tools">
                 <span className="ld-last" aria-live="polite">
-                    {lastLine ?? 'Practice draft: the other teams pick on their own.'}
+                    {draft.offline ? 'Connection lost. Trying again.' : lastLine ?? (practice ? 'Practice draft: the other teams pick on their own.' : 'The draft is on.')}
                 </span>
                 <div className="ld-tools__btns">
-                    {paused ? (
-                        <button type="button" className="tr-text-btn" onClick={() => dispatch({ type: 'resume', at: Date.now() })}>
+                    {paused && (isHost || practice) && (
+                        <button type="button" className="tr-text-btn" disabled={busy} onClick={draft.resume}>
                             Resume
                         </button>
-                    ) : (
-                        isHost && (
-                            <button type="button" className="tr-text-btn ld-quiet" onClick={() => dispatch({ type: 'pause', at: Date.now() })}>
-                                Pause
-                            </button>
-                        )
+                    )}
+                    {!paused && isHost && (
+                        <button type="button" className="tr-text-btn ld-quiet" disabled={busy} onClick={draft.pause}>
+                            Pause
+                        </button>
                     )}
                     {isHost && (
-                        <button type="button" className="tr-text-btn ld-quiet" disabled={n === 0} onClick={() => dispatch({ type: 'undo' })}>
+                        <button type="button" className="tr-text-btn ld-quiet" disabled={busy || n === 0} onClick={draft.undo}>
                             Undo last pick
                         </button>
                     )}
-                    {(!myTurn || s.autopick) && (
-                        <button type="button" className="tr-text-btn" onClick={skipAhead}>
+                    {!practice && s.autopick && (
+                        <button type="button" className="tr-text-btn" disabled={busy} onClick={() => draft.setAutopick(false)}>
+                            Turn off autopick
+                        </button>
+                    )}
+                    {'skipAhead' in draft && (!myTurn || s.autopick) && (
+                        <button type="button" className="tr-text-btn" onClick={draft.skipAhead}>
                             {s.autopick || until == null ? 'Skip to the end' : 'Skip to my pick'}
                         </button>
                     )}
@@ -453,7 +537,7 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
                                 ['teams', 'Teams'],
                                 ['board', 'Board']
                             ] as [Tab, string][]
-                        ).map(([id, label]) => (
+                        ).filter(([id]) => playing || id !== 'list').map(([id, label]) => (
                             <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
                                 {label}
                             </button>
@@ -481,7 +565,7 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
                         {tab === 'board' && board}
                     </section>
                     <div className="ld-side">
-                        <section className="tr-card">{listPanel}</section>
+                        {playing && <section className="tr-card">{listPanel}</section>}
                         <section className="tr-card">{teams}</section>
                     </div>
                 </div>
@@ -493,15 +577,17 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
                         <GymnastLine g={selected} onOpen={setSheet} />
                         <div className="ld-pickbar__btns">
                             {!myTurn && isHost && onClock && (
-                                <Button variant="tertiary" className="ld-quiet" onClick={() => draft(selected)}>
+                                <Button variant="tertiary" className="ld-quiet" disabled={busy} onClick={() => pick(selected)}>
                                     Pick for {onClock.name}
                                 </Button>
                             )}
-                            <Button variant={myTurn || onList ? 'secondary' : 'primary'} onClick={() => toggleList(selected)}>
-                                {onList ? 'Take off draft list' : 'Add to draft list'}
-                            </Button>
+                            {playing && (
+                                <Button variant={myTurn || onList ? 'secondary' : 'primary'} onClick={() => toggleList(selected)}>
+                                    {onList ? 'Take off draft list' : 'Add to draft list'}
+                                </Button>
+                            )}
                             {myTurn && (
-                                <Button disabled={paused} onClick={() => draft(selected)}>
+                                <Button disabled={paused || busy} onClick={() => pick(selected)}>
                                     Draft {selected.lastName}
                                 </Button>
                             )}
@@ -517,22 +603,27 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
 // ---------------------------------------------------------------------------
 
 function Lobby({
-    s,
+    draft,
+    playing,
+    startAt,
     myTeamId,
     isHost,
     byId,
-    onSettings,
     onUseGymcord,
     onStart
 }: {
-    s: DraftState;
+    draft: DraftControls;
+    playing: boolean;
+    /** When the league planned to draft. Null in practice. */
+    startAt: string | null;
     myTeamId: number;
     isHost: boolean;
     byId: Map<number, Gymnast>;
-    onSettings: (patch: Partial<Pick<DraftState, 'order' | 'seconds' | 'teams'>>) => void;
     onUseGymcord: () => void;
     onStart: () => void;
 }) {
+    const { s, practice, here } = draft;
+    const onSettings = (patch: SettingsPatch) => draft.settings(patch);
     function move(i: number, dir: -1 | 1) {
         const next = [...s.teams];
         [next[i], next[i + dir]] = [next[i + dir], next[i]];
@@ -551,12 +642,18 @@ function Lobby({
     return (
         <>
             <section className="tr-card ld-hero">
-                <span className="tr-kicker">Practice draft</span>
+                {practice && <span className="tr-kicker">Practice draft</span>}
                 <h1 className="tr-title">Live draft</h1>
-                <p className="tr-meta">
-                    Teams take turns picking until everyone has {s.rounds} gymnasts. Here the other teams pick on their own, and nothing changes your real roster.
-                </p>
-                <Button onClick={onStart}>Start practice draft</Button>
+                {practice ? (
+                    <>
+                        <p className="tr-meta">
+                            Teams take turns picking until everyone has {s.rounds} gymnasts. Here the other teams pick on their own, and nothing changes your real roster.
+                        </p>
+                        <Button onClick={onStart}>Start practice draft</Button>
+                    </>
+                ) : (
+                    <StartPanel draft={draft} startAt={startAt} isHost={isHost} onStart={onStart} />
+                )}
             </section>
             <div className="ld-lobby">
                 <section className="tr-card">
@@ -575,6 +672,7 @@ function Lobby({
                                 <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
                                 <span className="ls-order__name">
                                     {t.name} {t.id === myTeamId ? <span className="tr-you">You</span> : <span className="ls-fine ld-owner">· {t.owner}</span>}
+                                    {here?.has(t.id) && t.id !== myTeamId && <span className="ls-fine"> · Here</span>}
                                 </span>
                                 {isHost && (
                                     <>
@@ -621,29 +719,85 @@ function Lobby({
                             )}
                         </div>
                     </section>
-                    <section className="tr-card">
-                        <h2>Your draft list</h2>
-                        <p className="tr-fine">
-                            If your time runs out, you get the top gymnast left on your draft list. Without one, you get the best healthy gymnast left.
-                        </p>
-                        {top.length > 0 ? (
-                            <p className="ls-preview">
-                                <strong>{s.list.length} listed.</strong> First up: {top.map((g) => `${g.firstName} ${g.lastName}`).join(', ')}.
+                    {playing && (
+                        <section className="tr-card">
+                            <h2>Your draft list</h2>
+                            <p className="tr-fine">
+                                If your time runs out, you get the top gymnast left on your draft list. Without one, you get the best healthy gymnast left.
                             </p>
-                        ) : (
-                            <div className="dl-gcl">
-                                <div>
-                                    <strong>Gymcord list</strong>
-                                    <span>{GYMCORD_LIST.length} gymnasts ranked by the Gymcord community</span>
+                            {top.length > 0 ? (
+                                <p className="ls-preview">
+                                    <strong>{s.list.length} listed.</strong> First up: {top.map((g) => `${g.firstName} ${g.lastName}`).join(', ')}.
+                                </p>
+                            ) : (
+                                <div className="dl-gcl">
+                                    <div>
+                                        <strong>Gymcord list</strong>
+                                        <span>{GYMCORD_LIST.length} gymnasts ranked by the Gymcord community</span>
+                                    </div>
+                                    <Button variant="secondary" onClick={onUseGymcord}>
+                                        Use this list
+                                    </Button>
                                 </div>
-                                <Button variant="secondary" onClick={onUseGymcord}>
-                                    Use this list
-                                </Button>
-                            </div>
-                        )}
-                    </section>
+                            )}
+                            {!practice && (
+                                <label className="ls-check">
+                                    <input type="checkbox" checked={s.autopick} disabled={draft.busy} onChange={(e) => draft.setAutopick(e.target.checked)} />
+                                    Can't make it? Autopick from my list.
+                                </label>
+                            )}
+                        </section>
+                    )}
                 </div>
             </div>
+        </>
+    );
+}
+
+/** Before a real draft: when it is, who's here, and for the host a way to start it. */
+function StartPanel({ draft, startAt, isHost, onStart }: { draft: DraftControls; startAt: string | null; isHost: boolean; onStart: () => void }) {
+    const { s, here, busy } = draft;
+    const [sure, setSure] = useState(false);
+    const season = useSeason();
+    const total = s.teams.length;
+    const count = s.teams.filter((t) => here?.has(t.id)).length;
+    const early = Boolean(startAt && season.now.getTime() < new Date(startAt).getTime());
+    let action: ReactNode;
+    if (!isHost) action = <p className="tr-meta">Keep this page open. The draft appears here when your league host starts it.</p>;
+    else if (total < 2) action = <p className="tr-meta">You need at least two teams to draft. Invite your players first.</p>;
+    else if (sure && (count < total || early)) {
+        action = (
+            <>
+                <p className="tr-meta">
+                    {count < total
+                        ? `${total - count === 1 ? "1 player isn't" : `${total - count} players aren't`} here yet. When their time runs out, the site picks for them.`
+                        : "It's earlier than planned, but everyone is here."}{' '}
+                    No one can join the league once you start.
+                </p>
+                <div className="ld-actions">
+                    <Button disabled={busy} onClick={onStart}>
+                        Start now
+                    </Button>
+                    <Button variant="tertiary" onClick={() => setSure(false)}>
+                        Wait
+                    </Button>
+                </div>
+            </>
+        );
+    } else {
+        action = (
+            <Button disabled={busy} onClick={() => (count < total || early ? setSure(true) : onStart())}>
+                Start the draft
+            </Button>
+        );
+    }
+    return (
+        <>
+            <p className="tr-meta">
+                {startAt && <strong>{formatLock(new Date(startAt))}. </strong>}
+                {count} of {total} {total === 1 ? 'player is' : 'players are'} here. Teams take turns picking until everyone has {s.rounds} gymnasts.
+            </p>
+            {action}
         </>
     );
 }
@@ -672,7 +826,7 @@ function Rounds({ s, myTeamId }: { s: DraftState; myTeamId: number }) {
     );
 }
 
-function TurnClock({ endsAt, pausedMs, seconds }: { endsAt: number | null; pausedMs: number | null; seconds: number }) {
+function TurnClock({ endsAt, pausedMs, seconds, mine }: { endsAt: number | null; pausedMs: number | null; seconds: number; mine: boolean }) {
     const [, tick] = useState(0);
     useEffect(() => {
         if (endsAt == null) return;
@@ -682,7 +836,7 @@ function TurnClock({ endsAt, pausedMs, seconds }: { endsAt: number | null; pause
     const ms = Math.min(seconds * 1000, Math.max(0, endsAt != null ? endsAt - Date.now() : pausedMs ?? 0));
     const secs = Math.ceil(ms / 1000);
     return (
-        <div className={`ld-clock${endsAt != null && secs <= 10 ? ' ld-clock--low' : ''}`} role="timer" aria-label={`${secs} seconds left`}>
+        <div className={`ld-clock${mine && endsAt != null && secs <= 10 ? ' ld-clock--low' : ''}`} role="timer" aria-label={`${secs} seconds left`}>
             {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}
             <span className="ld-clock__bar" aria-hidden="true">
                 <span style={{ width: `${(ms / (seconds * 1000)) * 100}%` }} />
@@ -925,7 +1079,7 @@ function Board({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Map<number,
                                                 </span>
                                             </button>
                                         ) : (
-                                            <span className="ld-board__n">{now ? 'Picking' : i + 1}</span>
+                                            <span className="ld-board__n">{now ? 'Picking' : i < n ? 'Skipped' : i + 1}</span>
                                         )}
                                     </td>
                                 );

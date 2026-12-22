@@ -31,10 +31,8 @@ const DRAFT_ORDER: Record<string, string> = {
 function howDrafted(league: League): string {
     const done = Boolean(league.autodraftCompletedAt);
     const order = league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : '';
-    // Live drafts between players aren't out yet; 'live' is the value they'll use.
-    const style: string = league.draftStyle;
-    if (style === 'autodraft') return `Autodraft. The site ${done ? 'picked' : 'picks'} for every team from the players' draft lists${order}.`;
-    if (style === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.`;
+    if (league.draftStyle === 'autodraft') return `Autodraft. The site ${done ? 'picked' : 'picks'} for every team from the players' draft lists${order}.`;
+    if (league.draftStyle === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.${done ? '' : " If a team's time runs out, it gets the top gymnast left on its draft list."}`;
     return 'On Discord, or anywhere else outside this site. Each player then adds the gymnasts they drafted.';
 }
 
@@ -173,7 +171,7 @@ export function LeagueInfo() {
                                 {formatLock(new Date(league.autodraftCompletedAt!))}. <Link to={`/leagues/${membership.id}/draft-results`}>Draft results</Link>
                             </Rule>
                         ) : (
-                            league.draftStyle === 'autodraft' && (
+                            league.draftStyle !== 'previously_drafted' && (
                                 <Rule label="Draft time">{league.autodraftStartAt ? formatLock(new Date(league.autodraftStartAt)) : 'Not set yet'}</Rule>
                             )
                         )}

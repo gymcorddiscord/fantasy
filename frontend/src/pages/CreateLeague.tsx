@@ -8,6 +8,7 @@ import {
     ButterflyIcon,
     CheckIcon,
     ClipboardTextIcon,
+    ClockIcon,
     CoinsIcon,
     ConfettiIcon,
     CopyIcon,
@@ -53,6 +54,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
 import { waiverDayLabel } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
+import { LIVE_DRAFTS } from '../lib/liveDraft';
 
 export const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.Element }[] = [
     { value: 'books', label: 'Books', icon: <BooksIcon size={20} /> },
@@ -261,8 +263,9 @@ export function CreateLeague() {
         setActivePresetLabel(null);
     }
 
-    const autodraftTooLate = draftStyle === 'autodraft' && autodraftStart.getTime() > autodraftDeadline().getTime();
-    const autodraftInPast = draftStyle === 'autodraft' && autodraftStart.getTime() <= season.now.getTime();
+    const draftsOnSite = draftStyle !== 'previously_drafted';
+    const autodraftTooLate = draftsOnSite && autodraftStart.getTime() > autodraftDeadline().getTime();
+    const autodraftInPast = draftsOnSite && autodraftStart.getTime() <= season.now.getTime();
     const autodraftClosed = season.now.getTime() >= autodraftDeadline().getTime();
     const badDraftTime = autodraftTooLate || autodraftInPast;
     const step0Valid =
@@ -298,8 +301,8 @@ export function CreateLeague() {
                 upCount,
                 countScore,
                 draftStyle,
-                draftOrder: draftStyle === 'autodraft' ? draftOrder : null,
-                autodraftStartAt: draftStyle === 'autodraft' ? autodraftStart : null,
+                draftOrder: draftsOnSite ? draftOrder : null,
+                autodraftStartAt: draftsOnSite ? autodraftStart : null,
                 randomDraftOrder: draftStyle === 'autodraft' && firstPick === 'random',
                 tradeMode,
                 manualInjuryTrades: manualInjuryTrades === 'Yes',
@@ -374,9 +377,9 @@ export function CreateLeague() {
         setWaiverPriority('reverse_snake');
     }
 
-    // The league page is already open underneath, so an autodraft host only
+    // The league page is already open underneath, so a host who drafts on the site only
     // has to close this to reach their draft list.
-    const addsRoster = createdLeague?.draftStyle !== 'autodraft' && season.phase === 'preseason';
+    const addsRoster = createdLeague?.draftStyle === 'previously_drafted' && season.phase === 'preseason';
     function handleNextStep() {
         if (!createdMembership) return;
         const id = createdMembership.id;
@@ -440,7 +443,7 @@ export function CreateLeague() {
                         <div className="wizard-footer wizard-footer--stacked">
                             {createdMembership?.isPlaying && (
                                 <Button onClick={handleNextStep} style={{ width: '100%' }}>
-                                    {createdLeague.draftStyle === 'autodraft' ? 'Go to my draft list' : addsRoster ? 'Add my gymnasts' : 'Go to my league'}
+                                    {createdLeague.draftStyle !== 'previously_drafted' ? 'Go to my draft list' : addsRoster ? 'Add my gymnasts' : 'Go to my league'}
                                 </Button>
                             )}
                             {(addsRoster || !createdMembership?.isPlaying) && (
@@ -655,9 +658,19 @@ export function CreateLeague() {
                                         disabled={autodraftClosed}
                                         onClick={() => setDraftStyle('autodraft')}
                                     />
+                                    {LIVE_DRAFTS && (
+                                        <ChoiceCard
+                                            selected={draftStyle === 'live'}
+                                            icon={<ClockIcon size={22} />}
+                                            title="Live draft"
+                                            desc={autodraftClosed ? `Closed for this season. It had to be by ${formatLock(autodraftDeadline())}.` : 'Everyone comes to the site at the time you set and takes turns picking on a clock.'}
+                                            disabled={autodraftClosed}
+                                            onClick={() => setDraftStyle('live')}
+                                        />
+                                    )}
                                 </div>
 
-                                {draftStyle === 'autodraft' && (
+                                {draftsOnSite && (
                                     <>
                                         <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
@@ -703,9 +716,9 @@ export function CreateLeague() {
                                                 </Text>
                                             </div>
                                         )}
-                                        <DateTimePicker label="Autodraft time" value={autodraftStart} onChange={setAutodraftStart} />
+                                        <DateTimePicker label={draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={autodraftStart} onChange={setAutodraftStart} />
                                         <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
-                                            {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The autodraft has to run by {formatLock(autodraftDeadline())}.
+                                            {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(autodraftDeadline())}.
                                         </p>
                                     </>
                                 )}

@@ -63,7 +63,7 @@ export interface Gymnast {
     team: NcaaTeam;
 }
 
-export type DraftStyle = 'previously_drafted' | 'autodraft';
+export type DraftStyle = 'previously_drafted' | 'autodraft' | 'live';
 export type DraftOrder = 'snake' | 'rotating' | 'fixed';
 export type TradeMode = 'no_trades' | 'waiver';
 export type WaiverPriority = 'reverse_snake' | 'reverse_rotating' | 'reverse_fixed';
@@ -512,9 +512,9 @@ export const api = {
                     other_trade_rules: null,
                     theme_text: params.themeText.trim() || null,
                     draft_style: params.draftStyle,
-                    draft_order: params.draftStyle === 'autodraft' ? params.draftOrder : null,
+                    draft_order: params.draftStyle !== 'previously_drafted' ? params.draftOrder : null,
+                    autodraft_start_at: params.draftStyle !== 'previously_drafted' ? params.autodraftStartAt?.toISOString() : null,
                     random_draft_order: params.draftStyle === 'autodraft' && params.randomDraftOrder,
-                    autodraft_start_at: params.draftStyle === 'autodraft' ? params.autodraftStartAt?.toISOString() : null,
                     trade_mode: params.tradeMode,
                     waiver_process_day: isWaiver ? params.waiverProcessDay : null,
                     waiver_priority: isWaiver ? params.waiverPriority : null,

@@ -224,15 +224,15 @@ export function Trades() {
                 <p>
                     {draftWhen(league, season.now)} {tradesStart}
                 </p>
-            ) : league.draftStyle === 'autodraft' ? (
+            ) : league.draftStyle !== 'previously_drafted' ? (
                 <p>Your team is set from the draft. {tradesStart}</p>
             ) : (
                 <p>
                     {tradesStart} Until then, add and drop gymnasts on the Draft tab. Whoever adds a gymnast first gets her.
                 </p>
             )}
-            {/* The Draft tab goes away once an autodraft has run, so there's no roster page to send people to. */}
-            {!isPreDraft(league) && league.draftStyle === 'autodraft' ? (
+            {/* The Draft tab goes away once a draft on the site is done, so there's no roster page to send people to. */}
+            {!isPreDraft(league) && league.draftStyle !== 'previously_drafted' ? (
                 <Link to={`/leagues/${membership.id}/lineups`} className="tr-cta">
                     Set your Week 1 lineup
                 </Link>
@@ -873,7 +873,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                         return (
                             <li key={t.id} className={`tr-tx tr-tx--${t.kind}`}>
                                 <div className="tr-tx__head">
-                                    <span className={`tr-chip tr-chip--${t.kind}`}>{KIND_LABEL[t.kind]}</span>
+                                    <span className={`tr-chip tr-chip--${t.kind}`}>{t.kind === 'autodraft' && t.note ? t.note : KIND_LABEL[t.kind]}</span>
                                     <time className="tr-muted">{formatWhen(t.createdAt)}</time>
                                     <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
                                 </div>
@@ -902,7 +902,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                                         );
                                     })}
                                 </div>
-                                {t.note && <p className="tr-tx__note">“{t.note}”</p>}
+                                {t.note && t.kind !== 'autodraft' && <p className="tr-tx__note">“{t.note}”</p>}
                             </li>
                         );
                     })}

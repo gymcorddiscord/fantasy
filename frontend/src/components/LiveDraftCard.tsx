@@ -1,21 +1,62 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { LeagueMembership } from '../lib/api';
 import { IS_TEST_SITE } from '../lib/season';
+import { supabase } from '../lib/supabase';
+import type { DraftView } from '../lib/useSharedDraft';
 import '../styles/league.css';
 import '../styles/trades.css';
 import '../styles/live-draft.css';
 
-/** Way into the live draft from the Draft tab. Test site only until drafts are shared between players. */
-export function LiveDraftCard({ membershipId }: { membershipId: number }) {
-    if (!IS_TEST_SITE) return null;
+/** Way into the draft room from the Draft tab: the league's own live draft, or a practice one (test site only). */
+export function LiveDraftCard({ membership, onDone }: { membership: LeagueMembership; onDone?: () => void }) {
+    const real = membership.league.draftStyle === 'live' && !membership.league.autodraftCompletedAt;
+    const phase = useDraftPhase(real ? membership.leagueId : null);
+    useEffect(() => {
+        if (phase === 'done') onDone?.();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [phase]);
+
+    if (!real && (!IS_TEST_SITE || !membership.isPlaying)) return null;
+    const on = phase === 'live';
     return (
         <section className="lg-panel lg-panel--row" aria-label="Live draft">
             <div>
-                <h2 className="tr-h2">Live draft</h2>
-                <p className="tr-meta">Take turns picking on a clock. Practice with your league's teams.</p>
+                <h2 className="tr-h2">{on ? 'The draft is on' : 'Live draft'}</h2>
+                <p className="tr-meta">
+                    {!real
+                        ? "Take turns picking on a clock. Practice with your league's teams."
+                        : on
+                          ? 'Teams are picking now.'
+                          : 'Teams take turns picking here. Come in a few minutes early.'}
+                </p>
             </div>
-            <Link to={`/leagues/${membershipId}/draft`} className="gds-button gds-button--secondary">
-                Open practice draft
+            <Link to={`/leagues/${membership.id}/draft`} className={`gds-button gds-button--${on ? 'primary' : 'secondary'}`}>
+                {!real ? 'Open practice draft' : on ? 'Join the draft' : 'Open the draft room'}
             </Link>
         </section>
     );
+}
+
+/** Looks in on a league's live draft every so often, without counting as being in the room. */
+function useDraftPhase(leagueId: number | null): DraftView['phase'] | null {
+    const [phase, setPhase] = useState<DraftView['phase'] | null>(null);
+    useEffect(() => {
+        if (leagueId == null) return;
+        let stopped = false;
+        async function look() {
+            if (document.hidden) return;
+            const { data } = await supabase.rpc('live_draft_sync', { p_league: leagueId, p_have: 0, p_undos: 0, p_here: false });
+            if (!stopped && data) setPhase((data as DraftView).phase);
+        }
+        look();
+        const id = window.setInterval(look, 10_000);
+        document.addEventListener('visibilitychange', look);
+        return () => {
+            stopped = true;
+            window.clearInterval(id);
+            document.removeEventListener('visibilitychange', look);
+        };
+    }, [leagueId]);
+    return phase;
 }

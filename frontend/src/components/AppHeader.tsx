@@ -25,13 +25,14 @@ import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
 import { LEAGUES_CHANGED } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
+import { isPreDraft } from '../lib/predraft';
 
 
-/** The Draft tab only matters until rosters are set: once Week 1 locks, or an autodraft has run. */
+/** The Draft tab only matters until rosters are set: once Week 1 locks, or the league has drafted on the site. */
 function draftIsOver(m: LeagueMembership | undefined, preseason: boolean): boolean {
     if (!m) return false;
     if (!preseason) return true;
-    return m.league.draftStyle === 'autodraft' && Boolean(m.league.autodraftCompletedAt);
+    return m.league.draftStyle !== 'previously_drafted' && Boolean(m.league.autodraftCompletedAt);
 }
 
 export function AppHeader() {
@@ -203,8 +204,8 @@ export function AppHeader() {
                 ? navigate(`/leagues/${membershipId}/leaderboard?week=${week}`)
                 : navigate(`/leagues/${membershipId}/lineups/${week}`);
         const hideDraft = draftIsOver(thisMembership, season.phase === 'preseason');
-        // Until an autodraft runs there are no lineups to set, so the week pill just says Preseason.
-        const predraft = Boolean(thisMembership && thisMembership.league.draftStyle === 'autodraft' && !thisMembership.league.autodraftCompletedAt);
+        // Until the draft happens there are no lineups to set, so the week pill just says Preseason.
+        const predraft = isPreDraft(thisMembership?.league);
         const weekOpen = weekOptions.find((w) => w.value === viewedWeek)?.statusLabel === 'OPEN';
         return (
             <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}${predraft ? ' app-header--predraft' : ''}${weekOpen ? ' app-header--week-open' : ''}`}>

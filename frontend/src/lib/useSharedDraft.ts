@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DraftOrder } from './api';
+import type { DraftState, DraftTeam } from './liveDraft';
+import { fetchLeagueTeams } from './standings';
+import { supabase } from './supabase';
+import { tradeErrorMessage } from './trades';
+
+/**
+ * A live draft shared by everyone in the league. The database owns the draft
+ * (db/migrations/20261222_live_draft.sql): whose turn it is, the clock, and
+ * every pick. This hook asks it for changes every couple of seconds and sends
+ * it what this player does.
+ */
+
+/** What the live_draft_* database functions return. */
+export interface DraftView {
+    /** Database clock (ms), so a wrong clock on someone's phone doesn't matter. */
+    now: number;
+    phase: 'lobby' | 'live' | 'done';
+    teams: number[];
+    order: DraftOrder;
+    rounds: number;
+    seconds: number;
+    n: number;
+    undos: number;
+    ends_at: number | null;
+    paused_ms: number | null;
+    autopick: boolean;
+    /** Teams whose player has the draft room open. */
+    here: number[];
+    /** The picks from this number on: [team, gymnast, automatic]. */
+    from: number;
+    picks: [number | null, number | null, boolean][];
+}
+
+const POLL = { lobby: 3000, live: 2000, hidden: 5000 };
+
+export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'seconds' | 'teams'>>;
+
+export interface DraftControls {
+    s: DraftState;
+    /** One browser playing against made-up opponents, or a real draft. */
+    practice: boolean;
+    /** Waiting for the database to confirm what you just did. */
+    busy: boolean;
+    /** Several updates in a row have failed. */
+    offline: boolean;
+    /** Teams in the draft room now. Null in practice. */
+    here: Set<number> | null;
+    settings: (patch: SettingsPatch) => void;
+    start: () => void;
+    /** Resolves to false if the pick didn't go through. */
+    pick: (gymnastId: number) => Promise<boolean>;
+    pause: () => void;
+    resume: () => void;
+    undo: () => void;
+    setList: (list: number[]) => void;
+    setAutopick: (on: boolean) => void;
+}
+
+/** Applies a reply to what we already have, or returns null if we've seen a newer one. */
+export function mergeView(prev: DraftView | null, next: DraftView): DraftView | null {
+    if (prev && (next.now < prev.now || next.undos < prev.undos)) return null;
+    if (next.from === 0) return next;
+    // Only the new picks came back. Without the ones before them, ask again from the start.
+    if (!prev || prev.undos !== next.undos || prev.picks.length < next.from) return null;
+    return { ...next, from: 0, picks: [...prev.picks.slice(0, next.from), ...next.picks] };
+}
+
+export function useSharedDraft({
+    leagueId,
+    myTeamId,
+    initialTeams,
+    initialList,
+    onError
+}: {
+    leagueId: number;
+    myTeamId: number;
+    initialTeams: DraftTeam[];
+    initialList: number[];
+    onError: (message: string) => void;
+}): DraftControls | null {
+    const [view, setView] = useState<DraftView | null>(null);
+    const [teams, setTeams] = useState(initialTeams);
+    const [list, setListState] = useState(initialList);
+    const [busy, setBusy] = useState(false);
+    const [failures, setFailures] = useState(0);
+    /** Host's lobby changes that haven't been confirmed yet, shown straight away. */
+    const [patch, setPatch] = useState<SettingsPatch>({});
+
+    const latest = useRef<DraftView | null>(null);
+    /** Database time minus this device's time, from the quickest reply so far. */
+    const skew = useRef({ rtt: Infinity, ms: 0 });
+    const busyRef = useRef(false);
+    const errorRef = useRef(onError);
+    errorRef.current = onError;
+
+    const call = useCallback(async (fn: string, args: Record<string, unknown> = {}, delta = true): Promise<DraftView> => {
+        const have = delta ? { p_have: latest.current?.n ?? null, p_undos: latest.current?.undos ?? null } : {};
+        const sent = Date.now();
+        const { data, error } = await supabase.rpc(fn, { p_league: leagueId, ...args, ...have });
+        if (error) throw error;
+        const v = data as DraftView;
+        const rtt = Date.now() - sent;
+        if (rtt < skew.current.rtt) skew.current = { rtt, ms: v.now - (sent + rtt / 2) };
+        const merged = mergeView(latest.current, v);
+        if (merged) {
+            latest.current = merged;
+            setView(merged);
+        }
+        setFailures(0);
+        return v;
+    }, [leagueId]);
+
+    // Keep up with everyone else.
+    useEffect(() => {
+        let stopped = false;
+        let timer = 0;
+        let running = false;
+        async function sync() {
+            window.clearTimeout(timer);
+            if (stopped || running) return;
+            running = true;
+            try {
+                await call('live_draft_sync');
+            } catch {
+                if (!stopped) setFailures((x) => x + 1);
+            }
+            running = false;
+            if (stopped) return;
+            const v = latest.current;
+            if (v?.phase === 'done') return;
+            let wait = document.hidden ? POLL.hidden : v?.phase === 'live' ? POLL.live : POLL.lobby;
+            if (v?.ends_at != null) {
+                // Check just after the clock runs out, so nobody waits longer than they have to.
+                const due = v.ends_at - (Date.now() + skew.current.ms) + 1050;
+                wait = Math.min(wait, Math.max(500, due));
+            }
+            timer = window.setTimeout(sync, wait);
+        }
+        const onVisible = () => {
+            if (!document.hidden) sync();
+        };
+        sync();
+        document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('online', sync);
+        return () => {
+            stopped = true;
+            window.clearTimeout(timer);
+            document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('online', sync);
+        };
+    }, [call]);
+
+    // Keep the phone awake while the draft is on.
+    const live = view?.phase === 'live';
+    useEffect(() => {
+        if (!live || !('wakeLock' in navigator)) return;
+        let lock: WakeLockSentinel | null = null;
+        let off = false;
+        const ask = () => {
+            if (document.hidden) return;
+            navigator.wakeLock.request('screen').then(
+                (l) => (off ? void l.release() : void (lock = l)),
+                () => {}
+            );
+        };
+        ask();
+        document.addEventListener('visibilitychange', ask);
+        return () => {
+            off = true;
+            document.removeEventListener('visibilitychange', ask);
+            lock?.release().catch(() => {});
+        };
+    }, [live]);
+
+    // Someone joined while the draft room was open.
+    const unknown = view && view.phase === 'lobby' ? view.teams.filter((id) => !teams.some((t) => t.id === id)).join() : '';
+    useEffect(() => {
+        if (!unknown) return;
+        fetchLeagueTeams(leagueId)
+            .then((ts) => setTeams(ts.map(toDraftTeam)))
+            .catch(() => {});
+    }, [unknown, leagueId]);
+
+    /** Runs one action at a time, and says so if it didn't work. */
+    const act = useCallback(async (fn: string, args: Record<string, unknown> = {}, delta = true): Promise<boolean> => {
+        if (busyRef.current) return false;
+        busyRef.current = true;
+        setBusy(true);
+        try {
+            await call(fn, args, delta);
+            return true;
+        } catch (e) {
+            errorRef.current(tradeErrorMessage(e));
+            call('live_draft_sync').catch(() => {});
+            return false;
+        } finally {
+            busyRef.current = false;
+            setBusy(false);
+        }
+    }, [call]);
+
+    // Lobby settings: show the change now, save once the host stops tapping.
+    const patchRef = useRef<SettingsPatch>({});
+    const patchTimer = useRef(0);
+    const saving = useRef<Promise<void>>(Promise.resolve());
+    const savePatch = useCallback(() => {
+        window.clearTimeout(patchTimer.current);
+        const p = patchRef.current;
+        if (Object.keys(p).length === 0) return saving.current;
+        saving.current = saving.current.then(async () => {
+            try {
+                await call(
+                    'live_draft_settings',
+                    { p_member_ids: p.teams?.map((t) => t.id) ?? null, p_order: p.order ?? null, p_seconds: p.seconds ?? null },
+                    false
+                );
+            } catch (e) {
+                errorRef.current(tradeErrorMessage(e));
+            }
+            if (patchRef.current === p) {
+                patchRef.current = {};
+                setPatch({});
+            }
+        });
+        return saving.current;
+    }, [call]);
+    const settings = useCallback((next: SettingsPatch) => {
+        patchRef.current = { ...patchRef.current, ...next };
+        setPatch(patchRef.current);
+        window.clearTimeout(patchTimer.current);
+        patchTimer.current = window.setTimeout(savePatch, 400);
+    }, [savePatch]);
+
+    // Draft list: same idea, and saved on the way out if a change is still waiting.
+    const listTimer = useRef(0);
+    const unsaved = useRef<number[] | null>(null);
+    const saveList = useCallback(async () => {
+        window.clearTimeout(listTimer.current);
+        const ids = unsaved.current;
+        if (!ids) return;
+        unsaved.current = null;
+        const { error } = await supabase.rpc('save_draft_list', { p_member: myTeamId, p_gymnast_ids: ids });
+        if (error) {
+            if (!unsaved.current) unsaved.current = ids;
+            errorRef.current("Your draft list didn't save. Check your connection and change it again.");
+        }
+    }, [myTeamId]);
+    const setList = useCallback((ids: number[]) => {
+        setListState(ids);
+        unsaved.current = ids;
+        window.clearTimeout(listTimer.current);
+        listTimer.current = window.setTimeout(saveList, 500);
+    }, [saveList]);
+    useEffect(() => {
+        const flush = () => {
+            if (document.hidden) saveList();
+        };
+        document.addEventListener('visibilitychange', flush);
+        return () => {
+            document.removeEventListener('visibilitychange', flush);
+            saveList();
+            savePatch();
+        };
+    }, [saveList, savePatch]);
+
+    const s = useMemo((): DraftState | null => {
+        if (!view) return null;
+        const byId = new Map(teams.map((t) => [t.id, t]));
+        const picks = view.picks.map(([teamId, gymnastId, auto]) => ({ teamId: teamId ?? 0, gymnastId: gymnastId ?? 0, auto }));
+        const taken = new Set(picks.map((p) => p.gymnastId));
+        return {
+            v: 1,
+            phase: view.phase,
+            teams: view.teams.map((id) => byId.get(id) ?? { id, name: 'New team', color1: null, color2: null, owner: '' }),
+            order: view.order,
+            rounds: view.rounds,
+            seconds: view.seconds,
+            picks,
+            endsAt: view.ends_at == null ? null : view.ends_at - skew.current.ms,
+            pausedMs: view.paused_ms,
+            list: list.filter((id) => !taken.has(id)),
+            autopick: view.autopick,
+            ...(view.phase === 'lobby' ? patch : {})
+        };
+    }, [view, teams, list, patch]);
+    const here = useMemo(() => new Set(view?.here ?? []), [view]);
+
+    if (!s) return null;
+    const n = s.picks.length;
+    return {
+        s,
+        practice: false,
+        busy,
+        offline: failures >= 3,
+        here,
+        settings,
+        start: () => void savePatch().then(() => act('live_draft_start', {}, false)),
+        pick: (gymnastId) => act('live_draft_pick', { p_n: n, p_gymnast: gymnastId }),
+        pause: () => void act('live_draft_pause', { p_paused: true }),
+        resume: () => void act('live_draft_pause', { p_paused: false }),
+        undo: () => void act('live_draft_undo', { p_n: n }, false),
+        setList,
+        // The list goes first: turning autopick on can use it seconds later.
+        setAutopick: (on) => void saveList().then(() => act('live_draft_set_autopick', { p_on: on }))
+    };
+}
+
+export function toDraftTeam(t: { memberId: number; teamName: string; color1: string | null; color2: string | null; ownerName: string }): DraftTeam {
+    return { id: t.memberId, name: t.teamName, color1: t.color1, color2: t.color2, owner: t.ownerName };
+}

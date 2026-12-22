@@ -18,7 +18,17 @@ const TEST_SITE_RELEASES: Release[] = [
     ] }
 ];
 
+// Live drafts between players: test site only until LIVE_DRAFTS (lib/liveDraft.ts) is turned on for the live site.
+const LIVE_DRAFT_RELEASE: Release = {
+    version: 'v0.3.16', date: '2026-12-22', changes: [
+        'New league option: Live draft. Everyone comes to the site at the time you set and takes turns picking on a clock.',
+        'If a player can\u2019t make it, the site picks from their draft list.',
+        'League hosts can pause, take back the last pick, or pick for a team.'
+    ]
+};
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [LIVE_DRAFT_RELEASE] : []),
     { version: 'v0.3.15', date: '2026-12-22', changes: [
         'League hosts can have the site draw the autodraft team order at random, when creating a league or in League settings.'
     ] },
