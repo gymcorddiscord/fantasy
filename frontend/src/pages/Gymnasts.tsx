@@ -1,6 +1,9 @@
+import { SchoolLogo } from '../components/SchoolLogo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LoadingIndicator } from 'gymcord-design-system';
 import { api, Division, Gymnast, NcaaTeam } from '../lib/api';
+import { Category, MetricSet } from '../lib/scoreMetrics';
+import { rankBySearch } from '../lib/search';
 
 // Plain geometric glyph, not an emoji — every other icon in this table
 // (⌄ ▲ ▼ × → ↗ ↘) is a monochrome character that inherits currentColor,
@@ -11,80 +14,6 @@ function SearchIcon() {
             <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.6" />
             <line x1="11" y1="11" x2="15" y2="15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
-    );
-}
-
-// Free-text filter dropdown used on the Name column header — bound
-// directly to the page's existing `search` state so it drives the same
-// debounced fetch as any other entry point into that filter.
-function NameSearchPopover({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-    const [open, setOpen] = useState(false);
-    const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
-    const wrapRef = useRef<HTMLSpanElement>(null);
-    const triggerRef = useRef<HTMLButtonElement>(null);
-
-    useEffect(() => {
-        if (!open) return;
-        function reposition() {
-            const rect = triggerRef.current?.getBoundingClientRect();
-            if (rect) setCoords({ top: rect.bottom + 6, left: rect.left });
-        }
-        reposition();
-        function onPointerDown(e: MouseEvent) {
-            const target = e.target as Node;
-            if (
-                wrapRef.current && !wrapRef.current.contains(target) &&
-                !document.querySelector('.col-filter__panel')?.contains(target)
-            ) {
-                setOpen(false);
-            }
-        }
-        function onKey(e: KeyboardEvent) {
-            if (e.key === 'Escape') setOpen(false);
-        }
-        document.addEventListener('mousedown', onPointerDown);
-        document.addEventListener('keydown', onKey);
-        window.addEventListener('scroll', reposition, true);
-        window.addEventListener('resize', reposition);
-        return () => {
-            document.removeEventListener('mousedown', onPointerDown);
-            document.removeEventListener('keydown', onKey);
-            window.removeEventListener('scroll', reposition, true);
-            window.removeEventListener('resize', reposition);
-        };
-    }, [open]);
-
-    return (
-        <span className="col-filter" ref={wrapRef} onClick={(e) => e.stopPropagation()}>
-            <button
-                ref={triggerRef}
-                type="button"
-                className="col-filter__trigger"
-                onClick={() => setOpen(o => !o)}
-                aria-label="Search by name"
-                aria-expanded={open}
-            >
-                <SearchIcon />
-                {value && <span className="col-filter__badge">1</span>}
-            </button>
-            {open && coords && (
-                <div className="col-filter__panel card" style={{ position: 'fixed', top: coords.top, left: coords.left }}>
-                    <input
-                        type="text"
-                        className="col-filter__search"
-                        placeholder="Search by name…"
-                        value={value}
-                        onChange={(e) => onChange(e.target.value)}
-                        autoFocus
-                    />
-                    {value && (
-                        <button type="button" className="btn-link col-filter__clear" onClick={() => onChange('')}>
-                            Clear
-                        </button>
-                    )}
-                </div>
-            )}
-        </span>
     );
 }
 
@@ -164,7 +93,7 @@ function ColumnFilterPopover({
                         <input
                             type="text"
                             className="col-filter__search"
-                            placeholder="Search…"
+                            placeholder="Search"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             autoFocus
@@ -224,9 +153,9 @@ const COMPOSITE_COLUMNS: { key: CompositeKey; n: number; label: string; title: s
 // Requires at least `n` non-null apparatus averages — a specialist with
 // only 2 events can't produce a real "3 highest" sum, so that cell is
 // null (—) rather than a misleadingly partial total.
-function topNAverageSum(g: Gymnast, n: number): number | null {
+function topNAverageSum(metrics: Record<Category, MetricSet> | undefined, n: number): number | null {
     const vals = EVENT_ROW
-        .map(({ key }) => g.eventAverages[key])
+        .map(({ key }) => metrics?.[key]?.average ?? null)
         .filter((v): v is number => v !== null)
         .sort((a, b) => b - a);
     if (vals.length < n) return null;
@@ -304,7 +233,15 @@ function Sparkline({ scores }: { scores: number[] }) {
     );
 }
 
-function GymnastDetailModal({ gymnast, onClose }: { gymnast: Gymnast; onClose: () => void }) {
+function GymnastDetailModal({
+    gymnast,
+    metrics,
+    onClose
+}: {
+    gymnast: Gymnast;
+    metrics: Record<Category, MetricSet> | undefined;
+    onClose: () => void;
+}) {
     const [weeklyScores, setWeeklyScores] = useState<Record<'vault' | 'bars' | 'beam' | 'floor', { week: number; score: number }[]> | null>(null);
 
     useEffect(() => {
@@ -325,11 +262,11 @@ function GymnastDetailModal({ gymnast, onClose }: { gymnast: Gymnast; onClose: (
     const bestEvent = useMemo(() => {
         let best: { key: string; label: string; value: number } | null = null;
         for (const { key, label } of EVENT_DETAIL_ROW) {
-            const value = gymnast.eventAverages[key];
+            const value = metrics?.[key]?.average ?? null;
             if (value !== null && (!best || value > best.value)) best = { key, label, value };
         }
         return best;
-    }, [gymnast]);
+    }, [metrics]);
 
     return (
         <div className="gymnast-modal-backdrop" onClick={onClose}>
@@ -360,14 +297,14 @@ function GymnastDetailModal({ gymnast, onClose }: { gymnast: Gymnast; onClose: (
 
                 <div className="gymnast-modal__season">
                     <div className="gymnast-modal__season-value">
-                        {gymnast.seasonAverage !== null ? gymnast.seasonAverage.toFixed(3) : '—'}
+                        {gymnast.seasonAverage !== null ? gymnast.seasonAverage.toFixed(2) : '—'}
                     </div>
                     <div className="gymnast-modal__season-label">Season average</div>
                 </div>
 
                 <div className="gymnast-modal__events">
                     {EVENT_DETAIL_ROW.map(({ key, label }) => {
-                        const value = gymnast.eventAverages[key];
+                        const value = metrics?.[key]?.average ?? null;
                         const competes = gymnast.events[key];
                         const weeks = weeklyScores?.[key];
                         const scores = weeks && weeks.length > 0 ? weeks.map((w) => w.score) : null;
@@ -394,7 +331,7 @@ function GymnastDetailModal({ gymnast, onClose }: { gymnast: Gymnast; onClose: (
                                                     {TREND_ICON[trend]}
                                                 </span>
                                             )}
-                                            {value.toFixed(3)}
+                                            {value.toFixed(2)}
                                         </>
                                     ) : competes ? '—' : 'N/A'}
                                 </div>
@@ -424,7 +361,7 @@ const COMPOSITE_KEYS = new Set<string>(COMPOSITE_COLUMNS.map(c => c.key));
 
 function getSortValue(
     g: Gymnast,
-    lastScores: Record<number, Record<ApparatusKey, number | null>>,
+    metrics: Record<number, Record<Category, MetricSet>>,
     key: SortKey
 ): string | number | null {
     if (key === 'name') return `${g.lastName} ${g.firstName}`;
@@ -432,11 +369,11 @@ function getSortValue(
     if (key === 'division') return g.team.division;
     if (COMPOSITE_KEYS.has(key)) {
         const c = COMPOSITE_COLUMNS.find(c => c.key === key)!;
-        return topNAverageSum(g, c.n);
+        return topNAverageSum(metrics[g.id], c.n);
     }
     const [event, metric] = key.split('-') as [ApparatusKey, MetricKey];
-    if (metric === 'avg') return g.eventAverages[event];
-    if (metric === 'last') return lastScores[g.id]?.[event] ?? null;
+    if (metric === 'avg') return metrics[g.id]?.[event]?.average ?? null;
+    if (metric === 'last') return metrics[g.id]?.[event]?.mostRecent ?? null;
     return g.eventNqs[event];
 }
 
@@ -452,6 +389,9 @@ function compareValues(a: string | number | null, b: string | number | null, dir
 
 const DIVISION_OPTIONS: Division[] = ['Div I', 'Div II', 'Div III'];
 
+/** Rows drawn at a time; drawing all 1,700+ froze phones. */
+const PAGE_SIZE = 200;
+
 export function Gymnasts() {
     const [teams, setTeams]       = useState<NcaaTeam[]>([]);
     const [selectedTeams, setSelectedTeams]         = useState<Set<string>>(new Set());
@@ -461,7 +401,7 @@ export function Gymnasts() {
     const [loading, setLoading]   = useState(true);
     const [error, setError]       = useState<string | null>(null);
     const [selected, setSelected] = useState<Gymnast | null>(null);
-    const [lastScores, setLastScores] = useState<Record<number, Record<'vault' | 'bars' | 'beam' | 'floor', number | null>>>({});
+    const [metrics, setMetrics] = useState<Record<number, Record<Category, MetricSet>>>({});
     const [sort, setSort]         = useState<SortState | null>({ key: 'aa4', dir: 'desc' });
     const [hiddenCols, setHiddenCols] = useState<Set<string>>(() => loadHiddenColumns());
     const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
@@ -492,11 +432,12 @@ export function Gymnasts() {
                 });
                 if (!cancelled) setItems(gymnasts);
 
-                // "Last" column needs each gymnast's most recent 2026 meet
-                // score — fetched in one batched query rather than per row.
-                api.lastScores(gymnasts.map(g => g.id))
-                    .then(scores => { if (!cancelled) setLastScores(scores); })
-                    .catch(() => { if (!cancelled) setLastScores({}); });
+                // Avg/Last/composite columns need every metric computed live
+                // from `scores` — fetched in one batched query rather than
+                // per row.
+                api.scoreMetrics(gymnasts.map(g => g.id))
+                    .then(computed => { if (!cancelled) setMetrics(computed); })
+                    .catch(() => { if (!cancelled) setMetrics({}); });
             } catch (e) {
                 const err = e as { error?: string };
                 if (!cancelled) setError(err.error || 'Could not load gymnasts.');
@@ -508,18 +449,23 @@ export function Gymnasts() {
         return () => { cancelled = true; clearTimeout(t); };
     }, [selectedTeams, selectedDivisions, search]);
 
+
+    const [shown, setShown] = useState(PAGE_SIZE);
+    const sortedItems = useMemo(() => {
+        // While searching, best matches come first (unless a column sort is picked).
+        const base = search.trim() ? rankBySearch(items, search, (a, b) => a.lastName.localeCompare(b.lastName)) : items;
+        if (!sort) return base;
+        return [...base].sort((a, b) =>
+            compareValues(getSortValue(a, metrics, sort.key), getSortValue(b, metrics, sort.key), sort.dir)
+        );
+    }, [items, metrics, sort, search]);
+
     const resultsLabel = useMemo(() => {
         if (loading) return null;
-        if (items.length === 0) return 'No gymnasts match those filters.';
-        return `${items.length} gymnast${items.length === 1 ? '' : 's'}`;
-    }, [loading, items.length]);
-
-    const sortedItems = useMemo(() => {
-        if (!sort) return items;
-        return [...items].sort((a, b) =>
-            compareValues(getSortValue(a, lastScores, sort.key), getSortValue(b, lastScores, sort.key), sort.dir)
-        );
-    }, [items, lastScores, sort]);
+        if (sortedItems.length === 0) return 'No gymnasts match those filters.';
+        return `${sortedItems.length} gymnast${sortedItems.length === 1 ? '' : 's'}`;
+    }, [loading, sortedItems.length]);
+    useEffect(() => setShown(PAGE_SIZE), [sortedItems]);
 
     function handleSort(key: SortKey) {
         setSort(prev => {
@@ -611,9 +557,31 @@ export function Gymnasts() {
 
     return (
         <main className="page page--wide">
+            <h1 className="page-title">Gymnast stats</h1>
             <p className="page-subtitle">
-                Review 2026 season data to help you draft your teams.
+                Last season's numbers for every gymnast, to help you pick your team.
             </p>
+
+            <div className="gt-search">
+                <SearchIcon />
+                <input
+                    type="search"
+                    className="gt-search__input"
+                    placeholder="Search gymnasts or schools"
+                    aria-label="Search gymnasts or schools"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                    enterKeyHint="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                />
+                {search && (
+                    <button type="button" className="gt-search__clear" onClick={() => setSearch('')} aria-label="Clear search">×</button>
+                )}
+            </div>
 
             <div className="results-row">
                 <div className="results-count">
@@ -687,7 +655,6 @@ export function Gymnasts() {
                         <tr>
                             <th rowSpan={2} className="th-sticky th-sticky--name th-sortable" onClick={() => handleSort('name')}>
                                 Name{sortIndicator('name')}
-                                <NameSearchPopover value={search} onChange={setSearch} />
                             </th>
                             {!hiddenCols.has('university') && (
                                 <th rowSpan={2} className="th-sticky th-sticky--team th-sortable" onClick={() => handleSort('university')}>
@@ -741,8 +708,8 @@ export function Gymnasts() {
                         </tr>
                     </thead>
                     <tbody>
-                        {sortedItems.map(g => {
-                            const gymnastLastScores = lastScores[g.id];
+                        {sortedItems.slice(0, shown).map(g => {
+                            const gymnastMetrics = metrics[g.id];
                             return (
                                 <tr
                                     key={g.id}
@@ -752,7 +719,15 @@ export function Gymnasts() {
                                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(g); } }}
                                     aria-label={`View performance detail for ${g.firstName} ${g.lastName}`}
                                 >
-                                    <td className="td-sticky td-sticky--name td-name">{g.firstName} {g.lastName}</td>
+                                    <td className="td-sticky td-sticky--name td-name">
+                                        <span className="gt-g">
+                                            <SchoolLogo team={g.team} size={24} />
+                                            <span className="gt-g__text">
+                                                <span className="gt-g__name">{g.firstName} {g.lastName}</span>
+                                                <span className="gt-g__sub">{g.team.shortName}</span>
+                                            </span>
+                                        </span>
+                                    </td>
                                     {!hiddenCols.has('university') && (
                                         <td className="td-sticky td-sticky--team">{g.team.shortName}</td>
                                     )}
@@ -765,25 +740,25 @@ export function Gymnasts() {
                                             let value: number | null;
                                             let extraClass = '';
                                             if (metric === 'avg') {
-                                                value = g.eventAverages[eventKey];
+                                                value = gymnastMetrics?.[eventKey]?.average ?? null;
                                             } else if (metric === 'last') {
-                                                value = gymnastLastScores?.[eventKey] ?? null;
+                                                value = gymnastMetrics?.[eventKey]?.mostRecent ?? null;
                                                 extraClass = ' td-last';
                                             } else {
                                                 value = g.eventNqs[eventKey];
                                             }
                                             return (
                                                 <td key={id} className={`stat-figure${extraClass}${value === null ? ' td-muted' : ''}`}>
-                                                    {value !== null ? value.toFixed(3) : '—'}
+                                                    {value !== null ? value.toFixed(2) : '—'}
                                                 </td>
                                             );
                                         })
                                     )}
                                     {visibleComposite.map(c => {
-                                        const value = topNAverageSum(g, c.n);
+                                        const value = topNAverageSum(gymnastMetrics, c.n);
                                         return (
                                             <td key={c.key} className={`stat-figure${value === null ? ' td-muted' : ''}`}>
-                                                {value !== null ? value.toFixed(3) : '—'}
+                                                {value !== null ? value.toFixed(2) : '—'}
                                             </td>
                                         );
                                     })}
@@ -793,9 +768,17 @@ export function Gymnasts() {
                     </tbody>
                 </table>
             </div>
+            {sortedItems.length > shown && (
+                <div className="gt-more">
+                    <button type="button" className="gds-button gds-button--secondary" onClick={() => setShown((n) => n + PAGE_SIZE)}>
+                        Show {Math.min(PAGE_SIZE, sortedItems.length - shown)} more
+                    </button>
+                    <span>{shown} of {sortedItems.length}</span>
+                </div>
+            )}
 
             {selected && (
-                <GymnastDetailModal gymnast={selected} onClose={() => setSelected(null)} />
+                <GymnastDetailModal gymnast={selected} metrics={metrics[selected.id]} onClose={() => setSelected(null)} />
             )}
         </main>
     );

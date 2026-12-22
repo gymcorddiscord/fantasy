@@ -1,0 +1,47 @@
+/* First-run spotlight. The hole's giant shadow is the dimmed backdrop, so
+   the highlighted control shows through at full brightness. */
+.tour { position: fixed; inset: 0; z-index: 400; }
+.tour__hole {
+    position: fixed;
+    border-radius: 14px;
+    box-shadow: 0 0 0 9999px rgba(6, 6, 12, 0.72), 0 0 0 2px rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+    transition: top 260ms cubic-bezier(.2, 0, 0, 1), left 260ms cubic-bezier(.2, 0, 0, 1), width 260ms cubic-bezier(.2, 0, 0, 1), height 260ms cubic-bezier(.2, 0, 0, 1);
+}
+[data-theme='light'] .tour__hole { box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.9); }
+.tour__card {
+    position: fixed;
+    box-sizing: border-box;
+    padding: 16px 18px 14px;
+    border-radius: 16px;
+    background: var(--bg-2);
+    border: 1px solid var(--border-default);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    animation: tour-in 220ms cubic-bezier(.2, 0, 0, 1);
+    transition: left 260ms cubic-bezier(.2, 0, 0, 1), top 260ms cubic-bezier(.2, 0, 0, 1);
+}
+.tour__arrow {
+    position: absolute;
+    top: -7px;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    background: var(--bg-2);
+    border-left: 1px solid var(--border-default);
+    border-top: 1px solid var(--border-default);
+    transform: rotate(45deg);
+    transition: left 260ms cubic-bezier(.2, 0, 0, 1);
+}
+.tour__step { margin: 0 0 4px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-tertiary); }
+.tour__title { margin: 0 0 6px; font-size: 1.05rem; font-weight: 800; }
+.tour__body { margin: 0; font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); }
+.tour__foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.tour__dots { display: inline-flex; gap: 6px; }
+.tour__dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--border-default); transition: width 200ms, background 200ms; }
+.tour__dots span.is-on { width: 16px; border-radius: 3px; background: var(--text-secondary); }
+.tour__foot .gds-button { height: 38px; padding: 0 18px; }
+@keyframes tour-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tour__card, .tour__hole, .tour__arrow { animation: none; transition: none; } }
+.tour__foot .gds-button, .tour__foot .gds-button:focus, .tour__foot .gds-button:focus-visible { outline: none; box-shadow: none; border-color: transparent; }

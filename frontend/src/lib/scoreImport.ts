@@ -5,6 +5,7 @@
  */
 import { supabase } from './supabase';
 import { Gymnast } from './api';
+import { MeetLocation } from './scoreMetrics';
 
 export type EventCode = 'vault' | 'bars' | 'beam' | 'floor';
 
@@ -35,7 +36,10 @@ export function deriveWeekNumber(meetDateIso: string): number {
     const [y, m, d] = meetDateIso.split('-').map(Number);
     const meetMs = Date.UTC(y, m - 1, d);
     const diffDays = Math.floor((meetMs - firstFridayOfSeason(y)) / 86400000);
-    return Math.max(1, Math.floor(diffDays / 7) + 1);
+    // Meets before the first Friday lock (e.g. Jan 2-7) are Week 0: stored,
+    // but they don't count toward fantasy team totals.
+    if (diffDays < 0) return 0;
+    return Math.floor(diffDays / 7) + 1;
 }
 
 // ---------- CSV parsing ----------
@@ -83,6 +87,7 @@ export interface ParsedScoreRow {
     score: number;
     meetName: string | null;
     opponent: string | null;
+    location: MeetLocation | null;
 }
 
 export type RowOutcome =
@@ -135,6 +140,7 @@ export function parseScoreImportCsv(
         score: col('score'),
         meetName: col('meet_name'),
         opponent: col('opponent'),
+        location: col('location'),
         exhibition: col('exhibition')
     };
 
@@ -163,6 +169,7 @@ export function parseScoreImportCsv(
         const eventRaw = get(idx.event).toUpperCase();
         const scoreRaw = get(idx.score);
         const exhibition = parseBoolean(get(idx.exhibition));
+        const locationRaw = get(idx.location).toLowerCase();
 
         if (!isValidIsoDate(meetDate)) {
             outcomes.push({ kind: 'error', rowNumber, message: `Invalid meet_date "${meetDate}" (expected YYYY-MM-DD).` });
@@ -184,6 +191,10 @@ export function parseScoreImportCsv(
         const score = Number(scoreRaw);
         if (scoreRaw === '' || Number.isNaN(score)) {
             outcomes.push({ kind: 'error', rowNumber, message: `Invalid score "${scoreRaw}".` });
+            return;
+        }
+        if (locationRaw !== '' && locationRaw !== 'home' && locationRaw !== 'away') {
+            outcomes.push({ kind: 'error', rowNumber, message: `Invalid location "${locationRaw}" (expected "home" or "away", or leave blank).` });
             return;
         }
 
@@ -208,7 +219,8 @@ export function parseScoreImportCsv(
             event: mapped,
             score,
             meetName: get(idx.meetName) || null,
-            opponent: get(idx.opponent) || null
+            opponent: get(idx.opponent) || null,
+            location: locationRaw === 'home' || locationRaw === 'away' ? locationRaw : null
         });
     });
 
@@ -325,6 +337,7 @@ export interface ManualScoreInput {
     score: number;
     meetName: string | null;
     opponent: string | null;
+    location: MeetLocation | null;
 }
 
 export async function insertManualScore(input: ManualScoreInput): Promise<void> {
@@ -341,7 +354,8 @@ export async function insertManualScore(input: ManualScoreInput): Promise<void> 
         score: input.score,
         meet_date: input.meetDate,
         meet_name: input.meetName,
-        opponent: input.opponent
+        opponent: input.opponent,
+        location: input.location
     });
     if (error) throw error;
 }
@@ -405,6 +419,7 @@ export async function submitScoreImport(filename: string, outcomes: RowOutcome[]
                 meet_date: o.row.meetDate,
                 meet_name: o.row.meetName,
                 opponent: o.row.opponent,
+                location: o.row.location,
                 import_batch_id: batch.id
             }))
         );
@@ -423,6 +438,7 @@ export async function submitScoreImport(filename: string, outcomes: RowOutcome[]
                 score: o.row.score,
                 meet_name: o.row.meetName,
                 opponent: o.row.opponent,
+                location: o.row.location,
                 reason: o.reason,
                 matched_gymnast_id: o.matchedGymnastId
             }))
@@ -445,6 +461,7 @@ export interface FlaggedRow {
     score: number;
     meetName: string | null;
     opponent: string | null;
+    location: MeetLocation | null;
     reason: 'no_gymnast_match' | 'possible_duplicate';
     matchedGymnastId: number | null;
 }
@@ -461,6 +478,7 @@ function toFlaggedRow(row: any): FlaggedRow {
         score: row.score,
         meetName: row.meet_name,
         opponent: row.opponent,
+        location: row.location,
         reason: row.reason,
         matchedGymnastId: row.matched_gymnast_id
     };
@@ -491,6 +509,7 @@ export async function approveFlaggedRow(row: FlaggedRow, gymnastId: number): Pro
         meet_date: row.meetDate,
         meet_name: row.meetName,
         opponent: row.opponent,
+        location: row.location,
         import_batch_id: row.batchId
     });
     if (insertError) {

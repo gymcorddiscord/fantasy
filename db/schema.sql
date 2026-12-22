@@ -165,12 +165,47 @@ create table if not exists public.leagues (
     season_ending_only     boolean not null default false,
     regular_season_trades  boolean not null default false,
     other_trade_rules      text,
+    theme_text      text,
+    -- Draft/trade/waiver settings from the Create League wizard (CreateLeague.tsx).
+    -- These already existed on the live table — this block just catches
+    -- schema.sql up to match, it was never captured here when they shipped.
+    draft_style         text not null default 'previously_drafted' check (draft_style in ('previously_drafted', 'autodraft')),
+    draft_order         text check (draft_order in ('snake', 'rotating', 'fixed')),
+    autodraft_start_at  timestamptz,
+    trade_mode          text not null default 'waiver' check (trade_mode in ('no_trades', 'waiver')),
+    -- Day+time a waiver window closes, always 11:59 PM on the named day —
+    -- see WAIVER_DAY_OPTIONS in CreateLeague.tsx for the full 7-value set.
+    waiver_process_day  text default 'wed_2359' check (waiver_process_day in ('sun_2359', 'mon_2359', 'tue_2359', 'wed_2359', 'thu_2359', 'fri_2359', 'sat_2359')),
+    waiver_priority     text default 'reverse_snake' check (waiver_priority in ('reverse_snake', 'reverse_rotating', 'reverse_fixed')),
+    league_icon         text not null default 'star' check (league_icon in (
+        'books', 'butterfly', 'coins', 'confetti', 'crown', 'dice-three', 'evergreen-tree', 'exam',
+        'fast-forward', 'fire', 'gift', 'globe', 'graduation-cap', 'hand-peace', 'magic-wand', 'medal',
+        'moon-stars', 'music-notes', 'palette', 'paw-print', 'shooting-star', 'snowflake', 'sparkle',
+        'star', 'student', 'trophy', 'unicorn', 'yin-yang'
+    )),
     created_at      timestamptz not null default now(),
     constraint roster_size_bounds check (roster_size between 5 and 50),
     constraint up_count_bounds check (up_count between 1 and roster_size),
     constraint count_score_bounds check (count_score between 1 and up_count),
     constraint injury_trade_timing_valid check (injury_trade_timing in ('as_it_happens', 'draft'))
 );
+
+-- Backfills the columns above on an already-provisioned database, where the
+-- `create table if not exists` is a no-op — safe to re-run, and a no-op
+-- itself against the live DB, which already has all of these.
+alter table public.leagues add column if not exists theme_text text;
+alter table public.leagues add column if not exists draft_style text not null default 'previously_drafted' check (draft_style in ('previously_drafted', 'autodraft'));
+alter table public.leagues add column if not exists draft_order text check (draft_order in ('snake', 'rotating', 'fixed'));
+alter table public.leagues add column if not exists autodraft_start_at timestamptz;
+alter table public.leagues add column if not exists trade_mode text not null default 'waiver' check (trade_mode in ('no_trades', 'waiver'));
+alter table public.leagues add column if not exists waiver_process_day text default 'wed_2359' check (waiver_process_day in ('sun_2359', 'mon_2359', 'tue_2359', 'wed_2359', 'thu_2359', 'fri_2359', 'sat_2359'));
+alter table public.leagues add column if not exists waiver_priority text default 'reverse_snake' check (waiver_priority in ('reverse_snake', 'reverse_rotating', 'reverse_fixed'));
+alter table public.leagues add column if not exists league_icon text not null default 'star' check (league_icon in (
+    'books', 'butterfly', 'coins', 'confetti', 'crown', 'dice-three', 'evergreen-tree', 'exam',
+    'fast-forward', 'fire', 'gift', 'globe', 'graduation-cap', 'hand-peace', 'magic-wand', 'medal',
+    'moon-stars', 'music-notes', 'palette', 'paw-print', 'shooting-star', 'snowflake', 'sparkle',
+    'star', 'student', 'trophy', 'unicorn', 'yin-yang'
+));
 
 create index if not exists idx_leagues_join_code on public.leagues(join_code);
 
@@ -216,8 +251,8 @@ create policy "Users can join a league as themselves"
 -- through the following Thursday, so weeks are anchored to Fridays:
 -- Week 1 = the first Friday on/after Jan 2 of that season through the
 -- following Thursday; each later week is a 7-day block from there. Any
--- meet_date before that first Friday (e.g. an early exhibition) clamps
--- into Week 1 rather than going negative.
+-- meet_date before that first Friday (e.g. Jan 2-7) is Week 0, which
+-- does not count toward fantasy team totals (decided Dec 20 2026).
 create or replace function public.week_number_for_meet_date(meet_date date)
 returns integer
 language sql
@@ -231,7 +266,10 @@ as $$
         select season_start + ((5 - extract(dow from season_start)::int + 7) % 7) as first_friday
         from season
     )
-    select greatest(1, ((meet_date - first_friday) / 7) + 1)
+    select case
+        when meet_date < first_friday then 0  -- Week 0: before the first lock, doesn't count (see db/2027/)
+        else ((meet_date - first_friday) / 7) + 1
+    end
     from lock;
 $$;
 
@@ -297,6 +335,7 @@ create table if not exists public.score_import_flagged_rows (
     score                numeric(5,3) not null,
     meet_name            text,
     opponent             text,
+    location             text check (location in ('home','away')),
     reason               text not null check (reason in ('no_gymnast_match', 'possible_duplicate')),
     matched_gymnast_id   bigint references public.gymnasts(id),
     status               text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
@@ -307,6 +346,8 @@ create table if not exists public.score_import_flagged_rows (
 );
 
 create index if not exists idx_score_import_flagged_rows_batch_id on public.score_import_flagged_rows(batch_id);
+
+alter table public.score_import_flagged_rows add column if not exists location text check (location in ('home','away'));
 create index if not exists idx_score_import_flagged_rows_status on public.score_import_flagged_rows(status);
 
 alter table public.score_import_flagged_rows enable row level security;
@@ -346,6 +387,11 @@ create policy "Admins can resolve flagged rows"
 -- and import_batch_id are nullable — the pre-loaded 2026 season data
 -- predates the CSV import flow (see "Scores Import" below) and has no
 -- source meet on file; only rows created through that flow populate them.
+-- location is nullable for the same reason, plus admins may simply not
+-- know it for a given row — it exists so individual NQS (PRD 10.9: 3
+-- highest home + 3 highest away scores, drop the top of those six,
+-- average the rest) becomes computable once enough rows have it, without
+-- retrofitting the historical 2026 data.
 create table if not exists public.scores (
     id              bigint generated always as identity primary key,
     gymnast_id      bigint not null references public.gymnasts(id) on delete cascade,
@@ -356,9 +402,14 @@ create table if not exists public.scores (
     meet_date       date,
     meet_name       text,
     opponent        text,
+    location        text check (location in ('home','away')),
     import_batch_id bigint references public.score_import_batches(id) on delete set null,
     created_at      timestamptz not null default now()
 );
+
+-- Backfills the column on an already-provisioned database, where the
+-- `create table if not exists` above is a no-op — safe to re-run.
+alter table public.scores add column if not exists location text check (location in ('home','away'));
 
 create index if not exists idx_scores_gymnast_id on public.scores(gymnast_id);
 create index if not exists idx_scores_import_batch_id on public.scores(import_batch_id);
@@ -440,6 +491,310 @@ create policy "Users can remove gymnasts from their own team roster"
         where league_members.id = roster_gymnasts.league_member_id
         and league_members.user_id = auth.uid()
     ));
+
+-- ---------- Lineup Selections ----------
+-- Presence-based, same convention as roster_gymnasts: a row means "this
+-- gymnast is up for this event this week" — selecting inserts a row,
+-- deselecting deletes it. No boolean flag to keep in sync.
+create table if not exists public.lineup_selections (
+    id                 bigint generated always as identity primary key,
+    league_member_id   bigint not null references public.league_members(id) on delete cascade,
+    league_id          bigint not null references public.leagues(id) on delete cascade,
+    gymnast_id         bigint not null references public.gymnasts(id) on delete cascade,
+    event              text not null check (event in ('vault','bars','beam','floor')),
+    season_year        integer not null,
+    week_number        integer not null,
+    created_at         timestamptz not null default now()
+);
+
+create unique index if not exists uq_lineup_selections_slot
+    on public.lineup_selections (league_member_id, gymnast_id, event, season_year, week_number);
+create index if not exists idx_lineup_selections_league_member_id on public.lineup_selections(league_member_id);
+create index if not exists idx_lineup_selections_league_id on public.lineup_selections(league_id);
+
+alter table public.lineup_selections enable row level security;
+
+create policy "Lineup selections are publicly readable"
+    on public.lineup_selections for select
+    using (true);
+
+create policy "Users can select gymnasts for their own team's lineup"
+    on public.lineup_selections for insert
+    with check (exists (
+        select 1 from public.league_members
+        where league_members.id = lineup_selections.league_member_id
+        and league_members.user_id = auth.uid()
+    ));
+
+create policy "Users can deselect gymnasts from their own team's lineup"
+    on public.lineup_selections for delete
+    using (exists (
+        select 1 from public.league_members
+        where league_members.id = lineup_selections.league_member_id
+        and league_members.user_id = auth.uid()
+    ));
+
+-- ---------- Gymnast Meet Schedule ----------
+-- One row per scheduled meet for a gymnast in a given week (Lineups Page
+-- Requirements §0.2). Bye and double-meet are derived from row count, not
+-- stored flags: 0 rows this week = bye, 2 rows = double meet. Admin-curated
+-- (same access pattern as scores), since nothing else populates this.
+create table if not exists public.gymnast_meet_schedule (
+    id             bigint generated always as identity primary key,
+    gymnast_id     bigint not null references public.gymnasts(id) on delete cascade,
+    season_year    integer not null,
+    week_number    integer not null,
+    meet_date      date not null,
+    meet_time      text,
+    opponent       text,
+    location       text check (location in ('home','away')),
+    meet_format    text check (meet_format in ('dual','tri','quad')),
+    created_at     timestamptz not null default now()
+);
+
+create index if not exists idx_gymnast_meet_schedule_gymnast_week
+    on public.gymnast_meet_schedule(gymnast_id, season_year, week_number);
+
+alter table public.gymnast_meet_schedule enable row level security;
+
+create policy "Gymnast meet schedule is publicly readable"
+    on public.gymnast_meet_schedule for select
+    using (true);
+
+create policy "Admins can insert gymnast meet schedule rows"
+    on public.gymnast_meet_schedule for insert
+    with check (exists (
+        select 1 from public.profiles
+        where profiles.id = auth.uid() and profiles.role = 'admin'
+    ));
+
+create policy "Admins can update gymnast meet schedule rows"
+    on public.gymnast_meet_schedule for update
+    using (exists (
+        select 1 from public.profiles
+        where profiles.id = auth.uid() and profiles.role = 'admin'
+    ));
+
+create policy "Admins can delete gymnast meet schedule rows"
+    on public.gymnast_meet_schedule for delete
+    using (exists (
+        select 1 from public.profiles
+        where profiles.id = auth.uid() and profiles.role = 'admin'
+    ));
+
+-- ---------- Gymnast injury status & school logos (Lineups Page Requirements §0.3-0.4) ----------
+-- Current-state, not week-scoped — "whatever the admin has most recently
+-- published," per the PRD. Admin-curated alongside gymnast_meet_schedule.
+alter table public.gymnasts add column if not exists injury_status text not null default 'healthy'
+    check (injury_status in ('healthy', 'short_term', 'long_term'));
+alter table public.gymnasts add column if not exists injury_note text;
+
+create policy "Admins can update gymnasts"
+    on public.gymnasts for update
+    using (exists (
+        select 1 from public.profiles
+        where profiles.id = auth.uid() and profiles.role = 'admin'
+    ));
+
+alter table public.ncaa_teams add column if not exists logo_url text;
+
+-- ---------- Score metrics views ----------
+-- Computed score-metrics layer over `scores` — not flat columns, so future
+-- seasons compute automatically as rows are added instead of needing a new
+-- import/backfill step each week. Backs api.scoreMetrics() in the frontend
+-- (see gymcord_fantasy_score_view_metrics memory for the fuller history).
+
+-- One row per gymnast/season/week/event, deduped defensively (avg() collapses
+-- the rare duplicate data-entry row rather than double-counting a meet).
+create or replace view public.gymnast_event_week_scores
+with (security_invoker = true) as
+select
+    gymnast_id,
+    season_year,
+    week_number,
+    event,
+    avg(score) as score,
+    min(meet_date) as meet_date,
+    min(location) as location
+from public.scores
+group by gymnast_id, season_year, week_number, event;
+
+comment on view public.gymnast_event_week_scores is
+    'One row per gymnast/season/week/event, deduped from raw scores. Building block for gymnast_event_scores_all.';
+
+-- Derived all-around score per meet: sum of vault+bars+beam+floor for weeks
+-- where a gymnast has all four events recorded (i.e. she actually went
+-- all-around that meet). Grouped by week_number rather than meet_date since
+-- meet_date is null on nearly all rows in practice.
+create or replace view public.gymnast_aa_week_scores
+with (security_invoker = true) as
+select
+    gymnast_id,
+    season_year,
+    week_number,
+    sum(score) as score,
+    min(meet_date) as meet_date,
+    min(location) as location
+from public.gymnast_event_week_scores
+group by gymnast_id, season_year, week_number
+having count(*) = 4;
+
+comment on view public.gymnast_aa_week_scores is
+    'Derived all-around total per meet (sum of VT/UB/BB/FX), only for weeks a gymnast competed all four events.';
+
+-- Unified per-meet score feed across VT/UB/BB/FX/AA, so the metrics view
+-- below treats all-around like any other event instead of needing separate logic.
+create or replace view public.gymnast_event_scores_all
+with (security_invoker = true) as
+select gymnast_id, season_year, week_number, event, score, meet_date, location
+from public.gymnast_event_week_scores
+union all
+select gymnast_id, season_year, week_number, 'aa' as event, score, meet_date, location
+from public.gymnast_aa_week_scores;
+
+comment on view public.gymnast_event_scores_all is
+    'Per-meet scores for vault/bars/beam/floor plus derived aa, one feed for gymnast_event_season_metrics.';
+
+-- Average / Median / Most Recent / High / NQS / Average-Home / Average-Away /
+-- Rolling-3-Meet-Average per gymnast x event(vault/bars/beam/floor/aa) x
+-- season. NQS (individual per-event National Qualifying Score): 3 highest
+-- home + 3 highest away scores this season (6 total), drop the single
+-- highest of those six, average the remaining five. Requires >=3 home and
+-- >=3 away scores to be calculable; null otherwise.
+create or replace view public.gymnast_event_season_metrics
+with (security_invoker = true) as
+with base as (
+    select * from public.gymnast_event_scores_all
+),
+agg as (
+    select
+        gymnast_id,
+        event,
+        season_year,
+        avg(score) as average_score,
+        percentile_cont(0.5) within group (order by score) as median_score,
+        max(score) as high_score,
+        count(*) as meet_count,
+        count(*) filter (where location = 'home') as home_count,
+        count(*) filter (where location = 'away') as away_count,
+        avg(score) filter (where location = 'home') as avg_home_score,
+        avg(score) filter (where location = 'away') as avg_away_score
+    from base
+    group by gymnast_id, event, season_year
+),
+most_recent as (
+    select distinct on (gymnast_id, event, season_year)
+        gymnast_id, event, season_year,
+        score as most_recent_score,
+        week_number as most_recent_week
+    from base
+    order by gymnast_id, event, season_year, week_number desc, meet_date desc nulls last
+),
+nqs_pool as (
+    select
+        gymnast_id, event, season_year, score,
+        row_number() over (
+            partition by gymnast_id, event, season_year, location
+            order by score desc
+        ) as location_rank
+    from base
+    where location is not null
+),
+nqs_calc as (
+    select gymnast_id, event, season_year,
+        (sum(score) - max(score)) / 5 as nqs
+    from nqs_pool
+    where location_rank <= 3
+    group by gymnast_id, event, season_year
+),
+rolling_pool as (
+    select
+        gymnast_id, event, season_year, score,
+        row_number() over (
+            partition by gymnast_id, event, season_year
+            order by week_number desc, meet_date desc nulls last
+        ) as recency_rank
+    from base
+),
+rolling_calc as (
+    select gymnast_id, event, season_year, avg(score) as rolling3_score
+    from rolling_pool
+    where recency_rank <= 3
+    group by gymnast_id, event, season_year
+)
+select
+    a.gymnast_id,
+    a.event,
+    a.season_year,
+    round(a.average_score::numeric, 3) as average_score,
+    round(a.median_score::numeric, 3) as median_score,
+    mr.most_recent_score,
+    mr.most_recent_week,
+    a.high_score,
+    a.meet_count,
+    a.home_count,
+    a.away_count,
+    case when a.home_count >= 3 and a.away_count >= 3 then round(n.nqs::numeric, 3) else null end as nqs,
+    round(a.avg_home_score::numeric, 3) as avg_home_score,
+    round(a.avg_away_score::numeric, 3) as avg_away_score,
+    round(r.rolling3_score::numeric, 3) as rolling3_score
+from agg a
+left join most_recent mr using (gymnast_id, event, season_year)
+left join nqs_calc n using (gymnast_id, event, season_year)
+left join rolling_calc r using (gymnast_id, event, season_year);
+
+comment on view public.gymnast_event_season_metrics is
+    'Average/Median/Most Recent/High/NQS/AvgHome/AvgAway/Rolling3 per gymnast x event(vault/bars/beam/floor/aa) x season_year, computed live from scores. Backs api.scoreMetrics() in the frontend.';
+
+grant select on public.gymnast_event_week_scores to anon, authenticated;
+grant select on public.gymnast_aa_week_scores to anon, authenticated;
+grant select on public.gymnast_event_scores_all to anon, authenticated;
+grant select on public.gymnast_event_season_metrics to anon, authenticated;
+
+-- ---------- Roster size cap ----------
+-- roster_gymnasts had no enforcement of leagues.roster_size (default 20,
+-- commissioner-configurable 5-50) — any number of gymnasts could be added to
+-- one team regardless of the league's configured cap. security invoker (not
+-- definer) is enough since both leagues and roster_gymnasts already have
+-- public-read RLS policies, and trigger firing doesn't require the invoking
+-- role to hold execute on the trigger function.
+create or replace function public.enforce_roster_size()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+    v_roster_size integer;
+    v_current_count integer;
+begin
+    select roster_size into v_roster_size
+    from public.leagues
+    where id = new.league_id;
+
+    select count(*) into v_current_count
+    from public.roster_gymnasts
+    where league_member_id = new.league_member_id;
+
+    if v_current_count >= v_roster_size then
+        raise exception 'Roster is full (% of % spots filled)', v_current_count, v_roster_size
+            using errcode = 'check_violation';
+    end if;
+
+    return new;
+end;
+$$;
+
+comment on function public.enforce_roster_size is
+    'Blocks inserting a gymnast onto a roster_gymnasts row once the team already has league.roster_size gymnasts.';
+
+revoke execute on function public.enforce_roster_size() from public, anon, authenticated;
+
+drop trigger if exists roster_gymnasts_enforce_size on public.roster_gymnasts;
+create trigger roster_gymnasts_enforce_size
+    before insert on public.roster_gymnasts
+    for each row
+    execute function public.enforce_roster_size();
 
 -- =============================================================
 -- Future tables (Trades, Waivers, Draft, etc.) will be added in

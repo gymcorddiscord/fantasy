@@ -1,0 +1,388 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { LoadingIndicator, TrophyIcon } from 'gymcord-design-system';
+import { api, LeagueMembership } from '../lib/api';
+import { useSeason } from '../lib/SeasonContext';
+import { formatCountdown, formatLock, lockAt, weekRangeLabel, weekStatus } from '../lib/season';
+import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, StandingRow, TeamWeek } from '../lib/standings';
+import { EVENT_SHORT, EVENTS, fmtScore, ordinal } from '../lib/lineups';
+import { TeamBadge } from '../components/TeamBadge';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import '../styles/leaderboard.css';
+
+const TRADE_LABEL: Record<string, string> = { waiver: 'Waiver wire', no_trades: 'Host-approved trades' };
+
+export function Leaderboard() {
+    const { membershipId } = useParams<{ membershipId: string }>();
+    const [params] = useSearchParams();
+    const navigate = useNavigate();
+    const season = useSeason();
+    const isMobile = useMediaQuery(MOBILE_QUERY);
+    const [membership, setMembership] = useState<LeagueMembership | null>(null);
+    const [teams, setTeams] = useState<LeagueTeam[]>([]);
+    const [weeks, setWeeks] = useState<Map<number, Map<number, TeamWeek>>>(new Map());
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    // Newest week that has locked: standings only exist for locked weeks.
+    const latestLocked = season.phase === 'preseason' ? 0 : season.phase === 'postseason' ? season.lastWeek : season.week - 1;
+    const requested = Number(params.get('week'));
+    const hasRequest = params.get('week') !== null && Number.isFinite(requested) && requested >= 1;
+    const week = hasRequest ? Math.min(requested, latestLocked) : latestLocked;
+    const status = week >= 1 ? weekStatus(season.season, week, season.now) : 'open';
+
+    useEffect(() => {
+        if (!membershipId) return;
+        let cancelled = false;
+        setLoading(true);
+        (async () => {
+            try {
+                const m = await api.getMembershipById(Number(membershipId));
+                if (cancelled) return;
+                if (!m) {
+                    navigate('/home');
+                    return;
+                }
+                const [t, w] = await Promise.all([fetchLeagueTeams(m.leagueId), fetchTeamWeeks(m.leagueId, season.season)]);
+                if (cancelled) return;
+                setMembership(m);
+                setTeams(t);
+                setWeeks(w);
+                setError(null);
+            } catch (e) {
+                if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load standings.');
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [membershipId, season.season]);
+
+    // While a week is live, scores land in batches through the weekend — refresh every 2 minutes.
+    useEffect(() => {
+        if (status !== 'live' || !membership) return;
+        const id = window.setInterval(() => {
+            fetchTeamWeeks(membership.leagueId, season.season).then(setWeeks).catch(() => {});
+        }, 120000);
+        return () => window.clearInterval(id);
+    }, [status, membership, season.season]);
+
+    const standings = useMemo(() => (week >= 1 ? buildStandings(teams, weeks, week) : []), [teams, weeks, week]);
+
+    if (loading || !membership) {
+        return (
+            <div className="full-page-loader">
+                {error ? <p className="lb-error">{error}</p> : <LoadingIndicator />}
+            </div>
+        );
+    }
+
+    const league = membership.league;
+    const configLine = `${league.rosterSize} gymnasts · ${league.upCount} up · ${league.countScore} count`;
+    const tradeLine = TRADE_LABEL[league.tradeMode] ?? 'Host-approved trades';
+    const viewTeamHref = (memberId: number) =>
+        memberId === membership.id ? `/leagues/${membership.id}/lineups/${week}` : `/leagues/${membership.id}/lineups/${week}?team=${memberId}`;
+
+    if (week < 1) {
+        return (
+            <PreseasonBoard
+                membership={membership}
+                teams={teams}
+                configLine={configLine}
+                tradeLine={tradeLine}
+                lock={lockAt(season.season, 1)}
+                now={season.now}
+            />
+        );
+    }
+
+    const you = standings.find((r) => r.team.memberId === membership.id) ?? null;
+    const topWeek = [...standings].filter((r) => (r.week?.total ?? 0) > 0).sort((a, b) => a.weekRank - b.weekRank)[0] ?? null;
+    const anyScores = standings.some((r) => (r.week?.scored ?? 0) > 0);
+    const second = standings.find((r) => r.rank > 1) ?? null;
+
+    return (
+        <main className="page page--wide lb">
+            <header className="lb-head">
+                <div>
+                    <h1 className="lb-title">{league.name}</h1>
+                    <p className="lb-meta">
+                        <span>{configLine}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{tradeLine}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{teams.length} teams</span>
+                    </p>
+                </div>
+                <WeekStepper membershipId={membership.id} week={week} latestLocked={latestLocked} />
+            </header>
+
+            <section className="lb-board" aria-label={`Week ${week} summary`}>
+                <div className="lb-board__week">
+                    <span className={`lb-status lb-status--${status}`}>
+                        {status === 'live' ? (
+                            <>
+                                <span className="lb-status__dot" aria-hidden="true" /> Live
+                            </>
+                        ) : (
+                            'Final'
+                        )}
+                    </span>
+                    <span className="lb-board__label">Week {week}</span>
+                    <span className="lb-board__range">{weekRangeLabel(season.season, week)}</span>
+                    {status === 'live' && <span className="lb-board__hint">Totals update as meet scores come in.</span>}
+                </div>
+                {you && (
+                    <div className="lb-board__you">
+                        <div className="lb-board__stat">
+                            <span className="lb-board__big">{ordinal(you.rank)}</span>
+                            <span className="lb-board__cap">your place</span>
+                        </div>
+                        <div className="lb-board__stat">
+                            <span className="lb-board__big">{fmtScore(you.total)}</span>
+                            <span className="lb-board__cap">season total</span>
+                        </div>
+                        <div className="lb-board__stat">
+                            <span className="lb-board__big lb-board__big--sm">
+                                {you.rank === 1 && second
+                                    ? `+${fmtScore(you.total - second.total)}`
+                                    : you.behind > 0
+                                      ? `−${fmtScore(you.behind)}`
+                                      : '—'}
+                            </span>
+                            <span className="lb-board__cap">{you.rank === 1 ? 'lead' : 'behind 1st'}</span>
+                        </div>
+                    </div>
+                )}
+                {topWeek && (
+                    <div className="lb-board__top">
+                        <TrophyIcon size={18} />
+                        <span>
+                            <strong>{topWeek.team.teamName}</strong> {status === 'live' ? 'leads' : 'won'} Week {week} with{' '}
+                            <span className="lb-num">{fmtScore(topWeek.week!.total)}</span>
+                        </span>
+                    </div>
+                )}
+            </section>
+
+            {!anyScores && (
+                <p className="lb-note">
+                    {status === 'live'
+                        ? `Week ${week} is locked. Scores appear here as meets finish, usually within a day.`
+                        : `No scores were recorded for Week ${week}.`}
+                </p>
+            )}
+
+            {isMobile ? (
+                <ol className="lb-list">
+                    {standings.map((row) => (
+                        <li key={row.team.memberId}>
+                            <Link to={viewTeamHref(row.team.memberId)} className={`lb-card${row.team.memberId === membership.id ? ' lb-card--you' : ''}`}>
+                                <RankMark rank={row.rank} />
+                                <span className="lb-card__team">
+                                    <span className="lb-card__name">
+                                        <TeamBadge color1={row.team.color1} color2={row.team.color2} size="sm" />
+                                        <span className="lb-ellipsis">{row.team.teamName}</span>
+                                    </span>
+                                    <span className="lb-card__sub">
+                                        {row.team.ownerName} · Wk {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
+                                    </span>
+                                </span>
+                                <span className="lb-card__right">
+                                    <span className="lb-num lb-card__total">{fmtScore(row.total)}</span>
+                                    <Movement row={row} />
+                                </span>
+                            </Link>
+                        </li>
+                    ))}
+                </ol>
+            ) : (
+                <div className="lb-table-wrap">
+                    <table className="lb-table">
+                        <thead>
+                            <tr>
+                                <th className="lb-col-rank">Rank</th>
+                                <th className="lb-col-team">Team</th>
+                                {EVENTS.map((e) => (
+                                    <th key={e} className="lb-col-evt" title={`Week ${week} ${e} total`}>
+                                        {EVENT_SHORT[e]}
+                                    </th>
+                                ))}
+                                <th className="lb-col-num">Week {week}</th>
+                                <th className="lb-col-num lb-col-total">Total</th>
+                                <th className="lb-col-move">Change</th>
+                                <th className="lb-col-view">
+                                    <span className="sr-only">View team</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {standings.map((row) => {
+                                const mine = row.team.memberId === membership.id;
+                                return (
+                                    <tr key={row.team.memberId} className={mine ? 'lb-row--you' : undefined}>
+                                        <td className="lb-col-rank">
+                                            <RankMark rank={row.rank} />
+                                        </td>
+                                        <td className="lb-col-team">
+                                            <span className="lb-team">
+                                                <TeamBadge color1={row.team.color1} color2={row.team.color2} size="sm" />
+                                                <span className="lb-team__text">
+                                                    <span className="lb-team__name">
+                                                        {row.team.teamName}
+                                                        {mine && <span className="lb-you">You</span>}
+                                                    </span>
+                                                    <span className="lb-team__owner">
+                                                        {row.team.ownerName}
+                                                        {row.weeklyWins > 0 && ` · ${row.weeklyWins} weekly win${row.weeklyWins === 1 ? '' : 's'}`}
+                                                    </span>
+                                                </span>
+                                            </span>
+                                        </td>
+                                        {EVENTS.map((e) => (
+                                            <td key={e} className="lb-col-evt lb-num">
+                                                {row.week && row.week.byEvent[e] > 0 ? fmtScore(row.week.byEvent[e]) : <span className="muted">—</span>}
+                                            </td>
+                                        ))}
+                                        <td className="lb-col-num lb-num">
+                                            {row.week ? fmtScore(row.week.total) : <span className="muted">0.000</span>}
+                                            {row.weekRank === 1 && (row.week?.total ?? 0) > 0 && (
+                                                <span className="lb-weekwin" title={`Top score of Week ${week}`}>
+                                                    <TrophyIcon size={13} />
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="lb-col-num lb-col-total lb-num">{fmtScore(row.total)}</td>
+                                        <td className="lb-col-move">
+                                            <Movement row={row} />
+                                        </td>
+                                        <td className="lb-col-view">
+                                            <Link to={viewTeamHref(row.team.memberId)} className="lb-view">
+                                                {mine ? 'Your lineup' : 'View lineup'}
+                                            </Link>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+            <p className="lb-foot">Ties on total go to the team with more weekly wins, then the higher score in the latest week.</p>
+        </main>
+    );
+}
+
+function RankMark({ rank }: { rank: number }) {
+    return (
+        <span className={`lb-rank${rank <= 3 ? ` lb-rank--${rank}` : ''}`} aria-label={`${ordinal(rank)} place`}>
+            {rank}
+        </span>
+    );
+}
+
+function Movement({ row }: { row: StandingRow }) {
+    if (row.prevRank === null || row.movement === 0) {
+        return (
+            <span className="lb-move lb-move--flat" aria-label="No change">
+                –
+            </span>
+        );
+    }
+    const up = row.movement > 0;
+    return (
+        <span className={`lb-move lb-move--${up ? 'up' : 'down'}`} aria-label={`${up ? 'Up' : 'Down'} ${Math.abs(row.movement)} from last week`}>
+            {up ? '▲' : '▼'} {Math.abs(row.movement)}
+        </span>
+    );
+}
+
+function WeekStepper({ membershipId, week, latestLocked }: { membershipId: number; week: number; latestLocked: number }) {
+    const base = `/leagues/${membershipId}/leaderboard?week=`;
+    return (
+        <nav className="lb-stepper" aria-label="Choose week">
+            {week > 1 ? (
+                <Link to={base + (week - 1)} className="lb-stepper__btn" aria-label={`Week ${week - 1}`}>
+                    ‹
+                </Link>
+            ) : (
+                <span className="lb-stepper__btn lb-stepper__btn--off" aria-hidden="true">
+                    ‹
+                </span>
+            )}
+            <span className="lb-stepper__label">Through Week {week}</span>
+            {week < latestLocked ? (
+                <Link to={base + (week + 1)} className="lb-stepper__btn" aria-label={`Week ${week + 1}`}>
+                    ›
+                </Link>
+            ) : (
+                <span className="lb-stepper__btn lb-stepper__btn--off" aria-hidden="true">
+                    ›
+                </span>
+            )}
+        </nav>
+    );
+}
+
+function PreseasonBoard({
+    membership,
+    teams,
+    configLine,
+    tradeLine,
+    lock,
+    now
+}: {
+    membership: LeagueMembership;
+    teams: LeagueTeam[];
+    configLine: string;
+    tradeLine: string;
+    lock: Date;
+    now: Date;
+}) {
+    return (
+        <main className="page page--wide lb">
+            <header className="lb-head">
+                <div>
+                    <h1 className="lb-title">{membership.league.name}</h1>
+                    <p className="lb-meta">
+                        <span>{configLine}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{tradeLine}</span>
+                    </p>
+                </div>
+            </header>
+            <section className="lb-board lb-board--pre">
+                <div className="lb-board__week">
+                    <span className="lb-status lb-status--open">Preseason</span>
+                    <span className="lb-board__label">Standings start when Week 1 locks</span>
+                    <span className="lb-board__range">
+                        {formatLock(lock)} · in {formatCountdown(lock.getTime() - now.getTime())}
+                    </span>
+                </div>
+                <Link to={`/leagues/${membership.id}/lineups/1`} className="lb-cta">
+                    Set your Week 1 lineup
+                </Link>
+            </section>
+            <h2 className="lb-subhead">
+                {teams.length} team{teams.length === 1 ? '' : 's'} in the league
+            </h2>
+            <ul className="lb-pre-list">
+                {teams.map((t) => (
+                    <li key={t.memberId} className={t.memberId === membership.id ? 'lb-pre--you' : undefined}>
+                        <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
+                        <span className="lb-team__text">
+                            <span className="lb-team__name">
+                                {t.teamName}
+                                {t.memberId === membership.id && <span className="lb-you">You</span>}
+                            </span>
+                            <span className="lb-team__owner">{t.ownerName}</span>
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        </main>
+    );
+}

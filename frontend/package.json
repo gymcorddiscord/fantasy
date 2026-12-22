@@ -9,9 +9,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/m-plus-1p": "^5.3.1",
+    "@fontsource/space-mono": "^5.3.1",
     "@supabase/supabase-js": "^2.45.4",
     "canvas-confetti": "^1.9.4",
     "gymcord-design-system": "file:../../gymcord-design-system",
+    "lottie-react": "^3.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.23.0",

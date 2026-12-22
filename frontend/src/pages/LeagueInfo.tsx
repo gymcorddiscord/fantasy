@@ -1,0 +1,247 @@
+import { ReactNode, useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { LoadingIndicator } from 'gymcord-design-system';
+import { api, League, LeagueMembership } from '../lib/api';
+import { useAuth } from '../lib/AuthContext';
+import { useSeason } from '../lib/SeasonContext';
+import { formatLock, lockAt, lockDayTime } from '../lib/season';
+import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
+import { LeagueBadge } from '../components/LeagueBadge';
+import { TeamBadge } from '../components/TeamBadge';
+import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
+import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
+import { useToast } from '../components/Toast';
+import '../styles/info.css';
+import { withHostOverride } from '../lib/hostOverride';
+import { waiverDayLabel } from '../lib/trades';
+
+const PRIORITY: Record<string, string> = {
+    reverse_snake: 'Lowest-ranked team picks first, and the order flips every round.',
+    reverse_rotating: 'Lowest-ranked team picks first. Whoever picks first moves to the back after each round.',
+    reverse_fixed: 'Lowest-ranked team picks first, in the same order every round.'
+};
+
+const DRAFT_ORDER: Record<string, string> = {
+    snake: 'snake order',
+    rotating: 'rotating order',
+    fixed: 'the same order every round'
+};
+
+
+function Rule({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="li-rule">
+            <dt>{label}</dt>
+            <dd>{children}</dd>
+        </div>
+    );
+}
+
+export function LeagueInfo() {
+    const { membershipId } = useParams<{ membershipId: string }>();
+    const [params, setParams] = useSearchParams();
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const season = useSeason();
+    const toast = useToast();
+    const [membership, setMembership] = useState<LeagueMembership | null>(null);
+    const [teams, setTeams] = useState<LeagueTeam[]>([]);
+    const [maxRoster, setMaxRoster] = useState(0);
+
+    async function load() {
+        const m = await api.getMembershipById(Number(membershipId));
+        if (!m) {
+            navigate('/home');
+            return;
+        }
+        const [t, lr] = await Promise.all([fetchLeagueTeams(m.leagueId), api.rosterForLeague(m.leagueId)]);
+        const counts = new Map<number, number>();
+        for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
+        setMaxRoster(Math.max(0, ...Array.from(counts.values())));
+        setTeams(t);
+        setMembership(m);
+    }
+
+    useEffect(() => {
+        setMembership(null);
+        load().catch(() => toast('Could not load this league', 'warning'));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [membershipId]);
+
+    if (!membership) {
+        return (
+            <div className="full-page-loader">
+                <LoadingIndicator />
+            </div>
+        );
+    }
+
+    const league: League = membership.league;
+    const isHost = withHostOverride(membership.id, Boolean(user && league.commissionerId === user.id));
+    const host = teams.find((t) => t.userId === league.commissionerId);
+    const which = params.get('settings');
+    const teamOpen = which === 'team';
+    const leagueOpen = isHost && which === 'league';
+    const openSettings = (w: 'team' | 'league') => setParams({ settings: w }, { replace: true });
+    const closeSettings = () => setParams({}, { replace: true });
+    const week1Lock = lockAt(season.season, 1);
+    const lockLocal = lockDayTime(week1Lock);
+    const isWaiver = league.tradeMode === 'waiver';
+    const injuryRequests = !isWaiver || league.manualInjuryTrades;
+
+    return (
+        <main className="page page--wide li">
+            <header className="li-head">
+                <span className="li-badge">
+                    <LeagueBadge icon={league.leagueIcon} color1={host?.color1 ?? null} color2={host?.color2 ?? null} />
+                </span>
+                <div className="li-head__text">
+                    <h1 className="li-title">{league.name}</h1>
+                    <p className="li-meta">
+                        {teams.length} team{teams.length === 1 ? '' : 's'}
+                        {host && <> · Hosted by {host.ownerName}</>}
+                        {league.themeText && <> · {league.themeText}</>}
+                    </p>
+                </div>
+            </header>
+
+            <section className="li-numbers" aria-label="League at a glance">
+                <div>
+                    <strong>{league.rosterSize}</strong>
+                    <span>gymnasts per team</span>
+                </div>
+                <div>
+                    <strong>{league.upCount}</strong>
+                    <span>up per event each week</span>
+                </div>
+                <div>
+                    <strong>{league.countScore}</strong>
+                    <span>best scores count per event</span>
+                </div>
+            </section>
+
+            <div className="li-grid">
+                <section className="li-card">
+                    <h2>Scoring</h2>
+                    <dl>
+                        <Rule label="Each week">
+                            Put up to {league.upCount} gymnasts on each of vault, bars, beam and floor. Your best {league.countScore} scores on
+                            each event add up to your team score for the week.
+                        </Rule>
+                        <Rule label="No score">
+                            If someone you put up doesn't compete, she scores 0. Usually that doesn't matter, because only your top{' '}
+                            {league.countScore} count.
+                        </Rule>
+                        <Rule label="Two meets">If a gymnast competes twice in one week, her better score on each event is used.</Rule>
+                        <Rule label="Standings">Weekly team scores add up across the season. The highest total wins the league.</Rule>
+                    </dl>
+                </section>
+
+                <section className="li-card">
+                    <h2>Lineups</h2>
+                    <dl>
+                        <Rule label="Lock time">
+                            Lineups lock every {lockLocal.day} at {lockLocal.time}. After that you can't change that week, and you can see everyone else's.
+                        </Rule>
+                        <Rule label="Season start">
+                            Week 1 locks {formatLock(week1Lock)}. Meets before Week 1 don't count toward team scores.
+                        </Rule>
+                        <Rule label="Planning">You can set lineups for upcoming weeks any time before they lock.</Rule>
+                    </dl>
+                </section>
+
+                <section className="li-card">
+                    <h2>Roster</h2>
+                    <dl>
+                        <Rule label="Size">Each team has up to {league.rosterSize} gymnasts. No two teams in the league can have the same gymnast.</Rule>
+                        <Rule label="Draft">
+                            {league.draftStyle === 'autodraft'
+                                ? `Rosters are drafted automatically from each team's draft list${league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : ''}.`
+                                : 'Teams bring the rosters they drafted outside the app.'}
+                        </Rule>
+                        <Rule label="Free agents">Any active gymnast who isn't on a team in this league is a free agent.</Rule>
+                    </dl>
+                </section>
+
+                <section className="li-card">
+                    <h2>{isWaiver ? 'Waiver wire' : 'Trades'}</h2>
+                    <dl>
+                        {isWaiver ? (
+                            <>
+                                <Rule label="How it works">
+                                    After Week 1 locks, you can claim free agents. Each claim names who you'd drop if your roster is full.
+                                </Rule>
+                                <Rule label="When">
+                                    Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Claims you win count from the
+                                    next week that hasn't locked.
+                                </Rule>
+                                <Rule label="Order">{PRIORITY[league.waiverPriority ?? 'reverse_fixed']}</Rule>
+                            </>
+                        ) : (
+                            <Rule label="How it works">
+                                {league.lateRosterAdds
+                                    ? 'After Week 1 locks, a team with an open roster spot can still add a free agent.'
+                                    : "Rosters stay set after the draft. You can't trade gymnasts with other teams."}
+                            </Rule>
+                        )}
+                        {injuryRequests && (
+                            <Rule label={isWaiver ? 'Injuries' : 'Swaps'}>
+                                You can ask the league host to swap a gymnast for a free agent
+                                {league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
+                                The host approves each one.
+                            </Rule>
+                        )}
+                        <Rule label="Team to team">Gymnasts never move straight from one team to another. Every move goes through the free agent pool.</Rule>
+                        {league.otherTradeRules && <Rule label="Host's notes">{league.otherTradeRules}</Rule>}
+                    </dl>
+                </section>
+            </div>
+
+            <section className="li-card li-teams">
+                <h2>Teams</h2>
+                <ul>
+                    {teams.map((t) => (
+                        <li key={t.memberId}>
+                            <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
+                            <span className="li-teams__text">
+                                <span className="li-teams__name">{t.teamName}</span>
+                                <span className="li-teams__owner">
+                                    {t.ownerName}
+                                    {t.userId === league.commissionerId && <span className="li-host">League host</span>}
+                                </span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+                {isHost && <p className="li-fine">Invite code: <strong>{league.joinCode}</strong></p>}
+            </section>
+
+            {teamOpen && (
+                <TeamSettingsDialog
+                    membership={membership}
+                    isHost={false}
+                    onClose={closeSettings}
+                    onOpenLeagueSettings={() => openSettings('league')}
+                    onSaved={(m) => {
+                        closeSettings();
+                        setMembership(m);
+                        toast('Team saved', 'success');
+                    }}
+                />
+            )}
+            {leagueOpen && (
+                <LeagueSettingsDialog
+                    league={league}
+                    teams={teams}
+                    maxRoster={maxRoster}
+                    onClose={closeSettings}
+                    onSaved={() => {
+                        closeSettings();
+                        toast('League settings saved', 'success');
+                        load().catch(() => {});
+                    }}
+                />
+            )}
+        </main>
+    );
+}

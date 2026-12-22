@@ -4,6 +4,7 @@
  * public catalog data and feedback submission.
  */
 import { supabase } from './supabase';
+import { Category, MetricSet } from './scoreMetrics';
 
 export interface User {
     id: string;
@@ -22,7 +23,10 @@ export interface NcaaTeam {
     conference: string | null;
     color: string | null;
     division: Division | null;
+    logoUrl: string | null;
 }
+
+export type InjuryStatus = 'healthy' | 'short_term' | 'long_term';
 
 export interface Gymnast {
     id: number;
@@ -53,6 +57,8 @@ export interface Gymnast {
     };
     aaNqs: number | null;
     seasonAverage: number | null;
+    injuryStatus: InjuryStatus;
+    injuryNote: string | null;
     team: NcaaTeam;
 }
 
@@ -113,6 +119,7 @@ export interface League {
     waiverProcessDay: string | null;
     waiverPriority: WaiverPriority | null;
     leagueIcon: LeagueIcon;
+    autodraftCompletedAt: string | null;
 }
 
 export interface LeagueMembership {
@@ -151,7 +158,8 @@ function toNcaaTeam(row: any): NcaaTeam {
         shortName: row.short_name,
         conference: row.conference,
         color: row.primary_color,
-        division: row.division
+        division: row.division,
+        logoUrl: row.logo_url
     };
 }
 
@@ -178,7 +186,8 @@ function toLeague(row: any): League {
         tradeMode: row.trade_mode,
         waiverProcessDay: row.waiver_process_day,
         waiverPriority: row.waiver_priority,
-        leagueIcon: row.league_icon
+        leagueIcon: row.league_icon,
+        autodraftCompletedAt: row.autodraft_completed_at ?? null
     };
 }
 
@@ -186,15 +195,16 @@ function toLeague(row: any): League {
 // it behaves like a normal join here, and it's required (not just safe)
 // wherever a caller filters by ncaa_teams.slug/division (PostgREST only
 // supports filtering an embedded resource when it's an inner join).
-const GYMNAST_SELECT = `
+export const GYMNAST_SELECT = `
     id, first_name, last_name, class_year,
     competes_vault, competes_bars, competes_beam, competes_floor, is_all_around,
     vault_avg, bars_avg, beam_avg, floor_avg, season_average,
     vault_nqs, bars_nqs, beam_nqs, floor_nqs, aa_nqs,
-    ncaa_teams!inner ( id, slug, name, short_name, conference, primary_color, division )
+    injury_status, injury_note,
+    ncaa_teams!inner ( id, slug, name, short_name, conference, primary_color, division, logo_url )
 `;
 
-function toGymnast(g: any): Gymnast {
+export function toGymnast(g: any): Gymnast {
     return {
         id: g.id,
         firstName: g.first_name,
@@ -221,6 +231,8 @@ function toGymnast(g: any): Gymnast {
         },
         aaNqs: g.aa_nqs,
         seasonAverage: g.season_average,
+        injuryStatus: g.injury_status,
+        injuryNote: g.injury_note,
         team: toNcaaTeam(g.ncaa_teams)
     };
 }
@@ -268,6 +280,21 @@ export const api = {
         // `ncaa_teams.slug`/`ncaa_teams.division` below works (PostgREST
         // only supports filtering an embedded resource when it's an
         // inner join).
+        // PostgREST's `or=()` logic tree can't reference an embedded
+        // table's columns alongside the base table's, so a school-name
+        // match resolves matching ncaa_teams ids first, then joins them
+        // into the same or-tree as a base-table `ncaa_team_id.in.(...)`.
+        let searchTeamIds: number[] = [];
+        if (params.search) {
+            const term = params.search.replace(/[%,]/g, '');
+            const { data: teams, error: teamsError } = await supabase
+                .from('ncaa_teams')
+                .select('id')
+                .or(`name.ilike.%${term}%,short_name.ilike.%${term}%`);
+            if (teamsError) throw teamsError;
+            searchTeamIds = (teams || []).map((t) => t.id);
+        }
+
         const buildQuery = () => {
             let query = supabase
                 .from('gymnasts')
@@ -276,8 +303,24 @@ export const api = {
                 .order('last_name');
 
             if (params.search) {
-                const term = params.search.replace(/[%,]/g, '');
-                query = query.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%`);
+                const term = params.search.replace(/[%,()]/g, '');
+                const teamClause = searchTeamIds.length > 0 ? `,ncaa_team_id.in.(${searchTeamIds.join(',')})` : '';
+                // A "First Last" query (the pattern the search box's own
+                // placeholder suggests) won't match first_name or last_name
+                // alone, since neither column contains the full string.
+                // Try every word-boundary split against first_name/last_name
+                // pairs too — first_name itself can be two words (e.g.
+                // "Sadie Jane" Berry), so only splitting on the first space
+                // would miss her.
+                const words = term.trim().split(/\s+/).filter(Boolean);
+                const splitClauses: string[] = [];
+                for (let i = 1; i < words.length; i++) {
+                    const first = words.slice(0, i).join(' ');
+                    const rest = words.slice(i).join(' ');
+                    splitClauses.push(`and(first_name.ilike.%${first}%,last_name.ilike.%${rest}%)`);
+                }
+                const fullNameClause = splitClauses.length > 0 ? `,${splitClauses.join(',')}` : '';
+                query = query.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%${fullNameClause}${teamClause}`);
             }
             if (params.teams && params.teams.length > 0) {
                 query = query.in('ncaa_teams.slug', params.teams);
@@ -331,41 +374,53 @@ export const api = {
         return byEvent;
     },
 
-    // Most recent (highest week_number) score per event for a batch of
-    // gymnasts in one query, rather than one weeklyScores() call per row —
-    // this is what the Gymnasts table's "Last" columns are built from.
-    lastScores: async (
+    // Every metric (Average/Median/Most Recent/High/Avg-Home/Avg-Away/
+    // Rolling-3) x category (VT/UB/BB/FX/AA) for a batch of gymnasts,
+    // read straight from the gymnast_event_season_metrics SQL view — see
+    // gymcord_fantasy_score_view_metrics memory for the view chain. NQS is
+    // not included even though the view computes it: NQS is still surfaced
+    // from the flat gymnasts.*_nqs snapshot columns until scores.location
+    // is populated enough to make the live NQS column meaningful.
+    scoreMetrics: async (
         gymnastIds: number[],
         seasonYear = 2026
-    ): Promise<Record<number, Record<'vault' | 'bars' | 'beam' | 'floor', number | null>>> => {
+    ): Promise<Record<number, Record<Category, MetricSet>>> => {
         if (gymnastIds.length === 0) return {};
 
-        const { data, error } = await supabase
-            .from('scores')
-            .select('gymnast_id, event, week_number, score')
-            .eq('season_year', seasonYear)
-            .in('gymnast_id', gymnastIds);
-        if (error) throw error;
+        const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
-        const latestWeek: Record<number, Partial<Record<string, number>>> = {};
-        const latestScore: Record<number, Partial<Record<string, number>>> = {};
-        for (const row of data || []) {
-            const seenWeek = latestWeek[row.gymnast_id]?.[row.event];
-            if (seenWeek === undefined || row.week_number > seenWeek) {
-                (latestWeek[row.gymnast_id] ??= {})[row.event] = row.week_number;
-                (latestScore[row.gymnast_id] ??= {})[row.event] = row.score;
-            }
+        // Same 1000-row PostgREST cap as gymnasts() — up to 5 event rows
+        // per gymnast, so a full active-roster fetch pages past one request.
+        const PAGE_SIZE = 1000;
+        let rows: any[] = [];
+        for (let from = 0; ; from += PAGE_SIZE) {
+            const { data, error } = await supabase
+                .from('gymnast_event_season_metrics')
+                .select('gymnast_id, event, average_score, median_score, most_recent_score, high_score, avg_home_score, avg_away_score, rolling3_score')
+                .eq('season_year', seasonYear)
+                .in('gymnast_id', gymnastIds)
+                // Explicit order is required, not cosmetic — same reasoning
+                // as gymnasts()'s paging above.
+                .order('gymnast_id')
+                .order('event')
+                .range(from, from + PAGE_SIZE - 1);
+            if (error) throw error;
+            rows = rows.concat(data || []);
+            if (!data || data.length < PAGE_SIZE) break;
         }
 
-        const result: Record<number, Record<'vault' | 'bars' | 'beam' | 'floor', number | null>> = {};
-        for (const id of gymnastIds) {
-            const scores = latestScore[id] || {};
-            result[id] = {
-                vault: scores.vault ?? null,
-                bars: scores.bars ?? null,
-                beam: scores.beam ?? null,
-                floor: scores.floor ?? null
+        const result: Record<number, Record<Category, MetricSet>> = {};
+        for (const row of rows) {
+            const set: MetricSet = {
+                average: num(row.average_score),
+                median: num(row.median_score),
+                mostRecent: num(row.most_recent_score),
+                high: num(row.high_score),
+                avgHome: num(row.avg_home_score),
+                avgAway: num(row.avg_away_score),
+                rolling3: num(row.rolling3_score)
             };
+            (result[row.gymnast_id] ??= {} as Record<Category, MetricSet>)[row.event as Category] = set;
         }
         return result;
     },

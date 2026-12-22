@@ -14,7 +14,7 @@ export const TEAM_COLOR_SWATCHES: TeamColorSwatch[] = [
     { token: 'red', hex: '#dc2626', label: 'Red' },
     { token: 'orange', hex: '#fb923c', label: 'Orange' },
     { token: 'yellow', hex: '#fbbf24', label: 'Yellow' },
-    { token: 'green', hex: '#34d399', label: 'Green' },
+    { token: 'green', hex: '#249e6b', label: 'Green' },
     { token: 'blue', hex: '#3b82f6', label: 'Blue' },
     { token: 'purple', hex: '#8b5cf6', label: 'Purple' },
     { token: 'gold', hex: '#f5c542', label: 'Gold' },

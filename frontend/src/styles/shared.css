@@ -1,0 +1,275 @@
+/* Shared bits used across pages: utilities, school logos, toasts, the
+   gymnast sheet, sparklines and the test-site time-travel strip. */
+
+.sr-only {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+.muted { color: var(--text-tertiary); }
+
+/* ---------- School logo ---------- */
+.school-logo {
+    display: inline-block;
+    flex: none;
+    object-fit: contain;
+    vertical-align: middle;
+    box-sizing: border-box;
+    padding: 1px;
+}
+/* White outline that follows the logo's own shape, so dark logos stay visible in dark mode. */
+img.school-logo {
+    filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}
+.school-logo--initials {
+    display: inline-grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--bg-3);
+    padding: 0;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- Toasts ---------- */
+.toast-stack {
+    position: fixed;
+    left: 50%;
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 1200;
+    pointer-events: none;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+}
+.toast {
+    background: var(--bg-3);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-left: 4px solid var(--info, var(--brand-primary));
+    border-radius: var(--radius-md);
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    animation: toast-in 180ms ease-out;
+}
+.toast--success { border-left-color: var(--success); }
+.toast--warning { border-left-color: var(--warning); }
+@keyframes toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .toast { animation: none; }
+}
+
+/* ---------- Sparkline ---------- */
+.sparkline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--brand-primary);
+}
+.sparkline svg { display: block; overflow: visible; }
+.sparkline__label { font-size: 0.75rem; color: var(--text-tertiary); }
+
+/* ---------- Gymnast sheet ---------- */
+.gsheet { display: flex; flex-direction: column; gap: 18px; }
+.gsheet__head { display: flex; align-items: center; gap: 14px; }
+.gsheet__name { font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
+.gsheet__meta { color: var(--text-secondary); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.gsheet__injury {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--danger) 16%, transparent);
+    color: var(--danger);
+}
+.gsheet__injury--long_term,
+.gsheet__injury--season_ending { color: var(--injury-long-term, var(--danger)); }
+.gsheet__section { display: flex; flex-direction: column; gap: 8px; }
+.gsheet__label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-tertiary);
+    font-weight: 700;
+}
+.gsheet__meets { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.gsheet__meets li { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; }
+.gsheet__when { color: var(--text-tertiary); font-variant-numeric: tabular-nums; min-width: 6.5em; }
+.gsheet__venue {
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-3);
+    color: var(--text-secondary);
+}
+.gsheet__venue--home { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.gsheet__venue--away { background: color-mix(in srgb, var(--info, #60a5fa) 18%, transparent); color: var(--info, #60a5fa); }
+.gsheet__table-wrap { overflow-x: auto; margin: 0 -4px; }
+.gsheet__table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.gsheet__table th {
+    text-align: right;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    white-space: nowrap;
+}
+.gsheet__table th:first-child,
+.gsheet__table td:first-child { text-align: left; }
+.gsheet__table td {
+    text-align: right;
+    padding: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-family: 'Space Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+}
+.gsheet__table td:first-child { font-family: inherit; font-weight: 700; }
+.gsheet__trend-col { width: 90px; }
+.gsheet__muted { color: var(--text-tertiary); }
+.gsheet__note { font-size: 0.82rem; color: var(--text-tertiary); margin: 0; }
+@media (max-width: 560px) {
+    .gsheet__hide-sm { display: none; }
+}
+
+/* ---------- Test-site strip + time travel ---------- */
+.test-site-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--test-banner-h);
+    padding: 0 10px !important;
+    z-index: 200;
+    white-space: nowrap;
+}
+.test-site-banner__text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* The design system's header shell is position: fixed at top 0 — push it
+   (and the page) down by the banner's height on the test site. */
+:root:has(.test-site-banner) { --test-banner-h: 32px; }
+.app-shell:has(.test-site-banner) { padding-top: var(--test-banner-h); }
+.app-shell:has(.test-site-banner) .gds-app-header-shell { top: var(--test-banner-h); }
+@media (max-width: 760px) {
+    .test-site-banner__long { display: none; }
+}
+.test-site-banner--traveling {
+    background: repeating-linear-gradient(-45deg, #ff8a00 0 14px, #ffa233 14px 28px);
+}
+.test-site-banner__stable { font-weight: 600; opacity: 0.85; }
+.time-travel { position: relative; display: inline-flex; }
+.time-travel__toggle {
+    font: inherit;
+    font-weight: 800;
+    background: #1a1000;
+    color: #ffb54d;
+    border: none;
+    border-radius: var(--radius-pill);
+    padding: 3px 12px;
+    cursor: pointer;
+}
+.time-travel__menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 280px;
+    background: var(--bg-1);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    font-weight: 500;
+}
+.time-travel__menu button {
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: none;
+    color: inherit;
+    padding: 9px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.time-travel__menu button:hover:not(:disabled) { background: var(--bg-2); }
+.time-travel__custom {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+.time-travel__custom input {
+    font: inherit;
+    background: var(--bg-2);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
+}
+.time-travel__reset { color: var(--brand-primary) !important; font-weight: 700 !important; }
+.time-travel__error { color: var(--danger); font-size: 0.8rem; padding: 6px 10px; }
+
+/* Roster table on phones: school and year fold under the name. */
+.roster-table__meta { display: none; }
+@media (max-width: 560px) {
+    .roster-table__wide { display: none; }
+    .roster-table__meta { display: block; font-size: 0.8rem; color: var(--text-tertiary); margin-top: 2px; }
+}
+.test-host-toggle {
+    font: inherit;
+    font-weight: 700;
+    background: rgba(26, 16, 0, 0.14);
+    color: #1a1000;
+    border: 1px solid rgba(26, 16, 0, 0.35);
+    border-radius: var(--radius-pill);
+    padding: 2px 10px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.test-host-toggle--set { background: #1a1000; color: #ffb54d; border-color: #1a1000; }
+@media (max-width: 760px) {
+    .test-host-toggle { padding: 2px 8px; font-size: 0.92em; }
+}
+@media (max-width: 760px) { .test-host-toggle__long { display: none; } }
+/* Phones: smaller logos to save room (the detail sheet keeps its big one). */
+@media (max-width: 480px) {
+    .school-logo:not(.school-logo--lg) { width: 22px !important; height: 22px !important; }
+}
+
+/* Draft list: one-tap Gymcord list. */
+.dl-gcl { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.dl-gcl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dl-gcl strong { font-size: 0.95rem; }
+.dl-gcl span { font-size: 0.8rem; color: var(--text-secondary); }
+.dl-gcl .gds-button { flex: none; height: 38px; padding: 0 14px; font-size: 13px; }
+.dl-note { margin: 0 0 10px; font-size: 0.85rem; color: var(--accent); }

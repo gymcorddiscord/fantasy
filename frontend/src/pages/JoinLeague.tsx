@@ -1,16 +1,19 @@
+import { announceLeaguesChanged } from '../lib/firstRun';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Card, Heading, LoadingIndicator, Text, TextField } from 'gymcord-design-system';
 import { api, League, LeagueMembership, JoinLeagueError } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { setPendingJoinCode } from '../lib/pendingJoin';
+import { useModals } from '../lib/ModalsContext';
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { TeamBadge } from '../components/TeamBadge';
+import { tradeRulesSummary } from '../lib/trades';
 
 type Step = 'code' | 'preview' | 'identity' | 'welcome';
 
-const MAX_TEAMS = 50; // PRD §3.3 — hard system-wide cap, not commissioner-configurable
+const MAX_TEAMS = 50; // PRD §3.3 — hard system-wide cap, not league host-configurable
 
 // Accepts either a bare code or a full ".../join/:code" link (including the
 // app's own hash-routed URLs) — pulls just the code segment out either way.
@@ -22,20 +25,12 @@ function parseJoinCode(input: string): string {
     return trimmed.slice(idx + marker.length).split(/[/?#]/)[0];
 }
 
-function tradeRulesSummary(league: League): string {
-    const parts: string[] = [];
-    if (league.injuryTradesAllowed) {
-        parts.push(`Preseason injury trades (${league.injuryTradeTiming === 'draft' ? 'draft window' : 'as-it-happens'})`);
-    }
-    if (league.manualInjuryTrades) parts.push('In-season injury trades, commissioner-approved');
-    parts.push(league.regularSeasonTrades ? 'Regular season trades allowed' : 'No regular season trades');
-    return parts.join(' · ');
-}
 
 export function JoinLeague() {
     const { code: codeParam } = useParams<{ code: string }>();
     const navigate = useNavigate();
     const { user, signInWithDiscord } = useAuth();
+    const { openRoster } = useModals();
 
     const [step, setStep] = useState<Step>('code');
     const [code, setCode] = useState(codeParam ?? '');
@@ -85,7 +80,7 @@ export function JoinLeague() {
             }
             const count = await api.leagueMemberCount(found.id);
             if (count >= MAX_TEAMS) {
-                setCodeError('This league is full. Contact the commissioner.');
+                setCodeError('This league is full. Contact the league host.');
                 return;
             }
             const existing = await api.getMembership(found.id);
@@ -112,6 +107,7 @@ export function JoinLeague() {
         setTeamNameError(null);
         try {
             const result = await api.joinLeague(league.id, trimmedName, colors[0], colors[1]);
+            announceLeaguesChanged();
             setMembership(result);
             setStep('welcome');
         } catch (err) {
@@ -213,6 +209,7 @@ export function JoinLeague() {
                             colors={colors}
                             onColorsChange={setColors}
                             leagueName={league.name}
+                            leagueIcon={league.leagueIcon}
                             teamNameError={teamNameError}
                             disabled={submitting}
                         />
@@ -243,7 +240,7 @@ export function JoinLeague() {
                             </Text>
                         </div>
                         <div className="wizard-footer wizard-footer--stacked">
-                            <Button onClick={() => navigate(`/leagues/${membership.id}/roster`)} style={{ width: '100%' }}>
+                            <Button onClick={() => openRoster(membership.id)} style={{ width: '100%' }}>
                                 Build Your Roster
                             </Button>
                             <Button variant="secondary" onClick={() => navigate('/home')} style={{ width: '100%' }}>

@@ -87,7 +87,7 @@ a {
     text-decoration: none;
 }
 a:hover { text-decoration: underline; }
-/* A <Link> reusing gds-button classes (Join a League, Build Roster, …) is
+/* A <Link> reusing gds-button classes (Join a League, Build Roster, etc.) is
    still an <a> underneath, so the rule above would otherwise underline it
    on hover — DS buttons never underline regardless of the underlying tag. */
 .gds-button:hover { text-decoration: none; }
@@ -109,23 +109,30 @@ input, select, textarea {
     flex-direction: column;
 }
 
-/* The app header itself (logo, nav tabs, theme toggle, account menu) is the
-   Gymcord Design System's AppHeader/LoggedOutHeader, composed here from its
-   exported primitives — see components/AppHeader.tsx. The DS's own
-   .gds-app-header is a full-bleed bar (its background/border span the
-   viewport by design); .gds-app-header__row is the DS's inner content row,
-   which is what we constrain to match the page content width — capping
-   .gds-app-header itself would shrink the bar's background along with the
-   content. These rules also push the nav tabs to the right of the logo on
-   the composed (non-preseason) header — the DS's own header assumes a
-   WeekNavigator sits between them to do that via its auto margins, which
-   that variant doesn't have. */
-.gds-app-header__row {
+/* The app header itself (logo, league switcher, week navigator, theme
+   toggle, account menu — the nav tabs live in a separate pinned bar below,
+   see .gds-m3-navbar__row) is the Gymcord Design System's AppHeader/
+   LoggedOutHeader, composed here from its exported primitives — see
+   components/AppHeader.tsx. Both the DS's .gds-app-header and .gds-m3-navbar
+   are full-bleed bars (their background/border span the viewport by
+   design); .gds-app-header__row and .gds-m3-navbar__row are their inner
+   content rows, which is what we constrain to match the page content width
+   — capping the outer bars themselves would shrink the background along
+   with the content. */
+.gds-app-header__row,
+.gds-m3-navbar__row {
     max-width: 1100px;
     margin: 0 auto;
 }
 .app-header-tabs--pushed {
     margin-left: auto;
+}
+/* Once signed in, the header's job is navigation, not branding — the
+   wordmark next to the logo is dropped so the logo + league switcher +
+   tabs + theme toggle + account icon have room to breathe. Unlike the
+   existing mobile-only wordmark rule below, this applies at every width. */
+.app-header--authed .gds-logo__wordmark {
+    display: none;
 }
 .app-header-account-name {
     padding: 0 12px;
@@ -153,8 +160,58 @@ input, select, textarea {
     .gds-logo__wordmark {
         display: none;
     }
-    .gds-app-header__tabs .gds-segmented__item {
-        padding: 8px 10px;
+    /* Nav tab labels collapse to icon-only in the pinned nav bar, alongside
+       the league switcher's own icon-only collapse just below — both
+       compete for tight width at this size, so both drop their text at the
+       same breakpoint. */
+    .gds-m3-tab {
+        padding: 9px;
+        gap: 0;
+    }
+    .gds-m3-tab__label {
+        font-size: 0;
+    }
+    /* League switcher: keep the team-color badge (still identifies which
+       league at a glance) and chevron, drop the team/league name text. */
+    .app-header--authed .gds-league-switcher__text {
+        display: none;
+    }
+    /* Week switcher: drop the CURRENT/LOCKED/UPCOMING status word on its
+       trigger, same idea as the league switcher dropping team/league text
+       just below — the dropdown menu itself still shows full status labels. */
+    .app-header--authed .gds-week-switcher__status {
+        display: none;
+    }
+    /* Even after compacting every cluster (logo, switcher, week nav, theme
+       toggle, account), four distinct controls plus the account avatar can
+       still be tight at 375px without either illegible squishing or
+       wrapping to a second row. Horizontal scroll is the honest fallback
+       — nothing becomes unreachable, it just isn't all visible without a
+       swipe on the very narrowest phones. The nav bar below has the same
+       fallback built in via .gds-m3-navbar__row's own overflow-x. */
+    .gds-app-header__row {
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .gds-app-header__row::-webkit-scrollbar {
+        display: none;
+    }
+    .gds-app-header__row > * {
+        flex-shrink: 0;
+    }
+    /* The row scrolls sideways, which would clip the week, league and
+       account menus. Fixed positioning with auto offsets keeps each menu
+       right under its button but lets it escape the clipping. */
+    .gds-app-header__row .gds-dropdown__menu {
+        position: fixed;
+        top: auto;
+        left: auto;
+        margin-top: 6px;
+        max-height: 60vh;
+        overflow-y: auto;
+    }
+    .gds-app-header__row .gds-app-header__account-menu {
+        right: 8px;
     }
 }
 
@@ -238,7 +295,7 @@ label {
 }
 
 /* :not([class*="gds-"]) on every rule below excludes the design system's own
-   inputs (TextField, SearchBar, DateTimePicker, …) — their `gds-*` classes
+   inputs (TextField, SearchBar, DateTimePicker, etc.) — their `gds-*` classes
    have lower specificity than these legacy tag/attribute selectors, so
    without the exclusion a DS field gets styled twice: once by its own
    component CSS, once by these leftover pre-DS rules (visible as a double
@@ -933,8 +990,8 @@ a.nav-tile:hover {
     background: var(--surface-2);
     z-index: 2;
 }
-.th-sticky--name, .td-sticky--name { left: 0; min-width: 118px; max-width: 118px; overflow: hidden; text-overflow: ellipsis; }
-.th-sticky--team, .td-sticky--team { left: 118px; min-width: 96px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; box-shadow: 2px 0 0 var(--border); }
+.th-sticky--name, .td-sticky--name { left: 0; min-width: 180px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; box-shadow: 1px 0 0 var(--border); }
+.th-sticky--team, .td-sticky--team { left: 180px; min-width: 96px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; box-shadow: 2px 0 0 var(--border); }
 
 .th-division, .td-division { text-align: left; min-width: 62px; }
 
@@ -1041,7 +1098,6 @@ a.nav-tile:hover {
 }
 .gymnast-table td.td-name {
     font-weight: 600;
-    position: relative;
 }
 .gymnast-table td.td-muted { color: var(--text-dim); }
 
@@ -1471,13 +1527,6 @@ a.nav-tile:hover {
     align-items: stretch;
 }
 
-.view-league-actions {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
 .step-indicator {
     position: relative;
     display: flex;
@@ -1623,6 +1672,13 @@ a.nav-tile:hover {
     display: flex;
     align-items: center;
 }
+.team-identity__preview-icon {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+}
 
 .team-badge {
     display: inline-flex;
@@ -1637,6 +1693,21 @@ a.nav-tile:hover {
 }
 .team-badge__name {
     font-weight: 600;
+}
+
+.league-badge {
+    width: 100%;
+    height: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: inherit;
+}
+/* A thin white outline around the glyph so it stays legible on any pair of team colors. */
+.league-badge svg {
+    filter:
+        drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff)
+        drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
 }
 
 /* ---------- Add Gymnasts / roster building ---------- */
@@ -1681,20 +1752,17 @@ a.nav-tile:hover {
     flex-direction: column;
     gap: 10px;
 }
-.league-summary__head {
-    display: flex;
+.league-summary--bare {
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 16px;
+    flex-wrap: wrap;
 }
-.league-summary__head h2 {
-    margin: 0;
-}
-.league-summary__titles {
+.league-summary__icon-actions {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
+    align-items: center;
+    gap: 8px;
 }
 .gear-button {
     display: inline-flex;
@@ -1846,10 +1914,6 @@ a.nav-tile:hover {
     display: flex;
     gap: 4px;
     margin-top: 2px;
-}
-.gymnast-result-row__stat {
-    text-align: center;
-    min-width: 48px;
 }
 .school-avatar {
     display: inline-flex;
@@ -2238,3 +2302,604 @@ a.nav-tile:hover {
     margin: 0;
     font-weight: 700;
 }
+
+/* ---------- Lineups page ---------- */
+
+.lineup-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.lineup-controls__left,
+.lineup-controls__right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.lineup-clear-all-btn {
+    color: var(--danger);
+}
+.lineup-clear-all-btn:hover {
+    color: var(--danger);
+    opacity: 0.85;
+}
+.lineup-saved-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--success);
+}
+.lineup-saved-indicator__anim {
+    width: 24px;
+    height: 24px;
+}
+
+.lineup-matrix-wrap {
+    overflow-x: auto;
+}
+.lineup-matrix {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 720px;
+    font-size: 14px;
+}
+.lineup-matrix th,
+.lineup-matrix td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    white-space: nowrap;
+}
+.lineup-matrix thead th {
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--border-default);
+    font-size: 11px;
+    color: var(--text-tertiary);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+    vertical-align: top;
+}
+.lineup-matrix th.th-sticky {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    text-align: left;
+    min-width: 200px;
+    background: var(--bg-2);
+}
+.lineup-matrix td.th-sticky {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--bg-1);
+}
+.lineup-matrix .lineup-matrix__university-col {
+    text-align: left;
+}
+/* Row-wide hover: plain cells are transparent so the row's own background
+   shows through; the sticky name column paints its own opaque background
+   (needed so it stays legible over cells scrolling underneath it) and so
+   needs the hover color repeated explicitly on that cell too. */
+.lineup-matrix tbody tr:hover {
+    background: var(--bg-2);
+}
+.lineup-matrix tbody tr:hover td.th-sticky {
+    background: var(--bg-2);
+}
+.lineup-matrix th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s ease;
+}
+.lineup-matrix th.th-sortable:hover {
+    color: var(--text-primary);
+}
+.lineup-matrix__event-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.lineup-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+}
+.lineup-counter--under {
+    color: var(--text-tertiary);
+    background: var(--bg-3);
+}
+.lineup-counter--near {
+    color: var(--bg-0);
+    background: var(--warning);
+}
+.lineup-counter--full {
+    color: var(--bg-0);
+    background: var(--success);
+}
+
+.lineup-matrix__name-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.lineup-matrix__drag-handle {
+    display: inline-flex;
+    color: var(--text-tertiary);
+    cursor: grab;
+    flex-shrink: 0;
+}
+.lineup-matrix__drag-handle:active {
+    cursor: grabbing;
+}
+.lineup-matrix__drag-handle--disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+.lineup-matrix__name {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.lineup-matrix__badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.lineup-row--bye {
+    opacity: 0.55;
+}
+.lineup-row--long-term {
+    opacity: 0.55;
+}
+
+.empty-state {
+    padding: 32px 16px;
+    text-align: center;
+}
+
+.lineup-locked-banner {
+    background: var(--bg-2);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+}
+
+/* Last-week (or, for a locked past week, that week's own) counted/dropped
+   outcome — a reference signal, not a selection state, so it's a subtle
+   text-color tint on the score value rather than a loud background fill. */
+.lineup-outcome--counted .gds-score-cell__value {
+    color: var(--success);
+    font-weight: 700;
+}
+.lineup-outcome--dropped .gds-score-cell__value {
+    color: var(--text-tertiary);
+}
+
+/* ---------- Leaderboard / Analytics ---------- */
+
+.stat-tile-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin: 0 0 28px;
+}
+.stat-tile {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+}
+.stat-tile__value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text);
+}
+.stat-tile__label {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.leaderboard-table__row--you {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.leaderboard-table__team {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.leaderboard-table__you-tag {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--accent-fg);
+    background: var(--accent);
+    border-radius: var(--radius-pill);
+    padding: 2px 8px;
+}
+.leaderboard-table__rank-plain {
+    color: var(--text-muted);
+    padding-left: 4px;
+}
+.leaderboard-table__score {
+    color: var(--text-muted);
+}
+.leaderboard-table__total {
+    font-weight: 700;
+    color: var(--text);
+}
+.leaderboard-table__delta {
+    font-weight: 700;
+    font-size: 12px;
+}
+.leaderboard-table__delta--up {
+    color: var(--success);
+}
+.leaderboard-table__delta--down {
+    color: var(--error);
+}
+.leaderboard-table__delta--flat {
+    color: var(--text-dim);
+}
+
+.analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+.analytics-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.analytics-card--wide {
+    grid-column: 1 / -1;
+}
+.analytics-card__title {
+    margin: 0;
+    font-size: 16px;
+}
+.event-bar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 14px;
+}
+.apparatus-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: var(--radius);
+}
+
+.trend-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    height: 160px;
+    margin: 18px 0 10px;
+    padding: 0 4px;
+}
+.trend-chart__col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+}
+.trend-chart__bars {
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    width: 100%;
+    justify-content: center;
+}
+.trend-chart__bar {
+    width: 18px;
+    border-radius: 4px 4px 0 0;
+    min-height: 4px;
+}
+.trend-chart__bar--you {
+    background: var(--accent);
+}
+.trend-chart__bar--league {
+    background: var(--text-dim);
+}
+.trend-chart__label {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.trend-chart__legend {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.trend-chart__legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.trend-chart__swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: inline-block;
+}
+.trend-chart__swatch--you {
+    background: var(--accent);
+}
+.trend-chart__swatch--league {
+    background: var(--text-dim);
+}
+
+@media (max-width: 900px) {
+    .analytics-grid {
+        grid-template-columns: 1fr;
+    }
+    .analytics-card--wide {
+        grid-column: auto;
+    }
+}
+
+/* Test site banner (beta branch only, see main.tsx) */
+.test-site-banner {
+    background: #ff8a00;
+    color: #1a1000;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 6px 12px;
+}
+.test-site-banner a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+/* ---------- Accent: Gymcord green #249E6B ----------
+   One green for everything: buttons, selected states, "counted" scores,
+   success messages and the green team colour. Overrides the design
+   system's brand tokens too, so its buttons, tabs and toggles follow. */
+html:root, html:root[data-theme='light'] {
+    --accent:             #249E6B;
+    --accent-hover:       #1E8A5D;
+    --accent-fg:          #FFFFFF;
+    --brand-primary:      #249E6B;
+    --brand-primary-hover:#1E8A5D;
+    --on-brand-fg:        #FFFFFF;
+    --success:            #249E6B;
+    --shadow-glow:        0 0 24px rgba(36, 158, 107, 0.12);
+}
+
+/* Feedback button: a soft lavender so it's findable without pulling focus. */
+.gds-feedback-fab {
+    background: #3B3561;
+    color: #C9C0F5;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.gds-feedback-fab:hover { background: #4A4378; color: #E1DBFF; }
+[data-theme='light'] .gds-feedback-fab { background: #E4DEFB; color: #5B4BB0; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1); }
+[data-theme='light'] .gds-feedback-fab:hover { background: #D7CFF8; }
+
+/* Date range beside the week name in the header week switcher and its menu. */
+.week-range {
+    margin-left: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    white-space: nowrap;
+}
+@media (max-width: 420px) {
+    .week-range { font-size: 10.5px; margin-left: 4px; }
+    .gds-week-switcher { padding: 6px 4px; gap: 4px; }
+    .gds-app-header__row { gap: 10px; }
+}
+@media (max-width: 380px) {
+    .gds-app-header__actions .gds-theme-toggle { width: 36px; height: 36px; }
+    .gds-app-header__actions { gap: 2px; }
+}
+
+/* Once the draft is over the Draft tab goes away (it's always the first DS tab). */
+.app-header--no-draft .gds-m3-navbar__row > .gds-m3-tab:first-child { display: none; }
+
+
+/* Gear menu in the league nav: fixed so the nav row's sideways scroll can't clip it. */
+.nav-gear-menu { position: fixed; left: auto; min-width: 200px; z-index: 300; }
+.nav-gear-menu .gds-dropdown__item { gap: 10px; }
+.nav-gear-menu .gds-dropdown__item svg { color: var(--text-tertiary); }
+
+/* Week switcher as one pill: ‹ Week 3 › with the status tag underneath. */
+.gds-week-switcher-root.week-pill {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.18));
+    border-radius: 999px;
+    background: var(--bg-1);
+}
+.week-pill .week-pill__arrow--prev { order: -1; }
+.week-pill .gds-week-switcher { order: 0; padding: 4px 10px; border-radius: 14px; gap: 0; }
+.week-pill .week-pill__arrow--next { order: 1; }
+.week-pill .gds-week-switcher__chevron { display: none; }
+.week-pill .gds-week-switcher__text { align-items: center; gap: 3px; }
+.week-pill .gds-week-switcher__week { font-size: 16px; }
+.app-header--authed .week-pill .gds-week-switcher__status {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.week-pill__arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.week-pill__arrow:hover:not(:disabled) { background: var(--bg-2); color: var(--text-primary); }
+.week-pill__arrow:disabled { opacity: 0.3; cursor: default; }
+.week-pill .gds-week-switcher__menu { left: 50%; transform: translateX(-50%); }
+@media (max-width: 420px) {
+    .week-pill .week-range { display: none; }
+    .week-pill .gds-week-switcher { padding: 2px 4px; }
+    .week-pill .gds-week-switcher__week { font-size: 14px; }
+    .week-pill__arrow { width: 26px; height: 26px; }
+    .app-header--authed .week-pill .gds-week-switcher__status { font-size: 9.5px; padding: 0 5px; }
+}
+/* One line in the pill: "Week 2  OPEN". Dates stay in the dropdown list. */
+.week-pill .gds-week-switcher__text { flex-direction: row; align-items: center; gap: 8px; }
+.week-pill .gds-week-switcher .week-range { display: none; }
+.week-pill .gds-week-switcher { padding: 6px 12px; }
+@media (max-width: 420px) {
+    .week-pill .gds-week-switcher__text { gap: 5px; }
+    .week-pill .gds-week-switcher { padding: 4px 4px; }
+}
+@media (max-width: 420px) {
+    .gds-week-switcher-root.week-pill { padding: 2px; gap: 0; }
+    .week-pill__arrow { width: 24px; height: 24px; }
+    .week-pill .gds-week-switcher { padding: 2px 2px; }
+    .app-header--authed .week-pill .gds-week-switcher__status { letter-spacing: 0.03em; }
+}
+@media (max-width: 420px) {
+    .gds-app-header__actions .gds-theme-toggle { width: 36px; height: 36px; }
+    .gds-app-header__actions { gap: 2px; }
+    .gds-app-header__row { gap: 8px; }
+}
+@media (max-width: 380px) {
+    .app-header--authed .gds-league-switcher > svg:last-child { display: none; }
+    .gds-app-header__row { gap: 6px; }
+}
+
+/* Gymnast stats: logo, name, school under it */
+.gt-g { display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 14px; }
+.gt-g .school-logo { flex: none; }
+.gt-g__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.gt-g__name { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.gt-g__sub { font-size: 0.74rem; font-weight: 400; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 480px) {
+  .th-sticky--name, .td-sticky--name { min-width: 148px; max-width: 148px; }
+  .th-sticky--team, .td-sticky--team { left: 148px; }
+  .gt-g { gap: 6px; }
+}
+
+.gt-search { position: relative; display: flex; align-items: center; max-width: 420px; margin: 0 0 12px; }
+.gt-search > svg { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--text-tertiary); pointer-events: none; }
+.gt-search__input { width: 100%; height: 44px; padding: 0 40px 0 36px; font-size: 16px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.gt-search__input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gt-search__input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.gt-search__clear { position: absolute; right: 4px; width: 36px; height: 36px; border: 0; background: none; color: var(--text-tertiary); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 8px; }
+
+.auth-discord-btn--left { margin: 8px 0 0; }
+@media (max-width: 480px) { .auth-discord-btn--left { width: 100%; justify-content: center; } }
+
+/* Logged-out header: logo and theme toggle only; sign-in lives on the page. */
+.gds-logged-out-header__actions > .gds-button { display: none; }
+.landing-discord { display: inline-flex; }
+@media (max-width: 640px) { .landing-discord { width: 100%; justify-content: center; } }
+
+/* Phones: only the name column sticks, so scores keep their room */
+@media (max-width: 480px) {
+  .gymnast-table th.th-sticky--team,
+  .gymnast-table td.td-sticky--team { position: static; left: auto; min-width: 0; max-width: none; overflow: visible; box-shadow: none; white-space: nowrap; }
+}
+
+/* Pop-ups: page behind stays still, and the pop-up always fits the screen */
+html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop),
+html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden; }
+.gymnast-modal-backdrop { overscroll-behavior: contain; }
+.gymnast-modal { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+.gds-dialog { max-height: min(85vh, calc(100dvh - 32px)); }
+.gds-dialog-backdrop { overscroll-behavior: contain; }
+
+/* Columns menu: wrap into rows so it fits a phone screen */
+@media (max-width: 600px) {
+  .columns-menu__panel { width: calc(100vw - 64px); max-width: 420px; flex-wrap: wrap; gap: 14px 18px; max-height: 70vh; overflow-y: auto; }
+  .columns-menu__group { flex: 1 1 72px; }
+}
+
+/* Phones: every pop-up is a full screen page with one scroll area */
+@media (max-width: 600px) {
+  .gds-dialog-backdrop,
+  .gymnast-modal-backdrop { padding: 0; align-items: stretch; top: var(--test-banner-h, 0px); }
+  .gds-dialog,
+  .gds-dialog--lg {
+    max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .gds-dialog__body { flex: 1; }
+  .gymnast-modal { max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+}
+
+/* Touch screens: hover tooltips get stuck and cover things, so they're off */
+@media (hover: none) {
+  .gds-tooltip { display: none !important; }
+}
+.league-summary__rules { margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-secondary); font-size: 0.9rem; line-height: 1.45; }
+.gear-button--on { background: var(--surface-2); color: var(--accent); }
+
+/* Phones: use the width */
+@media (max-width: 600px) {
+  .page { padding: 16px 12px 88px; }
+  .page-narrow { margin: 16px auto; padding: 0 12px 88px; }
+  .card { padding: 16px; }
+  h1.page-title { font-size: 24px; }
+}
+
+/* Week menu: always drops down under the week pill and fits the screen */
+.week-pill .gds-week-switcher__menu { position: absolute !important; top: calc(100% + 6px) !important; bottom: auto !important; left: 50% !important; max-height: min(60vh, 420px) !important; }
+
+/* League page: draft timing sits on its own, no double box */
+.lg-panel[aria-label="Draft"] { background: none; border: 0; padding: 0; box-shadow: none; }
+.league-summary--bare { justify-content: flex-end; }
+
+/* Autodraft countdown on the league page: one quiet line */
+.ad-countdown { align-self: center; font-size: 0.9rem; color: var(--text-secondary); }
+.ad-countdown strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.league-summary--bare:has(.ad-countdown) { justify-content: space-between; align-items: center; gap: 12px; }
+.league-summary--bare .ad-countdown { flex: 1; min-width: 0; }
+
+/* Before an autodraft: the week pill reads Preseason */
+.app-header--predraft .week-pill { pointer-events: none; }
+.app-header--predraft .week-pill > * { display: none !important; }
+.app-header--predraft .week-pill::before { content: 'Preseason'; display: inline-flex; align-items: center; height: 36px; padding: 0 14px; font-weight: 700; font-size: 15px; color: var(--text); }
+.cl-deadline { margin: 6px 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+.cl-deadline--error { color: var(--danger); font-weight: 600; }
+
+.gt-more { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 16px 0 8px; color: var(--text-secondary); font-size: 0.85rem; }
+
+.updates { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-direction: column; gap: 28px; max-width: 680px; }
+.updates__head { margin: 0 0 8px; font-size: 1.1rem; }
+.updates__head span { margin-left: 8px; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); }
+.updates__release ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); line-height: 1.45; }
