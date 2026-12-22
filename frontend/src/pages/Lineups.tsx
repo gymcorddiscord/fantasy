@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { injuryLabel } from '../lib/injury';
+import { useStickyOffset } from '../lib/useStickyOffset';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Sortable from 'sortablejs';
 import {
@@ -8,12 +9,9 @@ import {
     Dropdown,
     LoadingIndicator,
     DotsSixIcon,
-    DownloadSimpleIcon,
-    ShareFatIcon,
     CheckIcon,
+    ChevronRightIcon,
     LockIcon,
-    HomeIcon,
-    AwayIcon,
     InjuryIcon,
     type DropdownOption
 } from 'gymcord-design-system';
@@ -34,7 +32,6 @@ import {
     WeekBreakdown,
     cellKey,
     computeWeekBreakdown,
-    clearWeek,
     fetchMeetSchedule,
     fetchScheduledTeamIds,
     fetchSelections,
@@ -42,7 +39,7 @@ import {
     fmtScore,
     lineupWriteErrorMessage,
     ordinal,
-    replaceWeek,
+    replaceWeeks,
     setSelection,
     weeksWithSelections
 } from '../lib/lineups';
@@ -68,7 +65,8 @@ const METRIC_OPTIONS: DropdownOption<ViewMetric>[] = [
     { value: 'nqs', label: 'NQS (last season)' }
 ];
 
-type SortKey = 'custom' | 'name' | 'school' | Event;
+/** 'event' is the phone's "best scores first", which follows whichever event tab is open. */
+type SortKey = 'custom' | 'name' | 'school' | 'event' | Event;
 
 interface RosterRow {
     gymnastId: number;
@@ -79,9 +77,11 @@ interface GymnastStatus {
     meets: MeetScheduleEntry[];
     bye: boolean;
     double: boolean;
-    location: MeetScheduleEntry['location'];
     known: boolean;
 }
+
+/** Whether a gymnast competes an event. 'unknown': we have no events for her at all yet, like most freshmen before their first meet. */
+type EventUse = 'yes' | 'no' | 'unknown';
 
 interface ShownValue {
     value: number | null;
@@ -110,6 +110,7 @@ export function Lineups() {
     const season = useSeason();
     const toast = useToast();
     const isMobile = useMediaQuery(MOBILE_QUERY);
+    useStickyOffset();
 
     const parsedWeek = weekParam ? Number(weekParam) : NaN;
     const viewedWeek = Number.isFinite(parsedWeek) && parsedWeek >= 1 ? Math.min(parsedWeek, season.lastWeek) : season.week;
@@ -145,6 +146,8 @@ export function Lineups() {
 
     const [confirm, setConfirm] = useState<null | 'clear' | 'import' | 'fill'>(null);
     const [fillConflicts, setFillConflicts] = useState<number[]>([]);
+    // Last week's lineup, loaded before asking to copy it.
+    const [importSource, setImportSource] = useState<SelectionMap>(new Map());
     const [bulkBusy, setBulkBusy] = useState(false);
     const [savedAt, setSavedAt] = useState<Date | null>(null);
     const pending = useRef(0);
@@ -236,22 +239,6 @@ export function Lineups() {
         [metrics, metric]
     );
 
-    const sortedRoster = useMemo(() => {
-        if (sortKey === 'custom') return roster;
-        const list = [...roster];
-        if (sortKey === 'name') list.sort((a, b) => `${a.gymnast.lastName} ${a.gymnast.firstName}`.localeCompare(`${b.gymnast.lastName} ${b.gymnast.firstName}`));
-        else if (sortKey === 'school') list.sort((a, b) => a.gymnast.team.shortName.localeCompare(b.gymnast.team.shortName));
-        else {
-            const key = sortKey;
-            const score = (r: RosterRow) => {
-                if (results) return results.cells.get(cellKey(r.gymnastId, key))?.score ?? -1;
-                return r.gymnast.events[key] ? valueOf(r.gymnast, key).value ?? -0.5 : -1;
-            };
-            list.sort((a, b) => score(b) - score(a));
-        }
-        return list;
-    }, [roster, sortKey, valueOf, results]);
-
     const statusFor = useCallback(
         (g: Gymnast): GymnastStatus => {
             const meets = schedule[g.id] ?? [];
@@ -260,7 +247,6 @@ export function Lineups() {
                 meets,
                 bye: known && meets.length === 0,
                 double: meets.length >= 2,
-                location: meets.length === 1 ? meets[0].location : null,
                 known
             };
         },
@@ -268,29 +254,50 @@ export function Lineups() {
     );
 
     // Injuries aren't listed here: the icon beside each name already shows them.
-    const warnings = useMemo(() => {
-        if (!editable) return [];
-        const out: string[] = [];
-        const byeUp: string[] = [];
-        for (const r of roster) {
-            const picked = selections.get(r.gymnastId);
-            if (!picked || picked.size === 0) continue;
-            const name = `${r.gymnast.firstName} ${r.gymnast.lastName}`;
-            if (statusFor(r.gymnast).bye) byeUp.push(name);
+    const unlikelyToScore = useCallback((g: Gymnast) => g.injuryStatus !== 'healthy' || statusFor(g).bye, [statusFor]);
+
+    // Nothing fills in a freshman's events, so a score this season counts as competing the event too.
+    const eventsOf = useCallback(
+        (g: Gymnast): Record<Event, EventUse> => {
+            const does = (e: Event) => g.events[e] || metrics.current[g.id]?.[e]?.average != null;
+            const known = EVENTS.some(does);
+            const use = {} as Record<Event, EventUse>;
+            for (const e of EVENTS) use[e] = does(e) ? 'yes' : known ? 'no' : 'unknown';
+            return use;
+        },
+        [metrics]
+    );
+
+    const sortedRoster = useMemo(() => {
+        if (sortKey === 'custom') return roster;
+        const list = [...roster];
+        if (sortKey === 'name') list.sort((a, b) => `${a.gymnast.lastName} ${a.gymnast.firstName}`.localeCompare(`${b.gymnast.lastName} ${b.gymnast.firstName}`));
+        else if (sortKey === 'school') list.sort((a, b) => a.gymnast.team.shortName.localeCompare(b.gymnast.team.shortName));
+        else {
+            const key = sortKey === 'event' ? mobileEvent : sortKey;
+            const score = (r: RosterRow) => {
+                if (results) return results.cells.get(cellKey(r.gymnastId, key))?.score ?? -1;
+                const value = valueOf(r.gymnast, key).value ?? -1;
+                // Anyone who probably won't score this week goes below everyone who can.
+                return unlikelyToScore(r.gymnast) ? value - 100 : value;
+            };
+            list.sort((a, b) => score(b) - score(a));
         }
-        // Name them, so nobody has to hunt through four events to find who it is.
-        const list = (names: string[]) =>
-            names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : new Intl.ListFormat('en-US').format(names);
-        if (byeUp.length) out.push(`No meet this week: ${list(byeUp)}.`);
-        return out;
-    }, [editable, roster, selections, statusFor]);
+        return list;
+    }, [roster, sortKey, mobileEvent, valueOf, results, unlikelyToScore]);
+
+    // Events with someone up who is injured or on a bye week, for the dot on the phone's event tabs.
+    const flaggedEvents = useMemo(() => {
+        const flagged = new Set<Event>();
+        if (editable) for (const r of roster) if (unlikelyToScore(r.gymnast)) selections.get(r.gymnastId)?.forEach((e) => flagged.add(e));
+        return flagged;
+    }, [editable, roster, selections, unlikelyToScore]);
 
     // Which status icons this roster shows, so the key only explains those.
     const rosterStatus = useMemo(() => {
         const st = roster.map((r) => statusFor(r.gymnast));
         return {
-            home: st.some((s) => s.location === 'home'),
-            away: st.some((s) => s.location === 'away'),
+            bye: st.some((s) => s.bye),
             double: st.some((s) => s.double),
             injured: roster.some((r) => r.gymnast.injuryStatus !== 'healthy')
         };
@@ -338,14 +345,14 @@ export function Lineups() {
         }
         const checked = !(selections.get(g.id)?.has(event) ?? false);
         if (checked && counts[event] >= upCount) {
-            toast(`You already have ${upCount} up on ${EVENT_LONG[event].toLowerCase()}. Take someone off first.`, 'warning');
+            toast(`${EVENT_LONG[event]} is full.`, 'warning');
             return;
         }
         if (isWeekLocked(season.season, viewedWeek, now())) {
             toast(`Week ${viewedWeek} just locked.`, 'warning');
             return;
         }
-        if (checked && !g.events[event]) toast(`${g.firstName} doesn't usually compete ${EVENT_LONG[event].toLowerCase()}.`, 'info');
+        if (checked && eventsOf(g)[event] === 'no') toast(`${g.firstName} doesn't usually compete ${EVENT_LONG[event].toLowerCase()}.`, 'info');
         setSelections((cur) => {
             const next = new Map(cur);
             const set = new Set(next.get(g.id) ?? []);
@@ -377,25 +384,24 @@ export function Lineups() {
         setBulkBusy(true);
         try {
             if (kind === 'clear') {
-                await clearWeek(viewing.id, season.season, viewedWeek);
+                await replaceWeeks(viewing.id, season.season, [viewedWeek], new Map());
                 setSelections(new Map());
                 toast(`Week ${viewedWeek} lineup cleared`, 'success');
             } else if (kind === 'import') {
-                const rosterIds = new Set(roster.map((r) => r.gymnastId));
-                const source = await fetchSelections(viewing.id, season.season, viewedWeek - 1);
-                const filtered: SelectionMap = new Map([...source].filter(([id]) => rosterIds.has(id)));
-                await replaceWeek(viewing.id, viewing.leagueId, season.season, viewedWeek, filtered);
-                setSelections(await fetchSelections(viewing.id, season.season, viewedWeek));
+                await replaceWeeks(viewing.id, season.season, [viewedWeek], importSource);
+                setSelections(importSource);
                 toast(`Copied your Week ${viewedWeek - 1} lineup`, 'success');
             } else {
-                for (let w = viewedWeek + 1; w <= season.lastWeek; w++) {
-                    await replaceWeek(viewing.id, viewing.leagueId, season.season, w, selections);
-                }
+                const later = Array.from({ length: season.lastWeek - viewedWeek }, (_, i) => viewedWeek + 1 + i);
+                await replaceWeeks(viewing.id, season.season, later, selections);
                 toast(`Copied to Weeks ${viewedWeek + 1} to ${season.lastWeek}`, 'success');
             }
             setSavedAt(new Date());
         } catch (err) {
             toast(lineupWriteErrorMessage(err), 'warning');
+            // The save may have gone through even though the reply was lost, so show what's really saved.
+            const saved = await fetchSelections(viewing.id, season.season, viewedWeek).catch(() => null);
+            if (saved) setSelections(saved);
         } finally {
             setBulkBusy(false);
             setConfirm(null);
@@ -404,8 +410,29 @@ export function Lineups() {
 
     async function askFill() {
         if (!viewing) return;
-        setFillConflicts(await weeksWithSelections(viewing.id, season.season, viewedWeek));
-        setConfirm('fill');
+        try {
+            setFillConflicts(await weeksWithSelections(viewing.id, season.season, viewedWeek));
+            setConfirm('fill');
+        } catch {
+            toast("Couldn't check your later weeks. Check your connection and try again.", 'warning');
+        }
+    }
+
+    async function askImport() {
+        if (!viewing) return;
+        try {
+            const source = await fetchSelections(viewing.id, season.season, viewedWeek - 1);
+            const onRoster = new Set(roster.map((r) => r.gymnastId));
+            const usable: SelectionMap = new Map([...source].filter(([id]) => onRoster.has(id)));
+            if (usable.size === 0) {
+                toast(`You had no lineup in Week ${viewedWeek - 1}, so there's nothing to copy.`, 'info');
+                return;
+            }
+            setImportSource(usable);
+            setConfirm('import');
+        } catch {
+            toast(`Couldn't load your Week ${viewedWeek - 1} lineup. Check your connection and try again.`, 'warning');
+        }
     }
 
     // ---- render ------------------------------------------------------------------
@@ -435,6 +462,8 @@ export function Lineups() {
     const hasAny = [...selections.values()].some((s) => s.size > 0);
     const totalUp = EVENTS.reduce((a, e) => a + counts[e], 0);
     const hiddenPicks = !isOwnTeam && !locked;
+    // A second tap on a heading goes back to the team's own order.
+    const sortBy = (key: SortKey) => setSortKey((cur) => (cur === key ? 'custom' : key));
 
     return (
         <main className={`page page--wide lu${isMobile ? ' lu--mobile' : ''}`}>
@@ -477,47 +506,32 @@ export function Lineups() {
                 <EmptyRoster membershipId={membership.id} isOwn={isOwnTeam} league={league} />
             ) : (
                 <>
-                    {warnings.length > 0 && (
-                        <ul className="lu-warnings">
-                            {warnings.map((w) => (
-                                <li key={w}>{w}</li>
-                            ))}
-                        </ul>
-                    )}
-
                     <div className="lu-toolbar">
-                        <div className="lu-toolbar__group">
-                            {editable && (
-                                <>
-                                    {viewedWeek > 1 && (
-                                        <Button variant="secondary" icon={<DownloadSimpleIcon size={16} />} disabled={bulkBusy} onClick={() => setConfirm('import')}>
-                                            Use Week {viewedWeek - 1}
-                                        </Button>
-                                    )}
-                                    <Button variant="secondary" icon={<ShareFatIcon size={16} />} disabled={bulkBusy || !hasAny || viewedWeek >= season.lastWeek} onClick={askFill}>
-                                        Copy to later weeks
-                                    </Button>
-                                </>
-                            )}
-                        </div>
-                        <div className="lu-toolbar__group lu-toolbar__group--right">
-                            {!results && <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />}
+                        {results ? (
                             <Dropdown<SortKey>
                                 options={[
                                     { value: 'custom', label: isOwnTeam ? 'My order' : 'Their order' },
                                     { value: 'name', label: 'Name' },
                                     { value: 'school', label: 'School' },
-                                    ...EVENTS.map((e) => ({ value: e as SortKey, label: `Highest on ${EVENT_SHORT[e]}` }))
+                                    ...(isMobile
+                                        ? [{ value: 'event' as SortKey, label: 'Best scores first' }]
+                                        : EVENTS.map((e) => ({ value: e as SortKey, label: `Highest on ${EVENT_SHORT[e]}` })))
                                 ]}
                                 value={sortKey}
                                 onChange={setSortKey}
                             />
-                            {editable && (
-                                <Button variant="tertiary" className="lu-clear" disabled={!hasAny || bulkBusy} onClick={() => setConfirm('clear')}>
-                                    Clear
-                                </Button>
-                            )}
-                        </div>
+                        ) : (
+                            <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
+                        )}
+                        {editable && (
+                            <LineupMenu
+                                items={[
+                                    ...(viewedWeek > 1 ? [{ label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
+                                    { label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
+                                    { label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
+                                ]}
+                            />
+                        )}
                     </div>
 
                     {results &&
@@ -546,7 +560,9 @@ export function Lineups() {
                             statusFor={statusFor}
                             editable={editable}
                             hidePicks={hiddenPicks}
-                            sorted={sortKey !== 'custom'}
+                            unlikelyToScore={unlikelyToScore}
+                            eventsOf={eventsOf}
+                            flaggedEvents={flaggedEvents}
                             onToggle={toggle}
                             onOpen={setSheetGymnast}
                         />
@@ -555,13 +571,17 @@ export function Lineups() {
                             <table className="lu-matrix">
                                 <thead>
                                     <tr>
-                                        <th className="lu-matrix__name-col">Gymnast</th>
+                                        <th className="lu-matrix__name-col" aria-sort={sortKey === 'name' ? 'ascending' : undefined}>
+                                            {results ? 'Gymnast' : <SortHeading label="Gymnast" on={sortKey === 'name'} onClick={() => sortBy('name')} />}
+                                        </th>
                                         {EVENTS.map((e) => (
-                                            <th key={e} className="lu-matrix__event-col">
+                                            <th key={e} className="lu-matrix__event-col" aria-sort={sortKey === e ? 'descending' : undefined}>
                                                 <span className="lu-ev-head">
-                                                    <span className="lu-ev-head__label" title={EVENT_LONG[e]}>
-                                                        {EVENT_LONG[e]}
-                                                    </span>
+                                                    {results ? (
+                                                        <span className="lu-ev-head__label">{EVENT_LONG[e]}</span>
+                                                    ) : (
+                                                        <SortHeading label={EVENT_LONG[e]} on={sortKey === e} onClick={() => sortBy(e)} />
+                                                    )}
                                                     {results ? (
                                                         <span className="lu-ev-head__total">{fmtScore(results.events[e].total)}</span>
                                                     ) : !hiddenPicks ? (
@@ -576,8 +596,9 @@ export function Lineups() {
                                     {sortedRoster.map((row) => {
                                         const g = row.gymnast;
                                         const st = statusFor(g);
+                                        const use = eventsOf(g);
                                         return (
-                                            <tr key={row.gymnastId} data-gymnast-id={row.gymnastId} className={g.injuryStatus === 'long_term' ? 'lu-row--out' : st.bye && !results ? 'lu-row--bye' : undefined}>
+                                            <tr key={row.gymnastId} data-gymnast-id={row.gymnastId} className={st.bye && !results ? 'lu-row--bye' : undefined}>
                                                 <td className="lu-matrix__name-col">
                                                     <div className="lu-name">
                                                         {dragEnabled && (
@@ -588,7 +609,9 @@ export function Lineups() {
                                                         <SchoolLogo team={g.team} size={30} />
                                                         <button type="button" className="lu-name__btn" onClick={() => setSheetGymnast(g)}>
                                                             <span className="lu-name__full">
-                                                                {g.firstName} {g.lastName}
+                                                                <span className="lu-name__text">
+                                                                    {g.firstName} {g.lastName}
+                                                                </span>
                                                                 <StatusIcons gymnast={g} status={st} />
                                                             </span>
                                                             <MeetLine gymnast={g} status={st} />
@@ -600,6 +623,7 @@ export function Lineups() {
                                                         <PickCell
                                                             gymnast={g}
                                                             event={e}
+                                                            use={use[e]}
                                                             checked={!hiddenPicks && (selections.get(g.id)?.has(e) ?? false)}
                                                             atCap={counts[e] >= upCount}
                                                             editable={editable}
@@ -652,16 +676,6 @@ export function Lineups() {
                                         <i className="lu-key__corner" aria-hidden="true" /> marked corner: counted for {isOwnTeam ? 'you' : 'them'} last week
                                     </li>
                                 )}
-                                {rosterStatus.home && (
-                                    <li>
-                                        <span className="lu-icon lu-icon--home"><HomeIcon size={14} /></span> home meet
-                                    </li>
-                                )}
-                                {rosterStatus.away && (
-                                    <li>
-                                        <span className="lu-icon lu-icon--away"><AwayIcon size={14} /></span> away meet
-                                    </li>
-                                )}
                                 {rosterStatus.double && (
                                     <li>
                                         <span className="lu-icon lu-icon--double">2×</span> two meets this week, best score counts
@@ -670,6 +684,16 @@ export function Lineups() {
                                 {rosterStatus.injured && (
                                     <li>
                                         <span className="lu-icon lu-icon--injury-short_term"><InjuryIcon size={14} /></span> injured, tap her name for details
+                                    </li>
+                                )}
+                                {rosterStatus.bye && (
+                                    <li>
+                                        <span className="lu-icon lu-icon--bye"><ByeIcon /></span> bye week
+                                    </li>
+                                )}
+                                {isMobile && flaggedEvents.size > 0 && (
+                                    <li>
+                                        <i className="lu-dot" aria-hidden="true" /> someone up there is injured or on a bye week
                                     </li>
                                 )}
                             </ul>
@@ -766,6 +790,66 @@ function Counter({ count, cap }: { count: number; cap: number }) {
     );
 }
 
+function SortHeading({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
+    return (
+        <button type="button" className={`lu-sort${on ? ' lu-sort--on' : ''}`} title={on ? 'Back to your order' : `Sort by ${label.toLowerCase()}`} onClick={onClick}>
+            {label}
+            <span aria-hidden="true">{on ? '\u25BE' : '\u2195\uFE0E'}</span>
+        </button>
+    );
+}
+
+/** The week's less-used actions, behind the three dots. */
+function LineupMenu({ items }: { items: { label: string; disabled: boolean; onSelect: () => void }[] }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+    const buttonRef = useRef<HTMLButtonElement>(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const onDoc = (e: MouseEvent) => {
+            if (!ref.current?.contains(e.target as Node)) setOpen(false);
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            setOpen(false);
+            buttonRef.current?.focus();
+        };
+        document.addEventListener('mousedown', onDoc);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('mousedown', onDoc);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+
+    return (
+        <div className="lu-menu" ref={ref}>
+            <button ref={buttonRef} type="button" className="lu-menu__button" aria-label="Copy or clear this lineup" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+                <span aria-hidden="true">•••</span>
+            </button>
+            {open && (
+                <div className="lu-menu__list" role="menu">
+                    {items.map((i) => (
+                        <button
+                            key={i.label}
+                            type="button"
+                            role="menuitem"
+                            disabled={i.disabled}
+                            onClick={() => {
+                                setOpen(false);
+                                i.onSelect();
+                            }}
+                        >
+                            {i.label}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
 function WeekRibbon(props: {
     season: number;
     week: number;
@@ -815,16 +899,33 @@ function WeekRibbon(props: {
 
 function MeetLine({ gymnast, status }: { gymnast: Gymnast; status: GymnastStatus }) {
     const school = gymnast.team.shortName;
-    if (status.bye) return <span className="lu-name__meet lu-name__meet--bye">{school} · no meet this week</span>;
+    if (status.bye) return <span className="lu-name__meet">{school} · bye week</span>;
     if (status.meets.length === 0) return <span className="lu-name__meet">{school}</span>;
+    const day = (m: MeetScheduleEntry) => meetDayLocal(m.meetDate, m.meetTime);
+    if (status.meets.length > 1) {
+        return (
+            <span className="lu-name__meet">
+                {school} · {status.meets.length} meets, {new Intl.ListFormat('en-US').format(status.meets.map(day))}
+            </span>
+        );
+    }
+    // Tri and quad meets name the first school; the rest are on her card.
     const m = status.meets[0];
-    const day = meetDayLocal(m.meetDate, m.meetTime);
-    const extra = status.meets.length > 1 ? ` + ${status.meets.length - 1} more` : '';
+    const [first, ...others] = (m.opponent ?? 'TBA').split(', ');
     return (
         <span className="lu-name__meet">
-            {school} · {m.location === 'away' ? '@' : 'vs'} {m.opponent ?? 'TBA'}, {day}
-            {extra}
+            {school} · {m.location === 'away' ? '@' : 'vs'} {first}
+            {others.length > 0 && ` +${others.length}`}, {day(m)}
         </span>
+    );
+}
+
+/** Phosphor's bold "pause-circle" icon, from the set the design system draws from. It isn't exported there. */
+function ByeIcon() {
+    return (
+        <svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212ZM116,96v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V96a12,12,0,0,1,24,0Z" />
+        </svg>
     );
 }
 
@@ -839,19 +940,14 @@ function StatusIcons({ gymnast, status }: { gymnast: Gymnast; status: GymnastSta
                     <InjuryIcon size={14} />
                 </span>
             )}
+            {status.bye && (
+                <span className="lu-icon lu-icon--bye" title="Bye week">
+                    <ByeIcon />
+                </span>
+            )}
             {status.double && (
                 <span className="lu-icon lu-icon--double" title="Two meets this week. Her best score on each event counts.">
                     2×
-                </span>
-            )}
-            {status.location === 'home' && (
-                <span className="lu-icon lu-icon--home" title="Home meet">
-                    <HomeIcon size={14} />
-                </span>
-            )}
-            {status.location === 'away' && (
-                <span className="lu-icon lu-icon--away" title="Away meet">
-                    <AwayIcon size={14} />
                 </span>
             )}
         </span>
@@ -868,6 +964,7 @@ const STATE_LABEL: Record<string, string> = {
 function PickCell(props: {
     gymnast: Gymnast;
     event: Event;
+    use: EventUse;
     checked: boolean;
     atCap: boolean;
     editable: boolean;
@@ -878,8 +975,7 @@ function PickCell(props: {
     onToggle: () => void;
     big?: boolean;
 }) {
-    const { gymnast: g, event, checked, atCap, editable, isResults, result, value, lastWeekCounted, onToggle, big } = props;
-    const competes = g.events[event];
+    const { gymnast: g, event, use, checked, atCap, editable, isResults, result, value, lastWeekCounted, onToggle, big } = props;
 
     if (isResults) {
         if (!result) {
@@ -910,7 +1006,7 @@ function PickCell(props: {
             aria-checked={checked}
             aria-label={label}
             aria-disabled={disabled}
-            className={`lu-pick${checked ? ' lu-pick--on' : ''}${disabled ? ' lu-pick--disabled' : ''}${!competes ? ' lu-pick--off-event' : ''}${big ? ' lu-pick--big' : ''}${!editable ? ' lu-pick--readonly' : ''}`}
+            className={`lu-pick${checked ? ' lu-pick--on' : ''}${disabled ? ' lu-pick--disabled' : ''}${use === 'no' ? ' lu-pick--off-event' : ''}${big ? ' lu-pick--big' : ''}${!editable ? ' lu-pick--readonly' : ''}`}
             onClick={onToggle}
             title={editable && !checked && atCap ? `${EVENT_LONG[event]} is full` : undefined}
         >
@@ -918,7 +1014,7 @@ function PickCell(props: {
                 {checked && <CheckIcon size={big ? 17 : 15} />}
             </span>
             <span className={`lu-pick__score${value.fromLastSeason ? ' lu-pick__score--prev' : ''}`}>
-                {competes || value.value != null ? fmtScore(value.value) : '—'}
+                {fmtScore(value.value)}
                 {value.fromLastSeason && <span className="lu-pick__prev-mark">’</span>}
             </span>
             {lastWeekCounted && <span
@@ -1031,13 +1127,57 @@ function MobileList(props: {
     statusFor: (g: Gymnast) => GymnastStatus;
     editable: boolean;
     hidePicks: boolean;
-    sorted: boolean;
+    unlikelyToScore: (g: Gymnast) => boolean;
+    eventsOf: (g: Gymnast) => Record<Event, EventUse>;
+    flaggedEvents: Set<Event>;
     onToggle: (g: Gymnast, e: Event) => void;
     onOpen: (g: Gymnast) => void;
 }) {
-    const { rows, event, onEvent, counts, upCount, selections, results, lastWeek, valueOf, statusFor, editable, hidePicks, sorted, onToggle, onOpen } = props;
-    // In custom order, put this event's competitors first so the list you're picking from is the useful one.
-    const ordered = sorted ? rows : [...rows].sort((a, b) => Number(b.gymnast.events[event]) - Number(a.gymnast.events[event]));
+    const { rows, event, onEvent, counts, upCount, selections, results, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
+    const groups = useMemo(() => {
+        if (results) return [{ key: 'all', title: null, rows }];
+        // Best score first, so the gymnasts to put up are at the top of every event. Anyone who doesn't usually compete it goes last.
+        const rank = (r: RosterRow) => (eventsOf(r.gymnast)[event] === 'no' ? -2 : valueOf(r.gymnast, event).value ?? -1);
+        const best = [...rows].sort((a, b) => rank(b) - rank(a));
+        return [
+            { key: 'ready', title: null, rows: best.filter((r) => !unlikelyToScore(r.gymnast)) },
+            { key: 'unlikely', title: 'Injured or bye week', rows: best.filter((r) => unlikelyToScore(r.gymnast)) }
+        ].filter((g) => g.rows.length > 0);
+    }, [rows, event, results, valueOf, eventsOf, unlikelyToScore]);
+
+    const row = ({ gymnast: g }: RosterRow) => {
+        const use = eventsOf(g)[event];
+        const st = statusFor(g);
+        return (
+            <li key={g.id} className={`lu-mrow${use === 'no' ? ' lu-mrow--off' : ''}`}>
+                <SchoolLogo team={g.team} size={32} />
+                <button type="button" className="lu-mrow__info" onClick={() => onOpen(g)}>
+                    <span className="lu-mrow__name">
+                        <span className="lu-name__text">
+                            {g.firstName} {g.lastName}
+                        </span>
+                        <StatusIcons gymnast={g} status={st} />
+                    </span>
+                    <MeetLine gymnast={g} status={st} />
+                </button>
+                <PickCell
+                    gymnast={g}
+                    event={event}
+                    use={use}
+                    checked={!hidePicks && (selections.get(g.id)?.has(event) ?? false)}
+                    atCap={counts[event] >= upCount}
+                    editable={editable}
+                    isResults={Boolean(results)}
+                    result={results?.cells.get(cellKey(g.id, event)) ?? null}
+                    value={valueOf(g, event)}
+                    lastWeekCounted={lastWeek?.cells.get(cellKey(g.id, event))?.state === 'counted'}
+                    onToggle={() => onToggle(g, event)}
+                    big
+                />
+            </li>
+        );
+    };
+
     return (
         <div className="lu-mobile">
             <div className="lu-evtabs" role="tablist" aria-label="Event">
@@ -1049,42 +1189,28 @@ function MobileList(props: {
                         ) : hidePicks ? null : (
                             <span className={`lu-evtab__sub lu-evtab__sub--${counts[e] === upCount ? 'full' : 'open'}`}>
                                 {counts[e]}/{upCount}
+                                {flaggedEvents.has(e) && (
+                                    <>
+                                        <i className="lu-dot" aria-hidden="true" />
+                                        <span className="sr-only">, someone up is injured or on a bye week</span>
+                                    </>
+                                )}
                             </span>
                         )}
                     </button>
                 ))}
             </div>
-            <ul className="lu-mlist">
-                {ordered.map(({ gymnast: g }) => {
-                    const st = statusFor(g);
-                    const picked = selections.get(g.id);
-                    return (
-                        <li key={g.id} className={`lu-mrow${!g.events[event] ? ' lu-mrow--off' : ''}${g.injuryStatus === 'long_term' ? ' lu-row--out' : ''}`}>
-                            <SchoolLogo team={g.team} size={32} />
-                            <button type="button" className="lu-mrow__info" onClick={() => onOpen(g)}>
-                                <span className="lu-mrow__name">
-                                    {g.firstName} {g.lastName}
-                                    <StatusIcons gymnast={g} status={st} />
-                                </span>
-                                <MeetLine gymnast={g} status={st} />
-                            </button>
-                            <PickCell
-                                gymnast={g}
-                                event={event}
-                                checked={!hidePicks && (picked?.has(event) ?? false)}
-                                atCap={counts[event] >= upCount}
-                                editable={editable}
-                                isResults={Boolean(results)}
-                                result={results?.cells.get(cellKey(g.id, event)) ?? null}
-                                value={valueOf(g, event)}
-                                lastWeekCounted={lastWeek?.cells.get(cellKey(g.id, event))?.state === 'counted'}
-                                onToggle={() => onToggle(g, event)}
-                                big
-                            />
-                        </li>
-                    );
-                })}
-            </ul>
+            {groups.map((g) =>
+                g.title === null ? (
+                    <ul key={g.key} className="lu-mlist">
+                        {g.rows.map(row)}
+                    </ul>
+                ) : (
+                    <RowGroup key={g.key} title={g.title} count={g.rows.length}>
+                        {g.rows.map(row)}
+                    </RowGroup>
+                )
+            )}
             {results && (
                 <div className="lu-mtotal">
                     <span>Team total</span>
@@ -1092,6 +1218,21 @@ function MobileList(props: {
                 </div>
             )}
         </div>
+    );
+}
+
+function RowGroup({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+    const [open, setOpen] = useState(true);
+    return (
+        <section className="lu-group">
+            <h3>
+                <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+                    {title} <span>{count}</span>
+                    <ChevronRightIcon size={16} />
+                </button>
+            </h3>
+            {open && <ul className="lu-mlist">{children}</ul>}
+        </section>
     );
 }
 

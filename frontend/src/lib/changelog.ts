@@ -34,6 +34,19 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.28.1', date: '2026-12-22', changes: [
+        'Fixed last season\u2019s averages: scores now match Road to Nationals, and 122 gymnasts who were missing scores now have them.'
+    ] },
+    { version: 'v0.3.28', date: '2026-12-22', changes: [
+        'Lineups on phones list your best scores first on every event, with injured and bye week gymnasts in their own group below.',
+        'The event names and your counts stay on screen as you scroll. On a computer, click an event name to sort by it.',
+        'Copying or clearing a lineup is now behind the three dots. If your connection drops partway, your saved lineup stays as it was.',
+        'Copying last week no longer clears your lineup when last week was empty.',
+        'Freshmen show as competing an event once they have a score on it.'
+    ] },
+    { version: 'v0.3.27', date: '2026-12-22', changes: [
+        'Freshmen now show their best club score when you add gymnasts. Tap a name to see every event. Scores are from Meet Scorebook.'
+    ] },
     { version: 'v0.3.26', date: '2026-12-22', changes: [
         'Your Discord photo is now your profile icon, and dark mode is in the menu under it.',
         'Gymnast stats is linked at the bottom of every page and has a Back button, and on phones it starts with just NQS. Tap More stats for the rest.',

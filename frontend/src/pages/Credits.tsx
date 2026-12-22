@@ -35,6 +35,11 @@ const PEOPLE_AND_DATA: CreditGroup[] = [
                 href: 'https://collegegymnews.com',
             },
             {
+                name: 'Meet Scorebook',
+                role: 'Club high scores for freshmen',
+                href: 'https://meetscorebook.com',
+            },
+            {
                 name: '2027 roster spreadsheet',
                 role: 'Team rosters and class years. Started by welcometomunity on Discord and updated by kale2497, kallaxmalmbilly, gymfan95, enna2102, bruin_hokie and sl559',
             },

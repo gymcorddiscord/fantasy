@@ -183,7 +183,7 @@ function MeetsAdmin() {
                 )}
                 {meets && meets.length > 0 && (
                     <p className="ad-muted">
-                        Lineups show “no meet this week” for {teamName(school)} in:{' '}
+                        Lineups show “bye week” for {teamName(school)} in:{' '}
                         {Array.from({ length: season.lastWeek }, (_, i) => i + 1)
                             .filter((w) => !byWeek.has(w))
                             .map((w) => `Week ${w}`)
@@ -247,7 +247,7 @@ function MeetsAdmin() {
             >
                 <p>
                     {deleting && `${formatShortDate(deleting.date)}: ${deleting.teamIds.map(teamName).join(', ')}.`} Every school in it loses this meet,
-                    and their gymnasts may show no meet that week.
+                    and their gymnasts may show a bye week.
                 </p>
             </Dialog>
         </div>
