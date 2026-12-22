@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.44', date: '2026-12-22', changes: [
+        'League History, on the Trades page, now shows when the league host changes the rules or the draft order, and when a team leaves.'
+    ] },
     ...(IS_TEST_SITE ? [DRAFT_FINISH_RELEASE] : []),
     { version: 'v0.3.42', date: '2026-12-22', changes: [
         'New leagues get stronger invite codes. Invite links and codes you\u2019ve already shared still work.'

@@ -11,6 +11,7 @@ import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import {
     noTradesLocked,
     cancelClaim,
+    changeSummary,
     commissionerMove,
     fetchHistory,
     fetchMyClaims,
@@ -369,7 +370,7 @@ export function Trades() {
                 />
             )}
 
-            {tab === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} />}
+            {tab === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} hostId={membership.league.commissionerId} />}
 
             {tab === 'commish' && isCommish && (
                 <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh}>
@@ -997,12 +998,14 @@ const KIND_LABEL: Record<TxKind, string> = {
     waiver: 'Waiver',
     trade: 'Trade',
     commissioner: 'League host',
-    autodraft: 'Autodraft'
+    autodraft: 'Autodraft',
+    rules: 'Rules',
+    left: 'Team left'
 };
 
 type HistoryFilter = 'all' | 'waiver' | 'trade' | 'moves';
 
-function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[]; teamById: Map<number, LeagueTeam>; myMemberId: number }) {
+function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Transaction[]; teamById: Map<number, LeagueTeam>; myMemberId: number; hostId: string }) {
     const [filter, setFilter] = useState<HistoryFilter>('all');
     const [mine, setMine] = useState(false);
     const shown = history.filter((t) => {
@@ -1032,7 +1035,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                 </label>
             </div>
             {shown.length === 0 ? (
-                <p className="tr-card tr-muted">{history.length === 0 ? 'Nothing here yet. Every roster change after the draft shows up here.' : 'No moves match.'}</p>
+                <p className="tr-card tr-muted">{history.length === 0 ? 'Nothing here yet. Roster changes after the draft and changes to the league rules show up here.' : 'Nothing matches.'}</p>
             ) : (
                 <ol className="tr-timeline">
                     {shown.map((t) => {
@@ -1041,14 +1044,23 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                             const k = `${i.memberId ?? 'x'}|${i.teamName}`;
                             byTeam.set(k, [...(byTeam.get(k) ?? []), i]);
                         }
+                        const change = t.changes.length > 0 ? changeSummary(t, hostId) : null;
                         return (
                             <li key={t.id} className={`tr-tx tr-tx--${t.kind}`}>
                                 <div className="tr-tx__head">
                                     <span className={`tr-chip tr-chip--${t.kind}`}>{t.kind === 'autodraft' && t.note ? t.note : KIND_LABEL[t.kind]}</span>
                                     <time className="tr-muted">{formatWhen(t.createdAt)}</time>
-                                    <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
+                                    {(t.items.length > 0 || t.changes.some((c) => c.what === 'up_count' || c.what === 'count_score')) && (
+                                        <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
+                                    )}
                                 </div>
-                                <div className="tr-tx__teams">
+                                {change && (
+                                    <div className="tr-tx__change">
+                                        {change.text}
+                                        {change.list.length > 0 && <ul>{change.list.map((c) => <li key={c}>{c}</li>)}</ul>}
+                                    </div>
+                                )}
+                                {t.items.length > 0 && <div className="tr-tx__teams">
                                     {Array.from(byTeam.entries()).map(([k, items]) => {
                                         const team = items[0].memberId ? teamById.get(items[0].memberId) : undefined;
                                         return (
@@ -1072,7 +1084,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                                             </div>
                                         );
                                     })}
-                                </div>
+                                </div>}
                                 {t.note && t.kind !== 'autodraft' && <p className="tr-tx__note">“{t.note}”</p>}
                             </li>
                         );

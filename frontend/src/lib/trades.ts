@@ -1,4 +1,4 @@
-import { waiverRunLocal } from './season';
+import { formatWhen, waiverRunLocal } from './season';
 /**
  * Waiver wire, commissioner roster moves and transaction history. Every rule
  * (who may file, roster size, one award per round, idempotent processing) is
@@ -136,7 +136,7 @@ export async function commissionerMove(leagueId: number, moves: RosterMove[], no
 
 // ---- history ---------------------------------------------------------------
 
-export type TxKind = 'add' | 'drop' | 'waiver' | 'trade' | 'commissioner' | 'autodraft';
+export type TxKind = 'add' | 'drop' | 'waiver' | 'trade' | 'commissioner' | 'autodraft' | 'rules' | 'left';
 
 export interface TxItem {
     memberId: number | null;
@@ -145,9 +145,20 @@ export interface TxItem {
     gymnast: { id: number; name: string; school: string; logoUrl: string | null; color: string | null };
 }
 
+/** One thing the league host changed, or a team that quit. The database writes these (log_league_rules, set_draft_order, log_member_left). */
+export interface LeagueChange {
+    what: string;
+    from?: unknown;
+    to?: unknown;
+    team?: string;
+    gymnasts?: number;
+}
+
 export interface Transaction {
     id: number;
     kind: TxKind;
+    actorId: string | null;
+    changes: LeagueChange[];
     note: string | null;
     createdAt: string;
     items: TxItem[];
@@ -157,7 +168,7 @@ export async function fetchHistory(leagueId: number, limit = 80): Promise<Transa
     const { data, error } = await supabase
         .from('league_transactions')
         .select(
-            `id, kind, note, created_at,
+            `id, kind, actor_id, changes, note, created_at,
              league_transaction_items ( league_member_id, team_name, action, gymnast_id,
                  gymnasts ( id, first_name, last_name, ncaa_teams ( short_name, logo_url, primary_color ) ) )`
         )
@@ -169,6 +180,8 @@ export async function fetchHistory(leagueId: number, limit = 80): Promise<Transa
         .map((t: any) => ({
             id: t.id,
             kind: t.kind,
+            actorId: t.actor_id,
+            changes: t.changes ?? [],
             note: t.note,
             createdAt: t.created_at,
             items: (t.league_transaction_items ?? []).map((i: any) => ({
@@ -184,7 +197,65 @@ export async function fetchHistory(leagueId: number, limit = 80): Promise<Transa
                 }
             }))
         }))
-        .filter((t) => t.items.length > 0);
+        .filter((t) => t.items.length > 0 || t.changes.length > 0);
+}
+
+const DRAFT_ORDER_LABEL: Record<string, string> = { snake: 'Snake', rotating: 'Rotating', fixed: 'Fixed' };
+const WAIVER_ORDER_LABEL: Record<string, string> = { reverse_snake: 'Snake', reverse_rotating: 'Rotating', reverse_fixed: 'Fixed' };
+
+/** One change in plain words, to follow "The league host ". */
+function changeText({ what, from, to }: LeagueChange): string {
+    const fromTo = (show: (v: any) => string = String) => (from == null ? `to ${show(to)}` : `from ${show(from)} to ${show(to)}`);
+    switch (what) {
+        case 'name':
+            return `renamed the league ${fromTo((v) => `“${v}”`)}`;
+        case 'roster_size':
+            return `changed the roster size ${fromTo()}`;
+        case 'up_count':
+            return `changed Up ${fromTo()}`;
+        case 'count_score':
+            return `changed Count ${fromTo()}`;
+        case 'trade_mode':
+            return `changed trades ${fromTo((v) => TRADE_MODE_LABEL[v as TradeMode] ?? v)}`;
+        case 'waiver_process_day':
+            return `changed when waivers run ${fromTo(waiverDayLabel)}`;
+        case 'waiver_priority':
+            return `changed the waiver order ${fromTo((v) => WAIVER_ORDER_LABEL[v] ?? v)}`;
+        case 'waiver_start_week':
+            return `changed the first waiver week ${fromTo((v) => `Week ${v}`)}`;
+        case 'late_roster_adds':
+            return `turned ${to ? 'on' : 'off'} filling open roster spots after Week 1 locks`;
+        case 'manual_injury_trades':
+            return `turned ${to ? 'on' : 'off'} injury swaps`;
+        case 'any_reason_swaps':
+            return `turned ${to ? 'on' : 'off'} swaps for any reason`;
+        case 'other_trade_rules':
+            return 'changed the house rules';
+        case 'autodraft_start_at':
+            return `changed the draft time ${fromTo(formatWhen)}`;
+        case 'draft_order':
+            return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
+        case 'random_draft_order':
+            return 'changed the draft order to random';
+        case 'team_order':
+            return `changed the draft order. It’s now ${(to as string[]).join(', ')}`;
+        default:
+            return 'changed a league setting';
+    }
+}
+
+/** What a rules or quitting entry says: a sentence, and a list when one save changed several things. */
+export function changeSummary(t: Transaction, hostId: string): { text: string; list: string[] } {
+    const [first] = t.changes;
+    if (first.what === 'left') {
+        const back = first.gymnasts ? ` ${first.gymnasts} gymnast${first.gymnasts === 1 ? '' : 's'} went back to the draft pool.` : '';
+        return { text: `${first.team} left the league.${back}`, list: [] };
+    }
+    // Site admins can change settings too.
+    const who = t.actorId && t.actorId !== hostId ? 'A site admin' : 'The league host';
+    const parts = t.changes.map(changeText);
+    if (parts.length === 1) return { text: `${who} ${parts[0]}.`, list: [] };
+    return { text: `${who} made ${parts.length} changes:`, list: parts.map((p) => p[0].toUpperCase() + p.slice(1)) };
 }
 
 /** Friendly copy for database rule errors. */

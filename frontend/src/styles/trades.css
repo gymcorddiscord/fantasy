@@ -121,6 +121,8 @@
 .tr-tx__team ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .tr-tx__item { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
 .tr-tx__item .tr-sign { width: 18px; height: 18px; font-size: 0.8rem; }
+.tr-tx__change { font-size: 0.9rem; overflow-wrap: anywhere; }
+.tr-tx__change ul { margin: 4px 0 0; padding-left: 18px; }
 .tr-tx__note { margin: 0; font-size: 0.85rem; color: var(--text-secondary); font-style: italic; }
 .tr-you { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-secondary); }
 
