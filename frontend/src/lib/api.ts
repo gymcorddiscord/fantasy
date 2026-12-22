@@ -129,6 +129,8 @@ export interface LeagueMembership {
     teamName: string;
     teamColor1: string | null;
     teamColor2: string | null;
+    /** False for a league host who runs the league without a team of their own. */
+    isPlaying: boolean;
     league: League;
 }
 
@@ -245,11 +247,15 @@ function toMembership(row: any): LeagueMembership {
         teamName: row.team_name,
         teamColor1: row.team_color_1,
         teamColor2: row.team_color_2,
+        isPlaying: row.is_playing !== false,
         league: toLeague(row.leagues)
     };
 }
 
-const MEMBERSHIP_SELECT = 'id, league_id, user_id, team_name, team_color_1, team_color_2, leagues (*)';
+/** Placeholder team name on a host-only membership; never shown as a team. */
+export const HOST_ONLY_TEAM_NAME = 'League host';
+
+const MEMBERSHIP_SELECT = 'id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, leagues (*)';
 
 // No 0/O/1/I — avoids ambiguous characters in a code someone has to read
 // off a screen or type out.
@@ -509,19 +515,21 @@ export const api = {
         if (!row) throw lastError;
 
         const league = toLeague(row);
-        if (!params.hostPlaying) {
-            return { league, membership: null };
-        }
-
+        // A host who isn't playing still gets a membership (with no team), so every
+        // league page and host tool opens for them.
         const { data: memberRow, error: memberError } = await supabase
             .from('league_members')
-            .insert({
-                league_id: row.id,
-                user_id: user.id,
-                team_name: params.teamName,
-                team_color_1: params.teamColor1,
-                team_color_2: params.teamColor2
-            })
+            .insert(
+                params.hostPlaying
+                    ? {
+                          league_id: row.id,
+                          user_id: user.id,
+                          team_name: params.teamName,
+                          team_color_1: params.teamColor1,
+                          team_color_2: params.teamColor2
+                      }
+                    : { league_id: row.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false }
+            )
             .select(MEMBERSHIP_SELECT)
             .single();
         if (memberError) throw memberError;
@@ -648,6 +656,19 @@ export const api = {
             .select(MEMBERSHIP_SELECT)
             .eq('user_id', user.id);
         if (error) throw error;
+
+        // Leagues made before hosts who don't play got a membership: add one now so the
+        // host can reach their league.
+        const have = new Set((data || []).map((r: any) => r.league_id));
+        const { data: hosted } = await supabase.from('leagues').select('id').eq('commissioner_id', user.id);
+        const missing = (hosted ?? []).filter((l) => !have.has(l.id));
+        if (missing.length > 0) {
+            await supabase
+                .from('league_members')
+                .insert(missing.map((l) => ({ league_id: l.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false })));
+            const again = await supabase.from('league_members').select(MEMBERSHIP_SELECT).eq('user_id', user.id);
+            if (!again.error) return (again.data || []).map(toMembership);
+        }
 
         return (data || []).map(toMembership);
     },

@@ -396,7 +396,7 @@ export function CreateLeague() {
                                 <dt>League</dt>
                                 <dd>{createdLeague.name}</dd>
                             </div>
-                            {createdMembership ? (
+                            {createdMembership?.isPlaying ? (
                                 <div className="summary-card__row">
                                     <dt>Your Team</dt>
                                     <dd>{createdMembership.teamName}</dd>
@@ -420,7 +420,7 @@ export function CreateLeague() {
                         </dl>
 
                         <div className="wizard-footer wizard-footer--stacked">
-                            {createdMembership && (
+                            {createdMembership?.isPlaying && (
                                 <Button onClick={handleBuildRoster} style={{ width: '100%' }}>
                                     Build Your Roster
                                 </Button>

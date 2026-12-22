@@ -18,6 +18,7 @@ import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog';
 import { LiveDraftCard } from '../components/LiveDraftCard';
+import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useSeason } from '../lib/SeasonContext';
 import { formatCountdown, formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
@@ -245,6 +246,17 @@ export function ViewLeague() {
     return (
         <main className="page">
             <div className="roster-page">
+                {!membership.isPlaying && (
+                    <>
+                        {autodraftPending && league.autodraftStartAt && (
+                            <div className="league-summary league-summary--bare">
+                                <AutodraftCountdown at={new Date(league.autodraftStartAt)} />
+                            </div>
+                        )}
+                        <HostOnlyNotice membership={membership} />
+                    </>
+                )}
+                {membership.isPlaying && (
                 <div className="league-summary league-summary--bare">
                     {autodraftPending ? (league.autodraftStartAt ? <AutodraftCountdown at={new Date(league.autodraftStartAt)} /> : null) : canAdd ? (
                         <button
@@ -261,8 +273,9 @@ export function ViewLeague() {
                         </Link>
                     )}
                 </div>
+                )}
 
-                {autodraftPending ? (
+                {!membership.isPlaying ? null : autodraftPending ? (
                     <DraftListSummary
                         key={draftListVersion}
                         memberId={membership.id}

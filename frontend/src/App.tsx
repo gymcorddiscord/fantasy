@@ -96,7 +96,7 @@ function useDefaultLeagueTarget(): string | null | undefined {
                 if (leagues.length > 0) {
                     const last = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
                     const pick = leagues.find((l) => l.id === last) ?? leagues[0];
-                    if (!cancelled) setTarget(`/leagues/${pick.id}/lineups`);
+                    if (!cancelled) setTarget(pick.isPlaying ? `/leagues/${pick.id}/lineups` : `/leagues/${pick.id}`);
                     return;
                 }
             } catch {

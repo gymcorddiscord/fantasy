@@ -56,6 +56,7 @@ export async function fetchLeagueTeams(leagueId: number): Promise<LeagueTeam[]> 
         .from('league_members')
         .select('id, user_id, team_name, team_color_1, team_color_2, draft_position')
         .eq('league_id', leagueId)
+        .eq('is_playing', true)
         .order('draft_position', { ascending: true, nullsFirst: false })
         .order('id');
     // Older database without draft positions yet: fall back to join order.

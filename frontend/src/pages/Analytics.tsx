@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronDownIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, LeagueMembership, toGymnast } from '../lib/api';
 import { isPreDraft } from '../lib/predraft';
+import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt } from '../lib/season';
@@ -171,6 +172,15 @@ export function Analytics() {
             <div className="full-page-loader">
                 <LoadingIndicator />
             </div>
+        );
+    }
+
+    if (!membership.isPlaying) {
+        return (
+            <main className="page page--wide an">
+                <h1 className="an-title">Analytics</h1>
+                <HostOnlyNotice membership={membership} what="Analytics follow a team, and you aren't playing in this league." />
+            </main>
         );
     }
 

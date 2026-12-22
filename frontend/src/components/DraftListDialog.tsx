@@ -227,7 +227,7 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                 <LoadingIndicator />
             ) : list.length === 0 ? (
                 <div className="dls__empty">
-                    <p className="tr-muted">Your list is empty. If you don't make one, you'll get the best available gymnasts by season average.</p>
+                    <p className="tr-muted">Your list is empty. If you don't make one, you'll get the best available healthy gymnasts by season average.</p>
                     <Button onClick={onEdit}>Build my draft list</Button>
                 </div>
             ) : (

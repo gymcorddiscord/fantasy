@@ -364,7 +364,7 @@ function PreseasonBoard({
                     </span>
                     {isPreDraft(membership.league) && <span className="lb-board__range">{draftWhen(membership.league, now)}</span>}
                 </div>
-                {isPreDraft(membership.league) ? (
+                {!membership.isPlaying ? null : isPreDraft(membership.league) ? (
                     <Link to={`/leagues/${membership.id}`} className="lb-cta">
                         Build my draft list
                     </Link>

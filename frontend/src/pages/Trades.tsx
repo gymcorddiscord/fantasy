@@ -171,6 +171,7 @@ export function Trades() {
             }
             setMembership(m);
             if (m.league.tradeMode !== 'waiver' && tradeRequestsOpen(m.league)) setTab('requests');
+            if (!m.isPlaying) setTab('commish');
             try {
                 await reload(m, withHostOverride(m.id, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin'))));
             } catch (e) {
@@ -198,9 +199,11 @@ export function Trades() {
     const reqOpen = tradeRequestsOpen(league);
     const isWaiver = league.tradeMode === 'waiver';
 
+    // A host who isn't playing has no team, so only History and the League host tab apply.
+    const playing = membership.isPlaying;
     const tabs = [
-        ...(isWaiver || !reqOpen ? [{ value: 'waivers' as Tab, label: isWaiver ? 'Waiver wire' : 'Trades' }] : []),
-        ...(reqOpen ? [{ value: 'requests' as Tab, label: isWaiver ? 'Injury trades' : 'Requests' }] : []),
+        ...(playing && (isWaiver || !reqOpen) ? [{ value: 'waivers' as Tab, label: isWaiver ? 'Waiver wire' : 'Trades' }] : []),
+        ...(playing && reqOpen ? [{ value: 'requests' as Tab, label: isWaiver ? 'Injury trades' : 'Requests' }] : []),
         { value: 'history' as Tab, label: 'History' },
         ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `League host (${queue.length})` : 'League host' }] : [])
     ];

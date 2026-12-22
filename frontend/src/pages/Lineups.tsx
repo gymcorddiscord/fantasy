@@ -49,6 +49,7 @@ import {
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { TeamBadge } from '../components/TeamBadge';
+import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import '../styles/lineups.css';
@@ -402,6 +403,14 @@ export function Lineups() {
             <div className="full-page-loader">
                 <LoadingIndicator />
             </div>
+        );
+    }
+
+    if (isOwnTeam && !membership.isPlaying) {
+        return (
+            <main className="page page--wide lu">
+                <HostOnlyNotice membership={membership} />
+            </main>
         );
     }
 
