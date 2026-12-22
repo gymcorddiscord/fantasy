@@ -34,6 +34,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.31', date: '2026-12-22', changes: [
+        IS_TEST_SITE
+            ? 'When you create a league, the draft time starts at an hour from now for a live draft, or 4 days from now for an autodraft.'
+            : 'When you create an autodraft league, the draft time starts at 4 days from now.'
+    ] },
     { version: 'v0.3.28.1', date: '2026-12-22', changes: [
         'Fixed last season\u2019s averages: scores now match Road to Nationals, and 122 gymnasts who were missing scores now have them.'
     ] },
