@@ -115,6 +115,8 @@ export interface League {
     themeText: string | null;
     draftStyle: DraftStyle;
     draftOrder: DraftOrder | null;
+    /** The site draws which team picks first when the autodraft runs. */
+    randomDraftOrder: boolean;
     autodraftStartAt: string | null;
     tradeMode: TradeMode;
     waiverProcessDay: string | null;
@@ -178,6 +180,7 @@ function toLeague(row: any): League {
         themeText: row.theme_text,
         draftStyle: row.draft_style,
         draftOrder: row.draft_order,
+        randomDraftOrder: row.random_draft_order ?? false,
         autodraftStartAt: row.autodraft_start_at,
         tradeMode: row.trade_mode,
         waiverProcessDay: row.waiver_process_day,
@@ -468,6 +471,7 @@ export const api = {
         countScore: number;
         draftStyle: DraftStyle;
         draftOrder: DraftOrder | null;
+        randomDraftOrder: boolean;
         autodraftStartAt: Date | null;
         tradeMode: TradeMode;
         manualInjuryTrades: boolean;
@@ -509,6 +513,7 @@ export const api = {
                     theme_text: params.themeText.trim() || null,
                     draft_style: params.draftStyle,
                     draft_order: params.draftStyle === 'autodraft' ? params.draftOrder : null,
+                    random_draft_order: params.draftStyle === 'autodraft' && params.randomDraftOrder,
                     autodraft_start_at: params.draftStyle === 'autodraft' ? params.autodraftStartAt?.toISOString() : null,
                     trade_mode: params.tradeMode,
                     waiver_process_day: isWaiver ? params.waiverProcessDay : null,

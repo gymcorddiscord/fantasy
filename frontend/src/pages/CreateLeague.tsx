@@ -229,6 +229,7 @@ export function CreateLeague() {
 
     const [draftStyle, setDraftStyle] = useState<DraftStyle>('previously_drafted');
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
+    const [firstPick, setFirstPick] = useState<'joined' | 'random'>('joined');
     const [autodraftStart, setAutodraftStart] = useState<Date>(defaultAutodraftStart);
 
     const [tradeMode, setTradeMode] = useState<TradeMode>('waiver');
@@ -299,6 +300,7 @@ export function CreateLeague() {
                 draftStyle,
                 draftOrder: draftStyle === 'autodraft' ? draftOrder : null,
                 autodraftStartAt: draftStyle === 'autodraft' ? autodraftStart : null,
+                randomDraftOrder: draftStyle === 'autodraft' && firstPick === 'random',
                 tradeMode,
                 manualInjuryTrades: manualInjuryTrades === 'Yes',
                 seasonEndingOnly: seasonEndingOnly === 'Yes',
@@ -363,6 +365,7 @@ export function CreateLeague() {
         setActivePresetLabel('Standard');
         setDraftStyle('previously_drafted');
         setDraftOrder('snake');
+        setFirstPick('joined');
         setAutodraftStart(defaultAutodraftStart());
         setTradeMode('waiver');
         setManualInjuryTrades('No');
@@ -658,7 +661,7 @@ export function CreateLeague() {
                                     <>
                                         <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
-                                                Pick order (you can change which team goes first later)
+                                                Pick order
                                             </Text>
                                             <div className="priority-list">
                                                 {DRAFT_ORDER_OPTIONS.map((o) => {
@@ -679,6 +682,27 @@ export function CreateLeague() {
                                                 })}
                                             </div>
                                         </div>
+                                        {draftStyle === 'autodraft' && (
+                                            <div className="toggle-block">
+                                                <Text size="caption" tone="secondary">
+                                                    Which team goes first?
+                                                </Text>
+                                                <SegmentedToggle
+                                                    size="sm"
+                                                    value={firstPick}
+                                                    onChange={setFirstPick}
+                                                    options={[
+                                                        { value: 'joined', label: 'First to join' },
+                                                        { value: 'random', label: 'Random' }
+                                                    ]}
+                                                />
+                                                <Text size="caption" tone="secondary">
+                                                    {firstPick === 'random'
+                                                        ? 'The site draws the team order when the draft runs.'
+                                                        : 'Teams pick in the order they join. You can change it in League settings.'}
+                                                </Text>
+                                            </div>
+                                        )}
                                         <DateTimePicker label="Autodraft time" value={autodraftStart} onChange={setAutodraftStart} />
                                         <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
                                             {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The autodraft has to run by {formatLock(autodraftDeadline())}.

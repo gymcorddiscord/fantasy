@@ -67,6 +67,9 @@ export function LeagueSettingsDialog({
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
+    const canRandomize = canSetDraftTime && league.draftStyle === 'autodraft';
+    const [randomOrder, setRandomOrder] = useState(canRandomize && league.randomDraftOrder);
+    const randomChanged = canRandomize && randomOrder !== league.randomDraftOrder;
     const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
     const draftDeadline = autodraftDeadline();
     const draftTimeChangedRaw = () => draftAt.getTime() !== (league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : NaN);
@@ -103,7 +106,7 @@ export function LeagueSettingsDialog({
         return p;
     }, [name, icon, rosterSize, up, count, tradeMode, waiverDay, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || orderDirty;
+    const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -122,7 +125,13 @@ export function LeagueSettingsDialog({
                 const { error: e } = await supabase.rpc('update_league_settings', { p_league: league.id, p_patch: patch });
                 if (e) throw e;
             }
-            if (orderDirty) {
+            if (randomOrder) {
+                if (randomChanged) {
+                    const { error: e } = await supabase.rpc('use_random_draft_order', { p_league: league.id });
+                    if (e) throw e;
+                }
+            } else if (orderDirty || randomChanged) {
+                // Saving an order also turns the random draw off.
                 const { error: e } = await supabase.rpc('set_draft_order', { p_league: league.id, p_member_ids: order.map((t) => t.memberId) });
                 if (e) throw e;
             }
@@ -267,12 +276,30 @@ export function LeagueSettingsDialog({
                                 </p>
                             </div>
                         )}
+                        {canRandomize && (
+                            <div className="ls-field">
+                                <span className="ls-label">Draft order</span>
+                                <SegmentedToggle
+                                    size="sm"
+                                    value={randomOrder ? 'random' : 'set'}
+                                    onChange={(v) => setRandomOrder(v === 'random')}
+                                    options={[
+                                        { value: 'set', label: 'Set it myself' },
+                                        { value: 'random', label: 'Random' }
+                                    ]}
+                                />
+                            </div>
+                        )}
                         <p className="ls-fine">
-                            {canSetDraftTime
+                            {randomOrder
+                                ? 'The site draws the team order when the draft runs.'
+                                : canRandomize
+                                ? 'The first team here picks first.'
+                                : canSetDraftTime
                                 ? 'Draft order. The first team here picks first.'
                                 : 'Draft order. Waivers follow the standings, and this only breaks ties: the lower team here goes first.'}
                         </p>
-                        <ol className="ls-order">
+                        {!randomOrder && <ol className="ls-order">
                             {order.map((t, i) => (
                                 <li key={t.memberId}>
                                     <span className="ls-order__n">{i + 1}</span>
@@ -289,7 +316,7 @@ export function LeagueSettingsDialog({
                                     </button>
                                 </li>
                             ))}
-                        </ol>
+                        </ol>}
                     </div>
                 )}
                 {error && <p className="tr-error">{error}</p>}

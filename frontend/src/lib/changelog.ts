@@ -19,6 +19,9 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.15', date: '2026-12-22', changes: [
+        'League hosts can have the site draw the autodraft team order at random, when creating a league or in League settings.'
+    ] },
     { version: 'v0.3.14', date: '2026-12-22', changes: [
         'A calmer Draft tab: your list comes first, with the draft time beside it on bigger screens.',
         'Add or remove gymnasts from the top of your list. Tap a number to type a new spot, and undo your last move.',
