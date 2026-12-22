@@ -1462,7 +1462,7 @@ a.nav-tile:hover {
 /* ---------- Credits ---------- */
 
 .credits-group {
-    margin-bottom: 8px;
+    margin-bottom: 28px;
 }
 
 .credits-list {
@@ -1483,7 +1483,7 @@ a.nav-tile:hover {
     color: var(--text);
     transition: border-color 0.15s ease, transform 0.1s ease;
 }
-.credits-item:hover {
+a.credits-item:hover {
     border-color: var(--accent);
     text-decoration: none;
     transform: translateY(-1px);
