@@ -188,14 +188,14 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'Can I change my team after the draft?',
                     a: (
                         <>
-                            <p>It depends on your league. League info, in your league’s menu, says which of these it uses:</p>
+                            <p>It depends on your league. A league can use the waiver wire, host-approved trades or both. League info, in your league’s menu, says what yours does.</p>
                             <ul>
                                 <li><strong>Waiver wire:</strong> you claim gymnasts from the draft pool, which is everyone not on a team.</li>
                                 <li><strong>Host-approved trades:</strong> you ask the league host to swap one of your gymnasts for someone in the draft pool.</li>
                                 <li><strong>No trades:</strong> you keep the same team all season.</li>
                             </ul>
                             <p>
-                                Claims and requests open when Week 1 locks. Some waiver leagues also let you ask the host for an injury swap.
+                                Trade requests open when Week 1 locks. Waivers start in the week your league host picked: if that’s Week 3, claims open when Week 2 locks.
                             </p>
                         </>
                     )
@@ -250,8 +250,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             </ul>
                             <p>
                                 Then choose {LIVE_DRAFTS ? 'an autodraft, a live draft or a draft somewhere else' : 'an autodraft or a draft somewhere else'}. After the
-                                draft, teams can change through a waiver wire or host-approved trades, or not at all. If you use waivers, you pick the day they run, and whether
-                                teams can also ask you for an injury swap. You can also give your league a theme.
+                                draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday
+                                to Thursday Eastern time, and the week they start. You can also give your league a theme.
                             </p>
                         </>
                     )

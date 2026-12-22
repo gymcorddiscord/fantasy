@@ -1,9 +1,9 @@
-import { noTradesLockText, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
+import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiversOpenAt, waiverStartOptions } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, DateTimePicker, Dialog, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { autodraftDeadline, formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
-import { League, LeagueIcon, TradeMode, WaiverPriority } from '../lib/api';
+import { League, LeagueIcon, WaiverPriority } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
@@ -58,11 +58,19 @@ export function LeagueSettingsDialog({
     const [rosterSize, setRosterSize] = useState(league.rosterSize);
     const [up, setUp] = useState(league.upCount);
     const [count, setCount] = useState(league.countScore);
-    const [tradeMode, setTradeMode] = useState<TradeMode>(league.tradeMode);
+    const [tradeMode, setTradeMode] = useState<TradeChoice>(tradeChoice(league));
+    const usesWaivers = hasWaivers(tradeMode);
+    const waiversStarted = league.tradeMode === 'waiver' && season.now.getTime() >= waiversOpenAt(league, season.season).getTime();
+    const firstStart = Math.max(2, season.week);
+    const [waiverStart, setWaiverStart] = useState(String(waiversStarted ? league.waiverStartWeek : Math.max(firstStart, league.waiverStartWeek)));
     const [waiverDay, setWaiverDay] = useState(league.waiverProcessDay ?? 'wed_2359');
+    // A league already set to a day that's no longer offered still shows it, until the host picks another.
+    const waiverDays = WAIVER_DAY_OPTIONS.map((o) => o.value);
+    if (league.waiverProcessDay && !waiverDays.includes(league.waiverProcessDay)) waiverDays.push(league.waiverProcessDay);
     const [priority, setPriority] = useState<WaiverPriority>(league.waiverPriority ?? 'reverse_snake');
     const [lateAdds, setLateAdds] = useState(league.lateRosterAdds);
-    const [injuryTrades, setInjuryTrades] = useState(league.manualInjuryTrades);
+    const [injuryTrades, setInjuryTrades] = useState(league.manualInjuryTrades && !league.anyReasonSwaps);
+    const takesRequests = tradeMode === 'no_trades' || tradeMode === 'both' || (tradeMode === 'waiver' && injuryTrades);
     const [rules, setRules] = useState(league.otherTradeRules ?? '');
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
@@ -96,15 +104,24 @@ export function LeagueSettingsDialog({
         if (rosterSize !== league.rosterSize) p.roster_size = rosterSize;
         if (up !== league.upCount) p.up_count = up;
         if (count !== league.countScore) p.count_score = count;
-        if (tradeMode !== league.tradeMode) p.trade_mode = tradeMode;
-        if (tradeMode === 'waiver' && waiverDay !== league.waiverProcessDay) p.waiver_process_day = waiverDay;
-        if (tradeMode === 'waiver' && priority !== league.waiverPriority) p.waiver_priority = priority;
+        const savedMode = tradeMode === 'both' ? 'waiver' : tradeMode;
+        if (savedMode !== league.tradeMode) p.trade_mode = savedMode;
+        if (usesWaivers && waiverDay !== league.waiverProcessDay) p.waiver_process_day = waiverDay;
+        if (usesWaivers && Number(waiverStart) !== league.waiverStartWeek) p.waiver_start_week = Number(waiverStart);
+        if (usesWaivers && priority !== league.waiverPriority) p.waiver_priority = priority;
         if (lateAdds !== league.lateRosterAdds) p.late_roster_adds = lateAdds;
-        if (injuryTrades !== league.manualInjuryTrades) p.manual_injury_trades = injuryTrades;
+        if (usesWaivers) {
+            const requests = tradeMode === 'both' || injuryTrades;
+            if (requests !== league.manualInjuryTrades) p.manual_injury_trades = requests;
+            if ((tradeMode === 'both') !== league.anyReasonSwaps) p.any_reason_swaps = tradeMode === 'both';
+        } else if (league.anyReasonSwaps) {
+            p.any_reason_swaps = false;
+            p.manual_injury_trades = false;
+        }
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, waiverDay, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
+    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
 
     const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged;
 
@@ -223,31 +240,42 @@ export function LeagueSettingsDialog({
 
                 {section === 'trades' && (
                     <div className="ls-section">
-                        <SegmentedToggle
-                            size="sm"
-                            value={tradeMode}
-                            onChange={setTradeMode}
-                            options={[
-                                { value: 'waiver' as TradeMode, label: 'Waivers' },
-                                { value: 'no_trades' as TradeMode, label: 'Host-approved' },
-                                { value: 'none' as TradeMode, label: 'No trades' }
-                            ]}
-                        />
-                        {tradeMode === 'waiver' ? (
+                        <div className="ls-field" role="group" aria-label="How rosters change">
+                            <span className="ls-label">How rosters change (pick one, both, or no trades)</span>
+                            <label className="ls-check">
+                                <input type="checkbox" checked={usesWaivers} onChange={() => setTradeMode(toggleTrades(tradeMode, 'waiver'))} />
+                                {TRADE_CHOICE_LABEL.waiver}
+                            </label>
+                            <label className="ls-check">
+                                <input type="checkbox" checked={hasHostTrades(tradeMode)} onChange={() => setTradeMode(toggleTrades(tradeMode, 'no_trades'))} />
+                                {TRADE_CHOICE_LABEL.no_trades}
+                            </label>
+                            <label className="ls-check">
+                                <input type="checkbox" checked={tradeMode === 'none'} onChange={() => setTradeMode('none')} />
+                                {TRADE_CHOICE_LABEL.none}
+                            </label>
+                        </div>
+                        {usesWaivers ? (
                             <>
                                 <label className="ls-field">
                                     <span className="ls-label">Waivers run</span>
-                                    <Dropdown options={WAIVER_DAY_OPTIONS.map((o) => ({ ...o, label: waiverDayLabel(o.value) }))} value={waiverDay} onChange={setWaiverDay} />
+                                    <Dropdown options={waiverDays.map((value) => ({ value, label: waiverDayLabel(value) }))} value={waiverDay} onChange={setWaiverDay} />
                                 </label>
+                                {!waiversStarted && (
+                                    <label className="ls-field">
+                                        <span className="ls-label">Waivers start in</span>
+                                        <Dropdown options={waiverStartOptions(waiverDay, firstStart, season.lastWeek, season.season)} value={waiverStart} onChange={setWaiverStart} />
+                                    </label>
+                                )}
                                 <label className="ls-field">
                                     <span className="ls-label">Waiver order</span>
                                     <Dropdown options={WAIVER_PRIORITY_OPTIONS} value={priority} onChange={setPriority} />
                                     <span className="ls-fine">The team lowest in the standings goes first in round one.</span>
                                 </label>
-                                <label className="ls-check">
+                                {tradeMode === 'waiver' && <label className="ls-check">
                                     <input type="checkbox" checked={injuryTrades} onChange={(e) => setInjuryTrades(e.target.checked)} />
                                     Let teams ask you for an injury swap outside of waivers. You approve each one.
-                                </label>
+                                </label>}
                             </>
                         ) : tradeMode === 'none' ? null : (
                             <label className="ls-check">
@@ -255,16 +283,18 @@ export function LeagueSettingsDialog({
                                 Let teams fill open roster spots from the draft pool after Week 1 locks
                             </label>
                         )}
-                        {league.tradeMode === 'waiver' && tradeMode !== 'waiver' && (
+                        {league.tradeMode === 'waiver' && !usesWaivers && (
                             <p className="ls-warn">If you turn off the waiver wire, every pending claim is canceled.</p>
                         )}
-                        {tradeMode === 'none' && tradeRequestsOpen(league) && (
+                        {!takesRequests && tradeRequestsOpen(league) && (
                             <p className="ls-warn">Trade requests you haven't answered are canceled.</p>
                         )}
                         <TextField label="House rules (optional, shown on League info)" value={rules} onChange={setRules} multiline rows={3} />
                         <p className="ls-fine">
                             {tradeMode === 'waiver'
                                 ? 'You can also move gymnasts yourself, from the Host tab in Trades.'
+                                : tradeMode === 'both'
+                                ? 'Teams can also ask you for a swap for any reason. Approve or decline them on the Host tab in Trades. An approved swap happens right away, before any waiver claim for the same gymnast.'
                                 : tradeMode === 'none'
                                 ? `${noTradesLockText(league.draftStyle)}. You can still move a gymnast yourself, to fix a mistake, from the Host tab in Trades.`
                                 : 'Teams ask you for swaps with the draft pool. Approve or decline them on the Host tab in Trades.'}

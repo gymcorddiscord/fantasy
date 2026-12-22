@@ -10,7 +10,7 @@ import { EVENT_SHORT, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { TeamBadge } from '../components/TeamBadge';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import '../styles/leaderboard.css';
-import { TRADE_MODE_LABEL } from '../lib/trades';
+import { TRADE_CHOICE_LABEL, tradeChoice } from '../lib/trades';
 
 
 export function Leaderboard() {
@@ -83,7 +83,7 @@ export function Leaderboard() {
 
     const league = membership.league;
     const configLine = `${league.rosterSize} gymnasts · ${league.upCount} up · ${league.countScore} count`;
-    const tradeLine = TRADE_MODE_LABEL[league.tradeMode];
+    const tradeLine = TRADE_CHOICE_LABEL[tradeChoice(league)];
     const viewTeamHref = (memberId: number) =>
         memberId === membership.id ? `/leagues/${membership.id}/lineups/${week}` : `/leagues/${membership.id}/lineups/${week}?team=${memberId}`;
 

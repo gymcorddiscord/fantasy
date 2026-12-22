@@ -13,7 +13,7 @@ import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
 import { useToast } from '../components/Toast';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
-import { noTradesLockText, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
+import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
     reverse_snake: 'The team lowest in the standings goes first, and the order flips every round.',
@@ -99,6 +99,7 @@ export function LeagueInfo() {
     const lockLocal = lockDayTime(week1Lock);
     const drafted = Boolean(league.autodraftCompletedAt);
     const isWaiver = league.tradeMode === 'waiver';
+    const choice = tradeChoice(league);
     const injuryRequests = tradeRequestsOpen(league);
 
     return (
@@ -184,13 +185,14 @@ export function LeagueInfo() {
                 </section>
 
                 <section className="li-card">
-                    <h2>{isWaiver ? 'Waiver wire' : 'Trades'}</h2>
+                    <h2>{choice === 'both' ? 'Waivers and trades' : isWaiver ? 'Waiver wire' : 'Trades'}</h2>
                     <dl>
                         {isWaiver ? (
                             <>
                                 <Rule label="How it works">
-                                    After Week 1 locks, you can claim gymnasts from the draft pool. If your roster is full, you pick who to drop.
+                                    After Week {league.waiverStartWeek - 1} locks, you can claim gymnasts from the draft pool. If your roster is full, you pick who to drop.
                                 </Rule>
+                                <Rule label="Start">Waivers start in Week {league.waiverStartWeek}.</Rule>
                                 <Rule label="When">
                                     Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Claims you win count from the
                                     next week that hasn't locked.
@@ -207,10 +209,11 @@ export function LeagueInfo() {
                             </Rule>
                         )}
                         {injuryRequests && (
-                            <Rule label={isWaiver ? 'Injuries' : 'Swaps'}>
+                            <Rule label={isWaiver && choice !== 'both' ? 'Injuries' : 'Swaps'}>
                                 You can ask the league host to swap a gymnast for someone from the draft pool
-                                {league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
+                                {choice === 'both' ? ' for any reason once Week 1 locks' : league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
                                 The host approves each one.
+                                {choice === 'both' && ' An approved swap happens right away, before any waiver claim for the same gymnast.'}
                             </Rule>
                         )}
                         {league.otherTradeRules && <Rule label="House rules">{league.otherTradeRules}</Rule>}

@@ -76,7 +76,7 @@ export function RequestsPanel({
     const [busyId, setBusyId] = useState<number | null>(null);
     const pending = requests.filter((r) => r.status === 'pending');
     const past = requests.filter((r) => r.status !== 'pending' && r.status !== 'cancelled').slice(0, 8);
-    const isWaiver = membership.league.tradeMode === 'waiver';
+    const injuryOnly = membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps;
 
     async function withdraw(id: number) {
         setBusyId(id);
@@ -95,11 +95,11 @@ export function RequestsPanel({
         <div className="tq">
             <section className="tr-card tq-intro">
                 <div className="tr-card__head">
-                    <h2>{isWaiver ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
+                    <h2>{injuryOnly ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
                     <Button onClick={onNew}>Request a trade</Button>
                 </div>
                 <p className="tr-muted">
-                    {isWaiver ? "For a gymnast who's hurt or has left her school's roster. " : ''}
+                    {injuryOnly ? "For a gymnast who's hurt or has left her school's roster. " : ''}
                     Pick someone from the draft pool, who she replaces, and say why. Nothing changes until{' '}
                     {isCommish ? 'you approve it on the Host tab' : 'your league host approves it'}.
                 </p>
@@ -237,7 +237,7 @@ export function RequestDialog({
                 )
             }
         >
-            {membership.league.tradeMode === 'waiver' && membership.league.seasonEndingOnly && (
+            {membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps && membership.league.seasonEndingOnly && (
                 <p className="tr-rule-note">In this league, swaps are only for season-ending injuries or gymnasts who've left their school's roster.</p>
             )}
             <div className="tr-steps" aria-hidden="true">
@@ -295,10 +295,13 @@ export function RequestDialog({
 
 /** Commissioner queue on the Commissioner tab. */
 export function ReviewQueue({
+    beatsWaivers,
     requests,
     teamById,
     onChanged
 }: {
+    /** The league has waivers too, so approving can take a gymnast someone has claimed. */
+    beatsWaivers: boolean;
     requests: TradeRequest[];
     teamById: Map<number, LeagueTeam>;
     onChanged: () => void;
@@ -339,6 +342,9 @@ export function ReviewQueue({
                     Trade requests {requests.length > 0 && <span className="tq-count">{requests.length}</span>}
                 </h2>
             </div>
+            {beatsWaivers && requests.length > 0 && (
+                <p className="tr-muted">An approved swap happens right away, before any waiver claim for the same gymnast.</p>
+            )}
             {requests.length === 0 ? (
                 <p className="tr-muted">No requests waiting for you.</p>
             ) : (

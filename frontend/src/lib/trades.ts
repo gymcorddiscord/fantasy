@@ -1,4 +1,4 @@
-import { formatWhen, waiverRunLocal } from './season';
+import { firstWaiverRun, formatWhen, lockAt, waiverRunLocal } from './season';
 /**
  * Waiver wire, commissioner roster moves and transaction history. Every rule
  * (who may file, roster size, one award per round, idempotent processing) is
@@ -216,7 +216,7 @@ function changeText({ what, from, to }: LeagueChange): string {
         case 'count_score':
             return `changed Count ${fromTo()}`;
         case 'trade_mode':
-            return `changed trades ${fromTo((v) => TRADE_MODE_LABEL[v as TradeMode] ?? v)}`;
+            return `changed trades ${fromTo((v) => TRADE_CHOICE_LABEL[v as TradeMode] ?? v)}`;
         case 'waiver_process_day':
             return `changed when waivers run ${fromTo(waiverDayLabel)}`;
         case 'waiver_priority':
@@ -228,7 +228,7 @@ function changeText({ what, from, to }: LeagueChange): string {
         case 'manual_injury_trades':
             return `turned ${to ? 'on' : 'off'} injury swaps`;
         case 'any_reason_swaps':
-            return `turned ${to ? 'on' : 'off'} swaps for any reason`;
+            return `turned ${to ? 'on' : 'off'} host-approved trades beside waivers`;
         case 'other_trade_rules':
             return 'changed the house rules';
         case 'autodraft_start_at':
@@ -253,7 +253,13 @@ export function changeSummary(t: Transaction, hostId: string): { text: string; l
     }
     // Site admins can change settings too.
     const who = t.actorId && t.actorId !== hostId ? 'A site admin' : 'The league host';
-    const parts = t.changes.map(changeText);
+    // Host-approved trades beside waivers are saved as two settings, which only mean something in a waiver league.
+    const changed = new Map(t.changes.map((c) => [c.what, c]));
+    const leftWaivers = changed.has('trade_mode') && changed.get('trade_mode')!.to !== 'waiver';
+    const parts = t.changes
+        .filter((c) => !(c.what === 'any_reason_swaps' && leftWaivers))
+        .filter((c) => !(c.what === 'manual_injury_trades' && (leftWaivers || changed.has('any_reason_swaps'))))
+        .map(changeText);
     if (parts.length === 1) return { text: `${who} ${parts[0]}.`, list: [] };
     return { text: `${who} made ${parts.length} changes:`, list: parts.map((p) => p[0].toUpperCase() + p.slice(1)) };
 }
@@ -390,12 +396,42 @@ export function waiverDayLabel(v: string | null | undefined): string {
     return waiverRunLocal(v);
 }
 
-/** Name of each trade setting, as hosts pick it. */
-export const TRADE_MODE_LABEL: Record<TradeMode, string> = {
+/** What a host picks. 'both' is saved as a waiver league that also takes swap requests for any reason. */
+export type TradeChoice = TradeMode | 'both';
+
+export const TRADE_CHOICE_LABEL: Record<TradeChoice, string> = {
     waiver: 'Waiver wire',
     no_trades: 'Host-approved trades',
+    both: 'Waivers and host-approved trades',
     none: 'No trades'
 };
+
+export function tradeChoice(league: Pick<League, 'tradeMode' | 'manualInjuryTrades' | 'anyReasonSwaps'>): TradeChoice {
+    return league.tradeMode === 'waiver' && league.manualInjuryTrades && league.anyReasonSwaps ? 'both' : league.tradeMode;
+}
+
+export const hasWaivers = (c: TradeChoice) => c === 'waiver' || c === 'both';
+export const hasHostTrades = (c: TradeChoice) => c === 'no_trades' || c === 'both';
+
+/** Ticks or unticks one kind of trade. With neither ticked, the league has no trades. */
+export function toggleTrades(c: TradeChoice, kind: 'waiver' | 'no_trades'): TradeChoice {
+    const waivers = kind === 'waiver' ? !hasWaivers(c) : hasWaivers(c);
+    const host = kind === 'no_trades' ? !hasHostTrades(c) : hasHostTrades(c);
+    return waivers && host ? 'both' : waivers ? 'waiver' : host ? 'no_trades' : 'none';
+}
+
+/** When a waiver league starts taking claims: the week before its start week locks. */
+export function waiversOpenAt(league: Pick<League, 'waiverStartWeek'>, season: number): Date {
+    return lockAt(season, league.waiverStartWeek - 1);
+}
+
+/** Start weeks to pick from, each with its first run in the viewer's time zone. */
+export function waiverStartOptions(dayCode: string, from: number, lastWeek: number, season: number) {
+    const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    const weeks = [];
+    for (let w = from; w <= lastWeek; w++) weeks.push({ value: String(w), label: `Week ${w}, first run ${day.format(firstWaiverRun(dayCode, w, season))}` });
+    return weeks;
+}
 
 /** In a no-trades league, rosters lock after a draft on this site, or when Week 1 locks if players add their own teams. */
 export function noTradesLocked(league: Pick<League, 'tradeMode' | 'draftStyle' | 'autodraftCompletedAt'>, weekOneLocked: boolean) {
@@ -413,14 +449,17 @@ export function tradeRulesSummary(league: {
     tradeMode: string;
     manualInjuryTrades: boolean;
     seasonEndingOnly?: boolean;
+    anyReasonSwaps?: boolean;
+    waiverStartWeek?: number;
     lateRosterAdds?: boolean;
     waiverProcessDay?: string | null;
 }): string {
     const parts: string[] = [];
     if (league.tradeMode === 'none') return `No trades. ${noTradesLockText(league.draftStyle)}.`;
     if (league.tradeMode === 'waiver') {
-        parts.push(`Waivers run ${waiverDayLabel(league.waiverProcessDay)}`);
-        if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Swaps for season-ending injuries need the league host’s OK' : 'Injury swaps need the league host’s OK');
+        parts.push(`Waivers run ${waiverDayLabel(league.waiverProcessDay)}${(league.waiverStartWeek ?? 2) > 2 ? `, starting in Week ${league.waiverStartWeek}` : ''}`);
+        if (league.manualInjuryTrades && league.anyReasonSwaps) parts.push('Other swaps with the draft pool need the league host’s OK');
+        else if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Swaps for season-ending injuries need the league host’s OK' : 'Injury swaps need the league host’s OK');
     } else {
         parts.push('Swaps with the draft pool need the league host’s OK');
         if (league.lateRosterAdds) parts.push('Open roster spots can be filled any time');

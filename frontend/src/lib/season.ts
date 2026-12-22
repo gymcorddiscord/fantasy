@@ -211,6 +211,13 @@ export function waiverRunLocal(dayCode: string | null | undefined, season: numbe
     return new Intl.DateTimeFormat('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(at);
 }
 
+/** The first waiver run for a league whose waivers start in `startWeek`: the first one after the week before it locks. */
+export function firstWaiverRun(dayCode: string | null | undefined, startWeek: number, season: number = seasonFor()): Date {
+    const want = DAY_INDEX[(dayCode ?? 'wed').slice(0, 3)] ?? 3;
+    const friday = firstFridayDay(season) + (startWeek - 2) * 7;
+    return new Date(easternInstant(season, 0, friday + ((want - 5 + 7) % 7), 23).getTime() + 59 * 60000);
+}
+
 /** Short weekday of a meet in the viewer's zone ("Fri"). Uses the ET clock time when known, else the calendar date. */
 export function meetDayLocal(date: string, time: string | null | undefined): string {
     const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)\s*ET$/i.exec((time ?? '').trim());
