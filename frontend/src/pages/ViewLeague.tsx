@@ -465,6 +465,7 @@ export function ViewLeague() {
                 <DraftListDialog
                     memberId={membership.id}
                     leagueId={membership.leagueId}
+                    rosterSize={league.rosterSize}
                     offerGymcordList={league.draftStyle === 'autodraft'}
                     onClose={() => {
                         setDraftListOpen(false);

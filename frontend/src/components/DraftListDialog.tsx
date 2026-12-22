@@ -1,13 +1,15 @@
-import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, CloseIcon, Dialog, DotsSixIcon, LoadingIndicator } from 'gymcord-design-system';
+import { memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Button, CloseIcon, Dialog, DotsSixIcon, LoadingIndicator, SearchBar } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, toGymnast } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-import { loadDraftList, MAX_LIST, saveDraftList } from '../lib/draftList';
+import { loadDraftList, saveDraftList, SEARCH_FROM } from '../lib/draftList';
 import { draftListGuidePending, finishDraftListGuide } from '../lib/firstRun';
 import { supabase } from '../lib/supabase';
+import { EventAverages } from './EventAverages';
 import { FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_LIST } from '../lib/gymcordList';
+import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { useSeason } from '../lib/SeasonContext';
 import { MOBILE_QUERY } from '../lib/useMediaQuery';
@@ -18,7 +20,7 @@ import { useToast } from './Toast';
 
 /** How many to suggest listing: other teams want some of the same gymnasts, so go well past the roster size. */
 export function suggestedListLength(rosterSize: number) {
-    return Math.min(MAX_LIST, Math.max(200, rosterSize));
+    return Math.max(200, rosterSize);
 }
 
 const GUIDE: TourStep[] = [
@@ -30,7 +32,7 @@ const GUIDE: TourStep[] = [
     {
         targets: ['.dl-find .tr-fa__filters'],
         title: 'Find who you want',
-        body: 'Search by name or school, or pick an event. Tap the three dots to filter by class, division or conference.'
+        body: 'Search by name or school, or pick an event. Tap the filter button to narrow it by class, division or conference.'
     },
     {
         // With an empty list there's no row to point at yet.
@@ -44,14 +46,14 @@ const GUIDE_REORDER_STEP = 2;
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 
 /** A gymnast's place in the list. Tap it to type a new one. */
-function RankNumber({ rank, count, name, onMove }: { rank: number; count: number; name: string; onMove: (to: number, byKeyboard: boolean) => void }) {
+function RankNumber({ rank, count, name, onMove }: { rank: number; count: () => number; name: string; onMove: (to: number, byKeyboard: boolean) => void }) {
     const [draft, setDraft] = useState<string | null>(null);
     // After the keyboard closes the box without a move, focus goes back to the number.
     const refocusRef = useRef(false);
 
     function commit(byKeyboard: boolean) {
         const typed = parseInt(draft ?? '', 10);
-        const to = Number.isNaN(typed) ? rank : Math.min(count, Math.max(1, typed));
+        const to = Number.isNaN(typed) ? rank : Math.min(count(), Math.max(1, typed));
         refocusRef.current = byKeyboard && to === rank;
         setDraft(null);
         if (to !== rank) onMove(to, byKeyboard);
@@ -70,9 +72,9 @@ function RankNumber({ rank, count, name, onMove }: { rank: number; count: number
             type="text"
             inputMode="numeric"
             enterKeyHint="done"
-            maxLength={3}
+            maxLength={4}
             autoFocus
-            aria-label={`New spot for ${name}, 1 to ${count}`}
+            aria-label={`New spot for ${name}, 1 to ${count()}`}
             value={draft}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
@@ -94,6 +96,83 @@ function RankNumber({ rank, count, name, onMove }: { rank: number; count: number
     );
 }
 
+interface RowActions {
+    /** How many gymnasts are on the list. */
+    count: () => number;
+    /** Moves a gymnast, then puts the keyboard focus on whatever `focus` finds. */
+    move: (from: number, to: number, focus?: string) => void;
+    open?: (g: Gymnast) => void;
+    remove?: (g: Gymnast) => void;
+}
+
+/** Callbacks that never change, so moving one gymnast in a long list doesn't redraw every row. */
+function useRowActions(actions: RowActions): RowActions {
+    const latest = useRef(actions);
+    latest.current = actions;
+    const [stable] = useState<RowActions>(() => ({
+        count: () => latest.current.count(),
+        move: (from, to, focus) => latest.current.move(from, to, focus),
+        open: actions.open && ((g) => latest.current.open?.(g)),
+        remove: actions.remove && ((g) => latest.current.remove?.(g))
+    }));
+    return stable;
+}
+
+/** One gymnast on the list. `at` is the row's place on screen, which differs from `index` while searching. */
+const DraftRow = memo(function DraftRow({ g, index, at, canDrag, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; actions: RowActions }) {
+    return (
+        <li>
+            {canDrag && (
+                <button
+                    type="button"
+                    className="dls__grip"
+                    data-grip={g.id}
+                    aria-label={`Move ${fullName(g)}, number ${index + 1}. Use the up and down arrow keys.`}
+                    onKeyDown={(e) => {
+                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                        e.preventDefault();
+                        actions.move(index, index + (e.key === 'ArrowUp' ? -1 : 1), `[data-grip="${g.id}"]`);
+                    }}
+                >
+                    <DotsSixIcon size={20} />
+                </button>
+            )}
+            {/* Typing a number by keyboard stays at this spot on screen, ready for the next one. */}
+            <RankNumber
+                rank={index + 1}
+                count={actions.count}
+                name={fullName(g)}
+                onMove={(to, byKeyboard) => actions.move(index, to - 1, byKeyboard ? `li:nth-child(${at + 1}) .dl-rank` : undefined)}
+            />
+            <GymnastLine g={g} onOpen={actions.open} />
+            {actions.remove && (
+                <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => actions.remove!(g)}>
+                    <CloseIcon size={14} />
+                </button>
+            )}
+        </li>
+    );
+});
+
+/** The list, or just the gymnasts matching a search, each with their place on the full list. */
+function useListSearch(list: Gymnast[] | null) {
+    const [query, setQuery] = useState('');
+    const searching = Boolean(query.trim());
+    const rows = useMemo(() => {
+        const all = list ?? [];
+        if (!searching) return all.map((g, index) => ({ g, index }));
+        const places = new Map(all.map((g, index) => [g.id, index]));
+        return rankBySearch(all, query).map((g) => ({ g, index: places.get(g.id)! }));
+    }, [list, query, searching]);
+    const box = (searching || (list?.length ?? 0) > SEARCH_FROM) && (
+        <div className="dl-search">
+            <SearchBar value={query} onChange={setQuery} placeholder="Search your list" />
+        </div>
+    );
+    const none = searching && rows.length === 0 && <p className="dl-hint">No one on your list matches.</p>;
+    return { rows, searching, setQuery, box, none };
+}
+
 /**
  * A team's ranked wish list for autodraft. At draft time each team, in turn,
  * gets the highest gymnast on its list who's still free; if the list runs dry,
@@ -103,11 +182,13 @@ function RankNumber({ rank, count, name, onMove }: { rank: number; count: number
 export function DraftListDialog({
     memberId,
     leagueId,
+    rosterSize,
     offerGymcordList,
     onClose
 }: {
     memberId: number;
     leagueId: number;
+    rosterSize: number;
     /** Offer the community's ranking to start from. Only for autodraft leagues. */
     offerGymcordList: boolean;
     onClose: () => void;
@@ -181,7 +262,6 @@ export function DraftListDialog({
     function toggle(g: Gymnast) {
         const cur = listRef.current;
         if (cur.some((x) => x.id === g.id)) change(cur.filter((x) => x.id !== g.id), `Removed ${fullName(g)}`);
-        else if (cur.length >= MAX_LIST) setNote({ text: `Your list is full at ${MAX_LIST}` });
         else change([...cur, g], `Added ${fullName(g)} at ${cur.length + 1}`);
     }
 
@@ -195,7 +275,17 @@ export function DraftListDialog({
     }
 
     const hasList = Boolean(list && list.length > 0);
-    useDragToReorder(rowsRef, hasList, (from, to) => {
+    const search = useListSearch(list);
+    const rowActions = useRowActions({
+        count: () => listRef.current.length,
+        move: (from, to, focus) => {
+            if (to < 0 || to >= listRef.current.length) return;
+            focusRef.current = focus ?? null;
+            moveTo(from, to);
+        },
+        remove: toggle
+    });
+    useDragToReorder(rowsRef, hasList && !search.searching, (from, to) => {
         droppedAtRef.current = Date.now();
         moveTo(from, to);
     });
@@ -221,8 +311,7 @@ export function DraftListDialog({
         const byId = new Map((data ?? []).map((r: any) => [r.id, toGymnast(r)]));
         const have = new Set(cur.map((g) => g.id));
         const added = GYMCORD_LIST.filter((id) => byId.has(id) && !have.has(id))
-            .map((id) => byId.get(id)!)
-            .slice(0, MAX_LIST - cur.length);
+            .map((id) => byId.get(id)!);
         if (added.length === 0) setNote({ text: 'Everyone on the Gymcord list is already on yours' });
         else change([...cur, ...added], `Added ${added.length} from the Gymcord list`);
     }
@@ -254,7 +343,7 @@ export function DraftListDialog({
     else if (list) status = <span>{saveState === 'saving' ? 'Saving' : saveState === 'saved' ? 'All changes saved' : 'Changes save automatically'}</span>;
 
     const selected = useMemo(() => new Set((list ?? []).map((g) => g.id)), [list]);
-    const canAddGymcord = Boolean(offerGymcordList && list && list.length < MAX_LIST && GYMCORD_LIST.some((id) => !selected.has(id)));
+    const canAddGymcord = Boolean(offerGymcordList && list && GYMCORD_LIST.some((id) => !selected.has(id)));
 
     return (
         <Dialog
@@ -283,6 +372,9 @@ export function DraftListDialog({
                             Add gymnasts
                         </button>
                     </div>
+                    {list.length > 0 && (
+                        <EventAverages gymnasts={list.slice(0, rosterSize)} label={list.length > rosterSize ? `Your top ${rosterSize}` : 'Your list'} />
+                    )}
                     <div className="dl-list">
                         <div className="dl-head">
                             <strong>My list ({list.length})</strong>
@@ -306,42 +398,15 @@ export function DraftListDialog({
                                 </div>}
                             </>
                         ) : (
-                            <ol className="dl-rows" ref={rowsRef}>
-                                {list.map((g, i) => (
-                                    <li key={g.id}>
-                                        <button
-                                            type="button"
-                                            className="dls__grip"
-                                            data-grip={g.id}
-                                            aria-label={`Move ${fullName(g)}, number ${i + 1}. Use the up and down arrow keys.`}
-                                            onKeyDown={(e) => {
-                                                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                                                e.preventDefault();
-                                                const to = i + (e.key === 'ArrowUp' ? -1 : 1);
-                                                if (to < 0 || to >= list.length) return;
-                                                focusRef.current = `[data-grip="${g.id}"]`;
-                                                moveTo(i, to);
-                                            }}
-                                        >
-                                            <DotsSixIcon size={20} />
-                                        </button>
-                                        <RankNumber
-                                            rank={i + 1}
-                                            count={list.length}
-                                            name={fullName(g)}
-                                            onMove={(to, byKeyboard) => {
-                                                // Stay at this spot in the list, ready for the next one.
-                                                if (byKeyboard) focusRef.current = `li:nth-child(${i + 1}) .dl-rank`;
-                                                moveTo(i, to - 1);
-                                            }}
-                                        />
-                                        <GymnastLine g={g} />
-                                        <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => toggle(g)}>
-                                            <CloseIcon size={14} />
-                                        </button>
-                                    </li>
-                                ))}
-                            </ol>
+                            <>
+                                {search.box}
+                                {search.none}
+                                <ol className="dl-rows" ref={rowsRef}>
+                                    {search.rows.map(({ g, index }, at) => (
+                                        <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
+                                    ))}
+                                </ol>
+                            </>
                         )}
                     </div>
                     <div className="dl-find">
@@ -354,7 +419,6 @@ export function DraftListDialog({
                         {pasting ? (
                             <DraftListPaste
                                 onList={selected}
-                                room={MAX_LIST - list.length}
                                 onAdd={(gs) => {
                                     change([...listRef.current, ...gs], `Added ${gs.length} from your pasted list`);
                                     setPasting(false);
@@ -362,7 +426,17 @@ export function DraftListDialog({
                                 }}
                             />
                         ) : (
-                            <FreeAgentPicker rostered={rostered} selected={selected} onToggle={toggle} multi addButtons />
+                            <FreeAgentPicker
+                                rostered={rostered}
+                                selected={selected}
+                                onToggle={toggle}
+                                multi
+                                addButtons
+                                onFindListed={(q) => {
+                                    search.setQuery(q);
+                                    setMobileTab('list');
+                                }}
+                            />
                         )}
                     </div>
                     {guide && user && (
@@ -403,12 +477,13 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
 
     useEffect(() => {
         (async () => {
-            const { data, error } = await supabase.from('draft_list_entries').select(`rank, gymnasts ( ${GYMNAST_SELECT} )`).eq('league_member_id', memberId).order('rank');
-            if (error) {
+            let rows: Gymnast[];
+            try {
+                rows = await loadDraftList(memberId);
+            } catch {
                 setLoadFailed(true);
                 return;
             }
-            const rows = (data ?? []).map((r: any) => toGymnast(r.gymnasts));
             listRef.current = rows;
             savedRef.current = rows;
             setList(rows);
@@ -456,7 +531,19 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
     }
 
     const hasList = Boolean(list && list.length > 0);
-    useDragToReorder(olRef, hasList, moveTo);
+    const search = useListSearch(list);
+    const rowActions = useRowActions({
+        count: () => listRef.current.length,
+        move: (from, to, focus) => {
+            // An arrow key can't push a row past the ones on screen.
+            const byArrow = focus?.startsWith('[data-grip');
+            if (to < 0 || to >= (byArrow ? shown.length : listRef.current.length)) return;
+            focusRef.current = focus ?? null;
+            moveTo(from, to);
+        },
+        open: setSheet
+    });
+    useDragToReorder(olRef, hasList && !search.searching, moveTo);
 
     // Moving a row by keyboard drops focus; put it back.
     useLayoutEffect(() => {
@@ -472,8 +559,8 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
     }
 
     const target = suggestedListLength(rosterSize);
-    const shown = (list ?? []).slice(0, limit);
-    const left = (list?.length ?? 0) - shown.length;
+    const shown = search.rows.slice(0, limit);
+    const left = search.rows.length - shown.length;
     return (
         <section className="dls">
             <div className="dls__head">
@@ -509,32 +596,11 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                             <span>{list.length < target ? `Top choice first. Aim for ${target} or more, since other teams want the same gymnasts.` : 'Top choice first. Drag the dots, or tap a number to type a new spot.'}</span>
                         )}
                     </div>
+                    {search.box}
+                    {search.none}
                     <ol className="dls__list" ref={olRef}>
-                        {shown.map((g, i) => (
-                            <li key={g.id}>
-                                <button
-                                    type="button"
-                                    className="dls__grip"
-                                    data-grip={g.id}
-                                    aria-label={`Move ${g.firstName} ${g.lastName}, number ${i + 1}. Use the up and down arrow keys.`}
-                                    onKeyDown={(e) => {
-                                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                                        e.preventDefault();
-                                        const to = i + (e.key === 'ArrowUp' ? -1 : 1);
-                                        if (to < 0 || to >= shown.length) return;
-                                        focusRef.current = `[data-grip="${g.id}"]`;
-                                        moveTo(i, to);
-                                    }}
-                                >
-                                    <DotsSixIcon size={20} />
-                                </button>
-                                <RankNumber rank={i + 1} count={list.length} name={fullName(g)} onMove={(to, byKeyboard) => {
-                                    // Stay at this spot in the list, ready for the next one.
-                                    if (byKeyboard) focusRef.current = `li:nth-child(${i + 1}) .dl-rank`;
-                                    moveTo(i, to - 1);
-                                }} />
-                                <GymnastLine g={g} onOpen={setSheet} />
-                            </li>
+                        {shown.map(({ g, index }, at) => (
+                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
                         ))}
                     </ol>
                     <div className="dls__foot">

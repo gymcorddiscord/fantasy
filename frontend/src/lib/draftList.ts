@@ -1,16 +1,39 @@
 import { Gymnast, GYMNAST_SELECT, toGymnast } from './api';
 import { supabase } from './supabase';
 
-export const MAX_LIST = 300;
+// The database returns at most this many rows at a time, and a list can hold every gymnast.
+const PAGE = 1000;
+// Removed ids travel in the web address, which can't be too long.
+const DELETE_AT_ONCE = 200;
+
+/** Lists longer than this get a search box. */
+export const SEARCH_FROM = 10;
+
+async function loadEntries(memberId: number, columns: string): Promise<any[]> {
+    const rows: any[] = [];
+    for (;;) {
+        const { data, error } = await supabase
+            .from('draft_list_entries')
+            .select(columns)
+            .eq('league_member_id', memberId)
+            .order('rank')
+            .order('gymnast_id')
+            .range(rows.length, rows.length + PAGE - 1);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < PAGE) return rows;
+    }
+}
 
 export async function loadDraftList(memberId: number): Promise<Gymnast[]> {
-    const { data, error } = await supabase
-        .from('draft_list_entries')
-        .select(`rank, gymnasts ( ${GYMNAST_SELECT} )`)
-        .eq('league_member_id', memberId)
-        .order('rank');
-    if (error) throw error;
-    return (data ?? []).map((r: any) => toGymnast(r.gymnasts));
+    const rows = await loadEntries(memberId, `rank, gymnasts ( ${GYMNAST_SELECT} )`);
+    return rows.map((r) => toGymnast(r.gymnasts));
+}
+
+/** Just the gymnast ids, top choice first. */
+export async function loadDraftListIds(memberId: number): Promise<number[]> {
+    const rows = await loadEntries(memberId, 'gymnast_id');
+    return rows.map((r) => r.gymnast_id);
 }
 
 /**
@@ -29,9 +52,10 @@ export async function saveDraftList(memberId: number, list: Gymnast[], stored: S
     }
     const keep = new Set(list.map((g) => g.id));
     const removed = [...stored].filter((id) => !keep.has(id));
-    if (removed.length > 0) {
-        const { error } = await supabase.from('draft_list_entries').delete().eq('league_member_id', memberId).in('gymnast_id', removed);
+    for (let i = 0; i < removed.length; i += DELETE_AT_ONCE) {
+        const some = removed.slice(i, i + DELETE_AT_ONCE);
+        const { error } = await supabase.from('draft_list_entries').delete().eq('league_member_id', memberId).in('gymnast_id', some);
         if (error) throw error;
-        removed.forEach((id) => stored.delete(id));
+        some.forEach((id) => stored.delete(id));
     }
 }

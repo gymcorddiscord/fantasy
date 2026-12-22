@@ -34,6 +34,15 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.22', date: '2026-12-22', changes: [
+        'Search your own draft list to find a gymnast and move them, on the Draft tab, in the pop-up and in live drafts.',
+        'Your draft list can be as long as you like.',
+        'See how many gymnasts you have on each event, and their average, on your draft list and in live drafts.',
+        'Averages are labelled when you add gymnasts, and all-arounders show their all-around average.',
+        'Filters are quicker: tap more than one class or division, hide injured gymnasts, and see which filters are on.',
+        'Picking an event no longer hides gymnasts with no scores from last season.',
+        ...(IS_TEST_SITE ? ['In a live draft, event scores line up in columns, even when a gymnast skips an event or was picked for you.'] : [])
+    ] },
     { version: 'v0.3.21', date: '2026-12-22', changes: [
         'League hosts can now turn off all trades, when creating a league or in League settings.'
     ] },

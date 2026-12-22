@@ -1,14 +1,14 @@
 import { ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Button, Dropdown, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { Button, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle } from 'gymcord-design-system';
 import { useToast } from '../components/Toast';
 import { api, DraftOrder, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
-import { MAX_LIST } from '../lib/draftList';
-import { EVENT_SHORT, EVENTS } from '../lib/lineups';
+import { loadDraftListIds, SEARCH_FROM } from '../lib/draftList';
+import { rankBySearch } from '../lib/search';
 import {
     bestAvailable,
     DraftPick,
@@ -22,7 +22,6 @@ import {
 import { formatLock } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
-import { supabase } from '../lib/supabase';
 import { DraftControls, SettingsPatch, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
@@ -30,6 +29,7 @@ import { GymnastSheet } from '../components/GymnastSheet';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
+import { EventAverages } from '../components/EventAverages';
 import { FreeAgentPicker, GymnastLine } from './Trades';
 import '../styles/league.css';
 import '../styles/trades.css';
@@ -138,10 +138,10 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
             if (m) {
                 const [ts, saved] = await Promise.all([
                     fetchLeagueTeams(m.leagueId),
-                    supabase.from('draft_list_entries').select('gymnast_id').eq('league_member_id', m.id).order('rank')
+                    loadDraftListIds(m.id)
                 ]);
                 teams = ts.map(toDraftTeam);
-                list = (saved.data ?? []).map((r) => r.gymnast_id as number);
+                list = saved;
             }
             if (cancelled) return;
             const missing = m && !practice ? 0 : Math.max(0, PRACTICE_TEAMS - teams.length);
@@ -451,6 +451,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             : until === 1
               ? "You're up next"
               : `You're up in ${until} picks`;
+    const myPicks = s.picks.flatMap((p) => (p.teamId === myTeamId ? byId.get(p.gymnastId) ?? [] : []));
     const onList = selected ? s.list.includes(selected.id) : false;
 
     const picker = (
@@ -555,7 +556,10 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         ))}
                     </div>
                     {/* Kept mounted so a search isn't lost when you check another tab. */}
-                    <div hidden={tab !== 'pick'}>{picker}</div>
+                    <div hidden={tab !== 'pick'}>
+                        {myPicks.length > 0 && <EventAverages gymnasts={myPicks} upCount={upCount} label="Your team" />}
+                        {picker}
+                    </div>
                     {tab === 'list' && listPanel}
                     {tab === 'teams' && teams}
                     {tab === 'board' && board}
@@ -903,6 +907,10 @@ function MyList({
 }) {
     const [limit, setLimit] = useState(LIST_SHOWN);
     const [pasting, setPasting] = useState(false);
+    const [q, setQ] = useState('');
+    const searching = Boolean(q.trim());
+    const ranks = new Map(list.map((id, i) => [id, i]));
+    const found = searching ? rankBySearch(list.flatMap((id) => byId.get(id) ?? []), q).map((g) => g.id) : list;
     function toTop(i: number) {
         const next = [...list];
         const [id] = next.splice(i, 1);
@@ -924,7 +932,6 @@ function MyList({
                 <DraftListPaste
                     onList={new Set(list)}
                     taken={taken}
-                    room={Math.max(0, MAX_LIST - list.length)}
                     onAdd={(gs) => {
                         onChange([...list, ...gs.map((g) => g.id)]);
                         setPasting(false);
@@ -938,8 +945,12 @@ function MyList({
                     </Button>
                 </div>
             ) : (
+                <>
+                {(list.length > SEARCH_FROM || searching) && <SearchBar value={q} onChange={setQ} placeholder="Search your list" />}
+                {found.length === 0 && <p className="tr-muted">No one on your list matches.</p>}
                 <ol className="ls-order ld-scroll ld-mylist">
-                    {list.slice(0, limit).map((id, i) => {
+                    {found.slice(0, limit).map((id) => {
+                        const i = ranks.get(id)!;
                         const g = byId.get(id);
                         if (!g) return null;
                         return (
@@ -961,10 +972,11 @@ function MyList({
                         );
                     })}
                 </ol>
+                </>
             )}
-            {!pasting && list.length > limit && (
+            {!pasting && found.length > limit && (
                 <button type="button" className="dls__more" onClick={() => setLimit((x) => x + 60)}>
-                    Show more ({list.length - limit} left)
+                    Show more ({found.length - limit} left)
                 </button>
             )}
         </div>
@@ -1007,19 +1019,7 @@ function TeamPanel({
                     />
                 </div>
             </div>
-            <ul className="ld-events" aria-label={`Gymnasts on each event. ${upCount} can go up each week.`}>
-                {EVENTS.map((e) => {
-                    const c = mine.filter((p) => p.g.events[e]).length;
-                    return (
-                        <li key={e} className={c >= upCount ? 'ld-events--full' : ''}>
-                            <span className="tr-g__evk">{EVENT_SHORT[e]}</span>
-                            <strong>
-                                {c}/{upCount}
-                            </strong>
-                        </li>
-                    );
-                })}
-            </ul>
+            <EventAverages gymnasts={mine.map((p) => p.g)} upCount={upCount} label="By event" />
             <p className="tr-fine">Up to {upCount} go up on each event every week.</p>
             {mine.length === 0 ? (
                 <p className="tr-muted">No picks yet.</p>
@@ -1030,8 +1030,7 @@ function TeamPanel({
                             <span className="ls-order__n" title={`Round ${p.round}`}>
                                 {p.round}
                             </span>
-                            <GymnastLine g={p.g} onOpen={onOpen} />
-                            {p.auto && <span className="tr-chip">Auto</span>}
+                            <GymnastLine g={p.g} onOpen={onOpen} tag={p.auto && <span className="tr-chip">Auto</span>} />
                         </li>
                     ))}
                 </ol>

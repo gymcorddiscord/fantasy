@@ -40,7 +40,8 @@
 .tr-g__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .tr-g__name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-g__sub { font-size: 0.78rem; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tr-g__avg { font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.88rem; color: var(--text-secondary); }
+.tr-g__none { font-size: 0.8rem; color: var(--text-secondary); white-space: nowrap; }
+.tr-g__avg { white-space: nowrap; font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.88rem; color: var(--text-secondary); }
 .tr-inj { color: var(--danger); font-weight: 700; }
 
 /* claims */

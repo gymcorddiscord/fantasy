@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
-import { api, Gymnast, LeagueMembership } from '../lib/api';
+import { api, AVERAGES_SEASON, Gymnast, LeagueMembership } from '../lib/api';
 import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
@@ -62,10 +62,22 @@ function gymnastAvg(g: Gymnast, event: EventPick): number | null {
     return g.eventAverages[event] ?? null;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** Season average alone, instead of every event's. */ oneScore?: boolean }) {
+/** Freshmen, and anyone else without an average on any event last season. */
+export const hasScores = (g: Gymnast) => EVENTS.some((e) => g.events[e] || g.eventAverages[e] != null);
+
+/** "39.58 AVG" for all-arounders (their four event averages added up), "9.90 AVG" for everyone else. */
+function averageLabel(g: Gymnast, event: EventPick): string | null {
+    const four = EVENTS.map((e) => g.eventAverages[e]);
+    const allAround = event === 'all' && four.every((v) => v != null);
+    const avg = allAround ? four.reduce<number>((sum, v) => sum + v!, 0) : gymnastAvg(g, event);
+    // The nudge keeps 9.895 from showing as 9.89.
+    return avg == null ? null : `${(Math.round(avg * 100 + 1e-6) / 100).toFixed(2)} AVG`;
+}
+
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, tag }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One average, instead of every event's. */ oneScore?: boolean; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode }) {
     const contrib = useContext(ContribContext);
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
-    const avg = gymnastAvg(g, event);
+    const avg = averageLabel(g, event);
     const events = EVENTS.filter((e) => g.events[e]).map((e) => EVENT_SHORT[e]);
     // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
     const evScores = (g.events.allAround ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, g.eventAverages[e]] as const);
@@ -90,17 +102,22 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore }: { g
                 </span>
                 {pts != null && <span className="tr-g__sub tr-pts">{pts > 0 ? `${fmtScore(pts)} points for your team` : 'No points for your team yet'}</span>}
             </span>
+            {tag}
             {event === 'all' && !oneScore && evScores.length > 0 ? (
                 <span className="tr-g__evs" aria-label="Event averages">
                     {evScores.map(([e, v]) => (
-                        <span key={e} className="tr-g__ev">
+                        <span key={e} className={`tr-g__ev tr-g__ev--${e}`}>
                             <span className="tr-g__evk">{EVENT_SHORT[e]}</span>
                             <span className="tr-g__evv">{v == null ? '–' : fmtScore(v)}</span>
                         </span>
                     ))}
                 </span>
             ) : (
-                avg != null && <span className="tr-g__avg">{fmtScore(avg)}</span>
+                avg != null ? (
+                    <span className="tr-g__avg">{avg}</span>
+                ) : (
+                    oneScore && <span className="tr-g__none">No {AVERAGES_SEASON} scores</span>
+                )
             )}
         </span>
     );
@@ -587,6 +604,7 @@ export function FreeAgentPicker({
     onToggle,
     multi,
     addButtons,
+    onFindListed,
     pool
 }: {
     rostered: Map<number, number>;
@@ -595,6 +613,8 @@ export function FreeAgentPicker({
     multi?: boolean;
     /** For building a list: one average and Add on each row, more filters, and anyone already added is left out. */
     addButtons?: boolean;
+    /** Look for the search among the gymnasts already added. */
+    onFindListed?: (query: string) => void;
     /** Every active gymnast, when the page has already loaded them. */
     pool?: Gymnast[];
 }) {
@@ -608,7 +628,7 @@ export function FreeAgentPicker({
         if (!free) return [];
         // Best text match first when searching; season average breaks ties (and orders everything otherwise).
         const byAverage = free
-            .filter((g) => (event === 'all' || g.events[event]) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id)))
+            .filter((g) => (event === 'all' || g.events[event] || (addButtons && !hasScores(g))) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id)))
             .sort((a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0));
         return rankBySearch(byAverage, q);
     }, [free, q, event, more, addButtons && selected]);
@@ -625,13 +645,20 @@ export function FreeAgentPicker({
                         onChange={setEvent}
                         options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
                     />
-                    {addButtons && free && <PoolFilters gymnasts={free} value={more} onChange={setMore} />}
+                    {addButtons && free && <PoolFilters gymnasts={free} value={more} onChange={setMore} total={matches.length} />}
                 </div>
             </div>
             {!free ? (
                 <div className="tr-fa__loading">
                     <LoadingIndicator />
                 </div>
+            ) : list.length === 0 && onFindListed && q.trim() && rankBySearch(free.filter((g) => selected.has(g.id)), q).length > 0 ? (
+                <p className="tr-muted">
+                    Already on your list.{' '}
+                    <button type="button" className="dl-link" onClick={() => onFindListed(q)}>
+                        Show on my list
+                    </button>
+                </p>
             ) : list.length === 0 ? (
                 <p className="tr-muted">{addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : 'No match in the draft pool. She may be on another team.'}</p>
             ) : (

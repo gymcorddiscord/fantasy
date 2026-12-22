@@ -29,6 +29,9 @@ export interface NcaaTeam {
 
 export type InjuryStatus = 'healthy' | 'short_term' | 'long_term';
 
+/** The season that eventAverages and seasonAverage come from. */
+export const AVERAGES_SEASON = 2026;
+
 export interface Gymnast {
     id: number;
     firstName: string;

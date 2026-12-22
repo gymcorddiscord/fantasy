@@ -9,13 +9,11 @@ const label = (g: Gymnast) => `${g.firstName} ${g.lastName} · ${g.team.shortNam
 export function DraftListPaste({
     onList,
     taken,
-    room,
     onAdd
 }: {
     onList: Set<number>;
     /** Drafted by any team, once a live draft is under way. */
     taken?: { has: (id: number) => boolean };
-    room: number;
     onAdd: (gymnasts: Gymnast[]) => void;
 }) {
     const [text, setText] = useState('');
@@ -53,7 +51,6 @@ export function DraftListPaste({
     const drafted = matched.length - free.length;
     const fresh = free.filter((g) => !onList.has(g.id));
     const already = free.length - fresh.length;
-    const adding = fresh.slice(0, room);
     const unsure = names.map((n, i) => ({ ...n, i })).filter((n) => n.guessed || !n.gymnast);
     const choose = (i: number, gymnast: Gymnast | null) =>
         setNames(names.map((n, j) => (j === i ? { ...n, gymnast, candidates: [], guessed: false } : n)));
@@ -63,7 +60,6 @@ export function DraftListPaste({
             <p role="status">
                 Found {matched.length} of {names.length}.{already > 0 && ` ${already} already on your list.`}
                 {drafted > 0 && ` ${drafted} already drafted.`}
-                {adding.length < fresh.length && ` Your list has room for ${room}.`}
             </p>
             {unsure.length > 0 && (
                 <ul className="dl-paste__check">
@@ -97,8 +93,8 @@ export function DraftListPaste({
                 </ul>
             )}
             <div className="dl-paste__foot">
-                <Button variant="secondary" disabled={adding.length === 0} onClick={() => onAdd(adding)}>
-                    Add {adding.length} to my list
+                <Button variant="secondary" disabled={fresh.length === 0} onClick={() => onAdd(fresh)}>
+                    Add {fresh.length} to my list
                 </Button>
                 <button type="button" className="dl-link" onClick={() => setNames(null)}>
                     Change the names

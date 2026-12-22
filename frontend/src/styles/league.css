@@ -71,16 +71,25 @@
 .dl .tr-pick, .dl .tr-pick--on { min-height: 52px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: none; }
 .dl .tr-pick .tr-g { flex-wrap: nowrap; }
 .dl .tr-pick .tr-g__text { min-width: 0; }
+.dl .tr-pick .tr-g__name { white-space: normal; overflow-wrap: anywhere; }
 .tr-pick__add { flex: none; box-sizing: border-box; width: 76px; padding: 8px 0; border: 1px solid var(--border-default); border-radius: var(--radius-pill); font-size: 0.88rem; font-weight: 700; text-align: center; }
 .tr-fa__row { position: relative; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .pf { display: contents; }
 .pf__button { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .pf__button:hover, .pf__button[aria-expanded='true'] { color: var(--text-primary); }
 .pf__button--on { background: var(--selected); color: var(--text-primary); }
-.pf__panel { position: absolute; top: calc(100% + 4px); right: 0; z-index: 3; box-sizing: border-box; width: 280px; padding: 12px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-lg, 16px); background: var(--bg-1); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
-.pf__panel label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 0.92rem; }
-.pf__panel select { width: 150px; min-height: 40px; font-size: 16px; }
-@media (max-width: 760px) { .pf__panel { position: static; width: 100%; margin-top: 4px; padding: 4px 12px; box-shadow: none; } }
+.pf__panel { position: absolute; top: calc(100% + 4px); right: 0; z-index: 3; box-sizing: border-box; width: 390px; max-width: 100%; padding: 12px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-lg, 16px); background: var(--bg-1); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
+.pf__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 0.92rem; }
+.pf__row select { width: 150px; min-height: 40px; font-size: 16px; }
+.pf__row input { width: 22px; height: 22px; margin: 0 9px 0 0; accent-color: var(--text-secondary); }
+.pf__choices { display: flex; gap: 4px; }
+.pf__choices button { min-width: 44px; height: 44px; padding: 0 8px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pf__choices button[aria-pressed='true'] { background: var(--selected); color: var(--text-primary); }
+.pf__foot { display: flex; align-items: center; min-height: 60px; }
+.pf__show { height: 44px; margin-left: auto; padding: 0 18px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pf__tags { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.pf__tags button { height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--selected); color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+@media (max-width: 760px) { .pf__panel { width: 100%; } }
 .dl-paste { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .dl-paste > .gds-textfield, .dl-paste__check { width: 100%; }
 .dl-paste p { margin: 0; color: var(--text-secondary); }
@@ -102,6 +111,18 @@
     .dl .dl-rows { max-height: max(180px, calc(85vh - 240px)); }
     .dl .dl-find .tr-pick-list { max-height: max(180px, calc(85vh - 410px)); }
 }
+/* Gymnasts and average per event, for a team or the top of a draft list. */
+.ea { margin: 0 0 12px; }
+.ea__label { margin: 0 0 6px; font-size: 0.85rem; font-weight: 700; }
+.ea__label span { color: var(--text-secondary); font-weight: 400; }
+.ea__events { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ea__events li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: var(--radius-md); background: var(--bg-1); font-size: 0.85rem; }
+.ea__event { color: var(--text-secondary); }
+.ea__event strong { color: var(--text-primary); }
+.ea__avg { font-size: 0.85rem; white-space: nowrap; }
+.ea__full strong { color: var(--text-secondary); }
+.tr-card .ea__events li { background: var(--bg-2); }
+.dl > .ea { grid-column: 1 / -1; margin-bottom: -20px; }
 .dl-tabs { display: none; }
 .dl-find { min-width: 0; }
 @media (max-width: 760px) {
@@ -120,6 +141,7 @@
     .dl-head strong { display: none; }
     .dl-paste__check { max-height: none; }
     /* Long lists: the tabs stay in reach. */
+    .dl > .ea { margin: 4px 0 8px; }
     .dl > .dl-tabs { position: sticky; top: 0; z-index: 2; padding-bottom: 8px; background: var(--bg-2); }
     .dl--list .dl-find { display: none; }
     .dl--find .dl-list { display: none; }
@@ -203,3 +225,6 @@
 .draft-side .lg-panel { margin: 0; padding: 0; border: 0; background: none; gap: 14px; }
 .draft-side .lg-panel .tr-h2 { display: none; }
 .draft-side .lg-panel .tr-meta { margin: 0; }
+.dl-search { margin-bottom: 8px; }
+/* Long lists: rows off screen aren't drawn until they scroll in. */
+.dl-rows li { content-visibility: auto; contain-intrinsic-size: auto 52px; }
