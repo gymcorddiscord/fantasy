@@ -115,7 +115,7 @@ export function TestSiteBanner() {
                 </button>
             )}
             {!traveling && (
-                <a href="/gymcord-fantasy-web-app/" className="test-site-banner__stable">
+                <a href="/fantasy/" className="test-site-banner__stable">
                     Stable site
                 </a>
             )}

@@ -53,6 +53,10 @@ const DRAFT_ROOM_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.33', date: '2026-12-22', changes: [
+        'Gymcord Fantasy has a shorter address: gymcorddiscord.github.io/fantasy. Old links and invites still work.',
+        'If you added Gymcord to your phone\u2019s home screen, remove it and add it again from the new address.'
+    ] },
     ...(IS_TEST_SITE ? [DRAFT_ROOM_RELEASE] : []),
     { version: 'v0.3.31', date: '2026-12-22', changes: [
         IS_TEST_SITE

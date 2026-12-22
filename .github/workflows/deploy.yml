@@ -3,8 +3,8 @@ name: Deploy to GitHub Pages (stable + beta)
 # GitHub Pages serves one site per repo, so every deploy publishes BOTH sites
 # together in a single artifact. Otherwise a push to one branch would wipe
 # the other site out.
-#   main -> https://gymcorddiscord.github.io/gymcord-fantasy-web-app/        (stable)
-#   beta -> https://gymcorddiscord.github.io/gymcord-fantasy-web-app/beta/   (test site, shows a TEST banner)
+#   main -> https://gymcorddiscord.github.io/fantasy/        (stable)
+#   beta -> https://gymcorddiscord.github.io/fantasy/beta/   (test site, shows a TEST banner)
 # A push to either branch rebuilds both. Keep this file identical on main and
 # beta, since GitHub runs the copy from whichever branch was pushed.
 
@@ -71,7 +71,7 @@ jobs:
       - name: Build test site
         run: |
           npm ci --prefix beta/frontend
-          npm run build --prefix beta/frontend -- --base=/gymcord-fantasy-web-app/beta/
+          npm run build --prefix beta/frontend -- --base=/fantasy/beta/
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
