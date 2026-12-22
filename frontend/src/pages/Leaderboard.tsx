@@ -10,6 +10,7 @@ import { EVENT_SHORT, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { TeamBadge } from '../components/TeamBadge';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import '../styles/leaderboard.css';
+import { useInactiveTeams } from '../lib/inactiveTeams';
 import { TRADE_CHOICE_LABEL, tradeChoice } from '../lib/trades';
 
 
@@ -24,6 +25,9 @@ export function Leaderboard() {
     const [weeks, setWeeks] = useState<Map<number, Map<number, TeamWeek>>>(new Map());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+
+    const inactive = useInactiveTeams(membership);
+    const removed = (memberId: number) => Boolean(inactive.of(memberId)?.removed);
 
     // Newest week that has locked: standings only exist for locked weeks.
     const latestLocked = season.phase === 'preseason' ? 0 : season.phase === 'postseason' ? season.lastWeek : season.week - 1;
@@ -199,6 +203,7 @@ export function Leaderboard() {
                                     <span className="lb-card__name">
                                         <TeamBadge color1={row.team.color1} color2={row.team.color2} size="sm" />
                                         <span className="lb-ellipsis">{row.team.teamName}</span>
+                                        {removed(row.team.memberId) && <span className="lb-you">Removed</span>}
                                     </span>
                                     <span className="lb-card__sub">
                                         {row.team.ownerName} · Week {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
@@ -247,6 +252,7 @@ export function Leaderboard() {
                                                     <span className="lb-team__name">
                                                         {row.team.teamName}
                                                         {mine && <span className="lb-you">You</span>}
+                                                        {removed(row.team.memberId) && <span className="lb-you">Removed</span>}
                                                     </span>
                                                     <span className="lb-team__owner">
                                                         {row.team.ownerName}
@@ -283,6 +289,9 @@ export function Leaderboard() {
                         </tbody>
                     </table>
                 </div>
+            )}
+            {standings.some((r) => removed(r.team.memberId)) && (
+                <p className="lb-foot">Removed teams had no lineup 3 weeks in a row. They keep the points they earned.</p>
             )}
             <p className="lb-foot">If teams tie, the one with more weekly wins ranks higher, then the one with the better score in the latest week.</p>
         </main>

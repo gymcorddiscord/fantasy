@@ -34,6 +34,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.54', date: '2026-12-22', changes: [
+        'A team with no lineup 3 weeks in a row is removed, and its gymnasts go back to the draft pool. Lineups warns you after 2 missed weeks.',
+        'Removed teams keep the points they earned. The league host can bring a team back from the Host tab in Trades.',
+        'Hosts can turn this off in League settings. Leagues with no trades don\u2019t remove teams.'
+    ] },
     { version: 'v0.3.53', date: '2026-12-22', changes: [
         'New FAQ page with answers about drafting, lineups, scores, trades, hosting and privacy. The link is at the bottom of every page.'
     ] },

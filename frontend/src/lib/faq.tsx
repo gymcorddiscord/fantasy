@@ -130,10 +130,17 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                 {
                     q: 'What if I forget to set a lineup?',
                     a: (
-                        <p>
-                            A week with no lineup scores 0. Lineups don’t carry over by themselves, so set one early and use Copy to later weeks, behind the three dots on
-                            Lineups. You can still change each week until it locks.
-                        </p>
+                        <>
+                            <p>
+                                A week with no lineup scores 0. Lineups don’t carry over by themselves, so set one early and use Copy to later weeks, behind the three dots on
+                                Lineups. You can still change each week until it locks.
+                            </p>
+                            <p>
+                                After 2 weeks in a row with no lineup, Lineups shows a warning. After 3, and at least 6 days of warning, your team is removed and its
+                                gymnasts go back to the draft pool. You keep the points you earned, and only the league host can bring your team back. Hosts can turn
+                                this off in League settings, and leagues with no trades don’t remove teams.
+                            </p>
+                        </>
                     )
                 }
             ]

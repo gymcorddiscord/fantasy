@@ -55,6 +55,7 @@ import { DraftedCard } from '../components/DraftedCard';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { useInactiveTeams } from '../lib/inactiveTeams';
 import '../styles/lineups.css';
 
 type ViewMetric = Metric | 'nqs';
@@ -166,6 +167,7 @@ export function Lineups() {
     const rosterRef = useRef<RosterRow[]>([]);
     rosterRef.current = roster;
 
+    const inactive = useInactiveTeams(membership);
     const isOwnTeam = Boolean(viewing && user && viewing.userId === user.id);
     const editable = isOwnTeam && !locked;
     const league = viewing?.league ?? membership?.league;
@@ -384,6 +386,7 @@ export function Lineups() {
         try {
             await setSelection(viewing.id, viewing.leagueId, g.id, event, season.season, viewedWeek, checked);
             endSave(true);
+            if (checked && inactive.of(viewing.id)) inactive.reload();
         } catch (err) {
             setSelections((cur) => {
                 const rolled = new Map(cur);
@@ -416,6 +419,7 @@ export function Lineups() {
                 toast(`Copied to Weeks ${viewedWeek + 1} to ${season.lastWeek}`, 'success');
             }
             setSavedAt(new Date());
+            if (inactive.of(viewing.id)) inactive.reload();
         } catch (err) {
             toast(lineupWriteErrorMessage(err), 'warning');
             // The save may have gone through even though the reply was lost, so show what's really saved.
@@ -500,6 +504,14 @@ export function Lineups() {
                 <DraftedCard key={membership.id} memberId={membership.id} league={league} rosterIds={roster.map((r) => r.gymnastId)} />
             )}
 
+            {isOwnTeam && inactive.of(viewing.id)?.removed === null && (
+                <p className="lu-inactive" role="status">
+                    <strong>You missed {inactive.of(viewing.id)!.missed} weeks in a row.</strong> Save a Week {season.week} lineup{' '}
+                    {inactive.of(viewing.id)!.dueAt ? `by ${formatLock(inactive.of(viewing.id)!.dueAt!)}` : `before it locks, ${formatLock(lockAt(season.season, season.week))}`},
+                    or your team is removed and its gymnasts go back to the draft pool.
+                </p>
+            )}
+
             {!(isPreDraft(league) && roster.length === 0) && (
                 <>
                 {isMobile && isOwnTeam && (
@@ -521,7 +533,9 @@ export function Lineups() {
                 </>
             )}
 
-            {roster.length === 0 ? (
+            {roster.length === 0 && inactive.of(viewing.id)?.removed ? (
+                <RemovedTeam own={isOwnTeam} isHost={league.commissionerId === user?.id} membershipId={membership.id} />
+            ) : roster.length === 0 ? (
                 <EmptyRoster membershipId={membership.id} isOwn={isOwnTeam} league={league} />
             ) : (
                 <>
@@ -1281,6 +1295,21 @@ function RowGroup({ title, count, children }: { title: string; count: number; ch
                 </button>
             </h3>
             {open && <ul className="lu-mlist">{children}</ul>}
+        </section>
+    );
+}
+
+function RemovedTeam({ own, isHost, membershipId }: { own: boolean; isHost: boolean; membershipId: number }) {
+    return (
+        <section className="lu-empty">
+            <h2>{own ? 'Your team was removed' : 'This team was removed'}</h2>
+            <p>
+                {own ? 'You had' : 'It had'} no lineup 3 weeks in a row, so the gymnasts went back to the draft pool. Past scores still count in the standings.
+                {own && !isHost && ' Want to play again? Ask your league host to bring your team back.'}
+            </p>
+            <Link to={isHost ? `/leagues/${membershipId}/trades?tab=host` : `/leagues/${membershipId}/leaderboard`} className="gds-button gds-button--primary">
+                {isHost ? 'Go to the Host tab' : 'See the standings'}
+            </Link>
         </section>
     );
 }

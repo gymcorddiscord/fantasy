@@ -1,5 +1,5 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Dialog, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, AVERAGES_SEASON, Gymnast, LeagueMembership } from '../lib/api';
 import { draftWhen, isPreDraft } from '../lib/predraft';
@@ -49,6 +49,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { GymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
+import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { withHostOverride } from '../lib/hostOverride';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
@@ -174,6 +175,7 @@ export function Trades() {
     const [history, setHistory] = useState<Transaction[]>([]);
     const [loading, setLoading] = useState(true);
     const [tab, setTab] = useState<Tab>('waivers');
+    const [params] = useSearchParams();
     const [claimOpen, setClaimOpen] = useState(false);
     const [requests, setRequests] = useState<TradeRequest[]>([]);
     const [queue, setQueue] = useState<TradeRequest[]>([]);
@@ -182,6 +184,7 @@ export function Trades() {
     const seasonYear = season.season;
     const [sheet, setSheet] = useState<Gymnast | null>(null);
 
+    const inactive = useInactiveTeams(membership);
     const isCommish = withHostOverride(membership?.id, Boolean(membership && user && (membership.league.commissionerId === user.id || user.role === 'admin')));
     const rostersLocked = season.phase !== 'preseason';
     const seasonOver = season.phase === 'postseason';
@@ -225,7 +228,7 @@ export function Trades() {
             }
             setMembership(m);
             if (m.league.tradeMode !== 'waiver' && tradeRequestsOpen(m.league)) setTab('requests');
-            if (!m.isPlaying) setTab('commish');
+            if (!m.isPlaying || (params.get('tab') === 'host' && m.league.commissionerId === m.userId)) setTab('commish');
             try {
                 await reload(m, withHostOverride(m.id, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin'))));
             } catch (e) {
@@ -248,13 +251,15 @@ export function Trades() {
     }
 
     const league = membership.league;
+    const myTeamRemoved = Boolean(inactive.of(membership.id)?.removed);
     const teamById = new Map(teams.map((t) => [t.memberId, t]));
-    const refresh = () => reload(membership, isCommish).catch((e) => toast(tradeErrorMessage(e), 'warning'));
+    const refresh = () => Promise.all([reload(membership, isCommish), inactive.reload()]).catch((e) => toast(tradeErrorMessage(e), 'warning'));
     const reqOpen = tradeRequestsOpen(league);
     const isWaiver = league.tradeMode === 'waiver';
 
-    // A host who isn't playing has no team, so only History and the League host tab apply.
-    const playing = membership.isPlaying;
+    // A host who isn't playing has no team, and a removed team can't make moves, so only History and the League host tab apply.
+    const playing = membership.isPlaying && !myTeamRemoved;
+    const shown = !playing && tab !== 'commish' ? 'history' : tab;
     const tabs = [
         ...(playing && (isWaiver || !reqOpen) ? [{ value: 'waivers' as Tab, label: isWaiver ? 'Waivers' : 'Trades' }] : []),
         ...(playing && reqOpen ? [{ value: 'requests' as Tab, label: isWaiver && !league.anyReasonSwaps ? 'Injury trades' : 'Requests' }] : []),
@@ -312,19 +317,25 @@ export function Trades() {
                     </p>
                 </div>
                 <div className="tr-tabs">
-                    <SegmentedToggle size="sm" value={tab} onChange={setTab} options={tabs} />
+                    <SegmentedToggle size="sm" value={shown} onChange={setTab} options={tabs} />
                 </div>
             </header>
 
+            {myTeamRemoved && (
+                <p className="tr-preseason-note" role="status">
+                    Your team was removed after 3 weeks in a row with no lineup, so it can't make trades.{!isCommish && ' Ask your league host to bring it back.'}
+                </p>
+            )}
+
             {league.otherTradeRules && !seasonOver && <p className="tr-rules-line">House rules: {league.otherTradeRules}</p>}
 
-            {!rostersLocked && league.tradeMode !== 'none' && (tab === 'history' || tab === 'commish') && (
+            {!rostersLocked && league.tradeMode !== 'none' && (shown === 'history' || shown === 'commish') && (
                 <p className="tr-preseason-note" role="status">
                     {tradesStart}
                 </p>
             )}
 
-            {tab === 'waivers' &&
+            {shown === 'waivers' &&
                 (league.tradeMode !== 'waiver' ? (
                     <section className="tr-card tr-empty">
                         <h2>This league has no trades</h2>
@@ -370,9 +381,9 @@ export function Trades() {
                     />
                 ))}
 
-            {tab === 'requests' && reqOpen && !rostersLocked && preseasonCard}
-            {tab === 'requests' && reqOpen && seasonOver && seasonOverCard}
-            {tab === 'requests' && reqOpen && rostersLocked && !seasonOver && (
+            {shown === 'requests' && reqOpen && !rostersLocked && preseasonCard}
+            {shown === 'requests' && reqOpen && seasonOver && seasonOverCard}
+            {shown === 'requests' && reqOpen && rostersLocked && !seasonOver && (
                 <RequestsPanel
                     membership={membership}
                     requests={requests}
@@ -383,10 +394,11 @@ export function Trades() {
                 />
             )}
 
-            {tab === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} hostId={membership.league.commissionerId} />}
+            {shown === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} hostId={membership.league.commissionerId} />}
 
-            {tab === 'commish' && isCommish && (
+            {shown === 'commish' && isCommish && (
                 <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh}>
+                    {inactive.teams.length > 0 && <InactiveTeams teams={inactive.teams} week={season.week} onChanged={refresh} />}
                     {reqOpen && <ReviewQueue beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
                 </CommishPanel>
             )}
@@ -1109,6 +1121,78 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
 }
 
 // ---------------------------------------------------------------------------
+
+/** Teams about to be removed, and removed ones the host can bring back. */
+function InactiveTeams({ teams, week, onChanged }: { teams: InactiveTeam[]; week: number; onChanged: () => void }) {
+    const toast = useToast();
+    const [asking, setAsking] = useState<InactiveTeam | null>(null);
+    const [busy, setBusy] = useState(false);
+    const late = teams.filter((t) => !t.removed);
+    const gone = teams.filter((t) => t.removed);
+    const r = asking?.removed;
+
+    async function bringBack() {
+        if (!r) return;
+        setBusy(true);
+        try {
+            const { back, total, left } = await restoreTeam(r.id);
+            toast(left ? 'They can join the league again.' : `${asking.teamName} is back with ${back} of ${total} gymnasts.`, 'success');
+            setAsking(null);
+            onChanged();
+        } catch (e) {
+            toast(tradeErrorMessage(e), 'warning');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    return (
+        <section className="tr-card">
+            <div className="tr-card__head">
+                <h2>Inactive teams</h2>
+            </div>
+            {late.length > 0 && (
+                <p className="tr-muted">
+                    Missed 2 or more weeks in a row: {late.map((t) => t.teamName).join(', ')}. After 3 missed weeks and 6 days of warning, a team is removed, unless it has a Week {week} lineup by then.
+                </p>
+            )}
+            {gone.map((t) => (
+                <div key={t.removed!.id} className="tr-card__head">
+                    <p className="tr-muted">
+                        <strong>{t.teamName}</strong> was removed {formatWhen(t.removed!.at)}.{' '}
+                        {t.memberId === null ? 'The player left the league.' : `${t.removed!.stillFree} of ${t.removed!.gymnasts} gymnasts are still in the draft pool.`}
+                    </p>
+                    <Button variant="secondary" onClick={() => setAsking(t)}>
+                        {t.memberId === null ? 'Let them rejoin' : 'Bring back'}
+                    </Button>
+                </div>
+            ))}
+            <Dialog
+                open={Boolean(asking)}
+                onClose={() => !busy && setAsking(null)}
+                title={asking?.memberId === null ? `Let ${asking.teamName} rejoin?` : `Bring back ${asking?.teamName}?`}
+                actions={
+                    <>
+                        <Button variant="tertiary" disabled={busy} onClick={() => setAsking(null)}>
+                            Not now
+                        </Button>
+                        <Button disabled={busy} onClick={bringBack}>
+                            {asking?.memberId === null ? 'Let them rejoin' : 'Bring back'}
+                        </Button>
+                    </>
+                }
+            >
+                <p>
+                    {asking?.memberId === null
+                        ? 'They can join with the invite code again and start with an empty roster.'
+                        : r && r.stillFree < r.gymnasts
+                          ? `The team gets ${r.stillFree} of its ${r.gymnasts} gymnasts back. The rest are on other teams now and stay there.`
+                          : 'The team gets all of its gymnasts back.'}
+                </p>
+            </Dialog>
+        </section>
+    );
+}
 
 function CommishPanel({
     membership,
