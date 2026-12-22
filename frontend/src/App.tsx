@@ -21,6 +21,8 @@ import { Leaderboard } from './pages/Leaderboard';
 import { Analytics } from './pages/Analytics';
 import { LeagueInfo } from './pages/LeagueInfo';
 import { Trades } from './pages/Trades';
+import { LiveDraft, LiveDraftEntry } from './pages/LiveDraft';
+import { IS_TEST_SITE } from './lib/season';
 import { Credits } from './pages/Credits';
 import { Updates } from './pages/Updates';
 import { AdminScoresImport } from './pages/AdminScoresImport';
@@ -261,6 +263,18 @@ function Shell() {
                             </RequireAuth>
                         }
                     />
+                    {/* Practice live draft. Test site only until picks are shared between players. */}
+                    {IS_TEST_SITE && <Route path="/live-draft" element={<LiveDraftEntry />} />}
+                    {IS_TEST_SITE && (
+                        <Route
+                            path="/leagues/:membershipId/draft"
+                            element={
+                                <RequireAuth>
+                                    <LiveDraft />
+                                </RequireAuth>
+                            }
+                        />
+                    )}
                     <Route path="/credits" element={<Credits />} />
                     <Route path="/updates" element={<Updates />} />
                     <Route path="*" element={<Navigate to="/" replace />} />

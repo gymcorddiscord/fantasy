@@ -17,6 +17,7 @@ import { useModals } from '../lib/ModalsContext';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog';
+import { LiveDraftCard } from '../components/LiveDraftCard';
 import { useSeason } from '../lib/SeasonContext';
 import { formatCountdown, formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
@@ -350,6 +351,7 @@ export function ViewLeague() {
                         </div>
                     </section>
                 )}
+                <LiveDraftCard membershipId={membership.id} />
             </div>
 
             <Dialog

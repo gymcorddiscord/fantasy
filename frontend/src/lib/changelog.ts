@@ -1,3 +1,5 @@
+import { IS_TEST_SITE } from './season';
+
 /**
  * Version history shown on #/updates. Add an entry (newest first) with every
  * release, and bump the version in components/Footer.tsx to match.
@@ -9,7 +11,15 @@ export interface Release {
     changes: string[];
 }
 
+// The practice live draft only exists on the test site, so the live site doesn't announce it yet.
+const TEST_SITE_RELEASES: Release[] = [
+    { version: 'v0.3.4', date: '2026-12-22', changes: [
+        'Try a practice live draft from your league\u2019s Draft tab: teams take turns picking on a clock.'
+    ] }
+];
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? TEST_SITE_RELEASES : []),
     { version: 'v0.3.3', date: '2026-12-22', changes: [
         'Gymnasts who aren\u2019t on a team are now called the draft pool.'
     ] },

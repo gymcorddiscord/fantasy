@@ -1,0 +1,129 @@
+/**
+ * Live draft rules: whose turn it is, the clock, and what each action does to
+ * the draft. Pure functions with no storage or timers, so the same rules can
+ * sit behind the practice draft now and a shared draft later.
+ *
+ * Turn order matches the autodraft (run_autodraft_internal in db/migrations).
+ */
+import type { DraftOrder } from './api';
+
+export interface DraftTeam {
+    id: number;
+    name: string;
+    color1: string | null;
+    color2: string | null;
+    owner: string;
+    /** Added to fill out a practice draft; not a real team in the league. */
+    filler?: boolean;
+}
+
+export interface DraftPick {
+    teamId: number;
+    gymnastId: number;
+    /** Picked by the site: the clock ran out, or the team is on autopick. */
+    auto: boolean;
+}
+
+export interface DraftState {
+    v: 1;
+    phase: 'lobby' | 'live' | 'done';
+    teams: DraftTeam[];
+    order: DraftOrder;
+    rounds: number;
+    seconds: number;
+    picks: DraftPick[];
+    /** When the current turn ends (ms). Null while paused or not started. */
+    endsAt: number | null;
+    /** Time left on the clock when the draft was paused. */
+    pausedMs: number | null;
+    /** The viewer's ranked list. Drafted gymnasts are dropped from it as they go. */
+    list: number[];
+    /** Pick for the viewer from their list without waiting for the clock. */
+    autopick: boolean;
+}
+
+export type DraftAction =
+    | { type: 'settings'; patch: Partial<Pick<DraftState, 'order' | 'seconds' | 'teams'>> }
+    | { type: 'start'; at: number }
+    | { type: 'pick'; n: number; gymnastId: number; auto: boolean; at: number }
+    | { type: 'pickMany'; picks: DraftPick[]; at: number }
+    | { type: 'pause'; at: number }
+    | { type: 'resume'; at: number }
+    | { type: 'undo' }
+    | { type: 'list'; list: number[] }
+    | { type: 'autopick'; on: boolean }
+    | { type: 'reset'; state: DraftState };
+
+export function totalPicks(s: Pick<DraftState, 'teams' | 'rounds'>): number {
+    return s.teams.length * s.rounds;
+}
+
+/** Index (into the draft order) of the team making pick `n`, counting from 0. */
+export function seatForPick(n: number, teamCount: number, order: DraftOrder): number {
+    const round = Math.floor(n / teamCount);
+    const i = n % teamCount;
+    if (order === 'snake') return round % 2 === 1 ? teamCount - 1 - i : i;
+    if (order === 'rotating') return (i + round) % teamCount;
+    return i;
+}
+
+export function teamForPick(s: Pick<DraftState, 'teams' | 'order'>, n: number): DraftTeam {
+    return s.teams[seatForPick(n, s.teams.length, s.order)];
+}
+
+/** How many picks until `teamId` is up (0 = on the clock now), or null if they have no turns left. */
+export function picksUntil(s: DraftState, teamId: number): number | null {
+    for (let n = s.picks.length; n < totalPicks(s); n++) {
+        if (teamForPick(s, n).id === teamId) return n - s.picks.length;
+    }
+    return null;
+}
+
+function addPicks(s: DraftState, picks: DraftPick[], at: number): DraftState {
+    const taken = new Set(picks.map((p) => p.gymnastId));
+    const all = [...s.picks, ...picks];
+    const done = all.length >= totalPicks(s);
+    return {
+        ...s,
+        picks: all,
+        list: s.list.filter((id) => !taken.has(id)),
+        phase: done ? 'done' : 'live',
+        // A pick made while paused leaves the draft paused, with a full clock for the next team.
+        endsAt: done || s.pausedMs != null ? null : at + s.seconds * 1000,
+        pausedMs: done || s.pausedMs == null ? null : s.seconds * 1000
+    };
+}
+
+export function draftReducer(s: DraftState, a: DraftAction): DraftState {
+    switch (a.type) {
+        case 'settings':
+            return s.phase === 'lobby' ? { ...s, ...a.patch } : s;
+        case 'start':
+            return s.phase === 'lobby' ? { ...s, phase: 'live', picks: [], endsAt: a.at + s.seconds * 1000, pausedMs: null } : s;
+        case 'pick':
+            // `n` guards against two picks landing on one turn (a tap just as the clock runs out).
+            if (s.phase !== 'live' || a.n !== s.picks.length || s.picks.some((p) => p.gymnastId === a.gymnastId)) return s;
+            return addPicks(s, [{ teamId: teamForPick(s, a.n).id, gymnastId: a.gymnastId, auto: a.auto }], a.at);
+        case 'pickMany':
+            return s.phase === 'live' && a.picks.length > 0 ? addPicks(s, a.picks, a.at) : s;
+        case 'pause':
+            return s.phase === 'live' && s.endsAt != null ? { ...s, pausedMs: Math.max(1000, s.endsAt - a.at), endsAt: null } : s;
+        case 'resume':
+            return s.phase === 'live' && s.pausedMs != null ? { ...s, endsAt: a.at + s.pausedMs, pausedMs: null } : s;
+        case 'undo':
+            if (s.picks.length === 0) return s;
+            // Paused, so the host can sort out what happened before the clock runs again.
+            return { ...s, phase: 'live', picks: s.picks.slice(0, -1), endsAt: null, pausedMs: s.seconds * 1000 };
+        case 'list':
+            return { ...s, list: a.list };
+        case 'autopick':
+            return { ...s, autopick: a.on };
+        case 'reset':
+            return a.state;
+    }
+}
+
+/** First free gymnast on the ranked list, else the first free one in `fallback`. */
+export function bestAvailable(list: number[], fallback: number[], taken: Set<number>): number | null {
+    return list.find((id) => !taken.has(id)) ?? fallback.find((id) => !taken.has(id)) ?? null;
+}

@@ -538,9 +538,10 @@ function WaiverPanel({
 
 // ---------------------------------------------------------------------------
 
-function useFreeAgents(rostered: Map<number, number>) {
-    const [all, setAll] = useState<Gymnast[] | null>(null);
+function useFreeAgents(rostered: Map<number, number>, pool?: Gymnast[]) {
+    const [all, setAll] = useState<Gymnast[] | null>(pool ?? null);
     useEffect(() => {
+        if (pool) return;
         let cancelled = false;
         api.gymnasts({}).then((r) => {
             if (!cancelled) setAll(r.gymnasts);
@@ -556,14 +557,17 @@ export function FreeAgentPicker({
     rostered,
     selected,
     onToggle,
-    multi
+    multi,
+    pool
 }: {
     rostered: Map<number, number>;
     selected: Set<number>;
     onToggle: (g: Gymnast) => void;
     multi?: boolean;
+    /** Every active gymnast, when the page has already loaded them. */
+    pool?: Gymnast[];
 }) {
-    const free = useFreeAgents(rostered);
+    const free = useFreeAgents(rostered, pool);
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
