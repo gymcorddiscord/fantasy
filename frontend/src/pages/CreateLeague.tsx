@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { announceLeaguesChanged, queueSwitcherTour } from '../lib/firstRun';
-import confetti from 'canvas-confetti';
 import {
     BooksIcon,
     Button,
@@ -128,7 +127,8 @@ function clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, Math.round(value)));
 }
 
-function launchConfetti() {
+async function launchConfetti() {
+    const { default: confetti } = await import('canvas-confetti');
     const duration = 400;
     const animationEnd = Date.now() + duration;
     let skew = 1;

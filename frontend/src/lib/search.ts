@@ -7,7 +7,7 @@ export function searchScore(
     g: { firstName: string; lastName: string; team: { name: string; shortName: string } },
     query: string
 ): number {
-    const q = norm(query);
+    const q = normalize(query);
     if (!q) return 1;
     const first = norm(g.firstName);
     const last = norm(g.lastName);
@@ -30,7 +30,19 @@ export function searchScore(
     return 0;
 }
 
-function norm(s: string) {
+// The same names are matched again on every keystroke, so remember them.
+const normalized = new Map<string, string>();
+
+function norm(s: string): string {
+    let n = normalized.get(s);
+    if (n === undefined) {
+        n = normalize(s);
+        normalized.set(s, n);
+    }
+    return n;
+}
+
+function normalize(s: string) {
     return s
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')

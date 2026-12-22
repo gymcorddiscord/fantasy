@@ -166,6 +166,10 @@ export function Lineups() {
             setLoading(true);
             setError(null);
             try {
+                // Start on the roster right away; it's only used once the membership checks out.
+                const wantedId = Number(viewTeamParam) || Number(membershipId);
+                const wantedRoster = api.rosterForMember(wantedId);
+                wantedRoster.catch(() => {});
                 const m = await api.getMembershipById(Number(membershipId));
                 if (cancelled) return;
                 if (!m || m.userId !== user.id) {
@@ -181,7 +185,7 @@ export function Lineups() {
                 if (cancelled) return;
                 setViewing(target);
 
-                const rosterRows = await api.rosterForMember(target.id);
+                const rosterRows = await (target.id === wantedId ? wantedRoster : api.rosterForMember(target.id));
                 if (cancelled) return;
                 const ids = rosterRows.map((r) => r.gymnastId);
                 const prevWeek = viewedWeek - 1;
