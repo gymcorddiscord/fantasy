@@ -85,6 +85,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.39', date: '2026-12-22', changes: [
+        'Gymnast stats is no longer in the More menu. The link is at the bottom of every page, and easier to tap on phones.'
+    ] },
     ...(IS_TEST_SITE ? [MEMBERS_ONLY_RELEASE] : []),
     ...(IS_TEST_SITE ? [DRAFT_STATS_RELEASE] : []),
     ...(IS_TEST_SITE ? [DRAFT_DESIGN_RELEASE] : []),

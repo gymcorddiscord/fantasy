@@ -212,7 +212,6 @@ export function AppHeader() {
                     }
                     onLeagueSettings={() => navigate(`/leagues/${membershipId}/info?settings=league`)}
                     onTeamSettings={thisMembership?.isPlaying === false ? undefined : () => navigate(`/leagues/${membershipId}/info?settings=team`)}
-                    onGymnastStats={() => navigate('/gymnasts')}
                     onAdmin={user.role === 'admin' ? () => navigate('/admin') : undefined}
                     onCopyInvite={
                         isHost && thisMembership
