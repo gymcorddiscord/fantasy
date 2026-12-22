@@ -34,6 +34,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.26', date: '2026-12-22', changes: [
+        'Your Discord photo is now your profile icon, and dark mode is in the menu under it.',
+        'Gymnast stats is linked at the bottom of every page and has a Back button, and on phones it starts with just NQS. Tap More stats for the rest.',
+        'Lineups no longer repeats injuries in a banner. The icon beside each name shows them.',
+        'Only the league host can copy the invite link.'
+    ] },
     { version: 'v0.3.25', date: '2026-12-22', changes: [
         'Credits now thank our early testers and list where the gymnastics data comes from.'
     ] },
@@ -50,9 +56,13 @@ export const RELEASES: Release[] = [
           ] }]
         : []),
     { version: 'v0.3.22', date: '2026-12-22', changes: [
-        'Search your own draft list to find a gymnast and move them, on the Draft tab, in the pop-up and in live drafts.',
+        IS_TEST_SITE
+            ? 'Search your own draft list to find a gymnast and move them, on the Draft tab, in the pop-up and in live drafts.'
+            : 'Search your own draft list to find a gymnast and move them, on the Draft tab and in the pop-up.',
         'Your draft list can be as long as you like.',
-        'See how many gymnasts you have on each event, and their average, on your draft list and in live drafts.',
+        IS_TEST_SITE
+            ? 'See how many gymnasts you have on each event, and their average, on your draft list and in live drafts.'
+            : 'See how many gymnasts you have on each event, and their average, on your draft list.',
         'Averages are labelled when you add gymnasts, and all-arounders show their all-around average.',
         'Filters are quicker: tap more than one class or division, hide injured gymnasts, and see which filters are on.',
         'Picking an event no longer hides gymnasts with no scores from last season.',

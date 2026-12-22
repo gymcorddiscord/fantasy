@@ -3077,3 +3077,17 @@ html { overscroll-behavior-y: none; }
 .cl-foot .form-error { flex-basis: 100%; }
 .copy-btn.cl-code { align-self: center; height: 44px; }
 .cl-code strong { letter-spacing: 2px; color: var(--text-primary); }
+
+/* ---------- Profile menu and way back (v0.3.26) ---------- */
+
+/* The design system's own account menu; AccountMenu.tsx takes its place. */
+.gds-app-header__actions > .gds-dropdown:not(.account-menu) { display: none; }
+.account-menu__photo { display: block; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--bg-3); }
+.account-menu__theme { gap: 10px; }
+.account-menu__switch { position: relative; flex: none; width: 34px; height: 20px; margin-left: auto; border-radius: 10px; background: var(--border-default); transition: background 0.15s ease; }
+.account-menu__switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-primary); transition: transform 0.15s ease; }
+[aria-checked='true'] > .account-menu__switch { background: var(--text-tertiary); }
+[aria-checked='true'] > .account-menu__switch::after { transform: translateX(14px); }
+
+.page-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: -4px; padding-right: 12px; font-size: 14px; color: var(--text-secondary); text-decoration: none; }
+.page-back:hover { color: var(--text-primary); text-decoration: underline; }

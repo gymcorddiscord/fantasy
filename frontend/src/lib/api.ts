@@ -11,6 +11,8 @@ export interface User {
     id: string;
     email: string | null;
     displayName: string;
+    /** Their Discord photo, on Discord's servers. */
+    photoUrl: string | null;
     role: 'player' | 'commissioner' | 'admin' | string;
 }
 
