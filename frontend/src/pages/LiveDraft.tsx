@@ -5,6 +5,7 @@ import { api, DraftOrder, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { withHostOverride } from '../lib/hostOverride';
+import { MAX_LIST } from '../lib/draftList';
 import { EVENT_SHORT, EVENTS } from '../lib/lineups';
 import {
     bestAvailable,
@@ -20,6 +21,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
 import { supabase } from '../lib/supabase';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { DraftListPaste } from '../components/DraftListPaste';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
@@ -371,6 +373,7 @@ function DraftRoom({ setup, saveKey }: { setup: Setup; saveKey: string }) {
     const listPanel = (
         <MyList
             list={s.list}
+            taken={taken}
             byId={byId}
             autopick={s.autopick}
             onAutopick={(on) => dispatch({ type: 'autopick', on })}
@@ -713,6 +716,7 @@ const LIST_SHOWN = 30;
 
 function MyList({
     list,
+    taken,
     byId,
     autopick,
     onAutopick,
@@ -722,6 +726,7 @@ function MyList({
     onOpen
 }: {
     list: number[];
+    taken: { has: (id: number) => boolean };
     byId: Map<number, Gymnast>;
     autopick: boolean;
     onAutopick: (on: boolean) => void;
@@ -732,6 +737,7 @@ function MyList({
     onOpen: (g: Gymnast) => void;
 }) {
     const [limit, setLimit] = useState(LIST_SHOWN);
+    const [pasting, setPasting] = useState(false);
     function toTop(i: number) {
         const next = [...list];
         const [id] = next.splice(i, 1);
@@ -746,7 +752,20 @@ function MyList({
                     Autopick for me
                 </label>
             </div>
-            {list.length === 0 ? (
+            <button type="button" className="dl-link ld-paste" onClick={() => setPasting(!pasting)}>
+                {pasting ? 'Back to my list' : 'Paste a list'}
+            </button>
+            {pasting ? (
+                <DraftListPaste
+                    onList={new Set(list)}
+                    taken={taken}
+                    room={Math.max(0, MAX_LIST - list.length)}
+                    onAdd={(gs) => {
+                        onChange([...list, ...gs.map((g) => g.id)]);
+                        setPasting(false);
+                    }}
+                />
+            ) : list.length === 0 ? (
                 <div className="ld-empty">
                     <p className="tr-fine">Add gymnasts you want next. If your time runs out, you get the top one still free.</p>
                     <Button variant="secondary" onClick={onUseGymcord}>
@@ -778,7 +797,7 @@ function MyList({
                     })}
                 </ol>
             )}
-            {list.length > limit && (
+            {!pasting && list.length > limit && (
                 <button type="button" className="dls__more" onClick={() => setLimit((x) => x + 60)}>
                     Show more ({list.length - limit} left)
                 </button>

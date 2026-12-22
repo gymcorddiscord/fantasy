@@ -10,8 +10,8 @@ import {
     DotsSixIcon,
     DownloadSimpleIcon,
     ShareFatIcon,
-    LockIcon,
     CheckIcon,
+    LockIcon,
     HomeIcon,
     AwayIcon,
     InjuryIcon,
@@ -281,7 +281,7 @@ export function Lineups() {
         // Name them, so nobody has to hunt through four events to find who it is.
         const list = (names: string[]) =>
             names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : new Intl.ListFormat('en-US').format(names);
-        if (byeUp.length) out.push(`No meet this week, so no score: ${list(byeUp)}.`);
+        if (byeUp.length) out.push(`No meet this week: ${list(byeUp)}.`);
         if (injuredUp.length) out.push(`Listed as injured: ${list(injuredUp)}.`);
         return out;
     }, [editable, roster, selections, statusFor]);
@@ -517,7 +517,15 @@ export function Lineups() {
                         </div>
                     </div>
 
-                    {results && <Legend countScore={countScore} highlight={highlight} onHighlight={setHighlight} />}
+                    {results &&
+                        (isMobile ? (
+                            <details className="lu-marks">
+                                <summary>What the marks mean</summary>
+                                <Legend countScore={countScore} highlight={highlight} onHighlight={setHighlight} />
+                            </details>
+                        ) : (
+                            <Legend countScore={countScore} highlight={highlight} onHighlight={setHighlight} />
+                        ))}
 
                     {hiddenPicks && <p className="lu-hidden-note">You can see their Week {viewedWeek} lineup once it locks, {formatLock(lockAt(season.season, viewedWeek))}.</p>}
 
@@ -638,7 +646,7 @@ export function Lineups() {
                                 )}
                                 {lastWeekResults && (
                                     <li>
-                                        <i className="lu-key__corner" aria-hidden="true" /> green corner: counted for {isOwnTeam ? 'you' : 'them'} last week
+                                        <i className="lu-key__corner" aria-hidden="true" /> marked corner: counted for {isOwnTeam ? 'you' : 'them'} last week
                                     </li>
                                 )}
                                 {rosterStatus.home && (
@@ -775,18 +783,13 @@ function WeekRibbon(props: {
         <section className={`lu-ribbon lu-ribbon--${status}${urgent ? ' lu-ribbon--urgent' : ''}`}>
             <div className="lu-ribbon__state">
                 {status === 'open' ? (
-                    <>
-                        <span className="lu-ribbon__pill">Open</span>
-                        <span>
-                            Locks {formatLock(lock)} · <strong>{formatCountdown(msLeft)}</strong> left
-                        </span>
-                    </>
+                    <span>
+                        Locks {formatLock(lock)} · <strong>{formatCountdown(msLeft)}</strong> left
+                    </span>
                 ) : (
                     <>
-                        <span className="lu-ribbon__pill">
-                            <LockIcon size={12} /> {status === 'live' ? 'Locked' : 'Final'}
-                        </span>
-                        <span>{status === 'live' ? 'Scores update as meets finish.' : 'Week finished.'}</span>
+                        <LockIcon size={14} />
+                        <span>{status === 'live' ? 'Lineups are locked. Scores update as meets finish.' : 'Week finished.'}</span>
                     </>
                 )}
             </div>
@@ -934,7 +937,7 @@ function Legend({ countScore, highlight, onHighlight }: { countScore: number; hi
         { key: 'dnc', label: 'Up, didn’t compete (0)' }
     ];
     return (
-        <div className="lu-legend" role="group" aria-label="What the colors mean">
+        <div className="lu-legend" role="group" aria-label="What the marks mean">
             {items.map((i) => (
                 <button
                     key={i.key}

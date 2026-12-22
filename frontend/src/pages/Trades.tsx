@@ -38,6 +38,7 @@ import {
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
 export const ContribContext = createContext<Map<number, number>>(new Map());
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
+import { NO_POOL_FILTER, passesPoolFilter, PoolFilters } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
@@ -60,7 +61,7 @@ function gymnastAvg(g: Gymnast, event: EventPick): number | null {
     return g.eventAverages[event] ?? null;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** Season average alone, instead of every event's. */ oneScore?: boolean }) {
     const contrib = useContext(ContribContext);
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
     const avg = gymnastAvg(g, event);
@@ -88,7 +89,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts }: { g: Gymnast;
                 </span>
                 {pts != null && <span className="tr-g__sub tr-pts">{pts > 0 ? `${fmtScore(pts)} points for your team` : 'No points for your team yet'}</span>}
             </span>
-            {event === 'all' && evScores.length > 0 ? (
+            {event === 'all' && !oneScore && evScores.length > 0 ? (
                 <span className="tr-g__evs" aria-label="Event averages">
                     {evScores.map(([e, v]) => (
                         <span key={e} className="tr-g__ev">
@@ -411,17 +412,20 @@ function WaiverPanel({
     }
 
     return (
-        <div className="tr-grid">
-            <section className="tr-card tr-clock">
-                <span className="tr-kicker">Next waivers</span>
-                {nextRun ? (
-                    <>
-                        <span className="tr-clock__when">{formatLock(nextRun)}</span>
-                        <span className={`tr-clock__left${nextRun.getTime() - now.getTime() < 86400000 ? ' tr-clock__left--soon' : ''}`}>in {formatCountdown(nextRun.getTime() - now.getTime())}</span>
-                    </>
-                ) : (
-                    <span className="tr-clock__when">Not scheduled</span>
-                )}
+        <div className="tr-grid tr-grid--commish">
+            <details className="tr-card tr-clock">
+                <summary>
+                    <span className="tr-clock__label">Next waivers</span>
+                    <span className="tr-clock__when">{nextRun ? formatLock(nextRun) : 'Not scheduled'}</span>
+                    <span className="tr-clock__meta">
+                        {nextRun && (
+                            <span className={`tr-clock__left${nextRun.getTime() - now.getTime() < 86400000 ? ' tr-clock__left--soon' : ''}`}>
+                                in {formatCountdown(nextRun.getTime() - now.getTime())}
+                            </span>
+                        )}
+                        {myPos >= 0 && <span>You're {ordinal(myPos + 1)} in line</span>}
+                    </span>
+                </summary>
                 <div className="tr-order" aria-label="Waiver order, round 1">
                     {order.map((id, i) => {
                         const t = teamById.get(id);
@@ -434,14 +438,11 @@ function WaiverPanel({
                         );
                     })}
                 </div>
-                <details className="tr-how">
-                    <summary>{myPos >= 0 ? `You're ${ordinal(myPos + 1)} in line. How it works` : 'How the order works'}</summary>
-                    <p className="tr-fine">
-                        If two teams claim the same gymnast, the team higher in line gets her. Each team can win one claim per round, starting
-                        with its first choice. {PRIORITY_NOTE[membership.league.waiverPriority ?? 'reverse_fixed']}
-                    </p>
-                </details>
-            </section>
+                <p className="tr-fine">
+                    If two teams claim the same gymnast, the team higher in line gets her. Each team can win one claim per round, starting
+                    with its first choice. {PRIORITY_NOTE[membership.league.waiverPriority ?? 'reverse_fixed']}
+                </p>
+            </details>
 
             <section className="tr-card tr-claims">
                 <div className="tr-card__head">
@@ -575,12 +576,15 @@ export function FreeAgentPicker({
     selected,
     onToggle,
     multi,
+    addButtons,
     pool
 }: {
     rostered: Map<number, number>;
     selected: Set<number>;
     onToggle: (g: Gymnast) => void;
     multi?: boolean;
+    /** For building a list: one average and Add on each row, more filters, and anyone already added is left out. */
+    addButtons?: boolean;
     /** Every active gymnast, when the page has already loaded them. */
     pool?: Gymnast[];
 }) {
@@ -588,36 +592,40 @@ export function FreeAgentPicker({
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
-    useEffect(() => setLimit(60), [q, event]);
+    const [more, setMore] = useState(NO_POOL_FILTER);
+    useEffect(() => setLimit(60), [q, event, more]);
     const matches = useMemo(() => {
         if (!free) return [];
         const term = q.trim();
         // Best text match first when searching; season average breaks ties (and orders everything otherwise).
         return rankBySearch(
-            free.filter((g) => (event === 'all' ? true : g.events[event])),
+            free.filter((g) => (event === 'all' || g.events[event]) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id))),
             term,
             (a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0)
         );
-    }, [free, q, event]);
+    }, [free, q, event, more, addButtons && selected]);
     const list = matches.slice(0, limit);
 
     return (
         <div className="tr-fa">
             <div className="tr-fa__filters">
                 <SearchBar value={q} onChange={setQ} placeholder="Search by name or school" />
-                <SegmentedToggle
-                    size="sm"
-                    value={event}
-                    onChange={setEvent}
-                    options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
-                />
+                <div className="tr-fa__row">
+                    <SegmentedToggle
+                        size="sm"
+                        value={event}
+                        onChange={setEvent}
+                        options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
+                    />
+                    {addButtons && free && <PoolFilters gymnasts={free} value={more} onChange={setMore} />}
+                </div>
             </div>
             {!free ? (
                 <div className="tr-fa__loading">
                     <LoadingIndicator />
                 </div>
             ) : list.length === 0 ? (
-                <p className="tr-muted">No match in the draft pool. She may be on another team.</p>
+                <p className="tr-muted">{addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : 'No match in the draft pool. She may be on another team.'}</p>
             ) : (
                 <ul className="tr-pick-list" role={multi ? 'group' : 'listbox'}>
                     {list.map((g) => {
@@ -630,8 +638,9 @@ export function FreeAgentPicker({
                                     aria-pressed={on}
                                     onClick={() => onToggle(g)}
                                 >
-                                    <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />
-                                    <GymnastLine g={g} event={event} />
+                                    {!addButtons && <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
+                                    <GymnastLine g={g} event={event} oneScore={addButtons} />
+                                    {addButtons && <span className="tr-pick__add">Add</span>}
                                 </button>
                             </li>
                         );

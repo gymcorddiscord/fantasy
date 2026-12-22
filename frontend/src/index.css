@@ -430,12 +430,12 @@ input[type="file"]::file-selector-button:hover {
     transition: background 0.15s ease, color 0.15s ease;
 }
 .pill-toggle button.active {
-    background: var(--accent);
-    color: var(--accent-fg);
+    background: var(--selected);
+    color: var(--text-primary);
 }
 .pill-toggle button.pill-toggle--no.active {
-    background: var(--warning);
-    color: #2A1400;
+    background: var(--selected);
+    color: var(--text-primary);
 }
 
 
@@ -457,9 +457,9 @@ input[type="file"]::file-selector-button:hover {
 }
 .quick-pill:hover { border-color: var(--accent); }
 .quick-pill.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-fg);
+    background: var(--selected);
+    border-color: var(--selected);
+    color: var(--text-primary);
 }
 
 textarea {
@@ -779,9 +779,9 @@ a.nav-tile:hover {
 }
 .pill-nav a.active,
 .pill-nav button.active {
-    background: var(--accent);
-    color: var(--accent-fg);
-    border-color: var(--accent);
+    background: var(--selected);
+    color: var(--text-primary);
+    border-color: var(--selected);
     font-weight: 600;
 }
 
@@ -1231,7 +1231,7 @@ a.nav-tile:hover {
     font-family: "Space Mono", ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 40px;
     font-weight: 700;
-    color: var(--scoreboard-glow);
+    color: var(--text-primary);
     text-shadow:
         0 0 6px rgba(255, 176, 32, 0.6),
         0 0 22px rgba(255, 176, 32, 0.3);
@@ -1304,7 +1304,7 @@ a.nav-tile:hover {
     font-size: 12px;
     font-weight: 700;
 }
-.event-bar-row__trend--up { color: var(--success); }
+.event-bar-row__trend--up { color: var(--text-secondary); }
 .event-bar-row__trend--down { color: var(--error); }
 .event-bar-row__trend--flat { color: var(--text-dim); }
 
@@ -2226,8 +2226,8 @@ a.nav-tile:hover {
     width: 56px;
     height: 56px;
     border-radius: 50%;
-    background: var(--brand-primary);
-    color: var(--on-brand-fg);
+    background: var(--action);
+    color: var(--action-fg);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2678,30 +2678,56 @@ a.nav-tile:hover {
     text-decoration: underline;
 }
 
-/* ---------- Accent: Gymcord green #249E6B ----------
-   One green for everything: buttons, selected states, "counted" scores,
-   success messages and the green team colour. Overrides the design
-   system's brand tokens too, so its buttons, tabs and toggles follow. */
-html:root, html:root[data-theme='light'] {
-    --accent:             #249E6B;
-    --accent-hover:       #1E8A5D;
-    --accent-fg:          #FFFFFF;
-    --brand-primary:      #249E6B;
-    --brand-primary-hover:#1E8A5D;
-    --on-brand-fg:        #FFFFFF;
+/* ---------- Color rules ----------
+   The interface is grayscale so that color always means something:
+     green  the main button on a page, a gymnast you've put up, a full
+            event (10/10), an open week, a counted score, "it worked"
+     amber  needs your attention
+     red    injured, removing or something failed
+   Tabs, switches, other checkboxes, links and "this is you" rows are all gray.
+   Team colors, league icons and school logos keep their own colors.
+   Overrides the design system's brand tokens, so its controls follow. */
+html:root {
+    --action:             #249E6B;
+    --action-hover:       #1E8A5D;
+    --action-fg:          #FFFFFF;
     --success:            #249E6B;
-    --shadow-glow:        0 0 24px rgba(36, 158, 107, 0.12);
+    --selected:           #35354F;
+    --brand-primary:      #D4D4DF;
+    --brand-primary-hover:#F5F5FA;
+    --on-brand-fg:        #14141F;
+    --accent:             var(--brand-primary);
+    --accent-hover:       var(--brand-primary-hover);
+    --accent-fg:          var(--on-brand-fg);
+    --shadow-glow:        none;
+}
+html:root[data-theme='light'] {
+    --selected:           #DDE0E6;
+    --brand-primary:      #3F4654;
+    --brand-primary-hover:#1F2937;
+    --on-brand-fg:        #FFFFFF;
+    --shadow-glow:        none;
 }
 
-/* Feedback button: a soft lavender so it's findable without pulling focus. */
+/* The main button. */
+.gds-button--primary, .gds-action-button, .btn-primary { background: var(--action); border-color: transparent; color: var(--action-fg); }
+.gds-button--primary:hover, .gds-action-button:hover, .btn-primary:hover { background: var(--action-hover); }
+
+/* The chosen option in a switch, row of pills or menu. */
+.gds-segmented__item--active { background: var(--selected); color: var(--text-primary); }
+.gds-dropdown__item--selected { background: var(--selected); }
+.gds-dropdown__item--selected .gds-league-switcher__item-icon { background: var(--bg-3); color: var(--text-primary); }
+
+/* Links in text are gray too, so the underline says they're links. */
+main a:not([class]), .updates a, .roster-next a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Feedback button: gray, so it's findable without pulling focus. */
 .gds-feedback-fab {
-    background: #3B3561;
-    color: #C9C0F5;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    background: var(--bg-3);
+    color: var(--text-secondary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
-.gds-feedback-fab:hover { background: #4A4378; color: #E1DBFF; }
-[data-theme='light'] .gds-feedback-fab { background: #E4DEFB; color: #5B4BB0; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1); }
-[data-theme='light'] .gds-feedback-fab:hover { background: #D7CFF8; }
+.gds-feedback-fab:hover { background: var(--selected); color: var(--text-primary); }
 
 /* Date range beside the week name in the header week switcher and its menu. */
 .week-range {
@@ -2752,8 +2778,13 @@ html:root, html:root[data-theme='light'] {
     border-radius: 6px;
     font-size: 10.5px;
     line-height: 1.5;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--text-secondary);
+    background: none;
+}
+/* Open weeks are green: this is the lineup you can still set. */
+.app-header--week-open .week-pill .gds-week-switcher__text > .gds-week-switcher__status {
+    color: var(--success);
+    background: color-mix(in srgb, var(--action) 14%, transparent);
 }
 .week-pill__arrow {
     display: inline-flex;
@@ -2879,6 +2910,9 @@ html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden;
 
 /* Week menu: always drops down under the week pill and fits the screen */
 .week-pill .gds-week-switcher__menu { position: absolute !important; top: calc(100% + 6px) !important; bottom: auto !important; left: 50% !important; max-height: min(60vh, 420px) !important; }
+
+/* Phones: the header row scrolls sideways, which was hiding the open week menu. */
+.gds-app-header__row:has(.gds-week-switcher__menu) { overflow: visible; }
 
 /* League page: draft timing sits on its own, no double box */
 .lg-panel[aria-label="Draft"] { background: none; border: 0; padding: 0; box-shadow: none; }

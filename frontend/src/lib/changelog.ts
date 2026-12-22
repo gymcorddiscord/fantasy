@@ -19,6 +19,27 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.14', date: '2026-12-22', changes: [
+        'A calmer Draft tab: your list comes first, with the draft time beside it on bigger screens.',
+        'Add or remove gymnasts from the top of your list. Tap a number to type a new spot, and undo your last move.',
+        'Tap a gymnast\u2019s name on your draft list to see their stats.'
+    ] },
+    { version: 'v0.3.13', date: '2026-12-22', changes: [
+        'A simpler draft list pop-up: drag gymnasts, or tap a number and type a new spot.',
+        'Paste a list of names to add them all to your draft list at once.',
+        'Filter gymnasts by class, division or conference when you build your draft list.',
+        'Your draft list saves as you go, and you can undo the last change.',
+        'A quick guide shows how to add, filter and reorder the first time you open it.'
+    ] },
+    { version: 'v0.3.12', date: '2026-12-22', changes: [
+        'Drag gymnasts to reorder your draft list right on the Draft tab. It saves as you go.'
+    ] },
+    { version: 'v0.3.11', date: '2026-12-22', changes: [
+        'Much less color. Menus, tabs and scores are gray; green marks the main button, the gymnasts you put up, full events and the scores that counted.',
+        'On phones, locked lineups show the scores first. Tap \u201cWhat the marks mean\u201d for the key.',
+        'On Trades, Next waivers is folded so your claims come first. Tap it to see the waiver order.',
+        'The list of weeks opens properly on phones.'
+    ] },
     { version: 'v0.3.10', date: '2026-12-22', changes: [
         'When you\u2019re logged in, the site opens your league: the Draft tab before your draft, Lineups after it.',
         'No league yet? You go straight to joining or starting one.'

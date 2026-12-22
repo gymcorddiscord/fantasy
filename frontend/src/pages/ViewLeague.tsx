@@ -20,7 +20,7 @@ import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog
 import { LiveDraftCard } from '../components/LiveDraftCard';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useSeason } from '../lib/SeasonContext';
-import { formatCountdown, formatLock } from '../lib/season';
+import { formatCountdown, formatLock, IS_TEST_SITE } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
@@ -245,7 +245,7 @@ export function ViewLeague() {
 
     return (
         <main className="page">
-            <div className="roster-page">
+            <div className={`roster-page${autodraftPending && membership.isPlaying ? ' draft-page' : ''}`}>
                 {!membership.isPlaying && (
                     <>
                         {autodraftPending && league.autodraftStartAt && (
@@ -256,9 +256,9 @@ export function ViewLeague() {
                         <HostOnlyNotice membership={membership} invite={season.phase === 'preseason'} />
                     </>
                 )}
-                {membership.isPlaying && (
+                {membership.isPlaying && !autodraftPending && (
                 <div className="league-summary league-summary--bare">
-                    {autodraftPending ? (league.autodraftStartAt ? <AutodraftCountdown at={new Date(league.autodraftStartAt)} /> : null) : canAdd ? (
+                    {canAdd ? (
                         rosterRows.length < league.rosterSize && (
                             <button type="button" className="gds-button gds-button--primary" onClick={() => openRoster(membership.id)}>
                                 Add gymnasts
@@ -272,6 +272,20 @@ export function ViewLeague() {
                 </div>
                 )}
 
+                {autodraftPending && membership.isPlaying && (
+                    <aside className="draft-side" aria-label="Draft time">
+                        <p className="draft-side__kind">Autodraft{league.autodraftStartAt && new Date(league.autodraftStartAt) > season.now ? ' in' : ''}</p>
+                        {league.autodraftStartAt ? <AutodraftCountdown at={new Date(league.autodraftStartAt)} /> : <p className="dls__sub">No draft time yet.</p>}
+                        <div className="draft-side__actions">
+                            {isCommish && (
+                                <Button variant="secondary" onClick={() => setDraftConfirm(true)}>
+                                    Run draft now
+                                </Button>
+                            )}
+                            {IS_TEST_SITE && <Link className="draft-side__link" to={`/leagues/${membership.id}/draft`}>Try a practice draft</Link>}
+                        </div>
+                    </aside>
+                )}
                 {!membership.isPlaying ? null : autodraftPending ? (
                     <DraftListSummary
                         key={draftListVersion}
@@ -350,7 +364,7 @@ export function ViewLeague() {
                     </p>
                 )}
 
-                {autodraftPending && (isCommish || !league.autodraftStartAt) && (
+                {autodraftPending && !membership.isPlaying && (isCommish || !league.autodraftStartAt) && (
                     <section className="lg-panel" aria-label="Draft">
                         <div className="lg-draft">
                             <div>
@@ -367,7 +381,7 @@ export function ViewLeague() {
                         </div>
                     </section>
                 )}
-                {membership.isPlaying && <LiveDraftCard membershipId={membership.id} />}
+                {membership.isPlaying && !autodraftPending && <LiveDraftCard membershipId={membership.id} />}
             </div>
 
             <Dialog
@@ -445,7 +459,7 @@ export function ViewLeague() {
                 <DraftListDialog
                     memberId={membership.id}
                     leagueId={membership.leagueId}
-                    rosterSize={league.rosterSize}
+                    offerGymcordList={league.draftStyle === 'autodraft'}
                     onClose={() => {
                         setDraftListOpen(false);
                         setDraftListVersion((v) => v + 1);
@@ -488,7 +502,7 @@ function AutodraftCountdown({ at }: { at: Date }) {
             {ms > 0 ? (
                 <>
                     Autodraft in <strong>{formatCountdown(ms)}</strong>
-                    <span className="ad-countdown__when"> · {formatLock(at)}</span>
+                    <span className="ad-countdown__when"><span className="ad-countdown__dot"> · </span>{formatLock(at)}</span>
                 </>
             ) : (
                 <strong>Autodraft running now</strong>
