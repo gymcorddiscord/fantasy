@@ -28,6 +28,12 @@ const LIVE_DRAFT_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.18', date: '2026-12-22', changes: [
+        'Creating a league is shorter: the less-used choices are folded away, and Next is always on screen.',
+        'Closing the pop-up keeps what you typed, and clicking outside it no longer closes it.',
+        'You can type the number of gymnasts per team.',
+        'When your league is ready, copy the invite link with one tap and see your draft time.'
+    ] },
     { version: 'v0.3.17', date: '2026-12-22', changes: [
         'Add Gymcord Fantasy to your phone\u2019s home screen. It gets its own icon and opens full screen. \u201cAdd to your phone\u201d at the bottom of any page has the steps.'
     ] },

@@ -145,6 +145,14 @@ export class JoinLeagueError extends Error {
     }
 }
 
+/** The league row saved but the host's own membership didn't. Carries the league, so trying again finishes it instead of making a second one. */
+export class LeagueTeamNotSavedError extends Error {
+    constructor(public league: League) {
+        super("The league was saved, but the host's team wasn't.");
+        this.name = 'LeagueTeamNotSavedError';
+    }
+}
+
 export type EventFilter = 'vault' | 'bars' | 'beam' | 'floor' | 'aa';
 
 
@@ -479,6 +487,8 @@ export const api = {
         waiverProcessDay: string | null;
         waiverPriority: WaiverPriority | null;
         leagueIcon: LeagueIcon;
+        /** Set when an earlier try saved the league but not the host's team: only the team is added. */
+        savedLeague?: League | null;
     }): Promise<{ league: League; membership: LeagueMembership | null }> => {
         const user = await sessionUser();
         if (!user) throw new Error('Not signed in.');
@@ -493,7 +503,7 @@ export const api = {
         // random join code collides with an existing one.
         let row: any = null;
         let lastError: unknown = null;
-        for (let attempt = 0; attempt < 3 && !row; attempt++) {
+        for (let attempt = 0; attempt < 3 && !row && !params.savedLeague; attempt++) {
             const { data, error } = await supabase
                 .from('leagues')
                 .insert({
@@ -529,9 +539,9 @@ export const api = {
             lastError = error;
             if (error.code !== '23505') break; // only retry on unique_violation
         }
-        if (!row) throw lastError;
+        if (!row && !params.savedLeague) throw lastError;
 
-        const league = toLeague(row);
+        const league = params.savedLeague ?? toLeague(row);
         // A host who isn't playing still gets a membership (with no team), so every
         // league page and host tool opens for them.
         const { data: memberRow, error: memberError } = await supabase
@@ -539,17 +549,22 @@ export const api = {
             .insert(
                 params.hostPlaying
                     ? {
-                          league_id: row.id,
+                          league_id: league.id,
                           user_id: user.id,
                           team_name: params.teamName,
                           team_color_1: params.teamColor1,
                           team_color_2: params.teamColor2
                       }
-                    : { league_id: row.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false }
+                    : { league_id: league.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false }
             )
             .select(MEMBERSHIP_SELECT)
             .single();
-        if (memberError) throw memberError;
+        if (memberError) {
+            // Already there: an earlier try got through and only its answer was lost.
+            const existing = memberError.code === '23505' ? await api.getMembership(league.id).catch(() => null) : null;
+            if (!existing) throw new LeagueTeamNotSavedError(league);
+            return { league, membership: existing };
+        }
 
         return { league, membership: toMembership(memberRow) };
     },

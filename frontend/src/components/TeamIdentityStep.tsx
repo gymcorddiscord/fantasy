@@ -19,6 +19,8 @@ export interface TeamIdentityStepProps {
      *  already-titled Team Settings dialog) where that heading would duplicate
      *  the surrounding chrome. */
     hideHeading?: boolean;
+    /** Omits the badge preview under the colors, where the form has to stay short. */
+    hidePreview?: boolean;
 }
 
 /**
@@ -36,7 +38,8 @@ export function TeamIdentityStep({
     leagueIcon,
     teamNameError,
     disabled,
-    hideHeading
+    hideHeading,
+    hidePreview
 }: TeamIdentityStepProps) {
     function toggleSwatch(hex: string) {
         if (disabled) return;
@@ -102,20 +105,22 @@ export function TeamIdentityStep({
                 </div>
             </div>
 
-            <div className="team-identity__preview">
-                <span className="team-identity__preview-icon">
-                    <LeagueBadge icon={leagueIcon} color1={colors[0] ?? null} color2={colors[1] ?? null} />
-                </span>
-                <Text tone="secondary">
-                    {teamName.trim() ? (
-                        <>
-                            {teamName.trim()} in {leagueName}
-                        </>
-                    ) : (
-                        <>Your team in {leagueName}</>
-                    )}
-                </Text>
-            </div>
+            {hidePreview ? null : (
+                <div className="team-identity__preview">
+                    <span className="team-identity__preview-icon">
+                        <LeagueBadge icon={leagueIcon} color1={colors[0] ?? null} color2={colors[1] ?? null} />
+                    </span>
+                    <Text tone="secondary">
+                        {teamName.trim() ? (
+                            <>
+                                {teamName.trim()} in {leagueName}
+                            </>
+                        ) : (
+                            <>Your team in {leagueName}</>
+                        )}
+                    </Text>
+                </div>
+            )}
         </div>
     );
 }
