@@ -9,6 +9,7 @@ import { effectiveWeek, formatCountdown, formatLock, formatWhen, lockAt } from '
 import { EVENT_SHORT, EVENTS, Event, fmtScore, ordinal } from '../lib/lineups';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import {
+    noTradesLocked,
     cancelClaim,
     commissionerMove,
     fetchHistory,
@@ -261,7 +262,7 @@ export function Trades() {
 
             {league.otherTradeRules && !seasonOver && <p className="tr-rules-line">House rules: {league.otherTradeRules}</p>}
 
-            {!rostersLocked && (tab === 'history' || tab === 'commish') && (
+            {!rostersLocked && league.tradeMode !== 'none' && (tab === 'history' || tab === 'commish') && (
                 <p className="tr-preseason-note" role="status">
                     {tradesStart}
                 </p>
@@ -270,12 +271,21 @@ export function Trades() {
             {tab === 'waivers' &&
                 (league.tradeMode !== 'waiver' ? (
                     <section className="tr-card tr-empty">
-                        <h2>Trading is off in this league</h2>
+                        <h2>This league has no trades</h2>
                         <p>
-                            Rosters stay as drafted all season. If a gymnast is hurt or something needs fixing,{' '}
-                            {isCommish ? 'make a roster move from the Host tab' : 'ask your league host to make a roster move'}. Every move shows up in History.
+                            {noTradesLocked(league, rostersLocked)
+                                ? 'Rosters are locked for the season.'
+                                : league.draftStyle === 'previously_drafted'
+                                  ? `Rosters lock when Week 1 locks, ${formatLock(lockAt(season.season, 1))}.`
+                                  : 'Rosters lock after the draft.'}{' '}
+                            {isCommish ? 'To fix a mistake, move a gymnast from the Host tab.' : 'If something needs fixing, ask your league host.'} Every
+                            move shows up in History.
                         </p>
-                        {league.lateRosterAdds && <p>If you have an open roster spot, you can still add a gymnast from the draft pool.</p>}
+                        {!rostersLocked && league.draftStyle === 'previously_drafted' && (
+                            <Link to={`/leagues/${membership.id}`} className="tr-cta">
+                                Go to my roster
+                            </Link>
+                        )}
                     </section>
                 ) : !rostersLocked ? (
                     preseasonCard

@@ -172,7 +172,7 @@ create table if not exists public.leagues (
     draft_style         text not null default 'previously_drafted' check (draft_style in ('previously_drafted', 'autodraft')),
     draft_order         text check (draft_order in ('snake', 'rotating', 'fixed')),
     autodraft_start_at  timestamptz,
-    trade_mode          text not null default 'waiver' check (trade_mode in ('no_trades', 'waiver')),
+    trade_mode          text not null default 'waiver' check (trade_mode in ('no_trades', 'waiver', 'none')),
     -- Day+time a waiver window closes, always 11:59 PM on the named day —
     -- see WAIVER_DAY_OPTIONS in CreateLeague.tsx for the full 7-value set.
     waiver_process_day  text default 'wed_2359' check (waiver_process_day in ('sun_2359', 'mon_2359', 'tue_2359', 'wed_2359', 'thu_2359', 'fri_2359', 'sat_2359')),
@@ -197,7 +197,7 @@ alter table public.leagues add column if not exists theme_text text;
 alter table public.leagues add column if not exists draft_style text not null default 'previously_drafted' check (draft_style in ('previously_drafted', 'autodraft'));
 alter table public.leagues add column if not exists draft_order text check (draft_order in ('snake', 'rotating', 'fixed'));
 alter table public.leagues add column if not exists autodraft_start_at timestamptz;
-alter table public.leagues add column if not exists trade_mode text not null default 'waiver' check (trade_mode in ('no_trades', 'waiver'));
+alter table public.leagues add column if not exists trade_mode text not null default 'waiver' check (trade_mode in ('no_trades', 'waiver', 'none'));
 alter table public.leagues add column if not exists waiver_process_day text default 'wed_2359' check (waiver_process_day in ('sun_2359', 'mon_2359', 'tue_2359', 'wed_2359', 'thu_2359', 'fri_2359', 'sat_2359'));
 alter table public.leagues add column if not exists waiver_priority text default 'reverse_snake' check (waiver_priority in ('reverse_snake', 'reverse_rotating', 'reverse_fixed'));
 alter table public.leagues add column if not exists league_icon text not null default 'star' check (league_icon in (

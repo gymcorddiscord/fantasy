@@ -13,7 +13,7 @@ import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
 import { useToast } from '../components/Toast';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
-import { waiverDayLabel } from '../lib/trades';
+import { noTradesLockText, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
     reverse_snake: 'The team lowest in the standings goes first, and the order flips every round.',
@@ -99,7 +99,7 @@ export function LeagueInfo() {
     const lockLocal = lockDayTime(week1Lock);
     const drafted = Boolean(league.autodraftCompletedAt);
     const isWaiver = league.tradeMode === 'waiver';
-    const injuryRequests = !isWaiver || league.manualInjuryTrades;
+    const injuryRequests = tradeRequestsOpen(league);
 
     return (
         <main className="page page--wide li">
@@ -199,7 +199,9 @@ export function LeagueInfo() {
                             </>
                         ) : (
                             <Rule label="How it works">
-                                {league.lateRosterAdds
+                                {league.tradeMode === 'none'
+                                    ? `No trades in this league. ${noTradesLockText(league.draftStyle)} and stay that way all season. Only the league host can move a gymnast, to fix a mistake.`
+                                    : league.lateRosterAdds
                                     ? 'After Week 1 locks, a team with an open roster spot can still add a gymnast from the draft pool.'
                                     : "Rosters stay the same after the draft, unless the league host approves a swap."}
                             </Rule>

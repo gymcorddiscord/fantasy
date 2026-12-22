@@ -25,7 +25,7 @@ import { formatCountdown, formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
-import { tradeErrorMessage } from '../lib/trades';
+import { noTradesLocked, tradeErrorMessage } from '../lib/trades';
 import { Link } from 'react-router-dom';
 import '../styles/league.css';
 import { withHostOverride } from '../lib/hostOverride';
@@ -240,8 +240,9 @@ export function ViewLeague() {
     const league = membership.league;
     const rostersLocked = season.phase !== 'preseason';
     const isCommish = withHostOverride(membership.id, Boolean(user && (league.commissionerId === user.id || user.role === 'admin')));
-    const canAdd = !rostersLocked || (league.tradeMode === 'no_trades' && league.lateRosterAdds);
-    const canRemove = !rostersLocked;
+    const noTrades = noTradesLocked(league, rostersLocked);
+    const canAdd = (!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds);
+    const canRemove = !rostersLocked && !noTrades;
     const draftPending = isPreDraft(league);
     const liveDraft = league.draftStyle === 'live';
 
@@ -266,7 +267,7 @@ export function ViewLeague() {
                                 Add gymnasts
                             </button>
                         )
-                    ) : (
+                    ) : league.tradeMode === 'none' ? null : (
                         <Link to={`/leagues/${membership.id}/trades`} className="gds-button gds-button--secondary">
                             {league.tradeMode === 'waiver' ? 'Go to waivers' : 'Go to trades'}
                         </Link>

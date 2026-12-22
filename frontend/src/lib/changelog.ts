@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.21', date: '2026-12-22', changes: [
+        'League hosts can now turn off all trades, when creating a league or in League settings.'
+    ] },
     { version: 'v0.3.20', date: '2026-12-22', changes: [
         'Better search everywhere: exact matches come first, then names and schools that start with what you typed. \u201cgreen\u201d now finds Greenville gymnasts too.',
         'Schools also come up by their other names, like LIU, OSU or Southern Connecticut.',

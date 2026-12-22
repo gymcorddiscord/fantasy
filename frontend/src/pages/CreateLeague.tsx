@@ -6,6 +6,7 @@ import {
     BooksIcon,
     Button,
     ButterflyIcon,
+    ChatIcon,
     CheckIcon,
     ClipboardTextIcon,
     ClockIcon,
@@ -51,7 +52,7 @@ import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
-import { waiverDayLabel } from '../lib/trades';
+import { noTradesLockText, TRADE_MODE_LABEL, waiverDayLabel } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 
@@ -550,7 +551,7 @@ export function CreateLeague() {
                             </div>
                             <div className="summary-card__row">
                                 <dt>Trades</dt>
-                                <dd>{createdLeague.tradeMode === 'waiver' ? 'Waiver wire' : 'Host-approved trades'}</dd>
+                                <dd>{TRADE_MODE_LABEL[createdLeague.tradeMode]}</dd>
                             </div>
                         </dl>
 
@@ -805,11 +806,18 @@ export function CreateLeague() {
                                         onClick={() => setTradeMode('waiver')}
                                     />
                                     <ChoiceCard
-                                        selected={!isWaiver}
-                                        icon={<LockIcon size={22} />}
+                                        selected={tradeMode === 'no_trades'}
+                                        icon={<ChatIcon size={22} />}
                                         title="Host-approved trades"
                                         desc="Teams ask you for a swap, and you approve or decline each one."
                                         onClick={() => setTradeMode('no_trades')}
+                                    />
+                                    <ChoiceCard
+                                        selected={tradeMode === 'none'}
+                                        icon={<LockIcon size={22} />}
+                                        title="No trades"
+                                        desc={`${noTradesLockText(draftStyle)}. After that, only you can move a gymnast, to fix a mistake.`}
+                                        onClick={() => setTradeMode('none')}
                                     />
                                 </div>
 

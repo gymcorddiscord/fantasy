@@ -65,7 +65,8 @@ export interface Gymnast {
 
 export type DraftStyle = 'previously_drafted' | 'autodraft' | 'live';
 export type DraftOrder = 'snake' | 'rotating' | 'fixed';
-export type TradeMode = 'no_trades' | 'waiver';
+/** 'no_trades' is host-approved trades (its first name); 'none' is a league where teams can't trade at all. */
+export type TradeMode = 'no_trades' | 'waiver' | 'none';
 export type WaiverPriority = 'reverse_snake' | 'reverse_rotating' | 'reverse_fixed';
 export type LeagueIcon =
     | 'books'
