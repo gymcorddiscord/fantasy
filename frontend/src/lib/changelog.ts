@@ -58,6 +58,16 @@ const TURN_SOUND_RELEASE: Release = {
     ]
 };
 
+const DRAFT_STATS_RELEASE: Release = {
+    version: 'v0.3.37', date: '2026-12-22', changes: [
+        'In a live draft, tap a gymnast\u2019s name to see her stats. The clock and a Draft button stay in view.',
+        'It\u2019s easier to draft from your draft list. The Draft buttons are always there, and turn on when it\u2019s your turn.',
+        'The Gymnasts tab is now called Draft pool, and Draft board is the last tab.',
+        'The Team tab shows what each team could score on every event.',
+        'The names at the top of the draft board stay in view as you scroll, and it opens on the current pick.'
+    ]
+};
+
 const DRAFT_DESIGN_RELEASE: Release = {
     version: 'v0.3.36', date: '2026-12-22', changes: [
         'In a live draft, every gymnast has a Draft button when it\u2019s your turn.',
@@ -68,6 +78,7 @@ const DRAFT_DESIGN_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [DRAFT_STATS_RELEASE] : []),
     ...(IS_TEST_SITE ? [DRAFT_DESIGN_RELEASE] : []),
     ...(IS_TEST_SITE ? [TURN_SOUND_RELEASE] : []),
     { version: 'v0.3.34', date: '2026-12-22', changes: [

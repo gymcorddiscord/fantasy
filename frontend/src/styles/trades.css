@@ -85,6 +85,11 @@
     .gds-dialog .tr-pick-list:not(.tr-pick-list--short):not(.tr-move *) { max-height: none; overflow: visible; }
 }
 .tr-pick { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-height: 52px; border-radius: var(--radius-md); border: 1px solid transparent; background: var(--bg-2); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+/* A button behind the row chooses her, so the name on top can open her stats. */
+.tr-pick--split { position: relative; box-sizing: border-box; }
+.tr-pick__hit { position: absolute; inset: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
+.tr-pick--split > :not(.tr-pick__hit) { position: relative; pointer-events: none; }
+.tr-pick--split .tr-g__name, .tr-pick--split .tr-g__mark { pointer-events: auto; }
 .tr-pick:hover { border-color: var(--border-default); }
 .tr-pick--on { border-color: var(--brand-primary); background: color-mix(in srgb, var(--brand-primary) 10%, var(--bg-2)); }
 .tr-pick--on.tr-pick--drop { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, var(--bg-2)); }

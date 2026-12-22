@@ -32,6 +32,7 @@ import { HelpTip } from '../components/HelpTip';
 import { formatTimeLeft, useDraftTimeLeft } from '../lib/useDraftTimeLeft';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { GymnastSheet } from '../components/GymnastSheet';
+import { ScoringPotential } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
@@ -56,11 +57,11 @@ const FILLERS: Omit<DraftTeam, 'id'>[] = [
 type Clock = '30' | '60' | '90' | '120';
 type Tab = 'pick' | 'board' | 'list' | 'teams';
 const TABS: { value: Tab; label: string; short?: string; icon: ReactNode }[] = [
-    { value: 'pick', label: 'Gymnasts', icon: <SearchIcon size={16} /> },
-    { value: 'board', label: 'Draft board', short: 'Board', icon: <DraftIcon name="board" /> },
+    { value: 'pick', label: 'Draft pool', icon: <SearchIcon size={16} /> },
     // The same mark shows beside gymnasts who are on your list.
     { value: 'list', label: 'Draft list', icon: <DraftIcon name="bookmark" /> },
-    { value: 'teams', label: 'Teams', icon: <DraftIcon name="teams" /> }
+    { value: 'teams', label: 'Team', icon: <DraftIcon name="teams" /> },
+    { value: 'board', label: 'Draft board', short: 'Board', icon: <DraftIcon name="board" /> }
 ];
 
 interface Setup {
@@ -68,6 +69,7 @@ interface Setup {
     pool: Gymnast[];
     myTeamId: number;
     upCount: number;
+    countScore: number;
     fresh: DraftState;
 }
 
@@ -167,6 +169,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                 pool,
                 myTeamId: m ? m.id : YOU_SAMPLE,
                 upCount: m?.league.upCount ?? 10,
+                countScore: m?.league.countScore ?? 5,
                 fresh: {
                     v: 1,
                     phase: 'lobby',
@@ -320,7 +323,7 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
 }
 
 function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | PracticeControls }) {
-    const { membership, pool, myTeamId, upCount } = setup;
+    const { membership, pool, myTeamId, upCount, countScore } = setup;
     const { s, practice, busy } = draft;
     const { user } = useAuth();
     const season = useSeason();
@@ -383,7 +386,9 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     useLayoutEffect(() => {
         if (shownTab.current === tab) return;
         shownTab.current = tab;
-        if (small) window.scrollTo(0, Math.max(places.current[tab] ?? 0, listTop()));
+        // On a short laptop screen the card leaves no room for the list, so on your turn go straight to it.
+        const toList = tab === 'list' && myTurn && !phone && window.innerHeight < 760;
+        if (small || toList) window.scrollTo(0, Math.max(places.current[tab] ?? 0, listTop()));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tab]);
     function openTab(t: Tab) {
@@ -398,7 +403,9 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }
 
     async function pick(g: Gymnast) {
-        if (await draft.pick(g.id)) setSelected(null);
+        if (!(await draft.pick(g.id))) return;
+        setSelected(null);
+        setSheet((cur) => (cur?.id === g.id ? null : cur));
     }
 
     function startOver() {
@@ -440,10 +447,10 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }
 
     const board = <Board s={s} byId={byId} myTeamId={myTeamId} onOpen={setSheet} />;
-    const teams = <TeamPanel s={s} byId={byId} teamId={viewTeam} myTeamId={myTeamId} upCount={upCount} onTeam={setViewTeam} onOpen={setSheet} />;
-    const sheetEl = sheet && <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />;
+    const teams = <TeamPanel s={s} byId={byId} teamId={viewTeam} myTeamId={myTeamId} upCount={upCount} countScore={countScore} onTeam={setViewTeam} onOpen={setSheet} />;
 
     if (s.phase === 'done') {
+        const sheetEl = sheet && <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />;
         return (
             <main className="page ld">
                 {back}
@@ -467,7 +474,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         )}
                     </div>
                 </section>
-                <div className="ld-finish">
+                {/* The key keeps this from reusing the pinned card's element, which has a set height. */}
+                <div key="finish" className="ld-finish">
                     <section className="tr-card">{teams}</section>
                     <section className="tr-card">
                         <h2>Draft board</h2>
@@ -512,6 +520,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             rostered={taken}
             selected={new Set(selected ? [selected.id] : [])}
             onToggle={(g) => setSelected((cur) => (cur?.id === g.id ? null : g))}
+            onOpen={setSheet}
         />
     );
     const listPanel = (
@@ -529,6 +538,39 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             }}
             onPick={myTurn && !paused ? setSelected : undefined}
             onOpen={setSheet}
+        />
+    );
+
+    // Her stats, with the clock and the same buttons as the bar, so a turn isn't missed while reading.
+    const sheetPick = sheet && s.picks.find((p) => p.gymnastId === sheet.id);
+    const sheetListed = sheet ? s.list.includes(sheet.id) : false;
+    const sheetEl = sheet && (
+        <GymnastSheet
+            gymnast={sheet}
+            season={season.season}
+            onClose={() => setSheet(null)}
+            top={
+                <div className={`ld-sheettop${myTurn && !paused ? ' ld-top--you' : ''}`}>
+                    <strong>{turnLine}</strong>
+                    <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
+                </div>
+            }
+            actions={
+                sheetPick ? (
+                    <span className="ld-sheetnote">{sheetPick.teamId === myTeamId ? 'On your team' : `Drafted by ${teamById.get(sheetPick.teamId)?.name}`}</span>
+                ) : playing ? (
+                    <>
+                        <Button variant={myTurn || sheetListed ? 'secondary' : 'primary'} onClick={() => toggleList(sheet)}>
+                            {sheetListed ? 'Take off draft list' : 'Add to draft list'}
+                        </Button>
+                        {myTurn && (
+                            <Button disabled={paused || busy} onClick={() => pick(sheet)}>
+                                Draft {sheet.lastName}
+                            </Button>
+                        )}
+                    </>
+                ) : undefined
+            }
         />
     );
 
@@ -1013,6 +1055,9 @@ function MyList({
         <div className={`ld-panel ld-listpanel${onPick ? ' ld-listpanel--pick' : ''}`}>
             <div className="tr-card__head">
                 <h2 className="tr-h2">Draft list ({gymnasts.length})</h2>
+                <button type="button" className="dl-link ld-paste" onClick={() => setPasting(!pasting)}>
+                    {pasting ? 'Back to my list' : 'Paste a list'}
+                </button>
                 <span className="ld-autopick">
                     <label className="tr-toggle">
                         <input type="checkbox" checked={autopick} onChange={(e) => onAutopick(e.target.checked)} />
@@ -1025,9 +1070,6 @@ function MyList({
                     </HelpTip>
                 </span>
             </div>
-            <button type="button" className="dl-link ld-paste" onClick={() => setPasting(!pasting)}>
-                {pasting ? 'Back to my list' : 'Paste a list'}
-            </button>
             {pasting ? (
                 <DraftListPaste
                     onList={new Set(list)}
@@ -1040,7 +1082,7 @@ function MyList({
                 />
             ) : gymnasts.length === 0 ? (
                 <div className="ld-empty">
-                    <p className="tr-fine">Add gymnasts you want next from the Gymnasts tab. If your time runs out, you get the top one still free.</p>
+                    <p className="tr-fine">Add gymnasts you want next from the Draft pool tab. If your time runs out, you get the top one still free.</p>
                     <Button variant="secondary" onClick={onUseGymcord}>
                         Use the Gymcord list
                     </Button>
@@ -1070,7 +1112,7 @@ function MyList({
                     {shown.length > 0 && <EventHeads />}
                     <ol className="dls__list ld-mylist" ref={olRef}>
                         {shown.map(({ g, index }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={Boolean(onPick)} room actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={onPick ? 'now' : 'later'} room actions={actions} />
                         ))}
                     </ol>
                 </>
@@ -1090,6 +1132,7 @@ function TeamPanel({
     teamId,
     myTeamId,
     upCount,
+    countScore,
     onTeam,
     onOpen
 }: {
@@ -1098,6 +1141,7 @@ function TeamPanel({
     teamId: number;
     myTeamId: number;
     upCount: number;
+    countScore: number;
     onTeam: (id: number) => void;
     onOpen: (g: Gymnast) => void;
 }) {
@@ -1110,7 +1154,7 @@ function TeamPanel({
         <div className="ld-panel">
             <div className="tr-card__head">
                 <h2 className="tr-h2">
-                    Teams <span className="tr-muted">{mine.length}/{s.rounds}</span>
+                    Team <span className="tr-muted">{mine.length}/{s.rounds}</span>
                 </h2>
                 <div className="ld-teampick">
                     <Dropdown
@@ -1120,8 +1164,7 @@ function TeamPanel({
                     />
                 </div>
             </div>
-            <EventAverages gymnasts={mine.map((p) => p.g)} upCount={upCount} label="By event" />
-            <p className="tr-fine">Up to {upCount} go up on each event every week.</p>
+            <ScoringPotential gymnasts={mine.map((p) => p.g)} upCount={upCount} countScore={countScore} />
             {mine.length === 0 ? (
                 <p className="tr-muted">No picks yet.</p>
             ) : (
@@ -1152,7 +1195,11 @@ function Board({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Map<number,
         // Scroll the board itself, never the page.
         const cell = nowRef.current;
         const box = cell?.closest<HTMLElement>('.ld-board');
-        if (cell && box) box.scrollTo({ left: cell.offsetLeft - box.clientWidth / 2, top: cell.offsetTop - box.clientHeight / 2 });
+        if (!cell || !box) return;
+        // The middle of the part that's on screen, below the names.
+        const head = box.querySelector('thead')?.offsetHeight ?? 0;
+        const seen = Math.min(box.clientHeight, window.innerHeight - box.getBoundingClientRect().top);
+        box.scrollTo({ left: cell.offsetLeft - box.clientWidth / 2, top: cell.offsetTop - head - Math.max(0, (seen - head - cell.offsetHeight) / 2) });
     }, [n]);
     const cells = useMemo(() => {
         const m = new Map<string, number>();

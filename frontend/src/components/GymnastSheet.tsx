@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { injuryLabel } from '../lib/injury';
 import { Dialog, LoadingIndicator } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
@@ -75,6 +75,8 @@ export function GymnastSheet({
     weekNumber,
     meets,
     hasSchedule,
+    top,
+    actions,
     onClose
 }: {
     gymnast: Gymnast | null;
@@ -82,6 +84,10 @@ export function GymnastSheet({
     weekNumber?: number;
     meets?: MeetScheduleEntry[];
     hasSchedule?: boolean;
+    /** Shown above her name, such as the clock in a live draft. */
+    top?: ReactNode;
+    /** Buttons that stay at the bottom. */
+    actions?: ReactNode;
     onClose: () => void;
 }) {
     const [stats, setStats] = useState<{ season: number; byEvent: Record<Event, EventStats> } | null>(null);
@@ -111,8 +117,9 @@ export function GymnastSheet({
     const club = clubHighs.get(gymnast.id);
 
     return (
-        <Dialog open onClose={onClose} ariaLabel={`${gymnast.firstName} ${gymnast.lastName}`} size="lg">
+        <Dialog open onClose={onClose} ariaLabel={`${gymnast.firstName} ${gymnast.lastName}`} size="lg" actions={actions}>
             <div className="gsheet">
+                {top}
                 <div className="gsheet__head">
                     <SchoolLogo team={gymnast.team} size={48} />
                     <div>

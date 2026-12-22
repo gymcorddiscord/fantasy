@@ -665,7 +665,7 @@ export function FreeAgentPicker({
     multi?: boolean;
     /** For building a list: one average and Add on each row, more filters, and anyone already on the list is left out. */
     addButtons?: boolean;
-    /** With addButtons: tapping a name opens their stats. */
+    /** Tapping a name opens their stats. For lists with addButtons or byAllAround. */
     onOpen?: (g: Gymnast) => void;
     /** What to show when only gymnasts already on the list match the search. Null if none do. */
     listed?: (query: string) => ReactNode;
@@ -762,7 +762,7 @@ export function FreeAgentPicker({
             ) : (
                 <>
                 {byAllAround && event === 'all' && <EventHeads />}
-                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : ''}`} role={multi ? 'group' : 'listbox'}>
+                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : ''}`} role={multi ? 'group' : byAllAround && onOpen ? undefined : 'listbox'}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
                         if (addButtons) {
@@ -775,6 +775,27 @@ export function FreeAgentPicker({
                                         <button type="button" className="tr-pick__add" aria-label={`Add ${g.firstName} ${g.lastName}`} onClick={() => add(g)}>
                                             Add
                                         </button>
+                                    )}
+                                </li>
+                            );
+                        }
+                        if (byAllAround && onOpen) {
+                            // The name opens her stats. Everywhere else on the row chooses her.
+                            return (
+                                <li key={g.id} className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}`}>
+                                    <button
+                                        type="button"
+                                        className="tr-pick__hit"
+                                        aria-pressed={on}
+                                        aria-label={`${drafting ? 'Draft' : 'Choose'} ${g.firstName} ${g.lastName}`}
+                                        onClick={() => onToggle(g)}
+                                    />
+                                    {!drafting && <span className="tr-pick__mark" aria-hidden="true" />}
+                                    <GymnastLine g={g} event={event} aaTotal injuryIcon listed={draftList?.has(g.id)} onOpen={onOpen} />
+                                    {drafting && (
+                                        <span className="tr-pick__draft" aria-hidden="true">
+                                            Draft
+                                        </span>
                                     )}
                                 </li>
                             );
