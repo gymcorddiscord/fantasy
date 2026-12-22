@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftOrder } from './api';
 import type { DraftState, DraftTeam } from './liveDraft';
+import { pollWait } from './draftPolling';
 import { fetchLeagueTeams } from './standings';
 import { supabase } from './supabase';
 import { tradeErrorMessage } from './trades';
@@ -8,7 +9,7 @@ import { tradeErrorMessage } from './trades';
 /**
  * A live draft shared by everyone in the league. The database owns the draft
  * (db/migrations/20261222_live_draft.sql): whose turn it is, the clock, and
- * every pick. This hook asks it for changes every couple of seconds and sends
+ * every pick. This hook asks it for changes every few seconds and sends
  * it what this player does.
  */
 
@@ -34,8 +35,6 @@ export interface DraftView {
     from: number;
     picks: [number | null, number | null, boolean][];
 }
-
-const POLL = { lobby: 3000, live: 2000, hidden: 5000 };
 
 export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'seconds' | 'teams'>>;
 
@@ -134,12 +133,7 @@ export function useSharedDraft({
             if (stopped) return;
             const v = latest.current;
             if (v?.phase === 'done') return;
-            let wait = document.hidden ? POLL.hidden : v?.phase === 'live' ? POLL.live : POLL.lobby;
-            if (v?.ends_at != null) {
-                // Check just after the clock runs out, so nobody waits longer than they have to.
-                const due = v.ends_at - (Date.now() + skew.current.ms) + 1050;
-                wait = Math.min(wait, Math.max(500, due));
-            }
+            const wait = pollWait(v, myTeamId, document.hidden, Date.now() + skew.current.ms);
             timer = window.setTimeout(sync, wait);
         }
         const onVisible = () => {
@@ -154,7 +148,7 @@ export function useSharedDraft({
             document.removeEventListener('visibilitychange', onVisible);
             window.removeEventListener('online', sync);
         };
-    }, [call]);
+    }, [call, myTeamId]);
 
     // Keep the phone awake while the draft is on.
     const live = view?.phase === 'live';

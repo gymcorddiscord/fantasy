@@ -77,6 +77,12 @@ const DRAFT_DESIGN_RELEASE: Release = {
     ]
 };
 
+const DRAFT_CHECKS_RELEASE: Release = {
+    version: 'v0.3.41', date: '2026-12-22', changes: [
+        'Live drafts use less data. When your turn is more than 2 picks away, other teams\u2019 picks can take up to 5 seconds to show.'
+    ]
+};
+
 // Test site only until the live site's switch is on (membership_settings.live_mode).
 const MEMBERS_ONLY_RELEASE: Release = {
     version: 'v0.3.38', date: '2026-12-22', changes: [
@@ -85,6 +91,7 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [DRAFT_CHECKS_RELEASE] : []),
     { version: 'v0.3.39', date: '2026-12-22', changes: [
         'Gymnast stats is no longer in the More menu. The link is at the bottom of every page, and easier to tap on phones.'
     ] },
