@@ -335,6 +335,5 @@ export function tradeRulesSummary(league: {
         parts.push('Swaps with the draft pool need the league host’s OK');
         if (league.lateRosterAdds) parts.push('Open roster spots can be filled any time');
     }
-    parts.push('No team-to-team trades');
     return parts.join(' · ');
 }

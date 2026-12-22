@@ -692,7 +692,7 @@ export function CreateLeague() {
                     {step === 3 && (
                         <>
                             <Heading level={2}>How can rosters change after the draft?</Heading>
-                            <Text tone="secondary">Teams swap gymnasts with the draft pool (anyone not on a team). They can't trade with each other.</Text>
+                            <Text tone="secondary">Teams swap gymnasts with the draft pool, which is everyone not on a team.</Text>
 
                             <div className="card-grid">
                                 <ChoiceCard

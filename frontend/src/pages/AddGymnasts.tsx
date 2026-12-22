@@ -409,7 +409,7 @@ export function AddGymnasts() {
                                     </div>
                                 ))}
                             </div>
-                            <div className="wizard-footer">
+                            <div className="wizard-footer paste-footer">
                                 <Button variant="tertiary" onClick={() => setPasteRows(null)} disabled={confirming}>
                                     Start over
                                 </Button>

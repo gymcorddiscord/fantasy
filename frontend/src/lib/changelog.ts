@@ -19,6 +19,10 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.8', date: '2026-12-22', changes: [
+        'Shorter trade rules.',
+        'The buttons for adding a pasted list of gymnasts fit on phones.'
+    ] },
     { version: 'v0.3.7', date: '2026-12-22', changes: [
         'Clearer wording on every page.',
         'On phones, the tabs have names and the feedback button no longer covers the page.',

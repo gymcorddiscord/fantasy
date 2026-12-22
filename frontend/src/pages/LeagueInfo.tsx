@@ -194,7 +194,6 @@ export function LeagueInfo() {
                                 The host approves each one.
                             </Rule>
                         )}
-                        <Rule label="Team to team">Teams can't trade with each other. Every move goes through the draft pool.</Rule>
                         {league.otherTradeRules && <Rule label="House rules">{league.otherTradeRules}</Rule>}
                     </dl>
                 </section>

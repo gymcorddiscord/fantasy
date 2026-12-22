@@ -2980,3 +2980,9 @@ html { overscroll-behavior-y: none; }
 .host-only__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 
 .league-summary--bare:empty { display: none; }
+
+/* Two long labels don't fit side by side on a phone: main button first, full width. */
+@media (max-width: 600px) {
+    .paste-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+    .paste-footer .gds-button { width: 100%; }
+}
