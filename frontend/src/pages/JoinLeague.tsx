@@ -1,3 +1,4 @@
+import { syncDiscord } from '../lib/discord';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -99,7 +100,7 @@ export function JoinLeague() {
                 return;
             }
             const count = await api.leagueMemberCount(found.id);
-            if (count >= MAX_TEAMS) {
+            if (count >= (found.maxTeams ?? MAX_TEAMS)) {
                 setCodeError(`${found.name} is full. Ask the league host if a spot opens up.`);
                 return;
             }
@@ -129,6 +130,7 @@ export function JoinLeague() {
         try {
             const result = await api.joinLeague(parseJoinCode(code), trimmedName, colors[0], colors[1]);
             announceLeaguesChanged();
+            syncDiscord(league.id);
             setMembership(result);
             setStep('welcome');
         } catch (err) {
@@ -190,7 +192,7 @@ export function JoinLeague() {
                         <dl className="league-preview">
                             <div>
                                 <dt>Teams</dt>
-                                <dd>{memberCount}</dd>
+                                <dd>{league.maxTeams ? `${memberCount} of ${league.maxTeams}` : memberCount}</dd>
                             </div>
                             <div>
                                 <dt>Scoring</dt>
@@ -202,7 +204,7 @@ export function JoinLeague() {
                                 <dt>Draft</dt>
                                 <dd>
                                     {league.draftStyle === 'previously_drafted'
-                                        ? `Already held. Add the ${league.rosterSize} gymnasts you drafted after you join.`
+                                        ? `Held outside this site. You add your ${league.rosterSize} gymnasts after the draft.`
                                         : league.autodraftCompletedAt
                                           ? 'The draft is already done.'
                                           : league.autodraftStartAt
@@ -266,7 +268,7 @@ export function JoinLeague() {
         const next = isPreDraft(league)
             ? { text: league.draftStyle === 'live' ? 'Next, rank the gymnasts you want before the live draft.' : 'Next, rank the gymnasts you want so the autodraft can pick for you.', button: 'Go to my draft list', addsRoster: false }
             : league.draftStyle === 'previously_drafted' && season.phase === 'preseason'
-              ? { text: 'Next, add the gymnasts you drafted.', button: 'Add my gymnasts', addsRoster: true }
+              ? { text: 'After your league drafts, add your gymnasts here.', button: 'Add my gymnasts', addsRoster: true }
               : { text: '', button: 'Go to my league', addsRoster: false };
         return (
             <main className="page-narrow">

@@ -1,3 +1,4 @@
+import { canAnnounce, useDiscordPosting } from '../lib/discord';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
@@ -37,6 +38,7 @@ import {
     PawPrintIcon,
     SegmentedToggle,
     ShootingStarIcon,
+    SignInWithDiscordButton,
     SnowflakeIcon,
     SparkleIcon,
     StarIcon,
@@ -289,6 +291,7 @@ export function CreateLeague() {
     const [countScore, setCountScore] = useState(5);
     const [activePresetLabel, setActivePresetLabel] = useState<string | null>('Standard');
 
+    const discordOn = useDiscordPosting();
     const [draftStyle, setDraftStyle] = useState<DraftStyle>('previously_drafted');
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
     const [firstPick, setFirstPick] = useState<'joined' | 'random'>('joined');
@@ -488,6 +491,13 @@ export function CreateLeague() {
         if (addsRoster) openRoster(id);
     }
 
+    function handleAnnounce() {
+        if (!createdMembership) return;
+        const id = createdMembership.id;
+        handleClose();
+        navigate(`/leagues/${id}/info?settings=announce`);
+    }
+
     if (!createLeagueOpen) return null;
 
     if (created && createdLeague) {
@@ -507,6 +517,10 @@ export function CreateLeague() {
                             {codeCopied ? 'Code copied' : 'Or share the code'} <strong>{createdLeague.joinCode}</strong>
                             {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
                         </button>
+
+                        {createdMembership && discordOn && canAnnounce(createdLeague, season.now) && (
+                            <SignInWithDiscordButton label="Announce on Discord" onClick={handleAnnounce} style={{ width: '100%' }} />
+                        )}
 
                         <dl className="summary-card">
                             {createdMembership?.isPlaying ? (

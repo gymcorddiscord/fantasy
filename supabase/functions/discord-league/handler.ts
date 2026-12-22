@@ -1,0 +1,301 @@
+// Posts a league in the server's fantasy channel and looks after its private channel.
+// The browser calls this with the signed-in person's token:
+//   { action: 'post', leagueId, pitch, timeCommitment, beginners, maxTeams,
+//     channel, draftAt }                                                    league host only. channel: false means no private
+//                                                                           channel. draftAt is for drafts outside the site.
+//   { action: 'remove', leagueId }                                            league host only
+//   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
+//   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted
+//   { action: 'check' }                                                       anyone: is the bot set up right?
+// Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
+// 'sync' only copies what the database says, so calling it extra times changes nothing.
+
+import { announcement, channelName, leagueEmbed, type LeagueState } from './message.ts';
+import { checkSetup, findPlace, type Place } from './server.ts';
+
+export interface Config {
+    supabaseUrl: string;
+    serviceKey: string;
+    botToken: string;
+    /** Only needed if the test channel can't be found by name. */
+    testChannelId?: string | null;
+    siteUrl: string;
+    discordApi?: string;
+}
+
+const VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n, HISTORY = 1n << 16n;
+const MEMBER_ACCESS = String(VIEW | SEND | HISTORY);
+const BOT_ACCESS = String(VIEW | SEND | HISTORY | EMBED);
+
+/** Safe to show to the person who pressed the button. */
+class Problem extends Error {
+    constructor(message: string, public status = 400) {
+        super(message);
+    }
+}
+class DiscordError extends Error {
+    constructor(public status: number, public code: number, where: string, public details = '') {
+        super(`Discord ${status} (${code}) on ${where}`);
+    }
+}
+
+const CORS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-gymcord-site',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+
+export function makeHandler(cfg: Config) {
+    const api = cfg.discordApi ?? 'https://discord.com/api/v10';
+
+    async function discord(method: string, path: string, body?: unknown): Promise<any> {
+        for (let attempt = 0; ; attempt++) {
+            const r = await fetch(api + path, {
+                method,
+                headers: { Authorization: `Bot ${cfg.botToken}`, 'User-Agent': 'DiscordBot (https://gymcorddiscord.github.io, 1.0)', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+                body: body ? JSON.stringify(body) : undefined
+            });
+            if (r.status === 429 && attempt < 3) {
+                const wait = Number((await r.json().catch(() => ({}))).retry_after ?? 1);
+                if (wait <= 10) {
+                    await new Promise((ok) => setTimeout(ok, wait * 1000 + 50));
+                    continue;
+                }
+            }
+            if (!r.ok) {
+                const problem = await r.json().catch(() => ({}));
+                throw new DiscordError(r.status, problem.code ?? 0, `${method} ${path.replace(/\d{6,}/g, ':id')}`, JSON.stringify(problem.errors ?? ''));
+            }
+            return r.status === 204 ? null : r.json();
+        }
+    }
+    /** Already deleted by a person counts as deleted. */
+    const gone = (e: unknown) => e instanceof DiscordError && e.status === 404;
+
+    async function rpc(name: string, args: Record<string, unknown>): Promise<any> {
+        const r = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/${name}`, {
+            method: 'POST',
+            headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(args)
+        });
+        const text = await r.text();
+        const data = text ? JSON.parse(text) : null;
+        // 23514 is what the database functions raise for things the host can fix.
+        if (!r.ok) throw data?.code === '23514' && !/violates check/.test(data.message) ? new Problem(data.message) : new Error(`${name}: ${text}`);
+        return data;
+    }
+
+    async function signedIn(req: Request): Promise<string> {
+        const auth = req.headers.get('authorization') ?? '';
+        const r = await fetch(`${cfg.supabaseUrl}/auth/v1/user`, { headers: { apikey: cfg.serviceKey, Authorization: auth } });
+        const user = r.ok ? await r.json() : null;
+        if (!user?.id) throw new Problem('Log in first', 401);
+        return user.id;
+    }
+
+    const joinUrl = (s: LeagueState) => `${cfg.siteUrl}${s.discord.test ? 'beta/' : ''}#/join/${s.league.join_code}`;
+    const roleFor = (s: LeagueState) => (s.discord.test ? null : s.live_role_id);
+    const save = (league: number, patch: Record<string, unknown>, newPost = false) => rpc('discord_save', { p_league: league, p_patch: patch, p_new_post: newPost });
+
+    let botId: string | null = null;
+    let place: Place | null = null;
+    const where = async () => (place ??= await findPlace(discord, cfg.testChannelId));
+
+    /** Makes the league's private channel. Only the bot can see it until people are let in. */
+    async function makeChannel(s: LeagueState): Promise<string> {
+        const { guildId, categoryId } = await where();
+        if (!categoryId) {
+            place = null; // look again next time
+            throw new Problem("The bot can't find the Fantasy Leagues 3/3 category on Discord. Ask Christa to let it in there.");
+        }
+        botId ??= (await discord('GET', '/users/@me')).id as string;
+        const channel = await discord('POST', `/guilds/${guildId}/channels`, {
+            name: channelName(s.league.name, s.league.id),
+            type: 0,
+            parent_id: categoryId,
+            permission_overwrites: [
+                { id: guildId, type: 0, allow: '0', deny: String(VIEW) },
+                { id: botId, type: 1, allow: BOT_ACCESS, deny: '0' }
+            ]
+        }).catch((e) => {
+            // 30013: the server has 500 channels. The other one: the category has 50.
+            const full = e instanceof DiscordError && (e.code === 30013 || /MAX_CHANNELS/.test(e.details));
+            place = null; // in case the category was replaced: look again next time
+            throw full
+                ? new Problem(`Discord has no room for another league channel right now${s.discord.post_message_id ? '' : ", so your league wasn't posted"}. Pick No for the channel, or ask a Gymcord admin to clear out old ones.`)
+                : e;
+        });
+        // Saved right away, so a later failure can't leave a second channel behind.
+        await save(s.league.id, { channel_id: channel.id, guild_id: guildId, given_access: [] });
+        s.discord.channel_id = channel.id;
+        s.discord.given_access = [];
+        await discord('POST', `/channels/${channel.id}/messages`, {
+            content: `Welcome to ${channelName(s.league.name, s.league.id)}! Here are the league's rules.`,
+            embeds: [leagueEmbed(s, false)],
+            allowed_mentions: { parse: [] }
+        });
+        return channel.id;
+    }
+
+    /** Lets in everyone who is in the league, and takes out people the bot let in who have left. No roles involved. */
+    async function syncPeople(s: LeagueState): Promise<void> {
+        const channel = s.discord.channel_id;
+        if (!channel) return;
+        const has = new Set(s.discord.given_access);
+        const should = new Set(s.people);
+        const added: string[] = [];
+        for (const id of should) {
+            if (has.has(id)) continue;
+            try {
+                await discord('PUT', `/channels/${channel}/permissions/${id}`, { type: 1, allow: MEMBER_ACCESS, deny: '0' });
+                has.add(id);
+                added.push(id);
+            } catch (e) {
+                if (gone(e) && (e as DiscordError).code === 10003) {
+                    // Someone deleted the channel. Forget it; the next post makes a new one.
+                    await save(s.league.id, { channel_id: null, given_access: [] });
+                    s.discord.channel_id = null;
+                    return;
+                }
+                // Most likely not in the server yet. Tried again on the next run.
+                console.warn(`League ${s.league.id}: couldn't let someone in.`, String(e));
+            }
+        }
+        for (const id of [...has]) {
+            if (should.has(id)) continue;
+            try {
+                await discord('DELETE', `/channels/${channel}/permissions/${id}`);
+                has.delete(id);
+            } catch (e) {
+                if (gone(e)) has.delete(id);
+                else console.warn(`League ${s.league.id}: couldn't take someone out.`, String(e));
+            }
+        }
+        await save(s.league.id, { given_access: [...has] });
+        // One message, so new people get a ping that leads them to the channel.
+        if (added.length) {
+            await discord('POST', `/channels/${channel}/messages`, {
+                content: `Welcome ${added.map((id) => `<@${id}>`).join(' ')}!`,
+                allowed_mentions: { parse: [], users: added.slice(0, 100) }
+            }).catch((e) => console.warn(String(e)));
+        }
+    }
+
+    async function takeDown(s: LeagueState): Promise<void> {
+        const { post_channel_id: c, post_message_id: m } = s.discord;
+        if (m) await discord('DELETE', `/channels/${c}/messages/${m}`).catch((e) => { if (!gone(e)) throw e; });
+        await save(s.league.id, { status: 'closed', post_message_id: null });
+        s.discord.post_message_id = null;
+    }
+
+    /** Keeps the spots count right, and takes the post down when the league is full or has drafted. */
+    async function syncPost(s: LeagueState): Promise<void> {
+        const { post_channel_id: c, post_message_id: m } = s.discord;
+        if (!m) return;
+        if (s.draft_over || s.teams >= s.league.max_teams) return takeDown(s);
+        try {
+            await discord('PATCH', `/channels/${c}/messages/${m}`, { ...announcement(s, joinUrl(s), roleFor(s)), allowed_mentions: { parse: [] } });
+        } catch (e) {
+            if (!gone(e)) throw e;
+            await save(s.league.id, { status: 'closed', post_message_id: null });
+        }
+    }
+
+    async function post(user: string, test: boolean, b: any): Promise<unknown> {
+        const s: LeagueState = await rpc('discord_begin_post', {
+            p_league: b.leagueId, p_user: user, p_test: test, p_pitch: String(b.pitch ?? ''),
+            p_time: ['Low', 'Normal', 'High'].includes(b.timeCommitment) ? b.timeCommitment : 'Normal',
+            p_beginners: b.beginners === true, p_max_teams: Number.isInteger(b.maxTeams) ? b.maxTeams : null,
+            p_draft_at: Number.isNaN(Date.parse(b.draftAt)) ? null : new Date(b.draftAt).toISOString()
+        });
+        try {
+            if (!s.host_discord_id) throw new Problem('Log in with Discord to post a league');
+            if (!s.discord.post_message_id) {
+                await discord('GET', `/guilds/${(await where()).guildId}/members/${s.host_discord_id}`).catch((e) => {
+                    throw gone(e) ? new Problem('Join the Gymcord server on Discord first, then try again') : e;
+                });
+            }
+            if (!s.discord.channel_id && b.channel !== false) await makeChannel(s);
+            await syncPeople(s);
+            if (s.discord.post_message_id) {
+                await syncPost(s);
+            } else {
+                const { guildId, testChannelId } = await where();
+                const channel = s.discord.test ? testChannelId : s.live_channel_id;
+                const message = await discord('POST', `/channels/${channel}/messages`, announcement(s, joinUrl(s), roleFor(s)));
+                await save(s.league.id, { status: 'open', post_channel_id: channel, post_message_id: message.id, guild_id: guildId }, true);
+            }
+        } finally {
+            await save(s.league.id, { busy: false });
+        }
+        return { ok: true };
+    }
+
+    async function sync(leagueId: number, removePost = false): Promise<void> {
+        // A second person joining at the same moment waits for the first run, so nobody is missed.
+        for (let attempt = 0; attempt < 8; attempt++) {
+            const s: LeagueState | null = await rpc('discord_begin_sync', { p_league: leagueId });
+            if (s) {
+                try {
+                    if (removePost) await takeDown(s);
+                    await syncPeople(s);
+                    await syncPost(s);
+                } finally {
+                    await save(leagueId, { busy: false });
+                }
+                return;
+            }
+            const d = (await rpc('discord_league_state', { p_league: leagueId }))?.discord;
+            if (!d?.busy_since) return; // never posted
+            await new Promise((ok) => setTimeout(ok, 700));
+        }
+        if (removePost) throw new Problem('Still working on the last change. Try again in a minute.');
+    }
+
+    async function clearOverdue(): Promise<void> {
+        for (const id of (await rpc('discord_overdue', {})) ?? []) await sync(id);
+    }
+
+    // The health check needs no login, so repeat calls share one answer instead of asking Discord every time.
+    let checked: { at: number; result: ReturnType<typeof checkSetup> } | null = null;
+    const check = () => {
+        if (!checked || Date.now() - checked.at > 60_000) checked = { at: Date.now(), result: liveChannel().then((id) => checkSetup(discord, cfg.testChannelId, id)) };
+        return checked.result;
+    };
+    async function liveChannel(): Promise<string | null> {
+        const r = await fetch(`${cfg.supabaseUrl}/rest/v1/discord_settings?select=live_channel_id`, { headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` } });
+        if (!r.ok) throw new Error(`discord_settings: ${await r.text()}`);
+        return (await r.json())[0]?.live_channel_id ?? null;
+    }
+
+    return async (req: Request): Promise<Response> => {
+        const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+        if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+        if (req.method !== 'POST') return answer({ error: 'Not found' }, 404);
+        try {
+            const b = await req.json().catch(() => ({}));
+            if (b.action === 'check') return answer(await check());
+            if (b.action === 'tidy') {
+                await clearOverdue();
+                return answer({ ok: true });
+            }
+            const user = await signedIn(req);
+            if (!Number.isInteger(b.leagueId)) throw new Problem('Which league?');
+            let result: unknown = { ok: true };
+            if (b.action === 'post') result = await post(user, req.headers.get('x-gymcord-site') === 'test', b);
+            else if (b.action === 'remove') {
+                const s = await rpc('discord_league_state', { p_league: b.leagueId });
+                if (!s || s.league.commissioner_id !== user) throw new Problem('Only the league host can take the post down', 403);
+                await sync(b.leagueId, true);
+            } else if (b.action === 'sync') await sync(b.leagueId);
+            else throw new Problem('Unknown action');
+            await clearOverdue().catch((e) => console.warn(String(e)));
+            return answer(result);
+        } catch (e) {
+            if (e instanceof Problem) return answer({ error: e.message }, e.status);
+            console.error(e);
+            if (e instanceof DiscordError && e.code === 50013) return answer({ error: "The bot doesn't have permission to do that on Discord. Ask Christa to check its role." }, 502);
+            return answer({ error: "Couldn't reach Discord. Try again in a minute." }, 502);
+        }
+    };
+}

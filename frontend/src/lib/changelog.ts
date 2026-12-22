@@ -34,6 +34,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.57', date: '2026-12-23', changes: [
+        'League hosts can announce a league in #fantasy on the Gymcord Discord. The button is on League info.',
+        'The bot can make a private channel for your league and adds players when they join.',
+        'Leagues can have a team limit.'
+    ] },
     { version: 'v0.3.56', date: '2026-12-23', changes: [
         'You can now filter Gymnast stats by event, class, division, conference and school, and hide injured gymnasts.',
         'On computers, search, filters and columns share one row, so more of the table fits on the screen.'

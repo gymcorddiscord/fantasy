@@ -1,3 +1,4 @@
+import { syncDiscord } from '../lib/discord';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Sortable, { MultiDrag } from 'sortablejs';
@@ -222,6 +223,7 @@ export function ViewLeague() {
         setLeaving(true);
         try {
             await api.leaveLeague(membership.id);
+            syncDiscord(membership.leagueId);
             navigate('/home');
         } catch {
             setLeaving(false);

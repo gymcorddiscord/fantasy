@@ -66,6 +66,8 @@ img.school-logo {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     animation: toast-in 180ms ease-out;
 }
+/* The link's tap area fills the toast's height. */
+.toast a { pointer-events: auto; display: inline-block; margin: -10px -14px -10px 0; padding: 10px 14px; color: inherit; text-decoration: underline; }
 .toast--success { border-left-color: var(--success); }
 .toast--warning { border-left-color: var(--warning); }
 @keyframes toast-in {

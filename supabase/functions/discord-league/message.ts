@@ -1,0 +1,136 @@
+// What the bot writes. Everything a host typed goes through plain() first.
+
+export interface LeagueState {
+    league: {
+        id: number;
+        name: string;
+        join_code: string;
+        theme_text: string | null;
+        draft_style: 'autodraft' | 'live' | 'previously_drafted';
+        draft_order: string | null;
+        autodraft_start_at: string | null;
+        roster_size: number;
+        up_count: number;
+        count_score: number;
+        trade_mode: 'waiver' | 'no_trades' | 'none';
+        waiver_process_day: string | null;
+        manual_injury_trades: boolean | null;
+        season_ending_only: boolean | null;
+        any_reason_swaps?: boolean | null;
+        waiver_start_week?: number | null;
+        other_trade_rules: string | null;
+        max_teams: number;
+    };
+    host_name: string | null;
+    host_discord_id: string | null;
+    seconds: number;
+    teams: number;
+    people: string[];
+    draft_over: boolean;
+    /** Where the live site posts, and the role it pings, if any. */
+    live_channel_id: string | null;
+    live_role_id: string | null;
+    discord: {
+        status: string;
+        test: boolean;
+        pitch: string;
+        time_commitment: string;
+        beginners: boolean;
+        post_channel_id: string | null;
+        post_message_id: string | null;
+        channel_id: string | null;
+        given_access: string[];
+        /** For a draft outside the site, if the host gave a time. */
+        draft_at: string | null;
+    };
+}
+
+/** Host text as plain words: no links, no pings, no Discord formatting. */
+export function plain(s: string | null | undefined, max = 500): string {
+    return (s ?? '')
+        // Hidden characters can flip text around or break up a link so the next line misses it.
+        .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u00ad\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '')
+        .replace(/([a-z][a-z0-9+.-]*:\/\/|www\.|discord\.gg\/|discord(app)?\.com\/)\S*/gi, '')
+        .replace(/([\\*_~`|>#[\]()<@])/g, '\\$1')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+        .slice(0, max);
+}
+
+const ORDER: Record<string, string> = { snake: 'snake order', rotating: 'rotating order', fixed: 'same order every round' };
+const DAY: Record<string, string> = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
+
+// Discord shows these in each reader's own time zone.
+function timeText(iso: string): string {
+    const at = Math.floor(new Date(iso).getTime() / 1000);
+    return `<t:${at}:F> (<t:${at}:R>)`;
+}
+
+function draftText({ league, seconds, discord }: LeagueState): string {
+    if (league.draft_style === 'previously_drafted') {
+        return `This league holds its own draft outside the site. After it, you add your gymnasts on the site.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
+    }
+    const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}` : '';
+    const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : 'Draft time not set yet.';
+    if (league.draft_style === 'live') {
+        const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
+        return `Live draft on the site${order}. ${pick} a pick.\n${when}\nCan't make it? The site picks from your draft list.`;
+    }
+    return `Autodraft${order}. Rank the gymnasts you want, and the site drafts your team.\n${when}`;
+}
+
+function tradeText({ league }: LeagueState): string {
+    const lines: string[] = [];
+    if (league.trade_mode === 'waiver') {
+        const day = DAY[(league.waiver_process_day ?? 'wed').slice(0, 3)] ?? 'Wednesday';
+        lines.push(`Waiver wire. Put in claims during the week, and the site hands them out ${day}s at 11:59 PM ET.`);
+        if ((league.waiver_start_week ?? 2) > 2) lines.push(`Waivers start in Week ${league.waiver_start_week}.`);
+        if (league.manual_injury_trades && league.any_reason_swaps) lines.push('You can also ask the host for a swap with the draft pool.');
+        else if (league.manual_injury_trades) lines.push(league.season_ending_only ? 'You can ask the host for a swap after a season-ending injury.' : 'You can ask the host for an injury swap.');
+    } else if (league.trade_mode === 'no_trades') {
+        lines.push('Host-approved trades. Ask the host for a swap with the draft pool.');
+    } else {
+        lines.push('No trades.');
+    }
+    const rules = plain(league.other_trade_rules, 600);
+    if (rules) lines.push(`**House rules:** ${rules}`);
+    return lines.join('\n');
+}
+
+export function leagueEmbed(s: LeagueState, forPost: boolean) {
+    const { league, discord } = s;
+    const theme = plain(league.theme_text, 200);
+    const facts = [
+        ...(theme ? [`🎨 **Theme:** ${theme}`] : []),
+        `⏱️ **Time commitment:** ${discord.time_commitment}`,
+        `🔰 **Good for beginners?** ${discord.beginners ? 'Yes' : 'No'}`
+    ].join('\n');
+    const fields = [
+        { name: '📋 Draft', value: draftText(s) },
+        { name: '🔁 Trades', value: tradeText(s) },
+        { name: '🤸 Team format', value: `${league.roster_size} gymnasts per team\n${league.up_count} up / ${league.count_score} count` }
+    ];
+    if (forPost) fields.push({ name: '👥 Spots', value: `${s.teams} of ${league.max_teams} taken` });
+    return {
+        title: plain(league.name, 200) || 'New league',
+        description: `${plain(discord.pitch)}\n\n${facts}`,
+        fields,
+        ...(forPost ? { footer: { text: 'Please only join if you have time to play, and keep to 5 drafts at a time so everyone gets a turn.' } } : {})
+    };
+}
+
+export function announcement(s: LeagueState, joinUrl: string, roleId: string | null) {
+    const host = s.host_discord_id ? `<@${s.host_discord_id}>` : plain(s.host_name, 80) || 'a Gymcord member';
+    return {
+        content: `${roleId ? `<@&${roleId}> ` : ''}New league, hosted by ${host}`,
+        embeds: [leagueEmbed(s, true)],
+        components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Join league', url: joinUrl }] }],
+        // The only ping allowed is the fantasy role.
+        allowed_mentions: { parse: [], roles: roleId ? [roleId] : [] }
+    };
+}
+
+export function channelName(name: string, id: number): string {
+    const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+    return slug || `league-${id}`;
+}
