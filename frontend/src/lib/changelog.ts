@@ -19,6 +19,10 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.15.1', date: '2026-12-22', changes: [
+        'Better search on gymnast stats: exact matches come first, then names and schools that start with what you typed. \u201cgreen\u201d now finds Greenville gymnasts too.',
+        'On phones, gymnast stats show one column per event, so all four fit on the screen. Averages are in the Columns menu.'
+    ] },
     { version: 'v0.3.15', date: '2026-12-22', changes: [
         'League hosts can have the site draw the autodraft team order at random, when creating a league or in League settings.'
     ] },

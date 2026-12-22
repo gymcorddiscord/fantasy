@@ -3,7 +3,8 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 're
 import { LoadingIndicator } from 'gymcord-design-system';
 import { api, Division, filterGymnasts, Gymnast, NcaaTeam } from '../lib/api';
 import { Category, MetricSet } from '../lib/scoreMetrics';
-import { rankBySearch } from '../lib/search';
+import { rankBySearch, rankSchools } from '../lib/gymnastSearch';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 
 // Plain geometric glyph, not an emoji — every other icon in this table
 // (⌄ ▲ ▼ × → ↗ ↘) is a monochrome character that inherits currentColor,
@@ -70,8 +71,8 @@ function ColumnFilterPopover({
         };
     }, [open]);
 
-    const visibleOptions = searchable && search
-        ? options.filter(o => o.label.toLowerCase().includes(search.toLowerCase()))
+    const visibleOptions = searchable
+        ? rankSchools(options.map(o => ({ ...o, slug: o.value, name: o.label, shortName: o.label })), search)
         : options;
 
     return (
@@ -176,14 +177,19 @@ const INFO_COLUMNS: { key: 'university' | 'division'; label: string }[] = [
 // them back on via the Columns menu, and that choice then persists.
 const DEFAULT_HIDDEN_COLUMNS = ['university', 'division', 'vault-last', 'bars-last', 'beam-last', 'floor-last'];
 
-function loadHiddenColumns(): Set<string> {
+// Phones start with one column per event, so all four events fit without
+// scrolling sideways. They keep their own choices, apart from bigger screens.
+const PHONE_COLUMNS_STORAGE_KEY = 'gymcordGymnastsColumnsPhone';
+const PHONE_DEFAULT_HIDDEN_COLUMNS = [...DEFAULT_HIDDEN_COLUMNS, 'vault-avg', 'bars-avg', 'beam-avg', 'floor-avg'];
+
+function loadHiddenColumns(phone: boolean): Set<string> {
     try {
-        const raw = localStorage.getItem(COLUMNS_STORAGE_KEY);
+        const raw = localStorage.getItem(phone ? PHONE_COLUMNS_STORAGE_KEY : COLUMNS_STORAGE_KEY);
         if (raw) return new Set(JSON.parse(raw));
     } catch {
         // fall through to defaults
     }
-    return new Set(DEFAULT_HIDDEN_COLUMNS);
+    return new Set(phone ? PHONE_DEFAULT_HIDDEN_COLUMNS : DEFAULT_HIDDEN_COLUMNS);
 }
 
 const EVENT_DETAIL_ROW: { key: keyof Gymnast['eventAverages']; label: string }[] = [
@@ -476,7 +482,10 @@ export function Gymnasts() {
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [metrics, setMetrics] = useState<Record<number, Record<Category, MetricSet>>>({});
     const [sort, setSort]         = useState<SortState | null>({ key: 'aa4', dir: 'desc' });
-    const [hiddenCols, setHiddenCols] = useState<Set<string>>(() => loadHiddenColumns());
+    const isPhone = useMediaQuery(MOBILE_QUERY);
+    const [phoneHidden, setPhoneHidden] = useState(() => loadHiddenColumns(true));
+    const [wideHidden, setWideHidden] = useState(() => loadHiddenColumns(false));
+    const [hiddenCols, setHiddenCols] = isPhone ? [phoneHidden, setPhoneHidden] : [wideHidden, setWideHidden];
     const [columnsMenuOpen, setColumnsMenuOpen] = useState(false);
 
     // Load teams once.
@@ -513,20 +522,25 @@ export function Gymnasts() {
     // Typing stays smooth: the box updates first and the table catches up.
     const search = useDeferredValue(searchText);
     const items = useMemo(
-        () => filterGymnasts(all, { teams: [...selectedTeams], divisions: [...selectedDivisions] as Division[], search }),
-        [all, selectedTeams, selectedDivisions, search]
+        () => filterGymnasts(all, { teams: [...selectedTeams], divisions: [...selectedDivisions] as Division[] }),
+        [all, selectedTeams, selectedDivisions]
     );
+
+    // Picking a column while searching sorts the results by it, until the search changes.
+    const [sortedSearch, setSortedSearch] = useState<string | null>(null);
+    const bestMatchFirst = Boolean(search.trim()) && sortedSearch !== search;
 
     const [shown, setShown] = useState(PAGE_SIZE);
     const sortedItems = useMemo(() => {
-        // While searching, best matches come first (unless a column sort is picked).
-        const base = search.trim() ? rankBySearch(items, search, (a, b) => a.lastName.localeCompare(b.lastName)) : items;
-        if (!sort) return base;
-        return base
+        const matches = rankBySearch(items, search);
+        if (!sort) return matches;
+        const sorted = matches
             .map(g => ({ g, value: getSortValue(g, metrics, sort.key) }))
             .sort((a, b) => compareValues(a.value, b.value, sort.dir))
             .map(({ g }) => g);
-    }, [items, metrics, sort, search]);
+        // Best matches come first, each group in the table's order, unless a column was picked for this search.
+        return bestMatchFirst ? rankBySearch(sorted, search) : sorted;
+    }, [items, metrics, sort, search, bestMatchFirst]);
 
     const resultsLabel = useMemo(() => {
         if (error) return null;
@@ -540,14 +554,16 @@ export function Gymnasts() {
     const drawn = Math.max(useDeferredValue(wanted), Math.min(FIRST_ROWS, wanted));
 
     function handleSort(key: SortKey) {
+        setSortedSearch(searchText);
         setSort(prev => {
-            if (prev?.key === key) return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' };
+            // Results in best-match order show no arrow, so the first tap sorts instead of reversing.
+            if (prev?.key === key && !bestMatchFirst) return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' };
             return { key, dir: key === 'name' || key === 'university' || key === 'division' ? 'asc' : 'desc' };
         });
     }
 
     function sortIndicator(key: SortKey) {
-        if (sort?.key !== key) return null;
+        if (sort?.key !== key || bestMatchFirst) return null;
         return <span className="th-sort-arrow" aria-hidden="true">{sort.dir === 'asc' ? '▲' : '▼'}</span>;
     }
 
@@ -555,7 +571,7 @@ export function Gymnasts() {
         setHiddenCols(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id); else next.add(id);
-            localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify([...next]));
+            localStorage.setItem(isPhone ? PHONE_COLUMNS_STORAGE_KEY : COLUMNS_STORAGE_KEY, JSON.stringify([...next]));
             return next;
         });
     }
