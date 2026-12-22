@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { injuryLabel } from '../lib/injury';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Sortable from 'sortablejs';
 import {
@@ -757,7 +758,7 @@ function StatusIcons({ gymnast, status }: { gymnast: Gymnast; status: GymnastSta
             {gymnast.injuryStatus !== 'healthy' && (
                 <span
                     className={`lu-icon lu-icon--injury-${gymnast.injuryStatus}`}
-                    title={`${gymnast.injuryStatus === 'long_term' ? 'Out long term' : 'Day-to-day injury'}${gymnast.injuryNote ? `: ${gymnast.injuryNote}` : ''}`}
+                    title={`${injuryLabel(gymnast.injuryStatus, gymnast.injuryNote)}${gymnast.injuryNote ? `: ${gymnast.injuryNote}` : ''}`}
                 >
                     <InjuryIcon size={14} />
                 </span>

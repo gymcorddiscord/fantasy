@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { injuryLabel } from '../lib/injury';
 import { Dialog, LoadingIndicator } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -124,7 +125,7 @@ export function GymnastSheet({
 
                 {gymnast.injuryStatus !== 'healthy' && (
                     <div className={`gsheet__injury gsheet__injury--${gymnast.injuryStatus}`}>
-                        {gymnast.injuryStatus === 'long_term' ? 'Out long term' : 'Day-to-day injury'}
+                        {injuryLabel(gymnast.injuryStatus, gymnast.injuryNote)}
                         {gymnast.injuryNote ? `: ${gymnast.injuryNote}` : ''}
                     </div>
                 )}
