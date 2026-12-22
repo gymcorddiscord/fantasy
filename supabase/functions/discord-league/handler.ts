@@ -100,11 +100,15 @@ export function makeHandler(cfg: Config) {
     /** Makes the league's private channel. Only the bot can see it until people are let in. */
     async function makeChannel(s: LeagueState): Promise<string> {
         const { guildId, categoryId } = await where();
+        if (!categoryId) {
+            place = null; // look again next time
+            throw new Problem("The bot can't find the Fantasy Leagues 3/3 category on Discord. Ask Christa to let it in there.");
+        }
         botId ??= (await discord('GET', '/users/@me')).id as string;
         const channel = await discord('POST', `/guilds/${guildId}/channels`, {
             name: channelName(s.league.name, s.league.id),
             type: 0,
-            ...(categoryId ? { parent_id: categoryId } : {}),
+            parent_id: categoryId,
             permission_overwrites: [
                 { id: guildId, type: 0, allow: '0', deny: String(VIEW) },
                 { id: botId, type: 1, allow: BOT_ACCESS, deny: '0' }
