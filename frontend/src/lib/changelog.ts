@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.53', date: '2026-12-22', changes: [
+        'New FAQ page with answers about drafting, lineups, scores, trades, hosting and privacy. The link is at the bottom of every page.'
+    ] },
     { version: 'v0.3.52', date: '2026-12-22', changes: [
         'Leagues can have the waiver wire and host-approved trades together.',
         'League hosts can pick the week waivers start.',
