@@ -37,6 +37,7 @@ import {
     PawPrintIcon,
     SegmentedToggle,
     ShootingStarIcon,
+    SignInWithDiscordButton,
     SnowflakeIcon,
     SparkleIcon,
     StarIcon,
@@ -532,9 +533,7 @@ export function CreateLeague() {
                         </button>
 
                         {createdMembership && canAnnounce(createdLeague, season.now) && (
-                            <Button variant="secondary" onClick={handleAnnounce} style={{ width: '100%' }}>
-                                Announce on Discord
-                            </Button>
+                            <SignInWithDiscordButton label="Announce on Discord" onClick={handleAnnounce} style={{ width: '100%' }} />
                         )}
 
                         <dl className="summary-card">

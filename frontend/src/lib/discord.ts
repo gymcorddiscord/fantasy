@@ -12,6 +12,7 @@ export interface LeagueDiscord {
     timeCommitment: TimeCommitment;
     beginners: boolean;
     isUp: boolean;
+    postUrl: string | null;
     guildId: string | null;
     channelId: string | null;
 }
@@ -35,6 +36,7 @@ export async function fetchLeagueDiscord(leagueId: number): Promise<LeagueDiscor
         timeCommitment: data.time_commitment,
         beginners: data.beginners,
         isUp: Boolean(data.post_message_id),
+        postUrl: data.post_message_id ? `https://discord.com/channels/${data.guild_id}/${data.post_channel_id}/${data.post_message_id}` : null,
         guildId: data.guild_id,
         channelId: data.channel_id
     };

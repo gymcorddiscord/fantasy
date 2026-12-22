@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, LoadingIndicator } from 'gymcord-design-system';
+import { Button, LoadingIndicator, SignInWithDiscordButton } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
@@ -125,11 +125,13 @@ export function LeagueInfo() {
 
             {(channelUrl || (isHost && canAnnounce(league, season.now))) && (
                 <div className="li-discord">
-                    {isHost && canAnnounce(league, season.now) && (
+                    {isHost && canAnnounce(league, season.now) && (discord?.isUp ? (
                         <Button variant="secondary" onClick={() => openSettings('announce')}>
-                            {discord?.isUp ? 'Edit Discord post' : 'Announce on Discord'}
+                            Edit Discord post
                         </Button>
-                    )}
+                    ) : (
+                        <SignInWithDiscordButton label="Announce on Discord" onClick={() => openSettings('announce')} />
+                    ))}
                     {channelUrl && (
                         <a className="gds-button gds-button--tertiary" href={channelUrl} target="_blank" rel="noreferrer">
                             Open league channel
@@ -277,9 +279,10 @@ export function LeagueInfo() {
                     teamCount={teams.length}
                     discord={discord}
                     onClose={closeSettings}
-                    onDone={(message) => {
+                    onDone={async (message) => {
                         closeSettings();
-                        toast(message, 'success');
+                        const postUrl = (await fetchLeagueDiscord(league.id))?.postUrl;
+                        toast(message, 'success', postUrl ? { href: postUrl, label: 'See it' } : undefined);
                         load().catch(() => {});
                     }}
                 />

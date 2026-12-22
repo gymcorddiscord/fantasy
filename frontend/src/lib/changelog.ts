@@ -43,6 +43,10 @@ const DISCORD_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [{ version: 'v0.3.30', date: '2026-12-22', changes: [
+        'The Announce on Discord button is now purple with the Discord icon.',
+        'After you post a league on Discord, the message has a link to the post.'
+    ] }] : []),
     ...(IS_TEST_SITE ? [DISCORD_RELEASE] : []),
     { version: 'v0.3.28', date: '2026-12-22', changes: [
         'Lineups on phones list your best scores first on every event, with injured and bye week gymnasts in their own group below.',
