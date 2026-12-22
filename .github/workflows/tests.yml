@@ -1,0 +1,96 @@
+name: Tests
+
+# Checks the branch that was pushed, on a throwaway copy of the site and its database.
+# Nothing here touches the real database, and it needs no secrets. How it works: tests/README.md
+# This reports problems. Publishing is deploy.yml's job and doesn't wait for it.
+
+on:
+  push:
+    branches: [main, beta]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # The site finds the design system in the folder next to its own.
+      - uses: actions/checkout@v4
+        with:
+          path: fantasy
+      - uses: actions/checkout@v4
+        with:
+          repository: gymcorddiscord/gymcord-design-system
+          path: gymcord-design-system
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            fantasy/frontend/package-lock.json
+            fantasy/tests/package-lock.json
+            gymcord-design-system/package-lock.json
+      - name: Install
+        run: |
+          (cd gymcord-design-system && npm ci && npm run build)
+          npm ci --prefix fantasy/frontend
+          npm ci --prefix fantasy/tests
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql faketime
+
+      - name: Unit tests
+        run: npm run unit
+        working-directory: fantasy/tests
+      - name: Database tests
+        if: ${{ !cancelled() }}
+        run: npm run database
+        working-directory: fantasy/tests
+      - name: Build both sites
+        id: build
+        if: ${{ !cancelled() }}
+        run: npm run build
+        working-directory: fantasy/tests
+      - name: Get a browser
+        id: browser
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npx playwright install --with-deps chromium
+        working-directory: fantasy/tests
+      - name: Site tests (phone, computer and live)
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: npm run site
+        working-directory: fantasy/tests
+      - name: Speed tests
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: npm run speed
+        working-directory: fantasy/tests
+      - name: Keep the pictures of what went wrong
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            fantasy/tests/playwright-report
+            fantasy/tests/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  packages:
+    name: Packages with known problems
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Only what ships to players. Build tools never reach the site.
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: frontend
