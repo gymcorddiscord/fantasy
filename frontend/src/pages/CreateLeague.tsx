@@ -1,4 +1,4 @@
-import { canAnnounce } from '../lib/discord';
+import { canAnnounce, useDiscordPosting } from '../lib/discord';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
@@ -291,6 +291,7 @@ export function CreateLeague() {
     const [countScore, setCountScore] = useState(5);
     const [activePresetLabel, setActivePresetLabel] = useState<string | null>('Standard');
 
+    const discordOn = useDiscordPosting();
     const [draftStyle, setDraftStyle] = useState<DraftStyle>('previously_drafted');
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
     const [firstPick, setFirstPick] = useState<'joined' | 'random'>('joined');
@@ -517,7 +518,7 @@ export function CreateLeague() {
                             {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
                         </button>
 
-                        {createdMembership && canAnnounce(createdLeague, season.now) && (
+                        {createdMembership && discordOn && canAnnounce(createdLeague, season.now) && (
                             <SignInWithDiscordButton label="Announce on Discord" onClick={handleAnnounce} style={{ width: '100%' }} />
                         )}
 

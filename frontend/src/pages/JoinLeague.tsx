@@ -204,7 +204,7 @@ export function JoinLeague() {
                                 <dt>Draft</dt>
                                 <dd>
                                     {league.draftStyle === 'previously_drafted'
-                                        ? `Already held. Add the ${league.rosterSize} gymnasts you drafted after you join.`
+                                        ? `Held outside this site. You add your ${league.rosterSize} gymnasts after the draft.`
                                         : league.autodraftCompletedAt
                                           ? 'The draft is already done.'
                                           : league.autodraftStartAt
@@ -268,7 +268,7 @@ export function JoinLeague() {
         const next = isPreDraft(league)
             ? { text: league.draftStyle === 'live' ? 'Next, rank the gymnasts you want before the live draft.' : 'Next, rank the gymnasts you want so the autodraft can pick for you.', button: 'Go to my draft list', addsRoster: false }
             : league.draftStyle === 'previously_drafted' && season.phase === 'preseason'
-              ? { text: 'Next, add the gymnasts you drafted.', button: 'Add my gymnasts', addsRoster: true }
+              ? { text: 'After your league drafts, add your gymnasts here.', button: 'Add my gymnasts', addsRoster: true }
               : { text: '', button: 'Go to my league', addsRoster: false };
         return (
             <main className="page-narrow">

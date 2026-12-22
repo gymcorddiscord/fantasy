@@ -13,9 +13,6 @@ Deno.serve(
         supabaseUrl: need('SUPABASE_URL'),
         serviceKey: need('SUPABASE_SERVICE_ROLE_KEY'),
         botToken: need('DISCORD_BOT_TOKEN'),
-        // Leave this unset while testing: then every post goes to the test channel and pings nobody.
-        postChannelId: Deno.env.get('DISCORD_FANTASY_CHANNEL_ID') ?? null,
-        pingRoleId: Deno.env.get('DISCORD_FANTASY_ROLE_ID') ?? null,
-        siteUrl: 'https://gymcorddiscord.github.io/gymcord-fantasy-web-app/'
+        siteUrl: 'https://gymcorddiscord.github.io/fantasy/'
     })
 );

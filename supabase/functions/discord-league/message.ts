@@ -6,9 +6,9 @@ export interface LeagueState {
         name: string;
         join_code: string;
         theme_text: string | null;
-        draft_style: 'autodraft' | 'live';
+        draft_style: 'autodraft' | 'live' | 'previously_drafted';
         draft_order: string | null;
-        autodraft_start_at: string;
+        autodraft_start_at: string | null;
         roster_size: number;
         up_count: number;
         count_score: number;
@@ -27,6 +27,9 @@ export interface LeagueState {
     teams: number;
     people: string[];
     draft_over: boolean;
+    /** Where the live site posts, and the role it pings, if any. */
+    live_channel_id: string | null;
+    live_role_id: string | null;
     discord: {
         status: string;
         test: boolean;
@@ -37,13 +40,17 @@ export interface LeagueState {
         post_message_id: string | null;
         channel_id: string | null;
         given_access: string[];
+        /** For a draft outside the site, if the host gave a time. */
+        draft_at: string | null;
     };
 }
 
 /** Host text as plain words: no links, no pings, no Discord formatting. */
 export function plain(s: string | null | undefined, max = 500): string {
     return (s ?? '')
-        .replace(/(https?:\/\/|www\.|discord\.gg\/)\S*/gi, '')
+        // Hidden characters can flip text around or break up a link so the next line misses it.
+        .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u00ad\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '')
+        .replace(/([a-z][a-z0-9+.-]*:\/\/|www\.|discord\.gg\/|discord(app)?\.com\/)\S*/gi, '')
         .replace(/([\\*_~`|>#[\]()<@])/g, '\\$1')
         .replace(/\n{3,}/g, '\n\n')
         .trim()
@@ -53,11 +60,18 @@ export function plain(s: string | null | undefined, max = 500): string {
 const ORDER: Record<string, string> = { snake: 'snake order', rotating: 'rotating order', fixed: 'same order every round' };
 const DAY: Record<string, string> = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
 
-function draftText({ league, seconds }: LeagueState): string {
+// Discord shows these in each reader's own time zone.
+function timeText(iso: string): string {
+    const at = Math.floor(new Date(iso).getTime() / 1000);
+    return `<t:${at}:F> (<t:${at}:R>)`;
+}
+
+function draftText({ league, seconds, discord }: LeagueState): string {
+    if (league.draft_style === 'previously_drafted') {
+        return `This league holds its own draft outside the site. After it, you add your gymnasts on the site.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
+    }
     const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}` : '';
-    const at = Math.floor(new Date(league.autodraft_start_at).getTime() / 1000);
-    // Discord shows these in each reader's own time zone.
-    const when = `<t:${at}:F> (<t:${at}:R>)`;
+    const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : 'Draft time not set yet.';
     if (league.draft_style === 'live') {
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
         return `Live draft on the site${order}. ${pick} a pick.\n${when}\nCan't make it? The site picks from your draft list.`;
@@ -98,7 +112,7 @@ export function leagueEmbed(s: LeagueState, forPost: boolean) {
     ];
     if (forPost) fields.push({ name: '👥 Spots', value: `${s.teams} of ${league.max_teams} taken` });
     return {
-        title: plain(league.name, 200),
+        title: plain(league.name, 200) || 'New league',
         description: `${plain(discord.pitch)}\n\n${facts}`,
         fields,
         ...(forPost ? { footer: { text: 'Please only join if you have time to play, and keep to 5 drafts at a time so everyone gets a turn.' } } : {})

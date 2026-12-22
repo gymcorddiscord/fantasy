@@ -33,7 +33,7 @@ const PRACTICE_RELEASE: Release = {
     ]
 };
 
-// Test site only until DISCORD_POSTS (lib/discord.ts) is turned on for the live site.
+// The live site got announcing in v0.3.57, with its own entry.
 const DISCORD_RELEASE: Release = {
     version: 'v0.3.29', date: '2026-12-22', changes: [
         'League hosts can announce an autodraft or live draft league on Discord, from League info.',
@@ -101,6 +101,17 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.57', date: '2026-12-22', changes: IS_TEST_SITE
+        ? [
+              'Any league can be announced on Discord now, including ones that draft outside the site.',
+              'When you announce a league, you choose if the bot makes a private channel for it.'
+          ]
+        : [
+              'League hosts can announce a league in #fantasy on the Gymcord Discord. The button is on League info.',
+              'The bot can make a private channel for your league and adds players when they join.',
+              'Leagues can have a team limit.'
+          ]
+    },
     { version: 'v0.3.54', date: '2026-12-22', changes: [
         'A team with no lineup 3 weeks in a row is removed, and its gymnasts go back to the draft pool. Lineups warns you after 2 missed weeks.',
         'Removed teams keep the points they earned. The league host can bring a team back from the Host tab in Trades.',

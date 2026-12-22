@@ -42,7 +42,7 @@ const NEEDED: [string, bigint][] = [
 const ADMIN = 1n << 3n;
 
 /** A yes/no health check. Gives away no names or ids. */
-export async function checkSetup(discord: Discord, testChannelId: string | null = null) {
+export async function checkSetup(discord: Discord, testChannelId: string | null = null, liveChannelId: string | null = null) {
     const place = await findPlace(discord, testChannelId);
     const me = await discord('GET', '/users/@me');
     const member = await discord('GET', `/guilds/${place.guildId}/members/${me.id}`);
@@ -67,6 +67,8 @@ export async function checkSetup(discord: Discord, testChannelId: string | null 
         categoryFound: place.categoryId !== null,
         missingInServer: missing(server),
         missingInTestChannel: missing(await inside(place.testChannelId).catch(() => 0n), NEEDED.slice(0, 4)),
+        // Null: the live site has no channel set.
+        missingInLiveChannel: liveChannelId ? missing(await inside(liveChannelId).catch(() => 0n), NEEDED.slice(0, 4)) : null,
         missingInCategory: place.categoryId ? missing(await inside(place.categoryId).catch(() => 0n)) : null
     };
 }

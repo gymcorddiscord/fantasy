@@ -12,7 +12,7 @@ import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
 import { useToast } from '../components/Toast';
 import { AnnounceDialog } from '../components/AnnounceDialog';
-import { canAnnounce, DISCORD_POSTS, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord } from '../lib/discord';
+import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord, useDiscordPosting } from '../lib/discord';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
@@ -59,6 +59,7 @@ export function LeagueInfo() {
     const [hostName, setHostName] = useState<string | null>(null);
     const [maxRoster, setMaxRoster] = useState(0);
     const [discord, setDiscord] = useState<LeagueDiscord | null>(null);
+    const discordOn = useDiscordPosting();
 
     async function load() {
         const m = await api.getMembershipById(Number(membershipId));
@@ -66,15 +67,15 @@ export function LeagueInfo() {
             navigate('/home');
             return;
         }
-        const [t, lr] = await Promise.all([fetchLeagueTeams(m.leagueId), api.rosterForLeague(m.leagueId)]);
+        const [t, lr, d] = await Promise.all([fetchLeagueTeams(m.leagueId), api.rosterForLeague(m.leagueId), fetchLeagueDiscord(m.leagueId)]);
         const counts = new Map<number, number>();
         for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
         setMaxRoster(Math.max(0, ...Array.from(counts.values())));
         const hostTeam = t.find((x) => x.userId === m.league.commissionerId);
         setHostName(hostTeam ? hostTeam.ownerName : await fetchDisplayName(m.league.commissionerId).catch(() => null));
         setTeams(t);
+        setDiscord(d);
         setMembership(m);
-        if (DISCORD_POSTS) setDiscord(await fetchLeagueDiscord(m.leagueId));
     }
 
     useEffect(() => {
@@ -95,7 +96,9 @@ export function LeagueInfo() {
     const isHost = withHostOverride(membership.id, Boolean(user && league.commissionerId === user.id));
     const host = teams.find((t) => t.userId === league.commissionerId);
     const which = params.get('settings');
-    const announceOpen = isHost && which === 'announce' && canAnnounce(league, season.now);
+    // A post that's up can still be changed or taken down when announcing is switched off.
+    const mayAnnounce = isHost && (discordOn || Boolean(discord?.isUp)) && canAnnounce(league, season.now);
+    const announceOpen = mayAnnounce && which === 'announce';
     const channelUrl = discordChannelUrl(discord);
     const teamOpen = which === 'team';
     const leagueOpen = isHost && which === 'league';
@@ -124,9 +127,9 @@ export function LeagueInfo() {
                 </div>
             </header>
 
-            {(channelUrl || (isHost && canAnnounce(league, season.now))) && (
+            {(channelUrl || mayAnnounce) && (
                 <div className="li-discord">
-                    {isHost && canAnnounce(league, season.now) && (discord?.isUp ? (
+                    {mayAnnounce && (discord?.isUp ? (
                         <Button variant="secondary" onClick={() => openSettings('announce')}>
                             Edit Discord post
                         </Button>
