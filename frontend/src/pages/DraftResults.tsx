@@ -76,7 +76,7 @@ export function DraftResults() {
 
     if (failed) {
         return (
-            <main className="page page--wide dr">
+            <main className="page page--wide dr" data-load-failed>
                 <h1 className="tr-title">Draft results</h1>
                 <p className="tr-error">Couldn't load the draft results. Check your connection and try again.</p>
                 <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>

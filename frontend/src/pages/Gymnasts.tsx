@@ -863,7 +863,7 @@ export function Gymnasts() {
                 </div>
             </div>
 
-            {error && <div className="form-error">{error}</div>}
+            {error && <div className="form-error" data-load-failed>{error}</div>}
 
             <div className="table-scroll">
                 <table className="gymnast-table">

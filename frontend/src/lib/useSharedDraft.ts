@@ -26,6 +26,8 @@ export interface DraftView {
     undos: number;
     ends_at: number | null;
     paused_ms: number | null;
+    /** Missing until the database step for this is applied. */
+    auto_paused?: boolean;
     autopick: boolean;
     /** Teams whose player has the draft room open. */
     here: number[];
@@ -278,6 +280,7 @@ export function useSharedDraft({
             picks,
             endsAt: view.ends_at == null ? null : view.ends_at - skew.current.ms,
             pausedMs: view.paused_ms,
+            autoPaused: view.auto_paused ?? false,
             list: list.filter((id) => !taken.has(id)),
             autopick: view.autopick,
             ...(view.phase === 'lobby' ? patch : {})

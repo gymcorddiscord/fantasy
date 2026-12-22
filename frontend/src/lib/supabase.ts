@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { watchedFetch } from './outage';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -13,4 +14,6 @@ if (!url || !anonKey) {
 // The live site sends nothing and always runs on the real date.
 const isTestSite = import.meta.env.VITE_SITE_ENV === 'test' || import.meta.env.DEV;
 
-export const supabase = createClient(url, anonKey, isTestSite ? { global: { headers: { 'x-gymcord-site': 'test' } } } : undefined);
+export const supabase = createClient(url, anonKey, {
+    global: { fetch: watchedFetch, ...(isTestSite ? { headers: { 'x-gymcord-site': 'test' } } : {}) }
+});

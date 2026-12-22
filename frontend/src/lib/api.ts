@@ -389,8 +389,10 @@ function toMetrics(rows: any[]): Record<number, Record<Category, MetricSet>> {
 /** The signed-in user's id from the saved session, without a trip to the auth server. The database checks every read and write itself. */
 async function sessionUser(): Promise<{ id: string } | null> {
     const {
-        data: { session }
+        data: { session },
+        error
     } = await supabase.auth.getSession();
+    if (!session && error) throw error; // couldn't check the login: not the same as logged out
     return session?.user ?? null;
 }
 

@@ -181,6 +181,39 @@ export async function fetchWeekScores(gymnastIds: number[], seasonYear: number, 
     return (data || []).map((r) => ({ gymnastId: r.gymnast_id, event: r.event, score: Number(r.score) }));
 }
 
+/** "school|date|event" for every score that has loaded this week, for the schools asked about. */
+export type ScoresIn = Set<string>;
+
+const scoresInKey = (teamId: number, date: string, event: Event) => `${teamId}|${date}|${event}`;
+
+/** Null if we can't tell (the page still works, and past meets count as loaded). */
+export async function fetchScoresIn(teamIds: number[], seasonYear: number, weekNumber: number): Promise<ScoresIn | null> {
+    const { data, error } = await supabase
+        .from('team_scores_in')
+        .select('ncaa_team_id, meet_date, event')
+        .eq('season_year', seasonYear)
+        .eq('week_number', weekNumber)
+        .in('ncaa_team_id', [...new Set(teamIds)]);
+    if (error) return null;
+    return new Set((data || []).filter((r) => r.meet_date).map((r) => scoresInKey(r.ncaa_team_id, r.meet_date, r.event)));
+}
+
+// Scores are rechecked for 9 days. After that a meet with none was most likely canceled.
+const STOP_WAITING_DAYS = 10;
+
+/**
+ * True if a gymnast could still get a score on this event this week: one of
+ * her meets hasn't happened, or nobody from her school has a score from it.
+ */
+export function isScorePending(meets: MeetScheduleEntry[], teamId: number, event: Event, scoresIn: ScoresIn | null, at: Date): boolean {
+    return meets.some((m) => {
+        const daysSince = (at.getTime() - Date.parse(`${m.meetDate}T12:00:00Z`)) / 86_400_000;
+        if (daysSince > STOP_WAITING_DAYS) return false;
+        if (!scoresIn) return daysSince < 0;
+        return !scoresIn.has(scoresInKey(teamId, m.meetDate, event));
+    });
+}
+
 /**
  * The result states from PRD 8.2 C, per (gymnast, event):
  *  counted — was up, in the top COUNT

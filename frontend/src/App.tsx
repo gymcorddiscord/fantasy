@@ -19,6 +19,9 @@ import { isPreDraft } from './lib/predraft';
 import { ReactElement, Suspense, useEffect, useState } from 'react';
 import { lazyPage, PageErrorBoundary, whenIdle } from './lib/lazyPage';
 import { useModals } from './lib/ModalsContext';
+import { checkService, useRecoveries, whenServiceIsBack } from './lib/outage';
+import { announceLeaguesChanged } from './lib/firstRun';
+import { OutageNotice } from './components/OutageNotice';
 
 const Home = lazyPage(() => import('./pages/Home'), 'Home');
 const Gymnasts = lazyPage(() => import('./pages/Gymnasts'), 'Gymnasts');
@@ -125,7 +128,12 @@ function useDefaultLeagueTarget(): string | null | undefined {
                     setTarget(!pick.isPlaying || isPreDraft(pick.league) ? `/leagues/${pick.id}` : `/leagues/${pick.id}/lineups`);
                     return;
                 } catch {
-                    // try again below
+                    // Someone with a team must not land on "Join a league" because the database is down.
+                    if ((await checkService()) !== 'none') {
+                        await whenServiceIsBack();
+                        attempt = -1;
+                    }
+                    if (cancelled) return;
                 }
             }
             // Couldn't load leagues: reopen the last one if we know it,
@@ -194,10 +202,19 @@ function Shell() {
         if (!signedIn) return;
         return whenIdle(() => LEAGUE_TABS.forEach((page) => page.preload()));
     }, [signedIn]);
+    // When the database comes back, reload the header's leagues and any page that got stuck. A page that's working is left alone.
+    const recoveries = useRecoveries();
+    const [pageKey, setPageKey] = useState(0);
+    useEffect(() => {
+        if (recoveries === 0) return;
+        announceLeaguesChanged();
+        if (document.querySelector('.full-page-loader, [data-load-failed]')) setPageKey((k) => k + 1);
+    }, [recoveries]);
     return (
         <div className="app-shell">
             <TestSiteBanner />
             <AppHeader />
+            <OutageNotice />
             {/* Create League and Build Your Roster are modals, not routes —
                 mounted here so opening either one never navigates away from
                 (and loses) whatever page is showing underneath. Each renders
@@ -210,7 +227,7 @@ function Shell() {
             {loading ? (
                 <PageLoader />
             ) : (
-                <PageErrorBoundary path={pathname}>
+                <PageErrorBoundary key={pageKey} path={pathname}>
                     <Suspense fallback={<PageLoader />}>
                         <Routes>
                             <Route
