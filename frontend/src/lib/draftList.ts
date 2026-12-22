@@ -1,4 +1,5 @@
 import { Gymnast, GYMNAST_SELECT, toGymnast } from './api';
+import { GYMCORD_LIST } from './gymcordList';
 import { supabase } from './supabase';
 
 // The database returns at most this many rows at a time, and a list can hold every gymnast.
@@ -58,4 +59,13 @@ export async function saveDraftList(memberId: number, list: Gymnast[], stored: S
         if (error) throw error;
         some.forEach((id) => stored.delete(id));
     }
+}
+
+/** Everyone on the Gymcord list who isn't on this list yet, in Gymcord order. */
+export async function gymcordAdditions(list: Gymnast[]): Promise<Gymnast[]> {
+    const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_LIST).eq('active', true);
+    if (error) throw error;
+    const byId = new Map((data ?? []).map((r: any) => [r.id as number, toGymnast(r)]));
+    const have = new Set(list.map((g) => g.id));
+    return GYMCORD_LIST.flatMap((id) => (have.has(id) ? [] : byId.get(id) ?? []));
 }

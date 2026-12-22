@@ -49,6 +49,7 @@ import {
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { TeamBadge } from '../components/TeamBadge';
+import { DraftedCard } from '../components/DraftedCard';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
@@ -447,6 +448,10 @@ export function Lineups() {
                         Back to my team
                     </Link>
                 </div>
+            )}
+
+            {isOwnTeam && !isPreDraft(league) && roster.length > 0 && (
+                <DraftedCard key={membership.id} memberId={membership.id} league={league} rosterIds={roster.map((r) => r.gymnastId)} />
             )}
 
             {!(isPreDraft(league) && roster.length === 0) && (

@@ -20,6 +20,7 @@ import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog
 import { LiveDraftCard } from '../components/LiveDraftCard';
 import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
+import { announceLeaguesChanged } from '../lib/firstRun';
 import { useSeason } from '../lib/SeasonContext';
 import { formatCountdown, formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
@@ -69,7 +70,7 @@ export function ViewLeague() {
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
     const [maxRoster, setMaxRoster] = useState(0);
     const [leagueSettingsOpen, setLeagueSettingsOpen] = useState(false);
-    const [draftListOpen, setDraftListOpen] = useState(false);
+    const [draftListOpen, setDraftListOpen] = useState<false | 'pick' | 'paste'>(false);
     const [draftListVersion, setDraftListVersion] = useState(0);
     const [draftConfirm, setDraftConfirm] = useState(false);
     const [drafting, setDrafting] = useState(false);
@@ -92,6 +93,49 @@ export function ViewLeague() {
         }
     }
 
+    /** The draft has run: the list is final, so move on to the new team. */
+    async function showDrafted() {
+        setDraftListOpen(false);
+        announceLeaguesChanged();
+        if (membership?.isPlaying) navigate(`/leagues/${membership.id}/lineups`);
+        else await reloadMembership();
+    }
+
+    // A page left open while the autodraft runs finds out by itself. Checks often once the draft is due,
+    // now and then before that (a host can run it early), and when someone comes back to the tab.
+    const waitingId = membership && membership.league.draftStyle === 'autodraft' && isPreDraft(membership.league) ? membership.id : null;
+    const draftAt = membership?.league.autodraftStartAt ?? null;
+    const showDraftedRef = useRef(showDrafted);
+    showDraftedRef.current = showDrafted;
+    const seasonNowRef = useRef(season.now);
+    seasonNowRef.current = season.now;
+    useEffect(() => {
+        if (waitingId === null) return;
+        const opened = Date.now();
+        let stopped = false;
+        let ticks = 0;
+        async function check() {
+            const m = await api.getMembershipById(waitingId!).catch(() => null);
+            if (stopped || !m || isPreDraft(m.league)) return;
+            stopped = true;
+            showDraftedRef.current();
+        }
+        const timer = window.setInterval(() => {
+            ticks += 1;
+            const due = draftAt !== null && new Date(draftAt).getTime() <= seasonNowRef.current.getTime() + (Date.now() - opened);
+            if (document.visibilityState === 'visible' && (due || ticks % 6 === 0)) check();
+        }, 10_000);
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') check();
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            stopped = true;
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
+    }, [waitingId, draftAt]);
+
     async function runDraftNow() {
         if (!membership) return;
         setDrafting(true);
@@ -100,7 +144,7 @@ export function ViewLeague() {
             if (error) throw error;
             toast(`Draft done: ${data} picks made`, 'success');
             setDraftConfirm(false);
-            await reloadMembership();
+            await showDrafted();
         } catch (e) {
             toast(tradeErrorMessage(e), 'warning');
         } finally {
@@ -297,8 +341,8 @@ export function ViewLeague() {
                     <DraftListSummary
                         key={draftListVersion}
                         memberId={membership.id}
-                        rosterSize={league.rosterSize}
-                        onEdit={() => setDraftListOpen(true)}
+                        offerGymcordList={league.draftStyle === 'autodraft'}
+                        onEdit={(paste) => setDraftListOpen(paste ? 'paste' : 'pick')}
                     />
                 ) : (
                 <Card elevation="raised">
@@ -467,6 +511,7 @@ export function ViewLeague() {
                     leagueId={membership.leagueId}
                     rosterSize={league.rosterSize}
                     offerGymcordList={league.draftStyle === 'autodraft'}
+                    startPasting={draftListOpen === 'paste'}
                     onClose={() => {
                         setDraftListOpen(false);
                         setDraftListVersion((v) => v + 1);

@@ -973,3 +973,11 @@
 
 .lu-ribbon__state { flex-wrap: nowrap; }
 .lu-ribbon__state svg { flex: none; }
+
+/* Once, after the draft */
+.drafted { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 16px; padding: 16px 56px 8px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-lg, 16px); background: var(--bg-1); }
+.drafted h2 { margin: 0; font-size: 1.1rem; font-weight: 800; }
+.drafted p { margin: 0; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.45; }
+.drafted a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-primary); font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
+.drafted__close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
+.drafted__close:hover { color: var(--text-primary); }

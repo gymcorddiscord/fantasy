@@ -46,6 +46,7 @@ import { useToast } from '../components/Toast';
 import { GymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
 import { withHostOverride } from '../lib/hostOverride';
+import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
@@ -598,23 +599,30 @@ function useFreeAgents(rostered: Map<number, number>, pool?: Gymnast[]) {
     return useMemo(() => (all ? all.filter((g) => !rostered.has(g.id)) : null), [all, rostered]);
 }
 
+const GYMCORD_RANKS = new Map(GYMCORD_LIST.map((id, i) => [id, i]));
+/** Orders gymnasts with the same average, or none, by the community's ranking. */
+const gymcordRank = (g: Gymnast) => GYMCORD_RANKS.get(g.id) ?? GYMCORD_LIST.length;
+
 export function FreeAgentPicker({
     rostered,
     selected,
     onToggle,
     multi,
     addButtons,
-    onFindListed,
+    onOpen,
+    listed,
     pool
 }: {
     rostered: Map<number, number>;
     selected: Set<number>;
     onToggle: (g: Gymnast) => void;
     multi?: boolean;
-    /** For building a list: one average and Add on each row, more filters, and anyone already added is left out. */
+    /** For building a list: one average and Add on each row, more filters, and anyone already on the list is left out. */
     addButtons?: boolean;
-    /** Look for the search among the gymnasts already added. */
-    onFindListed?: (query: string) => void;
+    /** With addButtons: tapping a name opens their stats. */
+    onOpen?: (g: Gymnast) => void;
+    /** What to show when only gymnasts already on the list match the search. Null if none do. */
+    listed?: (query: string) => ReactNode;
     /** Every active gymnast, when the page has already loaded them. */
     pool?: Gymnast[];
 }) {
@@ -623,16 +631,27 @@ export function FreeAgentPicker({
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
     const [more, setMore] = useState(NO_POOL_FILTER);
-    useEffect(() => setLimit(60), [q, event, more]);
+    // Someone just added stays in place, marked Added, so a quick second tap can't add whoever moves up.
+    const [justAdded, setJustAdded] = useState<ReadonlySet<number>>(new Set());
+    useEffect(() => {
+        setLimit(60);
+        setJustAdded(new Set());
+    }, [q, event, more]);
     const matches = useMemo(() => {
         if (!free) return [];
         // Best text match first when searching; season average breaks ties (and orders everything otherwise).
         const byAverage = free
-            .filter((g) => (event === 'all' || g.events[event] || (addButtons && !hasScores(g))) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id)))
-            .sort((a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0));
+            .filter((g) => (event === 'all' || g.events[event] || (addButtons && !hasScores(g))) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id) && !justAdded.has(g.id)))
+            .sort((a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0) || gymcordRank(a) - gymcordRank(b));
         return rankBySearch(byAverage, q);
-    }, [free, q, event, more, addButtons && selected]);
+    }, [free, q, event, more, addButtons && selected, justAdded]);
     const list = matches.slice(0, limit);
+    const alreadyListed = list.length === 0 && q.trim() ? listed?.(q) : null;
+
+    function add(g: Gymnast) {
+        setJustAdded((ids) => new Set(ids).add(g.id));
+        onToggle(g);
+    }
 
     return (
         <div className="tr-fa">
@@ -652,19 +671,31 @@ export function FreeAgentPicker({
                 <div className="tr-fa__loading">
                     <LoadingIndicator />
                 </div>
-            ) : list.length === 0 && onFindListed && q.trim() && rankBySearch(free.filter((g) => selected.has(g.id)), q).length > 0 ? (
-                <p className="tr-muted">
-                    Already on your list.{' '}
-                    <button type="button" className="dl-link" onClick={() => onFindListed(q)}>
-                        Show on my list
-                    </button>
-                </p>
+            ) : alreadyListed ? (
+                <>
+                    <p className="tr-muted">Already on your list</p>
+                    {alreadyListed}
+                </>
             ) : list.length === 0 ? (
                 <p className="tr-muted">{addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : 'No match in the draft pool. She may be on another team.'}</p>
             ) : (
                 <ul className="tr-pick-list" role={multi ? 'group' : 'listbox'}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
+                        if (addButtons) {
+                            return (
+                                <li key={g.id} className="tr-pick">
+                                    <GymnastLine g={g} event={event} oneScore onOpen={onOpen} />
+                                    {on ? (
+                                        <span className="tr-pick__added">Added</span>
+                                    ) : (
+                                        <button type="button" className="tr-pick__add" aria-label={`Add ${g.firstName} ${g.lastName}`} onClick={() => add(g)}>
+                                            Add
+                                        </button>
+                                    )}
+                                </li>
+                            );
+                        }
                         return (
                             <li key={g.id}>
                                 <button
@@ -673,9 +704,8 @@ export function FreeAgentPicker({
                                     aria-pressed={on}
                                     onClick={() => onToggle(g)}
                                 >
-                                    {!addButtons && <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
-                                    <GymnastLine g={g} event={event} oneScore={addButtons} />
-                                    {addButtons && <span className="tr-pick__add">Add</span>}
+                                    <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />
+                                    <GymnastLine g={g} event={event} />
                                 </button>
                             </li>
                         );

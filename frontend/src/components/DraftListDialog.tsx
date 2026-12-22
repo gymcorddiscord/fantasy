@@ -1,10 +1,9 @@
 import { memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, CloseIcon, Dialog, DotsSixIcon, LoadingIndicator, SearchBar } from 'gymcord-design-system';
-import { api, Gymnast, GYMNAST_SELECT, toGymnast } from '../lib/api';
+import { api, Gymnast } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-import { loadDraftList, saveDraftList, SEARCH_FROM } from '../lib/draftList';
+import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM } from '../lib/draftList';
 import { draftListGuidePending, finishDraftListGuide } from '../lib/firstRun';
-import { supabase } from '../lib/supabase';
 import { EventAverages } from './EventAverages';
 import { FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
@@ -12,36 +11,42 @@ import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { useSeason } from '../lib/SeasonContext';
-import { MOBILE_QUERY } from '../lib/useMediaQuery';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
 import { useToast } from './Toast';
 
-/** How many to suggest listing: other teams want some of the same gymnasts, so go well past the roster size. */
-export function suggestedListLength(rosterSize: number) {
-    return Math.max(200, rosterSize);
-}
-
-const GUIDE: TourStep[] = [
+const GUIDE_ADD: TourStep[] = [
     {
-        targets: ['.dl-find .tr-pick'],
+        targets: ['.dl-find .tr-pick__add'],
         title: 'Add gymnasts',
-        body: 'Tap Add to put a gymnast at the end of your list. Already have a list? Tap Paste a list.'
+        body: 'Tap Add to put a gymnast at the end of your list, or tap their name for stats. Already have a list? Tap Paste a list.'
     },
     {
         targets: ['.dl-find .tr-fa__filters'],
         title: 'Find who you want',
         body: 'Search by name or school, or pick an event. Tap the filter button to narrow it by class, division or conference.'
-    },
+    }
+];
+const GUIDE: TourStep[] = [
+    ...GUIDE_ADD,
     {
         // With an empty list there's no row to point at yet.
-        targets: ['.dl-rows li', '.dl-head strong', '.dl-tabs button'],
+        targets: ['.dl-rows li', '.dl-head strong'],
         title: 'Put them in order',
         body: 'Your top choice goes first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
     }
 ];
-const GUIDE_REORDER_STEP = 2;
+/** On phones the list itself is on the Draft tab, behind this pop-up. */
+const PHONE_GUIDE: TourStep[] = [
+    ...GUIDE_ADD,
+    {
+        targets: ['.gds-dialog__actions .gds-button'],
+        title: 'Put them in order',
+        body: 'Tap Done to see your list, top choice first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
+    }
+];
 
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 
@@ -170,7 +175,7 @@ function useListSearch(list: Gymnast[] | null) {
         </div>
     );
     const none = searching && rows.length === 0 && <p className="dl-hint">No one on your list matches.</p>;
-    return { rows, searching, setQuery, box, none };
+    return { rows, searching, box, none };
 }
 
 /**
@@ -184,6 +189,7 @@ export function DraftListDialog({
     leagueId,
     rosterSize,
     offerGymcordList,
+    startPasting = false,
     onClose
 }: {
     memberId: number;
@@ -191,14 +197,18 @@ export function DraftListDialog({
     rosterSize: number;
     /** Offer the community's ranking to start from. Only for autodraft leagues. */
     offerGymcordList: boolean;
+    /** Open straight to Paste a list. */
+    startPasting?: boolean;
     onClose: () => void;
 }) {
     const { user } = useAuth();
+    const season = useSeason();
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [rostered, setRostered] = useState<Map<number, number>>(new Map());
     const [loadFailed, setLoadFailed] = useState(false);
-    const [mobileTab, setMobileTab] = useState<'list' | 'find'>('list');
-    const [pasting, setPasting] = useState(false);
+    const phone = useMediaQuery(MOBILE_QUERY);
+    const [sheet, setSheet] = useState<Gymnast | null>(null);
+    const [pasting, setPasting] = useState(startPasting);
     const [adding, setAdding] = useState(false);
     const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
     const [closing, setClosing] = useState(false);
@@ -283,6 +293,7 @@ export function DraftListDialog({
             focusRef.current = focus ?? null;
             moveTo(from, to);
         },
+        open: setSheet,
         remove: toggle
     });
     useDragToReorder(rowsRef, hasList && !search.searching, (from, to) => {
@@ -301,22 +312,33 @@ export function DraftListDialog({
 
     async function addGymcordList() {
         setAdding(true);
-        const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_LIST).eq('active', true);
-        setAdding(false);
-        if (error) {
-            setNote({ text: tradeErrorMessage(error) });
-            return;
+        try {
+            const added = await gymcordAdditions(listRef.current);
+            if (added.length === 0) setNote({ text: 'Everyone on the Gymcord list is already on yours' });
+            else change([...listRef.current, ...added], `Added ${added.length} from the Gymcord list`);
+        } catch (e) {
+            setNote({ text: tradeErrorMessage(e) });
+        } finally {
+            setAdding(false);
         }
-        const cur = listRef.current;
-        const byId = new Map((data ?? []).map((r: any) => [r.id, toGymnast(r)]));
-        const have = new Set(cur.map((g) => g.id));
-        const added = GYMCORD_LIST.filter((id) => byId.has(id) && !have.has(id))
-            .map((id) => byId.get(id)!);
-        if (added.length === 0) setNote({ text: 'Everyone on the Gymcord list is already on yours' });
-        else change([...cur, ...added], `Added ${added.length} from the Gymcord list`);
+    }
+
+    /** Rows for a picker search that only finds gymnasts already here, with their number to change. */
+    function listedRows(query: string) {
+        const found = rankBySearch(listRef.current, query);
+        if (found.length === 0) return null;
+        return (
+            <ol className="dl-rows">
+                {found.slice(0, 20).map((g, at) => (
+                    <DraftRow key={g.id} g={g} index={listRef.current.indexOf(g)} at={at} canDrag={false} actions={rowActions} />
+                ))}
+            </ol>
+        );
     }
 
     async function close() {
+        // Escape reaches this pop-up too. Only the stats on top of it should close.
+        if (sheet) return;
         // Letting go of a row outside the pop-up counts as a click there. Don't close for that.
         if (Date.now() - droppedAtRef.current < 100) return;
         // Already told that saving failed, and closing anyway.
@@ -343,14 +365,16 @@ export function DraftListDialog({
     else if (list) status = <span>{saveState === 'saving' ? 'Saving' : saveState === 'saved' ? 'All changes saved' : 'Changes save automatically'}</span>;
 
     const selected = useMemo(() => new Set((list ?? []).map((g) => g.id)), [list]);
+    const averages = hasList && <EventAverages gymnasts={list!.slice(0, rosterSize)} label={list!.length > rosterSize ? `Your top ${rosterSize}` : 'Your list'} />;
     const canAddGymcord = Boolean(offerGymcordList && list && GYMCORD_LIST.some((id) => !selected.has(id)));
 
     return (
+        <>
         <Dialog
             open
             size="lg"
             onClose={close}
-            title="Your draft list"
+            title={phone ? 'Add gymnasts' : 'Your draft list'}
             actions={
                 <>
                     <div className="dl-status" role="status">
@@ -363,19 +387,9 @@ export function DraftListDialog({
             {!list ? (
                 <div className="dl-loading">{loadFailed ? <p>Your list didn't load. Close this and try again.</p> : <LoadingIndicator />}</div>
             ) : (
-                <div className={`dl dl--${mobileTab}`}>
-                    <div className="dl-tabs">
-                        <button type="button" className={mobileTab === 'list' ? 'on' : ''} onClick={() => setMobileTab('list')}>
-                            My list ({list.length})
-                        </button>
-                        <button type="button" className={mobileTab === 'find' ? 'on' : ''} onClick={() => setMobileTab('find')}>
-                            Add gymnasts
-                        </button>
-                    </div>
-                    {list.length > 0 && (
-                        <EventAverages gymnasts={list.slice(0, rosterSize)} label={list.length > rosterSize ? `Your top ${rosterSize}` : 'Your list'} />
-                    )}
-                    <div className="dl-list">
+                <div className="dl">
+                    {phone && averages}
+                    {!phone && <div className="dl-list">
                         <div className="dl-head">
                             <strong>My list ({list.length})</strong>
                             {hasList && canAddGymcord && (
@@ -384,6 +398,7 @@ export function DraftListDialog({
                                 </button>
                             )}
                         </div>
+                        {averages}
                         {list.length === 0 ? (
                             <>
                                 <p className="dl-hint">The draft takes the highest gymnast on your list who isn't taken yet. {offerGymcordList ? 'Start with the Gymcord list, or add your own.' : 'Add gymnasts one by one, or paste a list.'}</p>
@@ -408,7 +423,7 @@ export function DraftListDialog({
                                 </ol>
                             </>
                         )}
-                    </div>
+                    </div>}
                     <div className="dl-find">
                         <div className="dl-head">
                             <strong>{pasting ? 'Paste a list' : 'Add gymnasts'}</strong>
@@ -422,7 +437,6 @@ export function DraftListDialog({
                                 onAdd={(gs) => {
                                     change([...listRef.current, ...gs], `Added ${gs.length} from your pasted list`);
                                     setPasting(false);
-                                    setMobileTab('list');
                                 }}
                             />
                         ) : (
@@ -432,35 +446,42 @@ export function DraftListDialog({
                                 onToggle={toggle}
                                 multi
                                 addButtons
-                                onFindListed={(q) => {
-                                    search.setQuery(q);
-                                    setMobileTab('list');
-                                }}
+                                onOpen={setSheet}
+                                listed={listedRows}
                             />
                         )}
                     </div>
                     {guide && user && (
                         <SpotlightTour
-                            steps={GUIDE}
+                            steps={phone ? PHONE_GUIDE : GUIDE}
                             canSkip
-                            onStep={(i) => setMobileTab(i === GUIDE_REORDER_STEP ? 'list' : 'find')}
                             onDone={() => {
                                 finishDraftListGuide(user.id);
                                 setGuide(false);
-                                setMobileTab('list');
                             }}
                         />
                     )}
                 </div>
             )}
         </Dialog>
+        <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
+        </>
     );
 }
 
 const SHOW_STEP = 25;
 
-/** The draft list on the league page before the draft runs: drag to reorder here, or open the full editor to add and remove. */
-export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: number; rosterSize: number; onEdit: () => void }) {
+/** The draft list on the league page before the draft runs: reorder and remove here, or open the pop-up to add. */
+export function DraftListSummary({
+    memberId,
+    offerGymcordList,
+    onEdit
+}: {
+    memberId: number;
+    /** Offer the community's ranking to start from. Only for autodraft leagues. */
+    offerGymcordList: boolean;
+    onEdit: (paste?: boolean) => void;
+}) {
     const toast = useToast();
     const season = useSeason();
     const [sheet, setSheet] = useState<Gymnast | null>(null);
@@ -472,7 +493,9 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
     const olRef = useRef<HTMLOListElement>(null);
     const listRef = useRef<Gymnast[]>([]);
     const savedRef = useRef<Gymnast[]>([]);
+    const storedRef = useRef<Set<number>>(new Set());
     const savingRef = useRef<Promise<void> | null>(null);
+    const [adding, setAdding] = useState(false);
     const focusRef = useRef<string | null>(null);
 
     useEffect(() => {
@@ -486,25 +509,24 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
             }
             listRef.current = rows;
             savedRef.current = rows;
+            storedRef.current = new Set(rows.map((g) => g.id));
             setList(rows);
         })();
     }, [memberId]);
 
-    // One save at a time, always of the newest order, so quick moves can't land out of order.
+    // One save at a time, always of the newest list, so quick changes can't land out of order.
     async function saveOrder() {
         setStatus('saving');
         while (savedRef.current !== listRef.current) {
             const next = listRef.current;
-            // Updates ranks in place: the list is never empty in the database, even if the draft starts mid-save.
-            const { error } = await supabase
-                .from('draft_list_entries')
-                .upsert(next.map((g, i) => ({ league_member_id: memberId, gymnast_id: g.id, rank: i + 1 })));
-            if (error) {
+            try {
+                await saveDraftList(memberId, next, storedRef.current);
+            } catch {
                 listRef.current = savedRef.current;
                 setList(savedRef.current);
                 setStatus('idle');
                 setNote(null);
-                toast("Your new order didn't save. Check your connection and try again.", 'warning');
+                toast("Your last change didn't save. Check your connection and try again.", 'warning');
                 return;
             }
             savedRef.current = next;
@@ -541,7 +563,11 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
             focusRef.current = focus ?? null;
             moveTo(from, to);
         },
-        open: setSheet
+        open: setSheet,
+        remove: (g) => {
+            const cur = listRef.current;
+            apply(cur.filter((x) => x.id !== g.id), { text: `Removed ${fullName(g)}`, undo: cur });
+        }
     });
     useDragToReorder(olRef, hasList && !search.searching, moveTo);
 
@@ -552,14 +578,39 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
         focusRef.current = null;
     }, [list]);
 
-    async function edit() {
-        // The editor loads the list from the database, so let a save in progress finish first.
-        await savingRef.current;
-        onEdit();
+    async function addGymcordList() {
+        setAdding(true);
+        try {
+            const added = await gymcordAdditions(listRef.current);
+            const cur = listRef.current;
+            if (added.length > 0) apply([...cur, ...added], { text: `Added ${added.length} from the Gymcord list`, undo: cur });
+        } catch (e) {
+            toast(tradeErrorMessage(e), 'warning');
+        } finally {
+            setAdding(false);
+        }
     }
 
-    const target = suggestedListLength(rosterSize);
+    async function edit(paste = false) {
+        // The editor loads the list from the database, so let a save in progress finish first.
+        await savingRef.current;
+        onEdit(paste);
+    }
+
+    const canAddGymcord = offerGymcordList && list && GYMCORD_LIST.some((id) => !list.some((g) => g.id === id));
     const shown = search.rows.slice(0, limit);
+    const bar = (
+        <div className="dls__bar" role="status">
+            {note && (
+                <>
+                    <span>{note.text}{status === 'saving' ? '. Saving' : ''}</span>
+                    <button type="button" onClick={() => apply(note.undo, null)}>
+                        Undo
+                    </button>
+                </>
+            )}
+        </div>
+    );
     const left = search.rows.length - shown.length;
     return (
         <section className="dls">
@@ -569,8 +620,8 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                     {hasList && <span className="dls__count">{list!.length}</span>}
                 </h3>
                 {hasList && (
-                    <Button variant="secondary" onClick={edit}>
-                        Add or remove
+                    <Button variant="secondary" onClick={() => edit()}>
+                        Add gymnasts
                     </Button>
                 )}
             </div>
@@ -578,24 +629,29 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                 loadFailed ? <p className="dls__sub">Your list didn't load. Refresh the page to try again.</p> : <LoadingIndicator />
             ) : list.length === 0 ? (
                 <div className="dls__empty">
+                    {bar}
                     <p className="dls__sub">Rank the gymnasts you want. The draft gives you the highest one who isn't taken yet.</p>
-                    <Button onClick={onEdit}>Build my draft list</Button>
-                    <p className="dls__sub">No list? You'll get the best healthy gymnast left.</p>
+                    {offerGymcordList && (
+                        <>
+                            <Button disabled={adding} onClick={addGymcordList}>
+                                {adding ? 'Adding' : 'Start with the Gymcord list'}
+                            </Button>
+                            <p className="dls__sub">{GYMCORD_LIST.length} gymnasts ranked by the Gymcord community. Reorder it however you like.</p>
+                        </>
+                    )}
+                    <div className="dls__starts">
+                        <Button variant={offerGymcordList ? 'secondary' : 'primary'} onClick={() => edit()}>
+                            Pick my own
+                        </Button>
+                        <Button variant="secondary" onClick={() => edit(true)}>
+                            Paste a list
+                        </Button>
+                    </div>
+                    <p className="dls__sub">No list by draft time? You'll get the best healthy gymnast left each turn.</p>
                 </div>
             ) : (
                 <>
-                    <div className="dls__bar" role="status">
-                        {note ? (
-                            <>
-                                <span>{note.text}{status === 'saving' ? ". Saving" : ""}</span>
-                                <button type="button" onClick={() => apply(note.undo, null)}>
-                                    Undo
-                                </button>
-                            </>
-                        ) : (
-                            <span>{list.length < target ? `Top choice first. Aim for ${target} or more, since other teams want the same gymnasts.` : 'Top choice first. Drag the dots, or tap a number to type a new spot.'}</span>
-                        )}
-                    </div>
+                    {bar}
                     {search.box}
                     {search.none}
                     <ol className="dls__list" ref={olRef}>
@@ -607,6 +663,11 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                         {left > 0 && (
                             <button type="button" className="dls__more" onClick={() => setLimit((n) => n + SHOW_STEP)}>
                                 Show {Math.min(SHOW_STEP, left)} more
+                            </button>
+                        )}
+                        {canAddGymcord && !search.searching && (
+                            <button type="button" className="dl-link" disabled={adding} onClick={addGymcordList}>
+                                {adding ? 'Adding' : 'Add the Gymcord list'}
                             </button>
                         )}
                     </div>

@@ -34,6 +34,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.24', date: '2026-12-22', changes: [
+        'New on the Draft tab: start with the Gymcord list, pick your own or paste a list. You can also take gymnasts off your list there.',
+        'Adding gymnasts is simpler on phones, and search stays on screen as you scroll.',
+        'Tap a name while adding gymnasts to see their stats. Anyone you add stays in place, marked Added.',
+        'When the autodraft finishes, the Draft tab takes you to your new team.'
+    ] },
     // Test dates exist only on the test site, so the live site doesn't announce them.
     ...(IS_TEST_SITE
         ? [{ version: 'v0.3.23', date: '2026-12-22', changes: [
