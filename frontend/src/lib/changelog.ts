@@ -53,6 +53,9 @@ export const RELEASES: Release[] = [
         'After you post a league on Discord, the message has a link to the post.'
     ] }] : []),
     ...(IS_TEST_SITE ? [DISCORD_RELEASE] : []),
+    { version: 'v0.3.28.1', date: '2026-12-22', changes: [
+        'Fixed last season\u2019s averages: scores now match Road to Nationals, and 122 gymnasts who were missing scores now have them.'
+    ] },
     { version: 'v0.3.28', date: '2026-12-22', changes: [
         'Lineups on phones list your best scores first on every event, with injured and bye week gymnasts in their own group below.',
         'The event names and your counts stay on screen as you scroll. On a computer, click an event name to sort by it.',
