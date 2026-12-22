@@ -19,6 +19,10 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.10', date: '2026-12-22', changes: [
+        'When you\u2019re logged in, the site opens your league: the Draft tab before your draft, Lineups after it.',
+        'No league yet? You go straight to joining or starting one.'
+    ] },
     { version: 'v0.3.9', date: '2026-12-22', changes: [
         'After an autodraft, open More and tap Draft results to see every pick in order and why you got each gymnast.',
         'League info says how your league drafts: autodraft, or on Discord.'

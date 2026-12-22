@@ -36,7 +36,7 @@ export function JoinLeague() {
     const { code: codeParam } = useParams<{ code: string }>();
     const navigate = useNavigate();
     const { user, signInWithDiscord } = useAuth();
-    const { openRoster } = useModals();
+    const { openRoster, openCreateLeague } = useModals();
     const toast = useToast();
     const season = useSeason();
 
@@ -160,9 +160,15 @@ export function JoinLeague() {
                             disabled={submitting}
                         />
                         <div className="wizard-footer">
-                            <Button variant="tertiary" onClick={() => navigate(user ? '/home' : '/')} disabled={submitting}>
-                                Cancel
-                            </Button>
+                            {user ? (
+                                <Button variant="tertiary" onClick={openCreateLeague} disabled={submitting}>
+                                    Start a league
+                                </Button>
+                            ) : (
+                                <Button variant="tertiary" onClick={() => navigate('/')} disabled={submitting}>
+                                    Cancel
+                                </Button>
+                            )}
                             <Button onClick={() => handleContinue()} disabled={!code.trim() || submitting}>
                                 {submitting ? 'Checking' : user ? 'Next →' : 'Log in with Discord'}
                             </Button>

@@ -13,6 +13,7 @@ import { Landing } from './pages/Landing';
 import { IS_TEST_SITE } from './lib/season';
 import { takePendingJoinCode } from './lib/pendingJoin';
 import { api } from './lib/api';
+import { isPreDraft } from './lib/predraft';
 import { ReactElement, Suspense, useEffect, useState } from 'react';
 import { lazyPage, PageErrorBoundary, whenIdle } from './lib/lazyPage';
 import { useModals } from './lib/ModalsContext';
@@ -77,10 +78,8 @@ function RequireAdmin({ children }: { children: ReactElement }) {
 }
 
 // Resolves where a signed-in user's "default view" should be: a pending
-// invite first, then a league's Lineups page if they're in any league.
-// `target` is `undefined` while resolving and `null` when the Home page
-// is the right place (no leagues yet) — callers must treat `null` as
-// "show the dashboard, don't redirect again," or /home would loop.
+// invite first, then their league (Draft tab before the draft, Lineups
+// after), else Join. `target` is `undefined` while resolving.
 function useDefaultLeagueTarget(): string | null | undefined {
     const { user } = useAuth();
     const [target, setTarget] = useState<string | null | undefined>(undefined);
@@ -97,21 +96,30 @@ function useDefaultLeagueTarget(): string | null | undefined {
                 if (!cancelled) setTarget(`/join/${pendingCode}`);
                 return;
             }
-            try {
-                // Anyone in a league goes straight to a Lineups page: the
-                // league they last opened, else their first one. Home is
-                // only for people with no league yet.
-                const leagues = await api.myLeagues();
-                if (leagues.length > 0) {
+            // Signed-in people never see the Home dashboard. League members
+            // land on the Draft tab while their draft is still ahead, else on
+            // Lineups; anyone with no league goes to Join, which also offers
+            // Create. Retry once so a blip doesn't strand anyone.
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    const leagues = await api.myLeagues();
+                    if (cancelled) return;
+                    if (leagues.length === 0) {
+                        setTarget('/join');
+                        return;
+                    }
                     const last = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
-                    const pick = leagues.find((l) => l.id === last) ?? leagues[0];
-                    if (!cancelled) setTarget(pick.isPlaying ? `/leagues/${pick.id}/lineups` : `/leagues/${pick.id}`);
+                    const pick = leagues.find((l) => l.id === last) ?? leagues.find((l) => l.isPlaying) ?? leagues[0];
+                    setTarget(!pick.isPlaying || isPreDraft(pick.league) ? `/leagues/${pick.id}` : `/leagues/${pick.id}/lineups`);
                     return;
+                } catch {
+                    // try again below
                 }
-            } catch {
-                // Fall back to the dashboard rather than getting stuck.
             }
-            if (!cancelled) setTarget(null);
+            // Couldn't load leagues: reopen the last one if we know it,
+            // else Join. Never the dashboard.
+            const lastSeen = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
+            if (!cancelled) setTarget(lastSeen ? `/leagues/${lastSeen}/lineups` : '/join');
         })();
         return () => {
             cancelled = true;
