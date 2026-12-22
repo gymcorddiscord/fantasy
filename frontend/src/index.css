@@ -1102,6 +1102,9 @@ a.nav-tile:hover {
     font-weight: 600;
 }
 .gymnast-table td.td-muted { color: var(--text-dim); }
+/* A freshman's club scores: quieter than college ones, still easy to read. */
+.gymnast-table td.td-club,
+.gymnast-table td.td-last.td-club { color: var(--text-muted); }
 
 /* A quiet affordance that a row opens detail — invisible until hover so it
    doesn't compete with the dense numeric columns at rest. */
@@ -1315,6 +1318,34 @@ a.nav-tile:hover {
 }
 .sparkline__dot {
     fill: var(--accent);
+}
+
+.club-season__title {
+    font-size: 15px;
+    margin: 0 0 10px;
+}
+.club-season__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+.club-season__table th,
+.club-season__table td {
+    padding: 9px 0;
+    text-align: right;
+    font-size: 14px;
+    border-bottom: 1px solid var(--border-soft);
+}
+.club-season__table thead th {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+.club-season__table th:first-child { text-align: left; }
+.club-season__note {
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
 }
 
 .gymnast-modal__note {
@@ -2842,6 +2873,7 @@ main a:not([class]), .updates a, .roster-next a { text-decoration: underline; te
 .gt-g__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .gt-g__name { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 .gt-g__sub { font-size: 0.74rem; font-weight: 400; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-g__sub--club { white-space: normal; }
 @media (max-width: 480px) {
   .th-sticky--name, .td-sticky--name { min-width: 148px; max-width: 148px; }
   .th-sticky--team, .td-sticky--team { left: 148px; }

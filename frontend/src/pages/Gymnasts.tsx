@@ -5,6 +5,7 @@ import { ChevronLeftIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, Division, filterGymnasts, Gymnast, NcaaTeam } from '../lib/api';
 import { Category, MetricSet } from '../lib/scoreMetrics';
 import { pageBeforeStats } from '../lib/lastPage';
+import { useClubSeasons, type ClubSeason } from '../lib/clubSeason';
 import { rankBySearch, rankSchools } from '../lib/search';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 
@@ -153,10 +154,18 @@ const COMPOSITE_COLUMNS: { key: CompositeKey; n: number; label: string; title: s
     { key: 'top1', n: 1, label: 'Best 1', title: 'Her highest event average' }
 ];
 
+/** Season averages by event, from college or from club. */
+type EventAverages = Partial<Record<ApparatusKey, { average: number | null }>>;
+
+/** Club numbers only stand in for a gymnast with no college numbers at all, so a row never mixes the two. */
+function hasCollegeNumbers(g: Gymnast, metrics: Record<Category, MetricSet> | undefined): boolean {
+    return EVENT_ROW.some(({ key }) => g.eventNqs[key] !== null || (metrics?.[key]?.average ?? null) !== null);
+}
+
 // Requires at least `n` non-null apparatus averages — a specialist with
 // only 2 events can't produce a real "3 highest" sum, so that cell is
 // null (—) rather than a misleadingly partial total.
-function topNAverageSum(metrics: Record<Category, MetricSet> | undefined, n: number): number | null {
+function topNAverageSum(metrics: EventAverages | undefined, n: number): number | null {
     const vals = EVENT_ROW
         .map(({ key }) => metrics?.[key]?.average ?? null)
         .filter((v): v is number => v !== null)
@@ -242,13 +251,60 @@ function Sparkline({ scores }: { scores: number[] }) {
     );
 }
 
+/** A freshman's last club season, in place of the college numbers she doesn't have yet. */
+function ClubSeasonStats({ club }: { club: ClubSeason }) {
+    const show = (v: number | null) => (v === null ? '—' : v.toFixed(2));
+    const fewScores = EVENT_ROW.some(({ key }) => club.events[key].meets >= 3 && club.events[key].meets < 6);
+    return (
+        <section className="club-season">
+            <h3 className="club-season__title">{club.season} club season, Level {club.level}</h3>
+            <table className="club-season__table">
+                <thead>
+                    <tr>
+                        <th scope="col">Event</th>
+                        <th scope="col">NQS</th>
+                        <th scope="col">Avg</th>
+                        <th scope="col">Last</th>
+                        <th scope="col">Scores</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {EVENT_DETAIL_ROW.map(({ key, label }) => {
+                        const e = club.events[key];
+                        return (
+                            <tr key={key}>
+                                <th scope="row">{label}</th>
+                                <td>{show(e.nqs)}</td>
+                                <td>{show(e.average)}</td>
+                                <td>{show(e.last)}</td>
+                                <td>{e.meets || '—'}</td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+            <p className="club-season__note">
+                No college scores yet. NQS here is worked out from her club meets: her six best scores, minus the top one,
+                averaged.{fewScores && " With three to five scores, it's the average of all but the top one."}
+            </p>
+            <p className="club-season__note">
+                Scores from{' '}
+                <a href={club.sourceUrl} target="_blank" rel="noopener noreferrer">Meet Scorebook</a>.
+            </p>
+        </section>
+    );
+}
+
 function GymnastDetailModal({
     gymnast,
     metrics,
+    club,
     onClose
 }: {
     gymnast: Gymnast;
     metrics: Record<Category, MetricSet> | undefined;
+    /** Her last club season, if she has no college numbers yet. */
+    club: ClubSeason | undefined;
     onClose: () => void;
 }) {
     const [weeklyScores, setWeeklyScores] = useState<Record<'vault' | 'bars' | 'beam' | 'floor', { week: number; score: number }[]> | null>(null);
@@ -262,7 +318,7 @@ function GymnastDetailModal({
     useEffect(() => {
         let cancelled = false;
         setWeeklyScores(null);
-        api.weeklyScores(gymnast.id, 2026)
+        api.weeklyScores(gymnast.id, LAST_SEASON)
             .then((scores) => { if (!cancelled) setWeeklyScores(scores); })
             .catch(() => { if (!cancelled) setWeeklyScores({ vault: [], bars: [], beam: [], floor: [] }); });
         return () => { cancelled = true; };
@@ -304,55 +360,61 @@ function GymnastDetailModal({
                     {gymnast.classYear && <span className="class-pill">{gymnast.classYear}</span>}
                 </div>
 
-                <div className="gymnast-modal__season">
-                    <div className="gymnast-modal__season-value">
-                        {gymnast.seasonAverage !== null ? gymnast.seasonAverage.toFixed(2) : '—'}
-                    </div>
-                    <div className="gymnast-modal__season-label">Season average</div>
-                </div>
-
-                <div className="gymnast-modal__events">
-                    {EVENT_DETAIL_ROW.map(({ key, label }) => {
-                        const value = metrics?.[key]?.average ?? null;
-                        const competes = gymnast.events[key];
-                        const weeks = weeklyScores?.[key];
-                        const scores = weeks && weeks.length > 0 ? weeks.map((w) => w.score) : null;
-                        const trend = scores ? trendDirection(scores) : null;
-                        return (
-                            <div className="event-bar-row" key={key}>
-                                <div className="event-bar-row__label">
-                                    {label}
-                                    {bestEvent?.key === key && (
-                                        <span className="event-bar-row__best">Best event</span>
-                                    )}
-                                </div>
-                                <div className="event-bar-row__track">
-                                    {scores && <Sparkline scores={scores} />}
-                                    {!scores && weeklyScores && competes && (
-                                        <span className="event-bar-row__no-data">No scores last season</span>
-                                    )}
-                                </div>
-                                <div className="event-bar-row__value">
-                                    {value !== null ? (
-                                        <>
-                                            {trend && (
-                                                <span className={`event-bar-row__trend event-bar-row__trend--${trend}`}>
-                                                    {TREND_ICON[trend]}
-                                                </span>
-                                            )}
-                                            {value.toFixed(2)}
-                                        </>
-                                    ) : competes ? '—' : 'N/A'}
-                                </div>
+                {club ? (
+                    <ClubSeasonStats club={club} />
+                ) : (
+                    <>
+                        <div className="gymnast-modal__season">
+                            <div className="gymnast-modal__season-value">
+                                {gymnast.seasonAverage !== null ? gymnast.seasonAverage.toFixed(2) : '—'}
                             </div>
-                        );
-                    })}
-                </div>
+                            <div className="gymnast-modal__season-label">Season average</div>
+                        </div>
 
-                {weeklyScores && (
-                    <p className="gymnast-modal__note">
-                        Lines show her scores week by week last season.
-                    </p>
+                        <div className="gymnast-modal__events">
+                            {EVENT_DETAIL_ROW.map(({ key, label }) => {
+                                const value = metrics?.[key]?.average ?? null;
+                                const competes = gymnast.events[key];
+                                const weeks = weeklyScores?.[key];
+                                const scores = weeks && weeks.length > 0 ? weeks.map((w) => w.score) : null;
+                                const trend = scores ? trendDirection(scores) : null;
+                                return (
+                                    <div className="event-bar-row" key={key}>
+                                        <div className="event-bar-row__label">
+                                            {label}
+                                            {bestEvent?.key === key && (
+                                                <span className="event-bar-row__best">Best event</span>
+                                            )}
+                                        </div>
+                                        <div className="event-bar-row__track">
+                                            {scores && <Sparkline scores={scores} />}
+                                            {!scores && weeklyScores && competes && (
+                                                <span className="event-bar-row__no-data">No scores last season</span>
+                                            )}
+                                        </div>
+                                        <div className="event-bar-row__value">
+                                            {value !== null ? (
+                                                <>
+                                                    {trend && (
+                                                        <span className={`event-bar-row__trend event-bar-row__trend--${trend}`}>
+                                                            {TREND_ICON[trend]}
+                                                        </span>
+                                                    )}
+                                                    {value.toFixed(2)}
+                                                </>
+                                            ) : competes ? '—' : 'N/A'}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        {weeklyScores && (
+                            <p className="gymnast-modal__note">
+                                Lines show her scores week by week last season.
+                            </p>
+                        )}
+                    </>
                 )}
 
                 {gymnast.events.allAround && (
@@ -386,6 +448,20 @@ function getSortValue(
     return g.eventNqs[event];
 }
 
+/** The same column from her club season. Text columns never need it. */
+function getClubSortValue(club: ClubSeason, key: SortKey): number | null {
+    if (COMPOSITE_KEYS.has(key)) {
+        return topNAverageSum(club.events, COMPOSITE_COLUMNS.find(c => c.key === key)!.n);
+    }
+    const [event, metric] = key.split('-') as [ApparatusKey, MetricKey];
+    return clubValue(club, event, metric);
+}
+
+function clubValue(club: ClubSeason, event: ApparatusKey, metric: MetricKey): number | null {
+    const e = club.events[event];
+    return metric === 'avg' ? e.average : metric === 'last' ? e.last : e.nqs;
+}
+
 function compareValues(a: string | number | null, b: string | number | null, dir: 'asc' | 'desc'): number {
     if (a === null && b === null) return 0;
     if (a === null) return 1;
@@ -396,12 +472,16 @@ function compareValues(a: string | number | null, b: string | number | null, dir
     return dir === 'asc' ? a - b : b - a;
 }
 
+/** The season this page's numbers come from. */
+const LAST_SEASON = 2026;
+
 const DIVISION_OPTIONS: Division[] = ['Div I', 'Div II', 'Div III'];
 
 /** One table row. Memoized so opening a menu or a gymnast doesn't redraw hundreds of rows. */
 const GymnastRow = memo(function GymnastRow({
     g,
     metrics,
+    club,
     hiddenCols,
     visibleMetricsByEvent,
     visibleComposite,
@@ -409,6 +489,8 @@ const GymnastRow = memo(function GymnastRow({
 }: {
     g: Gymnast;
     metrics: Record<Category, MetricSet> | undefined;
+    /** Her last club season, if she has no college numbers yet. */
+    club: ClubSeason | undefined;
     hiddenCols: Set<string>;
     visibleMetricsByEvent: Record<ApparatusKey, MetricKey[]>;
     visibleComposite: typeof COMPOSITE_COLUMNS;
@@ -428,6 +510,11 @@ const GymnastRow = memo(function GymnastRow({
                     <span className="gt-g__text">
                         <span className="gt-g__name">{g.firstName} {g.lastName}</span>
                         <span className="gt-g__sub">{g.team.shortName}</span>
+                        {club && (
+                            <span className="gt-g__sub gt-g__sub--club">
+                                Level {club.level} club{club.season < LAST_SEASON ? `, ${club.season}` : ''}
+                            </span>
+                        )}
                     </span>
                 </span>
             </td>
@@ -442,7 +529,9 @@ const GymnastRow = memo(function GymnastRow({
                     const id = columnId(eventKey, metric);
                     let value: number | null;
                     let extraClass = '';
-                    if (metric === 'avg') {
+                    if (club) {
+                        value = clubValue(club, eventKey, metric);
+                    } else if (metric === 'avg') {
                         value = metrics?.[eventKey]?.average ?? null;
                     } else if (metric === 'last') {
                         value = metrics?.[eventKey]?.mostRecent ?? null;
@@ -451,16 +540,16 @@ const GymnastRow = memo(function GymnastRow({
                         value = g.eventNqs[eventKey];
                     }
                     return (
-                        <td key={id} className={`stat-figure${extraClass}${value === null ? ' td-muted' : ''}`}>
+                        <td key={id} className={`stat-figure${extraClass}${value === null ? ' td-muted' : club ? ' td-club' : ''}`}>
                             {value !== null ? value.toFixed(2) : '—'}
                         </td>
                     );
                 })
             )}
             {visibleComposite.map(c => {
-                const value = topNAverageSum(metrics, c.n);
+                const value = topNAverageSum(club ? club.events : metrics, c.n);
                 return (
-                    <td key={c.key} className={`stat-figure${value === null ? ' td-muted' : ''}`}>
+                    <td key={c.key} className={`stat-figure${value === null ? ' td-muted' : club ? ' td-club' : ''}`}>
                         {value !== null ? value.toFixed(2) : '—'}
                     </td>
                 );
@@ -522,6 +611,17 @@ export function Gymnasts() {
         return () => { cancelled = true; };
     }, []);
 
+    // Freshmen have no college numbers, so their last club season fills the gap.
+    const clubSeasons = useClubSeasons();
+    const clubOnly = useMemo(() => {
+        const map = new Map<number, ClubSeason>();
+        for (const g of all) {
+            const club = clubSeasons.get(g.id);
+            if (club && !hasCollegeNumbers(g, metrics[g.id])) map.set(g.id, club);
+        }
+        return map;
+    }, [all, metrics, clubSeasons]);
+
     // Typing stays smooth: the box updates first and the table catches up.
     const search = useDeferredValue(searchText);
     const items = useMemo(
@@ -537,13 +637,23 @@ export function Gymnasts() {
     const sortedItems = useMemo(() => {
         const matches = rankBySearch(items, search);
         if (!sort) return matches;
+        // Club scores aren't comparable with college ones, so they get their own group after every college score.
+        const isText = sort.key === 'name' || sort.key === 'university' || sort.key === 'division';
         const sorted = matches
-            .map(g => ({ g, value: getSortValue(g, metrics, sort.key) }))
-            .sort((a, b) => compareValues(a.value, b.value, sort.dir))
+            .map(g => {
+                const club = isText ? undefined : clubOnly.get(g.id);
+                const value = club ? getClubSortValue(club, sort.key) : getSortValue(g, metrics, sort.key);
+                return { g, value, group: club ? 1 : 0 };
+            })
+            .sort((a, b) =>
+                a.value !== null && b.value !== null && a.group !== b.group
+                    ? a.group - b.group
+                    : compareValues(a.value, b.value, sort.dir)
+            )
             .map(({ g }) => g);
         // Best matches come first, each group in the table's order, unless a column was picked for this search.
         return bestMatchFirst ? rankBySearch(sorted, search) : sorted;
-    }, [items, metrics, sort, search, bestMatchFirst]);
+    }, [items, metrics, clubOnly, sort, search, bestMatchFirst]);
 
     const resultsLabel = useMemo(() => {
         if (error) return null;
@@ -654,7 +764,7 @@ export function Gymnasts() {
             <Link to={pageBeforeStats()} className="page-back"><ChevronLeftIcon size={16} /> Back</Link>
             <h1 className="page-title">Gymnast stats</h1>
             <p className="page-subtitle">
-                Scores from last season. Tap a gymnast for more.
+                Scores from last season. Freshmen show their club scores. Tap a gymnast for more.
             </p>
             <details className="gt-key">
                 <summary>What the columns mean</summary>
@@ -662,6 +772,7 @@ export function Gymnasts() {
                     <dt>Avg</dt><dd>Season average</dd>
                     <dt>Last</dt><dd>Score from her most recent meet</dd>
                     <dt>NQS</dt><dd>National Qualifying Score, the official average used for rankings</dd>
+                    <dt>Club</dt><dd>Scores in gray are from a freshman's last club season. They're listed after college scores when you sort. Her NQS is worked out from her club meets.</dd>
                     <dt>AA</dt><dd>All-around: her four event averages added up</dd>
                     <dt>Best 3, 2, 1</dt><dd>Her highest three, two or one event averages added up</dd>
                 </dl>
@@ -818,6 +929,7 @@ export function Gymnasts() {
                                 key={g.id}
                                 g={g}
                                 metrics={metrics[g.id]}
+                                club={clubOnly.get(g.id)}
                                 hiddenCols={hiddenCols}
                                 visibleMetricsByEvent={visibleMetricsByEvent}
                                 visibleComposite={visibleComposite}
@@ -837,7 +949,7 @@ export function Gymnasts() {
             )}
 
             {selected && (
-                <GymnastDetailModal gymnast={selected} metrics={metrics[selected.id]} onClose={() => setSelected(null)} />
+                <GymnastDetailModal gymnast={selected} metrics={metrics[selected.id]} club={clubOnly.get(selected.id)} onClose={() => setSelected(null)} />
             )}
         </main>
     );

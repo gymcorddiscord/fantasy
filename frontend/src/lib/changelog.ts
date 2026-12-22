@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.49', date: '2026-12-22', changes: [
+        'Gymnast stats now shows freshmen\u2019s scores from their last club season, in gray and marked with their club level, thanks to Meet Scorebook.'
+    ] },
     { version: 'v0.3.44', date: '2026-12-22', changes: [
         'League History, on the Trades page, now shows when the league host changes the rules or the draft order, and when a team leaves.'
     ] },
