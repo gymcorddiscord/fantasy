@@ -2,6 +2,7 @@ import { canAnnounce } from '../lib/discord';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
+import { launchConfetti } from '../lib/confetti';
 import { announceLeaguesChanged, queueSwitcherTour } from '../lib/firstRun';
 import {
     BooksIcon,
@@ -121,10 +122,10 @@ export const WAIVER_PRIORITY_OPTIONS: { value: WaiverPriority; label: string }[]
     { value: 'reverse_fixed', label: 'Fixed: same every round' }
 ];
 
-/** An hour from now for a live draft, 4 days for an autodraft, to the next 5 minutes and never past the deadline. */
+/** 20 minutes from now for a live draft, 4 days for an autodraft, to the next 5 minutes and never past the deadline. */
 function defaultDraftStart(style: DraftStyle): Date {
     const d = now();
-    if (style === 'live') d.setHours(d.getHours() + 1);
+    if (style === 'live') d.setMinutes(d.getMinutes() + 20);
     else d.setDate(d.getDate() + 4);
     d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
     const latest = autodraftDeadline();
@@ -134,33 +135,6 @@ function defaultDraftStart(style: DraftStyle): Date {
 function clamp(value: number, min: number, max: number): number {
     if (Number.isNaN(value)) return min;
     return Math.min(max, Math.max(min, Math.round(value)));
-}
-
-async function launchConfetti() {
-    const { default: confetti } = await import('canvas-confetti');
-    const duration = 400;
-    const animationEnd = Date.now() + duration;
-    let skew = 1;
-
-    (function frame() {
-        const timeLeft = animationEnd - Date.now();
-        const ticks = Math.max(200, 500 * (timeLeft / duration));
-        skew = Math.max(0.8, skew - 0.001);
-
-        confetti({
-            particleCount: 1,
-            startVelocity: 0,
-            ticks,
-            origin: { x: Math.random(), y: Math.random() * skew - 0.2 },
-            colors: ['#ffffff'],
-            shapes: ['circle'],
-            gravity: 0.4 + Math.random() * 0.2,
-            scalar: 0.4 + Math.random() * 0.6,
-            drift: Math.random() * 0.8 - 0.4
-        });
-
-        if (timeLeft > 0) requestAnimationFrame(frame);
-    })();
 }
 
 /** "EST": the viewer's time zone on that date. */

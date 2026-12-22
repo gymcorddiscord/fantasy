@@ -74,3 +74,17 @@ export function markDraftedCardSeen(memberId: number) {
         /* ignore */
     }
 }
+
+// Confetti on the finished live draft, the first time a player sees it.
+const DRAFT_CONFETTI = 'gymcord-draft-confetti';
+
+/** True once per team. */
+export function firstLookAtFinishedDraft(memberId: number): boolean {
+    try {
+        if (localStorage.getItem(`${DRAFT_CONFETTI}:${memberId}`)) return false;
+        localStorage.setItem(`${DRAFT_CONFETTI}:${memberId}`, new Date().toISOString());
+        return true;
+    } catch {
+        return false; // private mode: it would come back every time
+    }
+}

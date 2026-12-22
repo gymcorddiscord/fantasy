@@ -3,8 +3,8 @@ import { FeedbackButton as DSFeedbackButton } from 'gymcord-design-system';
 import { api } from '../lib/api';
 
 /**
- * Floating button rendered once at the app shell level, so it persists on
- * every route regardless of auth state. Auto-captures the current path
+ * Button after the footer, rendered once at the app shell level, so it's at
+ * the bottom of every route regardless of auth state. Auto-captures the current path
  * rather than asking the user to describe where they were.
  */
 export function FeedbackButton() {

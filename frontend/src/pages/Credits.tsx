@@ -110,7 +110,7 @@ const OPEN_SOURCE: CreditGroup[] = [
             },
         ],
     },
-    // The sound only plays in live drafts, which aren't on the live site yet.
+    // The sound only plays in live drafts.
     ...(LIVE_DRAFTS
         ? [
               {

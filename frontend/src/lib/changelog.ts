@@ -58,6 +58,16 @@ const TURN_SOUND_RELEASE: Release = {
     ]
 };
 
+const DRAFT_FINISH_RELEASE: Release = {
+    version: 'v0.3.43', date: '2026-12-22', changes: [
+        'When a live draft ends, you see your scoring potential on each event and the gymnasts behind it, with a little confetti.',
+        'It also shows your most drafted school, best event, top all-arounder and top freshman.',
+        'Tap Share to save it as a picture with your league and team name on top.',
+        'When you create a league with a live draft, the draft time starts at 20 minutes from now. You can change it.',
+        'Send feedback is now a button at the bottom of the page instead of floating over it.'
+    ]
+};
+
 const DRAFT_STATS_RELEASE: Release = {
     version: 'v0.3.37', date: '2026-12-22', changes: [
         'In a live draft, tap a gymnast\u2019s name to see her stats. The clock and a Draft button stay in view.',
@@ -91,6 +101,7 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [DRAFT_FINISH_RELEASE] : []),
     { version: 'v0.3.42', date: '2026-12-22', changes: [
         'New leagues get stronger invite codes. Invite links and codes you\u2019ve already shared still work.'
     ] },

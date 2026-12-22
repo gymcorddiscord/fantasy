@@ -128,8 +128,8 @@
 
 /* Stops under the tabs instead of sliding behind them, so the names on top stay in view. */
 .ld--room .ld-board { position: sticky; top: calc(var(--test-banner-h, 0px) + var(--ld-pin-h, 0px)); box-sizing: border-box; max-height: calc(100vh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 52px); max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 52px); }
-/* The footer would push the board up. It's still on the other tabs. */
-.app-shell:has(.ld--room .ld-board) > :is(footer, .gds-footer) { display: none; }
+/* The footer and feedback button would push the board up. They're still on the other tabs. */
+.app-shell:has(.ld--room .ld-board) > :is(footer, .footer-note, .gds-feedback-fab) { display: none; }
 
 /* the clock above a gymnast's stats */
 .ld-sheettop { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-1); position: sticky; top: 0; z-index: 1; }
@@ -197,7 +197,6 @@
     .ld-clock { font-size: 1.7rem; }
     .ld .ls-order button:not(.tr-linkish):not(.ld-mini) { width: 40px; height: 40px; }
     .ld .ld-mini { height: 40px; }
-    .app-shell:has(.ld--room .ld-board) .gds-feedback-fab { display: none; }
     .ld-board td { min-width: 104px; }
     .ld-pickbar { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
     .ld-pickbar__in { flex-direction: column; align-items: stretch; gap: 10px; }
@@ -207,3 +206,82 @@
 
 /* Draft tab: way in */
 .lg-panel--row { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 0; }
+
+/* a gray box with a stripe in the school's color */
+.wall__tile, .hl__tile, .rep__chip { --stripe: var(--on-dark, var(--bg-3)); background: var(--bg-2); color: var(--text-primary); }
+[data-theme='light'] :is(.wall__tile, .hl__tile, .rep__chip) { --stripe: var(--on-light, var(--bg-3)); }
+.wall__name > span, .hl__label, .hl__detail, .rep__chip span { color: var(--text-secondary); }
+
+/* finished draft: what stands out, and what your team could score */
+.ld-done { display: grid; }
+.ld-done:has(.rep) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 24px 40px; align-items: center; }
+.ld-done__say { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rep-num { font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-weight: 700; }
+.rep-ev { width: 26px; font-weight: 800; font-size: 0.9rem; }
+.rep-medal { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 40px; height: 26px; padding: 0 8px; border-radius: var(--radius-pill); font-family: var(--font-body, inherit); font-size: 0.82rem; font-weight: 800; }
+.rep-medal--n { background: var(--bg-3); color: var(--text-secondary); }
+.rep-medal--1 { background: linear-gradient(135deg, #ffe08a, #f5b400); color: #3a2a00; }
+.rep-medal--2 { background: linear-gradient(135deg, #eef1f6, #aeb6c4); color: #20242c; }
+.rep-medal--3 { background: linear-gradient(135deg, #f0b98a, #b8703a); color: #2e1600; }
+.rep { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ld-done .rep__total { min-width: 0; margin: 0; font-size: 1rem; font-weight: 700; }
+.rep__total button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rep__total button::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 0; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.rep__total button[aria-expanded='true']::after { margin-top: 4px; transform: rotate(225deg); }
+.rep__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rep__share { flex: none; }
+.rep__total .rep-num { font-size: 1.5rem; }
+.rep__event { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; }
+.rep__head { display: flex; align-items: center; gap: 10px; }
+.rep__names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); gap: 3px; border-radius: var(--radius-md); overflow: hidden; }
+.rep__names li { min-width: 0; }
+.rep__chip { box-sizing: border-box; width: 100%; height: 50px; padding: 4px 10px; border: 0; border-bottom: 3px solid var(--stripe); display: flex; flex-direction: column; justify-content: center; font: inherit; text-align: left; line-height: 1.2; cursor: pointer; }
+.rep__chip strong { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep__chip span { font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.75rem; }
+.hl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
+.hl li { min-width: 0; display: grid; }
+.hl li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.hl__tile { position: relative; box-sizing: border-box; width: 100%; min-width: 0; min-height: 92px; padding: 12px 14px 12px 20px; border: 0; border-radius: var(--radius-md); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; font: inherit; text-align: left; line-height: 1.25; }
+button.hl__tile { cursor: pointer; }
+.hl__tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stripe); }
+.hl__label { font-size: 0.8rem; padding-right: 40px; }
+.hl__name { font-size: 1.1rem; font-weight: 800; overflow-wrap: anywhere; }
+.hl__detail { font-size: 0.85rem; }
+.hl__mark { position: absolute; top: 10px; right: 10px; }
+@media (max-width: 760px) {
+    .ld-done:has(.rep) { grid-template-columns: minmax(0, 1fr); }
+    .rep__total button { flex-wrap: wrap; gap: 2px 12px; }
+    .rep__label { flex-basis: 100%; }
+    .rep__event { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .rep__chip { padding: 4px 5px; }
+    .rep__chip strong { font-size: 0.7rem; }
+    .rep__chip span { font-size: 0.68rem; }
+    .hl__tile { min-height: 104px; padding: 10px 10px 10px 16px; }
+    .hl__name { font-size: 1rem; }
+}
+
+/* finished draft: every pick, folded away until you ask */
+.ld-fold { display: block; padding: 0; }
+.ld-fold > summary { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 60px; padding: 0 20px; list-style: none; cursor: pointer; }
+.ld-fold > summary::-webkit-details-marker { display: none; }
+.ld-fold > summary .tr-h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-fold > summary span { flex: none; margin-left: auto; font-size: 0.9rem; color: var(--text-secondary); }
+.ld-fold > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 6px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ld-fold[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.ld-fold > .ld-teampick { width: 220px; max-width: none; margin: 0 20px 12px; }
+.ld-fold > .wall, .ld-foldbody { padding: 0 20px 20px; }
+.wall { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px; }
+.wall__tile { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; width: 100%; height: 60px; padding: 8px 10px 8px 16px; border: 0; border-radius: var(--radius-md); overflow: hidden; font: inherit; text-align: left; cursor: pointer; }
+.wall__tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stripe); }
+.wall__name { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; font-size: 0.8rem; }
+.wall__name strong { font-size: 1rem; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) {
+    .wall { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .wall__tile { height: 54px; padding: 6px 8px 6px 13px; }
+    .wall__name strong { font-size: 0.92rem; }
+}
+@media (max-width: 760px) {
+    .ld-fold > summary { padding: 0 14px; }
+    .ld-fold > .ld-teampick { width: auto; margin: 0 14px 10px; }
+    .ld-fold > .wall, .ld-foldbody { padding: 0 14px 14px; }
+}

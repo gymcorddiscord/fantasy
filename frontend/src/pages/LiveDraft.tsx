@@ -32,6 +32,10 @@ import { HelpTip } from '../components/HelpTip';
 import { formatTimeLeft, useDraftTimeLeft } from '../lib/useDraftTimeLeft';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { GymnastSheet } from '../components/GymnastSheet';
+import { launchConfetti } from '../lib/confetti';
+import { firstLookAtFinishedDraft } from '../lib/firstRun';
+import { TeamWall } from '../components/DraftTeamArt';
+import { DraftReport } from '../components/DraftReport';
 import { ScoringPotential } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
@@ -381,6 +385,20 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         };
     }, [myTurn, paused, s.autopick, sound.play]);
 
+    const rosterOf = useCallback((id: number) => s.picks.flatMap((p) => (p.teamId === id ? byId.get(p.gymnastId) ?? [] : [])), [s.picks, byId]);
+
+    // A little celebration. Once per team, or at the end of each practice draft.
+    const wasLive = useRef(false);
+    useEffect(() => {
+        if (s.phase === 'live') wasLive.current = true;
+        if (s.phase !== 'done' || !playing) return;
+        if (practice ? !wasLive.current : !firstLookAtFinishedDraft(myTeamId)) return;
+        wasLive.current = false;
+        const me = teamById.get(myTeamId);
+        launchConfetti({ colors: ['#ffffff', me?.color1, me?.color2].filter((c): c is string => Boolean(c)), duration: 1500 }).catch(() => {});
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [s.phase]);
+
     // With the card small, each tab opens where you left it, or at its top. Otherwise the page stays put.
     const shownTab = useRef(tab);
     useLayoutEffect(() => {
@@ -455,32 +473,49 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             <main className="page ld">
                 {back}
                 <section className="tr-card ld-done">
-                    <span className="tr-kicker">{practice ? 'Practice draft' : 'Live draft'}</span>
-                    <h1 className="tr-title">Draft finished</h1>
-                    <p className="tr-meta">
-                        All {totalPicks(s)} picks are in. {practice ? 'This was practice, so no real rosters changed.' : playing ? 'Your team is ready.' : 'Every team is set.'}
-                    </p>
-                    <div className="ld-actions">
-                        {practice && <Button onClick={startOver}>Draft again</Button>}
-                        {!practice && membership && playing && (
-                            <Link to={`/leagues/${membership.id}/lineups`} className="gds-button gds-button--primary">
-                                Set your Week 1 lineup
-                            </Link>
-                        )}
-                        {practice && membership && (
-                            <Link to={`/leagues/${membership.id}`} className="gds-button gds-button--secondary">
-                                Back to league
-                            </Link>
-                        )}
+                    <div className="ld-done__say">
+                        <span className="tr-kicker">{practice ? 'Practice draft' : 'Live draft'}</span>
+                        <h1 className="tr-title">Draft finished</h1>
+                        <p className="tr-meta">
+                            All {totalPicks(s)} picks are in. {practice ? 'This was practice, so no real rosters changed.' : playing ? 'Your team is ready.' : 'Every team is set.'}
+                        </p>
+                        <div className="ld-actions">
+                            {practice && <Button onClick={startOver}>Draft again</Button>}
+                            {!practice && membership && playing && (
+                                <Link to={`/leagues/${membership.id}/lineups`} className="gds-button gds-button--primary">
+                                    Set your Week 1 lineup
+                                </Link>
+                            )}
+                            {practice && membership && (
+                                <Link to={`/leagues/${membership.id}`} className="gds-button gds-button--secondary">
+                                    Back to league
+                                </Link>
+                            )}
+                        </div>
                     </div>
+                    {playing && s.teams.length > 1 && <DraftReport onOpen={setSheet} names={{ kicker: practice && membership ? 'Practice draft' : undefined, league: membership?.league.name ?? 'Practice draft', team: membership?.teamName ?? 'My team' }} teams={s.teams} roster={rosterOf} teamId={myTeamId} countScore={countScore} />}
                 </section>
                 {/* The key keeps this from reusing the pinned card's element, which has a set height. */}
                 <div key="finish" className="ld-finish">
-                    <section className="tr-card">{teams}</section>
-                    <section className="tr-card">
-                        <h2>Draft board</h2>
+                    <details className="tr-card ld-fold">
+                        <summary>
+                            <h2 className="tr-h2">{viewTeam === myTeamId ? 'Your team' : teamById.get(viewTeam)?.name}</h2>
+                            <span>{rosterOf(viewTeam).length} gymnasts</span>
+                        </summary>
+                        <div className="ld-teampick">
+                            <Dropdown options={s.teams.map((t) => ({ value: String(t.id), label: t.name }))} value={String(viewTeam)} onChange={(v) => setViewTeam(Number(v))} />
+                        </div>
+                        <TeamWall gymnasts={rosterOf(viewTeam)} onOpen={setSheet} />
+                    </details>
+                    <details className="tr-card ld-fold">
+                        <summary>
+                            <h2 className="tr-h2">Draft board</h2>
+                            <span>{totalPicks(s)} picks</span>
+                        </summary>
+                        <div className="ld-foldbody">
                         {board}
-                    </section>
+                        </div>
+                    </details>
                 </div>
                 {sheetEl}
             </main>
