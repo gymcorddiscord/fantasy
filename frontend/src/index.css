@@ -576,17 +576,6 @@ input:focus:not([class*="gds-"]):not(.slider-block__val-input) {
 }
 .btn-link:hover { text-decoration: underline; }
 
-/* ---------- Feedback button ---------- */
-/* The button itself is the design system's FeedbackButton (gds-feedback-fab,
-   a fixed 52px circle bottom-right) — this just reserves room below page
-   content on mobile so it doesn't sit on top of a CTA. */
-@media (max-width: 640px) {
-    .page,
-    .page-narrow {
-        padding-bottom: 88px;
-    }
-}
-
 /* ---------- Auth footer ---------- */
 
 .auth-footer {
@@ -2721,12 +2710,26 @@ html:root[data-theme='light'] {
 /* Links in text are gray too, so the underline says they're links. */
 main a:not([class]), .updates a, .roster-next a { text-decoration: underline; text-underline-offset: 3px; }
 
-/* Feedback button: gray, so it's findable without pulling focus. */
+/* Feedback button: the design system floats it over the page, where it covered things.
+   Here it's an ordinary gray button after the footer. */
 .gds-feedback-fab {
+    position: static;
+    display: flex;
+    flex: none;
+    gap: 8px;
+    width: auto;
+    height: 44px;
+    margin: 0 auto 24px;
+    padding: 0 18px;
+    border-radius: 999px;
     background: var(--bg-3);
     color: var(--text-secondary);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    box-shadow: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
 }
+.gds-feedback-fab::after { content: 'Send feedback'; }
 .gds-feedback-fab:hover { background: var(--selected); color: var(--text-primary); }
 
 /* Date range beside the week name in the header week switcher and its menu. */
@@ -2969,23 +2972,6 @@ html { overscroll-behavior-y: none; }
 .gt-key dd { margin: 0; }
 
 @media (max-width: 640px) {
-    /* The floating button sat on top of scores, "New claim" and the footer.
-       On phones it's an ordinary button after the footer instead. */
-    .gds-feedback-fab {
-        position: static;
-        display: flex;
-        gap: 8px;
-        width: auto;
-        height: 44px;
-        margin: 0 auto 24px;
-        padding: 0 18px;
-        border-radius: 999px;
-        box-shadow: none;
-        font: inherit;
-        font-size: 14px;
-        font-weight: 600;
-    }
-    .gds-feedback-fab::after { content: 'Send feedback'; }
     .page, .page-narrow { padding-bottom: 24px; }
     .page.lu--mobile { padding-bottom: 24px; }
     .preset-row { display: grid; grid-template-columns: 1fr 1fr; }
@@ -3091,6 +3077,8 @@ html { overscroll-behavior-y: none; }
 
 .page-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: -4px; padding-right: 12px; font-size: 14px; color: var(--text-secondary); text-decoration: none; }
 .page-back:hover { color: var(--text-primary); text-decoration: underline; }
+
+.footer-note { margin: 0 auto 16px; padding: 0 24px; font-size: 12px; line-height: 1.5; text-align: center; text-wrap: balance; color: var(--text-secondary); }
 
 /* The footer is the only way to gymnast stats, so its links need room to tap on phones. */
 @media (max-width: 768px) {

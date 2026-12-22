@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftOrder } from './api';
 import type { DraftState, DraftTeam } from './liveDraft';
+import { pollWait } from './draftPolling';
 import { fetchLeagueTeams } from './standings';
 import { supabase } from './supabase';
 import { tradeErrorMessage } from './trades';
@@ -8,7 +9,7 @@ import { tradeErrorMessage } from './trades';
 /**
  * A live draft shared by everyone in the league. The database owns the draft
  * (db/migrations/20261222_live_draft.sql): whose turn it is, the clock, and
- * every pick. This hook asks it for changes every couple of seconds and sends
+ * every pick. This hook asks it for changes every few seconds and sends
  * it what this player does.
  */
 
@@ -28,12 +29,12 @@ export interface DraftView {
     autopick: boolean;
     /** Teams whose player has the draft room open. */
     here: number[];
+    /** Teams on autopick. The database does not send this yet, so only your own shows. */
+    autopickers?: number[];
     /** The picks from this number on: [team, gymnast, automatic]. */
     from: number;
     picks: [number | null, number | null, boolean][];
 }
-
-const POLL = { lobby: 3000, live: 2000, hidden: 5000 };
 
 export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'seconds' | 'teams'>>;
 
@@ -47,6 +48,8 @@ export interface DraftControls {
     offline: boolean;
     /** Teams in the draft room now. Null in practice. */
     here: Set<number> | null;
+    /** Teams the site is picking for. */
+    autopickers: Set<number>;
     settings: (patch: SettingsPatch) => void;
     start: () => void;
     /** Resolves to false if the pick didn't go through. */
@@ -130,12 +133,7 @@ export function useSharedDraft({
             if (stopped) return;
             const v = latest.current;
             if (v?.phase === 'done') return;
-            let wait = document.hidden ? POLL.hidden : v?.phase === 'live' ? POLL.live : POLL.lobby;
-            if (v?.ends_at != null) {
-                // Check just after the clock runs out, so nobody waits longer than they have to.
-                const due = v.ends_at - (Date.now() + skew.current.ms) + 1050;
-                wait = Math.min(wait, Math.max(500, due));
-            }
+            const wait = pollWait(v, myTeamId, document.hidden, Date.now() + skew.current.ms);
             timer = window.setTimeout(sync, wait);
         }
         const onVisible = () => {
@@ -150,7 +148,7 @@ export function useSharedDraft({
             document.removeEventListener('visibilitychange', onVisible);
             window.removeEventListener('online', sync);
         };
-    }, [call]);
+    }, [call, myTeamId]);
 
     // Keep the phone awake while the draft is on.
     const live = view?.phase === 'live';
@@ -273,7 +271,7 @@ export function useSharedDraft({
         return {
             v: 1,
             phase: view.phase,
-            teams: view.teams.map((id) => byId.get(id) ?? { id, name: 'New team', color1: null, color2: null, owner: '' }),
+            teams: view.teams.map((id) => byId.get(id) ?? { id, name: 'New player', color1: null, color2: null }),
             order: view.order,
             rounds: view.rounds,
             seconds: view.seconds,
@@ -286,6 +284,7 @@ export function useSharedDraft({
         };
     }, [view, teams, list, patch]);
     const here = useMemo(() => new Set(view?.here ?? []), [view]);
+    const autopickers = useMemo(() => new Set(view?.autopickers ?? []), [view]);
 
     if (!s) return null;
     const n = s.picks.length;
@@ -295,6 +294,7 @@ export function useSharedDraft({
         busy,
         offline: failures >= 3,
         here,
+        autopickers,
         settings,
         start: () => void savePatch().then(() => act('live_draft_start', {}, false)),
         pick: (gymnastId) => act('live_draft_pick', { p_n: n, p_gymnast: gymnastId }),
@@ -307,6 +307,7 @@ export function useSharedDraft({
     };
 }
 
-export function toDraftTeam(t: { memberId: number; teamName: string; color1: string | null; color2: string | null; ownerName: string }): DraftTeam {
-    return { id: t.memberId, name: t.teamName, color1: t.color1, color2: t.color2, owner: t.ownerName };
+/** The draft room calls everyone by their Discord username, not their team's name. */
+export function toDraftTeam(t: { memberId: number; color1: string | null; color2: string | null; ownerName: string }): DraftTeam {
+    return { id: t.memberId, name: t.ownerName, color1: t.color1, color2: t.color2 };
 }

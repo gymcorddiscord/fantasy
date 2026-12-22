@@ -146,7 +146,7 @@ export interface LeagueMembership {
 
 /** Thrown by `joinLeague` for the two spec'd unique-constraint conflicts, so pages can render the exact matching error copy without parsing Postgres error text themselves. */
 export class JoinLeagueError extends Error {
-    constructor(public reason: 'already_member' | 'team_name_taken', message: string) {
+    constructor(public reason: 'already_member' | 'team_name_taken' | 'full', message: string) {
         super(message);
         this.name = 'JoinLeagueError';
     }
@@ -632,6 +632,7 @@ export const api = {
                 }
                 throw new JoinLeagueError('already_member', "You're already in this league!");
             }
+            if (error.message.includes('This league is full')) throw new JoinLeagueError('full', 'This league just filled up. Ask the league host if a spot opens up.');
             throw error;
         }
         return toMembership(data);

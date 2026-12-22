@@ -12,6 +12,8 @@ import {
     CheckIcon,
     ChevronRightIcon,
     LockIcon,
+    HomeIcon,
+    AwayIcon,
     InjuryIcon,
     type DropdownOption
 } from 'gymcord-design-system';
@@ -77,6 +79,8 @@ interface GymnastStatus {
     meets: MeetScheduleEntry[];
     bye: boolean;
     double: boolean;
+    /** Only for a single meet: two meets can be one of each. */
+    location: MeetScheduleEntry['location'];
     known: boolean;
 }
 
@@ -247,6 +251,7 @@ export function Lineups() {
                 meets,
                 bye: known && meets.length === 0,
                 double: meets.length >= 2,
+                location: meets.length === 1 ? meets[0].location : null,
                 known
             };
         },
@@ -299,6 +304,8 @@ export function Lineups() {
         return {
             bye: st.some((s) => s.bye),
             double: st.some((s) => s.double),
+            home: st.some((s) => s.location === 'home'),
+            away: st.some((s) => s.location === 'away'),
             injured: roster.some((r) => r.gymnast.injuryStatus !== 'healthy')
         };
     }, [roster, statusFor]);
@@ -676,6 +683,16 @@ export function Lineups() {
                                         <i className="lu-key__corner" aria-hidden="true" /> marked corner: counted for {isOwnTeam ? 'you' : 'them'} last week
                                     </li>
                                 )}
+                                {rosterStatus.home && (
+                                    <li>
+                                        <span className="lu-icon lu-icon--place"><HomeIcon size={14} /></span> home meet
+                                    </li>
+                                )}
+                                {rosterStatus.away && (
+                                    <li>
+                                        <span className="lu-icon lu-icon--place"><AwayIcon size={14} /></span> away meet
+                                    </li>
+                                )}
                                 {rosterStatus.double && (
                                     <li>
                                         <span className="lu-icon lu-icon--double">2×</span> two meets this week, best score counts
@@ -948,6 +965,16 @@ function StatusIcons({ gymnast, status }: { gymnast: Gymnast; status: GymnastSta
             {status.double && (
                 <span className="lu-icon lu-icon--double" title="Two meets this week. Her best score on each event counts.">
                     2×
+                </span>
+            )}
+            {status.location === 'home' && (
+                <span className="lu-icon lu-icon--place" title="Home meet">
+                    <HomeIcon size={14} />
+                </span>
+            )}
+            {status.location === 'away' && (
+                <span className="lu-icon lu-icon--place" title="Away meet">
+                    <AwayIcon size={14} />
                 </span>
             )}
         </span>

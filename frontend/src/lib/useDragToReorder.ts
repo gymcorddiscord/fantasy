@@ -4,11 +4,14 @@ import Sortable from 'sortablejs';
 /**
  * Drag rows of a list by their grabber. The list itself stays React's: a drop
  * puts the row back where React left it, then `onMove` reorders the data.
- * `enabled` turns it on once the list element is on the page.
+ * `enabled` turns it on once the list element is on the page. If rows can
+ * disappear on their own, hold them still while `onDragging` says so.
  */
-export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boolean, onMove: (from: number, to: number) => void) {
+export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boolean, onMove: (from: number, to: number) => void, onDragging?: (on: boolean) => void) {
     const onMoveRef = useRef(onMove);
     onMoveRef.current = onMove;
+    const onDraggingRef = useRef(onDragging);
+    onDraggingRef.current = onDragging;
     useEffect(() => {
         const el = listRef.current;
         if (!enabled || !el) return;
@@ -26,11 +29,13 @@ export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boole
             // Start scrolling a little before the finger reaches the header or the bottom of the screen.
             scrollSensitivity: 80,
             scrollSpeed: 14,
+            onStart: () => onDraggingRef.current?.(true),
             onEnd: ({ item, from, oldIndex, newIndex }) => {
-                if (oldIndex == null || newIndex == null || oldIndex === newIndex) return;
+                if (oldIndex == null || newIndex == null || oldIndex === newIndex) return onDraggingRef.current?.(false);
                 item.remove();
                 from.insertBefore(item, from.children[oldIndex] ?? null);
                 onMoveRef.current(oldIndex, newIndex);
+                onDraggingRef.current?.(false);
             }
         });
         return () => sortable.destroy();

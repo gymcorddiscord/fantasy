@@ -11,5 +11,10 @@ export function Footer() {
         { label: 'Updates', href: '#/updates', external: false },
         { label: 'Credits', href: '#/credits', external: false }
     ];
-    return <DSFooter version={CURRENT_VERSION} links={links} />;
+    return (
+        <>
+            <DSFooter version={CURRENT_VERSION} links={links} />
+            <p className="footer-note">Site may have mistakes and was made by well-intended gymnastics fans.</p>
+        </>
+    );
 }

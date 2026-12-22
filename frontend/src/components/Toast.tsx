@@ -9,7 +9,7 @@ interface ToastItem {
 
 const ToastContext = createContext<(message: string, tone?: Tone) => void>(() => {});
 
-/** Small transient notices ("Saved", "Bars is full") pinned to the bottom of the screen, above the feedback button. */
+/** Small transient notices ("Saved", "Bars is full") pinned to the bottom of the screen. */
 export function ToastProvider({ children }: { children: ReactNode }) {
     const [items, setItems] = useState<ToastItem[]>([]);
     const nextId = useRef(1);

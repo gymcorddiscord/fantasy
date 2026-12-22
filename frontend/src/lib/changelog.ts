@@ -34,6 +34,16 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.43', date: '2026-12-22', changes: [
+        'New league option: Live draft. Everyone comes to the site at the time you set and takes turns picking on a clock.',
+        'If you can\u2019t make it, the site picks from your draft list. League hosts can pause, take back the last pick, or pick for a team.',
+        'A sound plays when it\u2019s your turn. You can mute it at the top of the page.',
+        'Want to try it first? Live draft leagues have a practice draft on the Draft tab.',
+        'When the draft ends, you see your team\u2019s scoring potential and can share it as a picture.',
+        'The home and away icons are back beside each name on Lineups.',
+        'When you create a league with a live draft, the draft time starts at 20 minutes from now. You can change it.',
+        'Send feedback is now a button at the bottom of the page instead of floating over it.'
+    ] },
     { version: 'v0.3.42', date: '2026-12-22', changes: [
         'New leagues get stronger invite codes. Invite links and codes you\u2019ve already shared still work.'
     ] },

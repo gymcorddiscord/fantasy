@@ -7,17 +7,19 @@
  * Turn order matches the autodraft (run_autodraft_internal in db/migrations).
  */
 import type { DraftOrder } from './api';
-import { IS_TEST_SITE } from './season';
 
-/** Offer live drafts when creating a league. Test site only until they're released. */
-export const LIVE_DRAFTS = IS_TEST_SITE;
+/**
+ * Offers live drafts: the option when creating a league, practice drafts and the sound credit.
+ * Set it to false to stop new ones. Leagues that already chose a live draft keep their draft room.
+ */
+export const LIVE_DRAFTS: boolean = true;
 
 export interface DraftTeam {
     id: number;
+    /** The player's Discord username. */
     name: string;
     color1: string | null;
     color2: string | null;
-    owner: string;
     /** Added to fill out a practice draft; not a real team in the league. */
     filler?: boolean;
 }

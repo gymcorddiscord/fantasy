@@ -9,6 +9,8 @@ export interface PoolFilter {
     hideInjured: boolean;
 }
 export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conference: '', hideInjured: false };
+/** In the live draft room, injured gymnasts are hidden until you ask for them. */
+export const DRAFT_ROOM_FILTER: PoolFilter = { ...NO_POOL_FILTER, hideInjured: true };
 
 const CLASSES = [
     { value: 'FR', short: 'Fr', name: 'Freshman' },
@@ -35,11 +37,14 @@ export function passesPoolFilter(g: Gymnast, f: PoolFilter): boolean {
 export function PoolFilters({
     gymnasts,
     value,
+    start = NO_POOL_FILTER,
     onChange,
     total
 }: {
     gymnasts: Gymnast[];
     value: PoolFilter;
+    /** What Clear goes back to. */
+    start?: PoolFilter;
     onChange: (f: PoolFilter) => void;
     /** How many gymnasts match right now. */
     total: number;
@@ -90,7 +95,7 @@ export function PoolFilters({
         ...CLASSES.filter((c) => value.classYears.includes(c.value)).map((c) => ({ name: c.name, off: () => setClasses(c.value) })),
         ...DIVISIONS.filter((d) => value.divisions.includes(d.value)).map((d) => ({ name: d.name, off: () => setDivisions(d.value) })),
         ...(value.conference ? [{ name: value.conference, off: () => onChange({ ...value, conference: '' }) }] : []),
-        ...(value.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : [])
+        ...(value.hideInjured && !start.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : [])
     ];
 
     const choices = (label: string, options: typeof CLASSES, on: string[], pick: (v: string) => void) => (
@@ -143,7 +148,7 @@ export function PoolFilters({
                         </label>
                         <div className="pf__foot">
                             {tags.length > 0 && (
-                                <button type="button" className="dl-link" onClick={() => onChange(NO_POOL_FILTER)}>
+                                <button type="button" className="dl-link" onClick={() => onChange(start)}>
                                     Clear
                                 </button>
                             )}

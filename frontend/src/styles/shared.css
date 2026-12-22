@@ -275,3 +275,10 @@ img.school-logo {
 .dl-gcl strong { font-size: 0.95rem; }
 .dl-gcl span { font-size: 0.8rem; color: var(--text-secondary); }
 .dl-gcl .gds-button { flex: none; height: 38px; padding: 0 14px; font-size: 13px; }
+
+/* "?" beside a control, with a short explanation on hover, focus or tap. */
+.help-tip { position: relative; display: inline-flex; }
+.help-tip > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); cursor: help; }
+.help-tip > button > span { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 700; line-height: 1; }
+.help-tip > button:hover, .help-tip > button[aria-expanded='true'] { color: var(--text-primary); }
+.help-tip__text { position: absolute; top: 100%; right: 0; z-index: 30; box-sizing: border-box; width: min(300px, calc(100vw - 48px)); padding: 12px 14px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-1); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); color: var(--text-primary); font-size: 0.88rem; font-weight: 400; line-height: 1.45; text-align: left; }

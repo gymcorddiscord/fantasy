@@ -356,6 +356,9 @@
     align-items: center;
     color: var(--text-tertiary);
 }
+.lu-icon--place {
+    color: var(--text-tertiary);
+}
 .lu-icon--bye {
     color: var(--warning);
 }
