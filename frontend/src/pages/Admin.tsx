@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
-import { api, Gymnast, GYMNAST_SELECT, InjuryStatus, NcaaTeam, toGymnast } from '../lib/api';
+import { api, forgetGymnastPool, Gymnast, GYMNAST_SELECT, InjuryStatus, NcaaTeam, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { formatShortDate } from '../lib/season';
@@ -449,7 +449,10 @@ function InjuryDialog({ gymnast, onClose, onSaved }: { gymnast: Gymnast; onClose
                         onClick={async () => {
                             const { error: e } = await supabase.rpc('admin_set_injury', { p_gymnast: gymnast.id, p_status: status, p_note: note });
                             if (e) setError(e.message);
-                            else onSaved();
+                            else {
+                                forgetGymnastPool();
+                                onSaved();
+                            }
                         }}
                     >
                         Save

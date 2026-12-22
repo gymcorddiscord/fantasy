@@ -22,8 +22,22 @@ export interface MetricValue {
  * she competes the event this year. Freshmen have neither, and show a dash.
  */
 export async function loadSeasonMetrics(gymnastIds: number[], season: number): Promise<SeasonMetrics> {
-    const [current, lastSeason] = await Promise.all([api.scoreMetrics(gymnastIds, season), api.scoreMetrics(gymnastIds, season - 1)]);
+    const [current, lastSeason] = await Promise.all([api.scoreMetrics(gymnastIds, season), finishedSeasonMetrics(gymnastIds, season - 1)]);
     return { current, lastSeason };
+}
+
+// Last season's numbers are final, so a roster only needs them once per visit.
+let finished: { key: string; metrics: Promise<MetricsByGymnast> } | null = null;
+
+function finishedSeasonMetrics(gymnastIds: number[], season: number): Promise<MetricsByGymnast> {
+    const key = `${season}:${[...gymnastIds].sort((a, b) => a - b).join(',')}`;
+    if (finished?.key === key) return finished.metrics;
+    const entry = { key, metrics: api.scoreMetrics(gymnastIds, season) as Promise<MetricsByGymnast> };
+    finished = entry;
+    entry.metrics.catch(() => {
+        if (finished === entry) finished = null;
+    });
+    return entry.metrics;
 }
 
 export function metricFor(m: SeasonMetrics, gymnastId: number, event: Category, metric: Metric): MetricValue {

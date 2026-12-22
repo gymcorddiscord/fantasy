@@ -1,5 +1,17 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+// Page styles all load up front, ahead of the shared ones below, although the
+// pages themselves load on demand. The order decides which rule wins.
+import './styles/tour.css';
+import './styles/home.css';
+import './styles/trades.css';
+import './styles/league.css';
+import './styles/lineups.css';
+import './styles/leaderboard.css';
+import './styles/analytics.css';
+import './styles/info.css';
+import './styles/live-draft.css';
+import './styles/admin.css';
 import App from './App';
 // Fonts are served from this site, not Google, so visitors' IP addresses aren't sent to Google.
 import '@fontsource/m-plus-1p/latin-400.css';

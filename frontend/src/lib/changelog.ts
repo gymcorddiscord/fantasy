@@ -19,6 +19,10 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.5', date: '2026-12-22', changes: [
+        'The site opens faster, especially on phones.',
+        'Gymnast stats load in about half the time, and searching them is instant.'
+    ] },
     ...(IS_TEST_SITE ? TEST_SITE_RELEASES : []),
     { version: 'v0.3.3', date: '2026-12-22', changes: [
         'Gymnasts who aren\u2019t on a team are now called the draft pool.'
