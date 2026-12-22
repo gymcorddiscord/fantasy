@@ -27,6 +27,7 @@ const Lineups = lazyPage(() => import('./pages/Lineups'), 'Lineups');
 const Leaderboard = lazyPage(() => import('./pages/Leaderboard'), 'Leaderboard');
 const Analytics = lazyPage(() => import('./pages/Analytics'), 'Analytics');
 const LeagueInfo = lazyPage(() => import('./pages/LeagueInfo'), 'LeagueInfo');
+const DraftResults = lazyPage(() => import('./pages/DraftResults'), 'DraftResults');
 const Trades = lazyPage(() => import('./pages/Trades'), 'Trades');
 const LiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraft');
 const LiveDraftEntry = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraftEntry');
@@ -292,6 +293,14 @@ function Shell() {
                                 element={
                                     <RequireAuth>
                                         <LeagueInfo />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/draft-results"
+                                element={
+                                    <RequireAuth>
+                                        <DraftResults />
                                     </RequireAuth>
                                 }
                             />
