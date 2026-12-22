@@ -129,6 +129,8 @@ export interface League {
     waiverPriority: WaiverPriority | null;
     leagueIcon: LeagueIcon;
     autodraftCompletedAt: string | null;
+    /** The host's team limit, or null for the site-wide one. */
+    maxTeams: number | null;
 }
 
 export interface LeagueMembership {
@@ -145,7 +147,7 @@ export interface LeagueMembership {
 
 /** Thrown by `joinLeague` for the two spec'd unique-constraint conflicts, so pages can render the exact matching error copy without parsing Postgres error text themselves. */
 export class JoinLeagueError extends Error {
-    constructor(public reason: 'already_member' | 'team_name_taken', message: string) {
+    constructor(public reason: 'already_member' | 'team_name_taken' | 'full', message: string) {
         super(message);
         this.name = 'JoinLeagueError';
     }
@@ -200,7 +202,8 @@ function toLeague(row: any): League {
         waiverProcessDay: row.waiver_process_day,
         waiverPriority: row.waiver_priority,
         leagueIcon: row.league_icon,
-        autodraftCompletedAt: row.autodraft_completed_at ?? null
+        autodraftCompletedAt: row.autodraft_completed_at ?? null,
+        maxTeams: row.max_teams ?? null
     };
 }
 
@@ -621,6 +624,7 @@ export const api = {
                 }
                 throw new JoinLeagueError('already_member', "You're already in this league!");
             }
+            if (error.message.includes('This league is full')) throw new JoinLeagueError('full', 'This league just filled up. Ask the league host if a spot opens up.');
             throw error;
         }
         return toMembership(data);

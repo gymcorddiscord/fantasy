@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadingIndicator } from 'gymcord-design-system';
+import { Button, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
@@ -11,6 +11,8 @@ import { TeamBadge } from '../components/TeamBadge';
 import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
 import { useToast } from '../components/Toast';
+import { AnnounceDialog } from '../components/AnnounceDialog';
+import { canAnnounce, DISCORD_POSTS, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord } from '../lib/discord';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
 import { noTradesLockText, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
@@ -56,6 +58,7 @@ export function LeagueInfo() {
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
     const [hostName, setHostName] = useState<string | null>(null);
     const [maxRoster, setMaxRoster] = useState(0);
+    const [discord, setDiscord] = useState<LeagueDiscord | null>(null);
 
     async function load() {
         const m = await api.getMembershipById(Number(membershipId));
@@ -71,6 +74,7 @@ export function LeagueInfo() {
         setHostName(hostTeam ? hostTeam.ownerName : await fetchDisplayName(m.league.commissionerId).catch(() => null));
         setTeams(t);
         setMembership(m);
+        if (DISCORD_POSTS) setDiscord(await fetchLeagueDiscord(m.leagueId));
     }
 
     useEffect(() => {
@@ -91,9 +95,11 @@ export function LeagueInfo() {
     const isHost = withHostOverride(membership.id, Boolean(user && league.commissionerId === user.id));
     const host = teams.find((t) => t.userId === league.commissionerId);
     const which = params.get('settings');
+    const announceOpen = isHost && which === 'announce' && canAnnounce(league, season.now);
+    const channelUrl = discordChannelUrl(discord);
     const teamOpen = which === 'team';
     const leagueOpen = isHost && which === 'league';
-    const openSettings = (w: 'team' | 'league') => setParams({ settings: w }, { replace: true });
+    const openSettings = (w: 'team' | 'league' | 'announce') => setParams({ settings: w }, { replace: true });
     const closeSettings = () => setParams({}, { replace: true });
     const week1Lock = lockAt(season.season, 1);
     const lockLocal = lockDayTime(week1Lock);
@@ -116,6 +122,21 @@ export function LeagueInfo() {
                     </p>
                 </div>
             </header>
+
+            {(channelUrl || (isHost && canAnnounce(league, season.now))) && (
+                <div className="li-discord">
+                    {isHost && canAnnounce(league, season.now) && (
+                        <Button variant="secondary" onClick={() => openSettings('announce')}>
+                            {discord?.isUp ? 'Edit Discord post' : 'Announce on Discord'}
+                        </Button>
+                    )}
+                    {channelUrl && (
+                        <a className="gds-button gds-button--tertiary" href={channelUrl} target="_blank" rel="noreferrer">
+                            Open league channel
+                        </a>
+                    )}
+                </div>
+            )}
 
             <section className="li-numbers" aria-label="League at a glance">
                 <div>
@@ -250,6 +271,19 @@ export function LeagueInfo() {
                     }}
                 />
             )}
+            {announceOpen && (
+                <AnnounceDialog
+                    league={league}
+                    teamCount={teams.length}
+                    discord={discord}
+                    onClose={closeSettings}
+                    onDone={(message) => {
+                        closeSettings();
+                        toast(message, 'success');
+                        load().catch(() => {});
+                    }}
+                />
+            )}
             {leagueOpen && (
                 <LeagueSettingsDialog
                     league={league}
@@ -259,6 +293,7 @@ export function LeagueInfo() {
                     onSaved={() => {
                         closeSettings();
                         toast('League settings saved', 'success');
+                        syncDiscord(league.id);
                         load().catch(() => {});
                     }}
                 />

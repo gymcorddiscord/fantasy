@@ -1,3 +1,4 @@
+import { canAnnounce } from '../lib/discord';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
@@ -503,6 +504,13 @@ export function CreateLeague() {
         if (addsRoster) openRoster(id);
     }
 
+    function handleAnnounce() {
+        if (!createdMembership) return;
+        const id = createdMembership.id;
+        handleClose();
+        navigate(`/leagues/${id}/info?settings=announce`);
+    }
+
     if (!createLeagueOpen) return null;
 
     if (created && createdLeague) {
@@ -522,6 +530,12 @@ export function CreateLeague() {
                             {codeCopied ? 'Code copied' : 'Or share the code'} <strong>{createdLeague.joinCode}</strong>
                             {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
                         </button>
+
+                        {createdMembership && canAnnounce(createdLeague, season.now) && (
+                            <Button variant="secondary" onClick={handleAnnounce} style={{ width: '100%' }}>
+                                Announce on Discord
+                            </Button>
+                        )}
 
                         <dl className="summary-card">
                             {createdMembership?.isPlaying ? (

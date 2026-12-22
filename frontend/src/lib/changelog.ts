@@ -33,7 +33,17 @@ const PRACTICE_RELEASE: Release = {
     ]
 };
 
+// Test site only until DISCORD_POSTS (lib/discord.ts) is turned on for the live site.
+const DISCORD_RELEASE: Release = {
+    version: 'v0.3.29', date: '2026-12-22', changes: [
+        'League hosts can announce an autodraft or live draft league on Discord, from League info.',
+        'Announced leagues get a private Discord channel. Players are added when they join.',
+        'Leagues can have a team limit.'
+    ]
+};
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [DISCORD_RELEASE] : []),
     { version: 'v0.3.28', date: '2026-12-22', changes: [
         'Lineups on phones list your best scores first on every event, with injured and bye week gymnasts in their own group below.',
         'The event names and your counts stay on screen as you scroll. On a computer, click an event name to sort by it.',

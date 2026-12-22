@@ -1,3 +1,4 @@
+import { syncDiscord } from '../lib/discord';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Dialog, GearIcon, Heading, Text } from 'gymcord-design-system';
@@ -44,6 +45,7 @@ export function TeamSettingsDialog({
         setLeaving(true);
         try {
             await api.leaveLeague(membership.id);
+            syncDiscord(membership.leagueId);
             navigate('/home');
         } catch {
             setLeaving(false);
