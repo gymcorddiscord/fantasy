@@ -273,7 +273,7 @@ export function useSharedDraft({
         return {
             v: 1,
             phase: view.phase,
-            teams: view.teams.map((id) => byId.get(id) ?? { id, name: 'New team', color1: null, color2: null, owner: '' }),
+            teams: view.teams.map((id) => byId.get(id) ?? { id, name: 'New player', color1: null, color2: null }),
             order: view.order,
             rounds: view.rounds,
             seconds: view.seconds,
@@ -307,6 +307,7 @@ export function useSharedDraft({
     };
 }
 
-export function toDraftTeam(t: { memberId: number; teamName: string; color1: string | null; color2: string | null; ownerName: string }): DraftTeam {
-    return { id: t.memberId, name: t.teamName, color1: t.color1, color2: t.color2, owner: t.ownerName };
+/** The draft room calls everyone by their Discord username, not their team's name. */
+export function toDraftTeam(t: { memberId: number; color1: string | null; color2: string | null; ownerName: string }): DraftTeam {
+    return { id: t.memberId, name: t.ownerName, color1: t.color1, color2: t.color2 };
 }

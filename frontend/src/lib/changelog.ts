@@ -42,7 +42,18 @@ const DISCORD_RELEASE: Release = {
     ]
 };
 
+// Live drafts are test site only for now, so the live site doesn't announce this yet.
+const DRAFT_ROOM_RELEASE: Release = {
+    version: 'v0.3.32', date: '2026-12-22', changes: [
+        'In a live draft, Gymnasts, Draft board, Draft list and Teams are now tabs in one place, and players go by their Discord username.',
+        'All lists the best all-arounders first, and you can filter by class, division or conference, or hide injured gymnasts.',
+        'Reorder your draft list during the draft: drag gymnasts, or tap a number and type a new spot.',
+        'The top shows about how long the whole draft has left.'
+    ]
+};
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [DRAFT_ROOM_RELEASE] : []),
     { version: 'v0.3.31', date: '2026-12-22', changes: [
         IS_TEST_SITE
             ? 'When you create a league, the draft time starts at an hour from now for a live draft, or 4 days from now for an autodraft.'

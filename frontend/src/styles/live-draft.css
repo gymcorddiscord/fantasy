@@ -6,8 +6,9 @@
 .ld-hero .tr-meta, .ld-done .tr-meta { max-width: 62ch; line-height: 1.5; }
 .ld-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .ld-lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.ld-stack, .ld-panel, .ld-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ld-stack, .ld-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ld .dl-gcl { margin: 0; }
+.ld-autopick { display: flex; align-items: center; }
 .ld-paste { align-self: flex-start; }
 .ld-rounds { display: flex; flex-direction: column; gap: 8px; }
 .ld-rounds__row { display: flex; align-items: center; gap: 12px; }
@@ -23,6 +24,8 @@
 .ld-top--paused { border-style: dashed; border-color: var(--border-default); }
 .ld-top__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ld-top__who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ld-top__round { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.ld-top__left { font-size: 0.85rem; color: var(--text-secondary); }
 .ld-top__turn { font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
 .ld-top__team { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 20px; font-size: 0.9rem; color: var(--text-secondary); }
 .ld-clock { flex: none; font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 2.1rem; font-weight: 700; line-height: 1; color: var(--text-primary); text-align: right; }
@@ -40,25 +43,26 @@
 .ld-last { font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); min-width: 0; }
 .ld-tools__btns { display: flex; gap: 4px; }
 
-.ld-cols { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .ld-finish { display: flex; flex-direction: column; gap: 14px; }
-.ld-scroll { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
+.ld-scroll { max-height: 640px; overflow-y: auto; overscroll-behavior: contain; }
 .ld-finish .ld-scroll, .ld-finish .ld-board { max-height: none; }
 .ld .ls-order .tr-g { flex-wrap: nowrap; }
 .ld .ls-order .tr-g__text { min-width: 0; }
 /* One fixed column per event, left blank when a gymnast doesn't compete it, so scores line up down the list. */
-.ld .ls-order .tr-g__evs, .ld .tr-pick-list .tr-g__evs { grid-template-columns: repeat(4, 2.75rem); }
+.ld .ls-order .tr-g__evs, .ld .tr-pick-list .tr-g__evs, .ld-mylist .tr-g__evs { grid-template-columns: repeat(4, 2.75rem); }
 /* No scores at all: "Auto" keeps its place, as if the four columns were there. */
-@media (min-width: 761px) { .ld-finish .tr-g > .tr-chip:last-child { margin-right: calc(4 * 2.75rem + 4 * 10px); } }
+@media (min-width: 761px) { .ld .ls-order .tr-g > .tr-chip:last-child { margin-right: calc(4 * 2.75rem + 4 * 10px); } }
 .ld li .tr-g__ev--vault { grid-area: 1 / 1; }
 .ld li .tr-g__ev--bars { grid-area: 1 / 2; }
 .ld li .tr-g__ev--beam { grid-area: 1 / 3; }
 .ld li .tr-g__ev--floor { grid-area: 1 / 4; }
+.ld-mylist .tr-g { flex-wrap: nowrap; }
+.ld-mylist .tr-g__text { min-width: 0; }
 .ld-mylist .tr-g__name { white-space: normal; overflow-wrap: anywhere; }
 .ld-main .tr-pick-list { max-height: 640px; }
-.ld-side .tr-g__evs, .ld-mylist .tr-g__evs { display: none; }
 .ld .ls-order button.tr-linkish { width: auto; height: auto; border: 0; border-radius: 0; background: none; }
-.ld .ls-order .ld-mini { width: auto; height: 32px; padding: 0 12px; font-size: 13px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: var(--bg-1); color: var(--text-primary); }
+@media (min-width: 761px) { .ld-mylist .ld-mini { margin-left: 14px; } }
+.ld .ld-mini { width: auto; flex: none; height: 32px; padding: 0 12px; font-size: 13px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: var(--bg-1); color: var(--text-primary); }
 .ld .ld-quiet { color: var(--text-secondary); }
 .ld-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ld-teampick { min-width: 0; max-width: 60%; }
@@ -98,8 +102,8 @@
     .ld-tabs button { font-size: 0.84rem; padding: 0 4px; white-space: nowrap; }
     .ld--room .tr-pick-list, .ld--room .ld-scroll { max-height: none; overflow: visible; }
     .ld .ls-order button:not(.tr-linkish):not(.ld-mini) { width: 40px; height: 40px; }
-    .ld .ls-order .ld-mini { height: 40px; }
-    .ld-owner, .ld .ls-order .tr-g__evs { display: none; }
+    .ld .ld-mini { height: 40px; }
+    .ld .ls-order .tr-g__evs, .ld-mylist .tr-g__evs { display: none; }
     .ld .tr-pick-list .tr-g__evs { grid-template-columns: repeat(2, 2.75rem); }
     .ld li .tr-g__ev--beam { grid-area: 2 / 1; }
     .ld li .tr-g__ev--floor { grid-area: 2 / 2; }

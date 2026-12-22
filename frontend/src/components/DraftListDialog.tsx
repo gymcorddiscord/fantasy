@@ -101,30 +101,33 @@ function RankNumber({ rank, count, name, onMove }: { rank: number; count: () => 
     );
 }
 
-interface RowActions {
+export interface RowActions {
     /** How many gymnasts are on the list. */
     count: () => number;
     /** Moves a gymnast, then puts the keyboard focus on whatever `focus` finds. */
     move: (from: number, to: number, focus?: string) => void;
     open?: (g: Gymnast) => void;
     remove?: (g: Gymnast) => void;
+    /** Live draft: choose this gymnast for the turn that's on now. */
+    pick?: (g: Gymnast) => void;
 }
 
 /** Callbacks that never change, so moving one gymnast in a long list doesn't redraw every row. */
-function useRowActions(actions: RowActions): RowActions {
+export function useRowActions(actions: RowActions): RowActions {
     const latest = useRef(actions);
     latest.current = actions;
     const [stable] = useState<RowActions>(() => ({
         count: () => latest.current.count(),
         move: (from, to, focus) => latest.current.move(from, to, focus),
         open: actions.open && ((g) => latest.current.open?.(g)),
-        remove: actions.remove && ((g) => latest.current.remove?.(g))
+        remove: actions.remove && ((g) => latest.current.remove?.(g)),
+        pick: actions.pick && ((g) => latest.current.pick?.(g))
     }));
     return stable;
 }
 
 /** One gymnast on the list. `at` is the row's place on screen, which differs from `index` while searching. */
-const DraftRow = memo(function DraftRow({ g, index, at, canDrag, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; actions: RowActions }) {
+export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; canPick?: boolean; actions: RowActions }) {
     return (
         <li>
             {canDrag && (
@@ -150,6 +153,11 @@ const DraftRow = memo(function DraftRow({ g, index, at, canDrag, actions }: { g:
                 onMove={(to, byKeyboard) => actions.move(index, to - 1, byKeyboard ? `li:nth-child(${at + 1}) .dl-rank` : undefined)}
             />
             <GymnastLine g={g} onOpen={actions.open} />
+            {canPick && (
+                <Button className="ld-mini" onClick={() => actions.pick?.(g)} aria-label={`Pick ${fullName(g)}`}>
+                    Pick
+                </Button>
+            )}
             {actions.remove && (
                 <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => actions.remove!(g)}>
                     <CloseIcon size={14} />
@@ -160,7 +168,7 @@ const DraftRow = memo(function DraftRow({ g, index, at, canDrag, actions }: { g:
 });
 
 /** The list, or just the gymnasts matching a search, each with their place on the full list. */
-function useListSearch(list: Gymnast[] | null) {
+export function useListSearch(list: Gymnast[] | null) {
     const [query, setQuery] = useState('');
     const searching = Boolean(query.trim());
     const rows = useMemo(() => {

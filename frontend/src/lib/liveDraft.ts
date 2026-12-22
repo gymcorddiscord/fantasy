@@ -14,10 +14,10 @@ export const LIVE_DRAFTS = IS_TEST_SITE;
 
 export interface DraftTeam {
     id: number;
+    /** The player's Discord username. */
     name: string;
     color1: string | null;
     color2: string | null;
-    owner: string;
     /** Added to fill out a practice draft; not a real team in the league. */
     filler?: boolean;
 }
