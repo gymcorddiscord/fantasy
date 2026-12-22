@@ -58,7 +58,17 @@ const TURN_SOUND_RELEASE: Release = {
     ]
 };
 
+const DRAFT_DESIGN_RELEASE: Release = {
+    version: 'v0.3.36', date: '2026-12-22', changes: [
+        'In a live draft, every gymnast has a Draft button when it\u2019s your turn.',
+        'More gymnasts fit on the screen, and the clock and tabs stay at the top as you scroll.',
+        'Your draft list now shows scores, and icons mark who\u2019s injured or already on your list.',
+        'Injured gymnasts are hidden from the Gymnasts tab until you choose to show them.'
+    ]
+};
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [DRAFT_DESIGN_RELEASE] : []),
     ...(IS_TEST_SITE ? [TURN_SOUND_RELEASE] : []),
     { version: 'v0.3.34', date: '2026-12-22', changes: [
         'The home and away icons are back beside each name on Lineups.'

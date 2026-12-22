@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Button, Dropdown, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { Button, Dropdown, FastForwardIcon, LoadingIndicator, MagicWandIcon, PauseIcon, SearchIcon, SegmentedToggle } from 'gymcord-design-system';
 import { useToast } from '../components/Toast';
 import { api, DraftOrder, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
@@ -22,10 +22,12 @@ import { formatLock } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
 import { DraftControls, SettingsPatch, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
+import { usePinned } from '../lib/usePinned';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
 import { DraftRow, useListSearch, useRowActions } from '../components/DraftListDialog';
+import { DraftIcon } from '../components/DraftIcons';
 import { HelpTip } from '../components/HelpTip';
 import { formatTimeLeft, useDraftTimeLeft } from '../lib/useDraftTimeLeft';
 import { useDragToReorder } from '../lib/useDragToReorder';
@@ -34,7 +36,7 @@ import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
 import { EventAverages } from '../components/EventAverages';
-import { FreeAgentPicker, GymnastLine } from './Trades';
+import { EventHeads, FreeAgentPicker, GymnastLine } from './Trades';
 import '../styles/league.css';
 import '../styles/trades.css';
 import '../styles/live-draft.css';
@@ -53,11 +55,12 @@ const FILLERS: Omit<DraftTeam, 'id'>[] = [
 
 type Clock = '30' | '60' | '90' | '120';
 type Tab = 'pick' | 'board' | 'list' | 'teams';
-const TABS: { value: Tab; label: string; short?: string }[] = [
-    { value: 'pick', label: 'Gymnasts' },
-    { value: 'board', label: 'Draft board', short: 'Board' },
-    { value: 'list', label: 'Draft list' },
-    { value: 'teams', label: 'Teams' }
+const TABS: { value: Tab; label: string; short?: string; icon: ReactNode }[] = [
+    { value: 'pick', label: 'Gymnasts', icon: <SearchIcon size={16} /> },
+    { value: 'board', label: 'Draft board', short: 'Board', icon: <DraftIcon name="board" /> },
+    // The same mark shows beside gymnasts who are on your list.
+    { value: 'list', label: 'Draft list', icon: <DraftIcon name="bookmark" /> },
+    { value: 'teams', label: 'Teams', icon: <DraftIcon name="teams" /> }
 ];
 
 interface Setup {
@@ -298,6 +301,7 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
         busy: false,
         offline: false,
         here: null,
+        autopickers: new Set(s.autopick ? [myTeamId] : []),
         settings: (patch) => dispatch({ type: 'settings', patch }),
         start: () => dispatch({ type: 'start', at: Date.now() }),
         pick: async (gymnastId) => {
@@ -326,6 +330,11 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     const sound = useTurnSound();
+    const pinRef = useRef<HTMLDivElement>(null);
+    const markRef = useRef<HTMLDivElement>(null);
+    const { small, listTop } = usePinned(pinRef, markRef, s.phase === 'live');
+    /** How far down you were on each tab, for when you come back to it. */
+    const places = useRef<Partial<Record<Tab, number>>>({});
     // A host who isn't playing watches and runs the draft without a team.
     const playing = s.teams.some((t) => t.id === myTeamId);
     const [viewTeam, setViewTeam] = useState(playing ? myTeamId : s.teams[0]?.id ?? 0);
@@ -333,6 +342,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
     const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
     const gymcordRanked = useMemo(() => GYMCORD_LIST.filter((id) => byId.has(id)), [byId]);
+
+    const listIds = useMemo(() => new Set(s.list), [s.list]);
 
     const n = s.picks.length;
     const live = s.phase === 'live';
@@ -366,6 +377,21 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             document.title = title;
         };
     }, [myTurn, paused, s.autopick, sound.play]);
+
+    // With the card small, each tab opens where you left it, or at its top. Otherwise the page stays put.
+    const shownTab = useRef(tab);
+    useLayoutEffect(() => {
+        if (shownTab.current === tab) return;
+        shownTab.current = tab;
+        if (small) window.scrollTo(0, Math.max(places.current[tab] ?? 0, listTop()));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tab]);
+    function openTab(t: Tab) {
+        places.current[tab] = window.scrollY;
+        // Tapping the tab you're on goes back to its top.
+        if (t === tab && small) window.scrollTo(0, listTop());
+        setTab(t);
+    }
 
     function toggleList(g: Gymnast) {
         draft.setList(s.list.includes(g.id) ? s.list.filter((id) => id !== g.id) : [...s.list, g.id]);
@@ -468,12 +494,21 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
               ? "You're up next"
               : `You're up in ${until} picks`;
     const myPicks = s.picks.flatMap((p) => (p.teamId === myTeamId ? byId.get(p.gymnastId) ?? [] : []));
+    const newsLine = draft.offline
+        ? 'Connection lost. Trying again.'
+        : myTurn && paused
+          ? "You're next when it resumes"
+          : s.autopick
+            ? 'Autopick is on.'
+            : lastLine ?? (myTurn ? 'Tap Draft beside a gymnast' : practice ? 'The other teams pick on their own.' : 'The draft is on.');
     const onList = selected ? s.list.includes(selected.id) : false;
 
     const picker = (
         <FreeAgentPicker
             pool={pool}
             byAllAround
+            draftList={listIds}
+            drafting={myTurn && !paused && !s.autopick}
             rostered={taken}
             selected={new Set(selected ? [selected.id] : [])}
             onToggle={(g) => setSelected((cur) => (cur?.id === g.id ? null : g))}
@@ -502,7 +537,11 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         <>
             {/* Kept mounted so a search isn't lost when you check another tab. */}
             <div hidden={tab !== 'pick'}>
-                {myPicks.length > 0 && <EventAverages gymnasts={myPicks} upCount={upCount} label="Your team" />}
+                {myPicks.length > 0 && (
+                    <div className="ld-mine">
+                        <EventAverages gymnasts={myPicks} upCount={upCount} label="Your team" />
+                    </div>
+                )}
                 {picker}
             </div>
             {tab === 'board' && board}
@@ -513,95 +552,88 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     return (
         <main className={`page ld ld--room${selected ? ' ld--picking' : ''}`}>
-            {back}
-            <section className={`ld-top${myTurn && !paused ? ' ld-top--you' : ''}${paused ? ' ld-top--paused' : ''}`} aria-label="On the clock">
-                <div className="ld-top__row">
-                    <div className="ld-top__who">
-                        <span className="ld-top__round">
-                            <span className="tr-kicker">
-                                Round {Math.floor(n / s.teams.length) + 1} of {s.rounds}
-                            </span>
-                            {timeLeft != null && <span className="ld-top__left">Draft ends in {formatTimeLeft(timeLeft)}</span>}
-                        </span>
-                        <strong className="ld-top__turn">{turnLine}</strong>
-                        {onClock && !myTurn && (playing || paused) && (
-                            <span className="ld-top__team">
-                                <TeamBadge color1={onClock.color1} color2={onClock.color2} size="sm" />
-                                <span className="tr-ellipsis">{onClock.name} {paused ? 'is next' : 'is picking'}</span>
-                            </span>
-                        )}
-                        {myTurn && (
-                            <span className="ld-top__team">
-                                {paused ? "You're next when it resumes" : s.autopick ? 'Picking from your draft list' : 'Tap a gymnast, then Draft'}
-                            </span>
-                        )}
-                    </div>
-                    <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
-                </div>
-                <UpNext s={s} myTeamId={myTeamId} />
-            </section>
-
-            <div className="ld-tools">
-                <span className="ld-last" aria-live="polite">
-                    {draft.offline ? 'Connection lost. Trying again.' : lastLine ?? (practice ? 'Practice draft: the other teams pick on their own.' : 'The draft is on.')}
-                </span>
-                <div className="ld-tools__btns">
+            <div className="ld-bar">
+                {back}
+                <div className="ld-tools">
                     {playing && (
-                        <button type="button" className="tr-text-btn ld-quiet ld-sound" aria-label={sound.on ? 'Mute sound' : 'Turn on sound'} onClick={sound.toggle}>
-                            <SpeakerIcon on={sound.on} />
+                        <button type="button" className="tr-text-btn ld-tool" aria-label={sound.on ? 'Mute sound' : 'Turn on sound'} onClick={sound.toggle}>
+                            <DraftIcon name={sound.on ? 'soundOn' : 'soundOff'} size={18} />
                             <span>{sound.on ? 'Mute sound' : 'Turn on sound'}</span>
                         </button>
                     )}
-                    {paused && (isHost || practice) && (
-                        <button type="button" className="tr-text-btn" disabled={busy} onClick={draft.resume}>
-                            Resume
-                        </button>
-                    )}
                     {!paused && isHost && (
-                        <button type="button" className="tr-text-btn ld-quiet" disabled={busy} onClick={draft.pause}>
-                            Pause
+                        <button type="button" className="tr-text-btn ld-tool" aria-label="Pause" title="Pause the draft" disabled={busy} onClick={draft.pause}>
+                            <PauseIcon size={18} />
+                            <span>Pause</span>
                         </button>
                     )}
                     {isHost && (
-                        <button type="button" className="tr-text-btn ld-quiet" disabled={busy || n === 0} onClick={draft.undo}>
-                            Undo last pick
-                        </button>
-                    )}
-                    {!practice && s.autopick && (
-                        <button type="button" className="tr-text-btn" disabled={busy} onClick={() => draft.setAutopick(false)}>
-                            Turn off autopick
+                        <button type="button" className="tr-text-btn ld-tool" aria-label="Undo last pick" title="Undo last pick" disabled={busy || n === 0} onClick={draft.undo}>
+                            <DraftIcon name="undo" size={18} />
+                            <span>Undo last pick</span>
                         </button>
                     )}
                     {'skipAhead' in draft && (!myTurn || s.autopick) && (
-                        <button type="button" className="tr-text-btn" onClick={draft.skipAhead}>
-                            {s.autopick || until == null ? 'Skip to the end' : 'Skip to my pick'}
+                        <button
+                            type="button"
+                            className="tr-text-btn ld-tool ld-tool--word"
+                            aria-label={s.autopick || until == null ? 'Skip to the end' : 'Skip to my pick'}
+                            onClick={draft.skipAhead}
+                        >
+                            <FastForwardIcon size={18} />
+                            <span>{phone ? 'Skip' : s.autopick || until == null ? 'Skip to the end' : 'Skip to my pick'}</span>
                         </button>
                     )}
                 </div>
             </div>
 
-            {phone ? (
-                <>
+            <div ref={markRef} className="ld-mark" />
+            <div ref={pinRef} className={`ld-pin${small ? ' ld-pin--small' : ''}`}>
+                <div className="ld-pin__in">
+                    <section className={`ld-top${myTurn && !paused ? ' ld-top--you' : ''}${paused ? ' ld-top--paused' : ''}`} aria-label="On the clock">
+                        <div className="ld-top__row">
+                            <div className="ld-top__who">
+                                <span className="ld-top__round">
+                                    <span className="tr-kicker">
+                                        Round {Math.floor(n / s.teams.length) + 1} of {s.rounds}
+                                    </span>
+                                    {timeLeft != null && <span className="ld-top__left">{phone ? `Ends in ${formatTimeLeft(timeLeft).replace('about ', '~')}` : `Draft ends in ${formatTimeLeft(timeLeft)}`}</span>}
+                                </span>
+                                <strong className="ld-top__turn">{turnLine}</strong>
+                            </div>
+                            {paused && (isHost || practice) && (
+                                <Button className="ld-resume" disabled={busy} onClick={draft.resume}>
+                                    Resume
+                                </Button>
+                            )}
+                            <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
+                        </div>
+                        <div className="ld-last">
+                            <span aria-live="polite">{newsLine}</span>
+                            {s.autopick && !draft.offline && (
+                                <button type="button" className="dl-link" disabled={busy} onClick={() => draft.setAutopick(false)}>
+                                    Turn off autopick
+                                </button>
+                            )}
+                        </div>
+                        <UpNext s={s} myTeamId={myTeamId} autopickers={draft.autopickers} />
+                    </section>
                     <div className="dl-tabs ld-tabs" role="tablist">
-                        {tabs.map(({ value, label, short }) => (
-                            <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'on' : ''} onClick={() => setTab(value)}>
-                                {short ?? label}
+                        {tabs.map(({ value, label, short, icon }) => (
+                            <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'on' : ''} onClick={() => openTab(value)}>
+                                {icon}
+                                <span>{phone ? short ?? label : label}</span>
                             </button>
                         ))}
                     </div>
-                    {panels}
-                </>
-            ) : (
-                <section className="tr-card ld-main">
-                    <SegmentedToggle size="sm" value={tab} onChange={(v: Tab) => setTab(v)} options={tabs.map(({ value, label }) => ({ value, label }))} />
-                    {panels}
-                </section>
-            )}
+                </div>
+            </div>
+            <div className="ld-panels">{panels}</div>
 
             {selected && (
                 <div className="ld-pickbar" role="region" aria-label="Selected gymnast">
                     <div className="ld-pickbar__in">
-                        <GymnastLine g={selected} onOpen={setSheet} />
+                        <GymnastLine g={selected} onOpen={setSheet} aaTotal injuryIcon listed={onList} />
                         <div className="ld-pickbar__btns">
                             {!myTurn && isHost && onClock && (
                                 <Button variant="tertiary" className="ld-quiet" disabled={busy} onClick={() => pick(selected)}>
@@ -853,21 +885,6 @@ function Rounds({ s, myTeamId }: { s: DraftState; myTeamId: number }) {
     );
 }
 
-/** Shows whether the turn sound is on now (Phosphor's speaker icons). */
-function SpeakerIcon({ on }: { on: boolean }) {
-    return (
-        <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-            <path
-                d={
-                    on
-                        ? 'M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55Zm54-106.08a40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.58,24,24,0,0,0,0-31.72,8,8,0,0,1,12-10.58ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z'
-                        : 'M53.92,34.62A8,8,0,1,0,42.08,45.38L73.55,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V175.09l42.08,46.29a8,8,0,1,0,11.84-10.76ZM32,96H72v64H32ZM144,207.64,88,164.09V95.89l56,61.6Zm42-63.77a24,24,0,0,0,0-31.72,8,8,0,1,1,12-10.57,40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.59Zm-80.16-76a8,8,0,0,1,1.4-11.23l39.85-31A8,8,0,0,1,160,32v74.83a8,8,0,0,1-16,0V48.36l-26.94,21A8,8,0,0,1,105.84,67.91ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z'
-                }
-            />
-        </svg>
-    );
-}
-
 function TurnClock({ endsAt, pausedMs, seconds, mine }: { endsAt: number | null; pausedMs: number | null; seconds: number; mine: boolean }) {
     const [, tick] = useState(0);
     useEffect(() => {
@@ -888,7 +905,7 @@ function TurnClock({ endsAt, pausedMs, seconds, mine }: { endsAt: number | null;
 }
 
 /** The next turns in order. The team on the clock is always first, so the row moves along as picks are made. */
-function UpNext({ s, myTeamId }: { s: DraftState; myTeamId: number }) {
+function UpNext({ s, myTeamId, autopickers }: { s: DraftState; myTeamId: number; autopickers: Set<number> }) {
     const n = s.picks.length;
     const count = Math.min(s.teams.length * 2, totalPicks(s) - n);
     return (
@@ -901,6 +918,12 @@ function UpNext({ s, myTeamId }: { s: DraftState; myTeamId: number }) {
                         {newRound && <span className="ld-next__round">R{Math.floor((n + i) / s.teams.length) + 1}</span>}
                         <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
                         <span className="tr-order__name">{t.id === myTeamId ? 'You' : t.name}</span>
+                        {autopickers.has(t.id) && (
+                            <span className="ld-next__auto" title="On autopick">
+                                <MagicWandIcon size={14} />
+                                <span className="sr-only">on autopick</span>
+                            </span>
+                        )}
                     </li>
                 );
             })}
@@ -987,12 +1010,13 @@ function MyList({
     }, [list]);
 
     return (
-        <div className="ld-panel">
+        <div className={`ld-panel ld-listpanel${onPick ? ' ld-listpanel--pick' : ''}`}>
             <div className="tr-card__head">
                 <h2 className="tr-h2">Draft list ({gymnasts.length})</h2>
                 <span className="ld-autopick">
                     <label className="tr-toggle">
                         <input type="checkbox" checked={autopick} onChange={(e) => onAutopick(e.target.checked)} />
+                        <MagicWandIcon size={16} />
                         Autopick for me
                     </label>
                     <HelpTip label="What is autopick?">
@@ -1043,9 +1067,10 @@ function MyList({
                         )}
                     </div>
                     {search.none}
+                    {shown.length > 0 && <EventHeads />}
                     <ol className="dls__list ld-mylist" ref={olRef}>
                         {shown.map(({ g, index }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={Boolean(onPick)} actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={Boolean(onPick)} room actions={actions} />
                         ))}
                     </ol>
                 </>
@@ -1100,16 +1125,19 @@ function TeamPanel({
             {mine.length === 0 ? (
                 <p className="tr-muted">No picks yet.</p>
             ) : (
-                <ol className="ls-order ld-scroll">
-                    {mine.map((p) => (
-                        <li key={p.gymnastId}>
-                            <span className="ls-order__n" title={`Round ${p.round}`}>
-                                {p.round}
-                            </span>
-                            <GymnastLine g={p.g} onOpen={onOpen} tag={p.auto && <span className="tr-chip">Auto</span>} />
-                        </li>
-                    ))}
-                </ol>
+                <div className="ld-roster">
+                    <EventHeads />
+                    <ol className="ls-order ld-scroll">
+                        {mine.map((p) => (
+                            <li key={p.gymnastId}>
+                                <span className="ls-order__n" title={`Round ${p.round}`}>
+                                    {p.round}
+                                </span>
+                                <GymnastLine g={p.g} onOpen={onOpen} aaTotal injuryIcon tag={p.auto && <span className="tr-chip">Auto</span>} />
+                            </li>
+                        ))}
+                    </ol>
+                </div>
             )}
         </div>
     );

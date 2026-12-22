@@ -28,6 +28,8 @@ export interface DraftView {
     autopick: boolean;
     /** Teams whose player has the draft room open. */
     here: number[];
+    /** Teams on autopick. The database does not send this yet, so only your own shows. */
+    autopickers?: number[];
     /** The picks from this number on: [team, gymnast, automatic]. */
     from: number;
     picks: [number | null, number | null, boolean][];
@@ -47,6 +49,8 @@ export interface DraftControls {
     offline: boolean;
     /** Teams in the draft room now. Null in practice. */
     here: Set<number> | null;
+    /** Teams the site is picking for. */
+    autopickers: Set<number>;
     settings: (patch: SettingsPatch) => void;
     start: () => void;
     /** Resolves to false if the pick didn't go through. */
@@ -286,6 +290,7 @@ export function useSharedDraft({
         };
     }, [view, teams, list, patch]);
     const here = useMemo(() => new Set(view?.here ?? []), [view]);
+    const autopickers = useMemo(() => new Set(view?.autopickers ?? []), [view]);
 
     if (!s) return null;
     const n = s.picks.length;
@@ -295,6 +300,7 @@ export function useSharedDraft({
         busy,
         offline: failures >= 3,
         here,
+        autopickers,
         settings,
         start: () => void savePatch().then(() => act('live_draft_start', {}, false)),
         pick: (gymnastId) => act('live_draft_pick', { p_n: n, p_gymnast: gymnastId }),

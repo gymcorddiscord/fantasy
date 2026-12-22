@@ -38,6 +38,9 @@
 /* gymnast line */
 .tr-g { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 .tr-g__text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.tr-g__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tr-g__mark { flex: none; display: inline-flex; color: var(--text-tertiary); }
+.tr-g__mark--injured { color: var(--warning); }
 .tr-g__name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-g__sub { font-size: 0.78rem; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tr-g__club { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 0.78rem; color: var(--text-secondary); white-space: nowrap; }

@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, Dialog, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, AVERAGES_SEASON, Gymnast, LeagueMembership } from '../lib/api';
 import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
@@ -39,7 +39,9 @@ import {
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
 export const ContribContext = createContext<Map<number, number>>(new Map());
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
-import { NO_POOL_FILTER, passesPoolFilter, PoolFilters } from '../components/PoolFilters';
+import { DraftIcon } from '../components/DraftIcons';
+import { injuryLabel } from '../lib/injury';
+import { DRAFT_ROOM_FILTER, NO_POOL_FILTER, passesPoolFilter, PoolFilters } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
@@ -79,12 +81,13 @@ function averageLabel(g: Gymnast, event: EventPick): string | null {
     return avg == null ? null : `${(Math.round(avg * 100 + 1e-6) / 100).toFixed(2)} AVG`;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One average, instead of every event's. */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One average, instead of every event's. */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean }) {
     const contrib = useContext(ContribContext);
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
     const avg = averageLabel(g, event);
     const clubHigh = oneScore && avg == null && club ? clubHighLabel(club, event) : null;
     const events = EVENTS.filter((e) => g.events[e]).map((e) => EVENT_SHORT[e]);
+    const injured = Boolean(g.injuryStatus && g.injuryStatus !== 'healthy');
     const total = aaTotal && EVENTS.every((e) => g.eventAverages[e] != null) ? eventTotal(g) : null;
     // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
     const evScores = (g.events.allAround || total != null ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, g.eventAverages[e]] as const);
@@ -92,20 +95,38 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
         <span className="tr-g">
             <SchoolLogo team={g.team} size={26} />
             <span className="tr-g__text">
-                {onOpen ? (
-                    <button type="button" className="tr-g__name tr-linkish" onClick={() => onOpen(g)}>
-                        {g.firstName} {g.lastName}
-                    </button>
-                ) : (
-                    <span className="tr-g__name">
-                        {g.firstName} {g.lastName}
-                    </span>
-                )}
+                <span className="tr-g__line">
+                    {onOpen ? (
+                        <button type="button" className="tr-g__name tr-linkish" onClick={() => onOpen(g)}>
+                            {g.firstName} {g.lastName}
+                        </button>
+                    ) : (
+                        <span className="tr-g__name">
+                            {g.firstName} {g.lastName}
+                        </span>
+                    )}
+                    {injuryIcon && injured && (
+                        <span className="tr-g__mark tr-g__mark--injured" title={injuryLabel(g.injuryStatus, g.injuryNote)}>
+                            <InjuryIcon size={15} />
+                            <span className="sr-only">Injured</span>
+                        </span>
+                    )}
+                    {listed && (
+                        <span className="tr-g__mark" title="On your draft list">
+                            <DraftIcon name="bookmark" size={14} />
+                            <span className="sr-only">On your draft list</span>
+                        </span>
+                    )}
+                </span>
                 <span className="tr-g__sub">
-                    {g.team.shortName}
+                    <span className="tr-g__school">{g.team.shortName}</span>
                     {event !== 'all' && events.length > 0 && ` · ${events.length === 4 ? 'AA' : events.join(' ')}`}
-                    {event === 'all' && (total != null ? ` · AA ${(Math.round(total * 100 + 1e-6) / 100).toFixed(2)}` : g.events.allAround && ' · AA')}
-                    {g.injuryStatus && g.injuryStatus !== 'healthy' && <span className="tr-inj"> · injured</span>}
+                    {event === 'all' && (total != null || g.events.allAround) && (
+                        <span className="tr-g__aa">
+                            <span className="tr-g__dot"> · </span>AA{total != null && ` ${(Math.round(total * 100 + 1e-6) / 100).toFixed(2)}`}
+                        </span>
+                    )}
+                    {injured && !injuryIcon && <span className="tr-inj"> · injured</span>}
                 </span>
                 {pts != null && <span className="tr-g__sub tr-pts">{pts > 0 ? `${fmtScore(pts)} points for your team` : 'No points for your team yet'}</span>}
             </span>
@@ -614,6 +635,17 @@ const GYMCORD_RANKS = new Map(GYMCORD_LIST.map((id, i) => [id, i]));
 /** Orders gymnasts with the same average, or none, by the community's ranking. */
 const gymcordRank = (g: Gymnast) => GYMCORD_RANKS.get(g.id) ?? GYMCORD_LIST.length;
 
+/** VT, UB, BB and FX once above a list, lined up with the scores in it. */
+export function EventHeads() {
+    return (
+        <div className="ev-heads" aria-hidden="true">
+            {EVENTS.map((e) => (
+                <span key={e}>{EVENT_SHORT[e]}</span>
+            ))}
+        </div>
+    );
+}
+
 export function FreeAgentPicker({
     rostered,
     selected,
@@ -623,7 +655,9 @@ export function FreeAgentPicker({
     onOpen,
     listed,
     pool,
-    byAllAround
+    byAllAround,
+    draftList,
+    drafting
 }: {
     rostered: Map<number, number>;
     selected: Set<number>;
@@ -639,13 +673,18 @@ export function FreeAgentPicker({
     pool?: Gymnast[];
     /** For drafting live: All goes from the best all-arounder down, and More filters is shown. */
     byAllAround?: boolean;
+    /** Your ranked list, to mark who's on it. */
+    draftList?: Set<number>;
+    /** It's your turn: each row says Draft. */
+    drafting?: boolean;
 }) {
     const free = useFreeAgents(rostered, pool);
     const clubHighs = useClubHighs(addButtons);
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
-    const [more, setMore] = useState(NO_POOL_FILTER);
+    const start = byAllAround ? DRAFT_ROOM_FILTER : NO_POOL_FILTER;
+    const [more, setMore] = useState(start);
     // Someone just added stays in place, marked Added, so a quick second tap can't add whoever moves up.
     const [justAdded, setJustAdded] = useState<ReadonlySet<number>>(new Set());
     useEffect(() => {
@@ -661,6 +700,11 @@ export function FreeAgentPicker({
             .sort((a, b) => rating(b) - rating(a) || gymcordRank(a) - gymcordRank(b));
         return rankBySearch(byAverage, q);
     }, [free, q, event, more, addButtons && selected, justAdded, byAllAround]);
+    // Injured gymnasts start out hidden here. Say so when a search is for one of them.
+    const hiddenInjured = useMemo(
+        () => (byAllAround && free && q.trim() && more.hideInjured ? rankBySearch(free.filter((g) => !passesPoolFilter(g, more) && passesPoolFilter(g, { ...more, hideInjured: false })), q).length : 0),
+        [byAllAround, free, q, more]
+    );
     const list = matches.slice(0, limit);
     const alreadyListed = list.length === 0 && q.trim() ? listed?.(q) : null;
 
@@ -680,9 +724,30 @@ export function FreeAgentPicker({
                         onChange={setEvent}
                         options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
                     />
-                    {(addButtons || byAllAround) && free && <PoolFilters gymnasts={free} value={more} onChange={setMore} total={matches.length} />}
+                    {byAllAround && (
+                        <button
+                            type="button"
+                            className={`pf__button tr-fa__injured${more.hideInjured ? '' : ' pf__button--on'}`}
+                            aria-pressed={!more.hideInjured}
+                            aria-label="Show injured gymnasts"
+                            title={more.hideInjured ? 'Injured gymnasts are hidden. Show them.' : 'Hide injured gymnasts'}
+                            onClick={() => setMore({ ...more, hideInjured: !more.hideInjured })}
+                        >
+                            <InjuryIcon size={18} />
+                            <span>Show injured</span>
+                        </button>
+                    )}
+                    {(addButtons || byAllAround) && free && <PoolFilters gymnasts={free} value={more} start={start} onChange={setMore} total={matches.length} />}
                 </div>
             </div>
+            {hiddenInjured > 0 && (
+                <p className="tr-muted">
+                    {hiddenInjured === 1 ? '1 injured gymnast matches too.' : `${hiddenInjured} injured gymnasts match too.`}{' '}
+                    <button type="button" className="dl-link" onClick={() => setMore({ ...more, hideInjured: false })}>
+                        Show {hiddenInjured === 1 ? 'her' : 'them'}
+                    </button>
+                </p>
+            )}
             {!free ? (
                 <div className="tr-fa__loading">
                     <LoadingIndicator />
@@ -695,7 +760,9 @@ export function FreeAgentPicker({
             ) : list.length === 0 ? (
                 <p className="tr-muted">{addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : byAllAround ? 'No one left matches. Try fewer filters. They may already be drafted.' : 'No match in the draft pool. She may be on another team.'}</p>
             ) : (
-                <ul className="tr-pick-list" role={multi ? 'group' : 'listbox'}>
+                <>
+                {byAllAround && event === 'all' && <EventHeads />}
+                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : ''}`} role={multi ? 'group' : 'listbox'}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
                         if (addButtons) {
@@ -720,13 +787,15 @@ export function FreeAgentPicker({
                                     aria-pressed={on}
                                     onClick={() => onToggle(g)}
                                 >
-                                    <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />
-                                    <GymnastLine g={g} event={event} aaTotal={byAllAround} />
+                                    {!drafting && <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
+                                    <GymnastLine g={g} event={event} aaTotal={byAllAround} injuryIcon={byAllAround} listed={draftList?.has(g.id)} />
+                                    {drafting && <span className="tr-pick__draft">Draft</span>}
                                 </button>
                             </li>
                         );
                     })}
                 </ul>
+                </>
             )}
             {matches.length > list.length && (
                 <button type="button" className="tr-more" onClick={() => setLimit((n) => n + 60)}>
