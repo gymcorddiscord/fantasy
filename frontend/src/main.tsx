@@ -28,9 +28,11 @@ import 'gymcord-design-system/styles.css';
 import './index.css';
 import './styles/shared.css';
 import { applyTheme, getInitialTheme } from './lib/theme';
+import { startHomeScreenSupport } from './lib/homeScreen';
 
 // Apply the saved theme before React mounts so we don't flash the wrong colors.
 applyTheme(getInitialTheme());
+startHomeScreenSupport();
 
 // The test site (beta branch, built with VITE_SITE_ENV=test) shows a banner
 // so nobody mistakes it for the stable release. It shares the live database.

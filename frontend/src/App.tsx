@@ -34,6 +34,7 @@ const LiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraft');
 const LiveDraftEntry = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraftEntry');
 const Credits = lazyPage(() => import('./pages/Credits'), 'Credits');
 const Updates = lazyPage(() => import('./pages/Updates'), 'Updates');
+const AddToPhone = lazyPage(() => import('./pages/AddToPhone'), 'AddToPhone');
 const AdminScoresImport = lazyPage(() => import('./pages/AdminScoresImport'), 'AdminScoresImport');
 const Admin = lazyPage(() => import('./pages/Admin'), 'Admin');
 
@@ -324,6 +325,7 @@ function Shell() {
                             />
                             <Route path="/credits" element={<Credits />} />
                             <Route path="/updates" element={<Updates />} />
+                            <Route path="/add-to-phone" element={<AddToPhone />} />
                             <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
                     </Suspense>

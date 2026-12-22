@@ -28,6 +28,9 @@ const LIVE_DRAFT_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.17', date: '2026-12-22', changes: [
+        'Add Gymcord Fantasy to your phone\u2019s home screen. It gets its own icon and opens full screen. \u201cAdd to your phone\u201d at the bottom of any page has the steps.'
+    ] },
     ...(IS_TEST_SITE ? [LIVE_DRAFT_RELEASE] : []),
     { version: 'v0.3.15', date: '2026-12-22', changes: [
         'League hosts can have the site draw the autodraft team order at random, when creating a league or in League settings.'
