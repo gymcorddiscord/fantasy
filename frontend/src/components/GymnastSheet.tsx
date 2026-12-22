@@ -157,7 +157,7 @@ export function GymnastSheet({
                                 {meets.length > 1 && <li className="gsheet__note">Two meets this week. Her best score on each event counts.</li>}
                             </ul>
                         ) : hasSchedule ? (
-                            <p className="gsheet__note">{gymnast.team.shortName} has no meet this week, so she won't score.</p>
+                            <p className="gsheet__note">{gymnast.team.shortName} has a bye week, so she won't score.</p>
                         ) : (
                             <p className="gsheet__note">We don't have {gymnast.team.shortName}'s schedule yet.</p>
                         )}

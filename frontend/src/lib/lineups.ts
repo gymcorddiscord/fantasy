@@ -137,30 +137,14 @@ export async function setSelection(
     }
 }
 
-export async function clearWeek(leagueMemberId: number, seasonYear: number, weekNumber: number): Promise<void> {
-    const { error } = await supabase
-        .from('lineup_selections')
-        .delete()
-        .eq('league_member_id', leagueMemberId)
-        .eq('season_year', seasonYear)
-        .eq('week_number', weekNumber);
-    if (error) throw error;
-}
-
-/** Writes a whole week's lineup at once (Import last week, Fill future weeks). */
-export async function replaceWeek(
-    leagueMemberId: number,
-    leagueId: number,
-    seasonYear: number,
-    week: number,
-    selections: SelectionMap
-): Promise<void> {
-    await clearWeek(leagueMemberId, seasonYear, week);
-    const rows = [...selections.entries()].flatMap(([gymnastId, events]) =>
-        [...events].map((event) => ({ league_member_id: leagueMemberId, league_id: leagueId, gymnast_id: gymnastId, event, season_year: seasonYear, week_number: week }))
-    );
-    if (rows.length === 0) return;
-    const { error } = await supabase.from('lineup_selections').insert(rows);
+/**
+ * Replaces one or more weeks' lineups in a single database step (Use last
+ * week, Copy to later weeks, Clear). It either all saves or nothing changes,
+ * so a dropped connection can't leave a week empty.
+ */
+export async function replaceWeeks(leagueMemberId: number, seasonYear: number, weeks: number[], selections: SelectionMap): Promise<void> {
+    const picks = [...selections.entries()].flatMap(([gymnastId, events]) => [...events].map((event) => ({ gymnast_id: gymnastId, event })));
+    const { error } = await supabase.rpc('replace_lineups', { p_member: leagueMemberId, p_season: seasonYear, p_weeks: weeks, p_picks: picks });
     if (error) throw error;
 }
 

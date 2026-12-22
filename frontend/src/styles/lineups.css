@@ -10,7 +10,7 @@
     --lu-missed: #f59e0b;
     --lu-dropped: #94a3b8;
     --lu-bench: #64748b;
-    --lu-row-h: 60px;
+    --lu-row-h: 54px;
     padding-top: 28px;
 }
 [data-theme='light'] .lu {
@@ -145,52 +145,58 @@
     margin-top: 4px;
 }
 
-/* ---- warnings + toolbar ---- */
-.lu-warnings {
-    list-style: none;
-    margin: 0 0 16px;
-    padding: 12px 16px;
-    border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--warning) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
-    color: var(--text-primary);
-    font-size: 14px;
-    display: grid;
-    gap: 4px;
-}
-.lu-warnings li::before {
-    content: '!';
-    display: inline-grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    margin-right: 8px;
-    border-radius: 50%;
-    background: var(--warning);
-    color: var(--on-brand-fg);
-    font-size: 12px;
-    font-weight: 800;
-}
+/* ---- toolbar ---- */
 .lu-toolbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
-.lu-toolbar__group {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
+.lu-menu { position: relative; margin-left: auto; }
+.lu-menu__button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    letter-spacing: 1px;
+    cursor: pointer;
 }
-.lu-toolbar__group--right {
-    margin-left: auto;
+.lu-menu__button:hover, .lu-menu__button[aria-expanded='true'] { color: var(--text-primary); background: var(--bg-2); }
+.lu-menu__list {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    display: grid;
+    min-width: 200px;
+    padding: 6px;
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-2);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
-.lu-clear {
-    color: var(--text-secondary) !important;
+.lu-menu__list button {
+    min-height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
 }
+.lu-menu__list button:hover:not(:disabled) { background: var(--bg-3); }
+.lu-menu__list button:disabled { color: var(--text-tertiary); cursor: default; }
 .lu-hidden-note {
     color: var(--text-secondary);
     font-size: 14px;
@@ -202,7 +208,8 @@
     background: var(--bg-1);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
-    overflow: hidden;
+    /* clip, not hidden: hidden would stop the event headings from sticking */
+    overflow: clip;
 }
 .lu-matrix {
     width: 100%;
@@ -285,11 +292,6 @@
 .lu-row--bye .lu-pick__score {
     opacity: 0.55;
 }
-.lu-row--out .lu-name__full {
-    text-decoration: line-through;
-    text-decoration-color: color-mix(in srgb, var(--injury-long-term) 60%, transparent);
-}
-
 .lu-name {
     display: flex;
     align-items: center;
@@ -337,8 +339,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.lu-name__meet--bye {
-    color: var(--danger);
+.lu-name__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .lu-icons {
@@ -352,11 +356,8 @@
     align-items: center;
     color: var(--text-tertiary);
 }
-.lu-icon--home {
-    color: var(--text-tertiary);
-}
-.lu-icon--away {
-    color: var(--text-tertiary);
+.lu-icon--bye {
+    color: var(--warning);
 }
 .lu-icon--injury-short_term {
     color: var(--warning);
@@ -717,7 +718,7 @@
 .lu-key li { display: inline-flex; align-items: center; gap: 6px; }
 .lu-key b { font-family: 'Space Mono', monospace; font-weight: 400; color: var(--text-secondary); }
 .lu-key__corner { border-top: 8px solid var(--text-tertiary); border-left: 8px solid transparent; }
-.lu-team { margin: 0 0 10px; font-size: 14px; color: var(--text-secondary); }
+.lu-team { margin: 0 0 4px; font-size: 14px; color: var(--text-secondary); }
 .lu-team strong { font-size: 18px; color: var(--text-primary); margin-right: 6px; }
 
 .lu-empty {
@@ -776,26 +777,6 @@
     flex-direction: row;
     align-items: baseline;
     gap: 8px;
-}
-.lu--mobile .lu-toolbar {
-    gap: 8px;
-}
-.lu--mobile .lu-toolbar__group {
-    width: 100%;
-}
-.lu--mobile .lu-toolbar__group > * {
-    flex: 1 1 auto;
-}
-.lu--mobile .lu-toolbar__group--right {
-    margin-left: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr auto;
-    gap: 8px;
-}
-.lu--mobile .lu-toolbar__group--right .gds-dropdown,
-.lu--mobile .lu-toolbar__group--right .gds-dropdown__trigger {
-    min-width: 0;
-    width: 100%;
 }
 .lu--mobile .lu-summary__stats {
     grid-template-columns: 1fr 1fr;
@@ -888,30 +869,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.lu-mrow__dots {
-    display: flex;
-    gap: 3px;
-    margin-top: 3px;
-}
-.lu-dot {
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    height: 15px;
-    padding: 0 4px;
-    border-radius: 4px;
-    display: inline-grid;
-    place-items: center;
-    color: var(--text-tertiary);
-    background: var(--bg-2);
-}
-.lu-dot--on {
-    color: var(--on-brand-fg);
-    background: color-mix(in srgb, var(--brand-primary) 75%, transparent);
-}
-.lu-dot--current {
-    outline: 1px solid var(--text-tertiary);
-}
 .lu-mrow .lu-pick {
     min-width: 0;
     width: 112px;
@@ -962,9 +919,13 @@
 /* Week name and dates live in the header now; the ribbon is just status. */
 .lu-ribbon { grid-template-columns: 1fr auto; }
 .lu-ribbon::before { display: none; }
-.lu--mobile .lu-ribbon { padding-left: 14px; }
+/* An open week only needs its lock time, so it's a line of text, not a card. */
+.lu .lu-ribbon--open { margin-bottom: 14px; padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+.lu--mobile .lu-ribbon--open { grid-template-columns: 1fr auto; }
+.lu--mobile .lu-ribbon:not(.lu-ribbon--open) { padding-left: 14px; }
+.lu--mobile .lu-ribbon--open .lu-ribbon__aside { grid-column: 2; grid-row: 1; }
 .lu--mobile .lu-ribbon__state { grid-row: 1; }
-.lu--mobile .lu-ribbon__aside { grid-row: 2; }
+.lu--mobile .lu-ribbon:not(.lu-ribbon--open) .lu-ribbon__aside { grid-row: 2; }
 
 /* Phones: the list of marks opens on request, so the scores come first. */
 .lu-marks { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
@@ -981,3 +942,17 @@
 .drafted a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-primary); font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
 .drafted__close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
 .drafted__close:hover { color: var(--text-primary); }
+
+/* Desktop headings: tap to sort by that column, tap again for your own order. */
+.lu-sort { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.lu-sort:hover, .lu-sort--on { color: var(--text-primary); }
+
+/* Phones: injured or bye week gymnasts, below everyone else. */
+.lu-group { margin-top: 10px; }
+.lu-group h3 { margin: 0; font-size: 14px; }
+.lu-group h3 button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.lu-group h3 span { color: var(--text-tertiary); font-weight: 400; }
+.lu-group h3 svg { margin-left: auto; color: var(--text-tertiary); transition: transform 120ms; }
+.lu-group h3 [aria-expanded='true'] svg { transform: rotate(90deg); }
+.lu-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+.lu-evtab .lu-dot { margin-left: 5px; vertical-align: 1px; }
