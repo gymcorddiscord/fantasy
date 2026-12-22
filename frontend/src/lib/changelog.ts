@@ -42,7 +42,8 @@ export const RELEASES: Release[] = [
         'The event names and your counts stay on screen as you scroll. On a computer, click an event name to sort by it.',
         'Copying or clearing a lineup is now behind the three dots. If your connection drops partway, your saved lineup stays as it was.',
         'Copying last week no longer clears your lineup when last week was empty.',
-        'Freshmen show as competing an event once they have a score on it.'
+        'Freshmen show as competing an event once they have a score on it.',
+        'Credits now name who made the Gymcord draft list and the injury spreadsheet.'
     ] },
     { version: 'v0.3.27', date: '2026-12-22', changes: [
         'Freshmen now show their best club score when you add gymnasts. Tap a name to see every event. Scores are from Meet Scorebook.'

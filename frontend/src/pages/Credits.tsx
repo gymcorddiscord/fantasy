@@ -41,11 +41,15 @@ const PEOPLE_AND_DATA: CreditGroup[] = [
             },
             {
                 name: '2027 roster spreadsheet',
-                role: 'Team rosters and class years. Started by welcometomunity on Discord and updated by kale2497, kallaxmalmbilly, gymfan95, enna2102, bruin_hokie and sl559',
+                role: 'Team rosters and class years. Started by welcometomunity on Discord and updated by kale2497, kallaxmalmbilly, Gymfan95, enna2102, Bruin_Hokie and sl559',
+            },
+            {
+                name: 'Gymcord draft list',
+                role: 'The ready-made draft list, also used for rosters. Made by Bruin_Hokie',
             },
             {
                 name: 'NCAA WAG Injuries spreadsheet',
-                role: 'Injury reports collected by gymnastics fans',
+                role: 'Injury reports. Made by Gymfan95',
             },
             {
                 name: 'College athletics sites',
