@@ -10,6 +10,7 @@ import { SwitcherTour } from './components/SwitcherTour';
 import { FeedbackButton } from './components/FeedbackButton';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
+import { MembersOnly } from './pages/MembersOnly';
 import { IS_TEST_SITE } from './lib/season';
 import { LIVE_DRAFTS } from './lib/liveDraft';
 import { takePendingJoinCode } from './lib/pendingJoin';
@@ -64,17 +65,25 @@ function PageLoader() {
 }
 
 function RequireAuth({ children }: { children: ReactElement }) {
-    const { user, loading } = useAuth();
+    const { user, outsider, loading } = useAuth();
     if (DEV_BYPASS_AUTH) return children;
     if (loading) return <PageLoader />;
+    if (outsider) return <MembersOnly />;
     if (!user) return <Navigate to="/" replace />;
     return children;
 }
 
+/** Joining a league works logged out (it asks for a login partway), so it only turns outsiders away. */
+function MembersOrVisitors({ children }: { children: ReactElement }) {
+    const { outsider } = useAuth();
+    return outsider ? <MembersOnly /> : children;
+}
+
 function RequireAdmin({ children }: { children: ReactElement }) {
-    const { user, loading } = useAuth();
+    const { user, outsider, loading } = useAuth();
     if (DEV_BYPASS_AUTH) return children;
     if (loading) return <PageLoader />;
+    if (outsider) return <MembersOnly />;
     if (!user) return <Navigate to="/" replace />;
     if (user.role !== 'admin') return <Navigate to="/home" replace />;
     return children;
@@ -138,10 +147,11 @@ function useDefaultLeagueTarget(): string | null | undefined {
 // default view (see useDefaultLeagueTarget) — /home as the final fallback
 // only, never as a redirect target of its own (see HomeRoute below).
 function RedirectIfAuthed({ children }: { children: ReactElement }) {
-    const { user, loading } = useAuth();
+    const { user, outsider, loading } = useAuth();
     const target = useDefaultLeagueTarget();
 
     if (loading) return <PageLoader />;
+    if (outsider) return <MembersOnly />;
     if (user) {
         if (target === undefined) return <PageLoader />;
         return <Navigate to={target ?? '/home'} replace />;
@@ -249,8 +259,22 @@ function Shell() {
                                     </RequireAdmin>
                                 }
                             />
-                            <Route path="/join" element={<JoinLeague />} />
-                            <Route path="/join/:code" element={<JoinLeague />} />
+                            <Route
+                                path="/join"
+                                element={
+                                    <MembersOrVisitors>
+                                        <JoinLeague />
+                                    </MembersOrVisitors>
+                                }
+                            />
+                            <Route
+                                path="/join/:code"
+                                element={
+                                    <MembersOrVisitors>
+                                        <JoinLeague />
+                                    </MembersOrVisitors>
+                                }
+                            />
                             <Route
                                 path="/leagues/:membershipId"
                                 element={

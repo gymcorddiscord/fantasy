@@ -77,7 +77,15 @@ const DRAFT_DESIGN_RELEASE: Release = {
     ]
 };
 
+// Test site only until the live site's switch is on (membership_settings.live_mode).
+const MEMBERS_ONLY_RELEASE: Release = {
+    version: 'v0.3.38', date: '2026-12-22', changes: [
+        'Playing is now only for members of the Gymcord Discord. Log in with the Discord account you use there.'
+    ]
+};
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [MEMBERS_ONLY_RELEASE] : []),
     ...(IS_TEST_SITE ? [DRAFT_STATS_RELEASE] : []),
     ...(IS_TEST_SITE ? [DRAFT_DESIGN_RELEASE] : []),
     ...(IS_TEST_SITE ? [TURN_SOUND_RELEASE] : []),
