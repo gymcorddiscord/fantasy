@@ -280,7 +280,7 @@ export function AppHeader() {
         );
     }
     // The draft room keeps its own full page, but it still belongs to a league.
-    const draftRoomId = location.pathname.match(/^\/leagues\/(\d+)\/draft\/?$/)?.[1] ?? null;
+    const draftRoomId = location.pathname.match(/^\/leagues\/(\d+)\/draft(?:\/practice)?\/?$/)?.[1] ?? null;
 
     return (
         <div className={`app-header--authed${draftRoomId ? '' : ' app-header--no-league'}`}>

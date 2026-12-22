@@ -27,7 +27,14 @@ const LIVE_DRAFT_RELEASE: Release = {
     ]
 };
 
+const PRACTICE_RELEASE: Release = {
+    version: 'v0.3.19', date: '2026-12-22', changes: [
+        'Practice drafts now show only in live draft leagues, where you can try one before the real draft.'
+    ]
+};
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [PRACTICE_RELEASE] : []),
     { version: 'v0.3.18', date: '2026-12-22', changes: [
         'Creating a league is shorter: the less-used choices are folded away, and Next is always on screen.',
         'Closing the pop-up keeps what you typed, and clicking outside it no longer closes it.',

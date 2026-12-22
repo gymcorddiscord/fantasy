@@ -21,7 +21,7 @@ import { LiveDraftCard } from '../components/LiveDraftCard';
 import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useSeason } from '../lib/SeasonContext';
-import { formatCountdown, formatLock, IS_TEST_SITE } from '../lib/season';
+import { formatCountdown, formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
@@ -287,7 +287,6 @@ export function ViewLeague() {
                                         Run draft now
                                     </Button>
                                 )}
-                                {IS_TEST_SITE && <Link className="draft-side__link" to={`/leagues/${membership.id}/draft`}>Try a practice draft</Link>}
                             </div>
                         )}
                     </aside>
@@ -388,7 +387,6 @@ export function ViewLeague() {
                         </div>
                     </section>
                 )}
-                {!liveDraft && !draftPending && <LiveDraftCard membership={membership} />}
             </div>
 
             <Dialog
