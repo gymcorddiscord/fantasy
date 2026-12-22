@@ -7,9 +7,13 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback 
 import { supabase } from './supabase';
 import type { User } from './api';
 import { setClockOffset } from './season';
+import { isKeptOut, type Outsider } from './membership';
 
 interface AuthState {
+    /** Null for outsiders too, so every page treats them as logged out. */
     user: User | null;
+    /** Logged in, but not in the Gymcord Discord server. */
+    outsider: Outsider | null;
     loading: boolean;
     signInWithDiscord: () => Promise<void>;
     logout: () => Promise<void>;
@@ -25,46 +29,55 @@ function discordPhoto(url: unknown): string | null {
     return photo.href;
 }
 
-async function loadUser(): Promise<User | null> {
+async function loadUser(): Promise<{ user: User | null; outsider: Outsider | null }> {
     const {
         data: { session }
     } = await supabase.auth.getSession();
     if (!session?.user) {
         setClockOffset(0);
-        return null;
+        return { user: null, outsider: null };
     }
 
     // QA time travel: the server's app_now() includes this user's clock
     // offset, if they have one. Measure it so the screens agree with the
     // database's lock rules.
     const before = Date.now();
-    const [{ data: serverNow, after }, { data: profile }] = await Promise.all([
+    const [{ data: serverNow, after }, { data: profile }, keptOut] = await Promise.all([
         supabase.rpc('app_now').then((r) => ({ data: r.data, after: Date.now() })),
-        supabase.from('profiles').select('display_name, role').eq('id', session.user.id).single()
+        supabase.from('profiles').select('display_name, role').eq('id', session.user.id).single(),
+        isKeptOut().catch(() => false)
     ]);
     if (typeof serverNow === 'string') {
         const offset = new Date(serverNow).getTime() - (before + after) / 2;
         setClockOffset(Math.abs(offset) > 60000 ? offset : 0);
     }
 
+    const displayName = profile?.display_name || session.user.user_metadata?.full_name || 'Player';
+    if (keptOut) return { user: null, outsider: { displayName } };
+
     return {
-        id: session.user.id,
-        email: session.user.email ?? null,
-        displayName: profile?.display_name || session.user.user_metadata?.full_name || 'Player',
-        photoUrl: discordPhoto(session.user.user_metadata?.avatar_url),
-        role: profile?.role || 'player'
+        user: {
+            id: session.user.id,
+            email: session.user.email ?? null,
+            displayName,
+            photoUrl: discordPhoto(session.user.user_metadata?.avatar_url),
+            role: profile?.role || 'player'
+        },
+        outsider: null
     };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
+    const [outsider, setOutsider] = useState<Outsider | null>(null);
     const [loading, setLoading] = useState(true);
 
     const refresh = useCallback(async () => {
         const next = await loadUser();
         // Supabase re-announces the session whenever the tab regains focus.
         // Keep the same object when nothing changed, so nothing redraws for it.
-        setUser((prev) => (prev && next && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        setUser((prev) => (prev && next.user && JSON.stringify(prev) === JSON.stringify(next.user) ? prev : next.user));
+        setOutsider(next.outsider);
     }, []);
 
     useEffect(() => {
@@ -97,10 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const logout = useCallback(async () => {
         await supabase.auth.signOut();
         setUser(null);
+        setOutsider(null);
     }, []);
 
     return (
-        <AuthContext.Provider value={{ user, loading, signInWithDiscord, logout }}>
+        <AuthContext.Provider value={{ user, outsider, loading, signInWithDiscord, logout }}>
             {children}
         </AuthContext.Provider>
     );
