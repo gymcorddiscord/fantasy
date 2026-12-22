@@ -3091,3 +3091,8 @@ html { overscroll-behavior-y: none; }
 
 .page-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: -4px; padding-right: 12px; font-size: 14px; color: var(--text-secondary); text-decoration: none; }
 .page-back:hover { color: var(--text-primary); text-decoration: underline; }
+
+/* The footer is the only way to gymnast stats, so its links need room to tap on phones. */
+@media (max-width: 768px) {
+    .gds-footer a { display: inline-block; padding: 10px 2px; }
+}

@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.39', date: '2026-12-22', changes: [
+        'Gymnast stats is no longer in the More menu. The link is at the bottom of every page, and easier to tap on phones.'
+    ] },
     { version: 'v0.3.38', date: '2026-12-22', changes: [
         'Playing is now only for members of the Gymcord Discord. Log in with the Discord account you use there.'
     ] },

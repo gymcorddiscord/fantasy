@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnalyticsIcon, ClipboardTextIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon } from 'gymcord-design-system';
+import { ClipboardTextIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon } from 'gymcord-design-system';
 
 /**
  * The "More" tab at the end of the design system's league nav bar. It opens a
  * small menu: League info, Draft results (once an autodraft has run), League settings (league host only), Team settings,
- * the invite link, and the pages that sit outside a league (gymnast stats, and
- * Admin for admins), which have no other way in from here. The design system's tab list is fixed, and the
+ * the invite link, and Admin for admins. Gymnast stats is linked in the footer
+ * instead (Footer.tsx). The design system's tab list is fixed, and the
  * stable site builds from the same design system, so the gear is rendered into
  * its nav row from here rather than changing the shared header.
  */
@@ -18,7 +18,6 @@ export function LeagueNavExtras({
     onLeagueSettings,
     onTeamSettings,
     onCopyInvite,
-    onGymnastStats,
     onAdmin
 }: {
     active: boolean;
@@ -30,7 +29,6 @@ export function LeagueNavExtras({
     /** Left out for a host who isn't playing. */
     onTeamSettings?: () => void;
     onCopyInvite?: () => void;
-    onGymnastStats: () => void;
     onAdmin?: () => void;
 }) {
     const [row, setRow] = useState<HTMLElement | null>(null);
@@ -129,11 +127,8 @@ export function LeagueNavExtras({
                                 <LinkSimpleIcon size={18} /> Copy invite link
                             </button>
                         )}
-                        <button type="button" role="menuitem" className="gds-dropdown__item nav-gear-menu__sep" onClick={pick(onGymnastStats)}>
-                            <AnalyticsIcon size={18} /> Gymnast stats
-                        </button>
                         {onAdmin && (
-                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onAdmin)}>
+                            <button type="button" role="menuitem" className="gds-dropdown__item nav-gear-menu__sep" onClick={pick(onAdmin)}>
                                 <LockIcon size={18} /> Admin
                             </button>
                         )}
