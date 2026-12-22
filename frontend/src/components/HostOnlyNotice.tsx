@@ -10,6 +10,7 @@ export function HostOnlyNotice({ membership, what, invite }: { membership: Leagu
     const toast = useToast();
     const code = membership.league.joinCode;
     async function copyInvite() {
+        if (!code) return;
         if (await copyText(inviteLink(code))) toast('Invite link copied', 'success');
         else toast(`Couldn't copy the link. Invite code: ${code}`, 'warning');
     }
@@ -20,8 +21,8 @@ export function HostOnlyNotice({ membership, what, invite }: { membership: Leagu
                 {what ?? (invite ? 'Invite players to join, then each one sets up a team.' : "You don't have a team in this league.")} You can change any roster from the Trades tab.
             </p>
             <div className="host-only__actions">
-                {invite && <Button onClick={copyInvite}>Copy invite link</Button>}
-                <Link to={`/leagues/${membership.id}/leaderboard`} className={`gds-button gds-button--${invite ? 'secondary' : 'primary'}`}>
+                {invite && code && <Button onClick={copyInvite}>Copy invite link</Button>}
+                <Link to={`/leagues/${membership.id}/leaderboard`} className={`gds-button gds-button--${invite && code ? 'secondary' : 'primary'}`}>
                     See the teams
                 </Link>
             </div>

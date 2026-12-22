@@ -128,7 +128,7 @@ export function JoinLeague() {
         setSubmitting(true);
         setTeamNameError(null);
         try {
-            const result = await api.joinLeague(league.id, trimmedName, colors[0], colors[1]);
+            const result = await api.joinLeague(parseJoinCode(code), trimmedName, colors[0], colors[1]);
             announceLeaguesChanged();
             syncDiscord(league.id);
             setMembership(result);
