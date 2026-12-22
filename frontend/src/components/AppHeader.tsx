@@ -190,6 +190,7 @@ export function AppHeader() {
         const activeTab = (section === 'info' || section === 'draft-results' ? 'gymnasts' : section) as AppHeaderTab;
         const thisMembership = myLeagues.find((m) => String(m.id) === membershipId);
         const isHost = withHostOverride(membershipId, Boolean(thisMembership && thisMembership.league.commissionerId === user.id));
+        const inviteCode = thisMembership?.league.joinCode;
         const goWeek = (week: number) =>
             section === 'leaderboard'
                 ? navigate(`/leagues/${membershipId}/leaderboard?week=${week}`)
@@ -214,10 +215,10 @@ export function AppHeader() {
                     onTeamSettings={thisMembership?.isPlaying === false ? undefined : () => navigate(`/leagues/${membershipId}/info?settings=team`)}
                     onAdmin={user.role === 'admin' ? () => navigate('/admin') : undefined}
                     onCopyInvite={
-                        isHost && thisMembership
+                        isHost && inviteCode
                             ? async () => {
-                                  if (await copyText(inviteLink(thisMembership.league.joinCode))) toast('Invite link copied', 'success');
-                                  else toast(`Couldn't copy the link. Invite code: ${thisMembership.league.joinCode}`, 'warning');
+                                  if (await copyText(inviteLink(inviteCode))) toast('Invite link copied', 'success');
+                                  else toast(`Couldn't copy the link. Invite code: ${inviteCode}`, 'warning');
                               }
                             : undefined
                     }

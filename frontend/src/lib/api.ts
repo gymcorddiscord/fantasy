@@ -106,7 +106,8 @@ export type LeagueIcon =
 export interface League {
     id: number;
     name: string;
-    joinCode: string;
+    /** Only filled in for the league's host. */
+    joinCode: string | null;
     commissionerId: string;
     rosterSize: number;
     upCount: number;
@@ -175,11 +176,11 @@ function toNcaaTeam(row: any): NcaaTeam {
     };
 }
 
-function toLeague(row: any): League {
+function toLeague(row: any, joinCode: string | null = null): League {
     return {
         id: row.id,
         name: row.name,
-        joinCode: row.join_code,
+        joinCode,
         commissionerId: row.commissioner_id,
         rosterSize: row.roster_size,
         upCount: row.up_count,
@@ -250,6 +251,19 @@ export function toGymnast(g: any): Gymnast {
     };
 }
 
+// Invite codes of the leagues this person hosts. A code never changes, so each is fetched once.
+const inviteCodes = new Map<number, string>();
+
+/** toMembership, plus the invite code when the membership is the league host's own. */
+async function withInviteCodes(rows: any[]): Promise<LeagueMembership[]> {
+    if (rows.some((r) => r.leagues.commissioner_id === r.user_id && !inviteCodes.has(r.league_id))) {
+        // Without the code the page still works; it just can't offer the invite link.
+        const { data } = await supabase.rpc('my_invite_codes');
+        for (const c of data ?? []) inviteCodes.set(c.league_id, c.join_code);
+    }
+    return rows.map(toMembership);
+}
+
 function toMembership(row: any): LeagueMembership {
     return {
         id: row.id,
@@ -259,25 +273,30 @@ function toMembership(row: any): LeagueMembership {
         teamColor1: row.team_color_1,
         teamColor2: row.team_color_2,
         isPlaying: row.is_playing !== false,
-        league: toLeague(row.leagues)
+        league: toLeague(row.leagues, inviteCodes.get(row.league_id))
     };
 }
 
 /** Placeholder team name on a host-only membership; never shown as a team. */
 export const HOST_ONLY_TEAM_NAME = 'League host';
 
-const MEMBERSHIP_SELECT = 'id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, leagues (*)';
+// Named one by one because browsers can't read the invite code (join_code). A new column the site reads goes here.
+const LEAGUE_COLUMNS = `
+    id, name, commissioner_id, roster_size, up_count, count_score, injury_trades_allowed, injury_trade_timing,
+    late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
+    draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
+    waiver_process_day, waiver_priority, league_icon
+`;
+
+const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, leagues (${LEAGUE_COLUMNS})`;
 
 // No 0/O/1/I — avoids ambiguous characters in a code someone has to read
 // off a screen or type out.
 const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function randomJoinCode(): string {
-    let code = '';
-    for (let i = 0; i < 8; i++) {
-        code += JOIN_CODE_ALPHABET[Math.floor(Math.random() * JOIN_CODE_ALPHABET.length)];
-    }
-    return code;
+    // 32 letters divide 256 evenly, so every letter is equally likely.
+    return Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => JOIN_CODE_ALPHABET[n % JOIN_CODE_ALPHABET.length]).join('');
 }
 
 // PostgREST caps a single request at 1000 rows, so big reads go in pages.
@@ -508,13 +527,15 @@ export const api = {
         // Retry a couple of times in the vanishingly unlikely case the
         // random join code collides with an existing one.
         let row: any = null;
+        let joinCode = '';
         let lastError: unknown = null;
         for (let attempt = 0; attempt < 3 && !row && !params.savedLeague; attempt++) {
+            joinCode = randomJoinCode();
             const { data, error } = await supabase
                 .from('leagues')
                 .insert({
                     name: params.name,
-                    join_code: randomJoinCode(),
+                    join_code: joinCode,
                     commissioner_id: user.id,
                     roster_size: params.rosterSize,
                     up_count: params.upCount,
@@ -536,7 +557,7 @@ export const api = {
                     waiver_priority: isWaiver ? params.waiverPriority : null,
                     league_icon: params.leagueIcon
                 })
-                .select()
+                .select(LEAGUE_COLUMNS)
                 .single();
             if (!error) {
                 row = data;
@@ -547,7 +568,8 @@ export const api = {
         }
         if (!row && !params.savedLeague) throw lastError;
 
-        const league = params.savedLeague ?? toLeague(row);
+        const league = params.savedLeague ?? toLeague(row, joinCode);
+        if (league.joinCode) inviteCodes.set(league.id, league.joinCode);
         // A host who isn't playing still gets a membership (with no team), so every
         // league page and host tool opens for them.
         const { data: memberRow, error: memberError } = await supabase
@@ -576,11 +598,7 @@ export const api = {
     },
 
     getLeagueByCode: async (code: string): Promise<League | null> => {
-        const { data, error } = await supabase
-            .from('leagues')
-            .select('*')
-            .eq('join_code', code.trim().toUpperCase())
-            .maybeSingle();
+        const { data, error } = await supabase.rpc('league_by_code', { p_code: code });
         if (error) throw error;
         return data ? toLeague(data) : null;
     },
@@ -596,7 +614,7 @@ export const api = {
     },
 
     joinLeague: async (
-        leagueId: number,
+        code: string,
         teamName: string,
         teamColor1: string,
         teamColor2: string
@@ -604,14 +622,7 @@ export const api = {
         const user = await sessionUser();
         if (!user) throw new Error('Not signed in.');
         const { data, error } = await supabase
-            .from('league_members')
-            .insert({
-                league_id: leagueId,
-                user_id: user.id,
-                team_name: teamName,
-                team_color_1: teamColor1,
-                team_color_2: teamColor2
-            })
+            .rpc('join_league', { p_code: code, p_team_name: teamName, p_color_1: teamColor1, p_color_2: teamColor2 })
             .select(MEMBERSHIP_SELECT)
             .single();
         if (error) {
@@ -638,7 +649,7 @@ export const api = {
             .eq('user_id', user.id)
             .maybeSingle();
         if (error) throw error;
-        return data ? toMembership(data) : null;
+        return data ? (await withInviteCodes([data]))[0] : null;
     },
 
     getMembershipById: async (membershipId: number): Promise<LeagueMembership | null> => {
@@ -648,7 +659,7 @@ export const api = {
             .eq('id', membershipId)
             .maybeSingle();
         if (error) throw error;
-        return data ? toMembership(data) : null;
+        return data ? (await withInviteCodes([data]))[0] : null;
     },
 
     // Rename/recolor a team the user already belongs to — same unique-name
@@ -700,10 +711,10 @@ export const api = {
                 .from('league_members')
                 .insert(missing.map((l) => ({ league_id: l.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false })));
             const again = await supabase.from('league_members').select(MEMBERSHIP_SELECT).eq('user_id', user.id);
-            if (!again.error) return (again.data || []).map(toMembership);
+            if (!again.error) return withInviteCodes(again.data || []);
         }
 
-        return (data || []).map(toMembership);
+        return withInviteCodes(data || []);
     },
 
     // Every rostered gymnast in a league, with which team has them — used to

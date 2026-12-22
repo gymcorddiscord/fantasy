@@ -438,7 +438,7 @@ export function CreateLeague() {
         setTimeout(() => setLinkCopied(false), 2000);
     }
     async function copyInviteCode() {
-        if (!createdLeague) return;
+        if (!createdLeague?.joinCode) return;
         if (!(await copyText(createdLeague.joinCode))) return;
         setCodeCopied(true);
         setTimeout(() => setCodeCopied(false), 2000);

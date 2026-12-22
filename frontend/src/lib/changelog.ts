@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.42', date: '2026-12-22', changes: [
+        'New leagues get stronger invite codes. Invite links and codes you\u2019ve already shared still work.'
+    ] },
     { version: 'v0.3.39', date: '2026-12-22', changes: [
         'Gymnast stats is no longer in the More menu. The link is at the bottom of every page, and easier to tap on phones.'
     ] },

@@ -234,7 +234,7 @@ export function LeagueInfo() {
                         </li>
                     ))}
                 </ul>
-                {isHost && <p className="li-fine">Invite code: <strong>{league.joinCode}</strong></p>}
+                {isHost && league.joinCode && <p className="li-fine">Invite code: <strong>{league.joinCode}</strong></p>}
             </section>
 
             {teamOpen && membership.isPlaying && (
