@@ -34,6 +34,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.20', date: '2026-12-22', changes: [
+        'Better search everywhere: exact matches come first, then names and schools that start with what you typed. \u201cgreen\u201d now finds Greenville gymnasts too.',
+        'Schools also come up by their other names, like LIU, OSU or Southern Connecticut.',
+        'On phones, gymnast stats show one column per event, so all four fit on the screen. Averages are in the Columns menu.'
+    ] },
     ...(IS_TEST_SITE ? [PRACTICE_RELEASE] : []),
     { version: 'v0.3.18', date: '2026-12-22', changes: [
         'Creating a league is shorter: the less-used choices are folded away, and Next is always on screen.',

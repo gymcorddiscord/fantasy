@@ -596,13 +596,11 @@ export function FreeAgentPicker({
     useEffect(() => setLimit(60), [q, event, more]);
     const matches = useMemo(() => {
         if (!free) return [];
-        const term = q.trim();
         // Best text match first when searching; season average breaks ties (and orders everything otherwise).
-        return rankBySearch(
-            free.filter((g) => (event === 'all' || g.events[event]) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id))),
-            term,
-            (a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0)
-        );
+        const byAverage = free
+            .filter((g) => (event === 'all' || g.events[event]) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id)))
+            .sort((a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0));
+        return rankBySearch(byAverage, q);
     }, [free, q, event, more, addButtons && selected]);
     const list = matches.slice(0, limit);
 
@@ -652,7 +650,7 @@ export function FreeAgentPicker({
                     Show more ({matches.length - list.length} left)
                 </button>
             )}
-            <p className="tr-fine">Sorted by {event === 'all' ? 'season average' : `${EVENT_SHORT[event]} average`}.</p>
+            <p className="tr-fine">{q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'} {event === 'all' ? 'season average' : `${EVENT_SHORT[event]} average`}.</p>
         </div>
     );
 }

@@ -5,7 +5,7 @@
  */
 import { supabase } from './supabase';
 import { Category, MetricSet } from './scoreMetrics';
-import { searchScore } from './search';
+import { rankBySearch } from './search';
 
 export interface User {
     id: string;
@@ -322,17 +322,17 @@ export function forgetGymnastPool() {
     pool = null;
 }
 
+/** Narrows the pool. With a search, best matches come first; equal matches keep the order they came in. */
 export function filterGymnasts(
     all: Gymnast[],
     params: { teams?: string[]; divisions?: Division[]; search?: string; event?: EventFilter }
 ): Gymnast[] {
-    const search = params.search?.trim();
-    return all.filter((g) => {
+    const kept = all.filter((g) => {
         if (params.teams?.length && !params.teams.includes(g.team.slug)) return false;
         if (params.divisions?.length && !(g.team.division && params.divisions.includes(g.team.division))) return false;
-        if (params.event && !g.events[params.event === 'aa' ? 'allAround' : params.event]) return false;
-        return !search || searchScore(g, search) > 0;
+        return !params.event || g.events[params.event === 'aa' ? 'allAround' : params.event];
     });
+    return rankBySearch(kept, params.search ?? '');
 }
 
 const METRIC_COLUMNS =
