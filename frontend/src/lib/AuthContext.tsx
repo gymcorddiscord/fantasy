@@ -4,10 +4,12 @@
  * also fires after the Discord OAuth redirect completes).
  */
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import type { User } from './api';
 import { setClockOffset } from './season';
 import { isKeptOut, type Outsider } from './membership';
+import { whenServiceIsBack } from './outage';
 
 interface AuthState {
     /** Null for outsiders too, so every page treats them as logged out. */
@@ -29,10 +31,13 @@ function discordPhoto(url: unknown): string | null {
     return photo.href;
 }
 
+/** Throws if the login can't be checked right now, which is not the same as being logged out. */
 async function loadUser(): Promise<{ user: User | null; outsider: Outsider | null }> {
     const {
-        data: { session }
+        data: { session },
+        error: sessionError
     } = await supabase.auth.getSession();
+    if (!session && isAuthRetryableFetchError(sessionError)) throw sessionError;
     if (!session?.user) {
         setClockOffset(0);
         return { user: null, outsider: null };
@@ -42,11 +47,14 @@ async function loadUser(): Promise<{ user: User | null; outsider: Outsider | nul
     // offset, if they have one. Measure it so the screens agree with the
     // database's lock rules.
     const before = Date.now();
-    const [{ data: serverNow, after }, { data: profile }, keptOut] = await Promise.all([
-        supabase.rpc('app_now').then((r) => ({ data: r.data, after: Date.now() })),
+    const [{ data: serverNow, clockError, after }, { data: profile, error: profileError }, keptOut] = await Promise.all([
+        supabase.rpc('app_now').then((r) => ({ data: r.data, clockError: r.error, after: Date.now() })),
         supabase.from('profiles').select('display_name, role').eq('id', session.user.id).single(),
         isKeptOut().catch(() => false)
     ]);
+    // No row is fine (PGRST116). Anything else means we don't know who this is yet.
+    if (profileError && profileError.code !== 'PGRST116') throw profileError;
+    if (clockError) throw clockError;
     if (typeof serverNow === 'string') {
         const offset = new Date(serverNow).getTime() - (before + after) / 2;
         setClockOffset(Math.abs(offset) > 60000 ? offset : 0);
@@ -73,7 +81,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true);
 
     const refresh = useCallback(async () => {
-        const next = await loadUser();
+        let next: Awaited<ReturnType<typeof loadUser>> | null = null;
+        for (let attempt = 0; !next; attempt++) {
+            try {
+                next = await loadUser();
+            } catch {
+                // Stay as we are, logged in or still loading, until the database answers again.
+                await whenServiceIsBack();
+                await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** attempt, 30_000)));
+            }
+        }
         // Supabase re-announces the session whenever the tab regains focus.
         // Keep the same object when nothing changed, so nothing redraws for it.
         setUser((prev) => (prev && next.user && JSON.stringify(prev) === JSON.stringify(next.user) ? prev : next.user));

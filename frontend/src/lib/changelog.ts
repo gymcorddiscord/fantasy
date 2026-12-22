@@ -34,6 +34,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.50', date: '2026-12-22', changes: [
+        'Lineups say \u201cNot in yet\u201d until a meet\u2019s scores load. DNC now only means a gymnast didn\u2019t compete.',
+        'If the site is having trouble, it says so and tells you your saved teams are safe.',
+        'A live draft pauses itself if nobody is in the draft room. Any player can resume it.'
+    ] },
     { version: 'v0.3.49', date: '2026-12-22', changes: [
         'Gymnast stats now shows freshmen\u2019s scores from their last club season, in gray and marked with their club level, thanks to Meet Scorebook.'
     ] },

@@ -43,6 +43,8 @@ export interface DraftState {
     endsAt: number | null;
     /** Time left on the clock when the draft was paused. */
     pausedMs: number | null;
+    /** The database paused it because nobody had the room open. Any player can resume it. */
+    autoPaused?: boolean;
     /** The viewer's ranked list. Drafted gymnasts are dropped from it as they go. */
     list: number[];
     /** Pick for the viewer from their list without waiting for the clock. */

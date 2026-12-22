@@ -197,7 +197,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
 
     if (failed) {
         return (
-            <main className="page">
+            <main className="page" data-load-failed>
                 <p>The draft didn't load. Check your connection and refresh the page.</p>
             </main>
         );
@@ -539,6 +539,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const myPicks = s.picks.flatMap((p) => (p.teamId === myTeamId ? byId.get(p.gymnastId) ?? [] : []));
     const newsLine = draft.offline
         ? 'Connection lost. Trying again.'
+        : paused && s.autoPaused
+          ? `Nobody was here, so the draft paused itself. ${isHost || playing ? "Tap Resume when everyone's back." : ''}`
         : myTurn && paused
           ? "You're next when it resumes"
           : s.autopick
@@ -678,7 +680,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                 </span>
                                 <strong className="ld-top__turn">{turnLine}</strong>
                             </div>
-                            {paused && (isHost || practice) && (
+                            {paused && (isHost || practice || (s.autoPaused && playing)) && (
                                 <Button className="ld-resume" disabled={busy} onClick={draft.resume}>
                                     Resume
                                 </Button>

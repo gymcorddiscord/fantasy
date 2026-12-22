@@ -37,7 +37,10 @@ import {
     fetchMeetSchedule,
     fetchScheduledTeamIds,
     fetchSelections,
+    fetchScoresIn,
     fetchWeekScores,
+    isScorePending,
+    type ScoresIn,
     fmtScore,
     lineupWriteErrorMessage,
     ordinal,
@@ -130,6 +133,8 @@ export function Lineups() {
     const [scheduledTeams, setScheduledTeams] = useState<Set<number>>(new Set());
     const [selections, setSelections] = useState<SelectionMap>(new Map());
     const [results, setResults] = useState<WeekBreakdown | null>(null);
+    // Which schools' scores have loaded this week, so a missing score isn't mistaken for not competing.
+    const [scoresIn, setScoresIn] = useState<ScoresIn | null>(null);
     const [lastWeekResults, setLastWeekResults] = useState<WeekBreakdown | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -199,14 +204,15 @@ export function Lineups() {
                 const ids = rosterRows.map((r) => r.gymnastId);
                 const prevWeek = viewedWeek - 1;
                 const showPrev = prevWeek >= 1 && isWeekLocked(season.season, prevWeek) && !locked;
-                const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, prevScores] = await Promise.all([
+                const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, prevScores, loadedScores] = await Promise.all([
                     loadSeasonMetrics(ids, season.season),
                     fetchMeetSchedule(ids, season.season, viewedWeek),
                     fetchScheduledTeamIds(season.season),
                     fetchSelections(target.id, season.season, viewedWeek),
                     locked ? fetchWeekScores(ids, season.season, viewedWeek) : Promise.resolve([]),
                     showPrev ? fetchSelections(target.id, season.season, prevWeek) : Promise.resolve(new Map() as SelectionMap),
-                    showPrev ? fetchWeekScores(ids, season.season, prevWeek) : Promise.resolve([])
+                    showPrev ? fetchWeekScores(ids, season.season, prevWeek) : Promise.resolve([]),
+                    locked ? fetchScoresIn(rosterRows.map((r) => r.gymnast.team.id), season.season, viewedWeek) : Promise.resolve(null)
                 ]);
                 if (cancelled) return;
                 setRoster(rosterRows);
@@ -214,6 +220,7 @@ export function Lineups() {
                 setSchedule(scheduleResult);
                 setScheduledTeams(teamsWithSchedule);
                 setSelections(sel);
+                setScoresIn(loadedScores);
                 setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, target.league.countScore) : null);
                 setLastWeekResults(showPrev ? computeWeekBreakdown(ids, prevSel, prevScores, target.league.countScore) : null);
             } catch {
@@ -227,6 +234,11 @@ export function Lineups() {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [membershipId, viewTeamParam, viewedWeek, locked, user?.id, season.season]);
+
+    const notInYet = useCallback(
+        (g: Gymnast, e: Event) => isScorePending(schedule[g.id] ?? [], g.team.id, e, scoresIn, now()),
+        [schedule, scoresIn]
+    );
 
     // ---- derived ---------------------------------------------------------------
     const counts = useMemo(() => {
@@ -445,7 +457,7 @@ export function Lineups() {
     // ---- render ------------------------------------------------------------------
     if (error) {
         return (
-            <main className="page">
+            <main className="page" data-load-failed>
                 <p className="muted">{error}</p>
             </main>
         );
@@ -562,6 +574,7 @@ export function Lineups() {
                             upCount={upCount}
                             selections={selections}
                             results={results}
+                            notInYet={notInYet}
                             lastWeek={lastWeekResults}
                             valueOf={valueOf}
                             statusFor={statusFor}
@@ -636,6 +649,7 @@ export function Lineups() {
                                                             editable={editable}
                                                             result={results?.cells.get(cellKey(g.id, e)) ?? null}
                                                             isResults={Boolean(results)}
+                                                            notInYet={notInYet(g, e)}
                                                             value={valueOf(g, e)}
                                                             lastWeekCounted={lastWeekResults?.cells.get(cellKey(g.id, e))?.state === 'counted'}
                                                             onToggle={() => toggle(g, e)}
@@ -996,19 +1010,24 @@ function PickCell(props: {
     atCap: boolean;
     editable: boolean;
     isResults: boolean;
+    /** A meet of hers hasn't happened or its scores haven't loaded. */
+    notInYet: boolean;
     result: { state: string; score: number | null; rank?: number } | null;
     value: ShownValue;
     lastWeekCounted: boolean;
     onToggle: () => void;
     big?: boolean;
 }) {
-    const { gymnast: g, event, use, checked, atCap, editable, isResults, result, value, lastWeekCounted, onToggle, big } = props;
+    const { gymnast: g, event, use, checked, atCap, editable, isResults, notInYet, result, value, lastWeekCounted, onToggle, big } = props;
 
     if (isResults) {
         if (!result) {
             return (
-                <span className={`lu-res lu-res--none${checked ? ' lu-res--dnc' : ''}`} title={checked ? 'Up, but no score this week (counts as 0)' : 'Didn’t compete'}>
-                    {checked ? 'DNC' : '—'}
+                <span
+                    className={`lu-res lu-res--none${!checked ? '' : notInYet ? ' lu-res--pending' : ' lu-res--dnc'}`}
+                    title={notInYet ? 'Score not in yet' : checked ? 'Up, but no score this week (counts as 0)' : 'Didn’t compete'}
+                >
+                    {!checked ? '—' : notInYet ? 'Not in yet' : 'DNC'}
                 </span>
             );
         }
@@ -1060,6 +1079,7 @@ function Legend({ countScore, highlight, onHighlight }: { countScore: number; hi
         { key: 'missed', label: 'Not up, would have counted' },
         { key: 'dropped', label: `Up, not in the top ${countScore}` },
         { key: 'bench', label: 'Not up, wouldn’t have counted' },
+        { key: 'pending', label: 'Up, score still to come' },
         { key: 'dnc', label: 'Up, didn’t compete (0)' }
     ];
     return (
@@ -1075,7 +1095,7 @@ function Legend({ countScore, highlight, onHighlight }: { countScore: number; hi
                     onClick={() => onHighlight(highlight === i.key ? null : i.key)}
                 >
                     <span className={`lu-res lu-res--${i.key} lu-res--chip`}>
-                        {i.key === 'dnc' ? 'DNC' : <span className="lu-res__mark" aria-hidden="true" />}
+                        {i.key === 'dnc' ? 'DNC' : i.key === 'pending' ? 'Not in yet' : <span className="lu-res__mark" aria-hidden="true" />}
                     </span>
                     {i.label}
                 </button>
@@ -1149,6 +1169,7 @@ function MobileList(props: {
     upCount: number;
     selections: SelectionMap;
     results: WeekBreakdown | null;
+    notInYet: (g: Gymnast, e: Event) => boolean;
     lastWeek: WeekBreakdown | null;
     valueOf: (g: Gymnast, e: Event) => ShownValue;
     statusFor: (g: Gymnast) => GymnastStatus;
@@ -1160,7 +1181,7 @@ function MobileList(props: {
     onToggle: (g: Gymnast, e: Event) => void;
     onOpen: (g: Gymnast) => void;
 }) {
-    const { rows, event, onEvent, counts, upCount, selections, results, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
+    const { rows, event, onEvent, counts, upCount, selections, results, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
     const groups = useMemo(() => {
         if (results) return [{ key: 'all', title: null, rows }];
         // Best score first, so the gymnasts to put up are at the top of every event. Anyone who doesn't usually compete it goes last.
@@ -1195,6 +1216,7 @@ function MobileList(props: {
                     atCap={counts[event] >= upCount}
                     editable={editable}
                     isResults={Boolean(results)}
+                    notInYet={notInYet(g, event)}
                     result={results?.cells.get(cellKey(g.id, event)) ?? null}
                     value={valueOf(g, event)}
                     lastWeekCounted={lastWeek?.cells.get(cellKey(g.id, event))?.state === 'counted'}
