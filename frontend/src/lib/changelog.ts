@@ -19,6 +19,10 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.6', date: '2026-12-22', changes: [
+        'The site opens faster, especially on phones.',
+        'Gymnast stats load in about half the time, and searching them is instant.'
+    ] },
     { version: 'v0.3.5', date: '2026-12-22', changes: [
         'League hosts who aren\u2019t playing can now open their league and use every host tool.',
         'Waivers keep running if a claimed gymnast leaves the draft pool, changing the waiver day waits for the next one, and automatic draft picks choose healthy gymnasts first.'

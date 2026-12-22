@@ -5,6 +5,7 @@
  */
 import { supabase } from './supabase';
 import { Category, MetricSet } from './scoreMetrics';
+import { searchScore } from './search';
 
 export interface User {
     id: string;
@@ -144,13 +145,6 @@ export class JoinLeagueError extends Error {
 
 export type EventFilter = 'vault' | 'bars' | 'beam' | 'floor' | 'aa';
 
-const EVENT_COLUMN: Record<EventFilter, string> = {
-    vault: 'competes_vault',
-    bars: 'competes_bars',
-    beam: 'competes_beam',
-    floor: 'competes_floor',
-    aa: 'is_all_around'
-};
 
 function toNcaaTeam(row: any): NcaaTeam {
     return {
@@ -269,6 +263,98 @@ function randomJoinCode(): string {
     return code;
 }
 
+// PostgREST caps a single request at 1000 rows, so big reads go in pages.
+const DB_PAGE = 1000;
+
+/**
+ * Reads every page of a query. The first `expectedPages` go out together
+ * instead of one after another; any beyond that follow only if needed. The
+ * query must have a unique sort order, or rows could repeat or go missing
+ * between pages.
+ */
+async function fetchAllPages(
+    page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: unknown }>,
+    expectedPages: number
+): Promise<any[]> {
+    const load = async (i: number) => {
+        const { data, error } = await page(i * DB_PAGE, (i + 1) * DB_PAGE - 1);
+        if (error) throw error;
+        return data ?? [];
+    };
+    const pages = await Promise.all(Array.from({ length: expectedPages }, (_, i) => load(i)));
+    while (pages[pages.length - 1].length === DB_PAGE) pages.push(await load(pages.length));
+    return pages.flat();
+}
+
+// The gymnast pool rarely changes, so pages share one copy for a few minutes.
+const POOL_MAX_AGE_MS = 5 * 60 * 1000;
+let pool: { at: number; rows: Promise<Gymnast[]> } | null = null;
+
+function gymnastPool(): Promise<Gymnast[]> {
+    if (pool && Date.now() - pool.at < POOL_MAX_AGE_MS) return pool.rows;
+    const rows = fetchAllPages(
+        (from, to) =>
+            supabase.from('gymnasts').select(GYMNAST_SELECT).eq('active', true).order('last_name').order('id').range(from, to),
+        2
+    ).then((r) => r.map(toGymnast));
+    const entry = { at: Date.now(), rows };
+    pool = entry;
+    // A failed load must not be remembered.
+    rows.catch(() => {
+        if (pool === entry) pool = null;
+    });
+    return rows;
+}
+
+/** Call after changing a gymnast, so the next read is fresh. */
+export function forgetGymnastPool() {
+    pool = null;
+}
+
+export function filterGymnasts(
+    all: Gymnast[],
+    params: { teams?: string[]; divisions?: Division[]; search?: string; event?: EventFilter }
+): Gymnast[] {
+    const search = params.search?.trim();
+    return all.filter((g) => {
+        if (params.teams?.length && !params.teams.includes(g.team.slug)) return false;
+        if (params.divisions?.length && !(g.team.division && params.divisions.includes(g.team.division))) return false;
+        if (params.event && !g.events[params.event === 'aa' ? 'allAround' : params.event]) return false;
+        return !search || searchScore(g, search) > 0;
+    });
+}
+
+const METRIC_COLUMNS =
+    'gymnast_id, event, average_score, median_score, most_recent_score, high_score, avg_home_score, avg_away_score, rolling3_score';
+
+let everyonesMetrics: Promise<Record<number, Record<Category, MetricSet>>> | null = null;
+
+function toMetrics(rows: any[]): Record<number, Record<Category, MetricSet>> {
+    const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+    const result: Record<number, Record<Category, MetricSet>> = {};
+    for (const row of rows) {
+        const set: MetricSet = {
+            average: num(row.average_score),
+            median: num(row.median_score),
+            mostRecent: num(row.most_recent_score),
+            high: num(row.high_score),
+            avgHome: num(row.avg_home_score),
+            avgAway: num(row.avg_away_score),
+            rolling3: num(row.rolling3_score)
+        };
+        (result[row.gymnast_id] ??= {} as Record<Category, MetricSet>)[row.event as Category] = set;
+    }
+    return result;
+}
+
+/** The signed-in user's id from the saved session, without a trip to the auth server. The database checks every read and write itself. */
+async function sessionUser(): Promise<{ id: string } | null> {
+    const {
+        data: { session }
+    } = await supabase.auth.getSession();
+    return session?.user ?? null;
+}
+
 export const api = {
     ncaaTeams: async (): Promise<{ teams: NcaaTeam[] }> => {
         const { data, error } = await supabase
@@ -279,84 +365,15 @@ export const api = {
         return { teams: (data || []).map(toNcaaTeam) };
     },
 
+    /**
+     * Active gymnasts, optionally narrowed. The whole pool is loaded once and
+     * filtered here, so searching and filtering don't wait on the network.
+     */
     gymnasts: async (
         params: { teams?: string[]; divisions?: Division[]; search?: string; event?: EventFilter } = {}
     ): Promise<{ count: number; gymnasts: Gymnast[] }> => {
-        // `!inner` on the embedded team is required so filtering by
-        // `ncaa_teams.slug`/`ncaa_teams.division` below works (PostgREST
-        // only supports filtering an embedded resource when it's an
-        // inner join).
-        // PostgREST's `or=()` logic tree can't reference an embedded
-        // table's columns alongside the base table's, so a school-name
-        // match resolves matching ncaa_teams ids first, then joins them
-        // into the same or-tree as a base-table `ncaa_team_id.in.(...)`.
-        let searchTeamIds: number[] = [];
-        if (params.search) {
-            const term = params.search.replace(/[%,]/g, '');
-            const { data: teams, error: teamsError } = await supabase
-                .from('ncaa_teams')
-                .select('id')
-                .or(`name.ilike.%${term}%,short_name.ilike.%${term}%`);
-            if (teamsError) throw teamsError;
-            searchTeamIds = (teams || []).map((t) => t.id);
-        }
-
-        const buildQuery = () => {
-            let query = supabase
-                .from('gymnasts')
-                .select(GYMNAST_SELECT, { count: 'exact' })
-                .eq('active', true)
-                .order('last_name');
-
-            if (params.search) {
-                const term = params.search.replace(/[%,()]/g, '');
-                const teamClause = searchTeamIds.length > 0 ? `,ncaa_team_id.in.(${searchTeamIds.join(',')})` : '';
-                // A "First Last" query (the pattern the search box's own
-                // placeholder suggests) won't match first_name or last_name
-                // alone, since neither column contains the full string.
-                // Try every word-boundary split against first_name/last_name
-                // pairs too — first_name itself can be two words (e.g.
-                // "Sadie Jane" Berry), so only splitting on the first space
-                // would miss her.
-                const words = term.trim().split(/\s+/).filter(Boolean);
-                const splitClauses: string[] = [];
-                for (let i = 1; i < words.length; i++) {
-                    const first = words.slice(0, i).join(' ');
-                    const rest = words.slice(i).join(' ');
-                    splitClauses.push(`and(first_name.ilike.%${first}%,last_name.ilike.%${rest}%)`);
-                }
-                const fullNameClause = splitClauses.length > 0 ? `,${splitClauses.join(',')}` : '';
-                query = query.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%${fullNameClause}${teamClause}`);
-            }
-            if (params.teams && params.teams.length > 0) {
-                query = query.in('ncaa_teams.slug', params.teams);
-            }
-            if (params.divisions && params.divisions.length > 0) {
-                query = query.in('ncaa_teams.division', params.divisions);
-            }
-            if (params.event) {
-                query = query.eq(EVENT_COLUMN[params.event], true);
-            }
-            return query;
-        };
-
-        // PostgREST caps a single request at 1000 rows regardless of an
-        // explicit range past that — well under the ~2150-gymnast pool, so
-        // fetch in pages until a page comes back short.
-        const PAGE_SIZE = 1000;
-        let rows: any[] = [];
-        let count = 0;
-        for (let from = 0; ; from += PAGE_SIZE) {
-            const { data, count: pageCount, error } = await buildQuery().range(from, from + PAGE_SIZE - 1);
-            if (error) throw error;
-            count = pageCount ?? rows.length + (data?.length ?? 0);
-            rows = rows.concat(data || []);
-            if (!data || data.length < PAGE_SIZE) break;
-        }
-
-        const gymnasts: Gymnast[] = rows.map(toGymnast);
-
-        return { count: count || gymnasts.length, gymnasts };
+        const gymnasts = filterGymnasts(await gymnastPool(), params);
+        return { count: gymnasts.length, gymnasts };
     },
 
     weeklyScores: async (
@@ -392,49 +409,44 @@ export const api = {
         seasonYear = 2026
     ): Promise<Record<number, Record<Category, MetricSet>>> => {
         if (gymnastIds.length === 0) return {};
+        const rows = await fetchAllPages(
+            (from, to) =>
+                supabase
+                    .from('gymnast_event_season_metrics')
+                    .select(METRIC_COLUMNS)
+                    .eq('season_year', seasonYear)
+                    .in('gymnast_id', gymnastIds)
+                    .order('gymnast_id')
+                    .order('event')
+                    .range(from, to),
+            1
+        );
+        return toMetrics(rows);
+    },
 
-        const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
-
-        // Same 1000-row PostgREST cap as gymnasts() — up to 5 event rows
-        // per gymnast, so a full active-roster fetch pages past one request.
-        const PAGE_SIZE = 1000;
-        let rows: any[] = [];
-        for (let from = 0; ; from += PAGE_SIZE) {
-            const { data, error } = await supabase
-                .from('gymnast_event_season_metrics')
-                .select('gymnast_id, event, average_score, median_score, most_recent_score, high_score, avg_home_score, avg_away_score, rolling3_score')
-                .eq('season_year', seasonYear)
-                .in('gymnast_id', gymnastIds)
-                // Explicit order is required, not cosmetic — same reasoning
-                // as gymnasts()'s paging above.
-                .order('gymnast_id')
-                .order('event')
-                .range(from, from + PAGE_SIZE - 1);
-            if (error) throw error;
-            rows = rows.concat(data || []);
-            if (!data || data.length < PAGE_SIZE) break;
+    /** The same metrics for every gymnast in last season's stats. Those numbers are final, so they load once per visit. */
+    allScoreMetrics: (): Promise<Record<number, Record<Category, MetricSet>>> => {
+        if (!everyonesMetrics) {
+            everyonesMetrics = fetchAllPages(
+                (from, to) =>
+                    supabase
+                        .from('gymnast_event_season_metrics')
+                        .select(METRIC_COLUMNS)
+                        .eq('season_year', 2026)
+                        .order('gymnast_id')
+                        .order('event')
+                        .range(from, to),
+                3
+            ).then(toMetrics);
+            everyonesMetrics.catch(() => {
+                everyonesMetrics = null;
+            });
         }
-
-        const result: Record<number, Record<Category, MetricSet>> = {};
-        for (const row of rows) {
-            const set: MetricSet = {
-                average: num(row.average_score),
-                median: num(row.median_score),
-                mostRecent: num(row.most_recent_score),
-                high: num(row.high_score),
-                avgHome: num(row.avg_home_score),
-                avgAway: num(row.avg_away_score),
-                rolling3: num(row.rolling3_score)
-            };
-            (result[row.gymnast_id] ??= {} as Record<Category, MetricSet>)[row.event as Category] = set;
-        }
-        return result;
+        return everyonesMetrics;
     },
 
     submitFeedback: async (pagePath: string, message: string): Promise<{ ok: true }> => {
-        const {
-            data: { user }
-        } = await supabase.auth.getUser();
+        const user = await sessionUser();
         const { error } = await supabase
             .from('feedback')
             .insert({ user_id: user?.id ?? null, page_path: pagePath, message });
@@ -462,9 +474,7 @@ export const api = {
         waiverPriority: WaiverPriority | null;
         leagueIcon: LeagueIcon;
     }): Promise<{ league: League; membership: LeagueMembership | null }> => {
-        const {
-            data: { user }
-        } = await supabase.auth.getUser();
+        const user = await sessionUser();
         if (!user) throw new Error('Not signed in.');
 
         // Trade-related fields not collected by this wizard (preseason
@@ -562,9 +572,7 @@ export const api = {
         teamColor1: string,
         teamColor2: string
     ): Promise<LeagueMembership> => {
-        const {
-            data: { user }
-        } = await supabase.auth.getUser();
+        const user = await sessionUser();
         if (!user) throw new Error('Not signed in.');
         const { data, error } = await supabase
             .from('league_members')
@@ -592,9 +600,7 @@ export const api = {
     // Single-membership lookup for the current user in a league, independent
     // of myLeagues() — used by the Join wizard's Step 1 "already a member?" check.
     getMembership: async (leagueId: number): Promise<LeagueMembership | null> => {
-        const {
-            data: { user }
-        } = await supabase.auth.getUser();
+        const user = await sessionUser();
         if (!user) return null;
         const { data, error } = await supabase
             .from('league_members')
@@ -646,9 +652,7 @@ export const api = {
     },
 
     myLeagues: async (): Promise<LeagueMembership[]> => {
-        const {
-            data: { user }
-        } = await supabase.auth.getUser();
+        const user = await sessionUser();
         if (!user) return [];
 
         const { data, error } = await supabase

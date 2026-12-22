@@ -30,17 +30,14 @@ async function loadUser(): Promise<User | null> {
     // offset, if they have one. Measure it so the screens agree with the
     // database's lock rules.
     const before = Date.now();
-    const { data: serverNow } = await supabase.rpc('app_now');
+    const [{ data: serverNow, after }, { data: profile }] = await Promise.all([
+        supabase.rpc('app_now').then((r) => ({ data: r.data, after: Date.now() })),
+        supabase.from('profiles').select('display_name, role').eq('id', session.user.id).single()
+    ]);
     if (typeof serverNow === 'string') {
-        const offset = new Date(serverNow).getTime() - (before + Date.now()) / 2;
+        const offset = new Date(serverNow).getTime() - (before + after) / 2;
         setClockOffset(Math.abs(offset) > 60000 ? offset : 0);
     }
-
-    const { data: profile } = await supabase
-        .from('profiles')
-        .select('display_name, role')
-        .eq('id', session.user.id)
-        .single();
 
     return {
         id: session.user.id,
@@ -55,7 +52,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [loading, setLoading] = useState(true);
 
     const refresh = useCallback(async () => {
-        setUser(await loadUser());
+        const next = await loadUser();
+        // Supabase re-announces the session whenever the tab regains focus.
+        // Keep the same object when nothing changed, so nothing redraws for it.
+        setUser((prev) => (prev && next && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     }, []);
 
     useEffect(() => {
