@@ -33,7 +33,10 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
         return () => ro.disconnect();
     }, []);
     const H = height;
-    const pad = { l: 44, r: weeks.length > 1 ? 78 : 16, t: 14, b: 30 };
+    // The legend already names each line, so narrow screens give that room to the plot.
+    const endLabels = W >= 520 && series.length > 1 && weeks.length > 1;
+    const pad = { l: 44, r: endLabels ? 78 : 16, t: 14, b: 30 };
+    const everyOther = W / Math.max(1, weeks.length) < 40;
 
     const { min, max, ticks } = useMemo(() => {
         const all = series.flatMap((s) => s.values.filter((v): v is number => v != null));
@@ -71,7 +74,8 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
         setHover(best);
     }
 
-    const tipLeftPct = hover != null ? (x(hover) / W) * 100 : 0;
+    // Keep the tooltip inside the chart at both ends.
+    const tipLeftPct = hover != null ? (Math.min(Math.max(x(hover), 80), W - 80) / W) * 100 : 0;
 
     return (
         <div className="wlc" ref={wrapRef}>
@@ -112,11 +116,13 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                             </text>
                         </g>
                     ))}
-                    {weeks.map((w, i) => (
-                        <text key={w} className="wlc__tick" x={x(i)} y={H - 8} textAnchor="middle">
-                            W{w}
-                        </text>
-                    ))}
+                    {weeks.map((w, i) =>
+                        everyOther && (weeks.length - 1 - i) % 2 ? null : (
+                            <text key={w} className="wlc__tick" x={x(i)} y={H - 8} textAnchor="middle">
+                                {i === 0 || (everyOther && i === 1) ? `Wk ${w}` : w}
+                            </text>
+                        )
+                    )}
                     {hover != null && <line className="wlc__cross" x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} />}
                     {series.map((s) => {
                         const pts = s.values.map((v, i) => (v == null ? null : ([x(i), y(v)] as const)));
@@ -132,7 +138,7 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                                 {pts.map((p, i) =>
                                     p && (i === lastIdx || i === hover) ? <circle key={i} className="wlc__dot" cx={p[0]} cy={p[1]} r={4.5} /> : null
                                 )}
-                                {weeks.length > 1 && lastIdx != null && pts[lastIdx] && (
+                                {endLabels && lastIdx != null && pts[lastIdx] && (
                                     <text className="wlc__end" x={pts[lastIdx]![0] + 10} y={pts[lastIdx]![1]} dy="0.35em">
                                         {s.label}
                                     </text>

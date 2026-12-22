@@ -1,4 +1,4 @@
-import { HashRouter, Route, Routes, Navigate } from 'react-router-dom';
+import { HashRouter, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { LoadingIndicator } from 'gymcord-design-system';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { ModalsProvider } from './lib/ModalsContext';
@@ -10,24 +10,36 @@ import { SwitcherTour } from './components/SwitcherTour';
 import { FeedbackButton } from './components/FeedbackButton';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
-import { Home } from './pages/Home';
-import { Gymnasts } from './pages/Gymnasts';
-import { CreateLeague } from './pages/CreateLeague';
-import { JoinLeague } from './pages/JoinLeague';
-import { ViewLeague } from './pages/ViewLeague';
-import { AddGymnasts } from './pages/AddGymnasts';
-import { Lineups } from './pages/Lineups';
-import { Leaderboard } from './pages/Leaderboard';
-import { Analytics } from './pages/Analytics';
-import { LeagueInfo } from './pages/LeagueInfo';
-import { Trades } from './pages/Trades';
-import { Credits } from './pages/Credits';
-import { Updates } from './pages/Updates';
-import { AdminScoresImport } from './pages/AdminScoresImport';
-import { Admin } from './pages/Admin';
+import { IS_TEST_SITE } from './lib/season';
 import { takePendingJoinCode } from './lib/pendingJoin';
 import { api } from './lib/api';
-import { ReactElement, useEffect, useState } from 'react';
+import { isPreDraft } from './lib/predraft';
+import { ReactElement, Suspense, useEffect, useState } from 'react';
+import { lazyPage, PageErrorBoundary, whenIdle } from './lib/lazyPage';
+import { useModals } from './lib/ModalsContext';
+
+const Home = lazyPage(() => import('./pages/Home'), 'Home');
+const Gymnasts = lazyPage(() => import('./pages/Gymnasts'), 'Gymnasts');
+const CreateLeague = lazyPage(() => import('./pages/CreateLeague'), 'CreateLeague');
+const JoinLeague = lazyPage(() => import('./pages/JoinLeague'), 'JoinLeague');
+const ViewLeague = lazyPage(() => import('./pages/ViewLeague'), 'ViewLeague');
+const AddGymnasts = lazyPage(() => import('./pages/AddGymnasts'), 'AddGymnasts');
+const Lineups = lazyPage(() => import('./pages/Lineups'), 'Lineups');
+const Leaderboard = lazyPage(() => import('./pages/Leaderboard'), 'Leaderboard');
+const Analytics = lazyPage(() => import('./pages/Analytics'), 'Analytics');
+const LeagueInfo = lazyPage(() => import('./pages/LeagueInfo'), 'LeagueInfo');
+const DraftResults = lazyPage(() => import('./pages/DraftResults'), 'DraftResults');
+const Trades = lazyPage(() => import('./pages/Trades'), 'Trades');
+const LiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraft');
+const LiveDraftEntry = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraftEntry');
+const Credits = lazyPage(() => import('./pages/Credits'), 'Credits');
+const Updates = lazyPage(() => import('./pages/Updates'), 'Updates');
+const AdminScoresImport = lazyPage(() => import('./pages/AdminScoresImport'), 'AdminScoresImport');
+const Admin = lazyPage(() => import('./pages/Admin'), 'Admin');
+
+// The league tabs people flip between. Fetched quietly after the first page
+// is up, so the first tap on each one is instant.
+const LEAGUE_TABS = [Lineups, Leaderboard, Trades, ViewLeague, Analytics, LeagueInfo];
 
 // HashRouter (not BrowserRouter) because this deploys as a static site on
 // GitHub Pages, which has no server-side rewrite rule for deep links —
@@ -66,10 +78,8 @@ function RequireAdmin({ children }: { children: ReactElement }) {
 }
 
 // Resolves where a signed-in user's "default view" should be: a pending
-// invite first, then a league's Lineups page if they're in any league.
-// `target` is `undefined` while resolving and `null` when the Home page
-// is the right place (no leagues yet) — callers must treat `null` as
-// "show the dashboard, don't redirect again," or /home would loop.
+// invite first, then their league (Draft tab before the draft, Lineups
+// after), else Join. `target` is `undefined` while resolving.
 function useDefaultLeagueTarget(): string | null | undefined {
     const { user } = useAuth();
     const [target, setTarget] = useState<string | null | undefined>(undefined);
@@ -86,21 +96,30 @@ function useDefaultLeagueTarget(): string | null | undefined {
                 if (!cancelled) setTarget(`/join/${pendingCode}`);
                 return;
             }
-            try {
-                // Anyone in a league goes straight to a Lineups page: the
-                // league they last opened, else their first one. Home is
-                // only for people with no league yet.
-                const leagues = await api.myLeagues();
-                if (leagues.length > 0) {
+            // Signed-in people never see the Home dashboard. League members
+            // land on the Draft tab while their draft is still ahead, else on
+            // Lineups; anyone with no league goes to Join, which also offers
+            // Create. Retry once so a blip doesn't strand anyone.
+            for (let attempt = 0; attempt < 2; attempt++) {
+                try {
+                    const leagues = await api.myLeagues();
+                    if (cancelled) return;
+                    if (leagues.length === 0) {
+                        setTarget('/join');
+                        return;
+                    }
                     const last = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
-                    const pick = leagues.find((l) => l.id === last) ?? leagues[0];
-                    if (!cancelled) setTarget(`/leagues/${pick.id}/lineups`);
+                    const pick = leagues.find((l) => l.id === last) ?? leagues.find((l) => l.isPlaying) ?? leagues[0];
+                    setTarget(!pick.isPlaying || isPreDraft(pick.league) ? `/leagues/${pick.id}` : `/leagues/${pick.id}/lineups`);
                     return;
+                } catch {
+                    // try again below
                 }
-            } catch {
-                // Fall back to the dashboard rather than getting stuck.
             }
-            if (!cancelled) setTarget(null);
+            // Couldn't load leagues: reopen the last one if we know it,
+            // else Join. Never the dashboard.
+            const lastSeen = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
+            if (!cancelled) setTarget(lastSeen ? `/leagues/${lastSeen}/lineups` : '/join');
         })();
         return () => {
             cancelled = true;
@@ -139,8 +158,29 @@ function HomeRoute() {
     return <Home />;
 }
 
+/** Create League and Build Your Roster: downloaded the first time one opens, then kept so they hold their place. */
+function ShellModals() {
+    const { createLeagueOpen, rosterMembershipId } = useModals();
+    const [used, setUsed] = useState({ create: false, roster: false });
+    const create = used.create || createLeagueOpen;
+    const roster = used.roster || rosterMembershipId !== null;
+    if (create !== used.create || roster !== used.roster) setUsed({ create, roster });
+    return (
+        <Suspense fallback={null}>
+            {create && <CreateLeague />}
+            {roster && <AddGymnasts />}
+        </Suspense>
+    );
+}
+
 function Shell() {
-    const { loading } = useAuth();
+    const { user, loading } = useAuth();
+    const { pathname } = useLocation();
+    const signedIn = Boolean(user);
+    useEffect(() => {
+        if (!signedIn) return;
+        return whenIdle(() => LEAGUE_TABS.forEach((page) => page.preload()));
+    }, [signedIn]);
     return (
         <div className="app-shell">
             <TestSiteBanner />
@@ -150,121 +190,146 @@ function Shell() {
                 (and loses) whatever page is showing underneath. Each renders
                 nothing until its own open state (from ModalsContext) says
                 otherwise. */}
-            <CreateLeague />
-            <AddGymnasts />
+            <PageErrorBoundary path={pathname}>
+                <ShellModals />
+            </PageErrorBoundary>
             <SwitcherTour />
             {loading ? (
                 <PageLoader />
             ) : (
-                <Routes>
-                    <Route
-                        path="/"
-                        element={
-                            <RedirectIfAuthed>
-                                <Landing />
-                            </RedirectIfAuthed>
-                        }
-                    />
-                    {/* Sign-in lives on the landing page now; old links land there. */}
-                    <Route path="/login" element={<Navigate to="/" replace />} />
-                    <Route path="/register" element={<Navigate to="/" replace />} />
-                    <Route
-                        path="/home"
-                        element={
-                            <RequireAuth>
-                                <HomeRoute />
-                            </RequireAuth>
-                        }
-                    />
-                    <Route
-                        path="/gymnasts"
-                        element={
-                            <RequireAuth>
-                                <Gymnasts />
-                            </RequireAuth>
-                        }
-                    />
-                    {/* Same gymnast pool, readable without signing in: the
-                        gymnasts, ncaa_teams and score tables are public. */}
-                    <Route path="/public/gymnasts" element={<Gymnasts />} />
-                    <Route
-                        path="/admin"
-                        element={
-                            <RequireAdmin>
-                                <Admin />
-                            </RequireAdmin>
-                        }
-                    />
-                    <Route
-                        path="/admin/scores-import"
-                        element={
-                            <RequireAdmin>
-                                <AdminScoresImport />
-                            </RequireAdmin>
-                        }
-                    />
-                    <Route path="/join" element={<JoinLeague />} />
-                    <Route path="/join/:code" element={<JoinLeague />} />
-                    <Route
-                        path="/leagues/:membershipId"
-                        element={
-                            <RequireAuth>
-                                <ViewLeague />
-                            </RequireAuth>
-                        }
-                    />
-                    <Route
-                        path="/leagues/:membershipId/lineups"
-                        element={
-                            <RequireAuth>
-                                <Lineups />
-                            </RequireAuth>
-                        }
-                    />
-                    <Route
-                        path="/leagues/:membershipId/lineups/:week"
-                        element={
-                            <RequireAuth>
-                                <Lineups />
-                            </RequireAuth>
-                        }
-                    />
-                    <Route
-                        path="/leagues/:membershipId/leaderboard"
-                        element={
-                            <RequireAuth>
-                                <Leaderboard />
-                            </RequireAuth>
-                        }
-                    />
-                    <Route
-                        path="/leagues/:membershipId/trades"
-                        element={
-                            <RequireAuth>
-                                <Trades />
-                            </RequireAuth>
-                        }
-                    />
-                    <Route
-                        path="/leagues/:membershipId/analytics"
-                        element={
-                            <RequireAuth>
-                                <Analytics />
-                            </RequireAuth>
-                        }
-                    />
-                    <Route
-                        path="/leagues/:membershipId/info"
-                        element={
-                            <RequireAuth>
-                                <LeagueInfo />
-                            </RequireAuth>
-                        }
-                    />
-                    <Route path="/credits" element={<Credits />} />
-                    <Route path="/updates" element={<Updates />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
+                <PageErrorBoundary path={pathname}>
+                    <Suspense fallback={<PageLoader />}>
+                        <Routes>
+                            <Route
+                                path="/"
+                                element={
+                                    <RedirectIfAuthed>
+                                        <Landing />
+                                    </RedirectIfAuthed>
+                                }
+                            />
+                            {/* Sign-in lives on the landing page now; old links land there. */}
+                            <Route path="/login" element={<Navigate to="/" replace />} />
+                            <Route path="/register" element={<Navigate to="/" replace />} />
+                            <Route
+                                path="/home"
+                                element={
+                                    <RequireAuth>
+                                        <HomeRoute />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/gymnasts"
+                                element={
+                                    <RequireAuth>
+                                        <Gymnasts />
+                                    </RequireAuth>
+                                }
+                            />
+                            {/* Same gymnast pool, readable without signing in: the
+                                gymnasts, ncaa_teams and score tables are public. */}
+                            <Route path="/public/gymnasts" element={<Gymnasts />} />
+                            <Route
+                                path="/admin"
+                                element={
+                                    <RequireAdmin>
+                                        <Admin />
+                                    </RequireAdmin>
+                                }
+                            />
+                            <Route
+                                path="/admin/scores-import"
+                                element={
+                                    <RequireAdmin>
+                                        <AdminScoresImport />
+                                    </RequireAdmin>
+                                }
+                            />
+                            <Route path="/join" element={<JoinLeague />} />
+                            <Route path="/join/:code" element={<JoinLeague />} />
+                            <Route
+                                path="/leagues/:membershipId"
+                                element={
+                                    <RequireAuth>
+                                        <ViewLeague />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/lineups"
+                                element={
+                                    <RequireAuth>
+                                        <Lineups />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/lineups/:week"
+                                element={
+                                    <RequireAuth>
+                                        <Lineups />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/leaderboard"
+                                element={
+                                    <RequireAuth>
+                                        <Leaderboard />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/trades"
+                                element={
+                                    <RequireAuth>
+                                        <Trades />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/analytics"
+                                element={
+                                    <RequireAuth>
+                                        <Analytics />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/info"
+                                element={
+                                    <RequireAuth>
+                                        <LeagueInfo />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/draft-results"
+                                element={
+                                    <RequireAuth>
+                                        <DraftResults />
+                                    </RequireAuth>
+                                }
+                            />
+                            {/* Practice live draft. Test site only until picks are shared between players. */}
+                            {IS_TEST_SITE && <Route path="/live-draft" element={<LiveDraftEntry />} />}
+                            {IS_TEST_SITE && (
+                                <Route
+                                    path="/leagues/:membershipId/draft"
+                                    element={
+                                        <RequireAuth>
+                                            <LiveDraft />
+                                        </RequireAuth>
+                                    }
+                                />
+                            )}
+                            <Route path="/credits" element={<Credits />} />
+                            <Route path="/updates" element={<Updates />} />
+                            <Route path="*" element={<Navigate to="/" replace />} />
+                        </Routes>
+                    </Suspense>
+                </PageErrorBoundary>
             )}
             <Footer />
             <FeedbackButton />

@@ -8,7 +8,7 @@
 .ad-card h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }
 .ad-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ad-muted { color: var(--text-tertiary); font-size: 0.85rem; margin: 0; }
-.ad-danger { color: var(--danger) !important; }
+.ad-danger { color: var(--text-secondary) !important; }
 .ad-weeks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .ad-weeks > li { display: grid; grid-template-columns: 5em 1fr; gap: 10px; }
 .ad-weeks__wk { font-size: 0.78rem; font-weight: 800; color: var(--text-tertiary); padding-top: 8px; }
@@ -16,15 +16,15 @@
 .ad-meet { display: grid; grid-template-columns: 7.5em auto 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-2); font-size: 0.9rem; }
 .ad-meet__date { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .ad-meet__ha { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-secondary); }
-.ad-meet__ha--home { color: var(--success); }
-.ad-meet__ha--away { color: var(--info, #60a5fa); }
+.ad-meet__ha--home { color: var(--text-tertiary); }
+.ad-meet__ha--away { color: var(--text-tertiary); }
 .ad-meet__who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ad-meet__acts { display: flex; gap: 4px; }
 .ad-meet__acts button, .ad-inj button, .ad-fb button { background: none; border: 0; color: var(--brand-primary); font: inherit; font-weight: 700; font-size: 0.82rem; cursor: pointer; padding: 6px; }
 .ad-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .ad-chips li { display: inline-flex; border-radius: var(--radius-pill); background: var(--bg-2); border: 1px solid var(--border-subtle); overflow: hidden; }
 .ad-chips button { background: none; border: 0; color: var(--text-primary); font: inherit; font-size: 0.82rem; padding: 5px 10px; cursor: pointer; }
-.ad-chips button.on { background: var(--brand-primary); color: var(--on-brand-fg, #04131a); font-weight: 700; }
+.ad-chips button.on { background: var(--selected); color: var(--text-primary); font-weight: 700; }
 .ad-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ad-form--one { grid-template-columns: 1fr; }
 .ad-field { display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; color: var(--text-secondary); font-weight: 700; }

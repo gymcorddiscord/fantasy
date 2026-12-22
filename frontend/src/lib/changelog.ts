@@ -1,3 +1,5 @@
+import { IS_TEST_SITE } from './season';
+
 /**
  * Version history shown on #/updates. Add an entry (newest first) with every
  * release, and bump the version in components/Footer.tsx to match.
@@ -9,7 +11,70 @@ export interface Release {
     changes: string[];
 }
 
+// The practice live draft only exists on the test site, so the live site doesn't announce it yet.
+const TEST_SITE_RELEASES: Release[] = [
+    { version: 'v0.3.4', date: '2026-12-22', changes: [
+        'Try a practice live draft from your league\u2019s Draft tab: teams take turns picking on a clock.'
+    ] }
+];
+
 export const RELEASES: Release[] = [
+    { version: 'v0.3.15', date: '2026-12-22', changes: [
+        'League hosts can have the site draw the autodraft team order at random, when creating a league or in League settings.'
+    ] },
+    { version: 'v0.3.14', date: '2026-12-22', changes: [
+        'A calmer Draft tab: your list comes first, with the draft time beside it on bigger screens.',
+        'Add or remove gymnasts from the top of your list. Tap a number to type a new spot, and undo your last move.',
+        'Tap a gymnast\u2019s name on your draft list to see their stats.'
+    ] },
+    { version: 'v0.3.13', date: '2026-12-22', changes: [
+        'A simpler draft list pop-up: drag gymnasts, or tap a number and type a new spot.',
+        'Paste a list of names to add them all to your draft list at once.',
+        'Filter gymnasts by class, division or conference when you build your draft list.',
+        'Your draft list saves as you go, and you can undo the last change.',
+        'A quick guide shows how to add, filter and reorder the first time you open it.'
+    ] },
+    { version: 'v0.3.12', date: '2026-12-22', changes: [
+        'Drag gymnasts to reorder your draft list right on the Draft tab. It saves as you go.'
+    ] },
+    { version: 'v0.3.11', date: '2026-12-22', changes: [
+        'Much less color. Menus, tabs and scores are gray; green marks the main button, the gymnasts you put up, full events and the scores that counted.',
+        'On phones, locked lineups show the scores first. Tap \u201cWhat the marks mean\u201d for the key.',
+        'On Trades, Next waivers is folded so your claims come first. Tap it to see the waiver order.',
+        'The list of weeks opens properly on phones.'
+    ] },
+    { version: 'v0.3.10', date: '2026-12-22', changes: [
+        'When you\u2019re logged in, the site opens your league: the Draft tab before your draft, Lineups after it.',
+        'No league yet? You go straight to joining or starting one.'
+    ] },
+    { version: 'v0.3.9', date: '2026-12-22', changes: [
+        'After an autodraft, open More and tap Draft results to see every pick in order and why you got each gymnast.',
+        'League info says how your league drafts: autodraft, or on Discord.'
+    ] },
+    { version: 'v0.3.8', date: '2026-12-22', changes: [
+        'Shorter trade rules.',
+        'The buttons for adding a pasted list of gymnasts fit on phones.'
+    ] },
+    { version: 'v0.3.7', date: '2026-12-22', changes: [
+        'Clearer wording on every page.',
+        'On phones, the tabs have names and the feedback button no longer covers the page.',
+        'An invite link takes you straight to the league.',
+        'Gymnast stats is in the More menu from any league page.',
+        'Lineup warnings name the gymnasts who are injured or have no meet.',
+        'When the season ends, the leaderboard shows the winner.'
+    ] },
+    { version: 'v0.3.6', date: '2026-12-22', changes: [
+        'The site opens faster, especially on phones.',
+        'Gymnast stats load in about half the time, and searching them is instant.'
+    ] },
+    { version: 'v0.3.5', date: '2026-12-22', changes: [
+        'League hosts who aren\u2019t playing can now open their league and use every host tool.',
+        'Waivers keep running if a claimed gymnast leaves the draft pool, changing the waiver day waits for the next one, and automatic draft picks choose healthy gymnasts first.'
+    ] },
+    ...(IS_TEST_SITE ? TEST_SITE_RELEASES : []),
+    { version: 'v0.3.3', date: '2026-12-22', changes: [
+        'Gymnasts who aren\u2019t on a team are now called the draft pool.'
+    ] },
     { version: 'v0.3.2', date: '2026-12-22', changes: [
         'Before an autodraft runs, every league tab says the draft hasn\u2019t happened yet, and the week shows Preseason.',
         'League hosts can change the autodraft date and time in league settings.',

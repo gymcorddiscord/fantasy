@@ -36,3 +36,22 @@ export function finishSwitcherTour(userId: string) {
 export function announceLeaguesChanged() {
     window.dispatchEvent(new Event(LEAGUES_CHANGED));
 }
+
+// Guide to the draft list pop-up, shown the first time someone opens it.
+const DRAFT_LIST_DONE = 'gymcord-fre-draft-list-done';
+
+export function draftListGuidePending(userId: string): boolean {
+    try {
+        return !localStorage.getItem(`${DRAFT_LIST_DONE}:${userId}`);
+    } catch {
+        return false; // private mode: it would come back every time
+    }
+}
+
+export function finishDraftListGuide(userId: string) {
+    try {
+        localStorage.setItem(`${DRAFT_LIST_DONE}:${userId}`, new Date().toISOString());
+    } catch {
+        /* ignore */
+    }
+}

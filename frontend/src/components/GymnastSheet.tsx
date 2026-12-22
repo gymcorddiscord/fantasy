@@ -153,9 +153,9 @@ export function GymnastSheet({
                                 {meets.length > 1 && <li className="gsheet__note">Two meets this week. Her best score on each event counts.</li>}
                             </ul>
                         ) : hasSchedule ? (
-                            <p className="gsheet__note">Bye week. {gymnast.team.shortName} has no meet scheduled.</p>
+                            <p className="gsheet__note">{gymnast.team.shortName} has no meet this week, so she won't score.</p>
                         ) : (
-                            <p className="gsheet__note">{gymnast.team.shortName}'s schedule isn't loaded yet.</p>
+                            <p className="gsheet__note">We don't have {gymnast.team.shortName}'s schedule yet.</p>
                         )}
                     </section>
                 )}
@@ -167,19 +167,19 @@ export function GymnastSheet({
                     {!stats ? (
                         <LoadingIndicator />
                     ) : events.length === 0 ? (
-                        <p className="gsheet__note">No events listed for her yet.</p>
+                        <p className="gsheet__note">We don't have her events yet.</p>
                     ) : (
                         <div className="gsheet__table-wrap">
                             <table className="gsheet__table">
                                 <thead>
                                     <tr>
                                         <th />
-                                        <th>Avg</th>
-                                        <th>Med</th>
+                                        <th>Average</th>
+                                        <th>Median</th>
                                         <th>High</th>
                                         <th>Last</th>
                                         <th className="gsheet__hide-sm">Meets</th>
-                                        <th className="gsheet__trend-col">Form</th>
+                                        <th className="gsheet__trend-col">Trend</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -208,7 +208,7 @@ export function GymnastSheet({
                     )}
                     {stats && stats.season === season && EVENTS.some((e) => gymnast.eventNqs[e] != null) && (
                         <p className="gsheet__note">
-                            {season - 1} NQS:{' '}
+                            {season - 1} National Qualifying Score (NQS):{' '}
                             {EVENTS.filter((e) => gymnast.eventNqs[e] != null)
                                 .map((e) => `${EVENT_SHORT[e]} ${fmtScore(gymnast.eventNqs[e])}`)
                                 .join(' · ')}

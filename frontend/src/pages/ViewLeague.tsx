@@ -17,8 +17,10 @@ import { useModals } from '../lib/ModalsContext';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog';
+import { LiveDraftCard } from '../components/LiveDraftCard';
+import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useSeason } from '../lib/SeasonContext';
-import { formatCountdown, formatLock } from '../lib/season';
+import { formatCountdown, formatLock, IS_TEST_SITE } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
@@ -243,25 +245,48 @@ export function ViewLeague() {
 
     return (
         <main className="page">
-            <div className="roster-page">
+            <div className={`roster-page${autodraftPending && membership.isPlaying ? ' draft-page' : ''}`}>
+                {!membership.isPlaying && (
+                    <>
+                        {autodraftPending && league.autodraftStartAt && (
+                            <div className="league-summary league-summary--bare">
+                                <AutodraftCountdown at={new Date(league.autodraftStartAt)} />
+                            </div>
+                        )}
+                        <HostOnlyNotice membership={membership} invite={season.phase === 'preseason'} />
+                    </>
+                )}
+                {membership.isPlaying && !autodraftPending && (
                 <div className="league-summary league-summary--bare">
-                    {autodraftPending ? (league.autodraftStartAt ? <AutodraftCountdown at={new Date(league.autodraftStartAt)} /> : null) : canAdd ? (
-                        <button
-                            type="button"
-                            className={`gds-button gds-button--${rosterRows.length >= league.rosterSize ? 'secondary' : 'primary'}`}
-                            onClick={() => openRoster(membership.id)}
-                            disabled={rosterRows.length >= league.rosterSize && rostersLocked}
-                        >
-                            Build Your Roster ({rosterRows.length}/{league.rosterSize})
-                        </button>
+                    {canAdd ? (
+                        rosterRows.length < league.rosterSize && (
+                            <button type="button" className="gds-button gds-button--primary" onClick={() => openRoster(membership.id)}>
+                                Add gymnasts
+                            </button>
+                        )
                     ) : (
                         <Link to={`/leagues/${membership.id}/trades`} className="gds-button gds-button--secondary">
-                            {league.tradeMode === 'waiver' ? 'Change roster with a waiver claim' : 'Request a trade'}
+                            {league.tradeMode === 'waiver' ? 'Go to waivers' : 'Go to trades'}
                         </Link>
                     )}
                 </div>
+                )}
 
-                {autodraftPending ? (
+                {autodraftPending && membership.isPlaying && (
+                    <aside className="draft-side" aria-label="Draft time">
+                        <p className="draft-side__kind">Autodraft{league.autodraftStartAt && new Date(league.autodraftStartAt) > season.now ? ' in' : ''}</p>
+                        {league.autodraftStartAt ? <AutodraftCountdown at={new Date(league.autodraftStartAt)} /> : <p className="dls__sub">No draft time yet.</p>}
+                        <div className="draft-side__actions">
+                            {isCommish && (
+                                <Button variant="secondary" onClick={() => setDraftConfirm(true)}>
+                                    Run draft now
+                                </Button>
+                            )}
+                            {IS_TEST_SITE && <Link className="draft-side__link" to={`/leagues/${membership.id}/draft`}>Try a practice draft</Link>}
+                        </div>
+                    </aside>
+                )}
+                {!membership.isPlaying ? null : autodraftPending ? (
                     <DraftListSummary
                         key={draftListVersion}
                         memberId={membership.id}
@@ -272,10 +297,10 @@ export function ViewLeague() {
                 <Card elevation="raised">
                     <div className="wizard-panel">
                         <Heading level={3}>
-                            Your Roster ({rosterRows.length}/{membership.league.rosterSize})
+                            Your roster ({rosterRows.length}/{membership.league.rosterSize})
                         </Heading>
                         {rosterRows.length === 0 ? (
-                            <Text tone="tertiary">No gymnasts added yet.</Text>
+                            <Text tone="tertiary">No gymnasts yet.</Text>
                         ) : (
                             <div className="roster-table-wrap">
                                 <table className="roster-table">
@@ -333,12 +358,18 @@ export function ViewLeague() {
                 </Card>
                 )}
 
-                {autodraftPending && (isCommish || !league.autodraftStartAt) && (
+                {!autodraftPending && canRemove && rosterRows.length >= league.rosterSize && (
+                    <p className="roster-next">
+                        Your roster is full. <Link to={`/leagues/${membership.id}/lineups`}>Set your Week 1 lineup</Link>
+                    </p>
+                )}
+
+                {autodraftPending && !membership.isPlaying && (isCommish || !league.autodraftStartAt) && (
                     <section className="lg-panel" aria-label="Draft">
                         <div className="lg-draft">
                             <div>
                                 <span className="lg-kicker">Autodraft</span>
-                                <p>{league.autodraftStartAt ? 'You can run the draft early once every team has joined.' : 'No draft time set yet.'}</p>
+                                <p>{!league.autodraftStartAt ? "The league host hasn't set a draft time yet." : 'Everyone here already? You can run the draft early.'}</p>
                             </div>
                             {isCommish && (
                                 <div className="lg-draft__actions">
@@ -350,6 +381,7 @@ export function ViewLeague() {
                         </div>
                     </section>
                 )}
+                {membership.isPlaying && !autodraftPending && <LiveDraftCard membershipId={membership.id} />}
             </div>
 
             <Dialog
@@ -427,7 +459,7 @@ export function ViewLeague() {
                 <DraftListDialog
                     memberId={membership.id}
                     leagueId={membership.leagueId}
-                    rosterSize={league.rosterSize}
+                    offerGymcordList={league.draftStyle === 'autodraft'}
                     onClose={() => {
                         setDraftListOpen(false);
                         setDraftListVersion((v) => v + 1);
@@ -449,7 +481,7 @@ export function ViewLeague() {
                     </>
                 }
             >
-                <Text>Every team's roster is filled right now from their draft lists, in draft order. It runs once and can't be undone.</Text>
+                <Text>This fills every team's roster right now from their draft lists. It runs once and you can't undo it, so check that every team has joined.</Text>
             </Dialog>
         </main>
     );
@@ -470,7 +502,7 @@ function AutodraftCountdown({ at }: { at: Date }) {
             {ms > 0 ? (
                 <>
                     Autodraft in <strong>{formatCountdown(ms)}</strong>
-                    <span className="ad-countdown__when"> · {formatLock(at)}</span>
+                    <span className="ad-countdown__when"><span className="ad-countdown__dot"> · </span>{formatLock(at)}</span>
                 </>
             ) : (
                 <strong>Autodraft running now</strong>

@@ -1,5 +1,5 @@
 import { announceLeaguesChanged } from '../lib/firstRun';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Card, Heading, LoadingIndicator, Text, TextField } from 'gymcord-design-system';
 import { api, League, LeagueMembership, JoinLeagueError } from '../lib/api';
@@ -9,7 +9,13 @@ import { useModals } from '../lib/ModalsContext';
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { TeamBadge } from '../components/TeamBadge';
+import { useToast } from '../components/Toast';
+import { useSeason } from '../lib/SeasonContext';
+import { formatLock } from '../lib/season';
+import { isPreDraft } from '../lib/predraft';
 import { tradeRulesSummary } from '../lib/trades';
+
+const BAD_CODE = "We can't find a league with that code. Check it with your league host.";
 
 type Step = 'code' | 'preview' | 'identity' | 'welcome';
 
@@ -30,9 +36,14 @@ export function JoinLeague() {
     const { code: codeParam } = useParams<{ code: string }>();
     const navigate = useNavigate();
     const { user, signInWithDiscord } = useAuth();
-    const { openRoster } = useModals();
+    const { openRoster, openCreateLeague } = useModals();
+    const toast = useToast();
+    const season = useSeason();
 
     const [step, setStep] = useState<Step>('code');
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [step]);
     const [code, setCode] = useState(codeParam ?? '');
     const [codeError, setCodeError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -46,22 +57,30 @@ export function JoinLeague() {
 
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
 
-    // A real invite link is pre-validated for existence on load (so a bad
-    // link shows its error immediately) — the user still clicks Continue
-    // to run the rest of validation and advance, per the join flow spec.
+    // Someone who opens an invite link has already given us the code. Signed
+    // in, they go straight to the league preview; signed out, they see which
+    // league it is and a button to log in.
+    const [invitedTo, setInvitedTo] = useState<string | null>(null);
+    const checkedLink = useRef<string | null>(null);
     useEffect(() => {
-        if (!codeParam) return;
-        let cancelled = false;
-        api.getLeagueByCode(parseJoinCode(codeParam)).then((found) => {
-            if (!cancelled && !found) setCodeError('Invalid code. Please check and try again.');
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [codeParam]);
+        if (!codeParam || checkedLink.current === codeParam) return;
+        checkedLink.current = codeParam;
+        setCode(codeParam);
+        if (user) {
+            handleContinue(codeParam);
+            return;
+        }
+        api.getLeagueByCode(parseJoinCode(codeParam))
+            .then((found) => {
+                if (found) setInvitedTo(found.name);
+                else setCodeError(BAD_CODE);
+            })
+            .catch(() => {});
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [codeParam, user]);
 
-    async function handleContinue() {
-        const parsed = parseJoinCode(code);
+    async function handleContinue(input: string = code) {
+        const parsed = parseJoinCode(input);
         if (!parsed) return;
 
         if (!user) {
@@ -75,24 +94,25 @@ export function JoinLeague() {
         try {
             const found = await api.getLeagueByCode(parsed);
             if (!found) {
-                setCodeError('Invalid code. Please check and try again.');
+                setCodeError(BAD_CODE);
                 return;
             }
             const count = await api.leagueMemberCount(found.id);
             if (count >= MAX_TEAMS) {
-                setCodeError('This league is full. Contact the league host.');
+                setCodeError(`${found.name} is full. Ask the league host if a spot opens up.`);
                 return;
             }
             const existing = await api.getMembership(found.id);
             if (existing) {
-                setCodeError("You're already in this league!");
+                toast(`You're already in ${found.name}`);
+                navigate(`/leagues/${existing.id}`);
                 return;
             }
             setLeague(found);
             setMemberCount(count);
             setStep('preview');
         } catch {
-            setCodeError('Something went wrong checking that code. Please try again.');
+            setCodeError("Couldn't check that code. Try again.");
         } finally {
             setSubmitting(false);
         }
@@ -114,7 +134,7 @@ export function JoinLeague() {
             if (err instanceof JoinLeagueError) {
                 setTeamNameError(err.message);
             } else {
-                setTeamNameError('Something went wrong joining this league. Please try again.');
+                setTeamNameError("Couldn't join the league. Try again.");
             }
         } finally {
             setSubmitting(false);
@@ -126,25 +146,31 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <Heading level={2}>Join a League</Heading>
+                        <Heading level={2}>{invitedTo ? `Join ${invitedTo}` : 'Join a league'}</Heading>
                         <TextField
-                            label="League Code"
-                            placeholder="Paste your invite link or code"
+                            label="Invite link or code"
+                            placeholder="Paste it here"
                             value={code}
                             onChange={(v) => {
                                 setCode(v);
                                 setCodeError(null);
                             }}
                             error={codeError ?? undefined}
-                            helperText={!user ? "You'll sign in with Discord on the next step." : undefined}
+                            helperText={!user ? "Next, you'll log in with Discord." : undefined}
                             disabled={submitting}
                         />
                         <div className="wizard-footer">
-                            <Button variant="tertiary" onClick={() => navigate(user ? '/home' : '/')} disabled={submitting}>
-                                Cancel
-                            </Button>
-                            <Button onClick={handleContinue} disabled={!code.trim() || submitting}>
-                                {submitting ? 'Checking' : 'Continue →'}
+                            {user ? (
+                                <Button variant="tertiary" onClick={openCreateLeague} disabled={submitting}>
+                                    Start a league
+                                </Button>
+                            ) : (
+                                <Button variant="tertiary" onClick={() => navigate('/')} disabled={submitting}>
+                                    Cancel
+                                </Button>
+                            )}
+                            <Button onClick={() => handleContinue()} disabled={!code.trim() || submitting}>
+                                {submitting ? 'Checking' : user ? 'Next →' : 'Log in with Discord'}
                             </Button>
                         </div>
                     </div>
@@ -158,7 +184,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator steps={['League Preview', 'Team Identity']} currentIndex={0} />
+                        <StepIndicator steps={['The league', 'Your team']} currentIndex={0} />
                         <Heading level={3}>{league.name}</Heading>
                         <dl className="league-preview">
                             <div>
@@ -166,18 +192,26 @@ export function JoinLeague() {
                                 <dd>{memberCount}</dd>
                             </div>
                             <div>
-                                <dt>Scoring format</dt>
+                                <dt>Scoring</dt>
                                 <dd>
-                                    {league.upCount} up, {league.countScore} count
+                                    Put up to {league.upCount} gymnasts on each event every week. The best {league.countScore} scores count.
                                 </dd>
                             </div>
                             <div>
-                                <dt>Trade rules</dt>
-                                <dd>{tradeRulesSummary(league)}</dd>
+                                <dt>Draft</dt>
+                                <dd>
+                                    {league.draftStyle !== 'autodraft'
+                                        ? `Already held. Add the ${league.rosterSize} gymnasts you drafted after you join.`
+                                        : league.autodraftCompletedAt
+                                          ? 'The autodraft has already run.'
+                                          : league.autodraftStartAt
+                                            ? `Autodraft, ${formatLock(new Date(league.autodraftStartAt))}`
+                                            : 'Autodraft, time not set yet'}
+                                </dd>
                             </div>
                             <div>
-                                <dt>Current week</dt>
-                                <dd>Preseason</dd>
+                                <dt>Roster changes</dt>
+                                <dd>{tradeRulesSummary(league)}</dd>
                             </div>
                         </dl>
                         <div className="wizard-footer">
@@ -185,7 +219,7 @@ export function JoinLeague() {
                                 ← Back
                             </Button>
                             <Button onClick={() => setStep('identity')} disabled={submitting}>
-                                Join League →
+                                Next: set up your team →
                             </Button>
                         </div>
                     </div>
@@ -199,7 +233,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator steps={['League Preview', 'Team Identity']} currentIndex={1} />
+                        <StepIndicator steps={['The league', 'Your team']} currentIndex={1} />
                         <TeamIdentityStep
                             teamName={teamName}
                             onTeamNameChange={(v) => {
@@ -218,7 +252,7 @@ export function JoinLeague() {
                                 ← Back
                             </Button>
                             <Button onClick={handleConfirmAndJoin} disabled={!teamName.trim() || colors.length !== 2 || submitting}>
-                                {submitting ? 'Joining' : 'Confirm and Join →'}
+                                {submitting ? 'Joining' : 'Join league'}
                             </Button>
                         </div>
                     </div>
@@ -228,24 +262,37 @@ export function JoinLeague() {
     }
 
     if (step === 'welcome' && league && membership) {
+        const next = isPreDraft(league)
+            ? { text: 'Next, rank the gymnasts you want so the autodraft can pick for you.', button: 'Go to my draft list', addsRoster: false }
+            : league.draftStyle !== 'autodraft' && season.phase === 'preseason'
+              ? { text: 'Next, add the gymnasts you drafted.', button: 'Add my gymnasts', addsRoster: true }
+              : { text: '', button: 'Go to my league', addsRoster: false };
         return (
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <Heading level={2}>Welcome to {league.name}!</Heading>
+                        <Heading level={2}>You're in {league.name}</Heading>
                         <div className="welcome-team-row">
                             <TeamBadge color1={membership.teamColor1} color2={membership.teamColor2} size="md" />
                             <Text>
-                                You're now competing as <strong>{membership.teamName}</strong>
+                                Your team is <strong>{membership.teamName}</strong>. {next.text}
                             </Text>
                         </div>
                         <div className="wizard-footer wizard-footer--stacked">
-                            <Button onClick={() => openRoster(membership.id)} style={{ width: '100%' }}>
-                                Build Your Roster
+                            <Button
+                                onClick={() => {
+                                    navigate(`/leagues/${membership.id}`);
+                                    if (next.addsRoster) openRoster(membership.id);
+                                }}
+                                style={{ width: '100%' }}
+                            >
+                                {next.button}
                             </Button>
-                            <Button variant="secondary" onClick={() => navigate('/home')} style={{ width: '100%' }}>
-                                Go to Dashboard
-                            </Button>
+                            {next.addsRoster && (
+                                <Button variant="secondary" onClick={() => navigate(`/leagues/${membership.id}`)} style={{ width: '100%' }}>
+                                    Do this later
+                                </Button>
+                            )}
                         </div>
                     </div>
                 </Card>

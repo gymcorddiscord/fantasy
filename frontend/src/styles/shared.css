@@ -58,7 +58,7 @@ img.school-logo {
     background: var(--bg-3);
     color: var(--text-primary);
     border: 1px solid var(--border-default);
-    border-left: 4px solid var(--info, var(--brand-primary));
+    border-left: 4px solid var(--text-tertiary);
     border-radius: var(--radius-md);
     padding: 10px 14px;
     font-size: 0.9rem;
@@ -123,8 +123,8 @@ img.school-logo {
     background: var(--bg-3);
     color: var(--text-secondary);
 }
-.gsheet__venue--home { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
-.gsheet__venue--away { background: color-mix(in srgb, var(--info, #60a5fa) 18%, transparent); color: var(--info, #60a5fa); }
+.gsheet__venue--home { background: var(--bg-3); color: var(--text-secondary); }
+.gsheet__venue--away { background: var(--bg-3); color: var(--text-secondary); }
 .gsheet__table-wrap { overflow-x: auto; margin: 0 -4px; }
 .gsheet__table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .gsheet__table th {
@@ -272,4 +272,3 @@ img.school-logo {
 .dl-gcl strong { font-size: 0.95rem; }
 .dl-gcl span { font-size: 0.8rem; color: var(--text-secondary); }
 .dl-gcl .gds-button { flex: none; height: 38px; padding: 0 14px; font-size: 13px; }
-.dl-note { margin: 0 0 10px; font-size: 0.85rem; color: var(--accent); }

@@ -38,13 +38,13 @@
 .hm-lineup__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .hm-lineup__title { font-weight: 700; font-size: 0.92rem; }
 .hm-lineup__state { font-size: 0.8rem; font-weight: 700; color: var(--warning); }
-.hm-lineup__state.is-full { color: var(--success); }
+.hm-lineup__state.is-full { color: var(--text-secondary); }
 .hm-lineup__state.is-empty { color: var(--text-tertiary); }
 .hm-bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .hm-bar { display: flex; flex-direction: column; gap: 5px; }
 .hm-bar__track { height: 6px; border-radius: 3px; background: var(--bg-3); overflow: hidden; }
 .hm-bar__fill { display: block; height: 100%; border-radius: 3px; background: var(--warning); }
-.hm-bar__fill.is-full { background: var(--success); }
+.hm-bar__fill.is-full { background: var(--brand-primary); }
 .hm-bar__l { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; color: var(--text-secondary); }
 .hm-bar__n { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 400; color: var(--text-tertiary); }
 .hm-card__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
@@ -87,6 +87,6 @@
 .hm-opt__t { font-weight: 800; font-size: 1.05rem; }
 .hm-opt__s { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.45; flex: 1; }
 .hm-opt__btn { margin-top: 10px; pointer-events: none; }
-.hm-start__more { margin-top: 14px; font-weight: 700; color: #249E6B; text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; }
-.hm-start__more:hover { color: #2fb87e; }
+.hm-start__more { margin-top: 14px; font-weight: 700; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; align-self: flex-start; }
+.hm-start__more:hover { color: var(--text-secondary); }
 @media (max-width: 640px) { .hm-start__grid { grid-template-columns: 1fr; } .hm-opt__btn { width: 100%; justify-content: center; } }

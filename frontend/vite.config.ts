@@ -16,18 +16,71 @@ function stripGoogleFontImports(): Plugin {
     };
 }
 
+// Each design system icon ships its artwork in six weights and only two are
+// ever drawn. Dropping the rest takes about a quarter off the app's download.
+const UNUSED_ICON_WEIGHTS = new Set(['duotone', 'light', 'regular', 'thin']);
+
+function dropUnusedIconWeights(): Plugin {
+    return {
+        name: 'drop-unused-icon-weights',
+        apply: 'build',
+        transform(code, id) {
+            if (!id.includes('gymcord-design-system') || !id.endsWith('index.es.js')) return null;
+            // Looks for `new Map([["bold", <svg>], ["thin", <svg>], ...])`.
+            const cuts: [number, number][] = [];
+            const visit = (node: any) => {
+                if (!node || typeof node !== 'object') return;
+                if (Array.isArray(node)) return node.forEach(visit);
+                const entries = node.type === 'NewExpression' && node.callee.name === 'Map' ? node.arguments[0]?.elements : null;
+                if (entries?.length === 6 && entries.every((e: any) => typeof e?.elements?.[0]?.value === 'string')) {
+                    const drop = entries.filter((e: any) => UNUSED_ICON_WEIGHTS.has(e.elements[0].value));
+                    if (drop.length === UNUSED_ICON_WEIGHTS.size) {
+                        for (const e of drop) cuts.push([e.start, e.end]);
+                        return;
+                    }
+                }
+                for (const key in node) visit(node[key]);
+            };
+            visit(this.parse(code));
+            if (cuts.length === 0) this.warn('No icon weights found to drop; the design system build may have changed.');
+            let out = code;
+            // Back to front, so earlier positions stay valid.
+            for (const [start, end] of cuts.sort((a, b) => b[0] - a[0])) {
+                const comma = out.slice(end).match(/^\s*,/)?.[0].length ?? 0;
+                out = out.slice(0, start) + out.slice(end + comma);
+            }
+            return { code: out, map: null };
+        }
+    };
+}
+
 // Deployed as a GitHub Pages *project* site (https://<org>.github.io/<repo>/),
 // so every asset URL needs the repo name as a base path. Update this if the
 // repo is ever renamed, or drop it to '/' if this moves to a custom domain
 // or a user/org root page instead.
 export default defineConfig({
     base: '/gymcord-fantasy-web-app/',
-    plugins: [stripGoogleFontImports(), react()],
+    plugins: [stripGoogleFontImports(), dropUnusedIconWeights(), react()],
     server: {
         port: Number(process.env.PORT) || 5173
     },
     build: {
         outDir: 'dist',
-        sourcemap: true
+        sourcemap: true,
+        // One stylesheet for the whole app: pages share classes across files,
+        // so loading styles page by page would change which rule wins.
+        cssCodeSplit: false,
+        rollupOptions: {
+            output: {
+                // Libraries change far less often than the app, so returning
+                // visitors keep them cached across releases.
+                manualChunks(id) {
+                    if (id.endsWith('.css')) return; // keeps the stylesheet in import order
+                    if (id.includes('node_modules/@supabase/')) return 'supabase';
+                    if (/node_modules\/(react|react-dom|react-router|react-router-dom|@remix-run\/router|scheduler)\//.test(id)) return 'react';
+                    if (id.includes('gymcord-design-system')) return 'design-system';
+                }
+            }
+        }
     }
 });

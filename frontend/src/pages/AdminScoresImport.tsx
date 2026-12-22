@@ -74,7 +74,7 @@ function ManualScoreEntry({ gymnasts }: { gymnasts: Gymnast[] }) {
     const [success, setSuccess] = useState<string | null>(null);
     const [conflict, setConflict] = useState<{ id: number; score: number } | null>(null);
 
-    const weekPreview = meetDate && isValidIsoDate(meetDate) ? `Week ${deriveWeekNumber(meetDate)} · ${deriveSeasonYear(meetDate)}` : null;
+    const weekPreview = meetDate && isValidIsoDate(meetDate) ? `Week ${deriveWeekNumber(meetDate)}, ${deriveSeasonYear(meetDate)} season` : null;
 
     function clearFeedback() {
         setError(null);
@@ -133,7 +133,7 @@ function ManualScoreEntry({ gymnasts }: { gymnasts: Gymnast[] }) {
             setScoreText('');
             setConflict(null);
         } catch (err: any) {
-            setError(err?.message || 'Could not save this score. Please try again.');
+            setError(err?.message || "Couldn't save this score. Try again.");
         } finally {
             setSubmitting(false);
         }
@@ -147,9 +147,7 @@ function ManualScoreEntry({ gymnasts }: { gymnasts: Gymnast[] }) {
     return (
         <div className="card">
             <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 0 }}>
-                If a gymnast competed twice in one week, add each score separately with its own meet date: both are kept on
-                file (the day competed is what tells them apart) so your league's highest-of-two / average-of-two rule can be
-                applied later.
+                If a gymnast competed twice in one week, add both scores with their own meet dates. Her better score counts.
             </p>
 
             <form onSubmit={handleSubmit} noValidate>
@@ -183,7 +181,7 @@ function ManualScoreEntry({ gymnasts }: { gymnasts: Gymnast[] }) {
 
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                     <div className="form-row" style={{ width: 170 }}>
-                        <label htmlFor="manualMeetDate">Meet Date</label>
+                        <label htmlFor="manualMeetDate">Meet date</label>
                         <input
                             id="manualMeetDate"
                             type="date"
@@ -249,7 +247,7 @@ function ManualScoreEntry({ gymnasts }: { gymnasts: Gymnast[] }) {
 
                 {weekPreview && (
                     <p className="hint" style={{ marginTop: -10, marginBottom: 16 }}>
-                        Derives to {weekPreview}.
+                        Counts for {weekPreview}.
                     </p>
                 )}
 
@@ -276,7 +274,7 @@ function ManualScoreEntry({ gymnasts }: { gymnasts: Gymnast[] }) {
                     </div>
                 ) : (
                     <button type="submit" className="btn btn-primary" style={{ width: 'auto' }} disabled={submitting}>
-                        {submitting ? 'Saving' : 'Add Score'}
+                        {submitting ? 'Saving' : 'Add score'}
                     </button>
                 )}
             </form>
@@ -307,7 +305,7 @@ function FlaggedRowCard({
             await approveFlaggedRow(row, selected.id);
             onResolved(row.id);
         } catch (err: any) {
-            setError(err?.message || 'Could not approve this row. Please try again.');
+            setError(err?.message || "Couldn't add this score. Try again.");
         } finally {
             setBusy(false);
         }
@@ -320,7 +318,7 @@ function FlaggedRowCard({
             await rejectFlaggedRow(row);
             onResolved(row.id);
         } catch (err: any) {
-            setError(err?.message || 'Could not reject this row. Please try again.');
+            setError(err?.message || "Couldn't skip this row. Try again.");
         } finally {
             setBusy(false);
         }
@@ -367,10 +365,10 @@ function FlaggedRowCard({
                         disabled={!selected || busy}
                         onClick={handleApprove}
                     >
-                        {busy ? 'Approving' : 'Approve & Insert'}
+                        {busy ? 'Adding' : 'Add this score'}
                     </button>
                     <button type="button" className="btn btn-ghost" style={{ width: 'auto' }} disabled={busy} onClick={handleReject}>
-                        Reject
+                        Skip it
                     </button>
                 </div>
             </div>
@@ -400,10 +398,10 @@ function ImportRow({ outcome }: { outcome: RowOutcome }) {
                 <td>{outcome.rowNumber}</td>
                 <td colSpan={5} style={{ color: 'var(--text-dim)' }}>
                     {outcome.gymnastName} · {outcome.event}{' '}
-                    {outcome.reason === 'all_around' ? '(All-Around, not used for fantasy scoring)' : '(exhibition, excluded)'}
+                    {outcome.reason === 'all_around' ? '(all-around, not used in Fantasy)' : '(exhibition, not used in Fantasy)'}
                 </td>
                 <td>
-                    <span className="badge badge-muted">Excluded</span>
+                    <span className="badge badge-muted">Not used</span>
                 </td>
             </tr>
         );
@@ -421,7 +419,7 @@ function ImportRow({ outcome }: { outcome: RowOutcome }) {
             <td>
                 {outcome.kind === 'ready' ? (
                     <span className="badge" style={{ background: 'var(--success)', color: '#fff' }}>
-                        Wk {outcome.weekNumber} · {outcome.seasonYear}
+                        Week {outcome.weekNumber}
                     </span>
                 ) : (
                     <span className="badge" style={{ background: 'var(--warning)', color: '#1F2937' }}>
@@ -479,7 +477,7 @@ export function AdminScoresImport() {
             const classified = await classifyParsedRows(parsed, gymnasts);
             setOutcomes([...badOutcomes, ...classified].sort((a, b) => a.rowNumber - b.rowNumber));
         } catch (err: any) {
-            setParseError(err?.message || 'Could not parse this CSV.');
+            setParseError(err?.message || "Couldn't read this file. Check that it's a CSV.");
         } finally {
             setClassifying(false);
             if (fileInputRef.current) fileInputRef.current.value = '';
@@ -496,7 +494,7 @@ export function AdminScoresImport() {
             setOutcomes(null);
             loadFlagged();
         } catch {
-            setParseError('Import failed, no rows were saved. Please try again.');
+            setParseError("The import didn't work and nothing was saved. Try again.");
         } finally {
             setSubmitting(false);
         }
@@ -514,12 +512,12 @@ export function AdminScoresImport() {
 
     return (
         <main className="page page--wide">
-            <h1 className="page-title">Scores Import</h1>
-            <p className="page-subtitle">Enter meet results manually, or bulk-upload a CSV.</p>
+            <h1 className="page-title">Add scores</h1>
+            <p className="page-subtitle">Type in one score at a time, or upload a CSV file.</p>
 
             <div className="pill-toggle" style={{ marginBottom: 24 }}>
                 <button type="button" className={mode === 'manual' ? 'active' : ''} onClick={() => setMode('manual')}>
-                    Write-in Scores
+                    One at a time
                 </button>
                 <button type="button" className={mode === 'csv' ? 'active' : ''} onClick={() => setMode('csv')}>
                     Upload CSV
@@ -532,10 +530,8 @@ export function AdminScoresImport() {
             <div className="card">
                 <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 0 }}>
                     Required columns: <code>meet_date, gymnast_name, gymnast_school, event, score</code>. Optional:{' '}
-                    <code>meet_name, opponent, location, exhibition</code>. Event must be VT, UB, BB, or FX. AA rows parse
-                    fine but are excluded (not used for fantasy scoring), same as exhibition rows.{' '}
-                    <code>location</code> must be "home" or "away" if given (leave blank if unknown) — feeds individual NQS
-                    once enough rows have it.
+                    <code>meet_name, opponent, location, exhibition</code>. Use VT, UB, BB or FX for the
+                    event, and home or away for the location (or leave it blank). All-around and exhibition rows are skipped.
                 </p>
                 <input
                     ref={fileInputRef}
@@ -556,7 +552,7 @@ export function AdminScoresImport() {
                         <p style={{ color: 'var(--success)', margin: 0 }}>
                             Imported {result.insertedCount} score{result.insertedCount === 1 ? '' : 's'}
                             {result.flaggedCount > 0
-                                ? `, flagged ${result.flaggedCount} row${result.flaggedCount === 1 ? '' : 's'} for review below.`
+                                ? `. ${result.flaggedCount} need${result.flaggedCount === 1 ? 's' : ''} a check below.`
                                 : '.'}
                         </p>
                     </div>
@@ -570,10 +566,10 @@ export function AdminScoresImport() {
                             </span>
                             {counts.flagged > 0 && (
                                 <span className="badge" style={{ background: 'var(--warning)', color: '#1F2937' }}>
-                                    {counts.flagged} need review
+                                    {counts.flagged} to check
                                 </span>
                             )}
-                            {counts.excluded > 0 && <span className="badge badge-muted">{counts.excluded} excluded</span>}
+                            {counts.excluded > 0 && <span className="badge badge-muted">{counts.excluded} not used</span>}
                             {counts.error > 0 && (
                                 <span className="badge" style={{ background: 'var(--error)', color: '#fff' }}>
                                     {counts.error} errors
@@ -586,7 +582,7 @@ export function AdminScoresImport() {
                                 <thead>
                                     <tr>
                                         <th>Row</th>
-                                        <th>Meet Date</th>
+                                        <th>Meet date</th>
                                         <th>Gymnast</th>
                                         <th>School</th>
                                         <th>Event</th>
@@ -616,11 +612,11 @@ export function AdminScoresImport() {
             </div>
             )}
 
-            <p className="section-title">Pending Review ({flaggedRows?.length ?? 0})</p>
+            <p className="section-title">To check ({flaggedRows?.length ?? 0})</p>
             {flaggedRows === null ? (
                 <div className="full-page-loader">Loading</div>
             ) : flaggedRows.length === 0 ? (
-                <p style={{ color: 'var(--text-muted)' }}>No rows waiting on review.</p>
+                <p style={{ color: 'var(--text-muted)' }}>Nothing to check.</p>
             ) : (
                 <div className="flagged-row-list">
                     {flaggedRows.map((row) => (

@@ -1,0 +1,169 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Button, Dropdown, LoadingIndicator } from 'gymcord-design-system';
+import { api, Gymnast, LeagueMembership } from '../lib/api';
+import { useAuth } from '../lib/AuthContext';
+import { useSeason } from '../lib/SeasonContext';
+import { formatLock } from '../lib/season';
+import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
+import { DraftResultPick, DraftResults as Results, explainPicks, fetchDraftListIds, fetchDraftResults } from '../lib/draftResults';
+import { GymnastSheet } from '../components/GymnastSheet';
+import { TeamBadge } from '../components/TeamBadge';
+import { GymnastLine } from './Trades';
+
+const ORDER_TEXT: Record<string, string> = {
+    snake: 'Teams took turns, and the order flipped every round.',
+    rotating: 'Teams took turns. After each round, whoever went first moved to the back.',
+    fixed: 'Teams took turns in the same order every round.'
+};
+
+interface Data {
+    membership: LeagueMembership;
+    teams: LeagueTeam[];
+    results: Results | null;
+    /** Null when this isn't the viewer's own team, or the host isn't playing. */
+    myList: number[] | null;
+}
+
+/** Every autodraft pick in order, and why the viewer got each of theirs. Opened from the More menu. */
+export function DraftResults() {
+    const { membershipId } = useParams<{ membershipId: string }>();
+    const navigate = useNavigate();
+    const { user } = useAuth();
+    const season = useSeason();
+    const [data, setData] = useState<Data | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const [team, setTeam] = useState('all');
+    const [sheet, setSheet] = useState<Gymnast | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        setData(null);
+        setFailed(false);
+        setTeam('all');
+        (async () => {
+            const membership = await api.getMembershipById(Number(membershipId));
+            if (!membership) {
+                if (!cancelled) navigate('/home');
+                return;
+            }
+            const [teams, results] = await Promise.all([fetchLeagueTeams(membership.leagueId), fetchDraftResults(membership.leagueId)]);
+            const mine = teams.some((t) => t.memberId === membership.id && t.userId === user?.id);
+            const myList = mine ? await fetchDraftListIds(membership.id) : null;
+            if (!cancelled) setData({ membership, teams, results, myList });
+        })().catch(() => {
+            if (!cancelled) setFailed(true);
+        });
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [membershipId, user?.id, attempt]);
+
+    const why = useMemo(
+        () => (data?.results && data.myList ? explainPicks(data.results.picks, data.membership.id, data.myList) : new Map<number, string>()),
+        [data]
+    );
+    const rounds = useMemo(() => {
+        const out = new Map<number, DraftResultPick[]>();
+        for (const p of data?.results?.picks ?? []) {
+            if (team !== 'all' && String(p.memberId) !== team) continue;
+            out.set(p.round, [...(out.get(p.round) ?? []), p]);
+        }
+        return Array.from(out);
+    }, [data, team]);
+
+    if (failed) {
+        return (
+            <main className="page page--wide dr">
+                <h1 className="tr-title">Draft results</h1>
+                <p className="tr-error">Couldn't load the draft results. Check your connection and try again.</p>
+                <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+                    Try again
+                </Button>
+            </main>
+        );
+    }
+    if (!data) {
+        return (
+            <div className="full-page-loader">
+                <LoadingIndicator />
+            </div>
+        );
+    }
+
+    const { membership, teams, results, myList } = data;
+    const byId = new Map(teams.map((t) => [t.memberId, t]));
+    if (!results || results.picks.length === 0) {
+        return (
+            <main className="page page--wide dr">
+                <h1 className="tr-title">Draft results</h1>
+                <p className="tr-meta">
+                    {membership.league.autodraftCompletedAt
+                        ? 'The draft made no picks.'
+                        : membership.league.draftStyle === 'autodraft'
+                          ? "The autodraft hasn't run yet. Every pick shows here once it does."
+                          : "This league didn't use autodraft, so there are no picks to show."}
+                </p>
+            </main>
+        );
+    }
+
+    const options = [
+        { value: 'all', label: 'All teams' },
+        ...teams
+            .slice()
+            .sort((a, b) => Number(b.memberId === membership.id) - Number(a.memberId === membership.id))
+            .map((t) => ({ value: String(t.memberId), label: t.memberId === membership.id && myList ? `${t.teamName} (you)` : t.teamName }))
+    ];
+
+    return (
+        <main className="page page--wide dr">
+            <header className="dr-head">
+                <div>
+                    <h1 className="tr-title">Draft results</h1>
+                    <p className="tr-meta">Autodrafted {formatLock(new Date(results.draftedAt))}</p>
+                </div>
+                <div className="dr-team">
+                    <Dropdown options={options} value={team} onChange={(v) => setTeam(String(v))} />
+                </div>
+            </header>
+            <p className="dr-rule">
+                {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']} Each team got the highest gymnast on its draft list who wasn't taken yet. A team
+                with no one left on its list got the best healthy gymnast left.
+            </p>
+            {rounds.length === 0 && <p className="tr-muted">This team didn't get any gymnasts in the autodraft.</p>}
+            {rounds.map(([round, picks]) => (
+                <section key={round} aria-labelledby={`dr-round-${round}`}>
+                    <h2 id={`dr-round-${round}`} className="tr-h2 dr-round">
+                        Round {round}
+                    </h2>
+                    <ol className="dr-picks">
+                        {picks.map((p) => {
+                            const t = p.memberId != null ? byId.get(p.memberId) : undefined;
+                            const mine = Boolean(myList) && p.memberId === membership.id;
+                            return (
+                                <li key={p.overall} className={mine ? 'dr-pick dr-pick--you' : 'dr-pick'}>
+                                    <span className="ls-order__n" aria-label={`Pick ${p.overall}`}>
+                                        {p.overall}
+                                    </span>
+                                    <div className="dr-pick__who">
+                                        <GymnastLine g={p.gymnast} onOpen={setSheet} />
+                                        {why.has(p.gymnast.id) && mine && <p className="dr-why">{why.get(p.gymnast.id)}</p>}
+                                    </div>
+                                    <span className="dr-pick__team">
+                                        <TeamBadge color1={t?.color1 ?? null} color2={t?.color2 ?? null} size="sm" />
+                                        <span className="dr-pick__name">{t?.teamName ?? p.teamName}</span>
+                                        {mine && <span className="tr-you">You</span>}
+                                    </span>
+                                </li>
+                            );
+                        })}
+                    </ol>
+                </section>
+            ))}
+            <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
+        </main>
+    );
+}

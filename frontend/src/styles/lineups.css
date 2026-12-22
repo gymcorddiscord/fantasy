@@ -115,47 +115,6 @@
 .lu-ribbon--urgent .lu-ribbon__state strong {
     color: var(--warning);
 }
-.lu-ribbon__pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 24px;
-    padding: 0 10px;
-    border-radius: var(--radius-pill);
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    background: color-mix(in srgb, var(--brand-primary) 16%, transparent);
-    color: var(--brand-primary);
-}
-.lu-ribbon--urgent .lu-ribbon__pill {
-    background: color-mix(in srgb, var(--warning) 18%, transparent);
-    color: var(--warning);
-}
-.lu-ribbon--live .lu-ribbon__pill {
-    background: color-mix(in srgb, var(--brand-secondary) 20%, transparent);
-    color: #c4b5fd;
-}
-[data-theme='light'] .lu-ribbon--live .lu-ribbon__pill {
-    color: var(--brand-secondary-hover);
-}
-.lu-ribbon--live .lu-ribbon__pill::after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-    animation: lu-pulse 1.6s ease-in-out infinite;
-}
-.lu-ribbon--final .lu-ribbon__pill {
-    background: var(--bg-3);
-    color: var(--text-secondary);
-}
-@keyframes lu-pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.25; }
-}
 .lu-ribbon__aside {
     text-align: right;
 }
@@ -164,7 +123,7 @@
     color: var(--text-secondary);
 }
 .lu-ribbon__saved {
-    color: var(--success);
+    color: var(--text-secondary);
 }
 .lu-ribbon__score {
     display: flex;
@@ -173,12 +132,7 @@
     font-size: 28px;
     font-weight: 700;
     line-height: 1;
-    color: var(--scoreboard-glow, #ffb020);
-    text-shadow: 0 0 18px color-mix(in srgb, var(--scoreboard-glow, #ffb020) 35%, transparent);
-}
-[data-theme='light'] .lu-ribbon__score {
-    color: #b45309;
-    text-shadow: none;
+    color: var(--text-primary);
 }
 .lu-ribbon__score-label {
     font-family: var(--font-family);
@@ -235,7 +189,7 @@
     margin-left: auto;
 }
 .lu-clear {
-    color: var(--danger) !important;
+    color: var(--text-secondary) !important;
 }
 .lu-hidden-note {
     color: var(--text-secondary);
@@ -303,7 +257,7 @@
     color: var(--text-secondary);
 }
 .lu-counter--near {
-    color: var(--warning);
+    color: var(--text-secondary);
 }
 .lu-counter--full {
     background: color-mix(in srgb, var(--success) 18%, transparent);
@@ -399,10 +353,10 @@
     color: var(--text-tertiary);
 }
 .lu-icon--home {
-    color: var(--success);
+    color: var(--text-tertiary);
 }
 .lu-icon--away {
-    color: var(--info);
+    color: var(--text-tertiary);
 }
 .lu-icon--injury-short_term {
     color: var(--warning);
@@ -417,8 +371,8 @@
     height: 16px;
     padding: 0 5px;
     border-radius: var(--radius-pill);
-    background: var(--brand-secondary);
-    color: #fff;
+    background: var(--bg-3);
+    color: var(--text-secondary);
 }
 
 /* ---- pick cell (checkbox + score as one big target) ---- */
@@ -458,12 +412,13 @@
     border-color: var(--brand-primary);
 }
 .lu-pick--on .lu-pick__box {
-    background: var(--brand-primary);
-    border-color: var(--brand-primary);
+    background: var(--action);
+    border-color: var(--action);
+    color: var(--action-fg);
     transform: scale(1.04);
 }
 .lu-pick--on {
-    background: color-mix(in srgb, var(--brand-primary) 9%, transparent);
+    background: color-mix(in srgb, var(--action) 9%, transparent);
 }
 .lu-pick__score {
     font-size: 14px;
@@ -504,7 +459,7 @@
     right: 3px;
     width: 0;
     height: 0;
-    border-top: 7px solid var(--lu-counted);
+    border-top: 7px solid var(--text-tertiary);
     border-left: 7px solid transparent;
     border-top-right-radius: 3px;
     cursor: help;
@@ -551,21 +506,18 @@
     flex-shrink: 0;
 }
 .lu-res--counted {
-    background: color-mix(in srgb, var(--lu-counted) 20%, transparent);
-    color: var(--lu-counted);
+    color: var(--text-primary);
 }
 .lu-res--counted .lu-res__mark {
     background: var(--lu-counted);
 }
 .lu-res--missed {
-    background: color-mix(in srgb, var(--lu-missed) 16%, transparent);
-    color: var(--lu-missed);
+    color: var(--text-secondary);
 }
 .lu-res--missed .lu-res__mark {
     border: 2.5px solid var(--lu-missed);
 }
 .lu-res--dropped {
-    background: color-mix(in srgb, var(--lu-dropped) 14%, transparent);
     color: var(--lu-dropped);
     font-weight: 500;
 }
@@ -591,11 +543,8 @@
     font-family: var(--font-family);
     font-size: 11px;
     letter-spacing: 0.06em;
-    color: var(--spectrum-blue);
-    background: color-mix(in srgb, var(--spectrum-blue) 14%, transparent);
-}
-[data-theme='light'] .lu-res--dnc {
-    color: #1d4ed8;
+    color: var(--text-secondary);
+    background: var(--bg-3);
 }
 .lu-res--chip {
     height: 22px;
@@ -656,10 +605,7 @@
 .lu-total {
     margin-left: 10px;
     font-size: 18px;
-    color: var(--scoreboard-glow, #ffb020);
-}
-[data-theme='light'] .lu-total {
-    color: #b45309;
+    color: var(--text-primary);
 }
 .lu-foot {
     text-align: center !important;
@@ -714,7 +660,7 @@
 .lu-meter span {
     display: block;
     height: 100%;
-    background: var(--lu-counted);
+    background: var(--brand-primary);
 }
 .lu-section-title {
     font-size: 15px;
@@ -723,8 +669,8 @@
 .lu-missed {
     padding: 16px;
     border-radius: var(--radius-md);
-    border: 1px solid color-mix(in srgb, var(--lu-missed) 35%, transparent);
-    background: color-mix(in srgb, var(--lu-missed) 6%, transparent);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-1);
 }
 .lu-missed__gap {
     font-family: 'Space Mono', monospace;
@@ -746,7 +692,7 @@
     color: var(--text-primary);
 }
 .lu-perfect {
-    color: var(--success);
+    color: var(--text-primary);
     font-weight: 700;
 }
 .lu-link {
@@ -766,6 +712,13 @@
     font-size: 12.5px;
     color: var(--text-tertiary);
 }
+.lu-footnote p { margin: 0 0 8px; }
+.lu-key { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; }
+.lu-key li { display: inline-flex; align-items: center; gap: 6px; }
+.lu-key b { font-family: 'Space Mono', monospace; font-weight: 400; color: var(--text-secondary); }
+.lu-key__corner { border-top: 8px solid var(--text-tertiary); border-left: 8px solid transparent; }
+.lu-team { margin: 0 0 10px; font-size: 14px; color: var(--text-secondary); }
+.lu-team strong { font-size: 18px; color: var(--text-primary); margin-right: 6px; }
 
 .lu-empty {
     text-align: center;
@@ -981,7 +934,7 @@
 .lu-mtotal strong {
     font-family: 'Space Mono', monospace;
     font-size: 20px;
-    color: var(--scoreboard-glow, #ffb020);
+    color: var(--text-primary);
 }
 .lu--mobile .lu-legend {
     display: grid;
@@ -1005,10 +958,6 @@
     transform: translateY(-0.5px);
 }
 
-/* A locked week reads as locked, not "live": no pulsing dot on the pill. */
-.lu-ribbon--live .lu-ribbon__pill::after {
-    display: none;
-}
 
 /* Week name and dates live in the header now; the ribbon is just status. */
 .lu-ribbon { grid-template-columns: 1fr auto; }
@@ -1016,3 +965,11 @@
 .lu--mobile .lu-ribbon { padding-left: 14px; }
 .lu--mobile .lu-ribbon__state { grid-row: 1; }
 .lu--mobile .lu-ribbon__aside { grid-row: 2; }
+
+/* Phones: the list of marks opens on request, so the scores come first. */
+.lu-marks { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
+.lu-marks summary { cursor: pointer; width: fit-content; padding: 8px 0; font-weight: 600; }
+.lu-marks .lu-legend { margin: 4px 0 0; }
+
+.lu-ribbon__state { flex-wrap: nowrap; }
+.lu-ribbon__state svg { flex: none; }

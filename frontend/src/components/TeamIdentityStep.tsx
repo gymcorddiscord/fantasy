@@ -53,10 +53,10 @@ export function TeamIdentityStep({
 
     return (
         <div className="team-identity">
-            {hideHeading ? null : <Heading level={2}>Set Up Your Team</Heading>}
+            {hideHeading ? null : <Heading level={2}>Set up your team</Heading>}
 
             <TextField
-                label="Team Name"
+                label="Team name"
                 value={teamName}
                 onChange={(v) => onTeamNameChange(v.slice(0, MAX_TEAM_NAME_LENGTH))}
                 placeholder="e.g. Vault Vixens"
@@ -67,7 +67,7 @@ export function TeamIdentityStep({
 
             <div className="team-identity__color-picker">
                 <Text size="caption" tone="secondary">
-                    Team Colors (pick two)
+                    Team colors (pick two)
                 </Text>
                 <div className="team-identity__swatch-grid" role="group" aria-label="Team colors">
                     {TEAM_COLOR_SWATCHES.map((swatch) => {
@@ -109,7 +109,7 @@ export function TeamIdentityStep({
                 <Text tone="secondary">
                     {teamName.trim() ? (
                         <>
-                            Your team "{teamName.trim()}" in {leagueName}
+                            {teamName.trim()} in {leagueName}
                         </>
                     ) : (
                         <>Your team in {leagueName}</>

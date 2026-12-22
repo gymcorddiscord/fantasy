@@ -56,6 +56,7 @@ export async function fetchLeagueTeams(leagueId: number): Promise<LeagueTeam[]> 
         .from('league_members')
         .select('id, user_id, team_name, team_color_1, team_color_2, draft_position')
         .eq('league_id', leagueId)
+        .eq('is_playing', true)
         .order('draft_position', { ascending: true, nullsFirst: false })
         .order('id');
     // Older database without draft positions yet: fall back to join order.
@@ -83,6 +84,12 @@ export async function fetchLeagueTeams(leagueId: number): Promise<LeagueTeam[]> 
         ownerName: names[m.user_id] || 'Player',
         draftPosition: m.draft_position ?? null
     }));
+}
+
+/** The league host's name, for hosts who aren't playing and so have no team to read it from. */
+export async function fetchDisplayName(userId: string): Promise<string | null> {
+    const { data } = await supabase.from('public_profiles').select('display_name').eq('id', userId).maybeSingle();
+    return data?.display_name || null;
 }
 
 /** memberId -> week -> totals. Only weeks the viewer may see come back (the view hides other teams' unlocked picks). */

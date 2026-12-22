@@ -68,8 +68,8 @@ export function TeamSettingsDialog({
                 }
             >
                 <Text>
-                    This removes "{membership.teamName}" from {membership.league.name} and puts every gymnast on your roster back in the free
-                    agent pool. You can't undo it.
+                    This removes {membership.teamName} from {membership.league.name} and puts every gymnast on your roster back in the draft
+                    pool. You can't undo it.
                 </Text>
             </Dialog>
         );
@@ -119,7 +119,7 @@ export function TeamSettingsDialog({
                 />
                 <div className="danger-zone-inline">
                     <Heading level={3}>Leave this league</Heading>
-                    <Text tone="secondary">Your gymnasts go back to the free agent pool for the other teams in {membership.league.name}.</Text>
+                    <Text tone="secondary">Your gymnasts go back to the draft pool for the other teams in {membership.league.name}.</Text>
                     <Button className="btn-danger" onClick={() => setLeaveOpen(true)}>
                         Leave league
                     </Button>

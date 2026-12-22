@@ -53,7 +53,20 @@ export async function fetchMeetSchedule(
 }
 
 /** NCAA team ids that have at least one meet loaded for the season. A team not in this set has no schedule yet, so "no meet this week" means unknown, not bye. */
-export async function fetchScheduledTeamIds(seasonYear: number): Promise<Set<number>> {
+export function fetchScheduledTeamIds(seasonYear: number): Promise<Set<number>> {
+    let teams = scheduledTeams.get(seasonYear);
+    if (!teams) {
+        teams = loadScheduledTeamIds(seasonYear);
+        scheduledTeams.set(seasonYear, teams);
+        teams.catch(() => scheduledTeams.delete(seasonYear));
+    }
+    return teams;
+}
+
+// Which schools have a schedule barely changes, so ask once per visit.
+const scheduledTeams = new Map<number, Promise<Set<number>>>();
+
+async function loadScheduledTeamIds(seasonYear: number): Promise<Set<number>> {
     const { data, error } = await supabase
         .from('ncaa_meet_teams')
         .select('ncaa_team_id, ncaa_meets!inner(season_year)')

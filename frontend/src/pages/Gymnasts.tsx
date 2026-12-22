@@ -1,7 +1,7 @@
 import { SchoolLogo } from '../components/SchoolLogo';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { LoadingIndicator } from 'gymcord-design-system';
-import { api, Division, Gymnast, NcaaTeam } from '../lib/api';
+import { api, Division, filterGymnasts, Gymnast, NcaaTeam } from '../lib/api';
 import { Category, MetricSet } from '../lib/scoreMetrics';
 import { rankBySearch } from '../lib/search';
 
@@ -133,7 +133,7 @@ const EVENT_ROW: { key: ApparatusKey; label: string }[] = [
 const METRICS: { key: MetricKey; label: string; title: string }[] = [
     { key: 'avg',  label: 'Avg',  title: 'Season average' },
     { key: 'last', label: 'Last', title: 'Most recent meet score' },
-    { key: 'nqs',  label: 'NQS',  title: 'National Qualifying Score (2026 regular season)' }
+    { key: 'nqs',  label: 'NQS',  title: 'National Qualifying Score, the official ranking average' }
 ];
 
 function columnId(event: ApparatusKey, metric: MetricKey): ColumnId {
@@ -144,10 +144,10 @@ function columnId(event: ApparatusKey, metric: MetricKey): ColumnId {
 // across apparatus — not stored data, computed per row.
 type CompositeKey = 'aa4' | 'top3' | 'top2' | 'top1';
 const COMPOSITE_COLUMNS: { key: CompositeKey; n: number; label: string; title: string }[] = [
-    { key: 'aa4',  n: 4, label: 'AA',    title: 'All-around average: sum of all 4 apparatus averages' },
-    { key: 'top3', n: 3, label: '3-Evt', title: 'Sum of the 3 highest apparatus averages' },
-    { key: 'top2', n: 2, label: '2-Evt', title: 'Sum of the 2 highest apparatus averages' },
-    { key: 'top1', n: 1, label: '1-Evt', title: 'Highest single apparatus average' }
+    { key: 'aa4',  n: 4, label: 'AA',    title: 'All-around: her four event averages added up' },
+    { key: 'top3', n: 3, label: 'Best 3', title: 'Her 3 highest event averages added up' },
+    { key: 'top2', n: 2, label: 'Best 2', title: 'Her 2 highest event averages added up' },
+    { key: 'top1', n: 1, label: 'Best 1', title: 'Her highest event average' }
 ];
 
 // Requires at least `n` non-null apparatus averages — a specialist with
@@ -167,7 +167,7 @@ const COLUMNS_STORAGE_KEY = 'gymcordGymnastsColumns';
 // Identity columns beyond Name — togglable like any stat column, just
 // rendered outside the per-apparatus grid.
 const INFO_COLUMNS: { key: 'university' | 'division'; label: string }[] = [
-    { key: 'university', label: 'University' },
+    { key: 'university', label: 'School' },
     { key: 'division', label: 'Division' }
 ];
 
@@ -320,7 +320,7 @@ function GymnastDetailModal({
                                 <div className="event-bar-row__track">
                                     {scores && <Sparkline scores={scores} />}
                                     {!scores && weeklyScores && competes && (
-                                        <span className="event-bar-row__no-data">No 2026 meet data yet</span>
+                                        <span className="event-bar-row__no-data">No scores last season</span>
                                     )}
                                 </div>
                                 <div className="event-bar-row__value">
@@ -342,7 +342,7 @@ function GymnastDetailModal({
 
                 {weeklyScores && (
                     <p className="gymnast-modal__note">
-                        Weekly trend shows real 2026 season meet scores.
+                        Lines show her scores week by week last season.
                     </p>
                 )}
 
@@ -389,15 +389,88 @@ function compareValues(a: string | number | null, b: string | number | null, dir
 
 const DIVISION_OPTIONS: Division[] = ['Div I', 'Div II', 'Div III'];
 
+/** One table row. Memoized so opening a menu or a gymnast doesn't redraw hundreds of rows. */
+const GymnastRow = memo(function GymnastRow({
+    g,
+    metrics,
+    hiddenCols,
+    visibleMetricsByEvent,
+    visibleComposite,
+    onOpen
+}: {
+    g: Gymnast;
+    metrics: Record<Category, MetricSet> | undefined;
+    hiddenCols: Set<string>;
+    visibleMetricsByEvent: Record<ApparatusKey, MetricKey[]>;
+    visibleComposite: typeof COMPOSITE_COLUMNS;
+    onOpen: (g: Gymnast) => void;
+}) {
+    return (
+        <tr
+            role="button"
+            tabIndex={0}
+            onClick={() => onOpen(g)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(g); } }}
+            aria-label={`View performance detail for ${g.firstName} ${g.lastName}`}
+        >
+            <td className="td-sticky td-sticky--name td-name">
+                <span className="gt-g">
+                    <SchoolLogo team={g.team} size={24} />
+                    <span className="gt-g__text">
+                        <span className="gt-g__name">{g.firstName} {g.lastName}</span>
+                        <span className="gt-g__sub">{g.team.shortName}</span>
+                    </span>
+                </span>
+            </td>
+            {!hiddenCols.has('university') && (
+                <td className="td-sticky td-sticky--team">{g.team.shortName}</td>
+            )}
+            {!hiddenCols.has('division') && (
+                <td className={`td-division${g.team.division === null ? ' td-muted' : ''}`}>{g.team.division ?? '—'}</td>
+            )}
+            {EVENT_ROW.map(({ key: eventKey }) =>
+                visibleMetricsByEvent[eventKey].map(metric => {
+                    const id = columnId(eventKey, metric);
+                    let value: number | null;
+                    let extraClass = '';
+                    if (metric === 'avg') {
+                        value = metrics?.[eventKey]?.average ?? null;
+                    } else if (metric === 'last') {
+                        value = metrics?.[eventKey]?.mostRecent ?? null;
+                        extraClass = ' td-last';
+                    } else {
+                        value = g.eventNqs[eventKey];
+                    }
+                    return (
+                        <td key={id} className={`stat-figure${extraClass}${value === null ? ' td-muted' : ''}`}>
+                            {value !== null ? value.toFixed(2) : '—'}
+                        </td>
+                    );
+                })
+            )}
+            {visibleComposite.map(c => {
+                const value = topNAverageSum(metrics, c.n);
+                return (
+                    <td key={c.key} className={`stat-figure${value === null ? ' td-muted' : ''}`}>
+                        {value !== null ? value.toFixed(2) : '—'}
+                    </td>
+                );
+            })}
+        </tr>
+    );
+});
+
 /** Rows drawn at a time; drawing all 1,700+ froze phones. */
 const PAGE_SIZE = 200;
+/** Rows drawn before the first paint: enough to fill a screen. The rest of the page follows right after. */
+const FIRST_ROWS = 30;
 
 export function Gymnasts() {
     const [teams, setTeams]       = useState<NcaaTeam[]>([]);
     const [selectedTeams, setSelectedTeams]         = useState<Set<string>>(new Set());
     const [selectedDivisions, setSelectedDivisions] = useState<Set<string>>(new Set());
-    const [search, setSearch]     = useState<string>('');
-    const [items, setItems]       = useState<Gymnast[]>([]);
+    const [searchText, setSearchText] = useState<string>('');
+    const [all, setAll]           = useState<Gymnast[]>([]);
     const [loading, setLoading]   = useState(true);
     const [error, setError]       = useState<string | null>(null);
     const [selected, setSelected] = useState<Gymnast | null>(null);
@@ -418,54 +491,53 @@ export function Gymnasts() {
         })();
     }, []);
 
-    // Debounced reload when filters change.
+    // Every gymnast and their numbers load once, side by side. Searching and
+    // filtering then happen here, with nothing to wait for.
     useEffect(() => {
         let cancelled = false;
-        const t = setTimeout(async () => {
-            setLoading(true);
-            setError(null);
-            try {
-                const { gymnasts } = await api.gymnasts({
-                    teams:     selectedTeams.size > 0 ? [...selectedTeams] : undefined,
-                    divisions: selectedDivisions.size > 0 ? [...selectedDivisions] as Division[] : undefined,
-                    search:    search || undefined
-                });
-                if (!cancelled) setItems(gymnasts);
+        Promise.all([
+            api.gymnasts(),
+            // Without the numbers the list is still useful, so don't fail the page.
+            api.allScoreMetrics().catch(() => ({}))
+        ])
+            .then(([{ gymnasts }, computed]) => {
+                if (cancelled) return;
+                setAll(gymnasts);
+                setMetrics(computed);
+            })
+            .catch(() => { if (!cancelled) setError("Couldn't load gymnasts. Check your connection and try again."); })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, []);
 
-                // Avg/Last/composite columns need every metric computed live
-                // from `scores` — fetched in one batched query rather than
-                // per row.
-                api.scoreMetrics(gymnasts.map(g => g.id))
-                    .then(computed => { if (!cancelled) setMetrics(computed); })
-                    .catch(() => { if (!cancelled) setMetrics({}); });
-            } catch (e) {
-                const err = e as { error?: string };
-                if (!cancelled) setError(err.error || 'Could not load gymnasts.');
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        }, 200);
-
-        return () => { cancelled = true; clearTimeout(t); };
-    }, [selectedTeams, selectedDivisions, search]);
-
+    // Typing stays smooth: the box updates first and the table catches up.
+    const search = useDeferredValue(searchText);
+    const items = useMemo(
+        () => filterGymnasts(all, { teams: [...selectedTeams], divisions: [...selectedDivisions] as Division[], search }),
+        [all, selectedTeams, selectedDivisions, search]
+    );
 
     const [shown, setShown] = useState(PAGE_SIZE);
     const sortedItems = useMemo(() => {
         // While searching, best matches come first (unless a column sort is picked).
         const base = search.trim() ? rankBySearch(items, search, (a, b) => a.lastName.localeCompare(b.lastName)) : items;
         if (!sort) return base;
-        return [...base].sort((a, b) =>
-            compareValues(getSortValue(a, metrics, sort.key), getSortValue(b, metrics, sort.key), sort.dir)
-        );
+        return base
+            .map(g => ({ g, value: getSortValue(g, metrics, sort.key) }))
+            .sort((a, b) => compareValues(a.value, b.value, sort.dir))
+            .map(({ g }) => g);
     }, [items, metrics, sort, search]);
 
     const resultsLabel = useMemo(() => {
-        if (loading) return null;
-        if (sortedItems.length === 0) return 'No gymnasts match those filters.';
+        if (error) return null;
+        if (sortedItems.length === 0) return 'No matches. Try a different name or clear the filters.';
         return `${sortedItems.length} gymnast${sortedItems.length === 1 ? '' : 's'}`;
-    }, [loading, sortedItems.length]);
+    }, [error, sortedItems.length]);
     useEffect(() => setShown(PAGE_SIZE), [sortedItems]);
+
+    // Paint a screenful first, then fill in the rest of the page in the background.
+    const wanted = Math.min(shown, sortedItems.length);
+    const drawn = Math.max(useDeferredValue(wanted), Math.min(FIRST_ROWS, wanted));
 
     function handleSort(key: SortKey) {
         setSort(prev => {
@@ -547,7 +619,7 @@ export function Gymnasts() {
         };
     }, [columnsMenuOpen]);
 
-    if (loading && items.length === 0) {
+    if (loading) {
         return (
             <div className="full-page-loader">
                 <LoadingIndicator />
@@ -559,8 +631,18 @@ export function Gymnasts() {
         <main className="page page--wide">
             <h1 className="page-title">Gymnast stats</h1>
             <p className="page-subtitle">
-                Last season's numbers for every gymnast, to help you pick your team.
+                Scores from last season. Tap a gymnast for more.
             </p>
+            <details className="gt-key">
+                <summary>What the columns mean</summary>
+                <dl>
+                    <dt>Avg</dt><dd>Season average</dd>
+                    <dt>Last</dt><dd>Score from her most recent meet</dd>
+                    <dt>NQS</dt><dd>National Qualifying Score, the official average used for rankings</dd>
+                    <dt>AA</dt><dd>All-around: her four event averages added up</dd>
+                    <dt>Best 3, 2, 1</dt><dd>Her highest three, two or one event averages added up</dd>
+                </dl>
+            </details>
 
             <div className="gt-search">
                 <SearchIcon />
@@ -569,8 +651,8 @@ export function Gymnasts() {
                     className="gt-search__input"
                     placeholder="Search gymnasts or schools"
                     aria-label="Search gymnasts or schools"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
                     enterKeyHint="search"
                     autoComplete="off"
@@ -578,14 +660,14 @@ export function Gymnasts() {
                     autoCapitalize="off"
                     spellCheck={false}
                 />
-                {search && (
-                    <button type="button" className="gt-search__clear" onClick={() => setSearch('')} aria-label="Clear search">×</button>
+                {searchText && (
+                    <button type="button" className="gt-search__clear" onClick={() => setSearchText('')} aria-label="Clear search">×</button>
                 )}
             </div>
 
             <div className="results-row">
                 <div className="results-count">
-                    {loading ? <LoadingIndicator size="sm" /> : resultsLabel}
+                    {resultsLabel}
                 </div>
                 <div className="columns-menu" ref={columnsMenuRef}>
                     <button
@@ -658,7 +740,7 @@ export function Gymnasts() {
                             </th>
                             {!hiddenCols.has('university') && (
                                 <th rowSpan={2} className="th-sticky th-sticky--team th-sortable" onClick={() => handleSort('university')}>
-                                    University{sortIndicator('university')}
+                                    School{sortIndicator('university')}
                                     <ColumnFilterPopover
                                         options={teamOptions}
                                         selected={selectedTeams}
@@ -708,63 +790,17 @@ export function Gymnasts() {
                         </tr>
                     </thead>
                     <tbody>
-                        {sortedItems.slice(0, shown).map(g => {
-                            const gymnastMetrics = metrics[g.id];
-                            return (
-                                <tr
-                                    key={g.id}
-                                    role="button"
-                                    tabIndex={0}
-                                    onClick={() => setSelected(g)}
-                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(g); } }}
-                                    aria-label={`View performance detail for ${g.firstName} ${g.lastName}`}
-                                >
-                                    <td className="td-sticky td-sticky--name td-name">
-                                        <span className="gt-g">
-                                            <SchoolLogo team={g.team} size={24} />
-                                            <span className="gt-g__text">
-                                                <span className="gt-g__name">{g.firstName} {g.lastName}</span>
-                                                <span className="gt-g__sub">{g.team.shortName}</span>
-                                            </span>
-                                        </span>
-                                    </td>
-                                    {!hiddenCols.has('university') && (
-                                        <td className="td-sticky td-sticky--team">{g.team.shortName}</td>
-                                    )}
-                                    {!hiddenCols.has('division') && (
-                                        <td className={`td-division${g.team.division === null ? ' td-muted' : ''}`}>{g.team.division ?? '—'}</td>
-                                    )}
-                                    {EVENT_ROW.map(({ key: eventKey }) =>
-                                        visibleMetricsByEvent[eventKey].map(metric => {
-                                            const id = columnId(eventKey, metric);
-                                            let value: number | null;
-                                            let extraClass = '';
-                                            if (metric === 'avg') {
-                                                value = gymnastMetrics?.[eventKey]?.average ?? null;
-                                            } else if (metric === 'last') {
-                                                value = gymnastMetrics?.[eventKey]?.mostRecent ?? null;
-                                                extraClass = ' td-last';
-                                            } else {
-                                                value = g.eventNqs[eventKey];
-                                            }
-                                            return (
-                                                <td key={id} className={`stat-figure${extraClass}${value === null ? ' td-muted' : ''}`}>
-                                                    {value !== null ? value.toFixed(2) : '—'}
-                                                </td>
-                                            );
-                                        })
-                                    )}
-                                    {visibleComposite.map(c => {
-                                        const value = topNAverageSum(gymnastMetrics, c.n);
-                                        return (
-                                            <td key={c.key} className={`stat-figure${value === null ? ' td-muted' : ''}`}>
-                                                {value !== null ? value.toFixed(2) : '—'}
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
-                            );
-                        })}
+                        {sortedItems.slice(0, drawn).map(g => (
+                            <GymnastRow
+                                key={g.id}
+                                g={g}
+                                metrics={metrics[g.id]}
+                                hiddenCols={hiddenCols}
+                                visibleMetricsByEvent={visibleMetricsByEvent}
+                                visibleComposite={visibleComposite}
+                                onOpen={setSelected}
+                            />
+                        ))}
                     </tbody>
                 </table>
             </div>

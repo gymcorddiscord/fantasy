@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GearIcon, InfoIcon, LinkSimpleIcon, PeopleIcon } from 'gymcord-design-system';
+import { AnalyticsIcon, ClipboardTextIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon } from 'gymcord-design-system';
 
 /**
- * A settings gear at the end of the design system's league nav bar. It opens a
- * small menu: League info (everyone), League settings (league host only) and
- * Team settings (everyone). The design system's tab list is fixed, and the
+ * The "More" tab at the end of the design system's league nav bar. It opens a
+ * small menu: League info, Draft results (once an autodraft has run), League settings (league host only), Team settings,
+ * the invite link, and the pages that sit outside a league (gymnast stats, and
+ * Admin for admins), which have no other way in from here. The design system's tab list is fixed, and the
  * stable site builds from the same design system, so the gear is rendered into
  * its nav row from here rather than changing the shared header.
  */
@@ -13,16 +14,24 @@ export function LeagueNavExtras({
     active,
     isHost,
     onInfo,
+    onDraftResults,
     onLeagueSettings,
     onTeamSettings,
-    onCopyInvite
+    onCopyInvite,
+    onGymnastStats,
+    onAdmin
 }: {
     active: boolean;
     isHost: boolean;
     onInfo: () => void;
+    /** Left out until the league's autodraft has run. */
+    onDraftResults?: () => void;
     onLeagueSettings: () => void;
-    onTeamSettings: () => void;
+    /** Left out for a host who isn't playing. */
+    onTeamSettings?: () => void;
     onCopyInvite?: () => void;
+    onGymnastStats: () => void;
+    onAdmin?: () => void;
 }) {
     const [row, setRow] = useState<HTMLElement | null>(null);
     const [open, setOpen] = useState(false);
@@ -80,7 +89,6 @@ export function LeagueNavExtras({
                     ref={btnRef}
                     type="button"
                     className={`gds-m3-tab nav-gear${active || open ? ' gds-m3-tab--active' : ''}`}
-                    aria-label="League and team settings"
                     aria-haspopup="menu"
                     aria-expanded={open}
                     onClick={() => setOpen((o) => !o)}
@@ -90,6 +98,7 @@ export function LeagueNavExtras({
                         <GearIcon size={20} className="gds-m3-tab__icon-bold" />
                         <GearIcon size={20} className="gds-m3-tab__icon-fill" />
                     </span>
+                    <span className="gds-m3-tab__label">More</span>
                 </button>,
                 row
             )}
@@ -100,17 +109,32 @@ export function LeagueNavExtras({
                         <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onInfo)}>
                             <InfoIcon size={18} /> League info
                         </button>
+                        {onDraftResults && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onDraftResults)}>
+                                <ClipboardTextIcon size={18} /> Draft results
+                            </button>
+                        )}
                         {isHost && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onLeagueSettings)}>
                                 <GearIcon size={18} /> League settings
                             </button>
                         )}
-                        <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onTeamSettings)}>
-                            <PeopleIcon size={18} /> Team settings
-                        </button>
+                        {onTeamSettings && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onTeamSettings)}>
+                                <PeopleIcon size={18} /> Team settings
+                            </button>
+                        )}
                         {onCopyInvite && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onCopyInvite)}>
                                 <LinkSimpleIcon size={18} /> Copy invite link
+                            </button>
+                        )}
+                        <button type="button" role="menuitem" className="gds-dropdown__item nav-gear-menu__sep" onClick={pick(onGymnastStats)}>
+                            <AnalyticsIcon size={18} /> Gymnast stats
+                        </button>
+                        {onAdmin && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onAdmin)}>
+                                <LockIcon size={18} /> Admin
                             </button>
                         )}
                     </div>,

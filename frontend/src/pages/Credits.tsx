@@ -44,13 +44,13 @@ const CREDIT_GROUPS: CreditGroup[] = [
         items: [
             {
                 name: 'M PLUS 1p',
-                role: 'Primary typeface, served via Google Fonts',
+                role: 'Main typeface',
                 license: 'SIL Open Font License 1.1',
                 href: 'https://fonts.google.com/specimen/M+PLUS+1p',
             },
             {
                 name: 'Space Mono',
-                role: 'Score & stat digit typeface, served via Google Fonts',
+                role: 'Typeface for scores',
                 license: 'SIL Open Font License 1.1',
                 href: 'https://fonts.google.com/specimen/Space+Mono',
             },

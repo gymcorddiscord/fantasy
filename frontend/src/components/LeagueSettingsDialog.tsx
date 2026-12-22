@@ -67,6 +67,9 @@ export function LeagueSettingsDialog({
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
+    const canRandomize = canSetDraftTime && league.draftStyle === 'autodraft';
+    const [randomOrder, setRandomOrder] = useState(canRandomize && league.randomDraftOrder);
+    const randomChanged = canRandomize && randomOrder !== league.randomDraftOrder;
     const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
     const draftDeadline = autodraftDeadline();
     const draftTimeChangedRaw = () => draftAt.getTime() !== (league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : NaN);
@@ -103,7 +106,7 @@ export function LeagueSettingsDialog({
         return p;
     }, [name, icon, rosterSize, up, count, tradeMode, waiverDay, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || orderDirty;
+    const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -122,7 +125,13 @@ export function LeagueSettingsDialog({
                 const { error: e } = await supabase.rpc('update_league_settings', { p_league: league.id, p_patch: patch });
                 if (e) throw e;
             }
-            if (orderDirty) {
+            if (randomOrder) {
+                if (randomChanged) {
+                    const { error: e } = await supabase.rpc('use_random_draft_order', { p_league: league.id });
+                    if (e) throw e;
+                }
+            } else if (orderDirty || randomChanged) {
+                // Saving an order also turns the random draw off.
                 const { error: e } = await supabase.rpc('set_draft_order', { p_league: league.id, p_member_ids: order.map((t) => t.memberId) });
                 if (e) throw e;
             }
@@ -190,25 +199,19 @@ export function LeagueSettingsDialog({
                     <div className="ls-section">
                         <div className="ls-steppers">
                             <Stepper
-                                label="Roster"
+                                label="Gymnasts per team"
                                 value={rosterSize}
                                 min={Math.max(5, maxRoster)}
                                 max={50}
                                 onChange={setRosterSize}
                                 hint={maxRoster > 5 ? `Can't go below ${maxRoster}, the biggest roster now` : undefined}
                             />
-                            <Stepper label="Up" value={up} min={1} max={rosterSize} onChange={setUp} hint="per event, each week" />
-                            <Stepper label="Count" value={count} min={1} max={up} onChange={setCount} hint="best scores per event" />
+                            <Stepper label="Up" value={up} min={1} max={rosterSize} onChange={setUp} hint="gymnasts on each event, every week" />
+                            <Stepper label="Count" value={count} min={1} max={up} onChange={setCount} hint="best scores that count on each event" />
                         </div>
-                        <p className="ls-preview">
-                            <strong>
-                                {rosterSize}g / {up}u / {count}c
-                            </strong>{' '}
-                            · each week a team puts up to {up} gymnasts on each event and its best {count} scores per event count.
-                        </p>
                         {scoringChanged && seasonStarted && (
                             <p className="ls-warn">
-                                New UP and COUNT start with Week {season.week}. Weeks that already locked keep the old rules.
+                                The new Up and Count start with Week {season.week}. Weeks that already locked keep the old rules.
                                 {up < league.upCount && ` Teams with more than ${up} up on an event in Week ${season.week} or later lose their newest extra picks.`}
                             </p>
                         )}
@@ -238,26 +241,27 @@ export function LeagueSettingsDialog({
                                 <label className="ls-field">
                                     <span className="ls-label">Waiver order</span>
                                     <Dropdown options={WAIVER_PRIORITY_OPTIONS} value={priority} onChange={setPriority} />
+                                    <span className="ls-fine">The team lowest in the standings goes first in round one.</span>
                                 </label>
                                 <label className="ls-check">
                                     <input type="checkbox" checked={injuryTrades} onChange={(e) => setInjuryTrades(e.target.checked)} />
-                                    Let teams request trades with free agents for injuries or roster removals, outside of waivers (you approve each one)
+                                    Let teams ask you for an injury swap outside of waivers. You approve each one.
                                 </label>
                             </>
                         ) : (
                             <label className="ls-check">
                                 <input type="checkbox" checked={lateAdds} onChange={(e) => setLateAdds(e.target.checked)} />
-                                Let teams add free agents to fill open roster spots after Week 1 locks
+                                Let teams fill open roster spots from the draft pool after Week 1 locks
                             </label>
                         )}
                         {league.tradeMode === 'waiver' && tradeMode !== 'waiver' && (
-                            <p className="ls-warn">Turning off the waiver wire cancels every pending claim.</p>
+                            <p className="ls-warn">If you turn off the waiver wire, every pending claim is canceled.</p>
                         )}
-                        <TextField label="Extra house rules (optional)" value={rules} onChange={setRules} multiline rows={3} />
+                        <TextField label="House rules (optional, shown on League info)" value={rules} onChange={setRules} multiline rows={3} />
                         <p className="ls-fine">
                             {tradeMode === 'waiver'
-                                ? 'You can always make roster moves yourself from the League host tab on Trades.'
-                                : 'Teams can send you trade requests with free agents; you approve or decline each one on the League host tab.'}
+                                ? 'You can also move gymnasts yourself, from the Host tab in Trades.'
+                                : 'Teams ask you for swaps with the draft pool. Approve or decline them on the Host tab in Trades.'}
                         </p>
                     </div>
                 )}
@@ -272,10 +276,30 @@ export function LeagueSettingsDialog({
                                 </p>
                             </div>
                         )}
+                        {canRandomize && (
+                            <div className="ls-field">
+                                <span className="ls-label">Draft order</span>
+                                <SegmentedToggle
+                                    size="sm"
+                                    value={randomOrder ? 'random' : 'set'}
+                                    onChange={(v) => setRandomOrder(v === 'random')}
+                                    options={[
+                                        { value: 'set', label: 'Set it myself' },
+                                        { value: 'random', label: 'Random' }
+                                    ]}
+                                />
+                            </div>
+                        )}
                         <p className="ls-fine">
-                            Draft order. Waivers run in reverse: the last team here claims first. Autodraft leagues pick in this order.
+                            {randomOrder
+                                ? 'The site draws the team order when the draft runs.'
+                                : canRandomize
+                                ? 'The first team here picks first.'
+                                : canSetDraftTime
+                                ? 'Draft order. The first team here picks first.'
+                                : 'Draft order. Waivers follow the standings, and this only breaks ties: the lower team here goes first.'}
                         </p>
-                        <ol className="ls-order">
+                        {!randomOrder && <ol className="ls-order">
                             {order.map((t, i) => (
                                 <li key={t.memberId}>
                                     <span className="ls-order__n">{i + 1}</span>
@@ -292,7 +316,7 @@ export function LeagueSettingsDialog({
                                     </button>
                                 </li>
                             ))}
-                        </ol>
+                        </ol>}
                     </div>
                 )}
                 {error && <p className="tr-error">{error}</p>}

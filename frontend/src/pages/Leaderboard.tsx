@@ -51,7 +51,7 @@ export function Leaderboard() {
                 setWeeks(w);
                 setError(null);
             } catch (e) {
-                if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load standings.');
+                if (!cancelled) setError("Couldn't load the standings. Check your connection and try again.");
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -100,6 +100,8 @@ export function Leaderboard() {
         );
     }
 
+    const seasonOver = season.phase === 'postseason' && week === season.lastWeek;
+    const champion = seasonOver ? standings.find((r) => r.rank === 1) ?? null : null;
     const you = standings.find((r) => r.team.memberId === membership.id) ?? null;
     const topWeek = [...standings].filter((r) => (r.week?.total ?? 0) > 0).sort((a, b) => a.weekRank - b.weekRank)[0] ?? null;
     const anyScores = standings.some((r) => (r.week?.scored ?? 0) > 0);
@@ -118,7 +120,7 @@ export function Leaderboard() {
                         <span>{teams.length} teams</span>
                     </p>
                 </div>
-                <WeekStepper membershipId={membership.id} week={week} latestLocked={latestLocked} />
+                {!isMobile && <WeekStepper membershipId={membership.id} week={week} latestLocked={latestLocked} />}
             </header>
 
             <section className="lb-board" aria-label={`Week ${week} summary`}>
@@ -132,9 +134,9 @@ export function Leaderboard() {
                             'Final'
                         )}
                     </span>
-                    <span className="lb-board__label">Week {week}</span>
+                    <span className="lb-board__label">{seasonOver ? 'Final standings' : `Week ${week}`}</span>
                     <span className="lb-board__range">{weekRangeLabel(season.season, week)}</span>
-                    {status === 'live' && <span className="lb-board__hint">Totals update as meet scores come in.</span>}
+                    {status === 'live' && <span className="lb-board__hint">Totals change as scores come in.</span>}
                 </div>
                 {you && (
                     <div className="lb-board__you">
@@ -158,7 +160,16 @@ export function Leaderboard() {
                         </div>
                     </div>
                 )}
-                {topWeek && (
+                {champion && champion.total > 0 && (
+                    <div className="lb-board__top">
+                        <TrophyIcon size={18} />
+                        <span>
+                            <strong>{champion.team.memberId === membership.id ? 'You' : champion.team.teamName}</strong> won the {season.season} season with{' '}
+                            <span className="lb-num">{fmtScore(champion.total)}</span>
+                        </span>
+                    </div>
+                )}
+                {!champion && topWeek && (
                     <div className="lb-board__top">
                         <TrophyIcon size={18} />
                         <span>
@@ -172,11 +183,12 @@ export function Leaderboard() {
             {!anyScores && (
                 <p className="lb-note">
                     {status === 'live'
-                        ? `Week ${week} is locked. Scores appear here as meets finish, usually within a day.`
+                        ? `Week ${week} is locked. Scores show up here after meets finish.`
                         : `No scores were recorded for Week ${week}.`}
                 </p>
             )}
 
+            {isMobile && <p className="lb-hint">Tap a team to see its lineup.</p>}
             {isMobile ? (
                 <ol className="lb-list">
                     {standings.map((row) => (
@@ -189,7 +201,7 @@ export function Leaderboard() {
                                         <span className="lb-ellipsis">{row.team.teamName}</span>
                                     </span>
                                     <span className="lb-card__sub">
-                                        {row.team.ownerName} · Wk {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
+                                        {row.team.ownerName} · Week {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
                                     </span>
                                 </span>
                                 <span className="lb-card__right">
@@ -272,7 +284,7 @@ export function Leaderboard() {
                     </table>
                 </div>
             )}
-            <p className="lb-foot">Ties on total go to the team with more weekly wins, then the higher score in the latest week.</p>
+            <p className="lb-foot">If teams tie, the one with more weekly wins ranks higher, then the one with the better score in the latest week.</p>
         </main>
     );
 }
@@ -358,15 +370,15 @@ function PreseasonBoard({
             <section className="lb-board lb-board--pre">
                 <div className="lb-board__week">
                     <span className="lb-status lb-status--open">Preseason</span>
-                    <span className="lb-board__label">Standings start when Week 1 locks</span>
+                    <span className="lb-board__label">Standings start after Week 1 locks</span>
                     <span className="lb-board__range">
                         {formatLock(lock)} · in {formatCountdown(lock.getTime() - now.getTime())}
                     </span>
                     {isPreDraft(membership.league) && <span className="lb-board__range">{draftWhen(membership.league, now)}</span>}
                 </div>
-                {isPreDraft(membership.league) ? (
+                {!membership.isPlaying ? null : isPreDraft(membership.league) ? (
                     <Link to={`/leagues/${membership.id}`} className="lb-cta">
-                        Build my draft list
+                        Go to my draft list
                     </Link>
                 ) : (
                     <Link to={`/leagues/${membership.id}/lineups/1`} className="lb-cta">
@@ -375,7 +387,7 @@ function PreseasonBoard({
                 )}
             </section>
             <h2 className="lb-subhead">
-                {teams.length} team{teams.length === 1 ? '' : 's'} in the league
+                {teams.length === 0 ? 'No teams have joined yet' : `${teams.length} team${teams.length === 1 ? '' : 's'} in the league`}
             </h2>
             <ul className="lb-pre-list">
                 {teams.map((t) => (
