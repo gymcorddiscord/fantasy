@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Button, Dialog, LoadingIndicator } from 'gymcord-design-system';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import Sortable from 'sortablejs';
+import { Button, Dialog, DotsSixIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_LIST } from '../lib/gymcordList';
+import { MOBILE_QUERY } from '../lib/useMediaQuery';
+import { useToast } from './Toast';
 
 /**
  * A team's ranked wish list for autodraft. At draft time each team, in turn,
@@ -201,17 +204,111 @@ export function DraftListDialog({
     );
 }
 
-/** The draft list on the league page before an autodraft runs: count, top names, and a way in to edit. */
+const SHOW_STEP = 25;
+
+/** The draft list on the league page before the draft runs: drag to reorder here, or open the full editor to add and remove. */
 export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: number; rosterSize: number; onEdit: () => void }) {
+    const toast = useToast();
     const [list, setList] = useState<Gymnast[] | null>(null);
+    const [limit, setLimit] = useState(() => (window.matchMedia(MOBILE_QUERY).matches ? 10 : SHOW_STEP));
+    const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+    const olRef = useRef<HTMLOListElement>(null);
+    const listRef = useRef<Gymnast[]>([]);
+    const savedRef = useRef<Gymnast[]>([]);
+    const savingRef = useRef<Promise<void> | null>(null);
+    const focusRef = useRef<number | null>(null);
+
     useEffect(() => {
         (async () => {
             const { data } = await supabase.from('draft_list_entries').select(`rank, gymnasts ( ${GYMNAST_SELECT} )`).eq('league_member_id', memberId).order('rank');
-            setList((data ?? []).map((r: any) => toGymnast(r.gymnasts)));
+            const rows = (data ?? []).map((r: any) => toGymnast(r.gymnasts));
+            listRef.current = rows;
+            savedRef.current = rows;
+            setList(rows);
         })();
     }, [memberId]);
+
+    // One save at a time, always of the newest order, so quick moves can't land out of order.
+    async function saveOrder() {
+        setStatus('saving');
+        while (savedRef.current !== listRef.current) {
+            const next = listRef.current;
+            // Updates ranks in place: the list is never empty in the database, even if the draft starts mid-save.
+            const { error } = await supabase
+                .from('draft_list_entries')
+                .upsert(next.map((g, i) => ({ league_member_id: memberId, gymnast_id: g.id, rank: i + 1 })));
+            if (error) {
+                listRef.current = savedRef.current;
+                setList(savedRef.current);
+                setStatus('idle');
+                toast("Your new order didn't save. Check your connection and try again.", 'warning');
+                return;
+            }
+            savedRef.current = next;
+        }
+        setStatus('saved');
+    }
+
+    function moveTo(from: number, to: number) {
+        const cur = listRef.current;
+        if (from === to || from < 0 || to < 0 || from >= cur.length || to >= cur.length) return;
+        const next = [...cur];
+        const [g] = next.splice(from, 1);
+        next.splice(to, 0, g);
+        listRef.current = next;
+        setList(next);
+        savingRef.current ??= saveOrder().finally(() => {
+            savingRef.current = null;
+        });
+    }
+    const moveToRef = useRef(moveTo);
+    moveToRef.current = moveTo;
+
+    const hasList = Boolean(list && list.length > 0);
+    useEffect(() => {
+        const ol = olRef.current;
+        if (!ol) return;
+        const sortable = Sortable.create(ol, {
+            handle: '.dls__grip',
+            draggable: 'li',
+            animation: 150,
+            forceFallback: true,
+            ghostClass: 'dls__row--ghost',
+            fallbackClass: 'dls__row--drag',
+            // On touch, a short hold picks a row up. A swipe that starts on the grabber still scrolls the page.
+            delay: 150,
+            delayOnTouchOnly: true,
+            touchStartThreshold: 5,
+            // Start scrolling a little before the finger reaches the header or the bottom of the screen.
+            scrollSensitivity: 80,
+            scrollSpeed: 14,
+            onEnd: ({ item, from, oldIndex, newIndex }) => {
+                if (oldIndex == null || newIndex == null || oldIndex === newIndex) return;
+                // Put the row back where React left it, then let React move it.
+                item.remove();
+                from.insertBefore(item, from.children[oldIndex] ?? null);
+                moveToRef.current(oldIndex, newIndex);
+            }
+        });
+        return () => sortable.destroy();
+    }, [hasList]);
+
+    // Moving a row with the arrow keys can drop focus; put it back on the same gymnast.
+    useLayoutEffect(() => {
+        if (focusRef.current == null) return;
+        olRef.current?.querySelector<HTMLElement>(`[data-grip="${focusRef.current}"]`)?.focus();
+        focusRef.current = null;
+    }, [list]);
+
+    async function edit() {
+        // The editor loads the list from the database, so let a save in progress finish first.
+        await savingRef.current;
+        onEdit();
+    }
+
     const target = suggestedListLength(rosterSize);
-    const shown = (list ?? []).slice(0, 25);
+    const shown = (list ?? []).slice(0, limit);
+    const left = (list?.length ?? 0) - shown.length;
     return (
         <section className="dls">
             <div className="dls__head">
@@ -232,17 +329,44 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                 </div>
             ) : (
                 <>
-                    <ol className="dls__list">
+                    <div className="dls__bar">
+                        <span>Drag the dots to reorder.</span>
+                        <span role="status">{status === 'saving' ? 'Saving' : status === 'saved' ? 'Order saved' : ''}</span>
+                    </div>
+                    <ol className="dls__list" ref={olRef}>
                         {shown.map((g, i) => (
                             <li key={g.id}>
                                 <span className="dls__n">{i + 1}</span>
                                 <GymnastLine g={g} />
+                                <button
+                                    type="button"
+                                    className="dls__grip"
+                                    data-grip={g.id}
+                                    aria-label={`Move ${g.firstName} ${g.lastName}, number ${i + 1}. Use the up and down arrow keys.`}
+                                    onKeyDown={(e) => {
+                                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                                        e.preventDefault();
+                                        const to = i + (e.key === 'ArrowUp' ? -1 : 1);
+                                        if (to < 0 || to >= shown.length) return;
+                                        focusRef.current = g.id;
+                                        moveTo(i, to);
+                                    }}
+                                >
+                                    <DotsSixIcon size={20} />
+                                </button>
                             </li>
                         ))}
                     </ol>
-                    <button type="button" className="dls__more" onClick={onEdit}>
-                        {list.length > shown.length ? `See all ${list.length} and edit` : 'Edit my list'}
-                    </button>
+                    <div className="dls__foot">
+                        {left > 0 && (
+                            <button type="button" className="dls__more" onClick={() => setLimit((n) => n + SHOW_STEP)}>
+                                Show {Math.min(SHOW_STEP, left)} more
+                            </button>
+                        )}
+                        <button type="button" className="dls__more" onClick={edit}>
+                            Add or remove gymnasts
+                        </button>
+                    </div>
                 </>
             )}
         </section>

@@ -19,6 +19,9 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.11', date: '2026-12-22', changes: [
+        'Drag gymnasts to reorder your draft list right on the Draft tab. It saves as you go.'
+    ] },
     { version: 'v0.3.10', date: '2026-12-22', changes: [
         'When you\u2019re logged in, the site opens your league: the Draft tab before your draft, Lineups after it.',
         'No league yet? You go straight to joining or starting one.'
