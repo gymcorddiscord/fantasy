@@ -72,6 +72,7 @@ export function LeagueSettingsDialog({
     const [injuryTrades, setInjuryTrades] = useState(league.manualInjuryTrades && !league.anyReasonSwaps);
     const takesRequests = tradeMode === 'no_trades' || tradeMode === 'both' || (tradeMode === 'waiver' && injuryTrades);
     const [rules, setRules] = useState(league.otherTradeRules ?? '');
+    const [removeInactive, setRemoveInactive] = useState(league.removeInactive);
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
@@ -123,7 +124,7 @@ export function LeagueSettingsDialog({
         return p;
     }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged;
+    const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged || removeInactive !== league.removeInactive;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -140,6 +141,10 @@ export function LeagueSettingsDialog({
         try {
             if (Object.keys(patch).length > 0) {
                 const { error: e } = await supabase.rpc('update_league_settings', { p_league: league.id, p_patch: patch });
+                if (e) throw e;
+            }
+            if (removeInactive !== league.removeInactive) {
+                const { error: e } = await supabase.rpc('set_remove_inactive', { p_league: league.id, p_on: removeInactive });
                 if (e) throw e;
             }
             if (randomOrder) {
@@ -288,6 +293,12 @@ export function LeagueSettingsDialog({
                         )}
                         {!takesRequests && tradeRequestsOpen(league) && (
                             <p className="ls-warn">Trade requests you haven't answered are canceled.</p>
+                        )}
+                        {tradeMode !== 'none' && (
+                            <label className="ls-check">
+                                <input type="checkbox" checked={removeInactive} onChange={(e) => setRemoveInactive(e.target.checked)} />
+                                Remove a team with no lineup 3 weeks in a row, so its gymnasts go back to the draft pool. You can bring it back.
+                            </label>
                         )}
                         <TextField label="House rules (optional, shown on League info)" value={rules} onChange={setRules} multiline rows={3} />
                         <p className="ls-fine">

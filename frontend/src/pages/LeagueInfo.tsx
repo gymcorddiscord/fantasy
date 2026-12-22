@@ -183,6 +183,11 @@ export function LeagueInfo() {
                             Week 1 locks {formatLock(week1Lock)}. Meets before Week 1 don't count toward team scores.
                         </Rule>
                         <Rule label="Planning">You can set lineups for upcoming weeks any time before they lock.</Rule>
+                        {league.removeInactive && league.tradeMode !== 'none' && (
+                            <Rule label="Missed weeks">
+                                A team with no lineup 3 weeks in a row is removed, and its gymnasts go back to the draft pool. Only the league host can bring it back.
+                            </Rule>
+                        )}
                     </dl>
                 </section>
 

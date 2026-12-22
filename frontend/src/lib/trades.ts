@@ -229,6 +229,8 @@ function changeText({ what, from, to }: LeagueChange): string {
             return `turned ${to ? 'on' : 'off'} injury swaps`;
         case 'any_reason_swaps':
             return `turned ${to ? 'on' : 'off'} host-approved trades beside waivers`;
+        case 'remove_inactive':
+            return `turned ${to === false ? 'off' : 'on'} removing inactive teams`;
         case 'other_trade_rules':
             return 'changed the house rules';
         case 'autodraft_start_at':

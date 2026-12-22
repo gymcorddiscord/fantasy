@@ -966,3 +966,6 @@
 .lu-group h3 [aria-expanded='true'] svg { transform: rotate(90deg); }
 .lu-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
 .lu-evtab .lu-dot { margin-left: 5px; vertical-align: 1px; }
+
+/* One missed week from being removed */
+.lu-inactive { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--text-primary); font-size: 0.92rem; border-left: 3px solid var(--warning); }

@@ -247,3 +247,4 @@
     .tr-clock > .tr-order, .tr-clock > .tr-fine { margin-inline: 14px; }
     .tr-clock__meta { flex-basis: 100%; margin-left: 0; }
 }
+.tr-card__head > .gds-button { flex-shrink: 0; white-space: nowrap; }
