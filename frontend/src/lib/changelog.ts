@@ -10,6 +10,9 @@ export interface Release {
 }
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.3', date: '2026-12-22', changes: [
+        'Gymnasts who aren\u2019t on a team are now called the draft pool.'
+    ] },
     { version: 'v0.3.2', date: '2026-12-22', changes: [
         'Before an autodraft runs, every league tab says the draft hasn\u2019t happened yet, and the week shows Preseason.',
         'League hosts can change the autodraft date and time in league settings.',

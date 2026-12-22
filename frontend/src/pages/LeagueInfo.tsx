@@ -159,7 +159,7 @@ export function LeagueInfo() {
                                 ? `Rosters are drafted automatically from each team's draft list${league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : ''}.`
                                 : 'Teams bring the rosters they drafted outside the app.'}
                         </Rule>
-                        <Rule label="Free agents">Any active gymnast who isn't on a team in this league is a free agent.</Rule>
+                        <Rule label="Draft pool">Any active gymnast who isn't on a team in this league is in the draft pool.</Rule>
                     </dl>
                 </section>
 
@@ -169,7 +169,7 @@ export function LeagueInfo() {
                         {isWaiver ? (
                             <>
                                 <Rule label="How it works">
-                                    After Week 1 locks, you can claim free agents. Each claim names who you'd drop if your roster is full.
+                                    After Week 1 locks, you can claim gymnasts from the draft pool. Each claim names who you'd drop if your roster is full.
                                 </Rule>
                                 <Rule label="When">
                                     Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Claims you win count from the
@@ -180,18 +180,18 @@ export function LeagueInfo() {
                         ) : (
                             <Rule label="How it works">
                                 {league.lateRosterAdds
-                                    ? 'After Week 1 locks, a team with an open roster spot can still add a free agent.'
+                                    ? 'After Week 1 locks, a team with an open roster spot can still add a gymnast from the draft pool.'
                                     : "Rosters stay set after the draft. You can't trade gymnasts with other teams."}
                             </Rule>
                         )}
                         {injuryRequests && (
                             <Rule label={isWaiver ? 'Injuries' : 'Swaps'}>
-                                You can ask the league host to swap a gymnast for a free agent
+                                You can ask the league host to swap a gymnast for someone from the draft pool
                                 {league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
                                 The host approves each one.
                             </Rule>
                         )}
-                        <Rule label="Team to team">Gymnasts never move straight from one team to another. Every move goes through the free agent pool.</Rule>
+                        <Rule label="Team to team">Gymnasts never move straight from one team to another. Every move goes through the draft pool.</Rule>
                         {league.otherTradeRules && <Rule label="Host's notes">{league.otherTradeRules}</Rule>}
                     </dl>
                 </section>

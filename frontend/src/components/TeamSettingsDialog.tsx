@@ -119,7 +119,7 @@ export function TeamSettingsDialog({
                 />
                 <div className="danger-zone-inline">
                     <Heading level={3}>Leave this league</Heading>
-                    <Text tone="secondary">Your gymnasts go back to the free agent pool for the other teams in {membership.league.name}.</Text>
+                    <Text tone="secondary">Your gymnasts go back to the draft pool for the other teams in {membership.league.name}.</Text>
                     <Button className="btn-danger" onClick={() => setLeaveOpen(true)}>
                         Leave league
                     </Button>

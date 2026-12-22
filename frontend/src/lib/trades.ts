@@ -332,7 +332,7 @@ export function tradeRulesSummary(league: {
         parts.push(`Waiver wire, runs ${waiverDayLabel(league.waiverProcessDay)}`);
         if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Injury swaps for season-ending injuries, approved by the league host' : 'Injury swaps approved by the league host');
     } else {
-        parts.push('No waiver wire. Swaps with free agents need the league host’s OK');
+        parts.push('No waiver wire. Swaps with the draft pool need the league host’s OK');
         if (league.lateRosterAdds) parts.push('Open roster spots can be filled any time');
     }
     parts.push('No team-to-team trades');

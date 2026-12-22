@@ -48,7 +48,7 @@ function RequestTicket({ req, onOpen, stack }: { req: TradeRequest; onOpen?: (g:
                 </svg>
             </span>
             <div className="tq-side tq-side--in">
-                <span className="tq-side__label">Joins from free agents</span>
+                <span className="tq-side__label">Joins from the draft pool</span>
                 {req.add.map((g) => (
                     <GymnastLine key={g.id} g={g} onOpen={onOpen} />
                 ))}
@@ -103,8 +103,8 @@ export function RequestsPanel({
                 </div>
                 <p className="tr-muted">
                     {isWaiver
-                        ? "Got a gymnast who's hurt or no longer on her school's roster? Pick a free agent to replace her and tell your league host what happened. "
-                        : 'Need a roster change? Pick a free agent, choose who she replaces, and tell your league host why. '}
+                        ? "Got a gymnast who's hurt or no longer on her school's roster? Pick someone from the draft pool to replace her and tell your league host what happened. "
+                        : 'Need a roster change? Pick someone from the draft pool, choose who she replaces, and tell your league host why. '}
                     Nothing changes until {isCommish ? 'you approve it' : 'they approve it'}, and approved swaps show up in History.
                 </p>
             </section>
@@ -341,7 +341,7 @@ export function ReviewQueue({
                 </h2>
             </div>
             {requests.length === 0 ? (
-                <p className="tr-muted">Nothing waiting on you. When a team asks for a free agent swap it shows up here.</p>
+                <p className="tr-muted">Nothing waiting on you. When a team asks to swap in someone from the draft pool, it shows up here.</p>
             ) : (
                 <ul className="tq-list">
                     {requests.map((r) => {

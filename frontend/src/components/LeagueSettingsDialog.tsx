@@ -241,13 +241,13 @@ export function LeagueSettingsDialog({
                                 </label>
                                 <label className="ls-check">
                                     <input type="checkbox" checked={injuryTrades} onChange={(e) => setInjuryTrades(e.target.checked)} />
-                                    Let teams request trades with free agents for injuries or roster removals, outside of waivers (you approve each one)
+                                    Let teams request trades with the draft pool for injuries or roster removals, outside of waivers (you approve each one)
                                 </label>
                             </>
                         ) : (
                             <label className="ls-check">
                                 <input type="checkbox" checked={lateAdds} onChange={(e) => setLateAdds(e.target.checked)} />
-                                Let teams add free agents to fill open roster spots after Week 1 locks
+                                Let teams add gymnasts from the draft pool to fill open roster spots after Week 1 locks
                             </label>
                         )}
                         {league.tradeMode === 'waiver' && tradeMode !== 'waiver' && (
@@ -257,7 +257,7 @@ export function LeagueSettingsDialog({
                         <p className="ls-fine">
                             {tradeMode === 'waiver'
                                 ? 'You can always make roster moves yourself from the League host tab on Trades.'
-                                : 'Teams can send you trade requests with free agents; you approve or decline each one on the League host tab.'}
+                                : 'Teams can send you trade requests with the draft pool; you approve or decline each one on the League host tab.'}
                         </p>
                     </div>
                 )}

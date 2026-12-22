@@ -433,7 +433,7 @@ function WaiverPanel({
                     <div>
                         <h2>Your claims</h2>
                         <p className="tr-fine">
-                            A claim is your request to add a free agent, and drop someone if your roster is full. Nothing happens until
+                            A claim is your request to add a gymnast from the draft pool, and drop someone if your roster is full. Nothing happens until
                             waivers run.
                         </p>
                         {nextRun && <p className="tr-fine tr-eff">Wins count from Week {effectiveWeek(nextRun)}</p>}
@@ -442,7 +442,7 @@ function WaiverPanel({
                 </div>
                 {pending.length === 0 ? (
                     <p className="tr-muted">
-                        You haven't made any claims yet. Tap New claim to pick a free agent you want. Other teams can't see your claims.
+                        You haven't made any claims yet. Tap New claim to pick a gymnast you want from the draft pool. Other teams can't see your claims.
                     </p>
                 ) : (
                     <ol className="tr-claim-list">
@@ -583,7 +583,7 @@ export function FreeAgentPicker({
     return (
         <div className="tr-fa">
             <div className="tr-fa__filters">
-                <SearchBar value={q} onChange={setQ} placeholder="Search free agents or schools" />
+                <SearchBar value={q} onChange={setQ} placeholder="Search the draft pool or schools" />
                 <SegmentedToggle
                     size="sm"
                     value={event}
@@ -596,7 +596,7 @@ export function FreeAgentPicker({
                     <LoadingIndicator />
                 </div>
             ) : list.length === 0 ? (
-                <p className="tr-muted">No free agents match.</p>
+                <p className="tr-muted">No one in the draft pool matches.</p>
             ) : (
                 <ul className="tr-pick-list" role={multi ? 'group' : 'listbox'}>
                     {list.map((g) => {
@@ -940,7 +940,7 @@ function CommishPanel({
                     <Button onClick={() => setMoveOpen(true)}>Make a move</Button>
                 </div>
                 <p className="tr-muted">
-                    Swap a team's gymnast for a free agent, fill an open spot, or release someone. Each move needs a short note and shows up
+                    Swap a team's gymnast for someone from the draft pool, fill an open spot, or release someone. Each move needs a short note and shows up
                     in History for the whole league.
                 </p>
             </section>
@@ -1038,7 +1038,7 @@ function MoveDialog({
     onDone: () => void;
 }) {
     const [a, setA] = useState<number>(teams[0]?.memberId ?? 0);
-    // Moves are always between one team and the free agent pool: no team-to-team swaps.
+    // Moves are always between one team and the draft pool: no team-to-team swaps.
     const b = FREE;
     const [rosters, setRosters] = useState<Record<number, Gymnast[]>>({});
     const [fromA, setFromA] = useState<Set<number>>(new Set());
@@ -1061,7 +1061,7 @@ function MoveDialog({
 
     const teamOpts = teams.map((t) => ({ value: String(t.memberId), label: t.teamName }));
     const aName = teams.find((t) => t.memberId === a)?.teamName ?? '';
-    const bName = b === FREE ? 'Free agents' : teams.find((t) => t.memberId === b)?.teamName ?? '';
+    const bName = b === FREE ? 'Draft pool' : teams.find((t) => t.memberId === b)?.teamName ?? '';
     const rosterA = rosters[a] ?? [];
     const rosterB = b === FREE ? [] : rosters[b] ?? [];
     const sizeA = rosterA.length - fromA.size + fromB.size;
@@ -1125,7 +1125,7 @@ function MoveDialog({
             }
         >
             <p className="tr-fine tr-move__intro">
-                As league host you can change any team's roster here: swap one of their gymnasts for a free agent, fill an open spot, or
+                As league host you can change any team's roster here: swap one of their gymnasts for someone from the draft pool, fill an open spot, or
                 release someone. The whole league sees the move and your note in History.
             </p>
             <div className="tr-move">
@@ -1145,8 +1145,8 @@ function MoveDialog({
                     </ul>
                 </div>
                 <div className="tr-move__side">
-                    <p className="tr-kicker">Free agents</p>
-                    <p className="tr-fine">{b === FREE ? `Pick free agents who join ${aName}.` : `Pick who leaves ${bName}.`}</p>
+                    <p className="tr-kicker">Draft pool</p>
+                    <p className="tr-fine">{b === FREE ? `Pick gymnasts from the draft pool who join ${aName}.` : `Pick who leaves ${bName}.`}</p>
                     {b === FREE ? (
                         <FreeAgentPicker rostered={rostered} selected={new Set(fromB.keys())} onToggle={toggleB} multi />
                     ) : (

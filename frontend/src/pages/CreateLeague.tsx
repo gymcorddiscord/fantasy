@@ -725,7 +725,7 @@ export function CreateLeague() {
                                     selected={!isWaiver}
                                     icon={<LockIcon size={22} />}
                                     title="Host-Approved Trades"
-                                    desc="Rosters lock after the draft. Teams ask the league host for free agent swaps."
+                                    desc="Rosters lock after the draft. Teams ask the league host for draft pool swaps."
                                     onClick={() => setTradeMode('no_trades')}
                                 />
                                 <ChoiceCard
