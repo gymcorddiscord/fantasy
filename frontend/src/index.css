@@ -2187,6 +2187,9 @@ a.credits-item:hover {
     align-items: center;
     justify-content: center;
 }
+/* Tick box, for cards that can be picked together. */
+.choice-card__badge--box { border-radius: 5px; }
+.choice-card__badge--empty { background: transparent; border: 1.5px solid var(--text-tertiary); }
 .choice-card__icon {
     color: var(--text-secondary);
 }

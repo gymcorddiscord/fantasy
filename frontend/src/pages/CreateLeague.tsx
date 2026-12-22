@@ -50,12 +50,12 @@ import {
     UnicornIcon,
     YinYangIcon
 } from 'gymcord-design-system';
-import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, TradeMode, WaiverPriority } from '../lib/api';
+import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverPriority } from '../lib/api';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
-import { noTradesLockText, TRADE_MODE_LABEL, waiverDayLabel } from '../lib/trades';
+import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 
@@ -99,14 +99,12 @@ export const PRESETS: { label: string; rosterSize: number; upCount: number; coun
     { label: 'Deep', rosterSize: 30, upCount: 20, countScore: 5 }
 ];
 
+/** Friday to Sunday are left out: most meets are then, and Friday is when lineups lock. The database still accepts them. */
 export const WAIVER_DAY_OPTIONS: { value: string; label: string }[] = [
-    { value: 'sun_2359', label: 'Sunday 11:59 PM' },
     { value: 'mon_2359', label: 'Monday 11:59 PM' },
     { value: 'tue_2359', label: 'Tuesday 11:59 PM' },
     { value: 'wed_2359', label: 'Wednesday 11:59 PM' },
-    { value: 'thu_2359', label: 'Thursday 11:59 PM' },
-    { value: 'fri_2359', label: 'Friday 11:59 PM' },
-    { value: 'sat_2359', label: 'Saturday 11:59 PM' }
+    { value: 'thu_2359', label: 'Thursday 11:59 PM' }
 ];
 
 export const DRAFT_ORDER_OPTIONS: { value: DraftOrder; label: string }[] = [
@@ -204,6 +202,8 @@ function MoreOptions({ title, current, children }: { title: string; current?: st
 }
 
 interface ChoiceCardProps {
+    /** One of several that can be picked together: shows a tick box. */
+    multi?: boolean;
     selected: boolean;
     icon: React.ReactNode;
     title: string;
@@ -212,12 +212,12 @@ interface ChoiceCardProps {
     onClick: () => void;
 }
 
-function ChoiceCard({ selected, icon, title, desc, disabled, onClick }: ChoiceCardProps) {
+function ChoiceCard({ selected, multi, icon, title, desc, disabled, onClick }: ChoiceCardProps) {
     return (
-        <button type="button" className={`choice-card${selected ? ' choice-card--selected' : ''}`} aria-pressed={selected} disabled={disabled} onClick={onClick}>
-            {selected && (
-                <span className="choice-card__badge">
-                    <CheckIcon size={12} />
+        <button type="button" className={`choice-card${selected ? ' choice-card--selected' : ''}`} role={multi ? 'checkbox' : undefined} aria-checked={multi ? selected : undefined} aria-pressed={multi ? undefined : selected} disabled={disabled} onClick={onClick}>
+            {(selected || multi) && (
+                <span className={`choice-card__badge${multi ? ' choice-card__badge--box' : ''}${selected ? '' : ' choice-card__badge--empty'}`}>
+                    {selected && <CheckIcon size={12} />}
                 </span>
             )}
             <span className="choice-card__icon">{icon}</span>
@@ -298,7 +298,8 @@ export function CreateLeague() {
     const [pickedDraftStart, setPickedDraftStart] = useState<Date | null>(null);
     const autodraftStart = pickedDraftStart ?? defaultDraftStart(draftStyle);
 
-    const [tradeMode, setTradeMode] = useState<TradeMode>('waiver');
+    const [tradeMode, setTradeMode] = useState<TradeChoice>('waiver');
+    const [waiverStart, setWaiverStart] = useState('2');
     const [manualInjuryTrades, setManualInjuryTrades] = useState<'Yes' | 'No'>('No');
     const [seasonEndingOnly, setSeasonEndingOnly] = useState<'Yes' | 'No'>('No');
     const [waiverProcessDay, setWaiverProcessDay] = useState('wed_2359');
@@ -335,7 +336,10 @@ export function CreateLeague() {
     const step0Valid =
         leagueName.trim().length > 0 &&
         (hostPlaying === 'No' || (teamName.trim().length > 0 && teamColors.length === 2));
-    const isWaiver = tradeMode === 'waiver';
+    const isWaiver = hasWaivers(tradeMode);
+    // Until the week before it locks, a start week still works. A league made mid-season starts with the week that's open.
+    const firstStart = Math.max(2, season.week);
+    const waiverStartWeek = Math.max(firstStart, Number(waiverStart));
     const pickOrderNow =
         DRAFT_ORDER_OPTIONS.find((o) => o.value === draftOrder)!.label.split(' (')[0] +
         (draftStyle === 'autodraft' ? (firstPick === 'random' ? ', random team first' : ', first to join goes first') : '');
@@ -374,9 +378,11 @@ export function CreateLeague() {
                 draftOrder: draftsOnSite ? draftOrder : null,
                 autodraftStartAt: draftsOnSite ? autodraftStart : null,
                 randomDraftOrder: draftStyle === 'autodraft' && firstPick === 'random',
-                tradeMode,
-                manualInjuryTrades: manualInjuryTrades === 'Yes',
-                seasonEndingOnly: seasonEndingOnly === 'Yes',
+                tradeMode: tradeMode === 'both' ? 'waiver' : tradeMode,
+                manualInjuryTrades: tradeMode === 'both' || manualInjuryTrades === 'Yes',
+                seasonEndingOnly: tradeMode !== 'both' && seasonEndingOnly === 'Yes',
+                anyReasonSwaps: tradeMode === 'both',
+                waiverStartWeek,
                 waiverProcessDay: isWaiver ? waiverProcessDay : null,
                 waiverPriority: isWaiver ? waiverPriority : null,
                 leagueIcon,
@@ -462,6 +468,7 @@ export function CreateLeague() {
         setManualInjuryTrades('No');
         setSeasonEndingOnly('No');
         setWaiverProcessDay('wed_2359');
+        setWaiverStart('2');
         setWaiverPriority('reverse_snake');
     }
 
@@ -542,7 +549,7 @@ export function CreateLeague() {
                             </div>
                             <div className="summary-card__row">
                                 <dt>Trades</dt>
-                                <dd>{TRADE_MODE_LABEL[createdLeague.tradeMode]}</dd>
+                                <dd>{TRADE_CHOICE_LABEL[tradeChoice(createdLeague)]}</dd>
                             </div>
                         </dl>
 
@@ -786,22 +793,24 @@ export function CreateLeague() {
 
                         {step === 3 && (
                             <>
-                                <Text tone="secondary">Teams swap gymnasts with the draft pool, which is everyone not on a team.</Text>
+                                <Text tone="secondary">Teams swap gymnasts with the draft pool, which is everyone not on a team. Pick one, both, or no trades.</Text>
 
                                 <div className="card-grid cl-choices">
                                     <ChoiceCard
+                                        multi
                                         selected={isWaiver}
                                         icon={<SwapIcon size={22} />}
                                         title="Waiver wire"
                                         desc="Teams put in claims during the week. Once a week the site hands them out in order."
-                                        onClick={() => setTradeMode('waiver')}
+                                        onClick={() => setTradeMode(toggleTrades(tradeMode, 'waiver'))}
                                     />
                                     <ChoiceCard
-                                        selected={tradeMode === 'no_trades'}
+                                        multi
+                                        selected={hasHostTrades(tradeMode)}
                                         icon={<ChatIcon size={22} />}
                                         title="Host-approved trades"
                                         desc="Teams ask you for a swap, and you approve or decline each one."
-                                        onClick={() => setTradeMode('no_trades')}
+                                        onClick={() => setTradeMode(toggleTrades(tradeMode, 'no_trades'))}
                                     />
                                     <ChoiceCard
                                         selected={tradeMode === 'none'}
@@ -825,7 +834,20 @@ export function CreateLeague() {
                                                 onChange={setWaiverProcessDay}
                                             />
                                         </div>
-                                        <MoreOptions title="Waiver order and injuries" current={`${waiverOrderNow}, ${injuryNow}`}>
+                                        <div className="toggle-block">
+                                            <Text size="caption" tone="secondary">
+                                                Waivers start in
+                                            </Text>
+                                            <Dropdown
+                                                value={String(waiverStartWeek)}
+                                                options={waiverStartOptions(waiverProcessDay, firstStart, season.lastWeek, season.season)}
+                                                onChange={setWaiverStart}
+                                            />
+                                        </div>
+                                        <MoreOptions
+                                            title={tradeMode === 'both' ? 'Waiver order' : 'Waiver order and injuries'}
+                                            current={tradeMode === 'both' ? waiverOrderNow : `${waiverOrderNow}, ${injuryNow}`}
+                                        >
                                         <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
                                                 Waiver order. The team lowest in the standings always goes first in round one.
@@ -850,7 +872,7 @@ export function CreateLeague() {
                                                 })}
                                             </div>
                                         </div>
-                                        <div className="toggle-block">
+                                        {tradeMode === 'waiver' && <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
                                                 Can teams also ask you for an injury swap, outside of waivers?
                                             </Text>
@@ -863,8 +885,8 @@ export function CreateLeague() {
                                                     { value: 'Yes', label: 'Yes' }
                                                 ]}
                                             />
-                                        </div>
-                                        {manualInjuryTrades === 'Yes' && (
+                                        </div>}
+                                        {tradeMode === 'waiver' && manualInjuryTrades === 'Yes' && (
                                             <div className="toggle-block">
                                                 <Text size="caption" tone="secondary">
                                                     Only for season-ending injuries (ACL, Achilles, surgery)?

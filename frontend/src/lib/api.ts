@@ -117,6 +117,10 @@ export interface League {
     lateRosterAdds: boolean;
     manualInjuryTrades: boolean;
     seasonEndingOnly: boolean;
+    /** In a waiver league that takes requests: any reason is fine, not just injuries. */
+    anyReasonSwaps: boolean;
+    /** First week waivers count for. 2 means claims open when Week 1 locks. */
+    waiverStartWeek: number;
     regularSeasonTrades: boolean;
     otherTradeRules: string | null;
     themeText: string | null;
@@ -192,6 +196,8 @@ function toLeague(row: any, joinCode: string | null = null): League {
         lateRosterAdds: row.late_roster_adds,
         manualInjuryTrades: row.manual_injury_trades,
         seasonEndingOnly: row.season_ending_only,
+        anyReasonSwaps: row.any_reason_swaps ?? false,
+        waiverStartWeek: row.waiver_start_week ?? 2,
         regularSeasonTrades: row.regular_season_trades,
         otherTradeRules: row.other_trade_rules,
         themeText: row.theme_text,
@@ -288,7 +294,7 @@ const LEAGUE_COLUMNS = `
     id, name, commissioner_id, roster_size, up_count, count_score, injury_trades_allowed, injury_trade_timing,
     late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
-    waiver_process_day, waiver_priority, league_icon, max_teams
+    waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, leagues (${LEAGUE_COLUMNS})`;
@@ -514,6 +520,8 @@ export const api = {
         tradeMode: TradeMode;
         manualInjuryTrades: boolean;
         seasonEndingOnly: boolean;
+        anyReasonSwaps: boolean;
+        waiverStartWeek: number;
         waiverProcessDay: string | null;
         waiverPriority: WaiverPriority | null;
         leagueIcon: LeagueIcon;
@@ -550,6 +558,8 @@ export const api = {
                     late_roster_adds: false,
                     manual_injury_trades: isWaiver && params.manualInjuryTrades,
                     season_ending_only: isWaiver && params.manualInjuryTrades && params.seasonEndingOnly,
+                    any_reason_swaps: isWaiver && params.anyReasonSwaps,
+                    waiver_start_week: isWaiver ? params.waiverStartWeek : 2,
                     regular_season_trades: isWaiver,
                     other_trade_rules: null,
                     theme_text: params.themeText.trim() || null,

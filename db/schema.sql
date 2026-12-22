@@ -163,6 +163,10 @@ create table if not exists public.leagues (
     late_roster_adds       boolean not null default false,
     manual_injury_trades   boolean not null default false,
     season_ending_only     boolean not null default false,
+    -- In a waiver league that takes requests (manual_injury_trades): any reason is fine, not just injuries.
+    any_reason_swaps       boolean not null default false,
+    -- First week waivers count for. 2 = claims open when Week 1 locks.
+    waiver_start_week      int not null default 2 check (waiver_start_week between 2 and 20),
     regular_season_trades  boolean not null default false,
     other_trade_rules      text,
     theme_text      text,
@@ -174,7 +178,7 @@ create table if not exists public.leagues (
     autodraft_start_at  timestamptz,
     trade_mode          text not null default 'waiver' check (trade_mode in ('no_trades', 'waiver', 'none')),
     -- Day+time a waiver window closes, always 11:59 PM on the named day —
-    -- see WAIVER_DAY_OPTIONS in CreateLeague.tsx for the full 7-value set.
+    -- see WAIVER_DAY_OPTIONS in CreateLeague.tsx for the days hosts can pick (Monday to Thursday).
     waiver_process_day  text default 'wed_2359' check (waiver_process_day in ('sun_2359', 'mon_2359', 'tue_2359', 'wed_2359', 'thu_2359', 'fri_2359', 'sat_2359')),
     waiver_priority     text default 'reverse_snake' check (waiver_priority in ('reverse_snake', 'reverse_rotating', 'reverse_fixed')),
     league_icon         text not null default 'star' check (league_icon in (

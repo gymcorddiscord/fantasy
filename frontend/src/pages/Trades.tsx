@@ -33,6 +33,7 @@ import {
     fetchPendingRequests,
     TradeRequest,
     tradeRequestsOpen,
+    waiversOpenAt,
     fetchContributions,
     sortForDrop
 } from '../lib/trades';
@@ -256,12 +257,16 @@ export function Trades() {
     const playing = membership.isPlaying;
     const tabs = [
         ...(playing && (isWaiver || !reqOpen) ? [{ value: 'waivers' as Tab, label: isWaiver ? 'Waivers' : 'Trades' }] : []),
-        ...(playing && reqOpen ? [{ value: 'requests' as Tab, label: isWaiver ? 'Injury trades' : 'Requests' }] : []),
+        ...(playing && reqOpen ? [{ value: 'requests' as Tab, label: isWaiver && !league.anyReasonSwaps ? 'Injury trades' : 'Requests' }] : []),
         { value: 'history' as Tab, label: 'History' },
         ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `Host (${queue.length})` : 'Host' }] : [])
     ];
 
-    const tradesStart = `${isWaiver ? 'Waiver claims start' : 'Trade requests open'} when Week 1 locks, ${formatLock(lockAt(season.season, 1))}.`;
+    const claimsOpenAt = waiversOpenAt(league, season.season);
+    const waiversOpen = season.now.getTime() >= claimsOpenAt.getTime();
+    const claimsStart = `Waiver claims start when Week ${league.waiverStartWeek - 1} locks, ${formatLock(claimsOpenAt)}.`;
+    const requestsStart = `Trade requests open when Week 1 locks, ${formatLock(lockAt(season.season, 1))}.`;
+    const tradesStart = !isWaiver ? requestsStart : league.waiverStartWeek > 2 && reqOpen ? `${requestsStart} ${claimsStart}` : claimsStart;
     const seasonOverCard = (
         <section className="tr-card tr-empty">
             <h2>The season is over</h2>
@@ -342,6 +347,14 @@ export function Trades() {
                     preseasonCard
                 ) : seasonOver ? (
                     seasonOverCard
+                ) : !waiversOpen ? (
+                    <section className="tr-card tr-empty">
+                        <h2>Waivers start in Week {league.waiverStartWeek}</h2>
+                        <p>
+                            You can put in claims once Week {league.waiverStartWeek - 1} locks, {formatLock(claimsOpenAt)}.
+                            {nextRun && ` The first waivers run ${formatLock(nextRun)}.`}
+                        </p>
+                    </section>
                 ) : (
                     <WaiverPanel
                         membership={membership}
@@ -374,7 +387,7 @@ export function Trades() {
 
             {tab === 'commish' && isCommish && (
                 <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh}>
-                    {reqOpen && <ReviewQueue requests={queue} teamById={teamById} onChanged={refresh} />}
+                    {reqOpen && <ReviewQueue beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
                 </CommishPanel>
             )}
 
@@ -1112,7 +1125,8 @@ function CommishPanel({
 }) {
     const toast = useToast();
     const league = membership.league;
-    const { phase } = useSeason();
+    const { phase, now, season } = useSeason();
+    const waiversOpen = now.getTime() >= waiversOpenAt(league, season).getTime();
     const [counts, setCounts] = useState<Record<number, number>>({});
     const [last, setLast] = useState<LastRun | null>(null);
     const [confirm, setConfirm] = useState(false);
@@ -1161,7 +1175,13 @@ function CommishPanel({
                 </p>
             </section>
 
-            {league.tradeMode === 'waiver' && phase !== 'postseason' && (
+            {league.tradeMode === 'waiver' && phase !== 'postseason' && !waiversOpen && (
+                <section className="tr-card">
+                    <h2 className="tr-h2">Waivers</h2>
+                    <p className="tr-muted">Waivers start in Week {league.waiverStartWeek}. Until then nobody can put in claims.</p>
+                </section>
+            )}
+            {league.tradeMode === 'waiver' && phase !== 'postseason' && waiversOpen && (
                 <section className="tr-card">
                     <div className="tr-card__head">
                         <h2>Waivers</h2>
