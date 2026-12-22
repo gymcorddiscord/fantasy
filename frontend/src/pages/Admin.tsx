@@ -4,6 +4,7 @@ import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle,
 import { api, forgetGymnastPool, Gymnast, GYMNAST_SELECT, InjuryStatus, NcaaTeam, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
+import { rankSchools } from '../lib/search';
 import { formatShortDate } from '../lib/season';
 import { useToast } from '../components/Toast';
 import { tradeErrorMessage } from '../lib/trades';
@@ -264,7 +265,7 @@ function MeetDialog({ meet, teams, seasonYear, onClose, onSaved }: { meet: Meet;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const matches = q.trim()
-        ? teams.filter((t) => !teamIds.includes(t.id) && `${t.shortName} ${t.name}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8)
+        ? rankSchools(teams.filter((t) => !teamIds.includes(t.id)), q).slice(0, 8)
         : [];
 
     async function save() {

@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
-import { api, Gymnast, LeagueMembership } from '../lib/api';
+import { api, AVERAGES_SEASON, Gymnast, LeagueMembership } from '../lib/api';
 import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
@@ -9,6 +9,7 @@ import { effectiveWeek, formatCountdown, formatLock, formatWhen, lockAt } from '
 import { EVENT_SHORT, EVENTS, Event, fmtScore, ordinal } from '../lib/lineups';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import {
+    noTradesLocked,
     cancelClaim,
     commissionerMove,
     fetchHistory,
@@ -45,6 +46,7 @@ import { useToast } from '../components/Toast';
 import { GymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
 import { withHostOverride } from '../lib/hostOverride';
+import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
@@ -61,10 +63,22 @@ function gymnastAvg(g: Gymnast, event: EventPick): number | null {
     return g.eventAverages[event] ?? null;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** Season average alone, instead of every event's. */ oneScore?: boolean }) {
+/** Freshmen, and anyone else without an average on any event last season. */
+export const hasScores = (g: Gymnast) => EVENTS.some((e) => g.events[e] || g.eventAverages[e] != null);
+
+/** "39.58 AVG" for all-arounders (their four event averages added up), "9.90 AVG" for everyone else. */
+function averageLabel(g: Gymnast, event: EventPick): string | null {
+    const four = EVENTS.map((e) => g.eventAverages[e]);
+    const allAround = event === 'all' && four.every((v) => v != null);
+    const avg = allAround ? four.reduce<number>((sum, v) => sum + v!, 0) : gymnastAvg(g, event);
+    // The nudge keeps 9.895 from showing as 9.89.
+    return avg == null ? null : `${(Math.round(avg * 100 + 1e-6) / 100).toFixed(2)} AVG`;
+}
+
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, tag }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One average, instead of every event's. */ oneScore?: boolean; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode }) {
     const contrib = useContext(ContribContext);
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
-    const avg = gymnastAvg(g, event);
+    const avg = averageLabel(g, event);
     const events = EVENTS.filter((e) => g.events[e]).map((e) => EVENT_SHORT[e]);
     // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
     const evScores = (g.events.allAround ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, g.eventAverages[e]] as const);
@@ -89,17 +103,22 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore }: { g
                 </span>
                 {pts != null && <span className="tr-g__sub tr-pts">{pts > 0 ? `${fmtScore(pts)} points for your team` : 'No points for your team yet'}</span>}
             </span>
+            {tag}
             {event === 'all' && !oneScore && evScores.length > 0 ? (
                 <span className="tr-g__evs" aria-label="Event averages">
                     {evScores.map(([e, v]) => (
-                        <span key={e} className="tr-g__ev">
+                        <span key={e} className={`tr-g__ev tr-g__ev--${e}`}>
                             <span className="tr-g__evk">{EVENT_SHORT[e]}</span>
                             <span className="tr-g__evv">{v == null ? '–' : fmtScore(v)}</span>
                         </span>
                     ))}
                 </span>
             ) : (
-                avg != null && <span className="tr-g__avg">{fmtScore(avg)}</span>
+                avg != null ? (
+                    <span className="tr-g__avg">{avg}</span>
+                ) : (
+                    oneScore && <span className="tr-g__none">No {AVERAGES_SEASON} scores</span>
+                )
             )}
         </span>
     );
@@ -224,15 +243,15 @@ export function Trades() {
                 <p>
                     {draftWhen(league, season.now)} {tradesStart}
                 </p>
-            ) : league.draftStyle === 'autodraft' ? (
+            ) : league.draftStyle !== 'previously_drafted' ? (
                 <p>Your team is set from the draft. {tradesStart}</p>
             ) : (
                 <p>
                     {tradesStart} Until then, add and drop gymnasts on the Draft tab. Whoever adds a gymnast first gets her.
                 </p>
             )}
-            {/* The Draft tab goes away once an autodraft has run, so there's no roster page to send people to. */}
-            {!isPreDraft(league) && league.draftStyle === 'autodraft' ? (
+            {/* The Draft tab goes away once a draft on the site is done, so there's no roster page to send people to. */}
+            {!isPreDraft(league) && league.draftStyle !== 'previously_drafted' ? (
                 <Link to={`/leagues/${membership.id}/lineups`} className="tr-cta">
                     Set your Week 1 lineup
                 </Link>
@@ -261,7 +280,7 @@ export function Trades() {
 
             {league.otherTradeRules && !seasonOver && <p className="tr-rules-line">House rules: {league.otherTradeRules}</p>}
 
-            {!rostersLocked && (tab === 'history' || tab === 'commish') && (
+            {!rostersLocked && league.tradeMode !== 'none' && (tab === 'history' || tab === 'commish') && (
                 <p className="tr-preseason-note" role="status">
                     {tradesStart}
                 </p>
@@ -270,12 +289,21 @@ export function Trades() {
             {tab === 'waivers' &&
                 (league.tradeMode !== 'waiver' ? (
                     <section className="tr-card tr-empty">
-                        <h2>Trading is off in this league</h2>
+                        <h2>This league has no trades</h2>
                         <p>
-                            Rosters stay as drafted all season. If a gymnast is hurt or something needs fixing,{' '}
-                            {isCommish ? 'make a roster move from the Host tab' : 'ask your league host to make a roster move'}. Every move shows up in History.
+                            {noTradesLocked(league, rostersLocked)
+                                ? 'Rosters are locked for the season.'
+                                : league.draftStyle === 'previously_drafted'
+                                  ? `Rosters lock when Week 1 locks, ${formatLock(lockAt(season.season, 1))}.`
+                                  : 'Rosters lock after the draft.'}{' '}
+                            {isCommish ? 'To fix a mistake, move a gymnast from the Host tab.' : 'If something needs fixing, ask your league host.'} Every
+                            move shows up in History.
                         </p>
-                        {league.lateRosterAdds && <p>If you have an open roster spot, you can still add a gymnast from the draft pool.</p>}
+                        {!rostersLocked && league.draftStyle === 'previously_drafted' && (
+                            <Link to={`/leagues/${membership.id}`} className="tr-cta">
+                                Go to my roster
+                            </Link>
+                        )}
                     </section>
                 ) : !rostersLocked ? (
                     preseasonCard
@@ -571,20 +599,30 @@ function useFreeAgents(rostered: Map<number, number>, pool?: Gymnast[]) {
     return useMemo(() => (all ? all.filter((g) => !rostered.has(g.id)) : null), [all, rostered]);
 }
 
+const GYMCORD_RANKS = new Map(GYMCORD_LIST.map((id, i) => [id, i]));
+/** Orders gymnasts with the same average, or none, by the community's ranking. */
+const gymcordRank = (g: Gymnast) => GYMCORD_RANKS.get(g.id) ?? GYMCORD_LIST.length;
+
 export function FreeAgentPicker({
     rostered,
     selected,
     onToggle,
     multi,
     addButtons,
+    onOpen,
+    listed,
     pool
 }: {
     rostered: Map<number, number>;
     selected: Set<number>;
     onToggle: (g: Gymnast) => void;
     multi?: boolean;
-    /** For building a list: one average and Add on each row, more filters, and anyone already added is left out. */
+    /** For building a list: one average and Add on each row, more filters, and anyone already on the list is left out. */
     addButtons?: boolean;
+    /** With addButtons: tapping a name opens their stats. */
+    onOpen?: (g: Gymnast) => void;
+    /** What to show when only gymnasts already on the list match the search. Null if none do. */
+    listed?: (query: string) => ReactNode;
     /** Every active gymnast, when the page has already loaded them. */
     pool?: Gymnast[];
 }) {
@@ -593,18 +631,27 @@ export function FreeAgentPicker({
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
     const [more, setMore] = useState(NO_POOL_FILTER);
-    useEffect(() => setLimit(60), [q, event, more]);
+    // Someone just added stays in place, marked Added, so a quick second tap can't add whoever moves up.
+    const [justAdded, setJustAdded] = useState<ReadonlySet<number>>(new Set());
+    useEffect(() => {
+        setLimit(60);
+        setJustAdded(new Set());
+    }, [q, event, more]);
     const matches = useMemo(() => {
         if (!free) return [];
-        const term = q.trim();
         // Best text match first when searching; season average breaks ties (and orders everything otherwise).
-        return rankBySearch(
-            free.filter((g) => (event === 'all' || g.events[event]) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id))),
-            term,
-            (a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0)
-        );
-    }, [free, q, event, more, addButtons && selected]);
+        const byAverage = free
+            .filter((g) => (event === 'all' || g.events[event] || (addButtons && !hasScores(g))) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id) && !justAdded.has(g.id)))
+            .sort((a, b) => (gymnastAvg(b, event) ?? 0) - (gymnastAvg(a, event) ?? 0) || gymcordRank(a) - gymcordRank(b));
+        return rankBySearch(byAverage, q);
+    }, [free, q, event, more, addButtons && selected, justAdded]);
     const list = matches.slice(0, limit);
+    const alreadyListed = list.length === 0 && q.trim() ? listed?.(q) : null;
+
+    function add(g: Gymnast) {
+        setJustAdded((ids) => new Set(ids).add(g.id));
+        onToggle(g);
+    }
 
     return (
         <div className="tr-fa">
@@ -617,19 +664,38 @@ export function FreeAgentPicker({
                         onChange={setEvent}
                         options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
                     />
-                    {addButtons && free && <PoolFilters gymnasts={free} value={more} onChange={setMore} />}
+                    {addButtons && free && <PoolFilters gymnasts={free} value={more} onChange={setMore} total={matches.length} />}
                 </div>
             </div>
             {!free ? (
                 <div className="tr-fa__loading">
                     <LoadingIndicator />
                 </div>
+            ) : alreadyListed ? (
+                <>
+                    <p className="tr-muted">Already on your list</p>
+                    {alreadyListed}
+                </>
             ) : list.length === 0 ? (
                 <p className="tr-muted">{addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : 'No match in the draft pool. She may be on another team.'}</p>
             ) : (
                 <ul className="tr-pick-list" role={multi ? 'group' : 'listbox'}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
+                        if (addButtons) {
+                            return (
+                                <li key={g.id} className="tr-pick">
+                                    <GymnastLine g={g} event={event} oneScore onOpen={onOpen} />
+                                    {on ? (
+                                        <span className="tr-pick__added">Added</span>
+                                    ) : (
+                                        <button type="button" className="tr-pick__add" aria-label={`Add ${g.firstName} ${g.lastName}`} onClick={() => add(g)}>
+                                            Add
+                                        </button>
+                                    )}
+                                </li>
+                            );
+                        }
                         return (
                             <li key={g.id}>
                                 <button
@@ -638,9 +704,8 @@ export function FreeAgentPicker({
                                     aria-pressed={on}
                                     onClick={() => onToggle(g)}
                                 >
-                                    {!addButtons && <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
-                                    <GymnastLine g={g} event={event} oneScore={addButtons} />
-                                    {addButtons && <span className="tr-pick__add">Add</span>}
+                                    <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />
+                                    <GymnastLine g={g} event={event} />
                                 </button>
                             </li>
                         );
@@ -652,7 +717,7 @@ export function FreeAgentPicker({
                     Show more ({matches.length - list.length} left)
                 </button>
             )}
-            <p className="tr-fine">Sorted by {event === 'all' ? 'season average' : `${EVENT_SHORT[event]} average`}.</p>
+            <p className="tr-fine">{q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'} {event === 'all' ? 'season average' : `${EVENT_SHORT[event]} average`}.</p>
         </div>
     );
 }
@@ -873,7 +938,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                         return (
                             <li key={t.id} className={`tr-tx tr-tx--${t.kind}`}>
                                 <div className="tr-tx__head">
-                                    <span className={`tr-chip tr-chip--${t.kind}`}>{KIND_LABEL[t.kind]}</span>
+                                    <span className={`tr-chip tr-chip--${t.kind}`}>{t.kind === 'autodraft' && t.note ? t.note : KIND_LABEL[t.kind]}</span>
                                     <time className="tr-muted">{formatWhen(t.createdAt)}</time>
                                     <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
                                 </div>
@@ -902,7 +967,7 @@ function HistoryPanel({ history, teamById, myMemberId }: { history: Transaction[
                                         );
                                     })}
                                 </div>
-                                {t.note && <p className="tr-tx__note">“{t.note}”</p>}
+                                {t.note && t.kind !== 'autodraft' && <p className="tr-tx__note">“{t.note}”</p>}
                             </li>
                         );
                     })}

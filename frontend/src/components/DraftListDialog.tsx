@@ -1,57 +1,64 @@
-import { ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, CloseIcon, Dialog, DotsSixIcon, LoadingIndicator } from 'gymcord-design-system';
-import { api, Gymnast, GYMNAST_SELECT, toGymnast } from '../lib/api';
+import { memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Button, CloseIcon, Dialog, DotsSixIcon, LoadingIndicator, SearchBar } from 'gymcord-design-system';
+import { api, Gymnast } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-import { loadDraftList, MAX_LIST, saveDraftList } from '../lib/draftList';
+import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM } from '../lib/draftList';
 import { draftListGuidePending, finishDraftListGuide } from '../lib/firstRun';
-import { supabase } from '../lib/supabase';
+import { EventAverages } from './EventAverages';
 import { FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_LIST } from '../lib/gymcordList';
+import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { useSeason } from '../lib/SeasonContext';
-import { MOBILE_QUERY } from '../lib/useMediaQuery';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
 import { useToast } from './Toast';
 
-/** How many to suggest listing: other teams want some of the same gymnasts, so go well past the roster size. */
-export function suggestedListLength(rosterSize: number) {
-    return Math.min(MAX_LIST, Math.max(200, rosterSize));
-}
-
-const GUIDE: TourStep[] = [
+const GUIDE_ADD: TourStep[] = [
     {
-        targets: ['.dl-find .tr-pick'],
+        targets: ['.dl-find .tr-pick__add'],
         title: 'Add gymnasts',
-        body: 'Tap Add to put a gymnast at the end of your list. Already have a list? Tap Paste a list.'
+        body: 'Tap Add to put a gymnast at the end of your list, or tap their name for stats. Already have a list? Tap Paste a list.'
     },
     {
         targets: ['.dl-find .tr-fa__filters'],
         title: 'Find who you want',
-        body: 'Search by name or school, or pick an event. Tap the three dots to filter by class, division or conference.'
-    },
+        body: 'Search by name or school, or pick an event. Tap the filter button to narrow it by class, division or conference.'
+    }
+];
+const GUIDE: TourStep[] = [
+    ...GUIDE_ADD,
     {
         // With an empty list there's no row to point at yet.
-        targets: ['.dl-rows li', '.dl-head strong', '.dl-tabs button'],
+        targets: ['.dl-rows li', '.dl-head strong'],
         title: 'Put them in order',
         body: 'Your top choice goes first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
     }
 ];
-const GUIDE_REORDER_STEP = 2;
+/** On phones the list itself is on the Draft tab, behind this pop-up. */
+const PHONE_GUIDE: TourStep[] = [
+    ...GUIDE_ADD,
+    {
+        targets: ['.gds-dialog__actions .gds-button'],
+        title: 'Put them in order',
+        body: 'Tap Done to see your list, top choice first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
+    }
+];
 
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 
 /** A gymnast's place in the list. Tap it to type a new one. */
-function RankNumber({ rank, count, name, onMove }: { rank: number; count: number; name: string; onMove: (to: number, byKeyboard: boolean) => void }) {
+function RankNumber({ rank, count, name, onMove }: { rank: number; count: () => number; name: string; onMove: (to: number, byKeyboard: boolean) => void }) {
     const [draft, setDraft] = useState<string | null>(null);
     // After the keyboard closes the box without a move, focus goes back to the number.
     const refocusRef = useRef(false);
 
     function commit(byKeyboard: boolean) {
         const typed = parseInt(draft ?? '', 10);
-        const to = Number.isNaN(typed) ? rank : Math.min(count, Math.max(1, typed));
+        const to = Number.isNaN(typed) ? rank : Math.min(count(), Math.max(1, typed));
         refocusRef.current = byKeyboard && to === rank;
         setDraft(null);
         if (to !== rank) onMove(to, byKeyboard);
@@ -70,9 +77,9 @@ function RankNumber({ rank, count, name, onMove }: { rank: number; count: number
             type="text"
             inputMode="numeric"
             enterKeyHint="done"
-            maxLength={3}
+            maxLength={4}
             autoFocus
-            aria-label={`New spot for ${name}, 1 to ${count}`}
+            aria-label={`New spot for ${name}, 1 to ${count()}`}
             value={draft}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
@@ -94,6 +101,83 @@ function RankNumber({ rank, count, name, onMove }: { rank: number; count: number
     );
 }
 
+interface RowActions {
+    /** How many gymnasts are on the list. */
+    count: () => number;
+    /** Moves a gymnast, then puts the keyboard focus on whatever `focus` finds. */
+    move: (from: number, to: number, focus?: string) => void;
+    open?: (g: Gymnast) => void;
+    remove?: (g: Gymnast) => void;
+}
+
+/** Callbacks that never change, so moving one gymnast in a long list doesn't redraw every row. */
+function useRowActions(actions: RowActions): RowActions {
+    const latest = useRef(actions);
+    latest.current = actions;
+    const [stable] = useState<RowActions>(() => ({
+        count: () => latest.current.count(),
+        move: (from, to, focus) => latest.current.move(from, to, focus),
+        open: actions.open && ((g) => latest.current.open?.(g)),
+        remove: actions.remove && ((g) => latest.current.remove?.(g))
+    }));
+    return stable;
+}
+
+/** One gymnast on the list. `at` is the row's place on screen, which differs from `index` while searching. */
+const DraftRow = memo(function DraftRow({ g, index, at, canDrag, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; actions: RowActions }) {
+    return (
+        <li>
+            {canDrag && (
+                <button
+                    type="button"
+                    className="dls__grip"
+                    data-grip={g.id}
+                    aria-label={`Move ${fullName(g)}, number ${index + 1}. Use the up and down arrow keys.`}
+                    onKeyDown={(e) => {
+                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                        e.preventDefault();
+                        actions.move(index, index + (e.key === 'ArrowUp' ? -1 : 1), `[data-grip="${g.id}"]`);
+                    }}
+                >
+                    <DotsSixIcon size={20} />
+                </button>
+            )}
+            {/* Typing a number by keyboard stays at this spot on screen, ready for the next one. */}
+            <RankNumber
+                rank={index + 1}
+                count={actions.count}
+                name={fullName(g)}
+                onMove={(to, byKeyboard) => actions.move(index, to - 1, byKeyboard ? `li:nth-child(${at + 1}) .dl-rank` : undefined)}
+            />
+            <GymnastLine g={g} onOpen={actions.open} />
+            {actions.remove && (
+                <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => actions.remove!(g)}>
+                    <CloseIcon size={14} />
+                </button>
+            )}
+        </li>
+    );
+});
+
+/** The list, or just the gymnasts matching a search, each with their place on the full list. */
+function useListSearch(list: Gymnast[] | null) {
+    const [query, setQuery] = useState('');
+    const searching = Boolean(query.trim());
+    const rows = useMemo(() => {
+        const all = list ?? [];
+        if (!searching) return all.map((g, index) => ({ g, index }));
+        const places = new Map(all.map((g, index) => [g.id, index]));
+        return rankBySearch(all, query).map((g) => ({ g, index: places.get(g.id)! }));
+    }, [list, query, searching]);
+    const box = (searching || (list?.length ?? 0) > SEARCH_FROM) && (
+        <div className="dl-search">
+            <SearchBar value={query} onChange={setQuery} placeholder="Search your list" />
+        </div>
+    );
+    const none = searching && rows.length === 0 && <p className="dl-hint">No one on your list matches.</p>;
+    return { rows, searching, box, none };
+}
+
 /**
  * A team's ranked wish list for autodraft. At draft time each team, in turn,
  * gets the highest gymnast on its list who's still free; if the list runs dry,
@@ -103,21 +187,28 @@ function RankNumber({ rank, count, name, onMove }: { rank: number; count: number
 export function DraftListDialog({
     memberId,
     leagueId,
+    rosterSize,
     offerGymcordList,
+    startPasting = false,
     onClose
 }: {
     memberId: number;
     leagueId: number;
+    rosterSize: number;
     /** Offer the community's ranking to start from. Only for autodraft leagues. */
     offerGymcordList: boolean;
+    /** Open straight to Paste a list. */
+    startPasting?: boolean;
     onClose: () => void;
 }) {
     const { user } = useAuth();
+    const season = useSeason();
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [rostered, setRostered] = useState<Map<number, number>>(new Map());
     const [loadFailed, setLoadFailed] = useState(false);
-    const [mobileTab, setMobileTab] = useState<'list' | 'find'>('list');
-    const [pasting, setPasting] = useState(false);
+    const phone = useMediaQuery(MOBILE_QUERY);
+    const [sheet, setSheet] = useState<Gymnast | null>(null);
+    const [pasting, setPasting] = useState(startPasting);
     const [adding, setAdding] = useState(false);
     const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
     const [closing, setClosing] = useState(false);
@@ -181,7 +272,6 @@ export function DraftListDialog({
     function toggle(g: Gymnast) {
         const cur = listRef.current;
         if (cur.some((x) => x.id === g.id)) change(cur.filter((x) => x.id !== g.id), `Removed ${fullName(g)}`);
-        else if (cur.length >= MAX_LIST) setNote({ text: `Your list is full at ${MAX_LIST}` });
         else change([...cur, g], `Added ${fullName(g)} at ${cur.length + 1}`);
     }
 
@@ -195,7 +285,18 @@ export function DraftListDialog({
     }
 
     const hasList = Boolean(list && list.length > 0);
-    useDragToReorder(rowsRef, hasList, (from, to) => {
+    const search = useListSearch(list);
+    const rowActions = useRowActions({
+        count: () => listRef.current.length,
+        move: (from, to, focus) => {
+            if (to < 0 || to >= listRef.current.length) return;
+            focusRef.current = focus ?? null;
+            moveTo(from, to);
+        },
+        open: setSheet,
+        remove: toggle
+    });
+    useDragToReorder(rowsRef, hasList && !search.searching, (from, to) => {
         droppedAtRef.current = Date.now();
         moveTo(from, to);
     });
@@ -211,23 +312,33 @@ export function DraftListDialog({
 
     async function addGymcordList() {
         setAdding(true);
-        const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_LIST).eq('active', true);
-        setAdding(false);
-        if (error) {
-            setNote({ text: tradeErrorMessage(error) });
-            return;
+        try {
+            const added = await gymcordAdditions(listRef.current);
+            if (added.length === 0) setNote({ text: 'Everyone on the Gymcord list is already on yours' });
+            else change([...listRef.current, ...added], `Added ${added.length} from the Gymcord list`);
+        } catch (e) {
+            setNote({ text: tradeErrorMessage(e) });
+        } finally {
+            setAdding(false);
         }
-        const cur = listRef.current;
-        const byId = new Map((data ?? []).map((r: any) => [r.id, toGymnast(r)]));
-        const have = new Set(cur.map((g) => g.id));
-        const added = GYMCORD_LIST.filter((id) => byId.has(id) && !have.has(id))
-            .map((id) => byId.get(id)!)
-            .slice(0, MAX_LIST - cur.length);
-        if (added.length === 0) setNote({ text: 'Everyone on the Gymcord list is already on yours' });
-        else change([...cur, ...added], `Added ${added.length} from the Gymcord list`);
+    }
+
+    /** Rows for a picker search that only finds gymnasts already here, with their number to change. */
+    function listedRows(query: string) {
+        const found = rankBySearch(listRef.current, query);
+        if (found.length === 0) return null;
+        return (
+            <ol className="dl-rows">
+                {found.slice(0, 20).map((g, at) => (
+                    <DraftRow key={g.id} g={g} index={listRef.current.indexOf(g)} at={at} canDrag={false} actions={rowActions} />
+                ))}
+            </ol>
+        );
     }
 
     async function close() {
+        // Escape reaches this pop-up too. Only the stats on top of it should close.
+        if (sheet) return;
         // Letting go of a row outside the pop-up counts as a click there. Don't close for that.
         if (Date.now() - droppedAtRef.current < 100) return;
         // Already told that saving failed, and closing anyway.
@@ -254,14 +365,16 @@ export function DraftListDialog({
     else if (list) status = <span>{saveState === 'saving' ? 'Saving' : saveState === 'saved' ? 'All changes saved' : 'Changes save automatically'}</span>;
 
     const selected = useMemo(() => new Set((list ?? []).map((g) => g.id)), [list]);
-    const canAddGymcord = Boolean(offerGymcordList && list && list.length < MAX_LIST && GYMCORD_LIST.some((id) => !selected.has(id)));
+    const averages = hasList && <EventAverages gymnasts={list!.slice(0, rosterSize)} label={list!.length > rosterSize ? `Your top ${rosterSize}` : 'Your list'} />;
+    const canAddGymcord = Boolean(offerGymcordList && list && GYMCORD_LIST.some((id) => !selected.has(id)));
 
     return (
+        <>
         <Dialog
             open
             size="lg"
             onClose={close}
-            title="Your draft list"
+            title={phone ? 'Add gymnasts' : 'Your draft list'}
             actions={
                 <>
                     <div className="dl-status" role="status">
@@ -274,16 +387,9 @@ export function DraftListDialog({
             {!list ? (
                 <div className="dl-loading">{loadFailed ? <p>Your list didn't load. Close this and try again.</p> : <LoadingIndicator />}</div>
             ) : (
-                <div className={`dl dl--${mobileTab}`}>
-                    <div className="dl-tabs">
-                        <button type="button" className={mobileTab === 'list' ? 'on' : ''} onClick={() => setMobileTab('list')}>
-                            My list ({list.length})
-                        </button>
-                        <button type="button" className={mobileTab === 'find' ? 'on' : ''} onClick={() => setMobileTab('find')}>
-                            Add gymnasts
-                        </button>
-                    </div>
-                    <div className="dl-list">
+                <div className="dl">
+                    {phone && averages}
+                    {!phone && <div className="dl-list">
                         <div className="dl-head">
                             <strong>My list ({list.length})</strong>
                             {hasList && canAddGymcord && (
@@ -292,6 +398,7 @@ export function DraftListDialog({
                                 </button>
                             )}
                         </div>
+                        {averages}
                         {list.length === 0 ? (
                             <>
                                 <p className="dl-hint">The draft takes the highest gymnast on your list who isn't taken yet. {offerGymcordList ? 'Start with the Gymcord list, or add your own.' : 'Add gymnasts one by one, or paste a list.'}</p>
@@ -306,44 +413,17 @@ export function DraftListDialog({
                                 </div>}
                             </>
                         ) : (
-                            <ol className="dl-rows" ref={rowsRef}>
-                                {list.map((g, i) => (
-                                    <li key={g.id}>
-                                        <button
-                                            type="button"
-                                            className="dls__grip"
-                                            data-grip={g.id}
-                                            aria-label={`Move ${fullName(g)}, number ${i + 1}. Use the up and down arrow keys.`}
-                                            onKeyDown={(e) => {
-                                                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                                                e.preventDefault();
-                                                const to = i + (e.key === 'ArrowUp' ? -1 : 1);
-                                                if (to < 0 || to >= list.length) return;
-                                                focusRef.current = `[data-grip="${g.id}"]`;
-                                                moveTo(i, to);
-                                            }}
-                                        >
-                                            <DotsSixIcon size={20} />
-                                        </button>
-                                        <RankNumber
-                                            rank={i + 1}
-                                            count={list.length}
-                                            name={fullName(g)}
-                                            onMove={(to, byKeyboard) => {
-                                                // Stay at this spot in the list, ready for the next one.
-                                                if (byKeyboard) focusRef.current = `li:nth-child(${i + 1}) .dl-rank`;
-                                                moveTo(i, to - 1);
-                                            }}
-                                        />
-                                        <GymnastLine g={g} />
-                                        <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => toggle(g)}>
-                                            <CloseIcon size={14} />
-                                        </button>
-                                    </li>
-                                ))}
-                            </ol>
+                            <>
+                                {search.box}
+                                {search.none}
+                                <ol className="dl-rows" ref={rowsRef}>
+                                    {search.rows.map(({ g, index }, at) => (
+                                        <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
+                                    ))}
+                                </ol>
+                            </>
                         )}
-                    </div>
+                    </div>}
                     <div className="dl-find">
                         <div className="dl-head">
                             <strong>{pasting ? 'Paste a list' : 'Add gymnasts'}</strong>
@@ -354,39 +434,54 @@ export function DraftListDialog({
                         {pasting ? (
                             <DraftListPaste
                                 onList={selected}
-                                room={MAX_LIST - list.length}
                                 onAdd={(gs) => {
                                     change([...listRef.current, ...gs], `Added ${gs.length} from your pasted list`);
                                     setPasting(false);
-                                    setMobileTab('list');
                                 }}
                             />
                         ) : (
-                            <FreeAgentPicker rostered={rostered} selected={selected} onToggle={toggle} multi addButtons />
+                            <FreeAgentPicker
+                                rostered={rostered}
+                                selected={selected}
+                                onToggle={toggle}
+                                multi
+                                addButtons
+                                onOpen={setSheet}
+                                listed={listedRows}
+                            />
                         )}
                     </div>
                     {guide && user && (
                         <SpotlightTour
-                            steps={GUIDE}
+                            steps={phone ? PHONE_GUIDE : GUIDE}
                             canSkip
-                            onStep={(i) => setMobileTab(i === GUIDE_REORDER_STEP ? 'list' : 'find')}
                             onDone={() => {
                                 finishDraftListGuide(user.id);
                                 setGuide(false);
-                                setMobileTab('list');
                             }}
                         />
                     )}
                 </div>
             )}
         </Dialog>
+        <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
+        </>
     );
 }
 
 const SHOW_STEP = 25;
 
-/** The draft list on the league page before the draft runs: drag to reorder here, or open the full editor to add and remove. */
-export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: number; rosterSize: number; onEdit: () => void }) {
+/** The draft list on the league page before the draft runs: reorder and remove here, or open the pop-up to add. */
+export function DraftListSummary({
+    memberId,
+    offerGymcordList,
+    onEdit
+}: {
+    memberId: number;
+    /** Offer the community's ranking to start from. Only for autodraft leagues. */
+    offerGymcordList: boolean;
+    onEdit: (paste?: boolean) => void;
+}) {
     const toast = useToast();
     const season = useSeason();
     const [sheet, setSheet] = useState<Gymnast | null>(null);
@@ -398,38 +493,40 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
     const olRef = useRef<HTMLOListElement>(null);
     const listRef = useRef<Gymnast[]>([]);
     const savedRef = useRef<Gymnast[]>([]);
+    const storedRef = useRef<Set<number>>(new Set());
     const savingRef = useRef<Promise<void> | null>(null);
+    const [adding, setAdding] = useState(false);
     const focusRef = useRef<string | null>(null);
 
     useEffect(() => {
         (async () => {
-            const { data, error } = await supabase.from('draft_list_entries').select(`rank, gymnasts ( ${GYMNAST_SELECT} )`).eq('league_member_id', memberId).order('rank');
-            if (error) {
+            let rows: Gymnast[];
+            try {
+                rows = await loadDraftList(memberId);
+            } catch {
                 setLoadFailed(true);
                 return;
             }
-            const rows = (data ?? []).map((r: any) => toGymnast(r.gymnasts));
             listRef.current = rows;
             savedRef.current = rows;
+            storedRef.current = new Set(rows.map((g) => g.id));
             setList(rows);
         })();
     }, [memberId]);
 
-    // One save at a time, always of the newest order, so quick moves can't land out of order.
+    // One save at a time, always of the newest list, so quick changes can't land out of order.
     async function saveOrder() {
         setStatus('saving');
         while (savedRef.current !== listRef.current) {
             const next = listRef.current;
-            // Updates ranks in place: the list is never empty in the database, even if the draft starts mid-save.
-            const { error } = await supabase
-                .from('draft_list_entries')
-                .upsert(next.map((g, i) => ({ league_member_id: memberId, gymnast_id: g.id, rank: i + 1 })));
-            if (error) {
+            try {
+                await saveDraftList(memberId, next, storedRef.current);
+            } catch {
                 listRef.current = savedRef.current;
                 setList(savedRef.current);
                 setStatus('idle');
                 setNote(null);
-                toast("Your new order didn't save. Check your connection and try again.", 'warning');
+                toast("Your last change didn't save. Check your connection and try again.", 'warning');
                 return;
             }
             savedRef.current = next;
@@ -456,7 +553,23 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
     }
 
     const hasList = Boolean(list && list.length > 0);
-    useDragToReorder(olRef, hasList, moveTo);
+    const search = useListSearch(list);
+    const rowActions = useRowActions({
+        count: () => listRef.current.length,
+        move: (from, to, focus) => {
+            // An arrow key can't push a row past the ones on screen.
+            const byArrow = focus?.startsWith('[data-grip');
+            if (to < 0 || to >= (byArrow ? shown.length : listRef.current.length)) return;
+            focusRef.current = focus ?? null;
+            moveTo(from, to);
+        },
+        open: setSheet,
+        remove: (g) => {
+            const cur = listRef.current;
+            apply(cur.filter((x) => x.id !== g.id), { text: `Removed ${fullName(g)}`, undo: cur });
+        }
+    });
+    useDragToReorder(olRef, hasList && !search.searching, moveTo);
 
     // Moving a row by keyboard drops focus; put it back.
     useLayoutEffect(() => {
@@ -465,15 +578,40 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
         focusRef.current = null;
     }, [list]);
 
-    async function edit() {
-        // The editor loads the list from the database, so let a save in progress finish first.
-        await savingRef.current;
-        onEdit();
+    async function addGymcordList() {
+        setAdding(true);
+        try {
+            const added = await gymcordAdditions(listRef.current);
+            const cur = listRef.current;
+            if (added.length > 0) apply([...cur, ...added], { text: `Added ${added.length} from the Gymcord list`, undo: cur });
+        } catch (e) {
+            toast(tradeErrorMessage(e), 'warning');
+        } finally {
+            setAdding(false);
+        }
     }
 
-    const target = suggestedListLength(rosterSize);
-    const shown = (list ?? []).slice(0, limit);
-    const left = (list?.length ?? 0) - shown.length;
+    async function edit(paste = false) {
+        // The editor loads the list from the database, so let a save in progress finish first.
+        await savingRef.current;
+        onEdit(paste);
+    }
+
+    const canAddGymcord = offerGymcordList && list && GYMCORD_LIST.some((id) => !list.some((g) => g.id === id));
+    const shown = search.rows.slice(0, limit);
+    const bar = (
+        <div className="dls__bar" role="status">
+            {note && (
+                <>
+                    <span>{note.text}{status === 'saving' ? '. Saving' : ''}</span>
+                    <button type="button" onClick={() => apply(note.undo, null)}>
+                        Undo
+                    </button>
+                </>
+            )}
+        </div>
+    );
+    const left = search.rows.length - shown.length;
     return (
         <section className="dls">
             <div className="dls__head">
@@ -482,8 +620,8 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                     {hasList && <span className="dls__count">{list!.length}</span>}
                 </h3>
                 {hasList && (
-                    <Button variant="secondary" onClick={edit}>
-                        Add or remove
+                    <Button variant="secondary" onClick={() => edit()}>
+                        Add gymnasts
                     </Button>
                 )}
             </div>
@@ -491,56 +629,45 @@ export function DraftListSummary({ memberId, rosterSize, onEdit }: { memberId: n
                 loadFailed ? <p className="dls__sub">Your list didn't load. Refresh the page to try again.</p> : <LoadingIndicator />
             ) : list.length === 0 ? (
                 <div className="dls__empty">
+                    {bar}
                     <p className="dls__sub">Rank the gymnasts you want. The draft gives you the highest one who isn't taken yet.</p>
-                    <Button onClick={onEdit}>Build my draft list</Button>
-                    <p className="dls__sub">No list? You'll get the best healthy gymnast left.</p>
+                    {offerGymcordList && (
+                        <>
+                            <Button disabled={adding} onClick={addGymcordList}>
+                                {adding ? 'Adding' : 'Start with the Gymcord list'}
+                            </Button>
+                            <p className="dls__sub">{GYMCORD_LIST.length} gymnasts ranked by the Gymcord community. Reorder it however you like.</p>
+                        </>
+                    )}
+                    <div className="dls__starts">
+                        <Button variant={offerGymcordList ? 'secondary' : 'primary'} onClick={() => edit()}>
+                            Pick my own
+                        </Button>
+                        <Button variant="secondary" onClick={() => edit(true)}>
+                            Paste a list
+                        </Button>
+                    </div>
+                    <p className="dls__sub">No list by draft time? You'll get the best healthy gymnast left each turn.</p>
                 </div>
             ) : (
                 <>
-                    <div className="dls__bar" role="status">
-                        {note ? (
-                            <>
-                                <span>{note.text}{status === 'saving' ? ". Saving" : ""}</span>
-                                <button type="button" onClick={() => apply(note.undo, null)}>
-                                    Undo
-                                </button>
-                            </>
-                        ) : (
-                            <span>{list.length < target ? `Top choice first. Aim for ${target} or more, since other teams want the same gymnasts.` : 'Top choice first. Drag the dots, or tap a number to type a new spot.'}</span>
-                        )}
-                    </div>
+                    {bar}
+                    {search.box}
+                    {search.none}
                     <ol className="dls__list" ref={olRef}>
-                        {shown.map((g, i) => (
-                            <li key={g.id}>
-                                <button
-                                    type="button"
-                                    className="dls__grip"
-                                    data-grip={g.id}
-                                    aria-label={`Move ${g.firstName} ${g.lastName}, number ${i + 1}. Use the up and down arrow keys.`}
-                                    onKeyDown={(e) => {
-                                        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                                        e.preventDefault();
-                                        const to = i + (e.key === 'ArrowUp' ? -1 : 1);
-                                        if (to < 0 || to >= shown.length) return;
-                                        focusRef.current = `[data-grip="${g.id}"]`;
-                                        moveTo(i, to);
-                                    }}
-                                >
-                                    <DotsSixIcon size={20} />
-                                </button>
-                                <RankNumber rank={i + 1} count={list.length} name={fullName(g)} onMove={(to, byKeyboard) => {
-                                    // Stay at this spot in the list, ready for the next one.
-                                    if (byKeyboard) focusRef.current = `li:nth-child(${i + 1}) .dl-rank`;
-                                    moveTo(i, to - 1);
-                                }} />
-                                <GymnastLine g={g} onOpen={setSheet} />
-                            </li>
+                        {shown.map(({ g, index }, at) => (
+                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
                         ))}
                     </ol>
                     <div className="dls__foot">
                         {left > 0 && (
                             <button type="button" className="dls__more" onClick={() => setLimit((n) => n + SHOW_STEP)}>
                                 Show {Math.min(SHOW_STEP, left)} more
+                            </button>
+                        )}
+                        {canAddGymcord && !search.searching && (
+                            <button type="button" className="dl-link" disabled={adding} onClick={addGymcordList}>
+                                {adding ? 'Adding' : 'Add the Gymcord list'}
                             </button>
                         )}
                     </div>

@@ -17,6 +17,14 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
 
+/** The signed-in person's own Discord photo at header size, or null if Discord didn't send one. */
+function discordPhoto(url: unknown): string | null {
+    if (typeof url !== 'string' || !url.startsWith('https://cdn.discordapp.com/')) return null;
+    const photo = new URL(url);
+    photo.searchParams.set('size', '64');
+    return photo.href;
+}
+
 async function loadUser(): Promise<User | null> {
     const {
         data: { session }
@@ -43,6 +51,7 @@ async function loadUser(): Promise<User | null> {
         id: session.user.id,
         email: session.user.email ?? null,
         displayName: profile?.display_name || session.user.user_metadata?.full_name || 'Player',
+        photoUrl: discordPhoto(session.user.user_metadata?.avatar_url),
         role: profile?.role || 'player'
     };
 }

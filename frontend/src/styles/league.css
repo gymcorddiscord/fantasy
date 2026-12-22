@@ -68,19 +68,31 @@
 .dl-remove { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: pointer; }
 .dl-remove:hover { color: var(--text-primary); }
 .dl .tr-pick-list { gap: 0; }
-.dl .tr-pick, .dl .tr-pick--on { min-height: 52px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: none; }
+.dl .tr-pick, .dl .tr-pick--on { cursor: default; min-height: 52px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; background: none; }
 .dl .tr-pick .tr-g { flex-wrap: nowrap; }
 .dl .tr-pick .tr-g__text { min-width: 0; }
-.tr-pick__add { flex: none; box-sizing: border-box; width: 76px; padding: 8px 0; border: 1px solid var(--border-default); border-radius: var(--radius-pill); font-size: 0.88rem; font-weight: 700; text-align: center; }
+.dl .tr-pick .tr-g__name { white-space: normal; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--text-tertiary); text-underline-offset: 3px; }
+.dl-find .tr-muted { margin: 8px 0; }
+.tr-pick__add, .tr-pick__added { flex: none; box-sizing: border-box; width: 76px; min-height: 40px; padding: 0; font: inherit; font-size: 0.88rem; font-weight: 700; text-align: center; }
+.tr-pick__add { border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-primary); cursor: pointer; }
+.tr-pick__added { user-select: none; -webkit-user-select: none; display: grid; place-items: center; color: var(--text-secondary); }
 .tr-fa__row { position: relative; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .pf { display: contents; }
 .pf__button { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .pf__button:hover, .pf__button[aria-expanded='true'] { color: var(--text-primary); }
 .pf__button--on { background: var(--selected); color: var(--text-primary); }
-.pf__panel { position: absolute; top: calc(100% + 4px); right: 0; z-index: 3; box-sizing: border-box; width: 280px; padding: 12px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-lg, 16px); background: var(--bg-1); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
-.pf__panel label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 0.92rem; }
-.pf__panel select { width: 150px; min-height: 40px; font-size: 16px; }
-@media (max-width: 760px) { .pf__panel { position: static; width: 100%; margin-top: 4px; padding: 4px 12px; box-shadow: none; } }
+.pf__panel { position: absolute; top: calc(100% + 4px); right: 0; z-index: 3; box-sizing: border-box; width: 390px; max-width: 100%; padding: 12px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-lg, 16px); background: var(--bg-1); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); }
+.pf__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; font-size: 0.92rem; }
+.pf__row select { width: 150px; min-height: 40px; font-size: 16px; }
+.pf__row input { width: 22px; height: 22px; margin: 0 9px 0 0; accent-color: var(--text-secondary); }
+.pf__choices { display: flex; gap: 4px; }
+.pf__choices button { min-width: 44px; height: 44px; padding: 0 8px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pf__choices button[aria-pressed='true'] { background: var(--selected); color: var(--text-primary); }
+.pf__foot { display: flex; align-items: center; min-height: 60px; }
+.pf__show { height: 44px; margin-left: auto; padding: 0 18px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pf__tags { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.pf__tags button { height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--selected); color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+@media (max-width: 760px) { .pf__panel { width: 100%; } }
 .dl-paste { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .dl-paste > .gds-textfield, .dl-paste__check { width: 100%; }
 .dl-paste p { margin: 0; color: var(--text-secondary); }
@@ -90,7 +102,7 @@
 .dl-paste__choices { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .dl-paste__choices button { min-height: 44px; padding: 0 14px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
 .dl-paste__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
-.tr-pick:hover .tr-pick__add { border-color: var(--text-secondary); }
+.tr-pick__add:hover { border-color: var(--text-secondary); }
 .dl-status { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--text-secondary); font-size: 0.88rem; }
 .dl-status span { min-width: 0; line-height: 1.3; }
 .dl-status button { flex: none; min-height: 44px; }
@@ -100,8 +112,20 @@
     /* Both lists scroll on their own and end above the buttons, so the pop-up itself never scrolls. */
     .dl { min-height: 50vh; }
     .dl .dl-rows { max-height: max(180px, calc(85vh - 240px)); }
+    .dl .ea ~ .dl-rows { max-height: max(180px, calc(85vh - 336px)); }
     .dl .dl-find .tr-pick-list { max-height: max(180px, calc(85vh - 410px)); }
 }
+/* Gymnasts and average per event, for a team or the top of a draft list. */
+.ea { margin: 0 0 12px; }
+.ea__label { margin: 0 0 6px; font-size: 0.85rem; font-weight: 700; }
+.ea__label span { color: var(--text-secondary); font-weight: 400; }
+.ea__events { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.ea__events li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: var(--radius-md); background: var(--bg-1); font-size: 0.85rem; }
+.ea__event { color: var(--text-secondary); }
+.ea__event strong { color: var(--text-primary); }
+.ea__avg { font-size: 0.85rem; white-space: nowrap; }
+.ea__full strong { color: var(--text-secondary); }
+.tr-card .ea__events li { background: var(--bg-2); }
 .dl-tabs { display: none; }
 .dl-find { min-width: 0; }
 @media (max-width: 760px) {
@@ -119,10 +143,10 @@
     .dl-rows { overflow: visible; }
     .dl-head strong { display: none; }
     .dl-paste__check { max-height: none; }
-    /* Long lists: the tabs stay in reach. */
-    .dl > .dl-tabs { position: sticky; top: 0; z-index: 2; padding-bottom: 8px; background: var(--bg-2); }
-    .dl--list .dl-find { display: none; }
-    .dl--find .dl-list { display: none; }
+    .dl > .ea { margin: 4px 0 0; }
+    .dl-find .dl-head { margin: 0; }
+    /* Search and filters stay in reach down a long list. */
+    .dl-find .tr-fa__filters { position: sticky; top: 0; z-index: 2; padding-bottom: 6px; background: var(--bg-2); }
     .lg-panel { padding: 14px; }
 }
 .dl-hint { margin: 0 0 6px; color: var(--text-secondary); font-size: 0.85rem; line-height: 1.45; }
@@ -142,7 +166,7 @@
 .dls .tr-g { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .dls .tr-g__text { min-width: 0; }
 .dls .tr-g__evs { display: none; }
-.dls .tr-g__name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dls .tr-g__name { display: block; white-space: normal; overflow-wrap: anywhere; }
 /* Grabbers sit on the right, in from the screen edge. touch-action stays on so a swipe over them scrolls. */
 .dls__list li { padding-right: 12px; user-select: none; -webkit-user-select: none; }
 .dls__grip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-tertiary); cursor: grab; -webkit-touch-callout: none; }
@@ -195,6 +219,7 @@
     .draft-side__link { min-height: 44px; display: inline-flex; align-items: center; }
 }
 @media (max-width: 600px) {
+    .roster-page.draft-page { gap: 12px; }
     .roster-page.draft-page .dls { padding: 16px; }
     .dls__head { gap: 10px; }
     .dls__title { font-size: 1.1rem; }
@@ -203,3 +228,9 @@
 .draft-side .lg-panel { margin: 0; padding: 0; border: 0; background: none; gap: 14px; }
 .draft-side .lg-panel .tr-h2 { display: none; }
 .draft-side .lg-panel .tr-meta { margin: 0; }
+.dls__starts { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Only there after a change, so the list starts right under its title. */
+.dls__bar:empty { display: none; }
+.dl-search { margin-bottom: 8px; }
+/* Long lists: rows off screen aren't drawn until they scroll in. */
+.dl-rows li { content-visibility: auto; contain-intrinsic-size: auto 52px; }

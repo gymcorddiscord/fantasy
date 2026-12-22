@@ -5,7 +5,7 @@ import { waiverRunLocal } from './season';
  * enforced in the database; this file only shapes data for the Trades page.
  */
 import { supabase } from './supabase';
-import { Gymnast, GYMNAST_SELECT, toGymnast } from './api';
+import { Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
 
 export type ClaimStatus = 'pending' | 'won' | 'lost' | 'invalid' | 'cancelled';
 
@@ -214,9 +214,9 @@ export interface TradeRequest {
     updatedAt: string;
 }
 
-/** Requests are open in no-trade leagues and in waiver leagues that allow injury trades. */
+/** Requests are open in host-approved leagues and in waiver leagues that allow injury trades. */
 export function tradeRequestsOpen(league: { tradeMode: string; manualInjuryTrades: boolean }) {
-    return league.tradeMode !== 'waiver' || league.manualInjuryTrades;
+    return league.tradeMode === 'no_trades' || (league.tradeMode === 'waiver' && league.manualInjuryTrades);
 }
 
 async function hydrateRequests(rows: any[]): Promise<TradeRequest[]> {
@@ -319,8 +319,26 @@ export function waiverDayLabel(v: string | null | undefined): string {
     return waiverRunLocal(v);
 }
 
+/** Name of each trade setting, as hosts pick it. */
+export const TRADE_MODE_LABEL: Record<TradeMode, string> = {
+    waiver: 'Waiver wire',
+    no_trades: 'Host-approved trades',
+    none: 'No trades'
+};
+
+/** In a no-trades league, rosters lock after a draft on this site, or when Week 1 locks if players add their own teams. */
+export function noTradesLocked(league: Pick<League, 'tradeMode' | 'draftStyle' | 'autodraftCompletedAt'>, weekOneLocked: boolean) {
+    return league.tradeMode === 'none' && (weekOneLocked || (league.draftStyle !== 'previously_drafted' && Boolean(league.autodraftCompletedAt)));
+}
+
+/** "Rosters lock after the draft", for no-trades leagues. */
+export function noTradesLockText(draftStyle: League['draftStyle']) {
+    return draftStyle === 'previously_drafted' ? 'Rosters lock when Week 1 locks' : 'Rosters lock after the draft';
+}
+
 /** One line on how roster changes work in this league, from its current settings. */
 export function tradeRulesSummary(league: {
+    draftStyle: League['draftStyle'];
     tradeMode: string;
     manualInjuryTrades: boolean;
     seasonEndingOnly?: boolean;
@@ -328,6 +346,7 @@ export function tradeRulesSummary(league: {
     waiverProcessDay?: string | null;
 }): string {
     const parts: string[] = [];
+    if (league.tradeMode === 'none') return `No trades. ${noTradesLockText(league.draftStyle)}.`;
     if (league.tradeMode === 'waiver') {
         parts.push(`Waivers run ${waiverDayLabel(league.waiverProcessDay)}`);
         if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Swaps for season-ending injuries need the league host’s OK' : 'Injury swaps need the league host’s OK');

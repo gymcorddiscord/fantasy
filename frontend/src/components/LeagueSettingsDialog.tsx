@@ -1,4 +1,4 @@
-import { waiverDayLabel } from '../lib/trades';
+import { noTradesLockText, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, DateTimePicker, Dialog, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { autodraftDeadline, formatLock } from '../lib/season';
@@ -228,8 +228,9 @@ export function LeagueSettingsDialog({
                             value={tradeMode}
                             onChange={setTradeMode}
                             options={[
-                                { value: 'waiver' as TradeMode, label: 'Waiver wire' },
-                                { value: 'no_trades' as TradeMode, label: 'Host-approved trades' }
+                                { value: 'waiver' as TradeMode, label: 'Waivers' },
+                                { value: 'no_trades' as TradeMode, label: 'Host-approved' },
+                                { value: 'none' as TradeMode, label: 'No trades' }
                             ]}
                         />
                         {tradeMode === 'waiver' ? (
@@ -248,7 +249,7 @@ export function LeagueSettingsDialog({
                                     Let teams ask you for an injury swap outside of waivers. You approve each one.
                                 </label>
                             </>
-                        ) : (
+                        ) : tradeMode === 'none' ? null : (
                             <label className="ls-check">
                                 <input type="checkbox" checked={lateAdds} onChange={(e) => setLateAdds(e.target.checked)} />
                                 Let teams fill open roster spots from the draft pool after Week 1 locks
@@ -257,10 +258,15 @@ export function LeagueSettingsDialog({
                         {league.tradeMode === 'waiver' && tradeMode !== 'waiver' && (
                             <p className="ls-warn">If you turn off the waiver wire, every pending claim is canceled.</p>
                         )}
+                        {tradeMode === 'none' && tradeRequestsOpen(league) && (
+                            <p className="ls-warn">Trade requests you haven't answered are canceled.</p>
+                        )}
                         <TextField label="House rules (optional, shown on League info)" value={rules} onChange={setRules} multiline rows={3} />
                         <p className="ls-fine">
                             {tradeMode === 'waiver'
                                 ? 'You can also move gymnasts yourself, from the Host tab in Trades.'
+                                : tradeMode === 'none'
+                                ? `${noTradesLockText(league.draftStyle)}. You can still move a gymnast yourself, to fix a mistake, from the Host tab in Trades.`
                                 : 'Teams ask you for swaps with the draft pool. Approve or decline them on the Host tab in Trades.'}
                         </p>
                     </div>
@@ -270,9 +276,9 @@ export function LeagueSettingsDialog({
                     <div className="ls-section">
                         {canSetDraftTime && (
                             <div className="ls-field">
-                                <DateTimePicker label="Autodraft time" value={draftAt} onChange={setDraftAt} />
+                                <DateTimePicker label={league.draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={draftAt} onChange={setDraftAt} />
                                 <p className={`cl-deadline${draftTooLate || draftInPast ? ' cl-deadline--error' : ''}`} role={draftTooLate || draftInPast ? 'alert' : undefined}>
-                                    {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The autodraft has to run by {formatLock(draftDeadline)}.
+                                    {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(draftDeadline)}.
                                 </p>
                             </div>
                         )}

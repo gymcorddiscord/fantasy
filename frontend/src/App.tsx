@@ -11,6 +11,7 @@ import { FeedbackButton } from './components/FeedbackButton';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
 import { IS_TEST_SITE } from './lib/season';
+import { LIVE_DRAFTS } from './lib/liveDraft';
 import { takePendingJoinCode } from './lib/pendingJoin';
 import { api } from './lib/api';
 import { isPreDraft } from './lib/predraft';
@@ -31,9 +32,11 @@ const LeagueInfo = lazyPage(() => import('./pages/LeagueInfo'), 'LeagueInfo');
 const DraftResults = lazyPage(() => import('./pages/DraftResults'), 'DraftResults');
 const Trades = lazyPage(() => import('./pages/Trades'), 'Trades');
 const LiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraft');
+const PracticeLiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'PracticeLiveDraft');
 const LiveDraftEntry = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraftEntry');
 const Credits = lazyPage(() => import('./pages/Credits'), 'Credits');
 const Updates = lazyPage(() => import('./pages/Updates'), 'Updates');
+const AddToPhone = lazyPage(() => import('./pages/AddToPhone'), 'AddToPhone');
 const AdminScoresImport = lazyPage(() => import('./pages/AdminScoresImport'), 'AdminScoresImport');
 const Admin = lazyPage(() => import('./pages/Admin'), 'Admin');
 
@@ -312,20 +315,29 @@ function Shell() {
                                     </RequireAuth>
                                 }
                             />
-                            {/* Practice live draft. Test site only until picks are shared between players. */}
+                            {/* Leagues that chose a live draft hold it at /draft, and can practice at /draft/practice. /live-draft is a sample, test site only. */}
                             {IS_TEST_SITE && <Route path="/live-draft" element={<LiveDraftEntry />} />}
-                            {IS_TEST_SITE && (
+                            <Route
+                                path="/leagues/:membershipId/draft"
+                                element={
+                                    <RequireAuth>
+                                        <LiveDraft />
+                                    </RequireAuth>
+                                }
+                            />
+                            {LIVE_DRAFTS && (
                                 <Route
-                                    path="/leagues/:membershipId/draft"
+                                    path="/leagues/:membershipId/draft/practice"
                                     element={
                                         <RequireAuth>
-                                            <LiveDraft />
+                                            <PracticeLiveDraft />
                                         </RequireAuth>
                                     }
                                 />
                             )}
                             <Route path="/credits" element={<Credits />} />
                             <Route path="/updates" element={<Updates />} />
+                            <Route path="/add-to-phone" element={<AddToPhone />} />
                             <Route path="*" element={<Navigate to="/" replace />} />
                         </Routes>
                     </Suspense>

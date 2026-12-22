@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { announceLeaguesChanged, queueSwitcherTour } from '../lib/firstRun';
 import {
     BooksIcon,
     Button,
     ButterflyIcon,
+    ChatIcon,
     CheckIcon,
     ClipboardTextIcon,
+    ClockIcon,
     CoinsIcon,
     ConfettiIcon,
     CopyIcon,
@@ -45,14 +47,14 @@ import {
     UnicornIcon,
     YinYangIcon
 } from 'gymcord-design-system';
-import { api, DraftOrder, DraftStyle, LeagueIcon, TradeMode, WaiverPriority } from '../lib/api';
-import { StepIndicator } from '../components/StepIndicator';
+import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, TradeMode, WaiverPriority } from '../lib/api';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
-import { autodraftDeadline, formatLock, now } from '../lib/season';
+import { autodraftDeadline, formatLock, formatWhen, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
-import { waiverDayLabel } from '../lib/trades';
+import { noTradesLockText, TRADE_MODE_LABEL, waiverDayLabel } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
+import { LIVE_DRAFTS } from '../lib/liveDraft';
 
 export const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.Element }[] = [
     { value: 'books', label: 'Books', icon: <BooksIcon size={20} /> },
@@ -85,7 +87,7 @@ export const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.
     { value: 'yin-yang', label: 'Yin yang', icon: <YinYangIcon size={20} /> }
 ];
 
-const STEP_LABELS = ['Details', 'Rules', 'Draft', 'Trades'];
+const STEP_TITLES = ['Name your league', 'How do teams score?', 'How are you drafting?', 'How do rosters change after the draft?'];
 
 export const PRESETS: { label: string; rosterSize: number; upCount: number; countScore: number }[] = [
     { label: 'Standard', rosterSize: 20, upCount: 10, countScore: 5 },
@@ -157,6 +159,72 @@ async function launchConfetti() {
     })();
 }
 
+/** "EST": the viewer's time zone on that date. */
+function zoneName(d: Date): string {
+    return new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? '';
+}
+
+interface NumberStepperProps {
+    label: string;
+    hint?: string;
+    value: number;
+    min: number;
+    max: number;
+    onChange: (n: number) => void;
+}
+
+/** Minus and plus around a number you can also type. Typing only takes effect when you leave the box, so "15" isn't corrected after the "1". */
+function NumberStepper({ label, hint, value, min, max, onChange }: NumberStepperProps) {
+    const [typed, setTyped] = useState<string | null>(null);
+
+    function commit() {
+        if (typed !== null && typed.trim() !== '') {
+            const n = clamp(Number(typed), min, max);
+            if (n !== value) onChange(n);
+        }
+        setTyped(null);
+    }
+
+    return (
+        <div className="cl-stepper">
+            <span className="cl-stepper__label">
+                {label}
+                {hint && <small>{hint}</small>}
+            </span>
+            <button type="button" aria-label={`Fewer: ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>
+                −
+            </button>
+            <input
+                type="text"
+                inputMode="numeric"
+                className="cl-stepper__input"
+                aria-label={label}
+                value={typed ?? value}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setTyped(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                onBlur={commit}
+                onKeyDown={(e) => e.key === 'Enter' && commit()}
+            />
+            <button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
+                +
+            </button>
+        </div>
+    );
+}
+
+/** Settings most hosts leave alone, folded into one line that shows the current choice. */
+function MoreOptions({ title, current, children }: { title: string; current?: string; children: React.ReactNode }) {
+    return (
+        <details className="cl-more">
+            <summary>
+                {title}
+                {current && <span>{current}</span>}
+            </summary>
+            <div className="cl-more__body">{children}</div>
+        </details>
+    );
+}
+
 interface ChoiceCardProps {
     selected: boolean;
     icon: React.ReactNode;
@@ -192,6 +260,8 @@ export function CreateLeague() {
     const [formError, setFormError] = useState<string | null>(null);
 
     const [created, setCreated] = useState(false);
+    // The league saved but the host's team didn't: the next try only adds the team.
+    const [savedLeague, setSavedLeague] = useState<League | null>(null);
     const [createdLeague, setCreatedLeague] = useState<Awaited<ReturnType<typeof api.createLeague>>['league'] | null>(null);
     const [createdMembership, setCreatedMembership] = useState<Awaited<ReturnType<typeof api.createLeague>>['membership'] | null>(null);
     const [linkCopied, setLinkCopied] = useState(false);
@@ -211,16 +281,32 @@ export function CreateLeague() {
         function onDocClick(e: MouseEvent) {
             if (iconPickerRef.current && !iconPickerRef.current.contains(e.target as Node)) setIconPickerOpen(false);
         }
-        function onKeyDown(e: KeyboardEvent) {
-            if (e.key === 'Escape') setIconPickerOpen(false);
-        }
         document.addEventListener('mousedown', onDocClick);
-        document.addEventListener('keydown', onKeyDown);
-        return () => {
-            document.removeEventListener('mousedown', onDocClick);
-            document.removeEventListener('keydown', onKeyDown);
-        };
+        return () => document.removeEventListener('mousedown', onDocClick);
     }, [iconPickerOpen]);
+
+    // A stray click outside the pop-up doesn't close it, and Escape closes an open
+    // menu (icons, date, waiver day) before it closes the pop-up itself.
+    useEffect(() => {
+        if (!createLeagueOpen || created) return;
+        function onClick(e: MouseEvent) {
+            if ((e.target as Element).classList.contains('gds-dialog-backdrop')) e.stopPropagation();
+        }
+        function onKeyDown(e: KeyboardEvent) {
+            if (e.key !== 'Escape') return;
+            const openMenu = document.querySelector<HTMLElement>('.gds-dialog [aria-expanded="true"]');
+            if (!openMenu) return;
+            e.stopImmediatePropagation();
+            openMenu.click();
+            openMenu.focus();
+        }
+        document.addEventListener('click', onClick, true);
+        document.addEventListener('keydown', onKeyDown, true);
+        return () => {
+            document.removeEventListener('click', onClick, true);
+            document.removeEventListener('keydown', onKeyDown, true);
+        };
+    }, [createLeagueOpen, created]);
 
     const [rosterSize, setRosterSize] = useState(20);
     const [upCount, setUpCount] = useState(10);
@@ -261,14 +347,20 @@ export function CreateLeague() {
         setActivePresetLabel(null);
     }
 
-    const autodraftTooLate = draftStyle === 'autodraft' && autodraftStart.getTime() > autodraftDeadline().getTime();
-    const autodraftInPast = draftStyle === 'autodraft' && autodraftStart.getTime() <= season.now.getTime();
+    const draftsOnSite = draftStyle !== 'previously_drafted';
+    const autodraftTooLate = draftsOnSite && autodraftStart.getTime() > autodraftDeadline().getTime();
+    const autodraftInPast = draftsOnSite && autodraftStart.getTime() <= season.now.getTime();
     const autodraftClosed = season.now.getTime() >= autodraftDeadline().getTime();
     const badDraftTime = autodraftTooLate || autodraftInPast;
     const step0Valid =
         leagueName.trim().length > 0 &&
         (hostPlaying === 'No' || (teamName.trim().length > 0 && teamColors.length === 2));
     const isWaiver = tradeMode === 'waiver';
+    const pickOrderNow =
+        DRAFT_ORDER_OPTIONS.find((o) => o.value === draftOrder)!.label.split(' (')[0] +
+        (draftStyle === 'autodraft' ? (firstPick === 'random' ? ', random team first' : ', first to join goes first') : '');
+    const waiverOrderNow = WAIVER_PRIORITY_OPTIONS.find((o) => o.value === waiverPriority)!.label.split(':')[0];
+    const injuryNow = manualInjuryTrades === 'No' ? 'no injury swaps' : seasonEndingOnly === 'Yes' ? 'season-ending swaps' : 'injury swaps';
 
     // Each step starts at its top, not wherever the last one was scrolled to.
     useEffect(() => {
@@ -276,6 +368,7 @@ export function CreateLeague() {
     }, [step, created]);
 
     function goBack() {
+        setFormError(null);
         setStep((s) => Math.max(0, s - 1));
     }
     function goNext() {
@@ -298,15 +391,16 @@ export function CreateLeague() {
                 upCount,
                 countScore,
                 draftStyle,
-                draftOrder: draftStyle === 'autodraft' ? draftOrder : null,
-                autodraftStartAt: draftStyle === 'autodraft' ? autodraftStart : null,
+                draftOrder: draftsOnSite ? draftOrder : null,
+                autodraftStartAt: draftsOnSite ? autodraftStart : null,
                 randomDraftOrder: draftStyle === 'autodraft' && firstPick === 'random',
                 tradeMode,
                 manualInjuryTrades: manualInjuryTrades === 'Yes',
                 seasonEndingOnly: seasonEndingOnly === 'Yes',
                 waiverProcessDay: isWaiver ? waiverProcessDay : null,
                 waiverPriority: isWaiver ? waiverPriority : null,
-                leagueIcon
+                leagueIcon,
+                savedLeague
             });
             setCreatedLeague(result.league);
             setCreatedMembership(result.membership);
@@ -318,8 +412,15 @@ export function CreateLeague() {
             if (user) queueSwitcherTour(user.id);
             if (result.membership) navigate(`/leagues/${result.membership.id}`);
             launchConfetti();
-        } catch {
-            setFormError("Couldn't create your league. Try again.");
+        } catch (e) {
+            if (e instanceof LeagueTeamNotSavedError) {
+                setSavedLeague(e.league);
+                setFormError(
+                    hostPlaying === 'Yes' ? "Your league was saved, but your team wasn't. Try again to add it." : "Your league was saved, but we couldn't finish setting it up. Try again."
+                );
+            } else {
+                setFormError("Couldn't create your league. Try again.");
+            }
         } finally {
             setSubmitting(false);
         }
@@ -339,16 +440,25 @@ export function CreateLeague() {
         setTimeout(() => setCodeCopied(false), 2000);
     }
 
-    // This is a persistently-mounted modal now, not a page that unmounts on
-    // navigation — reset back to a blank step 0 on close (however it closes:
-    // the X, backdrop, Escape, Cancel, or after finishing) so the next open
-    // always starts fresh instead of showing whatever was left over.
+    // The pop-up stays mounted, so closing it (the X or Escape) keeps what was
+    // entered for the next time it opens.
+    function handleDismiss() {
+        if (savedLeague) {
+            announceLeaguesChanged();
+            handleClose();
+        } else {
+            closeCreateLeague();
+        }
+    }
+
+    // Cancel, or finishing, starts the next league from blank.
     function handleClose() {
         closeCreateLeague();
         setStep(0);
         setSubmitting(false);
         setFormError(null);
         setCreated(false);
+        setSavedLeague(null);
         setCreatedLeague(null);
         setCreatedMembership(null);
         setLinkCopied(false);
@@ -357,6 +467,7 @@ export function CreateLeague() {
         setThemeText('');
         setHostPlaying('Yes');
         setTeamName('');
+        setTeamColors([]);
         setLeagueIcon('star');
         setIconPickerOpen(false);
         setRosterSize(20);
@@ -374,9 +485,17 @@ export function CreateLeague() {
         setWaiverPriority('reverse_snake');
     }
 
-    // The league page is already open underneath, so an autodraft host only
+    // Entries are kept while the pop-up is closed, but not for the next person to log in here.
+    const enteredBy = useRef(user?.id);
+    useEffect(() => {
+        if (enteredBy.current && enteredBy.current !== user?.id) handleClose();
+        enteredBy.current = user?.id;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user?.id]);
+
+    // The league page is already open underneath, so a host who drafts on the site only
     // has to close this to reach their draft list.
-    const addsRoster = createdLeague?.draftStyle !== 'autodraft' && season.phase === 'preseason';
+    const addsRoster = createdLeague?.draftStyle === 'previously_drafted' && season.phase === 'preseason';
     function handleNextStep() {
         if (!createdMembership) return;
         const id = createdMembership.id;
@@ -396,22 +515,13 @@ export function CreateLeague() {
                     <Heading level={2}>{createdLeague.name} is ready</Heading>
                     <Text tone="secondary">Send this link to your players. They'll log in with Discord and set up a team.</Text>
 
-                        <div className="invite-code-box">
-                            <span className="invite-code-box__value invite-code-box__value--link">
-                                {`${window.location.origin}${import.meta.env.BASE_URL}#/join/${createdLeague.joinCode}`}
-                            </span>
-                            <button type="button" className="copy-btn" onClick={copyInviteLink} aria-label="Copy invite link">
-                                {linkCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />} {linkCopied ? 'Copied' : 'Copy'}
-                            </button>
-                        </div>
-                        <div className="invite-code-box">
-                            <span className="invite-code-box__value">
-                                <span className="invite-code-box__label">Code</span> {createdLeague.joinCode}
-                            </span>
-                            <button type="button" className="copy-btn" onClick={copyInviteCode} aria-label="Copy invite code">
-                                {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />} {codeCopied ? 'Copied' : 'Copy'}
-                            </button>
-                        </div>
+                        <Button onClick={copyInviteLink} style={{ width: '100%' }}>
+                            {linkCopied ? 'Link copied' : 'Copy invite link'}
+                        </Button>
+                        <button type="button" className="copy-btn cl-code" onClick={copyInviteCode}>
+                            {codeCopied ? 'Code copied' : 'Or share the code'} <strong>{createdLeague.joinCode}</strong>
+                            {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+                        </button>
 
                         <dl className="summary-card">
                             {createdMembership?.isPlaying ? (
@@ -426,6 +536,14 @@ export function CreateLeague() {
                                 </div>
                             )}
                             <div className="summary-card__row">
+                                <dt>Draft</dt>
+                                <dd>
+                                    {createdLeague.draftStyle === 'previously_drafted' || !createdLeague.autodraftStartAt
+                                        ? 'We draft ourselves'
+                                        : `${createdLeague.draftStyle === 'live' ? 'Live draft' : 'Autodraft'}, ${formatWhen(createdLeague.autodraftStartAt)}`}
+                                </dd>
+                            </div>
+                            <div className="summary-card__row">
                                 <dt>Format</dt>
                                 <dd>
                                     {createdLeague.rosterSize} gymnasts, {createdLeague.upCount} up, {createdLeague.countScore} count
@@ -433,18 +551,18 @@ export function CreateLeague() {
                             </div>
                             <div className="summary-card__row">
                                 <dt>Trades</dt>
-                                <dd>{createdLeague.tradeMode === 'waiver' ? 'Waiver wire' : 'Host-approved trades'}</dd>
+                                <dd>{TRADE_MODE_LABEL[createdLeague.tradeMode]}</dd>
                             </div>
                         </dl>
 
                         <div className="wizard-footer wizard-footer--stacked">
                             {createdMembership?.isPlaying && (
-                                <Button onClick={handleNextStep} style={{ width: '100%' }}>
-                                    {createdLeague.draftStyle === 'autodraft' ? 'Go to my draft list' : addsRoster ? 'Add my gymnasts' : 'Go to my league'}
+                                <Button variant="secondary" onClick={handleNextStep} style={{ width: '100%' }}>
+                                    {createdLeague.draftStyle !== 'previously_drafted' ? 'Go to my draft list' : addsRoster ? 'Add my gymnasts' : 'Go to my league'}
                                 </Button>
                             )}
                             {(addsRoster || !createdMembership?.isPlaying) && (
-                                <Button variant="secondary" onClick={handleClose} style={{ width: '100%' }}>
+                                <Button variant={createdMembership?.isPlaying ? 'tertiary' : 'secondary'} onClick={handleClose} style={{ width: '100%' }}>
                                     {createdMembership?.isPlaying ? 'Do this later' : 'Go to my league'}
                                 </Button>
                             )}
@@ -455,225 +573,284 @@ export function CreateLeague() {
     }
 
     return (
-        <Dialog open size="lg" ariaLabel="Create a league" onClose={handleClose}>
-            <Heading level={1}>Create a league</Heading>
-            {step === 0 && <Text tone="secondary">Set it up in four short steps, then invite your players. You can change most settings later.</Text>}
-            <div style={{ marginTop: 24 }}>
-                <StepIndicator steps={STEP_LABELS} currentIndex={step} />
-            </div>
+        <Dialog open size="lg" ariaLabel="Create a league" onClose={submitting ? () => {} : handleDismiss}>
+            <div className="create-league">
+                <div className="cl-top">
+                    <span className="cl-top__step">Create a league, step {step + 1} of {STEP_TITLES.length}</span>
+                    <span className="cl-top__bar" aria-hidden="true">
+                        {STEP_TITLES.map((title, i) => (
+                            <i key={title} className={i <= step ? 'cl-top__on' : undefined} />
+                        ))}
+                    </span>
+                </div>
+                <Heading level={1}>{STEP_TITLES[step]}</Heading>
 
-            <div className="wizard-panel">
-                {formError && (
-                        <div className="form-error" role="alert">
-                            {formError}
-                        </div>
-                    )}
-
-                    {step === 0 && (
-                        <>
-                            <div className="league-name-row">
-                                <div className="league-name-row__field">
-                                    <TextField
-                                        label="League name"
-                                        value={leagueName}
-                                        onChange={setLeagueName}
-                                        placeholder="e.g. Gymopoly"
-                                        disabled={submitting}
-                                    />
+                <div className="wizard-panel">
+                        {step === 0 && (
+                            <>
+                                <div className="league-name-row">
+                                    <div className="league-name-row__field">
+                                        <TextField
+                                            label="League name"
+                                            value={leagueName}
+                                            onChange={setLeagueName}
+                                            placeholder="e.g. Gymopoly"
+                                            disabled={submitting}
+                                        />
+                                    </div>
+                                    <div className="league-icon-picker" ref={iconPickerRef}>
+                                        <button
+                                            type="button"
+                                            className="league-icon-picker__trigger"
+                                            onClick={() => setIconPickerOpen((o) => !o)}
+                                            aria-expanded={iconPickerOpen}
+                                            aria-label="Choose league icon"
+                                            disabled={submitting}
+                                        >
+                                            {LEAGUE_ICON_OPTIONS.find((o) => o.value === leagueIcon)?.icon}
+                                        </button>
+                                        {iconPickerOpen && (
+                                            <div className="league-icon-picker__menu">
+                                                {LEAGUE_ICON_OPTIONS.map((o) => (
+                                                    <button
+                                                        type="button"
+                                                        key={o.value}
+                                                        className={`league-icon-picker__option${o.value === leagueIcon ? ' league-icon-picker__option--selected' : ''}`}
+                                                        onClick={() => {
+                                                            setLeagueIcon(o.value);
+                                                            setIconPickerOpen(false);
+                                                        }}
+                                                        aria-label={o.label}
+                                                        title={o.label}
+                                                    >
+                                                        {o.icon}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
-                                <div className="league-icon-picker" ref={iconPickerRef}>
-                                    <button
-                                        type="button"
-                                        className="league-icon-picker__trigger"
-                                        onClick={() => setIconPickerOpen((o) => !o)}
-                                        aria-expanded={iconPickerOpen}
-                                        aria-label="Choose league icon"
-                                        disabled={submitting}
-                                    >
-                                        {LEAGUE_ICON_OPTIONS.find((o) => o.value === leagueIcon)?.icon}
-                                    </button>
-                                    {iconPickerOpen && (
-                                        <div className="league-icon-picker__menu">
-                                            {LEAGUE_ICON_OPTIONS.map((o) => (
-                                                <button
-                                                    type="button"
-                                                    key={o.value}
-                                                    className={`league-icon-picker__option${o.value === leagueIcon ? ' league-icon-picker__option--selected' : ''}`}
-                                                    onClick={() => {
-                                                        setLeagueIcon(o.value);
-                                                        setIconPickerOpen(false);
-                                                    }}
-                                                    aria-label={o.label}
-                                                    title={o.label}
-                                                >
-                                                    {o.icon}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                            <TextField
-                                label="Theme (optional)"
-                                value={themeText}
-                                onChange={setThemeText}
-                                placeholder="e.g. Academic Baddies Only"
-                                disabled={submitting}
-                            />
-                            <div className="toggle-block">
-                                <Text size="caption" tone="secondary">
-                                    Are you playing in this league too?
-                                </Text>
-                                <SegmentedToggle
-                                    size="sm"
-                                    value={hostPlaying}
-                                    onChange={setHostPlaying}
-                                    options={[
-                                        { value: 'No', label: 'No' },
-                                        { value: 'Yes', label: 'Yes' }
-                                    ]}
-                                />
-                            </div>
-                            {hostPlaying === 'Yes' && (
-                                <TeamIdentityStep
-                                    hideHeading
-                                    teamName={teamName}
-                                    onTeamNameChange={setTeamName}
-                                    colors={teamColors}
-                                    onColorsChange={setTeamColors}
-                                    leagueName={leagueName.trim() || 'your league'}
-                                    leagueIcon={leagueIcon}
+                                <TextField
+                                    label="Theme (optional)"
+                                    value={themeText}
+                                    onChange={setThemeText}
+                                    placeholder="e.g. Academic Baddies Only"
                                     disabled={submitting}
                                 />
-                            )}
-                        </>
-                    )}
-
-                    {step === 1 && (
-                        <>
-                            <Heading level={2}>League rules</Heading>
-                            <div>
-                                <Text size="caption" tone="secondary">
-                                    Start from a common setup, or set your own below
-                                </Text>
-                                <div className="preset-row" style={{ marginTop: 8 }}>
-                                    {PRESETS.map((p) => (
-                                        <button
-                                            key={p.label}
-                                            type="button"
-                                            className={`preset-btn${activePresetLabel === p.label ? ' preset-btn--active' : ''}`}
-                                            onClick={() => applyPreset(p)}
-                                        >
-                                            {p.label}
-                                            <span>
-                                                {p.rosterSize} gymnasts, {p.upCount} up, {p.countScore} count
-                                            </span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="slider-block">
-                                <div className="slider-row">
+                                <div className="toggle-block cl-inline">
                                     <Text size="caption" tone="secondary">
-                                        Gymnasts per team
+                                        Are you playing in this league too?
                                     </Text>
-                                    <input
-                                        type="number"
-                                        className="slider-block__val-input"
-                                        min={5}
-                                        max={50}
-                                        value={rosterSize}
-                                        onChange={(e) => e.target.value !== '' && onRosterSizeChange(clamp(Number(e.target.value), 5, 50))}
+                                    <SegmentedToggle
+                                        size="sm"
+                                        value={hostPlaying}
+                                        onChange={setHostPlaying}
+                                        options={[
+                                            { value: 'No', label: 'No' },
+                                            { value: 'Yes', label: 'Yes' }
+                                        ]}
                                     />
                                 </div>
-                                <input
-                                    type="range"
-                                    min={5}
-                                    max={50}
-                                    value={rosterSize}
-                                    onChange={(e) => onRosterSizeChange(Number(e.target.value))}
-                                />
-                            </div>
-                            <div className="slider-block">
-                                <div className="slider-row">
-                                    <Text size="caption" tone="secondary">
-                                        Up: gymnasts each team puts on each event, every week
-                                    </Text>
-                                    <input
-                                        type="number"
-                                        className="slider-block__val-input"
-                                        min={1}
-                                        max={rosterSize}
-                                        value={upCount}
-                                        onChange={(e) => e.target.value !== '' && onUpCountChange(clamp(Number(e.target.value), 1, rosterSize))}
+                                {hostPlaying === 'Yes' && (
+                                    <TeamIdentityStep
+                                        hideHeading
+                                        hidePreview
+                                        teamName={teamName}
+                                        onTeamNameChange={setTeamName}
+                                        colors={teamColors}
+                                        onColorsChange={setTeamColors}
+                                        leagueName={leagueName.trim() || 'your league'}
+                                        leagueIcon={leagueIcon}
+                                        disabled={submitting}
                                     />
-                                </div>
-                                <input type="range" min={1} max={rosterSize} value={upCount} onChange={(e) => onUpCountChange(Number(e.target.value))} />
-                            </div>
-                            <div className="slider-block">
-                                <div className="slider-row">
+                                )}
+                            </>
+                        )}
+
+                        {step === 1 && (
+                            <>
+                                <div>
                                     <Text size="caption" tone="secondary">
-                                        Count: best scores that count on each event
+                                        Pick a setup. You can change it later in League settings.
                                     </Text>
-                                    <input
-                                        type="number"
-                                        className="slider-block__val-input"
-                                        min={1}
-                                        max={upCount}
-                                        value={countScore}
-                                        onChange={(e) => e.target.value !== '' && onCountScoreChange(clamp(Number(e.target.value), 1, upCount))}
-                                    />
+                                    <div className="preset-row" style={{ marginTop: 8 }}>
+                                        {PRESETS.map((p) => (
+                                            <button
+                                                key={p.label}
+                                                type="button"
+                                                aria-pressed={activePresetLabel === p.label}
+                                                className={`preset-btn${activePresetLabel === p.label ? ' preset-btn--active' : ''}`}
+                                                onClick={() => applyPreset(p)}
+                                            >
+                                                {p.label}
+                                                <span>
+                                                    {p.rosterSize} gymnasts per team. Put up {p.upCount} on each event, best {p.countScore} count.
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
-                                <input type="range" min={1} max={upCount} value={countScore} onChange={(e) => onCountScoreChange(Number(e.target.value))} />
-                            </div>
 
-                            <Text tone="secondary">
-                                Each team drafts <strong>{rosterSize}</strong> gymnasts. Every week they put up to <strong>{upCount}</strong> on each
-                                event, and the best <strong>{countScore}</strong> scores on each event add up to the team score.
-                            </Text>
-                        </>
-                    )}
+                                <MoreOptions
+                                    title="Set your own numbers"
+                                    current={activePresetLabel ? undefined : `${rosterSize} gymnasts, ${upCount} up, ${countScore} count`}
+                                >
+                                    <NumberStepper label="Gymnasts per team" value={rosterSize} min={5} max={50} onChange={onRosterSizeChange} />
+                                    <NumberStepper label="Up" hint="gymnasts on each event, every week" value={upCount} min={1} max={rosterSize} onChange={onUpCountChange} />
+                                    <NumberStepper label="Count" hint="best scores that count on each event" value={countScore} min={1} max={upCount} onChange={onCountScoreChange} />
+                                </MoreOptions>
+                            </>
+                        )}
 
-                    {step === 2 && (
-                        <>
-                            <Heading level={2}>How is your league drafting?</Heading>
-                            <div className="panel">
-                                <div className="card-grid">
+                        {step === 2 && (
+                            <>
+                                <div className="panel">
+                                    <div className="card-grid cl-choices">
+                                        <ChoiceCard
+                                            selected={draftStyle === 'previously_drafted'}
+                                            icon={<ClipboardTextIcon size={22} />}
+                                            title="We draft ourselves"
+                                            desc="Hold your draft on Discord or anywhere else. Then each player adds the gymnasts they drafted."
+                                            onClick={() => setDraftStyle('previously_drafted')}
+                                        />
+                                        <ChoiceCard
+                                            selected={draftStyle === 'autodraft'}
+                                            icon={<SwapIcon size={22} />}
+                                            title="Autodraft"
+                                            desc={autodraftClosed ? `Closed for this season. It had to run by ${formatLock(autodraftDeadline())}.` : 'Each player ranks the gymnasts they want. At the time you set, the site drafts every team from those lists.'}
+                                            disabled={autodraftClosed}
+                                            onClick={() => setDraftStyle('autodraft')}
+                                        />
+                                        {LIVE_DRAFTS && (
+                                            <ChoiceCard
+                                                selected={draftStyle === 'live'}
+                                                icon={<ClockIcon size={22} />}
+                                                title="Live draft"
+                                                desc={autodraftClosed ? `Closed for this season. It had to be by ${formatLock(autodraftDeadline())}.` : 'Everyone comes to the site at the time you set and takes turns picking on a clock.'}
+                                                disabled={autodraftClosed}
+                                                onClick={() => setDraftStyle('live')}
+                                            />
+                                        )}
+                                    </div>
+
+                                    <Text size="caption" tone="secondary">
+                                        You can't change this after you create the league.
+                                    </Text>
+
+                                    {draftsOnSite && (
+                                        <>
+                                            <DateTimePicker label={`${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setAutodraftStart} />
+                                            <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
+                                                {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(autodraftDeadline())}.
+                                            </p>
+                                            <MoreOptions title="Pick order" current={pickOrderNow}>
+                                            <div className="toggle-block">
+                                                <div className="priority-list">
+                                                    {DRAFT_ORDER_OPTIONS.map((o) => {
+                                                        const on = draftOrder === o.value;
+                                                        return (
+                                                            <button
+                                                                type="button"
+                                                                key={o.value}
+                                                                className="priority-opt"
+                                                                aria-pressed={on}
+                                                                onClick={() => setDraftOrder(o.value)}
+                                                            >
+                                                                <span className={`priority-check cl-radio${on ? ' priority-check--on' : ''}`}>
+                                                                    {on ? <CheckIcon size={12} /> : null}
+                                                                </span>
+                                                                <Text size="caption">{o.label}</Text>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                            {draftStyle === 'autodraft' && (
+                                                <div className="toggle-block">
+                                                    <Text size="caption" tone="secondary">
+                                                        Which team goes first?
+                                                    </Text>
+                                                    <SegmentedToggle
+                                                        size="sm"
+                                                        value={firstPick}
+                                                        onChange={setFirstPick}
+                                                        options={[
+                                                            { value: 'joined', label: 'First to join' },
+                                                            { value: 'random', label: 'Random' }
+                                                        ]}
+                                                    />
+                                                    <Text size="caption" tone="secondary">
+                                                        {firstPick === 'random'
+                                                            ? 'The site draws the team order when the draft runs.'
+                                                            : 'Teams pick in the order they join. You can change it in League settings.'}
+                                                    </Text>
+                                                </div>
+                                            )}
+                                            </MoreOptions>
+                                        </>
+                                    )}
+                                </div>
+                            </>
+                        )}
+
+                        {step === 3 && (
+                            <>
+                                <Text tone="secondary">Teams swap gymnasts with the draft pool, which is everyone not on a team.</Text>
+
+                                <div className="card-grid cl-choices">
                                     <ChoiceCard
-                                        selected={draftStyle === 'previously_drafted'}
-                                        icon={<ClipboardTextIcon size={22} />}
-                                        title="We draft ourselves"
-                                        desc="Hold your draft on Discord or anywhere else. Then each player adds the gymnasts they drafted."
-                                        onClick={() => setDraftStyle('previously_drafted')}
-                                    />
-                                    <ChoiceCard
-                                        selected={draftStyle === 'autodraft'}
+                                        selected={isWaiver}
                                         icon={<SwapIcon size={22} />}
-                                        title="Autodraft"
-                                        desc={autodraftClosed ? `Closed for this season. It had to run by ${formatLock(autodraftDeadline())}.` : 'Each player ranks the gymnasts they want. At the time you set, the site drafts every team from those lists.'}
-                                        disabled={autodraftClosed}
-                                        onClick={() => setDraftStyle('autodraft')}
+                                        title="Waiver wire"
+                                        desc="Teams put in claims during the week. Once a week the site hands them out in order."
+                                        onClick={() => setTradeMode('waiver')}
+                                    />
+                                    <ChoiceCard
+                                        selected={tradeMode === 'no_trades'}
+                                        icon={<ChatIcon size={22} />}
+                                        title="Host-approved trades"
+                                        desc="Teams ask you for a swap, and you approve or decline each one."
+                                        onClick={() => setTradeMode('no_trades')}
+                                    />
+                                    <ChoiceCard
+                                        selected={tradeMode === 'none'}
+                                        icon={<LockIcon size={22} />}
+                                        title="No trades"
+                                        desc={`${noTradesLockText(draftStyle)}. After that, only you can move a gymnast, to fix a mistake.`}
+                                        onClick={() => setTradeMode('none')}
                                     />
                                 </div>
 
-                                {draftStyle === 'autodraft' && (
-                                    <>
+                                {isWaiver && (
+                                    <div className="panel">
                                         <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
-                                                Pick order
+                                                Waivers run every
+                                            </Text>
+                                            <Dropdown
+                                                placeholder="Select"
+                                                value={waiverProcessDay}
+                                                options={WAIVER_DAY_OPTIONS.map((o) => ({ ...o, label: waiverDayLabel(o.value) }))}
+                                                onChange={setWaiverProcessDay}
+                                            />
+                                        </div>
+                                        <MoreOptions title="Waiver order and injuries" current={`${waiverOrderNow}, ${injuryNow}`}>
+                                        <div className="toggle-block">
+                                            <Text size="caption" tone="secondary">
+                                                Waiver order. The team lowest in the standings always goes first in round one.
                                             </Text>
                                             <div className="priority-list">
-                                                {DRAFT_ORDER_OPTIONS.map((o) => {
-                                                    const on = draftOrder === o.value;
+                                                {WAIVER_PRIORITY_OPTIONS.map((o) => {
+                                                    const on = waiverPriority === o.value;
                                                     return (
                                                         <button
                                                             type="button"
                                                             key={o.value}
                                                             className="priority-opt"
-                                                            onClick={() => setDraftOrder(o.value)}
+                                                            aria-pressed={on}
+                                                            onClick={() => setWaiverPriority(o.value)}
                                                         >
-                                                            <span className={`priority-check${on ? ' priority-check--on' : ''}`}>
+                                                            <span className={`priority-check cl-radio${on ? ' priority-check--on' : ''}`}>
                                                                 {on ? <CheckIcon size={12} /> : null}
                                                             </span>
                                                             <Text size="caption">{o.label}</Text>
@@ -682,158 +859,69 @@ export function CreateLeague() {
                                                 })}
                                             </div>
                                         </div>
-                                        {draftStyle === 'autodraft' && (
-                                            <div className="toggle-block">
-                                                <Text size="caption" tone="secondary">
-                                                    Which team goes first?
-                                                </Text>
-                                                <SegmentedToggle
-                                                    size="sm"
-                                                    value={firstPick}
-                                                    onChange={setFirstPick}
-                                                    options={[
-                                                        { value: 'joined', label: 'First to join' },
-                                                        { value: 'random', label: 'Random' }
-                                                    ]}
-                                                />
-                                                <Text size="caption" tone="secondary">
-                                                    {firstPick === 'random'
-                                                        ? 'The site draws the team order when the draft runs.'
-                                                        : 'Teams pick in the order they join. You can change it in League settings.'}
-                                                </Text>
-                                            </div>
-                                        )}
-                                        <DateTimePicker label="Autodraft time" value={autodraftStart} onChange={setAutodraftStart} />
-                                        <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
-                                            {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The autodraft has to run by {formatLock(autodraftDeadline())}.
-                                        </p>
-                                    </>
-                                )}
-                            </div>
-                        </>
-                    )}
-
-                    {step === 3 && (
-                        <>
-                            <Heading level={2}>How can rosters change after the draft?</Heading>
-                            <Text tone="secondary">Teams swap gymnasts with the draft pool, which is everyone not on a team.</Text>
-
-                            <div className="card-grid">
-                                <ChoiceCard
-                                    selected={isWaiver}
-                                    icon={<SwapIcon size={22} />}
-                                    title="Waiver wire"
-                                    desc="Teams put in claims during the week. Once a week the site hands them out in order."
-                                    onClick={() => setTradeMode('waiver')}
-                                />
-                                <ChoiceCard
-                                    selected={!isWaiver}
-                                    icon={<LockIcon size={22} />}
-                                    title="Host-approved trades"
-                                    desc="Teams ask you for a swap, and you approve or decline each one."
-                                    onClick={() => setTradeMode('no_trades')}
-                                />
-                            </div>
-
-                            {isWaiver && (
-                                <div className="panel">
-                                    <div className="toggle-block">
-                                        <Text size="caption" tone="secondary">
-                                            Waivers run every
-                                        </Text>
-                                        <Dropdown
-                                            placeholder="Select"
-                                            value={waiverProcessDay}
-                                            options={WAIVER_DAY_OPTIONS.map((o) => ({ ...o, label: waiverDayLabel(o.value) }))}
-                                            onChange={setWaiverProcessDay}
-                                        />
-                                    </div>
-                                    <div className="toggle-block">
-                                        <Text size="caption" tone="secondary">
-                                            Waiver order. The team lowest in the standings always goes first in round one.
-                                        </Text>
-                                        <div className="priority-list">
-                                            {WAIVER_PRIORITY_OPTIONS.map((o) => {
-                                                const on = waiverPriority === o.value;
-                                                return (
-                                                    <button
-                                                        type="button"
-                                                        key={o.value}
-                                                        className="priority-opt"
-                                                        aria-pressed={on}
-                                                        onClick={() => setWaiverPriority(o.value)}
-                                                    >
-                                                        <span className={`priority-check${on ? ' priority-check--on' : ''}`}>
-                                                            {on ? <CheckIcon size={12} /> : null}
-                                                        </span>
-                                                        <Text size="caption">{o.label}</Text>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                    <div className="toggle-block">
-                                        <Text size="caption" tone="secondary">
-                                            Can teams also ask you for an injury swap, outside of waivers?
-                                        </Text>
-                                        <SegmentedToggle
-                                            size="sm"
-                                            value={manualInjuryTrades}
-                                            onChange={setManualInjuryTrades}
-                                            options={[
-                                                { value: 'No', label: 'No' },
-                                                { value: 'Yes', label: 'Yes' }
-                                            ]}
-                                        />
-                                    </div>
-                                    {manualInjuryTrades === 'Yes' && (
                                         <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
-                                                Only for season-ending injuries (ACL, Achilles, surgery)?
+                                                Can teams also ask you for an injury swap, outside of waivers?
                                             </Text>
                                             <SegmentedToggle
                                                 size="sm"
-                                                value={seasonEndingOnly}
-                                                onChange={setSeasonEndingOnly}
+                                                value={manualInjuryTrades}
+                                                onChange={setManualInjuryTrades}
                                                 options={[
                                                     { value: 'No', label: 'No' },
                                                     { value: 'Yes', label: 'Yes' }
                                                 ]}
                                             />
                                         </div>
-                                    )}
+                                        {manualInjuryTrades === 'Yes' && (
+                                            <div className="toggle-block">
+                                                <Text size="caption" tone="secondary">
+                                                    Only for season-ending injuries (ACL, Achilles, surgery)?
+                                                </Text>
+                                                <SegmentedToggle
+                                                    size="sm"
+                                                    value={seasonEndingOnly}
+                                                    onChange={setSeasonEndingOnly}
+                                                    options={[
+                                                        { value: 'No', label: 'No' },
+                                                        { value: 'Yes', label: 'Yes' }
+                                                    ]}
+                                                />
+                                            </div>
+                                        )}
+                                        </MoreOptions>
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        <div className="wizard-footer cl-foot">
+                            {formError && (
+                                <div className="form-error" role="alert">
+                                    {formError}
                                 </div>
                             )}
-                        </>
-                    )}
-
-                    <div className="wizard-footer">
-                        {step === 0 ? (
-                            <Button variant="tertiary" onClick={handleClose} disabled={submitting}>
-                                Cancel
-                            </Button>
-                        ) : (
-                            <Button variant="tertiary" onClick={goBack} disabled={submitting}>
-                                ← Back
-                            </Button>
-                        )}
-                        {step === 3 ? (
-                            <Button onClick={handleCreate} disabled={submitting || badDraftTime}>
-                                {submitting ? 'Creating' : 'Create league'}
-                            </Button>
-                        ) : (
-                            <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 2 && badDraftTime)}>
-                                Next →
-                            </Button>
-                        )}
-                    </div>
+                            {step === 0 ? (
+                                <Button variant="tertiary" onClick={handleClose} disabled={submitting}>
+                                    Cancel
+                                </Button>
+                            ) : (
+                                <Button variant="tertiary" onClick={goBack} disabled={submitting || savedLeague !== null}>
+                                    ← Back
+                                </Button>
+                            )}
+                            {step === 3 ? (
+                                <Button onClick={handleCreate} disabled={submitting || (badDraftTime && !savedLeague)}>
+                                    {submitting ? 'Creating' : savedLeague ? 'Try again' : 'Create league'}
+                                </Button>
+                            ) : (
+                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 2 && badDraftTime)}>
+                                    Next →
+                                </Button>
+                            )}
+                        </div>
+                </div>
             </div>
-
-            <p style={{ textAlign: 'center', marginTop: 16 }}>
-                <Link to="/join" onClick={handleClose}>
-                    Got an invite? Join a league instead
-                </Link>
-            </p>
         </Dialog>
     );
 }

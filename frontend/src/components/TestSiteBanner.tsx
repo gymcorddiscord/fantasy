@@ -18,9 +18,11 @@ const PRESETS: { label: string; iso: string }[] = [
 ];
 
 /**
- * Orange strip on the test site. Admins and QA accounts also get a "time
- * travel" picker: it shifts the clock for that one user, in the database too,
- * so locks, hidden picks and standings behave as they will on that date.
+ * Orange strip on the test site. Anyone signed in gets a test date picker: it
+ * shifts the clock for that one user, in the database too, so locks, hidden
+ * picks and standings behave as they will on that date. On a test date, real
+ * leagues are look-only (the database refuses changes); QA leagues stay
+ * editable. 2027 scores seen on a test date are made-up samples.
  */
 export function TestSiteBanner() {
     const { user } = useAuth();
@@ -39,7 +41,7 @@ export function TestSiteBanner() {
         window.location.reload();
     }
 
-    const canTravel = Boolean(user && (user.role === 'admin' || (user.email ?? '').endsWith('@gymcord.test')));
+    const canTravel = Boolean(user);
     const traveling = Math.abs(clockOffsetMs()) > 60000;
 
     async function travel(iso: string | null) {
@@ -59,7 +61,9 @@ export function TestSiteBanner() {
             <span className="test-site-banner__text">
                 TEST SITE
                 {traveling ? (
-                    <> · it's {formatLock(now())}</>
+                    <>
+                        <span className="test-site-banner__long"> · Test date {formatLock(now())} · look only, scores are samples</span>
+                    </>
                 ) : (
                     <span className="test-site-banner__long">: changes here use the real database. Play in QA leagues.</span>
                 )}
@@ -67,7 +71,7 @@ export function TestSiteBanner() {
             {canTravel && (
                 <span className="time-travel">
                     <button type="button" className="time-travel__toggle" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-                        {traveling ? 'Change date' : 'Time travel'}
+                        {traveling ? now().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Test date'}
                     </button>
                     {open && (
                         <div className="time-travel__menu" role="menu">
@@ -86,13 +90,18 @@ export function TestSiteBanner() {
                             </label>
                             {traveling && (
                                 <button type="button" role="menuitem" className="time-travel__reset" disabled={busy} onClick={() => travel(null)}>
-                                    Back to real time
+                                    Back to today
                                 </button>
                             )}
                             {error && <div className="time-travel__error">{error}</div>}
                         </div>
                     )}
                 </span>
+            )}
+            {traveling && (
+                <button type="button" className="time-travel__toggle" disabled={busy} onClick={() => travel(null)}>
+                    Today
+                </button>
             )}
             {user && leagueMember && (
                 <button

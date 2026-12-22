@@ -55,3 +55,22 @@ export function finishDraftListGuide(userId: string) {
         /* ignore */
     }
 }
+
+// "Your team is drafted" on the Lineups page, shown the first time someone opens it after the draft.
+const DRAFTED_SEEN = 'gymcord-drafted-seen';
+
+export function draftedCardPending(memberId: number): boolean {
+    try {
+        return !localStorage.getItem(`${DRAFTED_SEEN}:${memberId}`);
+    } catch {
+        return false; // private mode: it would come back every time
+    }
+}
+
+export function markDraftedCardSeen(memberId: number) {
+    try {
+        localStorage.setItem(`${DRAFTED_SEEN}:${memberId}`, new Date().toISOString());
+    } catch {
+        /* ignore */
+    }
+}

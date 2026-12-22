@@ -71,6 +71,8 @@ export function matchGymnastName(pastedName: string, gymnasts: Gymnast[]): NameM
 
     const top = scored[0].score;
     const runnerUp = scored[1].score;
+    // Spelled exactly like one gymnast: that's who it is, even if someone else is close (Grace and Gracie Walker).
+    if (top === 1 && runnerUp < 1) return { state: 'matched', gymnast: scored[0].gymnast };
     if (top - runnerUp >= MATCH_MARGIN) {
         return { state: 'matched', gymnast: scored[0].gymnast };
     }

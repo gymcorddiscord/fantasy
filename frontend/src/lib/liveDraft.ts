@@ -1,11 +1,16 @@
 /**
  * Live draft rules: whose turn it is, the clock, and what each action does to
- * the draft. Pure functions with no storage or timers, so the same rules can
- * sit behind the practice draft now and a shared draft later.
+ * the draft. Pure functions with no storage or timers, behind the
+ * practice draft. A draft between real players runs the same rules in the
+ * database (db/migrations/20261222_live_draft.sql, lib/useSharedDraft.ts).
  *
  * Turn order matches the autodraft (run_autodraft_internal in db/migrations).
  */
 import type { DraftOrder } from './api';
+import { IS_TEST_SITE } from './season';
+
+/** Offer live drafts when creating a league. Test site only until they're released. */
+export const LIVE_DRAFTS = IS_TEST_SITE;
 
 export interface DraftTeam {
     id: number;

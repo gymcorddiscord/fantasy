@@ -59,3 +59,8 @@
 }
 
 .li-badge { width: 48px; height: 48px; border-radius: 14px; overflow: hidden; flex-shrink: 0; display: inline-flex; }
+
+/* Add to your phone */
+.add-phone { display: flex; flex-direction: column; gap: 28px; margin-top: 24px; max-width: 680px; }
+.add-phone__steps h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.add-phone__steps ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; line-height: 1.45; }

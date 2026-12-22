@@ -5,12 +5,14 @@
  */
 import { supabase } from './supabase';
 import { Category, MetricSet } from './scoreMetrics';
-import { searchScore } from './search';
+import { rankBySearch } from './search';
 
 export interface User {
     id: string;
     email: string | null;
     displayName: string;
+    /** Their Discord photo, on Discord's servers. */
+    photoUrl: string | null;
     role: 'player' | 'commissioner' | 'admin' | string;
 }
 
@@ -28,6 +30,9 @@ export interface NcaaTeam {
 }
 
 export type InjuryStatus = 'healthy' | 'short_term' | 'long_term';
+
+/** The season that eventAverages and seasonAverage come from. */
+export const AVERAGES_SEASON = 2026;
 
 export interface Gymnast {
     id: number;
@@ -63,9 +68,10 @@ export interface Gymnast {
     team: NcaaTeam;
 }
 
-export type DraftStyle = 'previously_drafted' | 'autodraft';
+export type DraftStyle = 'previously_drafted' | 'autodraft' | 'live';
 export type DraftOrder = 'snake' | 'rotating' | 'fixed';
-export type TradeMode = 'no_trades' | 'waiver';
+/** 'no_trades' is host-approved trades (its first name); 'none' is a league where teams can't trade at all. */
+export type TradeMode = 'no_trades' | 'waiver' | 'none';
 export type WaiverPriority = 'reverse_snake' | 'reverse_rotating' | 'reverse_fixed';
 export type LeagueIcon =
     | 'books'
@@ -142,6 +148,14 @@ export class JoinLeagueError extends Error {
     constructor(public reason: 'already_member' | 'team_name_taken', message: string) {
         super(message);
         this.name = 'JoinLeagueError';
+    }
+}
+
+/** The league row saved but the host's own membership didn't. Carries the league, so trying again finishes it instead of making a second one. */
+export class LeagueTeamNotSavedError extends Error {
+    constructor(public league: League) {
+        super("The league was saved, but the host's team wasn't.");
+        this.name = 'LeagueTeamNotSavedError';
     }
 }
 
@@ -314,17 +328,17 @@ export function forgetGymnastPool() {
     pool = null;
 }
 
+/** Narrows the pool. With a search, best matches come first; equal matches keep the order they came in. */
 export function filterGymnasts(
     all: Gymnast[],
     params: { teams?: string[]; divisions?: Division[]; search?: string; event?: EventFilter }
 ): Gymnast[] {
-    const search = params.search?.trim();
-    return all.filter((g) => {
+    const kept = all.filter((g) => {
         if (params.teams?.length && !params.teams.includes(g.team.slug)) return false;
         if (params.divisions?.length && !(g.team.division && params.divisions.includes(g.team.division))) return false;
-        if (params.event && !g.events[params.event === 'aa' ? 'allAround' : params.event]) return false;
-        return !search || searchScore(g, search) > 0;
+        return !params.event || g.events[params.event === 'aa' ? 'allAround' : params.event];
     });
+    return rankBySearch(kept, params.search ?? '');
 }
 
 const METRIC_COLUMNS =
@@ -479,6 +493,8 @@ export const api = {
         waiverProcessDay: string | null;
         waiverPriority: WaiverPriority | null;
         leagueIcon: LeagueIcon;
+        /** Set when an earlier try saved the league but not the host's team: only the team is added. */
+        savedLeague?: League | null;
     }): Promise<{ league: League; membership: LeagueMembership | null }> => {
         const user = await sessionUser();
         if (!user) throw new Error('Not signed in.');
@@ -493,7 +509,7 @@ export const api = {
         // random join code collides with an existing one.
         let row: any = null;
         let lastError: unknown = null;
-        for (let attempt = 0; attempt < 3 && !row; attempt++) {
+        for (let attempt = 0; attempt < 3 && !row && !params.savedLeague; attempt++) {
             const { data, error } = await supabase
                 .from('leagues')
                 .insert({
@@ -512,9 +528,9 @@ export const api = {
                     other_trade_rules: null,
                     theme_text: params.themeText.trim() || null,
                     draft_style: params.draftStyle,
-                    draft_order: params.draftStyle === 'autodraft' ? params.draftOrder : null,
+                    draft_order: params.draftStyle !== 'previously_drafted' ? params.draftOrder : null,
+                    autodraft_start_at: params.draftStyle !== 'previously_drafted' ? params.autodraftStartAt?.toISOString() : null,
                     random_draft_order: params.draftStyle === 'autodraft' && params.randomDraftOrder,
-                    autodraft_start_at: params.draftStyle === 'autodraft' ? params.autodraftStartAt?.toISOString() : null,
                     trade_mode: params.tradeMode,
                     waiver_process_day: isWaiver ? params.waiverProcessDay : null,
                     waiver_priority: isWaiver ? params.waiverPriority : null,
@@ -529,9 +545,9 @@ export const api = {
             lastError = error;
             if (error.code !== '23505') break; // only retry on unique_violation
         }
-        if (!row) throw lastError;
+        if (!row && !params.savedLeague) throw lastError;
 
-        const league = toLeague(row);
+        const league = params.savedLeague ?? toLeague(row);
         // A host who isn't playing still gets a membership (with no team), so every
         // league page and host tool opens for them.
         const { data: memberRow, error: memberError } = await supabase
@@ -539,17 +555,22 @@ export const api = {
             .insert(
                 params.hostPlaying
                     ? {
-                          league_id: row.id,
+                          league_id: league.id,
                           user_id: user.id,
                           team_name: params.teamName,
                           team_color_1: params.teamColor1,
                           team_color_2: params.teamColor2
                       }
-                    : { league_id: row.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false }
+                    : { league_id: league.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false }
             )
             .select(MEMBERSHIP_SELECT)
             .single();
-        if (memberError) throw memberError;
+        if (memberError) {
+            // Already there: an earlier try got through and only its answer was lost.
+            const existing = memberError.code === '23505' ? await api.getMembership(league.id).catch(() => null) : null;
+            if (!existing) throw new LeagueTeamNotSavedError(league);
+            return { league, membership: existing };
+        }
 
         return { league, membership: toMembership(memberRow) };
     },

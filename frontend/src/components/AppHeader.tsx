@@ -1,12 +1,10 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
     AppHeader as DSAppHeader,
     Logo,
     LoggedOutHeader,
     LeagueSwitcher,
-    ThemeToggle,
-    UserCircleIcon,
     PlusIcon,
     type AppHeaderTab,
     type LeagueOption,
@@ -19,19 +17,22 @@ import { useSeason } from '../lib/SeasonContext';
 import { weekRangeShort, weekStatus } from '../lib/season';
 import { useModals } from '../lib/ModalsContext';
 import { LeagueBadge } from './LeagueBadge';
+import { AccountMenu, LeagueAccountMenu } from './AccountMenu';
 import { WeekArrows } from './WeekArrows';
 import { LeagueNavExtras } from './LeagueNavExtras';
 import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
 import { LEAGUES_CHANGED } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
+import { isPreDraft } from '../lib/predraft';
+import { rememberPage } from '../lib/lastPage';
 
 
-/** The Draft tab only matters until rosters are set: once Week 1 locks, or an autodraft has run. */
+/** The Draft tab only matters until rosters are set: once Week 1 locks, or the league has drafted on the site. */
 function draftIsOver(m: LeagueMembership | undefined, preseason: boolean): boolean {
     if (!m) return false;
     if (!preseason) return true;
-    return m.league.draftStyle === 'autodraft' && Boolean(m.league.autodraftCompletedAt);
+    return m.league.draftStyle !== 'previously_drafted' && Boolean(m.league.autodraftCompletedAt);
 }
 
 export function AppHeader() {
@@ -41,8 +42,6 @@ export function AppHeader() {
     const navigate = useNavigate();
     const location = useLocation();
     const [theme, setTheme] = useState<Theme>(getInitialTheme());
-    const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-    const accountRef = useRef<HTMLDivElement>(null);
     const [myLeagues, setMyLeagues] = useState<LeagueMembership[]>([]);
     const season = useSeason();
 
@@ -125,24 +124,7 @@ export function AppHeader() {
         else navigate(`/leagues/${id}`);
     }
 
-    useEffect(() => {
-        if (!accountMenuOpen) return;
-        function onDocClick(e: MouseEvent) {
-            if (accountRef.current && !accountRef.current.contains(e.target as Node)) setAccountMenuOpen(false);
-        }
-        function onKeyDown(e: KeyboardEvent) {
-            if (e.key === 'Escape') setAccountMenuOpen(false);
-        }
-        document.addEventListener('mousedown', onDocClick);
-        document.addEventListener('keydown', onKeyDown);
-        return () => {
-            document.removeEventListener('mousedown', onDocClick);
-            document.removeEventListener('keydown', onKeyDown);
-        };
-    }, [accountMenuOpen]);
-
     async function onLogout() {
-        setAccountMenuOpen(false);
         await logout();
         navigate('/');
     }
@@ -152,6 +134,8 @@ export function AppHeader() {
     useEffect(() => {
         if (lastLeagueId && user) localStorage.setItem(`gymcord-last-league:${user.id}`, lastLeagueId);
     }, [lastLeagueId, user?.id]);
+
+    useEffect(() => rememberPage(location.pathname + location.search), [location.pathname, location.search]);
 
     if (!user) {
         return (
@@ -165,6 +149,14 @@ export function AppHeader() {
         );
     }
 
+
+    const account = {
+        user,
+        theme,
+        onThemeChange: setTheme,
+        onAdmin: user.role === 'admin' ? () => navigate('/admin') : undefined,
+        onLogOut: onLogout
+    };
 
     // Shared by every league page so the 5-tab nav routes the same way no
     // matter which of those pages is showing it.
@@ -203,8 +195,8 @@ export function AppHeader() {
                 ? navigate(`/leagues/${membershipId}/leaderboard?week=${week}`)
                 : navigate(`/leagues/${membershipId}/lineups/${week}`);
         const hideDraft = draftIsOver(thisMembership, season.phase === 'preseason');
-        // Until an autodraft runs there are no lineups to set, so the week pill just says Preseason.
-        const predraft = Boolean(thisMembership && thisMembership.league.draftStyle === 'autodraft' && !thisMembership.league.autodraftCompletedAt);
+        // Until the draft happens there are no lineups to set, so the week pill just says Preseason.
+        const predraft = isPreDraft(thisMembership?.league);
         const weekOpen = weekOptions.find((w) => w.value === viewedWeek)?.statusLabel === 'OPEN';
         return (
             <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}${predraft ? ' app-header--predraft' : ''}${weekOpen ? ' app-header--week-open' : ''}`}>
@@ -223,7 +215,7 @@ export function AppHeader() {
                     onGymnastStats={() => navigate('/gymnasts')}
                     onAdmin={user.role === 'admin' ? () => navigate('/admin') : undefined}
                     onCopyInvite={
-                        thisMembership
+                        isHost && thisMembership
                             ? async () => {
                                   if (await copyText(inviteLink(thisMembership.league.joinCode))) toast('Invite link copied', 'success');
                                   else toast(`Couldn't copy the link. Invite code: ${thisMembership.league.joinCode}`, 'warning');
@@ -231,6 +223,7 @@ export function AppHeader() {
                             : undefined
                     }
                 />
+                <LeagueAccountMenu key={`account-${location.pathname}`} {...account} />
                 {!predraft && <WeekArrows
                     key={`wk-${location.pathname}`}
                     week={viewedWeek}
@@ -249,37 +242,16 @@ export function AppHeader() {
                     leagues={leagueOptions}
                     activeLeagueId={membershipId}
                     onLeagueChange={handleLeagueChange}
-                    theme={theme}
-                    onThemeToggle={setTheme}
-                    onLogOut={onLogout}
                 />
             </div>
         );
     }
 
-    // Join League is a one-off flow with no section/week of its own to
-    // navigate — no tabs, no week switcher, just enough header to keep
-    // branding/theme/account reachable while the player's attention is on
-    // the wizard. (Create League and Build Your Roster used to be routes
-    // handled the same way here; they're modals now — see ModalsContext —
-    // so they layer on top of whatever page's header is already showing.)
-    if (location.pathname.startsWith('/join')) {
-        return (
-            <div className="app-header--authed">
-                <DSAppHeader logoHref="#/home" hideNav theme={theme} onThemeToggle={setTheme} onLogOut={onLogout} />
-            </div>
-        );
-    }
-
-    if (location.pathname.startsWith('/credits')) {
-        return (
-            <div className="app-header--authed">
-                <DSAppHeader logoHref="#/home" phase="standard" theme={theme} onThemeToggle={setTheme} onLogOut={onLogout} />
-            </div>
-        );
-    }
     // The draft room keeps its own full page, but it still belongs to a league.
-    const draftRoomId = location.pathname.match(/^\/leagues\/(\d+)\/draft\/?$/)?.[1] ?? null;
+    const draftRoomId = location.pathname.match(/^\/leagues\/(\d+)\/draft(?:\/practice)?\/?$/)?.[1] ?? null;
+
+    // Joining is a one-off flow, so its header leaves out the league switcher.
+    const joining = location.pathname.startsWith('/join');
 
     return (
         <div className={`app-header--authed${draftRoomId ? '' : ' app-header--no-league'}`}>
@@ -288,54 +260,11 @@ export function AppHeader() {
                     <Link to="/home" className="gds-app-header__logo-link">
                         <Logo />
                     </Link>
-                    {myLeagues.length > 0 && (
+                    {!joining && myLeagues.length > 0 && (
                         <LeagueSwitcher leagues={leagueOptions} activeLeagueId={draftRoomId} onChange={handleLeagueChange} />
                     )}
                     <div className="gds-app-header__actions">
-                        <ThemeToggle theme={theme} onToggle={setTheme} />
-                        <div className="gds-dropdown" ref={accountRef}>
-                            <button
-                                type="button"
-                                className="gds-app-header__account"
-                                aria-label="Account"
-                                aria-expanded={accountMenuOpen}
-                                onClick={() => setAccountMenuOpen((o) => !o)}
-                            >
-                                <UserCircleIcon size={26} />
-                            </button>
-                            {accountMenuOpen ? (
-                                <div className="gds-dropdown__menu gds-app-header__account-menu" role="menu">
-                                    <div className="app-header-account-name">{user.displayName}</div>
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        className="gds-dropdown__item"
-                                        onClick={() => {
-                                            setAccountMenuOpen(false);
-                                            navigate('/gymnasts');
-                                        }}
-                                    >
-                                        Gymnast stats
-                                    </button>
-                                    {user.role === 'admin' && (
-                                        <button
-                                            type="button"
-                                            role="menuitem"
-                                            className="gds-dropdown__item"
-                                            onClick={() => {
-                                                setAccountMenuOpen(false);
-                                                navigate('/admin');
-                                            }}
-                                        >
-                                            Admin
-                                        </button>
-                                    )}
-                                    <button type="button" role="menuitem" className="gds-dropdown__item" onClick={onLogout}>
-                                        Log out
-                                    </button>
-                                </div>
-                            ) : null}
-                        </div>
+                        <AccountMenu {...account} />
                     </div>
                 </div>
             </header>

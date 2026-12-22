@@ -1,9 +1,11 @@
 import { SchoolLogo } from '../components/SchoolLogo';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { LoadingIndicator } from 'gymcord-design-system';
+import { Link } from 'react-router-dom';
+import { ChevronLeftIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, Division, filterGymnasts, Gymnast, NcaaTeam } from '../lib/api';
 import { Category, MetricSet } from '../lib/scoreMetrics';
-import { rankBySearch, rankSchools } from '../lib/gymnastSearch';
+import { pageBeforeStats } from '../lib/lastPage';
+import { rankBySearch, rankSchools } from '../lib/search';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 
 // Plain geometric glyph, not an emoji — every other icon in this table
@@ -177,10 +179,11 @@ const INFO_COLUMNS: { key: 'university' | 'division'; label: string }[] = [
 // them back on via the Columns menu, and that choice then persists.
 const DEFAULT_HIDDEN_COLUMNS = ['university', 'division', 'vault-last', 'bars-last', 'beam-last', 'floor-last'];
 
-// Phones start with one column per event, so all four events fit without
-// scrolling sideways. They keep their own choices, apart from bigger screens.
+// Phones start with only NQS for each event, so all four events fit without
+// scrolling sideways. The rest is one tap away. They keep their own choices,
+// apart from bigger screens.
 const PHONE_COLUMNS_STORAGE_KEY = 'gymcordGymnastsColumnsPhone';
-const PHONE_DEFAULT_HIDDEN_COLUMNS = [...DEFAULT_HIDDEN_COLUMNS, 'vault-avg', 'bars-avg', 'beam-avg', 'floor-avg'];
+const PHONE_DEFAULT_HIDDEN_COLUMNS = [...DEFAULT_HIDDEN_COLUMNS, 'vault-avg', 'bars-avg', 'beam-avg', 'floor-avg', 'aa4', 'top3', 'top2', 'top1'];
 
 function loadHiddenColumns(phone: boolean): Set<string> {
     try {
@@ -545,8 +548,11 @@ export function Gymnasts() {
     const resultsLabel = useMemo(() => {
         if (error) return null;
         if (sortedItems.length === 0) return 'No matches. Try a different name or clear the filters.';
-        return `${sortedItems.length} gymnast${sortedItems.length === 1 ? '' : 's'}`;
-    }, [error, sortedItems.length]);
+        const count = `${sortedItems.length} gymnast${sortedItems.length === 1 ? '' : 's'}`;
+        // Phones hide the all-around column at first, so say what the order is.
+        const hiddenOrder = sort?.key === 'aa4' && sort.dir === 'desc' && hiddenCols.has('aa4') && !bestMatchFirst;
+        return hiddenOrder ? `${count}, best all-around first` : count;
+    }, [error, sortedItems.length, sort, hiddenCols, bestMatchFirst]);
     useEffect(() => setShown(PAGE_SIZE), [sortedItems]);
 
     // Paint a screenful first, then fill in the rest of the page in the background.
@@ -645,6 +651,7 @@ export function Gymnasts() {
 
     return (
         <main className="page page--wide">
+            <Link to={pageBeforeStats()} className="page-back"><ChevronLeftIcon size={16} /> Back</Link>
             <h1 className="page-title">Gymnast stats</h1>
             <p className="page-subtitle">
                 Scores from last season. Tap a gymnast for more.
@@ -692,7 +699,7 @@ export function Gymnasts() {
                         onClick={() => setColumnsMenuOpen(o => !o)}
                         aria-expanded={columnsMenuOpen}
                     >
-                        Columns{hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ''}
+                        {isPhone ? 'More stats' : `Columns${hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ''}`}
                     </button>
                     {columnsMenuOpen && (
                         <div className="columns-menu__panel card">

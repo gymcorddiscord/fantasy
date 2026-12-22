@@ -25,7 +25,7 @@ interface Data {
     myList: number[] | null;
 }
 
-/** Every autodraft pick in order, and why the viewer got each of theirs. Opened from the More menu. */
+/** Every pick of an autodraft or live draft in order. For an autodraft, also why the viewer got each of theirs. Opened from the More menu. */
 export function DraftResults() {
     const { membershipId } = useParams<{ membershipId: string }>();
     const navigate = useNavigate();
@@ -62,7 +62,7 @@ export function DraftResults() {
     }, [membershipId, user?.id, attempt]);
 
     const why = useMemo(
-        () => (data?.results && data.myList ? explainPicks(data.results.picks, data.membership.id, data.myList) : new Map<number, string>()),
+        () => (data?.results && data.myList && data.membership.league.draftStyle !== 'live' ? explainPicks(data.results.picks, data.membership.id, data.myList) : new Map<number, string>()),
         [data]
     );
     const rounds = useMemo(() => {
@@ -95,6 +95,7 @@ export function DraftResults() {
 
     const { membership, teams, results, myList } = data;
     const byId = new Map(teams.map((t) => [t.memberId, t]));
+    const live = membership.league.draftStyle === 'live';
     if (!results || results.picks.length === 0) {
         return (
             <main className="page page--wide dr">
@@ -104,7 +105,9 @@ export function DraftResults() {
                         ? 'The draft made no picks.'
                         : membership.league.draftStyle === 'autodraft'
                           ? "The autodraft hasn't run yet. Every pick shows here once it does."
-                          : "This league didn't use autodraft, so there are no picks to show."}
+                          : live
+                            ? "The live draft hasn't happened yet. Every pick shows here once it's done."
+                            : "This league didn't draft on this site, so there are no picks to show."}
                 </p>
             </main>
         );
@@ -123,17 +126,18 @@ export function DraftResults() {
             <header className="dr-head">
                 <div>
                     <h1 className="tr-title">Draft results</h1>
-                    <p className="tr-meta">Autodrafted {formatLock(new Date(results.draftedAt))}</p>
+                    <p className="tr-meta">{live ? 'Live draft,' : 'Autodrafted'} {formatLock(new Date(results.draftedAt))}</p>
                 </div>
                 <div className="dr-team">
                     <Dropdown options={options} value={team} onChange={(v) => setTeam(String(v))} />
                 </div>
             </header>
             <p className="dr-rule">
-                {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']} Each team got the highest gymnast on its draft list who wasn't taken yet. A team
-                with no one left on its list got the best healthy gymnast left.
+                {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']}
+                {!live &&
+                    " Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got the best healthy gymnast left."}
             </p>
-            {rounds.length === 0 && <p className="tr-muted">This team didn't get any gymnasts in the autodraft.</p>}
+            {rounds.length === 0 && <p className="tr-muted">This team didn't get any gymnasts in the draft.</p>}
             {rounds.map(([round, picks]) => (
                 <section key={round} aria-labelledby={`dr-round-${round}`}>
                     <h2 id={`dr-round-${round}`} className="tr-h2 dr-round">

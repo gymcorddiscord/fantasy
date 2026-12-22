@@ -1462,7 +1462,7 @@ a.nav-tile:hover {
 /* ---------- Credits ---------- */
 
 .credits-group {
-    margin-bottom: 8px;
+    margin-bottom: 28px;
 }
 
 .credits-list {
@@ -1483,7 +1483,7 @@ a.nav-tile:hover {
     color: var(--text);
     transition: border-color 0.15s ease, transform 0.1s ease;
 }
-.credits-item:hover {
+a.credits-item:hover {
     border-color: var(--accent);
     text-decoration: none;
     transform: translateY(-1px);
@@ -3028,3 +3028,66 @@ html { overscroll-behavior-y: none; }
     .paste-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
     .paste-footer .gds-button { width: 100%; }
 }
+
+/* ---------- Create League (v0.3.18): short header, one column of choices, buttons always in view ---------- */
+
+.gds-dialog:has(.create-league) { position: relative; }
+.gds-dialog:has(.create-league) .gds-dialog__head { position: absolute; top: 20px; right: 20px; z-index: 6; margin: 0; }
+.cl-top { position: sticky; top: 0; z-index: 5; padding: 0 52px 14px 0; background: var(--bg-2); }
+.cl-top__step { font-size: 14px; color: var(--text-secondary); }
+.cl-top__bar { display: flex; gap: 6px; margin-top: 10px; }
+.cl-top__bar i { flex: 1; max-width: 72px; height: 4px; border-radius: 2px; background: var(--border-default); }
+.cl-top__bar .cl-top__on { background: var(--brand-primary); }
+.create-league h1 { margin: 4px 0 20px; font-size: 24px; line-height: 1.3; }
+
+.create-league .gds-text--caption { font-size: 14px; }
+.create-league .cl-inline { flex-direction: row; align-items: center; justify-content: space-between; }
+.create-league .team-identity__swatch { aspect-ratio: auto; height: 44px; }
+.create-league .preset-row { display: flex; flex-direction: column; gap: 8px; }
+.create-league .preset-btn { padding: 12px 14px; font-size: 16px; text-align: left; }
+.create-league .preset-btn span { display: block; margin-top: 2px; font-size: 14px; }
+
+.cl-choices { grid-template-columns: 1fr; }
+.cl-choices .choice-card { display: grid; grid-template-columns: 24px 1fr; gap: 2px 12px; padding: 12px 40px 12px 14px; }
+.cl-choices .choice-card__icon { grid-row: 1 / 3; align-self: center; }
+.cl-choices .choice-card__title { font-size: 16px; }
+.cl-choices .choice-card__desc { font-size: 14px; line-height: 1.4; }
+
+.cl-more { border-top: 1px solid var(--border-subtle); }
+.cl-more > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 14px; font-weight: 700; list-style: none; cursor: pointer; }
+.cl-more > summary::-webkit-details-marker { display: none; }
+.cl-more > summary span { margin-left: auto; font-weight: 400; text-align: right; color: var(--text-secondary); }
+.cl-more > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 6px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.cl-more > summary:not(:has(span))::after { margin-left: auto; }
+.cl-more[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.cl-more__body { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 12px; }
+.create-league .priority-opt { align-items: center; min-height: 44px; }
+.create-league .cl-radio { margin-top: 0; border-radius: 50%; }
+
+.cl-stepper { display: flex; align-items: center; gap: 8px; }
+.cl-stepper__label { flex: 1; font-size: 14px; font-weight: 700; }
+.cl-stepper__label small { display: block; font-size: 14px; font-weight: 400; color: var(--text-secondary); }
+.cl-stepper button { width: 44px; height: 44px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-2); color: var(--text-primary); font-size: 20px; cursor: pointer; }
+.cl-stepper button:disabled { opacity: 0.4; cursor: default; }
+.create-league input.cl-stepper__input { width: 48px; height: 44px; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: 16px; font-weight: 700; text-align: center; }
+.create-league input.cl-stepper__input:hover { border-color: var(--border-default); }
+.create-league input.cl-stepper__input:focus { border-color: var(--brand-primary); outline: none; }
+
+.create-league .cl-foot { position: sticky; bottom: 0; z-index: 5; flex-wrap: wrap; margin: 0; padding: 12px 0 4px; border-top: 1px solid var(--border-subtle); background: var(--bg-2); }
+.cl-foot .form-error { flex-basis: 100%; }
+.copy-btn.cl-code { align-self: center; height: 44px; }
+.cl-code strong { letter-spacing: 2px; color: var(--text-primary); }
+
+/* ---------- Profile menu and way back (v0.3.26) ---------- */
+
+/* The design system's own account menu; AccountMenu.tsx takes its place. */
+.gds-app-header__actions > .gds-dropdown:not(.account-menu) { display: none; }
+.account-menu__photo { display: block; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: var(--bg-3); }
+.account-menu__theme { gap: 10px; }
+.account-menu__switch { position: relative; flex: none; width: 34px; height: 20px; margin-left: auto; border-radius: 10px; background: var(--border-default); transition: background 0.15s ease; }
+.account-menu__switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text-primary); transition: transform 0.15s ease; }
+[aria-checked='true'] > .account-menu__switch { background: var(--text-tertiary); }
+[aria-checked='true'] > .account-menu__switch::after { transform: translateX(14px); }
+
+.page-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-left: -4px; padding-right: 12px; font-size: 14px; color: var(--text-secondary); text-decoration: none; }
+.page-back:hover { color: var(--text-primary); text-decoration: underline; }

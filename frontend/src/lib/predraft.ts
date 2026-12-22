@@ -1,15 +1,16 @@
 import type { League } from './api';
 import { formatLock } from './season';
 
-/** An autodraft league whose draft hasn't run yet: nobody has a team. */
+/** A league that drafts on the site (autodraft or live draft) and hasn't yet: nobody has a team. */
 export function isPreDraft(league: Pick<League, 'draftStyle' | 'autodraftCompletedAt'> | null | undefined): boolean {
-    return Boolean(league && league.draftStyle === 'autodraft' && !league.autodraftCompletedAt);
+    return Boolean(league && league.draftStyle !== 'previously_drafted' && !league.autodraftCompletedAt);
 }
 
 /** One short sentence on when the draft happens, in the viewer's time zone. */
-export function draftWhen(league: Pick<League, 'autodraftStartAt'>, at: Date): string {
+export function draftWhen(league: Pick<League, 'draftStyle' | 'autodraftStartAt'>, at: Date): string {
     if (!league.autodraftStartAt) return "The league host hasn't set a draft time yet.";
     const start = new Date(league.autodraftStartAt);
-    if (start.getTime() <= at.getTime()) return 'The autodraft is running now. Check back in a few minutes.';
-    return `The autodraft runs ${formatLock(start)}.`;
+    const due = start.getTime() <= at.getTime();
+    if (league.draftStyle === 'live') return due ? "It's draft time. Your league host starts the live draft." : `The live draft is ${formatLock(start)}.`;
+    return due ? 'The autodraft is running now. Check back in a few minutes.' : `The autodraft runs ${formatLock(start)}.`;
 }

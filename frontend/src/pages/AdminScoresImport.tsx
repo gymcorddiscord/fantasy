@@ -20,16 +20,14 @@ import {
     submitScoreImport,
     updateScore
 } from '../lib/scoreImport';
+import { rankBySearch } from '../lib/search';
 
 function GymnastPicker({ gymnasts, onSelect }: { gymnasts: Gymnast[]; onSelect: (g: Gymnast) => void }) {
     const [query, setQuery] = useState('');
 
     const matches = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        if (q.length < 2) return [];
-        return gymnasts
-            .filter((g) => `${g.firstName} ${g.lastName}`.toLowerCase().includes(q) || g.team.name.toLowerCase().includes(q))
-            .slice(0, 8);
+        if (query.trim().length < 2) return [];
+        return rankBySearch(gymnasts, query).slice(0, 8);
     }, [query, gymnasts]);
 
     return (

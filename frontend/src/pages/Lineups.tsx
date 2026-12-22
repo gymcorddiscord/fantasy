@@ -49,6 +49,7 @@ import {
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { TeamBadge } from '../components/TeamBadge';
+import { DraftedCard } from '../components/DraftedCard';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
@@ -266,23 +267,21 @@ export function Lineups() {
         [schedule, scheduledTeams]
     );
 
+    // Injuries aren't listed here: the icon beside each name already shows them.
     const warnings = useMemo(() => {
         if (!editable) return [];
         const out: string[] = [];
         const byeUp: string[] = [];
-        const injuredUp: string[] = [];
         for (const r of roster) {
             const picked = selections.get(r.gymnastId);
             if (!picked || picked.size === 0) continue;
             const name = `${r.gymnast.firstName} ${r.gymnast.lastName}`;
             if (statusFor(r.gymnast).bye) byeUp.push(name);
-            if (r.gymnast.injuryStatus !== 'healthy') injuredUp.push(name);
         }
         // Name them, so nobody has to hunt through four events to find who it is.
         const list = (names: string[]) =>
             names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : new Intl.ListFormat('en-US').format(names);
         if (byeUp.length) out.push(`No meet this week: ${list(byeUp)}.`);
-        if (injuredUp.length) out.push(`Listed as injured: ${list(injuredUp)}.`);
         return out;
     }, [editable, roster, selections, statusFor]);
 
@@ -447,6 +446,10 @@ export function Lineups() {
                         Back to my team
                     </Link>
                 </div>
+            )}
+
+            {isOwnTeam && !isPreDraft(league) && roster.length > 0 && (
+                <DraftedCard key={membership.id} memberId={membership.id} league={league} rosterIds={roster.map((r) => r.gymnastId)} />
             )}
 
             {!(isPreDraft(league) && roster.length === 0) && (

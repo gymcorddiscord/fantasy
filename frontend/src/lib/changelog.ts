@@ -18,11 +18,75 @@ const TEST_SITE_RELEASES: Release[] = [
     ] }
 ];
 
+// Live drafts between players: test site only until LIVE_DRAFTS (lib/liveDraft.ts) is turned on for the live site.
+const LIVE_DRAFT_RELEASE: Release = {
+    version: 'v0.3.16', date: '2026-12-22', changes: [
+        'New league option: Live draft. Everyone comes to the site at the time you set and takes turns picking on a clock.',
+        'If a player can\u2019t make it, the site picks from their draft list.',
+        'League hosts can pause, take back the last pick, or pick for a team.'
+    ]
+};
+
+const PRACTICE_RELEASE: Release = {
+    version: 'v0.3.19', date: '2026-12-22', changes: [
+        'Practice drafts now show only in live draft leagues, where you can try one before the real draft.'
+    ]
+};
+
 export const RELEASES: Release[] = [
-    { version: 'v0.3.15.1', date: '2026-12-22', changes: [
-        'Better search on gymnast stats: exact matches come first, then names and schools that start with what you typed. \u201cgreen\u201d now finds Greenville gymnasts too.',
+    { version: 'v0.3.26', date: '2026-12-22', changes: [
+        'Your Discord photo is now your profile icon, and dark mode is in the menu under it.',
+        'Gymnast stats is linked at the bottom of every page and has a Back button, and on phones it starts with just NQS. Tap More stats for the rest.',
+        'Lineups no longer repeats injuries in a banner. The icon beside each name shows them.',
+        'Only the league host can copy the invite link.'
+    ] },
+    { version: 'v0.3.25', date: '2026-12-22', changes: [
+        'Credits now thank our early testers and list where the gymnastics data comes from.'
+    ] },
+    { version: 'v0.3.24', date: '2026-12-22', changes: [
+        'New on the Draft tab: start with the Gymcord list, pick your own or paste a list. You can also take gymnasts off your list there.',
+        'Adding gymnasts is simpler on phones, and search stays on screen as you scroll.',
+        'Tap a name while adding gymnasts to see their stats. Anyone you add stays in place, marked Added.',
+        'When the autodraft finishes, the Draft tab takes you to your new team.'
+    ] },
+    // Test dates exist only on the test site, so the live site doesn't announce them.
+    ...(IS_TEST_SITE
+        ? [{ version: 'v0.3.23', date: '2026-12-22', changes: [
+              'Anyone signed in can pick a test date from the top bar to see the season ahead. Your leagues are look-only on a test date; tap Today to go back.'
+          ] }]
+        : []),
+    { version: 'v0.3.22', date: '2026-12-22', changes: [
+        IS_TEST_SITE
+            ? 'Search your own draft list to find a gymnast and move them, on the Draft tab, in the pop-up and in live drafts.'
+            : 'Search your own draft list to find a gymnast and move them, on the Draft tab and in the pop-up.',
+        'Your draft list can be as long as you like.',
+        IS_TEST_SITE
+            ? 'See how many gymnasts you have on each event, and their average, on your draft list and in live drafts.'
+            : 'See how many gymnasts you have on each event, and their average, on your draft list.',
+        'Averages are labelled when you add gymnasts, and all-arounders show their all-around average.',
+        'Filters are quicker: tap more than one class or division, hide injured gymnasts, and see which filters are on.',
+        'Picking an event no longer hides gymnasts with no scores from last season.',
+        ...(IS_TEST_SITE ? ['In a live draft, event scores line up in columns, even when a gymnast skips an event or was picked for you.'] : [])
+    ] },
+    { version: 'v0.3.21', date: '2026-12-22', changes: [
+        'League hosts can now turn off all trades, when creating a league or in League settings.'
+    ] },
+    { version: 'v0.3.20', date: '2026-12-22', changes: [
+        'Better search everywhere: exact matches come first, then names and schools that start with what you typed. \u201cgreen\u201d now finds Greenville gymnasts too.',
+        'Schools also come up by their other names, like LIU, OSU or Southern Connecticut.',
         'On phones, gymnast stats show one column per event, so all four fit on the screen. Averages are in the Columns menu.'
     ] },
+    ...(IS_TEST_SITE ? [PRACTICE_RELEASE] : []),
+    { version: 'v0.3.18', date: '2026-12-22', changes: [
+        'Creating a league is shorter: the less-used choices are folded away, and Next is always on screen.',
+        'Closing the pop-up keeps what you typed, and clicking outside it no longer closes it.',
+        'You can type the number of gymnasts per team.',
+        'When your league is ready, copy the invite link with one tap and see your draft time.'
+    ] },
+    { version: 'v0.3.17', date: '2026-12-22', changes: [
+        'Add Gymcord Fantasy to your phone\u2019s home screen. It gets its own icon and opens full screen. \u201cAdd to your phone\u201d at the bottom of any page has the steps.'
+    ] },
+    ...(IS_TEST_SITE ? [LIVE_DRAFT_RELEASE] : []),
     { version: 'v0.3.15', date: '2026-12-22', changes: [
         'League hosts can have the site draw the autodraft team order at random, when creating a league or in League settings.'
     ] },

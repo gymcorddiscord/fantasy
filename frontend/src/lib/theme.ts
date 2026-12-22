@@ -16,6 +16,8 @@ export function getInitialTheme(): Theme {
 export function applyTheme(theme: Theme) {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', theme);
+    // Colors the phone's status bar to match the header.
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#FFFFFF' : '#131320');
     try {
         window.localStorage.setItem(KEY, theme);
     } catch {

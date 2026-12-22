@@ -46,6 +46,14 @@
 .ld-finish .ld-scroll, .ld-finish .ld-board { max-height: none; }
 .ld .ls-order .tr-g { flex-wrap: nowrap; }
 .ld .ls-order .tr-g__text { min-width: 0; }
+/* One fixed column per event, left blank when a gymnast doesn't compete it, so scores line up down the list. */
+.ld .ls-order .tr-g__evs, .ld .tr-pick-list .tr-g__evs { grid-template-columns: repeat(4, 2.75rem); }
+/* No scores at all: "Auto" keeps its place, as if the four columns were there. */
+@media (min-width: 761px) { .ld-finish .tr-g > .tr-chip:last-child { margin-right: calc(4 * 2.75rem + 4 * 10px); } }
+.ld li .tr-g__ev--vault { grid-area: 1 / 1; }
+.ld li .tr-g__ev--bars { grid-area: 1 / 2; }
+.ld li .tr-g__ev--beam { grid-area: 1 / 3; }
+.ld li .tr-g__ev--floor { grid-area: 1 / 4; }
 .ld-mylist .tr-g__name { white-space: normal; overflow-wrap: anywhere; }
 .ld-main .tr-pick-list { max-height: 640px; }
 .ld-side .tr-g__evs, .ld-mylist .tr-g__evs { display: none; }
@@ -54,10 +62,6 @@
 .ld .ld-quiet { color: var(--text-secondary); }
 .ld-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ld-teampick { min-width: 0; max-width: 60%; }
-.ld-events { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.ld-events li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: var(--radius-md); background: var(--bg-2); }
-.ld-events strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.95rem; }
-.ld-events--full strong { color: var(--text-secondary); }
 
 /* board */
 .ld-board { position: relative; overflow: auto; max-height: 640px; border-radius: var(--radius-md); overscroll-behavior-x: contain; }
@@ -96,6 +100,9 @@
     .ld .ls-order button:not(.tr-linkish):not(.ld-mini) { width: 40px; height: 40px; }
     .ld .ls-order .ld-mini { height: 40px; }
     .ld-owner, .ld .ls-order .tr-g__evs { display: none; }
+    .ld .tr-pick-list .tr-g__evs { grid-template-columns: repeat(2, 2.75rem); }
+    .ld li .tr-g__ev--beam { grid-area: 2 / 1; }
+    .ld li .tr-g__ev--floor { grid-area: 2 / 2; }
     .ld--room .ld-board { max-height: 65vh; }
     .ld-board td { min-width: 104px; }
     .ld-pickbar { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }

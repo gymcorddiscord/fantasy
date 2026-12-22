@@ -4,6 +4,7 @@
  * after later trades and waivers.
  */
 import { GYMNAST_SELECT, toGymnast, type Gymnast } from './api';
+import { loadDraftListIds } from './draftList';
 import { supabase } from './supabase';
 
 export interface DraftResultPick {
@@ -68,11 +69,7 @@ export async function fetchDraftResults(leagueId: number): Promise<DraftResults 
 }
 
 /** Gymnast ids on a team's draft list, best first. The database only returns the signed-in player's own list. */
-export async function fetchDraftListIds(memberId: number): Promise<number[]> {
-    const { data, error } = await supabase.from('draft_list_entries').select('gymnast_id').eq('league_member_id', memberId).order('rank');
-    if (error) throw error;
-    return (data ?? []).map((r) => r.gymnast_id);
-}
+export const fetchDraftListIds = loadDraftListIds;
 
 /** Why each of a team's picks was made, in words, keyed by gymnast id. */
 export function explainPicks(picks: DraftResultPick[], memberId: number, list: number[]): Map<number, string> {

@@ -54,13 +54,50 @@ function dropUnusedIconWeights(): Plugin {
     };
 }
 
+// Lets phones add the site to the home screen and open it full screen. The test
+// site gets its own name and id, so both can be on one phone side by side.
+function webManifest(): Plugin {
+    const isTest = process.env.VITE_SITE_ENV === 'test';
+    let base = '/';
+    return {
+        name: 'web-manifest',
+        configResolved(config) {
+            base = config.base;
+        },
+        transformIndexHtml(html) {
+            return html.replaceAll('%APP_NAME%', isTest ? 'Gymcord TEST' : 'Gymcord');
+        },
+        generateBundle() {
+            const icon = (size: number, purpose: string) => ({
+                src: `${base}icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose
+            });
+            this.emitFile({
+                type: 'asset',
+                fileName: 'manifest.webmanifest',
+                source: JSON.stringify({
+                    id: base,
+                    name: isTest ? 'Gymcord Fantasy TEST' : 'Gymcord Fantasy',
+                    short_name: isTest ? 'Gymcord TEST' : 'Gymcord',
+                    description: "Fantasy gymnastics for NCAA women's artistic gymnastics fans.",
+                    start_url: base,
+                    scope: base,
+                    display: 'standalone',
+                    background_color: '#0A0E14',
+                    theme_color: '#131320',
+                    icons: [icon(192, 'any'), icon(512, 'any'), icon(512, 'maskable')]
+                }, null, 2)
+            });
+        }
+    };
+}
+
 // Deployed as a GitHub Pages *project* site (https://<org>.github.io/<repo>/),
 // so every asset URL needs the repo name as a base path. Update this if the
 // repo is ever renamed, or drop it to '/' if this moves to a custom domain
 // or a user/org root page instead.
 export default defineConfig({
     base: '/gymcord-fantasy-web-app/',
-    plugins: [stripGoogleFontImports(), dropUnusedIconWeights(), react()],
+    plugins: [stripGoogleFontImports(), dropUnusedIconWeights(), webManifest(), react()],
     server: {
         port: Number(process.env.PORT) || 5173
     },

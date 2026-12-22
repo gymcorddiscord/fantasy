@@ -1,33 +1,153 @@
 /**
- * How well a gymnast matches a search, for ordering results best first:
- * exact full name, then names that start with the search, then a word in the
- * name, then the school, then anything that merely contains it. 0 = no match.
+ * One set of search rules for every search box on the site: exact matches
+ * first, then names and schools that start with the search, then ones where a
+ * later word starts with it, then anything that merely contains it. A name
+ * beats a school at the same level, so "green" finds Ava Green, then
+ * Greenville's gymnasts, then Bowling Green's.
  */
-export function searchScore(
-    g: { firstName: string; lastName: string; team: { name: string; shortName: string } },
-    query: string
-): number {
+interface School {
+    slug: string;
+    name: string;
+    shortName: string;
+}
+
+interface Searchable {
+    firstName: string;
+    lastName: string;
+    team: School;
+}
+
+/** Other names people type for a school, beyond its own. */
+const ALSO_KNOWN_AS: Record<string, string[]> = {
+    byu: ['Brigham Young'],
+    'long-island': ['Long Island University'],
+    lsu: ['Louisiana State'],
+    missouri: ['Mizzou'],
+    'nc-state': ['North Carolina State'],
+    penn: ['Pennsylvania'],
+    scsu: ['Southern Connecticut State'],
+    semo: ['Southeast Missouri State'],
+    'uw-eau-claire': ['Wisconsin Eau Claire'],
+    'uw-la-crosse': ['Wisconsin La Crosse'],
+    'uw-oshkosh': ['Wisconsin Oshkosh'],
+    'uw-stout': ['Wisconsin Stout'],
+    'uw-whitewater': ['Wisconsin Whitewater']
+};
+
+/** Initials count only when typed in full, so "u" doesn't bring up Georgia (UGA). Some belong to two schools. */
+const INITIALS: Record<string, string[]> = {
+    'air-force': ['usafa'],
+    alaska: ['uaa'],
+    'arizona-state': ['asu'],
+    'ball-state': ['bsu'],
+    'boise-state': ['bsu'],
+    'bowling-green': ['bgsu'],
+    california: ['cal'],
+    'central-michigan': ['cmu'],
+    'eastern-michigan': ['emu'],
+    'george-washington': ['gw', 'gwu'],
+    georgia: ['uga'],
+    illinois: ['uiuc'],
+    'illinois-state': ['isu'],
+    'kent-state': ['ksu'],
+    kentucky: ['uk'],
+    'long-island': ['liu'],
+    maryland: ['umd'],
+    'michigan-state': ['msu'],
+    'nc-state': ['ncsu'],
+    'new-hampshire': ['unh'],
+    'north-carolina': ['unc'],
+    'northern-illinois': ['niu'],
+    'ohio-state': ['osu'],
+    oklahoma: ['ou'],
+    'oregon-state': ['osu'],
+    'penn-state': ['psu'],
+    'rhode-island-college': ['ric'],
+    'san-jose-state': ['sjsu'],
+    'southern-utah': ['suu'],
+    'texas-woman-s': ['twu'],
+    'uc-davis': ['ucd'],
+    'utah-state': ['usu'],
+    'uw-eau-claire': ['uwec'],
+    'uw-la-crosse': ['uwl'],
+    'uw-oshkosh': ['uwo'],
+    'uw-whitewater': ['uww'],
+    'west-chester': ['wcu'],
+    'west-virginia': ['wvu'],
+    'western-michigan': ['wmu'],
+    'winona-state': ['wsu']
+};
+
+/** 0 = no match; higher is better. */
+export function searchScore(g: Searchable, query: string): number {
     const q = normalize(query);
     if (!q) return 1;
     const first = norm(g.firstName);
     const last = norm(g.lastName);
     const full = `${first} ${last}`;
-    const school = norm(g.team.name);
-    const short = norm(g.team.shortName);
-    if (full === q) return 100;
-    if (first === q || last === q) return 90;
+    if (full === q || `${last} ${first}` === q) return 100;
+    if (last === q || first === q) return 95;
+    const school = schoolMatch(g.team, q);
+    if (school === EXACT) return 90;
     if (full.startsWith(q)) return 80;
     if (last.startsWith(q)) return 75;
-    if (first.startsWith(q)) return 70;
-    if (short === q || school === q) return 60;
-    if (full.split(' ').some((w) => w.startsWith(q))) return 50;
-    // Every typed word found somewhere in the name, in any order ("chio kailin").
+    if (school === STARTS) return 70;
+    if (hasWordStarting(full, q)) return 60;
+    if (school === WORD_STARTS) return 55;
+    // Every typed word starts a word in the name or school, in any order ("chio kailin", "smith utah").
     const words = q.split(' ');
-    if (words.length > 1 && words.every((w) => full.includes(w))) return 45;
-    if (short.startsWith(q) || school.startsWith(q)) return 40;
+    const everything = [full, ...schoolNames(g.team), ...(INITIALS[g.team.slug] ?? [])].join(' ');
+    if (words.length > 1 && words.every((w) => hasWordStarting(everything, w))) return 50;
+    // Typed without the space or hyphen ("diazlong", "pennstate").
+    const run = unspaced(q);
+    if ([full, last, ...schoolNames(g.team)].some((n) => unspaced(n).startsWith(run))) return 40;
     if (full.includes(q)) return 30;
-    if (short.includes(q) || school.includes(q)) return 20;
+    if (school === CONTAINS) return 20;
+    if (words.length > 1 && words.every((w) => full.includes(w))) return 10;
     return 0;
+}
+
+/** Matches only, best first. Equal matches keep the order they came in. */
+export function rankBySearch<T extends Searchable>(items: T[], query: string): T[] {
+    return rank(items, query, searchScore);
+}
+
+/** The same, for a list of schools. */
+export function rankSchools<T extends School>(schools: T[], query: string): T[] {
+    return rank(schools, query, (s) => schoolMatch(s, normalize(query)));
+}
+
+function rank<T>(items: T[], query: string, score: (item: T, query: string) => number): T[] {
+    if (!normalize(query)) return items;
+    return items
+        .map((item) => ({ item, s: score(item, query) }))
+        .filter((x) => x.s > 0)
+        .sort((a, b) => b.s - a.s)
+        .map((x) => x.item);
+}
+
+const EXACT = 4;
+const STARTS = 3;
+const WORD_STARTS = 2;
+const CONTAINS = 1;
+
+function schoolMatch(school: School, q: string): number {
+    if (INITIALS[school.slug]?.includes(q)) return EXACT;
+    return Math.max(
+        ...schoolNames(school).map((n) => (n === q ? EXACT : n.startsWith(q) ? STARTS : hasWordStarting(n, q) ? WORD_STARTS : n.includes(q) ? CONTAINS : 0))
+    );
+}
+
+function schoolNames(school: School): string[] {
+    return [school.name, school.shortName, ...(ALSO_KNOWN_AS[school.slug] ?? [])].map(norm);
+}
+
+function unspaced(text: string) {
+    return text.replace(/ /g, '');
+}
+
+function hasWordStarting(text: string, q: string) {
+    return ` ${text}`.includes(` ${q}`);
 }
 
 // The same names are matched again on every keystroke, so remember them.
@@ -42,31 +162,15 @@ function norm(s: string): string {
     return n;
 }
 
+/** Ignores case, accents and punctuation: "obrien" finds O'Brien, "texas womans" finds Texas Woman's. */
 function normalize(s: string) {
     return s
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
+        .replace(/['\u2018\u2019.]/g, '')
+        .replace(/&/g, ' and ')
         .replace(/[^a-z0-9 ]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-}
-
-/** True when the match came from the gymnast's name (not just her school). */
-export function isNameMatch(score: number) {
-    return score >= 30 && score !== 60 && score !== 40;
-}
-
-/**
- * Orders items best match first. If any gymnast's name matches, school-only
- * matches are left out, so "Mary" finds Marys, not the whole Maryland roster.
- */
-export function rankBySearch<T extends Parameters<typeof searchScore>[0]>(items: T[], query: string, tieBreak: (a: T, b: T) => number): T[] {
-    if (!query.trim()) return [...items].sort(tieBreak);
-    const scored = items.map((g) => ({ g, s: searchScore(g, query) })).filter((x) => x.s > 0);
-    const anyName = scored.some((x) => isNameMatch(x.s));
-    return scored
-        .filter((x) => !anyName || isNameMatch(x.s))
-        .sort((a, b) => b.s - a.s || tieBreak(a.g, b.g))
-        .map((x) => x.g);
 }

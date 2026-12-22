@@ -13,7 +13,7 @@ import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
 import { useToast } from '../components/Toast';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
-import { waiverDayLabel } from '../lib/trades';
+import { noTradesLockText, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
     reverse_snake: 'The team lowest in the standings goes first, and the order flips every round.',
@@ -31,10 +31,8 @@ const DRAFT_ORDER: Record<string, string> = {
 function howDrafted(league: League): string {
     const done = Boolean(league.autodraftCompletedAt);
     const order = league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : '';
-    // Live drafts between players aren't out yet; 'live' is the value they'll use.
-    const style: string = league.draftStyle;
-    if (style === 'autodraft') return `Autodraft. The site ${done ? 'picked' : 'picks'} for every team from the players' draft lists${order}.`;
-    if (style === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.`;
+    if (league.draftStyle === 'autodraft') return `Autodraft. The site ${done ? 'picked' : 'picks'} for every team from the players' draft lists${order}.`;
+    if (league.draftStyle === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.${done ? '' : " If a team's time runs out, it gets the top gymnast left on its draft list."}`;
     return 'On Discord, or anywhere else outside this site. Each player then adds the gymnasts they drafted.';
 }
 
@@ -101,7 +99,7 @@ export function LeagueInfo() {
     const lockLocal = lockDayTime(week1Lock);
     const drafted = Boolean(league.autodraftCompletedAt);
     const isWaiver = league.tradeMode === 'waiver';
-    const injuryRequests = !isWaiver || league.manualInjuryTrades;
+    const injuryRequests = tradeRequestsOpen(league);
 
     return (
         <main className="page page--wide li">
@@ -173,7 +171,7 @@ export function LeagueInfo() {
                                 {formatLock(new Date(league.autodraftCompletedAt!))}. <Link to={`/leagues/${membership.id}/draft-results`}>Draft results</Link>
                             </Rule>
                         ) : (
-                            league.draftStyle === 'autodraft' && (
+                            league.draftStyle !== 'previously_drafted' && (
                                 <Rule label="Draft time">{league.autodraftStartAt ? formatLock(new Date(league.autodraftStartAt)) : 'Not set yet'}</Rule>
                             )
                         )}
@@ -201,7 +199,9 @@ export function LeagueInfo() {
                             </>
                         ) : (
                             <Rule label="How it works">
-                                {league.lateRosterAdds
+                                {league.tradeMode === 'none'
+                                    ? `No trades in this league. ${noTradesLockText(league.draftStyle)} and stay that way all season. Only the league host can move a gymnast, to fix a mistake.`
+                                    : league.lateRosterAdds
                                     ? 'After Week 1 locks, a team with an open roster spot can still add a gymnast from the draft pool.'
                                     : "Rosters stay the same after the draft, unless the league host approves a swap."}
                             </Rule>
