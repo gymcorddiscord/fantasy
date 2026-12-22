@@ -53,6 +53,9 @@ const DRAFT_ROOM_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.34', date: '2026-12-22', changes: [
+        'The home and away icons are back beside each name on Lineups.'
+    ] },
     { version: 'v0.3.33', date: '2026-12-22', changes: [
         'Gymcord Fantasy has a shorter address: gymcorddiscord.github.io/fantasy. Old links and invites still work.',
         'If you added Gymcord to your phone\u2019s home screen, remove it and add it again from the new address.'
