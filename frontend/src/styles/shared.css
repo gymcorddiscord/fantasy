@@ -146,6 +146,9 @@ img.school-logo {
     font-variant-numeric: tabular-nums;
 }
 .gsheet__table td:first-child { font-family: inherit; font-weight: 700; }
+.gsheet__table--club { table-layout: fixed; }
+.gsheet__table--club th:first-child { text-align: right; }
+.gsheet__table--club td:first-child { text-align: right; font-family: 'Space Mono', ui-monospace, monospace; font-weight: 400; }
 .gsheet__trend-col { width: 90px; }
 .gsheet__muted { color: var(--text-tertiary); }
 .gsheet__note { font-size: 0.82rem; color: var(--text-tertiary); margin: 0; }

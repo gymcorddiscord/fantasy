@@ -48,6 +48,7 @@ import '../styles/trades.css';
 import { withHostOverride } from '../lib/hostOverride';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
+import { ClubHighs, clubHighLabel, useClubHighs } from '../lib/clubHighs';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
 type EventPick = 'all' | Event;
@@ -75,10 +76,11 @@ function averageLabel(g: Gymnast, event: EventPick): string | null {
     return avg == null ? null : `${(Math.round(avg * 100 + 1e-6) / 100).toFixed(2)} AVG`;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, tag }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One average, instead of every event's. */ oneScore?: boolean; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One average, instead of every event's. */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode }) {
     const contrib = useContext(ContribContext);
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
     const avg = averageLabel(g, event);
+    const clubHigh = oneScore && avg == null && club ? clubHighLabel(club, event) : null;
     const events = EVENTS.filter((e) => g.events[e]).map((e) => EVENT_SHORT[e]);
     // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
     const evScores = (g.events.allAround ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, g.eventAverages[e]] as const);
@@ -116,6 +118,11 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, tag }
             ) : (
                 avg != null ? (
                     <span className="tr-g__avg">{avg}</span>
+                ) : clubHigh ? (
+                    <span className="tr-g__club">
+                        <span className="tr-g__avg">{clubHigh}</span>
+                        <span>Club high</span>
+                    </span>
                 ) : (
                     oneScore && <span className="tr-g__none">No {AVERAGES_SEASON} scores</span>
                 )
@@ -627,6 +634,7 @@ export function FreeAgentPicker({
     pool?: Gymnast[];
 }) {
     const free = useFreeAgents(rostered, pool);
+    const clubHighs = useClubHighs(addButtons);
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
@@ -685,7 +693,7 @@ export function FreeAgentPicker({
                         if (addButtons) {
                             return (
                                 <li key={g.id} className="tr-pick">
-                                    <GymnastLine g={g} event={event} oneScore onOpen={onOpen} />
+                                    <GymnastLine g={g} event={event} oneScore club={clubHighs.get(g.id)} onOpen={onOpen} />
                                     {on ? (
                                         <span className="tr-pick__added">Added</span>
                                     ) : (

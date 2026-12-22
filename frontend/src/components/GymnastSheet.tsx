@@ -5,6 +5,7 @@ import type { Gymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore } from '../lib/lineups';
 import { meetWhenLocal } from '../lib/season';
+import { useClubHighs } from '../lib/clubHighs';
 import { SchoolLogo } from './SchoolLogo';
 import { Sparkline } from './Sparkline';
 
@@ -85,6 +86,8 @@ export function GymnastSheet({
 }) {
     const [stats, setStats] = useState<{ season: number; byEvent: Record<Event, EventStats> } | null>(null);
 
+    const clubHighs = useClubHighs(gymnast != null);
+
     useEffect(() => {
         if (!gymnast) return;
         let cancelled = false;
@@ -105,6 +108,7 @@ export function GymnastSheet({
 
     if (!gymnast) return null;
     const events = EVENTS.filter((e) => gymnast.events[e]);
+    const club = clubHighs.get(gymnast.id);
 
     return (
         <Dialog open onClose={onClose} ariaLabel={`${gymnast.firstName} ${gymnast.lastName}`} size="lg">
@@ -167,7 +171,7 @@ export function GymnastSheet({
                     {!stats ? (
                         <LoadingIndicator />
                     ) : events.length === 0 ? (
-                        <p className="gsheet__note">We don't have her events yet.</p>
+                        <p className="gsheet__note">{club ? 'No college scores yet.' : "We don't have her events yet."}</p>
                     ) : (
                         <div className="gsheet__table-wrap">
                             <table className="gsheet__table">
@@ -215,6 +219,39 @@ export function GymnastSheet({
                         </p>
                     )}
                 </section>
+
+                {club && (
+                    <section className="gsheet__section">
+                        <h4 className="gsheet__label">Club highs (Level {club.level})</h4>
+                        <table className="gsheet__table gsheet__table--club">
+                            <thead>
+                                <tr>
+                                    {EVENTS.map((e) => (
+                                        <th key={e} title={EVENT_LONG[e]}>
+                                            {EVENT_SHORT[e]}
+                                        </th>
+                                    ))}
+                                    <th title="All-around">AA</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    {EVENTS.map((e) => (
+                                        <td key={e}>{fmtScore(club.events[e])}</td>
+                                    ))}
+                                    <td>{fmtScore(club.aa)}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p className="gsheet__note">
+                            Her best scores before college, from{' '}
+                            <a href={club.sourceUrl} target="_blank" rel="noopener noreferrer">
+                                Meet Scorebook
+                            </a>
+                            .
+                        </p>
+                    </section>
+                )}
             </div>
         </Dialog>
     );

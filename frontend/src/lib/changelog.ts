@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.27', date: '2026-12-22', changes: [
+        'Freshmen now show their best club score when you add gymnasts. Tap a name to see every event. Scores are from Meet Scorebook.'
+    ] },
     { version: 'v0.3.26', date: '2026-12-22', changes: [
         'Your Discord photo is now your profile icon, and dark mode is in the menu under it.',
         'Gymnast stats is linked at the bottom of every page and has a Back button, and on phones it starts with just NQS. Tap More stats for the rest.',
