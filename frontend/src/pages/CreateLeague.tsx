@@ -121,10 +121,12 @@ export const WAIVER_PRIORITY_OPTIONS: { value: WaiverPriority; label: string }[]
     { value: 'reverse_fixed', label: 'Fixed: same every round' }
 ];
 
-function defaultAutodraftStart(): Date {
+/** An hour from now for a live draft, 4 days for an autodraft, to the next 5 minutes and never past the deadline. */
+function defaultDraftStart(style: DraftStyle): Date {
     const d = now();
-    d.setDate(d.getDate() + 7);
-    d.setHours(20, 0, 0, 0);
+    if (style === 'live') d.setHours(d.getHours() + 1);
+    else d.setDate(d.getDate() + 4);
+    d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
     const latest = autodraftDeadline();
     return d.getTime() > latest.getTime() ? latest : d;
 }
@@ -318,7 +320,9 @@ export function CreateLeague() {
     const [draftStyle, setDraftStyle] = useState<DraftStyle>('previously_drafted');
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
     const [firstPick, setFirstPick] = useState<'joined' | 'random'>('joined');
-    const [autodraftStart, setAutodraftStart] = useState<Date>(defaultAutodraftStart);
+    // Null until the host picks a time, so the default follows the draft type and the clock.
+    const [pickedDraftStart, setPickedDraftStart] = useState<Date | null>(null);
+    const autodraftStart = pickedDraftStart ?? defaultDraftStart(draftStyle);
 
     const [tradeMode, setTradeMode] = useState<TradeMode>('waiver');
     const [manualInjuryTrades, setManualInjuryTrades] = useState<'Yes' | 'No'>('No');
@@ -479,7 +483,7 @@ export function CreateLeague() {
         setDraftStyle('previously_drafted');
         setDraftOrder('snake');
         setFirstPick('joined');
-        setAutodraftStart(defaultAutodraftStart());
+        setPickedDraftStart(null);
         setTradeMode('waiver');
         setManualInjuryTrades('No');
         setSeasonEndingOnly('No');
@@ -752,7 +756,7 @@ export function CreateLeague() {
 
                                     {draftsOnSite && (
                                         <>
-                                            <DateTimePicker label={`${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setAutodraftStart} />
+                                            <DateTimePicker label={`${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setPickedDraftStart} />
                                             <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
                                                 {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(autodraftDeadline())}.
                                             </p>

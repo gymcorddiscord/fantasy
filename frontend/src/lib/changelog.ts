@@ -43,6 +43,11 @@ const DISCORD_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.31', date: '2026-12-22', changes: [
+        IS_TEST_SITE
+            ? 'When you create a league, the draft time starts at an hour from now for a live draft, or 4 days from now for an autodraft.'
+            : 'When you create an autodraft league, the draft time starts at 4 days from now.'
+    ] },
     ...(IS_TEST_SITE ? [{ version: 'v0.3.30', date: '2026-12-22', changes: [
         'The Announce on Discord button is now purple with the Discord icon.',
         'After you post a league on Discord, the message has a link to the post.'
