@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronDownIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, LeagueMembership, toGymnast } from '../lib/api';
+import { isPreDraft } from '../lib/predraft';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt } from '../lib/season';
@@ -183,9 +184,15 @@ export function Analytics() {
                         Once Week 1 locks ({formatLock(lockAt(season.season, 1))}) and scores come in, this page tracks your weekly totals against the
                         league, which events carry your team, who scores your points, and how many points sat in the dungeon.
                     </p>
-                    <Link className="an-cta" to={`/leagues/${membership.id}/lineups`}>
-                        Set your lineup
-                    </Link>
+                    {isPreDraft(membership.league) ? (
+                        <Link className="an-cta" to={`/leagues/${membership.id}`}>
+                            Build my draft list
+                        </Link>
+                    ) : (
+                        <Link className="an-cta" to={`/leagues/${membership.id}/lineups`}>
+                            Set your lineup
+                        </Link>
+                    )}
                 </section>
             </main>
         );

@@ -2903,3 +2903,10 @@ html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden;
 .updates__head { margin: 0 0 8px; font-size: 1.1rem; }
 .updates__head span { margin-left: 8px; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); }
 .updates__release ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); line-height: 1.45; }
+
+/* Header scroll: on wider screens keep the full header in place (no hide-on-scroll motion at all),
+   and stop the rubber-band bounce at the top/bottom of the page from flicking the header open and shut. */
+html { overscroll-behavior-y: none; }
+@media (min-width: 601px) {
+    .gds-app-header-shell__primary[data-collapsed='true'] { grid-template-rows: 1fr; }
+}

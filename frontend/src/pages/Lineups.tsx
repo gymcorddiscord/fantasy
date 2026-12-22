@@ -17,7 +17,8 @@ import {
     InjuryIcon,
     type DropdownOption
 } from 'gymcord-design-system';
-import { api, Gymnast, LeagueMembership } from '../lib/api';
+import { api, Gymnast, League, LeagueMembership } from '../lib/api';
+import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
 import { Metric } from '../lib/scoreMetrics';
@@ -420,20 +421,22 @@ export function Lineups() {
                 </div>
             )}
 
-            <WeekRibbon
-                season={season.season}
-                week={viewedWeek}
-                status={status}
-                results={results}
-                upCount={upCount}
-                counts={counts}
-                editable={editable}
-                saving={saving}
-                savedAt={savedAt}
-            />
+            {!(isPreDraft(league) && roster.length === 0) && (
+                <WeekRibbon
+                    season={season.season}
+                    week={viewedWeek}
+                    status={status}
+                    results={results}
+                    upCount={upCount}
+                    counts={counts}
+                    editable={editable}
+                    saving={saving}
+                    savedAt={savedAt}
+                />
+            )}
 
             {roster.length === 0 ? (
-                <EmptyRoster membershipId={membership.id} isOwn={isOwnTeam} />
+                <EmptyRoster membershipId={membership.id} isOwn={isOwnTeam} league={league} />
             ) : (
                 <>
                     {warnings.length > 0 && (
@@ -1019,7 +1022,21 @@ function MobileList(props: {
     );
 }
 
-function EmptyRoster({ membershipId, isOwn }: { membershipId: number; isOwn: boolean }) {
+function EmptyRoster({ membershipId, isOwn, league }: { membershipId: number; isOwn: boolean; league: League }) {
+    const season = useSeason();
+    if (isPreDraft(league)) {
+        return (
+            <section className="lu-empty">
+                <h2>No team yet</h2>
+                <p>{draftWhen(league, season.now)} {isOwn ? "You'll get your gymnasts then." : ''}</p>
+                {isOwn && (
+                    <Link to={`/leagues/${membershipId}`} className="gds-button gds-button--primary">
+                        Build my draft list
+                    </Link>
+                )}
+            </section>
+        );
+    }
     return (
         <section className="lu-empty">
             <h2>{isOwn ? 'No gymnasts on your roster yet' : 'This team has no gymnasts yet'}</h2>

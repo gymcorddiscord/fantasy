@@ -203,7 +203,7 @@ export function AppHeader() {
                 : navigate(`/leagues/${membershipId}/lineups/${week}`);
         const hideDraft = draftIsOver(thisMembership, season.phase === 'preseason');
         // Until an autodraft runs there are no lineups to set, so the week pill just says Preseason.
-        const predraft = Boolean(thisMembership && thisMembership.league.draftStyle === 'autodraft' && !thisMembership.league.autodraftCompletedAt && season.phase === 'preseason');
+        const predraft = Boolean(thisMembership && thisMembership.league.draftStyle === 'autodraft' && !thisMembership.league.autodraftCompletedAt);
         return (
             <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}${predraft ? ' app-header--predraft' : ''}`}>
                 <LeagueNavExtras

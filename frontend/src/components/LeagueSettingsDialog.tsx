@@ -1,6 +1,8 @@
 import { waiverDayLabel } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Dialog, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, DateTimePicker, Dialog, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { autodraftDeadline, formatLock } from '../lib/season';
+import { isPreDraft } from '../lib/predraft';
 import { League, LeagueIcon, TradeMode, WaiverPriority } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
@@ -64,6 +66,13 @@ export function LeagueSettingsDialog({
     const [rules, setRules] = useState(league.otherTradeRules ?? '');
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
+    const canSetDraftTime = isPreDraft(league);
+    const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
+    const draftDeadline = autodraftDeadline();
+    const draftTimeChangedRaw = () => draftAt.getTime() !== (league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : NaN);
+    const draftTooLate = canSetDraftTime && draftTimeChangedRaw() && draftAt.getTime() > draftDeadline.getTime();
+    const draftInPast = canSetDraftTime && draftTimeChangedRaw() && draftAt.getTime() <= season.now.getTime();
+    const draftTimeChanged = canSetDraftTime && draftAt.getTime() !== (league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : NaN);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -90,8 +99,9 @@ export function LeagueSettingsDialog({
         if (lateAdds !== league.lateRosterAdds) p.late_roster_adds = lateAdds;
         if (injuryTrades !== league.manualInjuryTrades) p.manual_injury_trades = injuryTrades;
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
+        if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, waiverDay, priority, lateAdds, injuryTrades, rules, league]);
+    }, [name, icon, rosterSize, up, count, tradeMode, waiverDay, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
 
     const dirty = Object.keys(patch).length > 0 || orderDirty;
 
@@ -134,7 +144,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2} onClick={save}>
+                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast))} onClick={save}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -149,7 +159,7 @@ export function LeagueSettingsDialog({
                         { value: 'basics' as Section, label: 'Basics' },
                         { value: 'scoring' as Section, label: 'Scoring' },
                         { value: 'trades' as Section, label: 'Trades' },
-                        { value: 'order' as Section, label: 'Order' }
+                        { value: 'order' as Section, label: canSetDraftTime ? 'Draft' : 'Order' }
                     ]}
                 />
 
@@ -254,6 +264,14 @@ export function LeagueSettingsDialog({
 
                 {section === 'order' && (
                     <div className="ls-section">
+                        {canSetDraftTime && (
+                            <div className="ls-field">
+                                <DateTimePicker label="Autodraft time" value={draftAt} onChange={setDraftAt} />
+                                <p className={`cl-deadline${draftTooLate || draftInPast ? ' cl-deadline--error' : ''}`} role={draftTooLate || draftInPast ? 'alert' : undefined}>
+                                    {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The autodraft has to run by {formatLock(draftDeadline)}.
+                                </p>
+                            </div>
+                        )}
                         <p className="ls-fine">
                             Draft order. Waivers run in reverse: the last team here claims first. Autodraft leagues pick in this order.
                         </p>

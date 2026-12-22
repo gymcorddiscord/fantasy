@@ -2,6 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
+import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
 import { effectiveWeek, formatCountdown, formatLock, formatWhen, lockAt } from '../lib/season';
@@ -208,12 +209,18 @@ export function Trades() {
         <section className="tr-card tr-empty">
             <span className="tr-kicker">Preseason</span>
             <h2>Trades open when the season starts</h2>
-            <p>
-                Waiver claims and injury trades start once Week 1 locks on {formatLock(lockAt(season.season, 1))}. Until then, add and drop
-                gymnasts from your roster page. It's first come, first served.
-            </p>
+            {isPreDraft(league) ? (
+                <p>
+                    {draftWhen(league, season.now)} Waiver claims and injury trades start once Week 1 locks on {formatLock(lockAt(season.season, 1))}.
+                </p>
+            ) : (
+                <p>
+                    Waiver claims and injury trades start once Week 1 locks on {formatLock(lockAt(season.season, 1))}. Until then, add and drop
+                    gymnasts from your roster page. It's first come, first served.
+                </p>
+            )}
             <Link to={`/leagues/${membership.id}`} className="tr-cta">
-                Go to my roster
+                {isPreDraft(league) ? 'Build my draft list' : 'Go to my roster'}
             </Link>
         </section>
     );

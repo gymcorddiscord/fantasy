@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadingIndicator, TrophyIcon } from 'gymcord-design-system';
 import { api, LeagueMembership } from '../lib/api';
+import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { formatCountdown, formatLock, lockAt, weekRangeLabel, weekStatus } from '../lib/season';
 import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, StandingRow, TeamWeek } from '../lib/standings';
@@ -361,10 +362,17 @@ function PreseasonBoard({
                     <span className="lb-board__range">
                         {formatLock(lock)} · in {formatCountdown(lock.getTime() - now.getTime())}
                     </span>
+                    {isPreDraft(membership.league) && <span className="lb-board__range">{draftWhen(membership.league, now)}</span>}
                 </div>
-                <Link to={`/leagues/${membership.id}/lineups/1`} className="lb-cta">
-                    Set your Week 1 lineup
-                </Link>
+                {isPreDraft(membership.league) ? (
+                    <Link to={`/leagues/${membership.id}`} className="lb-cta">
+                        Build my draft list
+                    </Link>
+                ) : (
+                    <Link to={`/leagues/${membership.id}/lineups/1`} className="lb-cta">
+                        Set your Week 1 lineup
+                    </Link>
+                )}
             </section>
             <h2 className="lb-subhead">
                 {teams.length} team{teams.length === 1 ? '' : 's'} in the league
