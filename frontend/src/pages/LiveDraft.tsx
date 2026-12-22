@@ -22,6 +22,7 @@ import { formatLock } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
 import { DraftControls, SettingsPatch, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
+import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
 import { DraftRow, useListSearch, useRowActions } from '../components/DraftListDialog';
@@ -324,6 +325,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const timeLeft = useDraftTimeLeft(s);
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
+    const sound = useTurnSound();
     // A host who isn't playing watches and runs the draft without a team.
     const playing = s.teams.some((t) => t.id === myTeamId);
     const [viewTeam, setViewTeam] = useState(playing ? myTeamId : s.teams[0]?.id ?? 0);
@@ -346,13 +348,14 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         if (selected && taken.has(selected.id)) setSelected(null);
     }, [selected, taken]);
 
-    // Your turn: buzz the phone, bring up gymnasts to pick from, and say so in the browser tab.
+    // Your turn: play a sound, buzz the phone, bring up gymnasts to pick from, and say so in the browser tab.
     const wasMyTurn = useRef(false);
     useEffect(() => {
         const now = myTurn && !paused;
         if (now && !wasMyTurn.current && !s.autopick) {
             // You can pick from your draft list too, so don't take it away mid-drag.
             setTab((t) => (t === 'list' ? t : 'pick'));
+            sound.play();
             navigator.vibrate?.(200);
         }
         wasMyTurn.current = now;
@@ -362,7 +365,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         return () => {
             document.title = title;
         };
-    }, [myTurn, paused, s.autopick]);
+    }, [myTurn, paused, s.autopick, sound.play]);
 
     function toggleList(g: Gymnast) {
         draft.setList(s.list.includes(g.id) ? s.list.filter((id) => id !== g.id) : [...s.list, g.id]);
@@ -543,6 +546,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     {draft.offline ? 'Connection lost. Trying again.' : lastLine ?? (practice ? 'Practice draft: the other teams pick on their own.' : 'The draft is on.')}
                 </span>
                 <div className="ld-tools__btns">
+                    {playing && (
+                        <button type="button" className="tr-text-btn ld-quiet ld-sound" aria-label={sound.on ? 'Mute sound' : 'Turn on sound'} onClick={sound.toggle}>
+                            <SpeakerIcon on={sound.on} />
+                            <span>{sound.on ? 'Mute sound' : 'Turn on sound'}</span>
+                        </button>
+                    )}
                     {paused && (isHost || practice) && (
                         <button type="button" className="tr-text-btn" disabled={busy} onClick={draft.resume}>
                             Resume
@@ -841,6 +850,21 @@ function Rounds({ s, myTeamId }: { s: DraftState; myTeamId: number }) {
                 </div>
             ))}
         </div>
+    );
+}
+
+/** Shows whether the turn sound is on now (Phosphor's speaker icons). */
+function SpeakerIcon({ on }: { on: boolean }) {
+    return (
+        <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+            <path
+                d={
+                    on
+                        ? 'M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55Zm54-106.08a40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.58,24,24,0,0,0,0-31.72,8,8,0,0,1,12-10.58ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z'
+                        : 'M53.92,34.62A8,8,0,1,0,42.08,45.38L73.55,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V175.09l42.08,46.29a8,8,0,1,0,11.84-10.76ZM32,96H72v64H32ZM144,207.64,88,164.09V95.89l56,61.6Zm42-63.77a24,24,0,0,0,0-31.72,8,8,0,1,1,12-10.57,40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.59Zm-80.16-76a8,8,0,0,1,1.4-11.23l39.85-31A8,8,0,0,1,160,32v74.83a8,8,0,0,1-16,0V48.36l-26.94,21A8,8,0,0,1,105.84,67.91ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z'
+                }
+            />
+        </svg>
     );
 }
 

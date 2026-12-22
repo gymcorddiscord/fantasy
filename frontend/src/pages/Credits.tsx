@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { LIVE_DRAFTS } from '../lib/liveDraft';
 
 type Credit = {
     name: string;
@@ -109,6 +110,21 @@ const OPEN_SOURCE: CreditGroup[] = [
             },
         ],
     },
+    // The sound only plays in live drafts, which aren't on the live site yet.
+    ...(LIVE_DRAFTS
+        ? [
+              {
+                  title: 'Sound',
+                  items: [
+                      {
+                          name: 'ElevenLabs (elevenlabs.io)',
+                          role: 'Made the sound that plays when it\u2019s your turn in a live draft',
+                          href: 'https://elevenlabs.io',
+                      },
+                  ],
+              },
+          ]
+        : []),
     {
         title: 'Deployment',
         items: [

@@ -52,7 +52,14 @@ const DRAFT_ROOM_RELEASE: Release = {
     ]
 };
 
+const TURN_SOUND_RELEASE: Release = {
+    version: 'v0.3.35', date: '2026-12-22', changes: [
+        'In a live draft, a sound plays when it\u2019s your turn. You can mute it at the top of the page.'
+    ]
+};
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [TURN_SOUND_RELEASE] : []),
     { version: 'v0.3.34', date: '2026-12-22', changes: [
         'The home and away icons are back beside each name on Lineups.'
     ] },

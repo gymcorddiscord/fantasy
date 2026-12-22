@@ -64,6 +64,7 @@
 @media (min-width: 761px) { .ld-mylist .ld-mini { margin-left: 14px; } }
 .ld .ld-mini { width: auto; flex: none; height: 32px; padding: 0 12px; font-size: 13px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: var(--bg-1); color: var(--text-primary); }
 .ld .ld-quiet { color: var(--text-secondary); }
+.ld-sound { display: inline-flex; align-items: center; gap: 6px; }
 .ld-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ld-teampick { min-width: 0; max-width: 60%; }
 
@@ -99,6 +100,9 @@
     .ld-last { flex-basis: 100%; }
     .ld-tools .tr-text-btn { min-height: 40px; }
     .ld-tools__btns { margin-left: -8px; }
+    .ld-sound { min-width: 44px; justify-content: center; }
+    .ld-sound svg { width: 20px; height: 20px; }
+    .ld-sound span { display: none; } /* The icon says it, and the other buttons need the room. */
     .ld-tabs button { font-size: 0.84rem; padding: 0 4px; white-space: nowrap; }
     .ld--room .tr-pick-list, .ld--room .ld-scroll { max-height: none; overflow: visible; }
     .ld .ls-order button:not(.tr-linkish):not(.ld-mini) { width: 40px; height: 40px; }
