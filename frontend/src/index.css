@@ -3116,3 +3116,15 @@ html { overscroll-behavior-y: none; }
 @media (max-width: 768px) {
     .gds-footer a { display: inline-block; padding: 10px 2px; }
 }
+
+/* ---------- FAQ (uses the .cl-more fold) ---------- */
+
+.faq { display: flex; flex-direction: column; gap: 32px; max-width: 680px; }
+.faq__group { margin: 0 0 8px; font-size: 1.1rem; }
+.faq__item:last-child { border-bottom: 1px solid var(--border-subtle); }
+.faq__item > summary { padding: 8px 0; box-sizing: border-box; font-size: 1rem; font-weight: 500; line-height: 1.4; }
+.faq__answer { padding: 0 32px 16px 0; line-height: 1.55; color: var(--text-secondary); }
+.faq__answer p { margin: 0; }
+.faq__answer p + p { margin-top: 8px; }
+.faq__answer ul { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding-left: 20px; }
+.faq__answer strong { color: var(--text-primary); }

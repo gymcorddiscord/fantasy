@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.53', date: '2026-12-22', changes: [
+        'New FAQ page with answers about drafting, lineups, scores, trades, hosting and privacy. The link is at the bottom of every page.'
+    ] },
     { version: 'v0.3.50', date: '2026-12-22', changes: [
         'Lineups say \u201cNot in yet\u201d until a meet\u2019s scores load. DNC now only means a gymnast didn\u2019t compete.',
         'If the site is having trouble, it says so and tells you your saved teams are safe.',
