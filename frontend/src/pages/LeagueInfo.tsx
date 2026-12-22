@@ -172,7 +172,17 @@ export function LeagueInfo() {
                             {league.countScore} count.
                         </Rule>
                         <Rule label="Two meets">If a gymnast competes twice in one week, her better score on each event is used.</Rule>
-                        <Rule label="Standings">Weekly team scores add up across the season. The highest total wins the league.</Rule>
+                        <Rule label="Standings">
+                            {league.practiceAndDrop
+                                ? `Weekly team scores from Week ${league.firstWeek + 1} on add up across the season, minus your lowest week. The highest total wins the league.`
+                                : 'Weekly team scores add up across the season. The highest total wins the league.'}
+                        </Rule>
+                        {league.practiceAndDrop && (
+                            <>
+                                <Rule label={`Week ${league.firstWeek}`}>Practice. Scores show, but they don’t count toward the season total.</Rule>
+                                <Rule label="Lowest week">Each team’s lowest week after Week {league.firstWeek} is dropped, starting when Week {league.firstWeek + 2} ends. A week with no lineup is a 0.</Rule>
+                            </>
+                        )}
                     </dl>
                 </section>
 
@@ -228,7 +238,10 @@ export function LeagueInfo() {
                                     Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Claims you win count from the
                                     next week that hasn't locked.
                                 </Rule>
-                                <Rule label="Order">{PRIORITY[league.waiverPriority ?? 'reverse_fixed']}</Rule>
+                                <Rule label="Order">
+                                    {PRIORITY[league.waiverPriority ?? 'reverse_fixed']}
+                                    {league.practiceAndDrop && league.waiverStartWeek === league.firstWeek + 1 && ` Until Week ${league.firstWeek + 1} locks nobody has a total, so the last team in the draft order goes first.`}
+                                </Rule>
                             </>
                         ) : (
                             <Rule label="How it works">

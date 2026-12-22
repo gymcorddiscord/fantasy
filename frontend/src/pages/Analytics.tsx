@@ -6,7 +6,7 @@ import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
-import { formatLock, lockAt } from '../lib/season';
+import { formatLock, lockAt, weekStatus } from '../lib/season';
 import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
 import { Event, EVENT_LONG, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { WeekLineChart } from '../components/WeekLineChart';
@@ -144,13 +144,18 @@ export function Analytics() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [membershipId, season.season, latestLocked]);
 
+    const latestLive = latestLocked >= 1 && weekStatus(season.season, latestLocked, season.now) === 'live';
     const data = useMemo(() => {
         if (!membership || latestLocked < 1 || teams.length === 0) return null;
         const weekNums = Array.from({ length: latestLocked }, (_, i) => i + 1);
         const mine = weeks.get(membership.id) ?? new Map<number, TeamWeek>();
         const myWeekly = weekNums.map((w) => mine.get(w)?.total ?? 0);
         const leagueAvg = weekNums.map((w) => teams.reduce((s, t) => s + (weeks.get(t.memberId)?.get(w)?.total ?? 0), 0) / teams.length);
-        const standings = buildStandings(teams, weeks, latestLocked);
+        const standings = buildStandings(teams, weeks, latestLocked, {
+            firstWeek: membership.league.firstWeek,
+            practiceAndDrop: membership.league.practiceAndDrop,
+            live: latestLive
+        });
         const me = standings.find((r) => r.team.memberId === membership.id) ?? standings[0];
         const bestIdx = myWeekly.indexOf(Math.max(...myWeekly));
         const byEvent = Object.fromEntries(
@@ -165,7 +170,7 @@ export function Analytics() {
         const eff = weekNums.map((w) => ({ w, actual: mine.get(w)?.total ?? 0, best: bestPossible.get(w) ?? 0 })).filter((x) => x.best > 0);
         const left = eff.reduce((s, x) => s + Math.max(0, x.best - x.actual), 0);
         return { weekNums, myWeekly, leagueAvg, me, bestIdx, byEvent, dropped, eff, left };
-    }, [membership, teams, weeks, latestLocked, bestPossible]);
+    }, [membership, teams, weeks, latestLocked, latestLive, bestPossible]);
 
     if (loading || !membership) {
         return (
@@ -247,6 +252,12 @@ export function Analytics() {
                     <span className="an-tile__sub">{effPct == null ? 'no scores yet' : `${fmtScore(left)} points in the dungeon`}</span>
                 </div>
             </section>
+            {membership.league.practiceAndDrop && (
+                <p className="an-fine">
+                    Your season total leaves out Week {membership.league.firstWeek} (practice){me.droppedWeek !== null && ` and Week ${me.droppedWeek}, your lowest week`}. Everything else on this page
+                    includes every week.
+                </p>
+            )}
 
             <section className="an-card">
                 <h2 className="an-h2">Week by week</h2>

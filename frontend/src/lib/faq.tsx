@@ -132,7 +132,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <>
                             <p>
-                                A week with no lineup scores 0. Lineups don’t carry over by themselves, so set one early and use Copy to later weeks, behind the three dots on
+                                A week with no lineup scores 0, though most leagues drop your lowest week. Lineups don’t carry over by themselves, so set one early and use Copy to later weeks, behind the three dots on
                                 Lineups. You can still change each week until it locks.
                             </p>
                             <p>
@@ -157,6 +157,22 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     )
                 },
                 {
+                    q: 'Does every week count?',
+                    a: (
+                        <>
+                            <p>Not in most leagues. Unless your league host turns it off:</p>
+                            <ul>
+                                <li><strong>Your league’s first week is practice.</strong> You see your score, but it doesn’t go toward your season total.</li>
+                                <li>
+                                    <strong>Your lowest week is dropped.</strong> The practice week isn’t part of this, and dropping starts once two more weeks have ended. A week you missed counts as a 0, so it can be the
+                                    one dropped.
+                                </li>
+                            </ul>
+                            <p>League info, in your league’s menu, says what your league does.</p>
+                        </>
+                    )
+                },
+                {
                     q: 'What if a gymnast doesn’t compete, or competes twice?',
                     a: (
                         <p>
@@ -178,13 +194,13 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'Which meets count?',
                     a: (
                         <p>
-                            Meets from when Week 1 locks through the conference championships. Earlier meets, regionals and nationals don’t count. Each week runs from one lock to the next.
+                            Meets from when Week 1 locks through the conference championships, though the first week is only practice in most leagues. Earlier meets, regionals and nationals don’t count. Each week runs from one lock to the next.
                         </p>
                     )
                 },
                 {
                     q: 'What happens if teams tie?',
-                    a: <p>The team with more weekly wins ranks higher. If that’s even too, it’s the team with the better score in the latest week.</p>
+                    a: <p>The team with more weekly wins ranks higher (a practice week isn’t a win). If that’s even too, it’s the team with the better score in the latest week.</p>
                 }
             ]
         },
@@ -213,7 +229,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                         <p>
                             On Trades, pick the gymnast you want and who you’d drop for her. If your roster has room, you don’t have to drop anyone. Claims are settled once a week, on the day your
                             league host chose. The team lowest in
-                            the standings goes first. Other teams can’t see your claims.
+                            the standings goes first. If nobody has a season total yet, the last team in the draft order does. Other teams can’t see your claims.
                         </p>
                     )
                 },
@@ -258,7 +274,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>
                                 Then choose {LIVE_DRAFTS ? 'an autodraft, a live draft or a draft somewhere else' : 'an autodraft or a draft somewhere else'}. After the
                                 draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday
-                                to Thursday Eastern time, and the week they start. You can also give your league a theme.
+                                to Thursday Eastern time, and the week they start. You can also give your league a theme. The first week is practice and each team’s lowest week is dropped, unless you turn that off under Scoring in League settings.
                             </p>
                         </>
                     )
@@ -294,7 +310,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'Can I change the rules later?',
                     a: (
                         <p>
-                            Most of them, in League settings. New scoring rules never change weeks that have already locked. The kind of draft can’t be changed once the league is created. Your players
+                            Most of them, in League settings. New Up and Count numbers never change weeks that have already locked. Turning the practice week and dropped lowest week on or off changes season totals right away. The kind of draft can’t be changed once the league is created. Your players
                             can see what changed in History, on the Trades page.
                         </p>
                     )

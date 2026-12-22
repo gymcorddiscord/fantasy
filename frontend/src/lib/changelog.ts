@@ -40,6 +40,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.60', date: '2026-12-22', changes: [
         'The FAQ now says what\u2019s planned for starting a league after the season begins.'
     ] },
+    { version: 'v0.3.58', date: '2026-12-23', changes: [
+        'Week 1 is now practice: scores show, but they don\u2019t count toward the season total.',
+        'Each team\u2019s lowest week after Week 1 is dropped, starting when Week 3 ends. Standings show which week each team drops.',
+        'This is on for every league. Hosts can turn it off under Scoring in League settings.'
+    ] },
     { version: 'v0.3.57', date: '2026-12-23', changes: [
         'League hosts can announce a league in #fantasy on the Gymcord Discord. The button is on League info.',
         'The bot can make a private channel for your league and adds players when they join.',
