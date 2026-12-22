@@ -19,6 +19,9 @@ const TEST_SITE_RELEASES: Release[] = [
 ];
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.8', date: '2026-12-22', changes: [
+        'After an autodraft, open More and tap Draft results to see every pick in order and why you got each gymnast.'
+    ] },
     { version: 'v0.3.7', date: '2026-12-22', changes: [
         'Clearer wording on every page.',
         'On phones, the tabs have names and the feedback button no longer covers the page.',

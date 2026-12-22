@@ -11,6 +11,7 @@ import './styles/leaderboard.css';
 import './styles/analytics.css';
 import './styles/info.css';
 import './styles/live-draft.css';
+import './styles/draft-results.css';
 import './styles/admin.css';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
