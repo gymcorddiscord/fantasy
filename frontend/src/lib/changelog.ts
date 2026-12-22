@@ -27,7 +27,14 @@ const LIVE_DRAFT_RELEASE: Release = {
     ]
 };
 
+const PRACTICE_RELEASE: Release = {
+    version: 'v0.3.18', date: '2026-12-22', changes: [
+        'Practice drafts now show only in live draft leagues, where you can try one before the real draft.'
+    ]
+};
+
 export const RELEASES: Release[] = [
+    ...(IS_TEST_SITE ? [PRACTICE_RELEASE] : []),
     { version: 'v0.3.17', date: '2026-12-22', changes: [
         'Add Gymcord Fantasy to your phone\u2019s home screen. It gets its own icon and opens full screen. \u201cAdd to your phone\u201d at the bottom of any page has the steps.'
     ] },

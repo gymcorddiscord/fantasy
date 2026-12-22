@@ -71,7 +71,7 @@ function loadSaved(key: string, fresh: DraftState): DraftState {
     }
 }
 
-/** /live-draft: the last league you opened, or a sample league if you're signed out or have none. */
+/** /live-draft: practice with your live draft league's teams, or a sample league if you don't have one. */
 export function LiveDraftEntry() {
     const { user, loading } = useAuth();
     const [target, setTarget] = useState<string | null | undefined>(undefined);
@@ -85,8 +85,9 @@ export function LiveDraftEntry() {
         api.myLeagues()
             .then((ls) => {
                 const last = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
-                const m = ls.find((l) => l.id === last) ?? ls[0];
-                if (!cancelled) setTarget(m ? `/leagues/${m.id}/draft` : null);
+                const live = ls.filter((l) => l.league.draftStyle === 'live' && l.isPlaying);
+                const m = live.find((l) => l.id === last) ?? live[0];
+                if (!cancelled) setTarget(m ? `/leagues/${m.id}/draft/practice` : null);
             })
             .catch(() => !cancelled && setTarget(null));
         return () => {
@@ -105,7 +106,7 @@ function Loading() {
     );
 }
 
-export function LiveDraft() {
+export function LiveDraft({ practice = false }: { practice?: boolean }) {
     const { membershipId } = useParams<{ membershipId: string }>();
     const { user, loading: authLoading } = useAuth();
     const navigate = useNavigate();
@@ -127,6 +128,11 @@ export function LiveDraft() {
                 navigate('/home');
                 return;
             }
+            // Only leagues with a live draft have a draft room.
+            if (m && m.league.draftStyle !== 'live') {
+                navigate(`/leagues/${m.id}`, { replace: true });
+                return;
+            }
             let teams: DraftTeam[] = [{ id: YOU_SAMPLE, name: 'Your team', color1: '#249e6b', color2: '#f5f5fa', owner: 'You' }];
             let list: number[] = [];
             if (m) {
@@ -138,7 +144,7 @@ export function LiveDraft() {
                 list = (saved.data ?? []).map((r) => r.gymnast_id as number);
             }
             if (cancelled) return;
-            const missing = m?.league.draftStyle === 'live' ? 0 : Math.max(0, PRACTICE_TEAMS - teams.length);
+            const missing = m && !practice ? 0 : Math.max(0, PRACTICE_TEAMS - teams.length);
             teams = [...teams, ...FILLERS.slice(0, missing).map((f, i) => ({ ...f, id: -1 - i }))];
             const active = new Set(pool.map((g) => g.id));
             setSetup({
@@ -165,7 +171,7 @@ export function LiveDraft() {
             cancelled = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [membershipId, authLoading, user?.id]);
+    }, [membershipId, practice, authLoading, user?.id]);
 
     if (failed) {
         return (
@@ -175,11 +181,16 @@ export function LiveDraft() {
         );
     }
     if (!setup) return <Loading />;
-    return setup.membership?.league.draftStyle === 'live' ? (
+    return setup.membership && !practice ? (
         <SharedDraft key={membershipId} setup={setup} membership={setup.membership} />
     ) : (
         <PracticeDraft key={membershipId ?? 'sample'} setup={setup} saveKey={storageKey(membershipId)} />
     );
+}
+
+/** /leagues/:id/draft/practice: a practice run with your live draft league's teams. */
+export function PracticeLiveDraft() {
+    return <LiveDraft practice />;
 }
 
 /** The real thing: everyone in the league picks in the same draft. */

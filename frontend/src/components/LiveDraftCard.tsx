@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { LeagueMembership } from '../lib/api';
-import { IS_TEST_SITE } from '../lib/season';
+import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { supabase } from '../lib/supabase';
 import type { DraftView } from '../lib/useSharedDraft';
 import '../styles/league.css';
 import '../styles/trades.css';
 import '../styles/live-draft.css';
 
-/** Way into the draft room from the Draft tab: the league's own live draft, or a practice one (test site only). */
+/** Way into the draft room from the Draft tab, for leagues with a live draft still to come. */
 export function LiveDraftCard({ membership, onDone }: { membership: LeagueMembership; onDone?: () => void }) {
     const real = membership.league.draftStyle === 'live' && !membership.league.autodraftCompletedAt;
     const phase = useDraftPhase(real ? membership.leagueId : null);
@@ -17,23 +17,24 @@ export function LiveDraftCard({ membership, onDone }: { membership: LeagueMember
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase]);
 
-    if (!real && (!IS_TEST_SITE || !membership.isPlaying)) return null;
+    if (!real) return null;
     const on = phase === 'live';
     return (
         <section className="lg-panel lg-panel--row" aria-label="Live draft">
             <div>
                 <h2 className="tr-h2">{on ? 'The draft is on' : 'Live draft'}</h2>
                 <p className="tr-meta">
-                    {!real
-                        ? "Take turns picking on a clock. Practice with your league's teams."
-                        : on
-                          ? 'Teams are picking now.'
-                          : 'Teams take turns picking here. Come in a few minutes early.'}
+                    {on ? 'Teams are picking now.' : 'Teams take turns picking here. Come in a few minutes early.'}
                 </p>
             </div>
             <Link to={`/leagues/${membership.id}/draft`} className={`gds-button gds-button--${on ? 'primary' : 'secondary'}`}>
-                {!real ? 'Open practice draft' : on ? 'Join the draft' : 'Open the draft room'}
+                {on ? 'Join the draft' : 'Open the draft room'}
             </Link>
+            {LIVE_DRAFTS && !on && membership.isPlaying && (
+                <Link className="draft-side__link" to={`/leagues/${membership.id}/draft/practice`}>
+                    Try a practice draft
+                </Link>
+            )}
         </section>
     );
 }
