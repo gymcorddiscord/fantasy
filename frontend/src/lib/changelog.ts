@@ -37,6 +37,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.115', date: '2026-12-23', changes: [
+        'On phones, your league\u2019s icon moved to the left corner, where the Gymcord logo was. It has more room around it, so it\u2019s easier to tap when you want to change leagues.',
+        'The week in the header is bigger on phones, and it sits in the middle of the screen.'
+    ], designFixes: [
+        'On phones, your profile photo is now the same size as the league icon across from it.'
+    ] },
     { version: 'v0.3.113', date: '2026-12-23', changes: [
         'On Lineups, every choice in the three-dot menu and in the drop-down for scores and sorting has an icon.',
         'While a week is open, Share your team is in the three-dot menu on Lineups instead of its own button.',

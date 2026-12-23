@@ -235,7 +235,6 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 /* The week's LOCKED or UPCOMING pushed the account button to the edge on bigger phones too. */
 @media (min-width: 421px) and (max-width: 480px) {
     .gds-app-header__row { gap: 6px; }
-    .app-header--authed .gds-league-switcher { padding: 4px; gap: 4px; }
     .app-header--authed .week-pill .gds-week-switcher__status { padding: 0 4px; letter-spacing: 0; }
 }
 /* Lists with their own scroll bar outside pop-ups, or in a box inside one. */

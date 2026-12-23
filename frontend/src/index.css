@@ -2775,7 +2775,6 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
     .gds-app-header__row { gap: 8px; }
 }
 @media (max-width: 380px) {
-    .app-header--authed .gds-league-switcher > svg:last-child { display: none; }
     .gds-app-header__row { gap: 6px; }
 }
 
