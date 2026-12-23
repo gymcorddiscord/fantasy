@@ -34,6 +34,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.83', date: '2026-12-23', changes: [
+        'League hosts can see their Discord post before it goes up. Any league host can post, with no training or special role.',
+        'After you create a league with a live draft or autodraft, posting it on Discord comes first. If you skip it, the Draft page reminds you.'
+    ] },
     { version: 'v0.3.82', date: '2026-12-23', changes: [
         'Drafted early, and some picks aren\u2019t on a college roster? League hosts can fill those spots with placeholders, so every team is full. Placeholders can\u2019t go in lineups.',
         'It\u2019s for leagues that draft somewhere else, in League settings under Draft, until Week 1 locks. It also locks rosters.'

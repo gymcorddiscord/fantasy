@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Button, DateTimePicker, Dialog, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, CheckIcon, DateTimePicker, Dialog, Heading, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { League } from '../lib/api';
-import { DISCORD_CHANNEL, LeagueDiscord, postLeague, removePost, TimeCommitment } from '../lib/discord';
+import { DISCORD_CHANNEL, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, postLeague, removePost, TimeCommitment } from '../lib/discord';
+import { previewPost } from '../lib/discordPreview';
 import { mostTeams, poolLimitReason } from '../lib/draftPool';
 import { formatLock, lockAt } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
+import { supabase } from '../lib/supabase';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
+import type { DraftView } from '../lib/useSharedDraft';
+import { DiscordPreview } from './DiscordPreview';
 
 const PITCH_MAX = 500;
 
@@ -26,19 +31,39 @@ function nextEvening(now: Date): Date {
     return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 20);
 }
 
+/** How long a live draft gives each pick, which the post mentions. */
+function usePickSeconds(league: League): number | undefined {
+    const [seconds, setSeconds] = useState<number>();
+    const live = league.draftStyle === 'live';
+    useEffect(() => {
+        if (!live) return;
+        let gone = false;
+        supabase.rpc('live_draft_sync', { p_league: league.id, p_have: 0, p_undos: 0, p_here: false }).then(({ data }) => {
+            if (!gone && data) setSeconds((data as DraftView).seconds);
+        });
+        return () => {
+            gone = true;
+        };
+    }, [league.id, live]);
+    return seconds;
+}
+
 /** Posts a league on Discord. The rules come from the league, so the host only adds what the site can't know. */
 export function AnnounceDialog({
     league,
     teamCount,
+    hostName,
     discord,
     onClose,
     onDone
 }: {
     league: League;
     teamCount: number;
+    hostName: string;
     discord: LeagueDiscord | null;
     onClose: () => void;
-    onDone: (message: string) => void;
+    /** Something changed on Discord. No message when this dialog says so itself. */
+    onDone: (message?: string) => void;
 }) {
     const isUp = Boolean(discord?.isUp);
     const season = useSeason();
@@ -58,6 +83,12 @@ export function AnnounceDialog({
     const draftsElsewhere = league.draftStyle === 'previously_drafted';
     const [hasDraftTime, setHasDraftTime] = useState(kept?.hasDraftTime ?? (discord?.draftAt ? 'Pick a time' : 'Not set yet'));
     const [draftAt, setDraftAt] = useState(() => kept?.draftAt ?? (discord?.draftAt ? new Date(discord.draftAt) : nextEvening(season.now)));
+    const phone = useMediaQuery(MOBILE_QUERY);
+    // On a phone the preview is its own step, so nobody posts without seeing it. A bigger screen shows both at once.
+    const [previewing, setPreviewing] = useState(false);
+    const [postedAs, setPostedAs] = useState<LeagueDiscord | null>(null);
+    const [posted, setPosted] = useState(false);
+    const seconds = usePickSeconds(league);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -81,17 +112,54 @@ export function AnnounceDialog({
             : null;
     const pitchLeft = PITCH_MAX - pitch.trim().length;
 
-    async function run(work: () => Promise<void>, message: string) {
+    const ready = Boolean(pitch.trim()) && pitchLeft >= 0 && teamsOk && !draftTimeError;
+    const showForm = !phone || !previewing;
+    const showPreview = !phone || previewing;
+    const makesChannel = !discord?.channelId && channel === 'Yes';
+
+    async function run(work: () => Promise<void>, message?: string) {
         setBusy(true);
         setError(null);
         try {
             await work();
             drafts.delete(draftKey);
-            onDone(message);
+            if (message) return onDone(message);
+            // It's posted either way: without this, the page only misses its links.
+            setPostedAs(await fetchLeagueDiscord(league.id).catch(() => null));
+            setPosted(true);
         } catch (e) {
             setError((e as Error).message);
             setBusy(false);
         }
+    }
+
+    if (posted) {
+        const channelUrl = discordChannelUrl(postedAs);
+        return (
+            <Dialog open size="lg" ariaLabel="Posted on Discord" onClose={() => onDone()}>
+                <div className="af af--one">
+                    <div className="af__done">
+                        <span className="create-success__check">
+                            <CheckIcon size={28} />
+                        </span>
+                        <Heading level={2}>{league.name} is in {DISCORD_CHANNEL}</Heading>
+                        <ul className="af__what">
+                            <li>People tap Join league on the post, then set up a team here. The post keeps count of the spots left.</li>
+                            {channelUrl && <li>Your private league channel is ready. Everyone who joins is added to it.</li>}
+                            <li>To change the post or take it down, go to League info.</li>
+                        </ul>
+                        {postedAs?.postUrl && (
+                            <a className="gds-button gds-button--primary" href={postedAs.postUrl} target="_blank" rel="noreferrer">
+                                See my post on Discord
+                            </a>
+                        )}
+                        <Button variant="secondary" onClick={() => onDone()}>
+                            Done
+                        </Button>
+                    </div>
+                </div>
+            </Dialog>
+        );
     }
 
     return (
@@ -99,10 +167,14 @@ export function AnnounceDialog({
             open
             size="lg"
             onClose={busy ? () => {} : onClose}
-            title={isUp ? 'Edit Discord post' : 'Announce on Discord'}
+            title={isUp ? 'Edit Discord post' : phone && previewing ? 'Your Discord post' : `Post in ${DISCORD_CHANNEL}`}
             actions={
                 <>
-                    {isUp ? (
+                    {phone && previewing ? (
+                        <Button variant="tertiary" disabled={busy} onClick={() => setPreviewing(false)}>
+                            Back
+                        </Button>
+                    ) : isUp ? (
                         <Button variant="tertiary" disabled={busy} onClick={() => run(() => removePost(league.id), 'Post taken down')}>
                             Take it down
                         </Button>
@@ -111,98 +183,126 @@ export function AnnounceDialog({
                             Cancel
                         </Button>
                     )}
-                    <Button
-                        disabled={busy || !pitch.trim() || pitchLeft < 0 || !teamsOk || Boolean(draftTimeError)}
-                        onClick={() =>
-                            run(
-                                () =>
-                                    postLeague(league.id, {
-                                        pitch: pitch.trim(),
-                                        timeCommitment: time,
-                                        beginners: beginners === 'Yes',
-                                        maxTeams: total,
-                                        channel: channel === 'Yes',
-                                        draftAt: draftTime
-                                    }),
-                                isUp ? 'Discord post updated' : `Posted to ${DISCORD_CHANNEL}`
-                            )
-                        }
-                    >
-                        {busy ? 'Working' : isUp ? 'Save changes' : `Post to ${DISCORD_CHANNEL}`}
-                    </Button>
+                    {phone && !previewing ? (
+                        <Button disabled={busy || !ready} onClick={() => setPreviewing(true)}>
+                            See my post
+                        </Button>
+                    ) : (
+                        <Button
+                            disabled={busy || !ready}
+                            onClick={() =>
+                                run(
+                                    () =>
+                                        postLeague(league.id, {
+                                            pitch: pitch.trim(),
+                                            timeCommitment: time,
+                                            beginners: beginners === 'Yes',
+                                            maxTeams: total,
+                                            channel: channel === 'Yes',
+                                            draftAt: draftTime
+                                        }),
+                                    isUp ? 'Discord post updated' : undefined
+                                )
+                            }
+                        >
+                            {busy ? 'Working' : isUp ? 'Save changes' : `Post to ${DISCORD_CHANNEL}`}
+                        </Button>
+                    )}
                 </>
             }
         >
-            <div className="ls-section">
-                <TextField
-                    label="Your pitch"
-                    value={pitch}
-                    onChange={setPitch}
-                    multiline
-                    rows={3}
-                    placeholder={draftsElsewhere ? 'What makes your league fun, and where will you draft?' : 'What makes your league fun?'}
-                    error={pitchLeft < 0 ? `${-pitchLeft} characters too long` : undefined}
-                />
-                <div className="ls-field">
-                    <span className="ls-label">Time commitment</span>
-                    <SegmentedToggle
-                        size="sm"
-                        value={time}
-                        onChange={setTime}
-                        options={(['Low', 'Normal', 'High'] as TimeCommitment[]).map((v) => ({ value: v, label: v }))}
-                    />
-                </div>
-                <div className="ls-field">
-                    <span className="ls-label">Good for beginners?</span>
-                    <SegmentedToggle
-                        size="sm"
-                        value={beginners}
-                        onChange={setBeginners}
-                        options={[
-                            { value: 'No', label: 'No' },
-                            { value: 'Yes', label: 'Yes' }
-                        ]}
-                    />
-                </div>
-                {draftsElsewhere && (
-                    <div className="ls-field">
-                        <span className="ls-label">Draft time</span>
-                        <SegmentedToggle
-                            size="sm"
-                            value={hasDraftTime}
-                            onChange={setHasDraftTime}
-                            options={['Not set yet', 'Pick a time'].map((v) => ({ value: v, label: v }))}
+            <div className="af">
+                {!isUp && showForm && (
+                    <p className="af__intro">
+                        <strong>You're allowed to post here.</strong> Any league host can, with no training or special role. Nothing goes up until you tap Post to {DISCORD_CHANNEL}.
+                    </p>
+                )}
+                {showForm && (
+                    <div className="ls-section">
+                        <TextField
+                            label="Your pitch"
+                            value={pitch}
+                            onChange={setPitch}
+                            multiline
+                            rows={3}
+                            placeholder={draftsElsewhere ? 'What makes your league fun, and where will you draft?' : 'What makes your league fun?'}
+                            error={pitchLeft < 0 ? `${-pitchLeft} characters too long` : undefined}
                         />
-                        {hasDraftTime === 'Pick a time' && <DateTimePicker label="Your draft, in your time" value={draftAt} onChange={setDraftAt} />}
-                        {draftTimeError && <p className="tr-error" role="alert">{draftTimeError}</p>}
+                        <div className="ls-field">
+                            <span className="ls-label">Time commitment</span>
+                            <SegmentedToggle
+                                size="sm"
+                                value={time}
+                                onChange={setTime}
+                                options={(['Low', 'Normal', 'High'] as TimeCommitment[]).map((v) => ({ value: v, label: v }))}
+                            />
+                        </div>
+                        <div className="ls-field">
+                            <span className="ls-label">Good for beginners?</span>
+                            <SegmentedToggle
+                                size="sm"
+                                value={beginners}
+                                onChange={setBeginners}
+                                options={[
+                                    { value: 'No', label: 'No' },
+                                    { value: 'Yes', label: 'Yes' }
+                                ]}
+                            />
+                        </div>
+                        {draftsElsewhere && (
+                            <div className="ls-field">
+                                <span className="ls-label">Draft time</span>
+                                <SegmentedToggle
+                                    size="sm"
+                                    value={hasDraftTime}
+                                    onChange={setHasDraftTime}
+                                    options={['Not set yet', 'Pick a time'].map((v) => ({ value: v, label: v }))}
+                                />
+                                {hasDraftTime === 'Pick a time' && <DateTimePicker label="Your draft, in your time" value={draftAt} onChange={setDraftAt} />}
+                                {draftTimeError && <p className="tr-error" role="alert">{draftTimeError}</p>}
+                            </div>
+                        )}
+                        <TextField
+                            label="Total teams"
+                            value={teams}
+                            onChange={(v) => setTeams(v.replace(/\D/g, '').slice(0, 2))}
+                            error={teams && !teamsOk ? `${fewest > most ? `There's no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
+                        />
+                        {!discord?.channelId && (
+                            <div className="ls-field">
+                                <span className="ls-label">Make a private league channel?</span>
+                                <SegmentedToggle
+                                    size="sm"
+                                    value={channel}
+                                    onChange={setChannel}
+                                    options={[
+                                        { value: 'No', label: 'No' },
+                                        { value: 'Yes', label: 'Yes' }
+                                    ]}
+                                />
+                                <p className="ls-fine">Only people in your league can see it. The bot adds them when they join.</p>
+                            </div>
+                        )}
+                        {!phone && error && <p className="tr-error" role="alert">{error}</p>}
                     </div>
                 )}
-                <TextField
-                    label="Total teams"
-                    value={teams}
-                    onChange={(v) => setTeams(v.replace(/\D/g, '').slice(0, 2))}
-                    error={teams && !teamsOk ? `${fewest > most ? `There’s no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
-                />
-                {!discord?.channelId && (
-                    <div className="ls-field">
-                        <span className="ls-label">Make a private league channel?</span>
-                        <SegmentedToggle
-                            size="sm"
-                            value={channel}
-                            onChange={setChannel}
-                            options={[
-                                { value: 'No', label: 'No' },
-                                { value: 'Yes', label: 'Yes' }
-                            ]}
+                {showPreview && (
+                    <div className="af__preview">
+                        <span className="ls-label">What people in {DISCORD_CHANNEL} will see</span>
+                        <DiscordPreview
+                            pitchHint="Your pitch goes here"
+                            post={previewPost(league, teamCount, hostName, { pitch: pitch.trim(), timeCommitment: time, beginners: beginners === 'Yes', maxTeams: total, draftAt: draftTime, seconds })}
                         />
-                        <p className="ls-fine">The bot makes it on the Gymcord Discord and adds everyone who joins.</p>
+                        <ul className="af__what">
+                            <li>It doesn't ping anyone.</li>
+                            {makesChannel && <li>Your league gets a private channel. People are added when they join.</li>}
+                            <li>
+                                It comes down by itself when your league is full or {draftsElsewhere && !draftTime ? 'Week 1 locks' : 'your draft starts'}. You can edit it or take it down any time.
+                            </li>
+                        </ul>
+                        {phone && error && <p className="tr-error" role="alert">{error}</p>}
                     </div>
                 )}
-                <p className="ls-fine">
-                    Your league's name, theme, {draftsElsewhere ? '' : 'draft time, '}trades, house rules and team format are filled in for you.
-                    {!isUp && ` The post comes down when your league is full, or when ${draftsElsewhere && !draftTime ? 'Week 1 locks' : 'your draft starts'}.`}
-                </p>
-                {error && <p className="tr-error" role="alert">{error}</p>}
             </div>
         </Dialog>
     );
