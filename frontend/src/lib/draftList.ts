@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Gymnast, GYMNAST_SELECT, toGymnast } from './api';
 import { GYMCORD_LIST } from './gymcordList';
 import { supabase } from './supabase';
@@ -61,11 +62,36 @@ export async function saveDraftList(memberId: number, list: Gymnast[], stored: S
     }
 }
 
-/** Everyone on the Gymcord list who isn't on this list yet, in Gymcord order. */
+/** Everyone healthy on the Gymcord list who isn't on this list yet, in Gymcord order. */
 export async function gymcordAdditions(list: Gymnast[]): Promise<Gymnast[]> {
-    const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_LIST).eq('active', true);
+    const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_LIST).eq('active', true).eq('injury_status', 'healthy');
     if (error) throw error;
     const byId = new Map((data ?? []).map((r: any) => [r.id as number, toGymnast(r)]));
     const have = new Set(list.map((g) => g.id));
     return GYMCORD_LIST.flatMap((id) => (have.has(id) ? [] : byId.get(id) ?? []));
+}
+
+/** Whether the Gymcord list has anyone healthy who isn't on this list yet. False until both have loaded. */
+export function useCanAddGymcord(offered: boolean, list: Gymnast[] | null): boolean {
+    const [ids, setIds] = useState<number[] | null>(null);
+    useEffect(() => {
+        if (!offered) return;
+        let gone = false;
+        supabase
+            .from('gymnasts')
+            .select('id')
+            .in('id', GYMCORD_LIST)
+            .eq('active', true)
+            .eq('injury_status', 'healthy')
+            .then(({ data }) => {
+                // If this didn't load, still offer the list. Adding it checks again.
+                if (!gone) setIds(data ? data.map((r) => r.id as number) : GYMCORD_LIST);
+            });
+        return () => {
+            gone = true;
+        };
+    }, [offered]);
+    if (!offered || !list || !ids) return false;
+    const have = new Set(list.map((g) => g.id));
+    return ids.some((id) => !have.has(id));
 }

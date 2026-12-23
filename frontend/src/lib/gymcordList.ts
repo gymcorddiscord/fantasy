@@ -1,4 +1,4 @@
-/** Gymnast ids in the order the Gymcord community ranks them. */
+/** Gymnast ids in the order the Gymcord community ranks them. Injured gymnasts keep their place here, and are left out when someone uses the list. */
 export const GYMCORD_LIST: number[] = [
     891, 1129, 1598, 561, 888, 56, 82, 841, 566, 951, 722, 1466, 389, 381, 944,
     762, 1465, 182, 960, 1404, 576, 1122, 1147, 1151, 195, 457, 982, 1832, 732, 1043,

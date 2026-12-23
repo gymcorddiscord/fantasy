@@ -242,6 +242,8 @@ interface PracticeControls extends DraftControls {
     startOver: () => void;
 }
 
+const isHurt = (g: Gymnast) => Boolean(g.injuryStatus && g.injuryStatus !== 'healthy');
+
 /** Practice: this browser runs the draft, and the other teams pick on their own. */
 function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
     const { pool, myTeamId, fresh } = setup;
@@ -253,11 +255,10 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
 
     // Same rule as the autodraft: healthy gymnasts first, then season average.
     const byAverage = useMemo(() => {
-        const hurt = (g: Gymnast) => (g.injuryStatus && g.injuryStatus !== 'healthy' ? 1 : 0);
-        return [...pool].sort((a, b) => hurt(a) - hurt(b) || (b.seasonAverage ?? 0) - (a.seasonAverage ?? 0)).map((g) => g.id);
+        return [...pool].sort((a, b) => Number(isHurt(a)) - Number(isHurt(b)) || (b.seasonAverage ?? 0) - (a.seasonAverage ?? 0)).map((g) => g.id);
     }, [pool]);
     const gymcordRanked = useMemo(() => {
-        const ids = new Set(pool.map((g) => g.id));
+        const ids = new Set(pool.filter((g) => !isHurt(g)).map((g) => g.id));
         return GYMCORD_LIST.filter((id) => ids.has(id));
     }, [pool]);
 
@@ -348,7 +349,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
     const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
-    const gymcordRanked = useMemo(() => GYMCORD_LIST.filter((id) => byId.has(id)), [byId]);
+    const gymcordRanked = useMemo(() => GYMCORD_LIST.filter((id) => byId.has(id) && !isHurt(byId.get(id)!)), [byId]);
 
     const listIds = useMemo(() => new Set(s.list), [s.list]);
 
@@ -871,7 +872,7 @@ function Lobby({
                                 <div className="dl-gcl">
                                     <div>
                                         <strong>Gymcord list</strong>
-                                        <span>{GYMCORD_LIST.length} gymnasts ranked by the Gymcord community</span>
+                                        <span>Healthy gymnasts ranked by the Gymcord community</span>
                                     </div>
                                     <Button variant="secondary" onClick={onUseGymcord}>
                                         Use this list
