@@ -290,6 +290,13 @@
 /* ---------- who can be drafted (components/PoolLimitField.tsx) ---------- */
 .pool-limit { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 28px; }
 .pool-limit .cl-deadline, .pool-limit .ls-fine { margin: 0; }
+/* Three choices only fit a phone with the full width and tighter sides. */
+@media (max-width: 480px) {
+    .pool-limit { padding-left: 0; }
+    .pool-limit > .gds-segmented { max-width: 100%; flex-wrap: wrap; }
+    .pool-limit > .gds-segmented > button { padding-inline: 10px; }
+}
+@media (max-width: 385px) { .pool-limit > .gds-segmented > button { padding-inline: 5px; } }
 /* Opens in place, so the pop-up scrolls to it instead of cutting it off. */
 .pool-limit > div { scroll-margin-bottom: 96px; }
 .pool-limit .gds-dropdown__menu { position: static; margin-top: 6px; max-height: 264px; overflow-y: auto; }

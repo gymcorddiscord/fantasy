@@ -8,7 +8,7 @@ import { GYMCORD_LIST } from '../lib/gymcordList';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
-import { inPool, PoolLimit, siteChoice } from '../lib/draftPool';
+import { inPool, PoolLimit, schoolClash, schoolmate, siteChoice } from '../lib/draftPool';
 import {
     bestAvailable,
     shuffled,
@@ -270,6 +270,19 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
     const live = s.phase === 'live';
     const onClock = live ? teamForPick(s, n) : null;
 
+    const poolLimit = setup.membership?.league.poolLimit ?? null;
+    /** Everyone this team can't get: drafted, or from a school it already has when the league allows one of each. */
+    const offLimits = useCallback(
+        (teamId: number, picks: DraftPick[]) => {
+            const gone = new Set(picks.map((p) => p.gymnastId));
+            const ids = new Set(picks.flatMap((p) => (p.teamId === teamId ? p.gymnastId : [])));
+            const team = pool.filter((g) => ids.has(g.id));
+            for (const g of pool) if (schoolmate(poolLimit, g, team)) gone.add(g.id);
+            return gone;
+        },
+        [pool, poolLimit]
+    );
+
     /** Who the site would pick for a team right now. Practice teams vary a little so drafts don't all look alike. */
     const autoChoice = useCallback(
         (teamId: number, gone: Set<number>, list: number[]): number | null => {
@@ -286,22 +299,20 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
         const mine = onClock.id === myTeamId;
         const wait = !mine ? 1400 + Math.random() * 1200 : s.autopick ? 900 : s.endsAt - Date.now();
         const id = window.setTimeout(() => {
-            const g = autoChoice(onClock.id, new Set(s.picks.map((p) => p.gymnastId)), s.list);
+            const g = autoChoice(onClock.id, offLimits(onClock.id, s.picks), s.list);
             if (g != null) dispatch({ type: 'pick', n, gymnastId: g, auto: mine, at: Date.now() });
         }, Math.max(0, wait));
         return () => window.clearTimeout(id);
         // The list is read when the timer is set, so changing it resets only the wait that's left.
-    }, [live, s.endsAt, onClock, myTeamId, s.autopick, s.picks, s.list, n, autoChoice]);
+    }, [live, s.endsAt, onClock, myTeamId, s.autopick, s.picks, s.list, n, autoChoice, offLimits]);
 
     function skipAhead() {
-        const gone = new Set(s.picks.map((p) => p.gymnastId));
         const picks: DraftPick[] = [];
         for (let i = n; i < totalPicks(s); i++) {
             const t = teamForPick(s, i);
             if (t.id === myTeamId && !s.autopick) break;
-            const g = autoChoice(t.id, gone, s.list);
+            const g = autoChoice(t.id, offLimits(t.id, [...s.picks, ...picks]), s.list);
             if (g == null) break;
-            gone.add(g);
             picks.push({ teamId: t.id, gymnastId: g, auto: t.id === myTeamId });
         }
         dispatch({ type: 'pickMany', picks, at: Date.now() });
@@ -335,6 +346,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const { membership, pool, myTeamId, upCount, countScore } = setup;
     const { s, practice, busy } = draft;
     const { user } = useAuth();
+    const toast = useToast();
+    const poolLimit = membership?.league.poolLimit ?? null;
     const season = useSeason();
     const phone = useMediaQuery(MOBILE_QUERY);
     const [tab, setTab] = useState<Tab>('pick');
@@ -392,6 +405,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     const rosterOf = useCallback((id: number) => s.picks.flatMap((p) => (p.teamId === id ? byId.get(p.gymnastId) ?? [] : [])), [s.picks, byId]);
 
+    const myPicks = useMemo(() => rosterOf(myTeamId), [rosterOf, myTeamId]);
+
     // A little celebration. Once per team, or at the end of each practice draft.
     const wasLive = useRef(false);
     useEffect(() => {
@@ -426,6 +441,11 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }
 
     async function pick(g: Gymnast) {
+        const clash = onClock && schoolClash(poolLimit, rosterOf(onClock.id), [g]);
+        if (clash) {
+            toast(clash, 'warning');
+            return;
+        }
         if (!(await draft.pick(g.id))) return;
         setSelected(null);
         setSheet((cur) => (cur?.id === g.id ? null : cur));
@@ -456,7 +476,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     myTeamId={myTeamId}
                     isHost={isHost}
                     byId={byId}
-                    poolLimit={membership?.league.poolLimit ?? null}
+                    poolLimit={poolLimit}
                     draft={draft}
                     playing={playing}
                     startAt={practice ? null : membership?.league.autodraftStartAt ?? null}
@@ -542,7 +562,6 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             : until === 1
               ? "You're up next"
               : `You're up in ${until} picks`;
-    const myPicks = s.picks.flatMap((p) => (p.teamId === myTeamId ? byId.get(p.gymnastId) ?? [] : []));
     const newsLine = draft.offline
         ? 'Connection lost. Trying again.'
         : paused && s.autoPaused
@@ -557,11 +576,13 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const picker = (
         <FreeAgentPicker
             pool={pool}
-            poolLimit={membership?.league.poolLimit ?? null}
+            poolLimit={poolLimit}
             inRoom
             draftList={listIds}
             drafting={myTurn && !paused && !s.autopick}
             rostered={taken}
+            // A host can pick for others between turns, so they see everyone then.
+            myTeam={isHost && !myTurn && !practice ? undefined : myPicks}
             selected={new Set(selected ? [selected.id] : [])}
             onToggle={(g) => setSelected((cur) => (cur?.id === g.id ? null : g))}
             onOpen={setSheet}
@@ -571,7 +592,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         <MyList
             list={s.list}
             taken={taken}
-            poolLimit={membership?.league.poolLimit ?? null}
+            team={myPicks}
+            poolLimit={poolLimit}
             byId={byId}
             practice={practice}
             autopick={s.autopick}
@@ -1030,6 +1052,7 @@ const LIST_SHOWN = 30;
 function MyList({
     list,
     taken,
+    team,
     poolLimit,
     byId,
     practice,
@@ -1042,6 +1065,8 @@ function MyList({
 }: {
     list: number[];
     taken: { has: (id: number) => boolean };
+    /** Who you've drafted so far. */
+    team: Gymnast[];
     poolLimit: PoolLimit;
     byId: Map<number, Gymnast>;
     practice: boolean;
@@ -1166,7 +1191,7 @@ function MyList({
                     <EventHeads gymnasts={shown.map((r) => r.g)} />
                     <ol className="dls__list ld-mylist" ref={olRef}>
                         {shown.map(({ g, index }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={onPick ? 'now' : 'later'} actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={schoolmate(poolLimit, g, team) ? 'school' : onPick ? 'now' : 'later'} actions={actions} />
                         ))}
                     </ol>
                 </>

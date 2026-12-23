@@ -14,7 +14,7 @@ import { useToast } from '../components/Toast';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
-import { mostTeams, poolLabel } from '../lib/draftPool';
+import { mostTeams, ONE_PER_SCHOOL, poolLabel } from '../lib/draftPool';
 import { tradeRulesSummary } from '../lib/trades';
 
 const BAD_CODE = "We can't find a league with that code. Check it with your league host.";
@@ -217,7 +217,7 @@ export function JoinLeague() {
                             {league.poolLimit && (
                                 <div>
                                     <dt>Draft pool</dt>
-                                    <dd>{poolLabel(league.poolLimit)}</dd>
+                                    <dd>{poolLabel(league.poolLimit)}{league.poolLimit === ONE_PER_SCHOOL ? ' on each team' : ''}</dd>
                                 </div>
                             )}
                             <div>

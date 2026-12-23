@@ -148,7 +148,7 @@ export function useRowActions(actions: RowActions): RowActions {
 }
 
 /** One gymnast on the list. `at` is the row's place on screen, which differs from `index` while searching. */
-export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; actions: RowActions }) {
+export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; canPick?: /** On your turn, shown but off until then, or off because your team has someone from her school. */ 'now' | 'later' | 'school'; actions: RowActions }) {
     return (
         <li>
             {canDrag && (
@@ -175,7 +175,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick,
             />
             <GymnastLine g={g} onOpen={actions.open} aaTotal injuryIcon />
             {canPick && (
-                <Button className={`ld-mini${canPick === 'later' ? ' ld-mini--later' : ''}`} disabled={canPick === 'later'} title={canPick === 'later' ? 'You can draft her on your turn' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
+                <Button className={`ld-mini${canPick === 'now' ? '' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : canPick === 'school' ? 'Your team already has someone from her school' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft
                 </Button>
             )}

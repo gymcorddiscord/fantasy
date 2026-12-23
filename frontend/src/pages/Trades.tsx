@@ -54,7 +54,7 @@ import '../styles/trades.css';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
-import { inPool, PoolLimit, poolWords } from '../lib/draftPool';
+import { inPool, ONE_PER_SCHOOL, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
 import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
@@ -626,6 +626,7 @@ function WaiverPanel({
                 <DropPicker
                     title={`Who would you drop for ${editing.add.firstName} ${editing.add.lastName}?`}
                     roster={myRoster}
+                    mate={schoolmate(membership.league.poolLimit, editing.add, myRoster)}
                     rosterSize={membership.league.rosterSize}
                     value={editing.drop?.id ?? null}
                     onClose={() => setEditing(null)}
@@ -737,7 +738,8 @@ export function FreeAgentPicker({
     takenBy,
     full,
     draftList,
-    drafting
+    drafting,
+    myTeam
 }: {
     rostered: Map<number, number>;
     /** The league's limit on who can be drafted, if it has one. */
@@ -763,8 +765,11 @@ export function FreeAgentPicker({
     draftList?: Set<number>;
     /** It's your turn: each row says Draft. */
     drafting?: boolean;
+    /** Who's on the team, where nobody leaves to make room. With one gymnast per school, their schools are left out. */
+    myTeam?: Gymnast[];
 }) {
-    const free = useFreeAgents(rostered, poolLimit, pool);
+    const everyoneFree = useFreeAgents(rostered, poolLimit, pool);
+    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? [])) ?? null, [everyoneFree, poolLimit, myTeam]);
     const clubHighs = useClubHighs();
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
@@ -807,7 +812,12 @@ export function FreeAgentPicker({
 
     return (
         <div className="tr-fa">
-            {poolLimit && <p className="tr-fine">This league’s draft pool is {poolWords(poolLimit)}.</p>}
+            {poolLimit && (
+                <p className="tr-fine">
+                    {poolRule(poolLimit)}
+                    {poolLimit === ONE_PER_SCHOOL && myTeam && myTeam.length > 0 ? ', so schools you already have are hidden' : ''}.
+                </p>
+            )}
             <div className="tr-fa__filters">
                 <SearchBar value={q} onChange={setQ} placeholder="Search by name or school" />
                 <div className="tr-fa__row">
@@ -914,6 +924,7 @@ export function FreeAgentPicker({
 function DropPicker({
     title,
     roster,
+    mate,
     rosterSize,
     value,
     onPick,
@@ -921,14 +932,16 @@ function DropPicker({
 }: {
     title: string;
     roster: Gymnast[];
+    /** The one who has to go, because she's from the same school and the league allows one. */
+    mate?: Gymnast;
     rosterSize: number;
     value: number | null;
     onPick: (id: number | null) => void;
     onClose: () => void;
 }) {
-    const [pick, setPick] = useState<number | null>(value);
+    const [pick, setPick] = useState<number | null>(mate?.id ?? value);
     const stats = useGymnastSheet();
-    const canSkip = roster.length < rosterSize;
+    const canSkip = !mate && roster.length < rosterSize;
     return (
         <>
         <Dialog
@@ -946,10 +959,20 @@ function DropPicker({
                 </>
             }
         >
-            <DropList roster={roster} canSkip={canSkip} value={pick} onChange={setPick} onOpen={stats.open} />
+            {mate && <SameSchool mate={mate} />}
+            <DropList roster={mate ? [mate] : roster} canSkip={canSkip} value={pick} onChange={setPick} onOpen={stats.open} />
         </Dialog>
         {stats.sheet}
         </>
+    );
+}
+
+/** Why there's only one gymnast to choose from. */
+function SameSchool({ mate }: { mate: Gymnast }) {
+    return (
+        <p className="tr-rule-note">
+            Each team can have one gymnast per school, and you have {mate.firstName} {mate.lastName} from {mate.team.shortName}. She’s the one who would go.
+        </p>
     );
 }
 
@@ -1008,10 +1031,12 @@ function ClaimDialog({
         document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
     }, [step]);
     const [add, setAdd] = useState<Gymnast | null>(null);
-    const [drop, setDrop] = useState<number | null>(null);
+    const mate = add ? schoolmate(membership.league.poolLimit, add, myRoster) : undefined;
+    const [picked, setDrop] = useState<number | null>(null);
+    const drop = mate?.id ?? picked;
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const canSkip = myRoster.length < membership.league.rosterSize;
+    const canSkip = !mate && myRoster.length < membership.league.rosterSize;
     const dropG = myRoster.find((g) => g.id === drop) ?? null;
 
     async function submit() {
@@ -1079,7 +1104,8 @@ function ClaimDialog({
                             {dropG ? <GymnastLine g={dropG} /> : <span className="tr-muted">{canSkip ? 'Open spot' : 'Pick someone below'}</span>}
                         </div>
                     </div>
-                    <DropList roster={myRoster} canSkip={canSkip} value={drop} onChange={setDrop} onOpen={stats.open} />
+                    {mate && <SameSchool mate={mate} />}
+                    <DropList roster={mate ? [mate] : myRoster} canSkip={canSkip} value={drop} onChange={setDrop} onOpen={stats.open} />
                     <p className="tr-fine">
                         {nextRank > 1 ? `This will be your number ${nextRank} choice. You can reorder your claims later. ` : ''}Your roster only changes if you win the claim.
                     </p>
@@ -1474,6 +1500,7 @@ function MoveDialog({
     const sizeB = rosterB.length - fromB.size + fromA.size;
     const over = sizeA > rosterSize ? aName : b !== FREE && sizeB > rosterSize ? bName : null;
     const empty = fromA.size === 0 && fromB.size === 0;
+    const clash = schoolClash(poolLimit, rosterA.filter((g) => !fromA.has(g.id)), Array.from(fromB.values()));
 
     function toggleA(id: number) {
         setFromA((cur) => {
@@ -1527,7 +1554,7 @@ function MoveDialog({
                         Cancel
                     </Button>
                     {part === 'note' ? (
-                        <Button disabled={busy || empty || !!over || note.trim().length < 3} onClick={submit}>
+                        <Button disabled={busy || empty || !!over || !!clash || note.trim().length < 3} onClick={submit}>
                             {busy ? 'Saving' : 'Make move'}
                         </Button>
                     ) : (
@@ -1607,6 +1634,7 @@ function MoveDialog({
                         </>
                     )}
                     {over && <p className="tr-error">{over} would have more than {rosterSize} gymnasts.</p>}
+                    {clash && <p className="tr-error">{clash}</p>}
                 </div>
                 <TextField label="Note for the league (required)" value={note} onChange={setNote} multiline rows={2} placeholder="e.g. Injury replacement, approved in Discord" />
             </div>

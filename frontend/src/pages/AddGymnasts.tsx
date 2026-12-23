@@ -19,7 +19,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useModals } from '../lib/ModalsContext';
 import { useToast } from '../components/Toast';
 import { tradeErrorMessage } from '../lib/trades';
-import { inPool, poolWords } from '../lib/draftPool';
+import { inPool, ONE_PER_SCHOOL, poolRule, schoolmate } from '../lib/draftPool';
 import { FreeAgentPicker } from './Trades';
 
 type Method = 'search' | 'paste';
@@ -101,6 +101,7 @@ export function AddGymnasts() {
     const full = remainingSlots === 0;
     const mine = useMemo(() => new Set([...roster].filter(([, r]) => r.leagueMemberId === membership?.id).map(([id]) => id)), [roster, membership]);
     const takenBy = useMemo(() => new Map([...roster].filter(([, r]) => r.leagueMemberId !== membership?.id).map(([id, r]) => [id, r.teamName])), [roster, membership]);
+    const myTeam = useMemo(() => allGymnasts.filter((g) => mine.has(g.id)), [allGymnasts, mine]);
     async function handleAdd(gymnast: Gymnast) {
         if (!membership || full || roster.has(gymnast.id)) return;
         setRoster((prev) => new Map(prev).set(gymnast.id, { leagueMemberId: membership.id, teamName: membership.teamName }));
@@ -175,7 +176,12 @@ export function AddGymnasts() {
         () => (pasteRows ?? []).filter((r): r is Extract<PasteRowState, { kind: 'matched' }> => r.kind === 'matched' && !r.removed),
         [pasteRows]
     );
-    const matchedToAdd = matchedRows.slice(0, remainingSlots);
+    /** The first gymnast pasted from each school, when the league allows one. */
+    const allowedRows = useMemo(() => {
+        const team = [...myTeam];
+        return matchedRows.filter((r) => !schoolmate(membership?.league.poolLimit ?? null, r.gymnast, team) && team.push(r.gymnast));
+    }, [matchedRows, myTeam, membership]);
+    const matchedToAdd = allowedRows.slice(0, remainingSlots);
     const matchedOverflow = matchedRows.length - matchedToAdd.length;
     const includedMatchedSet = useMemo(() => new Set(matchedToAdd), [matchedToAdd]);
 
@@ -248,7 +254,7 @@ export function AddGymnasts() {
 
             {method === 'search' ? (
                 <div className="dl-find">
-                    <FreeAgentPicker rostered={NOBODY} poolLimit={membership.league.poolLimit} pool={allGymnasts} selected={mine} takenBy={takenBy} full={full} onToggle={handleAdd} addButtons onOpen={stats.open} />
+                    <FreeAgentPicker rostered={NOBODY} poolLimit={membership.league.poolLimit} pool={allGymnasts} myTeam={myTeam} selected={mine} takenBy={takenBy} full={full} onToggle={handleAdd} addButtons onOpen={stats.open} />
                 </div>
             ) : (
                 <Card elevation="flat">
@@ -256,7 +262,7 @@ export function AddGymnasts() {
                         <div className="wizard-panel">
                             {membership.league.poolLimit && (
                                 <Text size="caption" tone="secondary">
-                                    This league’s draft pool is {poolWords(membership.league.poolLimit)}, so other names won’t match.
+                                    {poolRule(membership.league.poolLimit)}, so {membership.league.poolLimit === ONE_PER_SCHOOL ? 'only the first from each gets added' : 'other names won’t match'}.
                                 </Text>
                             )}
                             <TextField
@@ -287,7 +293,7 @@ export function AddGymnasts() {
                                                 <Text>
                                                     {row.gymnast.firstName} {row.gymnast.lastName} · {row.gymnast.team.shortName}
                                                     {!includedMatchedSet.has(row) && (
-                                                        <span className="paste-result-row__overflow"> · won't fit, roster full</span>
+                                                        <span className="paste-result-row__overflow"> · {allowedRows.includes(row) ? "won't fit, roster full" : 'left out, one gymnast per school'}</span>
                                                     )}
                                                 </Text>
                                             )}
@@ -352,7 +358,7 @@ export function AddGymnasts() {
                                     {confirming
                                         ? 'Adding'
                                         : `Add ${matchedToAdd.length} gymnast${matchedToAdd.length === 1 ? '' : 's'}`}
-                                    {matchedOverflow > 0 ? ` (${matchedOverflow} won't fit)` : ''}
+                                    {matchedOverflow > 0 ? ` (${matchedOverflow} left out)` : ''}
                                 </Button>
                             </div>
                         </div>

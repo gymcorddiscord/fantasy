@@ -3,32 +3,54 @@ import { api, type Gymnast } from './api';
 import { EVENTS } from './lineups';
 
 /**
- * Who a league can draft, as saved in leagues.pool_limit: null is everyone, 'freshmen', or 'conference:SEC'.
+ * Who a league can draft, as saved in leagues.pool_limit: null is everyone, 'freshmen', 'conference:SEC', or
+ * 'one_per_school', where everyone is in the pool but a team can't have two gymnasts from the same school.
  * The database checks every pick, claim and move itself (fits_pool), so keep the two the same.
  */
 export type PoolLimit = string | null;
 
 export const FRESHMEN: PoolLimit = 'freshmen';
+export const ONE_PER_SCHOOL: PoolLimit = 'one_per_school';
 const CONFERENCE = 'conference:';
 export const conferenceLimit = (name: string): PoolLimit => CONFERENCE + name;
 /** The conference a limit is for, or null when it isn't one. */
 export const conferenceOf = (limit: PoolLimit): string | null => (limit?.startsWith(CONFERENCE) ? limit.slice(CONFERENCE.length) : null);
 
 export function inPool(g: Gymnast, limit: PoolLimit): boolean {
-    if (!limit) return true;
+    if (!limit || limit === ONE_PER_SCHOOL) return true;
     // Redshirts (R-FR) count with their class.
     if (limit === FRESHMEN) return /^(R-)?FR$/i.test(g.classYear ?? '');
     return g.team.conference === conferenceOf(limit);
 }
 
-/** "Everyone", "Freshmen only" or "SEC only". */
+/** "Everyone", "Freshmen only", "SEC only" or "One gymnast per school". */
 export function poolLabel(limit: PoolLimit): string {
     if (!limit) return 'Everyone';
+    if (limit === ONE_PER_SCHOOL) return 'One gymnast per school';
     return `${limit === FRESHMEN ? 'Freshmen' : conferenceOf(limit)} only`;
 }
 
 /** The same in the middle of a sentence: "freshmen only". */
-export const poolWords = (limit: PoolLimit) => (!limit ? 'everyone' : limit === FRESHMEN ? 'freshmen only' : poolLabel(limit));
+export const poolWords = (limit: PoolLimit) => (!limit ? 'everyone' : limit === FRESHMEN ? 'freshmen only' : limit === ONE_PER_SCHOOL ? 'one gymnast per school' : poolLabel(limit));
+
+/** The limit as a sentence, without its full stop. */
+export const poolRule = (limit: PoolLimit) => (limit === ONE_PER_SCHOOL ? 'Each team can have one gymnast per school' : `This league’s draft pool is ${poolWords(limit)}`);
+
+/** The limit as the reason for something, in the middle of a sentence. */
+export const poolLimitReason = (limit: PoolLimit) => (limit === ONE_PER_SCHOOL ? 'each team can have one gymnast per school' : `the draft pool is ${poolWords(limit)}`);
+
+/** Who on a team is from this gymnast's school, when the league allows one. */
+export const schoolmate = (limit: PoolLimit, g: Gymnast, team: Gymnast[]) => (limit === ONE_PER_SCHOOL ? team.find((x) => x.id !== g.id && x.team.id === g.team.id) : undefined);
+
+/** Why a team can't add these gymnasts while the others stay, or null when it can. */
+export function schoolClash(limit: PoolLimit, staying: Gymnast[], adding: Gymnast[]): string | null {
+    const after = [...staying, ...adding];
+    for (const g of adding) {
+        const mate = schoolmate(limit, g, after);
+        if (mate) return `Each team can have one gymnast per school. ${g.firstName} ${g.lastName} and ${mate.firstName} ${mate.lastName} are both from ${g.team.shortName}.`;
+    }
+    return null;
+}
 
 /** Who the site picks when nobody is left on a team's list. Freshmen have no averages to compare, so it draws one. */
 export const siteChoice = (limit: PoolLimit) => (limit === FRESHMEN ? 'the healthy freshman with the best club all-around score left' : 'the best healthy gymnast left');
@@ -55,11 +77,22 @@ export function useDraftPool(limit: PoolLimit, enabled = true): Gymnast[] | null
     return all;
 }
 
+/**
+ * How many teams these gymnasts can fill, whatever order people pick in. With one per school, a school with as many
+ * gymnasts as there are teams can't run out, so each team needs that many schools of that size.
+ */
+function teamsFor(limit: PoolLimit, everyone: Gymnast[], rosterSize: number): number {
+    if (limit !== ONE_PER_SCHOOL) return Math.floor(everyone.filter((g) => inPool(g, limit)).length / rosterSize);
+    const sizes = new Map<number, number>();
+    for (const g of everyone) sizes.set(g.team.id, (sizes.get(g.team.id) ?? 0) + 1);
+    return [...sizes.values()].sort((a, b) => b - a)[rosterSize - 1] ?? 0;
+}
+
 /** The most teams a league's draft pool can fill, up to the site's own limit of 50. */
 export async function mostTeams(league: { poolLimit: PoolLimit; rosterSize: number }): Promise<number> {
     if (!league.poolLimit) return 50;
     const { gymnasts } = await api.gymnasts();
-    return Math.min(50, Math.floor(gymnasts.filter((g) => inPool(g, league.poolLimit)).length / league.rosterSize));
+    return Math.min(50, teamsFor(league.poolLimit, gymnasts, league.rosterSize));
 }
 
 export interface PoolCheck {
@@ -79,8 +112,13 @@ export function checkPool(limit: PoolLimit, everyone: Gymnast[] | null, league: 
     if (!everyone) return { ok: true, text: null, warning: null };
     const { rosterSize, countScore } = league;
     const pool = everyone.filter((g) => inPool(g, limit));
-    const room = Math.floor(pool.length / rosterSize);
+    const room = teamsFor(limit, everyone, rosterSize);
     const teams = Math.max(2, league.teams);
+    if (limit === ONE_PER_SCHOOL) {
+        return room < teams
+            ? { ok: false, text: `Not enough schools to fill ${teams} teams of ${rosterSize} with one gymnast from each.`, warning: null }
+            : { ok: true, text: `Each team can have one gymnast from each school. Enough schools for ${Math.min(50, room)} teams of ${rosterSize}.`, warning: null };
+    }
     if (room < teams) {
         return { ok: false, text: `Too small: ${pool.length} gymnasts can’t fill ${teams} teams of ${rosterSize}.`, warning: null };
     }
