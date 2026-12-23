@@ -65,12 +65,21 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .th-sticky--name, .td-sticky--name { min-width: 160px; max-width: 160px; }
 }
 
-/* ---- Header on small tablets: the week and account buttons stay on screen ---- */
-@media (min-width: 641px) and (max-width: 860px) {
-    .app-header--authed .gds-app-header__row { gap: 14px; }
-    .app-header--authed .gds-league-switcher { min-width: 0; }
-    .app-header--authed .gds-league-switcher__text { min-width: 0; max-width: calc(100vw - 470px); }
+/* ---- Header on tablets and computers: the week sits in the middle, over the menu. Phones: league-sheet.css ---- */
+@media (min-width: 641px) {
+    .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px; }
+    /* The logo and the league share the left part, so the sides stay equally wide. */
+    .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) > * { grid-row: 1; }
+    .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) > .gds-app-header__logo-link { grid-column: 1; justify-self: start; }
+    .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) > .gds-league-switcher-root { grid-column: 1; justify-self: start; min-width: 0; max-width: calc(100% - 50px); margin-left: 50px; }
+    .app-header--authed .gds-app-header__row > .gds-week-switcher-root { grid-column: 2; }
+    .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) > .gds-app-header__actions { grid-column: 3; justify-self: end; }
+    /* Long names end in dots instead of reaching the week. */
+    .app-header--authed .gds-league-switcher { min-width: 0; max-width: 100%; }
+    .app-header--authed .gds-league-switcher__text { min-width: 0; }
     .app-header--authed .gds-league-switcher__text > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 641px) and (max-width: 860px) {
     .gds-m3-navbar__row { padding-inline: 8px; }
 }
 @media (min-width: 641px) and (max-width: 720px) { .gds-m3-tab { padding: 9px 9px 9px 7px; gap: 6px; } }

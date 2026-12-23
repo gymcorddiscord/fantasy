@@ -194,7 +194,7 @@ export function Analytics() {
     if (!membership.isPlaying) {
         return (
             <main className="page page--wide an">
-                <h1 className="an-title">Analytics</h1>
+                <h1 className="sr-only">Analytics</h1>
                 <HostOnlyNotice membership={membership} what="Analytics are about your own team, so there's nothing to show here." />
             </main>
         );
@@ -219,13 +219,7 @@ export function Analytics() {
 
     return (
         <main className="page page--wide an">
-            <header className="an-head">
-                <h1 className="an-title">Analytics</h1>
-                <p className="an-meta">
-                    {membership.teamName} · Weeks 1 to {latestLocked}
-                </p>
-            </header>
-
+            <h1 className="sr-only">Analytics, {membership.teamName}</h1>
             {inGroup && (
                 <ViewToggle
                     value={who}

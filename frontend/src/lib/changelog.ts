@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.135', date: '2026-12-24', designFixes: [
+        'Analytics opens on your numbers, without the page name and team name above them.',
+        'Versus and Duel leaderboards no longer repeat the week, your place or a side\u2019s total above the teams.',
+        'On computers, the week sits in the middle of the header, over the menu.'
+    ] },
     { version: 'v0.3.131', date: '2026-12-24', changes: [
         'In Duel leagues, the live draft shows who your partner is from the moment it starts. The list of teams shows everyone\u2019s partner.',
         'In Versus leagues, it shows your side and everyone else\u2019s.',

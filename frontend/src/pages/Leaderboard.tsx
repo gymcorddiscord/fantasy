@@ -6,14 +6,14 @@ import { isPreDraft } from '../lib/predraft';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
-import { weekRangeLabel, weekStatus } from '../lib/season';
+import { weekStatus } from '../lib/season';
 import { anyScored, buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
 import { EVENT_SHORT, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { PreseasonCard } from '../components/PreseasonCard';
 import { TeamBadge } from '../components/TeamBadge';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import '../styles/leaderboard.css';
-import { BoardView, PairsTop, PairsList, SidesList, VersusScore, ViewToggle, YourPlaces } from '../components/GroupBoard';
+import { BoardView, PairsChampion, PairsList, SidesList, VersusScore, ViewToggle } from '../components/GroupBoard';
 import { groupLabel, groupStandings, leagueGroups, weeksWon } from '../lib/groups';
 import { useInactiveTeams } from '../lib/inactiveTeams';
 
@@ -111,7 +111,6 @@ export function Leaderboard() {
 
     const seasonOver = season.phase === 'postseason' && week === season.lastWeek;
     const champion = seasonOver ? standings.find((r) => r.rank === 1) ?? null : null;
-    const you = standings.find((r) => r.team.memberId === membership.id) ?? null;
     const anyScores = standings.some((r) => (r.week?.scored ?? 0) > 0);
     // A league with a format but nobody in a side or pair yet shows the usual board.
     const grouped = Object.keys(g.of).length > 0;
@@ -128,23 +127,13 @@ export function Leaderboard() {
             <h1 className="sr-only">Leaderboard, {league.name}</h1>
             {practice && <PracticeNote week={week} />}
 
-            {/* Versus and Duel only: other leagues have it all in the list. */}
-            {grouped && (
-                <section className={`lb-board${g.format === 'versus' ? ' lb-board--versus' : ''}`} aria-label={`Week ${week} summary`}>
-                    <div className="lb-board__week">
-                        <span className="lb-board__label">{seasonOver ? 'Final standings' : `Week ${week}`}</span>
-                        <span className="lb-board__range">{weekRangeLabel(season.season, week)}</span>
-                        {status !== 'live' && <span className="lb-status lb-status--final">Final</span>}
-                    </div>
-                    {g.format === 'versus' && <VersusScore rows={gRows} mine={myGroup?.group.id ?? null} week={week} wins={wins} state={seasonOver ? 'over' : live ? 'live' : 'final'} practice={practice} />}
-                    {g.format === 'duel' && myGroup && (
-                        <div className="lb-board__you">
-                            <div className="lb-board__stat"><span className="lb-board__big">{ordinal(myGroup.rank)}</span><span className="lb-board__cap">{practice ? 'your pair, in practice' : 'your pair'}</span></div>
-                        </div>
-                    )}
-                    {g.format === 'duel' && <PairsTop live={live} rows={gRows} week={week} season={seasonOver ? season.season : null} />}
+            {/* The two sides' score. Everyone else has it all in the list, and the week is in the header. */}
+            {grouped && g.format === 'versus' && (
+                <section className="lb-board" aria-label={seasonOver ? 'Final score' : `Score through Week ${week}`}>
+                    <VersusScore rows={gRows} mine={myGroup?.group.id ?? null} week={week} wins={wins} state={seasonOver ? 'over' : live ? 'live' : 'final'} practice={practice} />
                 </section>
             )}
+            {grouped && g.format === 'duel' && seasonOver && <PairsChampion rows={gRows} season={season.season} />}
             {!grouped && champion && champion.total > 0 && (
                 <p className="lb-champion">
                     <TrophyIcon size={18} />
@@ -163,13 +152,7 @@ export function Leaderboard() {
                 </p>
             )}
 
-            {grouped && (
-                <div className="gr-bar">
-                    <ViewToggle value={view} onChange={setView} options={[['groups', g.format === 'versus' ? 'Sides' : 'Pairs'], ['all', 'Individual']]} />
-                    {you && myGroup && !practice && g.format === 'versus' && <YourPlaces row={you} side={{ place: myGroup.members.indexOf(you) + 1, name: myGroup.group.name }} />}
-                    {you && !practice && g.format === 'duel' && <p className="gr-places">On your own, you’re <strong>{ordinal(you.rank)}</strong> of {teams.length}.</p>}
-                </div>
-            )}
+            {grouped && <ViewToggle value={view} onChange={setView} options={[['groups', g.format === 'versus' ? 'Sides' : 'Pairs'], ['all', 'Individual']]} />}
             {isMobile && <p className="lb-hint">Tap a team to see its lineup.</p>}
             {grouped && view === 'groups' ? (
                 <>

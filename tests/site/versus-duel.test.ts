@@ -187,7 +187,7 @@ test.describe('during the season', () => {
         const page = await visit(`/leagues/${teams[1].id}/leaderboard`, teams[1].player);
         await expect(page.getByText('Your side', { exact: true })).toBeVisible();
         await expect(page.getByText('Weeks won')).toBeVisible();
-        const totals = await page.locator('.gr-side header .lb-num').allTextContents();
+        const totals = await page.locator('.gr-vs__total').allTextContents();
         await fitsAcross(page);
         await shot(page, 'board-versus', info);
         await page.getByRole('button', { name: 'Individual' }).click();
@@ -204,6 +204,7 @@ test.describe('during the season', () => {
         await page.goto(`/fantasy/#/leagues/${teams[1].id}/analytics`);
         await page.getByRole('button', { name: 'Your side' }).click();
         await expect(page.getByText('Top gymnasts on your side')).toBeVisible();
+        await expect(page.getByText(/Weeks 1 to/)).toHaveCount(0);
         await expect(page.locator('.an-tile__label')).toHaveText(['Season score', 'Weeks won']);
         await expect(page.locator('.an-contrib li')).toHaveCount(6);
         await fitsAcross(page);
@@ -215,8 +216,9 @@ test.describe('during the season', () => {
         const page = await visit(`/leagues/${teams[1].id}/leaderboard`, teams[1].player);
         await expect(page.locator('.gr-pair')).toHaveCount(2);
         await expect(page.getByText(`No partner: ${teams[4].name}.`)).toBeVisible();
-        // The top card gives only your pair's place, since the list below has the totals.
-        await expect(page.locator('.lb-board__stat')).toHaveText([/^\d..your pair$/]);
+        // Your pair is marked in the list, and the week is in the header, so nothing repeats them above it.
+        await expect(page.locator('.gr-pair.is-you')).toHaveCount(1);
+        await expect(page.locator('.lb-board')).toHaveCount(0);
         await fitsAcross(page);
         await shot(page, 'board-duel', info);
         await page.goto(`/fantasy/#/leagues/${teams[1].id}/analytics`);

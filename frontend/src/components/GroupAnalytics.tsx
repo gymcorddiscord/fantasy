@@ -155,7 +155,6 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
                 </section>
                 <section className="an-card">
                     <h2 className="an-h2">Week by week</h2>
-                    <p className="an-sub">{played.length ? `${mine.group.name} has won ${won} of ${played.length} weeks.` : 'Your side compared with the other one.'}</p>
                     {eventToggle}
                     <WeekLineChart
                         weeks={weekNums}

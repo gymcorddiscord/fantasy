@@ -11,37 +11,13 @@
 .lb-champion svg { flex: none; }
 .lb-foot { margin: 0; color: var(--text-tertiary); font-size: 0.8rem; }
 
-/* scoreboard strip: Versus and Duel only */
+/* The two sides' score: Versus only */
 .lb-board {
-    display: grid;
-    grid-template-columns: minmax(200px, auto) 1fr;
-    grid-template-areas: 'week you' 'top top';
-    gap: 14px 28px;
-    align-items: center;
     padding: 18px 22px;
     border-radius: var(--radius-lg);
     background: var(--bg-1);
     border: 1px solid var(--border-subtle);
 }
-.lb-board__week { grid-area: week; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.lb-board__label { font-size: 1.35rem; font-weight: 800; }
-.lb-board__range { color: var(--text-secondary); font-size: 0.88rem; }
-.lb-board__you { grid-area: you; display: flex; justify-content: flex-end; gap: 32px; flex-wrap: wrap; }
-.lb-board__stat { display: flex; flex-direction: column; align-items: flex-end; }
-.lb-board__big {
-    font-family: 'Space Mono', ui-monospace, monospace;
-    font-size: 2rem;
-    font-weight: 700;
-    line-height: 1.05;
-    color: var(--text-primary);
-    font-variant-numeric: tabular-nums;
-}
-.lb-board__big--sm { font-size: 1.4rem; color: var(--text-primary);  }
-.lb-board__cap { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-tertiary); font-weight: 700; }
-.lb-board__top { grid-area: top; display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 0.9rem; }
-.lb-board__top svg { color: var(--text-secondary); flex: none; }
-
-.lb-status { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--bg-3); color: var(--text-secondary); }
 
 /* rank marks: podium places get a filled medal disc, the rest a plain number */
 .lb-rank { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; font-weight: 800; font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-secondary); }
@@ -93,11 +69,7 @@
 
 
 @media (max-width: 760px) {
-    .lb-board { grid-template-columns: 1fr; grid-template-areas: 'week' 'you' 'top'; padding: 16px; }
-    .lb-board__you { justify-content: space-between; gap: 12px; }
-    .lb-board__stat { align-items: flex-start; }
-    .lb-board__big { font-size: 1.5rem; }
-    .lb-board__big--sm { font-size: 1.15rem; }
+    .lb-board { padding: 16px; }
 }
 
 .lb-hint { margin: 0 0 10px; font-size: 0.88rem; color: var(--text-tertiary); }
