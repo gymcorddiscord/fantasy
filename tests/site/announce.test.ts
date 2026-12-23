@@ -81,7 +81,7 @@ test('a league that drafts somewhere else puts the invite link first', async ({ 
     expect(await first(page)).toBe('link');
 });
 
-test('the Draft page reminds the host until they say no', async ({ visit, db }) => {
+test('the Draft page reminds the host until they close it, on every page', async ({ visit, db }) => {
     await db.query('update discord_settings set live_on = true, test_on = true');
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() });
     await db.query('insert into live_drafts (league_id, seconds) values ($1, 90) on conflict (league_id) do update set seconds = 90', [league.id]);
@@ -94,9 +94,13 @@ test('the Draft page reminds the host until they say no', async ({ visit, db }) 
     if (await next.isVisible()) await next.click();
     await expect(dialog.getByRole('group', { name: 'Preview of your Discord post' })).toContainText('90 seconds a pick');
     await page.goto(`/fantasy/#/leagues/${league.host.id}`);
-    await card.getByRole('button', { name: 'Not now' }).click();
+    await card.getByRole('button', { name: 'Close Looking for players?' }).click();
     await expect(card).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('link', { name: 'Open the draft room' })).toBeVisible();
+    await expect(card).toHaveCount(0);
+    // Closed there too, and the host can still post.
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/info`);
+    await expect(page.getByRole('button', { name: 'Preview my Discord post' })).toBeVisible();
     await expect(card).toHaveCount(0);
 });

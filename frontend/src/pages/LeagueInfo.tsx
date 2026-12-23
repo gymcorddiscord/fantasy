@@ -15,7 +15,7 @@ import { ManageTeamDialog } from '../components/ManageTeamDialog';
 import { pageAfterLeague } from '../lib/hostTools';
 import { useInactiveTeams } from '../lib/inactiveTeams';
 import { useToast } from '../components/Toast';
-import { AnnounceCard } from '../components/AnnounceCard';
+import { AnnounceCard, useAnnounceCardClosed } from '../components/AnnounceCard';
 import { AnnounceDialog } from '../components/AnnounceDialog';
 import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord, useDiscordPosting } from '../lib/discord';
 import '../styles/info.css';
@@ -69,6 +69,7 @@ export function LeagueInfo() {
     const [managing, setManaging] = useState<LeagueTeam | null>(null);
     const [discord, setDiscord] = useState<LeagueDiscord | null>(null);
     const discordOn = useDiscordPosting();
+    const [cardClosed, closeCard] = useAnnounceCardClosed(membership?.leagueId);
 
     async function load() {
         const m = await api.getMembershipById(Number(membershipId));
@@ -145,8 +146,12 @@ export function LeagueInfo() {
                         <Button variant="secondary" onClick={() => openSettings('announce')}>
                             Edit Discord post
                         </Button>
+                    ) : cardClosed ? (
+                        <Button variant="secondary" onClick={() => openSettings('announce')}>
+                            Preview my Discord post
+                        </Button>
                     ) : (
-                        <AnnounceCard title="Looking for players?" onOpen={() => openSettings('announce')} />
+                        <AnnounceCard title="Looking for players?" onOpen={() => openSettings('announce')} onDismiss={closeCard} />
                     ))}
                     {channelUrl && (
                         <a className="gds-button gds-button--tertiary" href={channelUrl} target="_blank" rel="noreferrer">
