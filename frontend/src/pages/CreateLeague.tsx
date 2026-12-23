@@ -1,4 +1,7 @@
+import { AnnounceCard } from '../components/AnnounceCard';
+import { DiscordPreview } from '../components/DiscordPreview';
 import { canAnnounce, useDiscordPosting } from '../lib/discord';
+import { previewPost } from '../lib/discordPreview';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -39,7 +42,6 @@ import {
     PawPrintIcon,
     SegmentedToggle,
     ShootingStarIcon,
-    SignInWithDiscordButton,
     SnowflakeIcon,
     SparkleIcon,
     StarIcon,
@@ -490,6 +492,19 @@ export function CreateLeague() {
     if (!createLeagueOpen) return null;
 
     if (created && createdLeague) {
+        // Leagues that draft on the site usually need players, so posting comes first. One that drafts elsewhere often has them already.
+        const mayAnnounce = Boolean(createdMembership) && discordOn && canAnnounce(createdLeague, season.now);
+        const announceFirst = mayAnnounce && createdLeague.draftStyle !== 'previously_drafted';
+        const announceCard = mayAnnounce && (
+            <AnnounceCard title={announceFirst ? 'Next, find your players' : 'Need more players?'} onOpen={handleAnnounce} quiet={!announceFirst}>
+                {announceFirst && (
+                    <DiscordPreview
+                        short
+                        post={previewPost(createdLeague, createdMembership?.isPlaying ? 1 : 0, user?.displayName ?? '', { pitch: '', timeCommitment: 'Normal', beginners: false, maxTeams: createdLeague.maxTeams ?? 8, draftAt: null })}
+                    />
+                )}
+            </AnnounceCard>
+        );
         return (
             <Dialog open size="lg" ariaLabel="League created" onClose={handleClose}>
                 <div className="wizard-panel create-success">
@@ -497,19 +512,17 @@ export function CreateLeague() {
                         <CheckIcon size={28} />
                     </span>
                     <Heading level={2}>{createdLeague.name} is ready</Heading>
-                    <Text tone="secondary">Send this link to your players. They'll log in with Discord and set up a team.</Text>
+                    {announceFirst ? announceCard : <Text tone="secondary">Send this link to your players. They'll log in with Discord and set up a team.</Text>}
 
-                        <Button onClick={copyInviteLink} style={{ width: '100%' }}>
-                            {linkCopied ? 'Link copied' : 'Copy invite link'}
-                        </Button>
-                        <button type="button" className="copy-btn cl-code" onClick={copyInviteCode}>
-                            {codeCopied ? 'Code copied' : 'Or share the code'} <strong>{createdLeague.joinCode}</strong>
-                            {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                        </button>
+                    <Button variant={announceFirst ? 'secondary' : 'primary'} onClick={copyInviteLink} style={{ width: '100%' }}>
+                        {linkCopied ? 'Link copied' : 'Copy invite link'}
+                    </Button>
+                    <button type="button" className="copy-btn cl-code" onClick={copyInviteCode}>
+                        {codeCopied ? 'Code copied' : 'Or share the code'} <strong>{createdLeague.joinCode}</strong>
+                        {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+                    </button>
 
-                        {createdMembership && discordOn && canAnnounce(createdLeague, season.now) && (
-                            <SignInWithDiscordButton label="Announce on Discord" onClick={handleAnnounce} style={{ width: '100%' }} />
-                        )}
+                    {!announceFirst && announceCard}
 
                         <dl className="summary-card">
                             {createdMembership?.isPlaying ? (

@@ -145,7 +145,7 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
             {
                 icon: 'announce',
                 title: 'Easy to announce',
-                text: 'Hosts can tap Announce on Discord, and our bot posts the league in the Gymcord Discord with a Join button.',
+                text: 'Any host can post their league in the Gymcord Discord. You see the post first, then our bot puts it up with a Join button.',
             },
         ],
     },

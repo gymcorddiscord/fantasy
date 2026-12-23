@@ -10,6 +10,7 @@ import './styles/lineups.css';
 import './styles/leaderboard.css';
 import './styles/analytics.css';
 import './styles/info.css';
+import './styles/announce.css';
 import './styles/live-draft.css';
 import './styles/draft-results.css';
 import './styles/admin.css';

@@ -1,0 +1,102 @@
+import type { Page } from '@playwright/test';
+import { addLeague, addPlayer } from '../lib/world.mjs';
+import { expect, fitsAcross, test } from './fixtures';
+
+test.use({ moment: 'preseason' });
+
+const day = 86_400_000;
+const soon = () => new Date(Date.parse('2026-12-28T17:00:00Z') + 5 * day).toISOString();
+
+/** Stands in for the bot: saves the post as the real one does, without going near Discord. */
+async function pretendBot(page: Page, db: any, host: { id: string }) {
+    await db.query(`update discord_settings set live_on = true, test_on = true, live_channel_id = '1', posts_per_day = 60`);
+    const asked: any[] = [];
+    await page.route('**/functions/v1/discord-league', async (route) => {
+        const b = route.request().postDataJSON();
+        asked.push(b);
+        if (b.action === 'post') {
+            await db.query('select discord_begin_post($1, $2, true, $3, $4, $5, $6, $7)', [b.leagueId, host.id, b.pitch, b.timeCommitment, b.beginners, b.maxTeams, b.draftAt]);
+            await db.query('select discord_save($1, $2, true)', [b.leagueId, JSON.stringify({ status: 'open', guild_id: '9', post_channel_id: '1', post_message_id: '2', channel_id: b.channel ? '3' : null, busy: false })]);
+        }
+        await route.fulfill({ json: { ok: true } });
+    });
+    return asked;
+}
+
+async function startLeague(page: Page, draft: string) {
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    const wizard = page.getByRole('dialog');
+    await wizard.getByLabel('League name').fill('Chalk Club');
+    await wizard.getByLabel('Team name').fill('Host Hawks');
+    await wizard.getByRole('button', { name: 'Blue' }).click();
+    await wizard.getByRole('button', { name: 'White' }).click();
+    for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    await wizard.getByText(draft, { exact: true }).first().click();
+    await wizard.getByRole('button', { name: /^Next/ }).click();
+    await wizard.getByRole('button', { name: /^Create/ }).click();
+    await expect(page.getByRole('heading', { name: 'Chalk Club is ready' })).toBeVisible();
+}
+
+const first = (page: Page) =>
+    page.getByRole('dialog').evaluate((d) => {
+        const at = (words: string) => [...d.querySelectorAll('button')].find((b) => b.textContent?.includes(words))!.getBoundingClientRect().top;
+        return at('Preview my Discord post') < at('Copy invite link') ? 'post' : 'link';
+    });
+
+test('a new league’s host sees the post before it goes up', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    const asked = await pretendBot(page, db, host);
+    await startLeague(page, 'Autodraft');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Preview my Discord post' })).toBeVisible();
+    expect(await first(page)).toBe('post');
+    await dialog.getByRole('button', { name: 'Preview my Discord post' }).click();
+
+    await expect(dialog.getByText('You\'re allowed to post here.')).toBeVisible();
+    await dialog.getByLabel('Your pitch').fill('Come *play* with us');
+    const next = dialog.getByRole('button', { name: 'See my post' });
+    if (await next.isVisible()) await next.click();
+    const preview = dialog.getByRole('group', { name: 'Preview of your Discord post' });
+    await expect(preview).toContainText('New league, hosted by Host');
+    await expect(preview).toContainText('Come *play* with us');
+    await expect(preview).toContainText('1 of 8 taken');
+    await fitsAcross(page);
+    expect(asked.filter((b) => b.action === 'post')).toEqual([]);
+
+    await dialog.getByRole('button', { name: /^Post to #fantasy/ }).click();
+    await expect(page.getByRole('heading', { name: /Chalk Club is in #fantasy/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'See my post on Discord' })).toHaveAttribute('href', 'https://discord.com/channels/9/1/2');
+    expect(asked.filter((b) => b.action === 'post')).toHaveLength(1);
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('button', { name: 'Edit Discord post' })).toBeVisible();
+});
+
+test('a league that drafts somewhere else puts the invite link first', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    await pretendBot(page, db, host);
+    await startLeague(page, 'We draft ourselves');
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Preview my Discord post' })).toBeVisible();
+    expect(await first(page)).toBe('link');
+});
+
+test('the Draft page reminds the host until they say no', async ({ visit, db }) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() });
+    await db.query('insert into live_drafts (league_id, seconds) values ($1, 90) on conflict (league_id) do update set seconds = 90', [league.id]);
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    const card = page.getByRole('region', { name: 'Looking for players?' });
+    await card.getByRole('button', { name: 'Preview my Discord post' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Your pitch').fill('Hello');
+    const next = dialog.getByRole('button', { name: 'See my post' });
+    if (await next.isVisible()) await next.click();
+    await expect(dialog.getByRole('group', { name: 'Preview of your Discord post' })).toContainText('90 seconds a pick');
+    await page.goto(`/fantasy/#/leagues/${league.host.id}`);
+    await card.getByRole('button', { name: 'Not now' }).click();
+    await expect(card).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Open the draft room' })).toBeVisible();
+    await expect(card).toHaveCount(0);
+});

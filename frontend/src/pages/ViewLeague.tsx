@@ -1,3 +1,4 @@
+import { AnnounceReminder } from '../components/AnnounceReminder';
 import { syncDiscord } from '../lib/discord';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -322,6 +323,7 @@ export function ViewLeague() {
                 </div>
                 )}
 
+                <AnnounceReminder membership={membership} />
                 {draftPending && membership.isPlaying && (
                     <aside className="draft-side" aria-label="Draft time">
                         <p className="draft-side__kind">{liveDraft ? 'Live draft' : 'Autodraft'}{league.autodraftStartAt && new Date(league.autodraftStartAt) > season.now ? ' in' : ''}</p>

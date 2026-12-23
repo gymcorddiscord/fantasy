@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, LoadingIndicator, SignInWithDiscordButton } from 'gymcord-design-system';
+import { Button, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
@@ -15,6 +15,7 @@ import { ManageTeamDialog } from '../components/ManageTeamDialog';
 import { pageAfterLeague } from '../lib/hostTools';
 import { useInactiveTeams } from '../lib/inactiveTeams';
 import { useToast } from '../components/Toast';
+import { AnnounceCard } from '../components/AnnounceCard';
 import { AnnounceDialog } from '../components/AnnounceDialog';
 import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord, useDiscordPosting } from '../lib/discord';
 import '../styles/info.css';
@@ -142,7 +143,7 @@ export function LeagueInfo() {
                             Edit Discord post
                         </Button>
                     ) : (
-                        <SignInWithDiscordButton label="Announce on Discord" onClick={() => openSettings('announce')} />
+                        <AnnounceCard title="Looking for players?" onOpen={() => openSettings('announce')} />
                     ))}
                     {channelUrl && (
                         <a className="gds-button gds-button--tertiary" href={channelUrl} target="_blank" rel="noreferrer">
@@ -322,12 +323,15 @@ export function LeagueInfo() {
                 <AnnounceDialog
                     league={league}
                     teamCount={teams.length}
+                    hostName={hostName ?? ''}
                     discord={discord}
                     onClose={closeSettings}
                     onDone={async (message) => {
                         closeSettings();
-                        const postUrl = (await fetchLeagueDiscord(league.id))?.postUrl;
-                        toast(message, 'success', postUrl ? { href: postUrl, label: 'See it' } : undefined);
+                        if (message) {
+                            const postUrl = (await fetchLeagueDiscord(league.id))?.postUrl;
+                            toast(message, 'success', postUrl ? { href: postUrl, label: 'See it' } : undefined);
+                        }
                         load().catch(() => {});
                     }}
                 />
