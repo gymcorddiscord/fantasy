@@ -20,6 +20,8 @@ export interface DraftView {
     phase: 'lobby' | 'live' | 'done';
     teams: number[];
     order: DraftOrder;
+    /** The order gets drawn when the draft starts. Missing until the database step for this is applied. */
+    random?: boolean;
     rounds: number;
     seconds: number;
     n: number;
@@ -38,7 +40,7 @@ export interface DraftView {
     picks: [number | null, number | null, boolean][];
 }
 
-export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'seconds' | 'teams'>>;
+export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams'>>;
 
 export interface DraftControls {
     s: DraftState;
@@ -211,9 +213,14 @@ export function useSharedDraft({
         if (Object.keys(p).length === 0) return saving.current;
         saving.current = saving.current.then(async () => {
             try {
+                if (p.random) {
+                    const { error } = await supabase.rpc('use_random_draft_order', { p_league: leagueId });
+                    if (error) throw error;
+                }
                 await call(
                     'live_draft_settings',
-                    { p_member_ids: p.teams?.map((t) => t.id) ?? null, p_order: p.order ?? null, p_seconds: p.seconds ?? null },
+                    // Saving an order also turns the random draw off.
+                    { p_member_ids: p.random ? null : p.teams?.map((t) => t.id) ?? null, p_order: p.order ?? null, p_seconds: p.seconds ?? null },
                     false
                 );
             } catch (e) {
@@ -225,7 +232,7 @@ export function useSharedDraft({
             }
         });
         return saving.current;
-    }, [call]);
+    }, [call, leagueId]);
     const settings = useCallback((next: SettingsPatch) => {
         patchRef.current = { ...patchRef.current, ...next };
         setPatch(patchRef.current);
@@ -275,6 +282,7 @@ export function useSharedDraft({
             phase: view.phase,
             teams: view.teams.map((id) => byId.get(id) ?? { id, name: 'New player', color1: null, color2: null }),
             order: view.order,
+            random: view.random ?? false,
             rounds: view.rounds,
             seconds: view.seconds,
             picks,

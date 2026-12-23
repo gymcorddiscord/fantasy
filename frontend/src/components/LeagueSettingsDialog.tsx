@@ -81,7 +81,7 @@ export function LeagueSettingsDialog({
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
-    const canRandomize = canSetDraftTime && league.draftStyle === 'autodraft';
+    const canRandomize = canSetDraftTime;
     const [randomOrder, setRandomOrder] = useState(canRandomize && league.randomDraftOrder);
     const randomChanged = canRandomize && randomOrder !== league.randomDraftOrder;
     // Fixed once the draft starts, or once Week 1 locks for a draft held elsewhere.
@@ -368,19 +368,17 @@ export function LeagueSettingsDialog({
                                     value={randomOrder ? 'random' : 'set'}
                                     onChange={(v) => setRandomOrder(v === 'random')}
                                     options={[
-                                        { value: 'set', label: 'Set it myself' },
-                                        { value: 'random', label: 'Random' }
+                                        { value: 'random', label: 'Random' },
+                                        { value: 'set', label: 'Set it myself' }
                                     ]}
                                 />
                             </div>
                         )}
                         <p className="ls-fine">
                             {randomOrder
-                                ? 'The site draws the team order when the draft runs.'
+                                ? `The site draws the team order when ${league.draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}.`
                                 : canRandomize
                                 ? 'The first team here picks first.'
-                                : canSetDraftTime
-                                ? 'Draft order. The first team here picks first.'
                                 : 'Draft order. Waivers follow the standings, and this only breaks ties: the lower team here goes first.'}
                         </p>
                         {!randomOrder && <ol className="ls-order">

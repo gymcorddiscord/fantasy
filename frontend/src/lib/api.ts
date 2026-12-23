@@ -587,7 +587,7 @@ export const api = {
                     draft_style: params.draftStyle,
                     draft_order: params.draftStyle !== 'previously_drafted' ? params.draftOrder : null,
                     autodraft_start_at: params.draftStyle !== 'previously_drafted' ? params.autodraftStartAt?.toISOString() : null,
-                    random_draft_order: params.draftStyle === 'autodraft' && params.randomDraftOrder,
+                    random_draft_order: params.randomDraftOrder,
                     trade_mode: params.tradeMode,
                     waiver_process_day: isWaiver ? params.waiverProcessDay : null,
                     waiver_priority: isWaiver ? params.waiverPriority : null,

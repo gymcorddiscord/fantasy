@@ -8,6 +8,7 @@ export interface LeagueState {
         theme_text: string | null;
         draft_style: 'autodraft' | 'live' | 'previously_drafted';
         draft_order: string | null;
+        random_draft_order?: boolean | null;
         autodraft_start_at: string | null;
         roster_size: number;
         up_count: number;
@@ -84,7 +85,7 @@ function howDrafted({ league, seconds, discord }: LeagueState): string {
     if (league.draft_style === 'previously_drafted') {
         return `This league holds its own draft outside the site. After it, you add your gymnasts on the site.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
     }
-    const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}` : '';
+    const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}${league.random_draft_order ? ', teams in random order' : ''}` : '';
     const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : 'Draft time not set yet.';
     if (league.draft_style === 'live') {
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;

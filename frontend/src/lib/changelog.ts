@@ -64,7 +64,8 @@ export const RELEASES: Release[] = [
     ] },
     { version: 'v0.3.70', date: '2026-12-23', changes: [
         'League hosts can limit who can be drafted: freshmen only, or one conference. It\u2019s off unless you turn it on, when you create a league or under Draft in League settings.',
-        'The draft, waivers and trades all follow the limit, and League info shows it.'
+        'The draft, waivers and trades all follow the limit, and League info shows it.',
+        'New leagues now draft in a random team order, in autodrafts and live drafts. League hosts can still set the order themselves. Leagues that already exist keep theirs.'
     ] },
     { version: 'v0.3.69', date: '2026-12-23', changes: [
         'The Analytics chart shows whether your scores are trending up or down, for your total or one event.',
