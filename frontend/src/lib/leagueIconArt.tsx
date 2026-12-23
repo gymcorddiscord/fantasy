@@ -1,6 +1,7 @@
 /**
  * League icons that aren't in the design system, drawn in a 256 box in one color so they take on team colors.
- * Conference icons are our own lettering, not the conferences' logos. Heart, lightning, rainbow, gem and the
+ * Conference icons are our own lettering, not the conferences' logos. Bars,
+ * beam and floor are traced from pictures the site owner supplied. Heart, lightning, rainbow, gem and the
  * unicorn's head are from Phosphor Icons (MIT license), like the design system's icons.
  */
 export const LEAGUE_ICON_ART = {
@@ -11,19 +12,9 @@ export const LEAGUE_ICON_ART = {
             <rect x="68" y="200" width="136" height="20" rx="10"/>
         </>
     ),
-    'beam': (
-        <>
-            <rect x="16" y="84" width="224" height="34" rx="10"/>
-            <g fill="none" stroke="currentColor" strokeWidth={18} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M72 126L48 204"/>
-            <path d="M72 126L96 204"/>
-            <path d="M184 126L160 204"/>
-            <path d="M184 126L208 204"/>
-            <path d="M36 208H108"/>
-            <path d="M148 208H220"/>
-            </g>
-        </>
-    ),
+    'bars': <path fillRule="evenodd" d="M49.9 41.4H204.3A7.1 7.1 0 0 1 211.3 48.5V105.8H232.8A7.1 7.1 0 0 1 239.9 112.9V207.8A6.5 6.5 0 0 1 233.4 214.3H231.6A6.5 6.5 0 0 1 225.2 207.8V122H211.9V207.8A6.5 6.5 0 0 1 205.5 214.3H204.3A6.5 6.5 0 0 1 197.8 207.8V122H57.6V207.8A6.5 6.5 0 0 1 51.1 214.3H49.9A6.5 6.5 0 0 1 43.5 207.8V122H30.5V207.8A6.5 6.5 0 0 1 24.1 214.3H22.9A6.5 6.5 0 0 1 16.4 207.8V112.9A7.1 7.1 0 0 1 23.5 105.8H42.9V48.5A7.1 7.1 0 0 1 49.9 41.4ZM57.3 57.9H197.2V105.8H57.3Z"/>,
+    'beam': <path fillRule="evenodd" d="M25.8 82.4H230.2A10.1 10.1 0 0 1 240.3 92.4V99.4A10.1 10.1 0 0 1 230.2 109.5H205.8L233.8 168A3.6 3.6 0 0 1 230.5 173.4H220.1A4.5 4.5 0 0 1 215.9 170.8L187.9 109.5H68.4L40.4 170.8A4.5 4.5 0 0 1 36.2 173.4H25.8A3.6 3.6 0 0 1 22.4 168L50.4 109.5H25.8A10.1 10.1 0 0 1 15.7 99.4V92.4A10.1 10.1 0 0 1 25.8 82.4Z"/>,
+    'floor': <path fillRule="evenodd" d="M24 24H232V232H24ZM40 40H216V216H40ZM53 53H203V203H53ZM66 66H190V190H66Z"/>,
     'leotard': (
         <>
             <path d="M88 28 C96 58 160 58 168 28 L196 38 C206 42 212 50 214 60 L232 150 L204 156 L184 96 C180 124 180 140 190 164 C168 170 146 192 142 226 L114 226 C110 192 88 170 66 164 C76 140 76 124 72 96 L52 156 L24 150 L42 60 C44 50 50 42 60 38Z"/>

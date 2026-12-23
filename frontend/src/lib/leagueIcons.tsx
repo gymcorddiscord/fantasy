@@ -72,7 +72,9 @@ export const LEAGUE_ICON_COMPONENTS: Record<LeagueIcon, (props: IconProps) => JS
     unicorn: drawn('unicorn'),
     'yin-yang': YinYangIcon,
     vault: drawn('vault'),
+    bars: drawn('bars'),
     beam: drawn('beam'),
+    floor: drawn('floor'),
     leotard: drawn('leotard'),
     'perfect-10': drawn('perfect-10'),
     'hair-bow': drawn('hair-bow'),
@@ -92,7 +94,9 @@ export const LEAGUE_ICON_GROUPS: { name: string; icons: { value: LeagueIcon; lab
         name: 'Gymnastics',
         icons: [
             { value: 'vault', label: 'Vault' },
+            { value: 'bars', label: 'Bars' },
             { value: 'beam', label: 'Beam' },
+            { value: 'floor', label: 'Floor' },
             { value: 'leotard', label: 'Leotard' },
             { value: 'perfect-10', label: 'Perfect 10' },
             { value: 'hair-bow', label: 'Hair bow' }
