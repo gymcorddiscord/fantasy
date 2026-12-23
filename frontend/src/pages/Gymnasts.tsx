@@ -3,11 +3,13 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
+import { ScoreList, meetCount } from '../components/ScoreList';
 import { TakenGymnastsDialog } from '../components/TakenGymnastsDialog';
 import { useToast } from '../components/Toast';
 import { loadTaken, saveTaken } from '../lib/takenList';
 import { api, Division, Gymnast, NcaaTeam, refreshGymnastPool } from '../lib/api';
 import { injuryLabel } from '../lib/injury';
+import { SeasonScores, loadSeasonScores, summarize } from '../lib/gymnastScores';
 import { useLoad } from '../lib/refresh';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { Category, MetricSet } from '../lib/scoreMetrics';
@@ -329,7 +331,10 @@ function GymnastDetailModal({
     club: ClubSeason | undefined;
     onClose: () => void;
 }) {
-    const [weeklyScores, setWeeklyScores] = useState<Record<'vault' | 'bars' | 'beam' | 'floor', { week: number; score: number }[]> | null>(null);
+    // Undefined while loading, null if she has no scores.
+    const [stats, setStats] = useState<SeasonScores | null | undefined>();
+    const [failed, setFailed] = useState(false);
+    const summaries = stats?.season === LAST_SEASON ? summarize(stats.meets) : [];
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -338,13 +343,16 @@ function GymnastDetailModal({
     }, [onClose]);
 
     useEffect(() => {
+        if (club) return;
         let cancelled = false;
-        setWeeklyScores(null);
-        api.weeklyScores(gymnast.id, LAST_SEASON)
-            .then((scores) => { if (!cancelled) setWeeklyScores(scores); })
-            .catch(() => { if (!cancelled) setWeeklyScores({ vault: [], bars: [], beam: [], floor: [] }); });
+        setStats(undefined);
+        setFailed(false);
+        loadSeasonScores(gymnast.id, gymnast.team.id, LAST_SEASON).then(
+            (s) => { if (!cancelled) setStats(s); },
+            () => { if (!cancelled) setFailed(true); }
+        );
         return () => { cancelled = true; };
-    }, [gymnast.id]);
+    }, [gymnast.id, club]);
 
     const bestEvent = useMemo(() => {
         let best: { key: string; label: string; value: number } | null = null;
@@ -397,8 +405,8 @@ function GymnastDetailModal({
                             {EVENT_DETAIL_ROW.map(({ key, label }) => {
                                 const value = metrics?.[key]?.average ?? null;
                                 const competes = gymnast.events[key];
-                                const weeks = weeklyScores?.[key];
-                                const scores = weeks && weeks.length > 0 ? weeks.map((w) => w.score) : null;
+                                const summary = summaries.find((s) => s.event === key);
+                                const scores = summary?.scores;
                                 const trend = scores ? trendDirection(scores) : null;
                                 return (
                                     <div className="event-bar-row" key={key}>
@@ -407,10 +415,11 @@ function GymnastDetailModal({
                                             {bestEvent?.key === key && (
                                                 <span className="event-bar-row__best">Best event</span>
                                             )}
+                                            {stats && summary && <span className="event-bar-row__meets">{meetCount(stats, summary)} meets</span>}
                                         </div>
                                         <div className="event-bar-row__track">
                                             {scores && <Sparkline scores={scores} />}
-                                            {!scores && weeklyScores && competes && (
+                                            {!scores && stats !== undefined && competes && (
                                                 <span className="event-bar-row__no-data">No scores last season</span>
                                             )}
                                         </div>
@@ -431,10 +440,14 @@ function GymnastDetailModal({
                             })}
                         </div>
 
-                        {weeklyScores && (
-                            <p className="gymnast-modal__note">
-                                Lines show her scores week by week last season.
-                            </p>
+                        {failed && <p className="gymnast-modal__note">Couldn't load her scores. Check your connection and try again.</p>}
+                        {stats && summaries.length > 0 && (
+                            <>
+                                <p className="gymnast-modal__note">
+                                    Lines show her scores meet by meet last season ({LAST_SEASON}){stats.school && ` at ${stats.school}`}.
+                                </p>
+                                <ScoreList stats={stats} summaries={summaries} />
+                            </>
                         )}
                     </>
                 )}

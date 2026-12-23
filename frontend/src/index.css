@@ -1252,7 +1252,7 @@ a.nav-tile:hover {
 
 .event-bar-row {
     display: grid;
-    grid-template-columns: 52px 1fr 74px;
+    grid-template-columns: 92px 1fr 74px;
     align-items: center;
     gap: 10px;
 }
@@ -1271,6 +1271,7 @@ a.nav-tile:hover {
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
+.event-bar-row__meets { display: block; font-size: 0.75rem; font-weight: 400; color: var(--text-tertiary); white-space: nowrap; }
 .event-bar-row__track {
     height: 32px;
     border-radius: var(--radius);
@@ -1361,6 +1362,7 @@ a.nav-tile:hover {
     font-style: italic;
 }
 
+.gymnast-modal .gsheet__section { margin-top: 16px; }
 .gymnast-modal__aa-note {
     margin-top: 14px;
     padding-top: 14px;

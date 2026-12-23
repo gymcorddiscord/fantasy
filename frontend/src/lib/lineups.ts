@@ -341,7 +341,8 @@ export function computeWeekBreakdown(rosterIds: number[], selections: SelectionM
 }
 
 export function fmtScore(n: number | null | undefined, digits = 3): string {
-    return n == null ? '—' : n.toFixed(digits);
+    // The nudge rounds 9.7875 up to 9.788, like the database, not down to 9.787.
+    return n == null ? '—' : (n + 1e-9).toFixed(digits);
 }
 
 export function ordinal(n: number): string {

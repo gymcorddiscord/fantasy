@@ -109,6 +109,10 @@ export const RELEASES: Release[] = [
         'You can download gymnasts and their schools as a spreadsheet that opens in Excel, Google Sheets and Numbers. On Gymnast stats, set your filters and tap the download button.',
         'On the Trades page you can download everyone still in your league\u2019s draft pool. On the Draft tab you can download your draft list in order.'
     ] },
+    { version: 'v0.3.110', date: '2026-12-23', changes: [
+        'Tap a gymnast to see every score with its date and meet, newest first. Until she competes in 2027, you see her 2026 scores.',
+        'Next to each average you can see how many meets it comes from, like \u201c5 of 6\u201d. It counts the meets her school competed in, and it shows on phones too.'
+    ] },
     { version: 'v0.3.106', date: '2026-12-23', designFixes: [
         'In What\u2019s new and other pop-ups, the scrollbar no longer runs into the text.'
     ], fixes: [
