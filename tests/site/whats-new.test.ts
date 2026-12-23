@@ -17,7 +17,7 @@ test('opens once, fits, and closes for good', async ({ visit, db }, info) => {
     const { host } = await addLeague(db, await before(db, 'Host'));
     const page = await visit(`/leagues/${host.id}/lineups`, host.player);
     await expect(news(page)).toBeVisible();
-    await expect(news(page).getByRole('button', { name: 'Close' })).toBeFocused();
+    await expect(news(page)).toBeFocused();
     await shot(page, 'dark', info);
     expect(await problems(page)).toEqual([]);
     await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
@@ -27,6 +27,17 @@ test('opens once, fits, and closes for good', async ({ visit, db }, info) => {
     await shot(page, 'light-end', info);
     await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
     await shot(page, 'dark-end', info);
+    // On a big computer screen all of it shows. On a short one the text scrolls, and the title and buttons stay in view.
+    await page.evaluate(() => document.querySelector('.test-site-banner')?.remove());
+    await page.evaluate(() => document.documentElement.style.setProperty('--test-banner-h', '0px'));
+    if (info.project.name === 'computer') {
+        await page.setViewportSize({ width: 1920, height: 1080 });
+        await shot(page, 'full', info);
+        expect(await body.evaluate((b: Element) => b.scrollHeight - b.clientHeight)).toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize({ width: info.project.name === 'phone' ? 390 : 1280, height: 640 });
+    await expect(news(page).getByRole('heading', { name: 'What’s new' })).toBeInViewport({ ratio: 1 });
+    await expect(news(page).getByRole('button', { name: 'Got it' })).toBeInViewport({ ratio: 1 });
     for (const width of [320, info.project.name === 'phone' ? 390 : 1280]) {
         await page.setViewportSize({ width, height: 700 });
         await fitsAcross(page);
@@ -37,6 +48,23 @@ test('opens once, fits, and closes for good', async ({ visit, db }, info) => {
     await expect(news(page)).toHaveCount(0);
     await page.reload();
     await quiet(page);
+});
+
+test('clicking outside, the X and Escape all close it', async ({ visit, db }, info) => {
+    const ways = [
+        (page: any) => page.keyboard.press('Escape'),
+        (page: any) => news(page).getByRole('button', { name: 'Close' }).click(),
+        // On phones it fills the screen, so there's no outside.
+        ...(info.project.name === 'phone' ? [] : [(page: any) => page.mouse.click(20, 500)])
+    ];
+    await Promise.all(
+        ways.map(async (close) => {
+            const page = await visit('/join', await before(db, 'Closer'));
+            await expect(news(page)).toBeVisible();
+            await close(page);
+            await expect(news(page)).toHaveCount(0);
+        })
+    );
 });
 
 test('links to the Updates page, and does not come back', async ({ visit, db }) => {

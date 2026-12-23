@@ -112,6 +112,9 @@ export const RELEASES: Release[] = [
         'While a page loads, the message is in the middle of the screen, and the bottom of the page waits until everything is there.',
         'Pop-ups that take a moment to open now show that they\u2019re loading.'
     ] },
+    { version: 'v0.3.99', date: '2026-12-23', changes: [
+        'The What\u2019s new pop-up is roomier and easier to read.'
+    ] },
     { version: 'v0.3.98', date: '2026-12-23', changes: [
         'On phones, the menu and the event tabs on Lineups no longer jump while you scroll. The row with the week scrolls away with the page, and it\u2019s back at the top.'
     ] },

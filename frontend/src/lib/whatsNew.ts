@@ -7,7 +7,9 @@ import { IS_TEST_SITE } from './season';
  *  - Say only what this site has. Mark anything the live site doesn't have yet with `betaOnly`, and take that off when it ships.
  */
 interface NewsItem {
+    /** The news in a few words, in bold, with a period. */
     title: string;
+    /** A sentence or two about it, the way you'd tell a friend. */
     text: string;
     betaOnly?: boolean;
 }
@@ -24,13 +26,12 @@ const SECTIONS: NewsSection[] = [
     {
         title: 'New league formats',
         items: [
-            { title: 'Versus', text: 'Your league splits into two sides, and each side’s scores add up.', betaOnly: true },
-            { title: 'Duel', text: 'Team up with a partner, and your scores add up.', betaOnly: true },
-            { title: 'Conference only', text: 'Everyone drafts from one conference, like the SEC.' },
-            // "One per school" in League settings.
-            { title: 'One and done', text: 'Each team gets one gymnast per school.' },
-            { title: 'Freshmen only', text: 'Everyone drafts from this year’s freshmen.' },
-            { title: 'For hosts', text: 'Choose these when you create a league, or in League settings.' }
+            { title: 'Versus leagues are here.', text: 'Your league splits into two sides that compete for the best combined score. Try Europe vs North America, or Millennials vs Gen Z.', betaOnly: true },
+            { title: 'So are Duel leagues.', text: 'You and a partner add your scores together and take on every other pair. Choose a friend you can blame.', betaOnly: true },
+            { title: 'Conference only leagues.', text: 'Hosts can limit the draft to one conference. It’s a B1G update, wait until you SEC it.' },
+            { title: 'Freshmen only leagues.', text: 'Predict who’s the next Avery Neff or Kailin Chio.' },
+            { title: 'One and done leagues.', text: 'You get one gymnast from each school, so choose your Sooner carefully.' },
+            { title: 'Where to find them.', text: 'Hosts can set these up when they create a league, or later in League settings.' }
         ]
     },
     {
@@ -38,15 +39,15 @@ const SECTIONS: NewsSection[] = [
         colors: ['Maroon', 'Burnt orange', 'Tan', 'Brown', 'Forest', 'Sky', 'Ocean', 'Royal', 'Navy', 'Grape'],
         icons: ['vault', 'beam', 'leotard', 'perfect-10', 'hair-bow'],
         items: [
-            { title: '10 team colors', text: 'They come from real college teams. Change yours in Team settings.' },
-            { title: '13 league icons', text: 'Vault, beam, a leotard, a perfect 10 and more.' }
+            { title: '10 more team colors.', text: 'They’re real college team colors. You can change yours in Team settings.' },
+            { title: '13 more league icons.', text: 'There’s a leotard and a hair bow, and the unicorn looks like a unicorn now. More coming soon!' }
         ]
     },
     {
-        title: 'Now even better',
+        title: 'Other changes',
         items: [
-            { title: 'Live draft', text: 'Bookmark gymnasts as you browse. On your turn, the next one on your list is ready to draft.', betaOnly: true },
-            { title: 'Lineups', text: 'Tap the three dots, then Select top, to put up your best healthy gymnasts.' }
+            { title: 'Bookmark gymnasts in a live draft.', text: 'When it’s your turn, the next one on your list is at the top.', betaOnly: true },
+            { title: 'Let the site pick your lineup.', text: 'Tap the three dots on Lineups, then Select top. It puts up your best healthy gymnasts.' }
         ]
     }
 ];
@@ -55,7 +56,7 @@ const shown = (i: NewsItem) => IS_TEST_SITE || !i.betaOnly;
 
 export const NEWS = {
     /** A new id shows the pop-up to everyone again. */
-    id: '2026-12-formats',
+    id: '2026-12-formats-2',
     /** Anyone whose account is newer than this never saw the site without these, so they don't get the pop-up. */
     date: '2026-12-23',
     sections: SECTIONS.map((s) => ({ ...s, items: s.items.filter(shown) })).filter((s) => s.items.length > 0)

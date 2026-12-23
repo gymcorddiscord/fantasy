@@ -27,7 +27,10 @@ export function WhatsNewDialog({ onClose, onUpdates }: { onClose: () => void; on
         page?.setAttribute('inert', '');
         // So the arrow keys can scroll it.
         box.current?.querySelector('.gds-dialog__body')?.setAttribute('tabindex', '0');
-        box.current?.querySelector<HTMLElement>('.gds-dialog__close')?.focus({ preventScroll: true });
+        // Start on the pop-up itself. Starting on the X would draw a circle around it.
+        const panel = box.current?.querySelector<HTMLElement>('.gds-dialog');
+        panel?.setAttribute('tabindex', '-1');
+        panel?.focus({ preventScroll: true });
         return () => {
             page?.removeAttribute('inert');
             opener?.focus({ preventScroll: true });
@@ -69,7 +72,7 @@ export function WhatsNewDialog({ onClose, onUpdates }: { onClose: () => void; on
                         <ul>
                             {s.items.map((i) => (
                                 <li key={i.title}>
-                                    <strong>{i.title}:</strong> {i.text}
+                                    <strong>{i.title}</strong> {i.text}
                                 </li>
                             ))}
                         </ul>
