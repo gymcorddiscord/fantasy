@@ -66,10 +66,8 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
     const firstCounted = firstWeek + (practiceAndDrop ? 1 : 0);
     const mine = rows.find((r) => r.group.id === g.of[me])!;
     const you = mine.members.find((m) => m.team.memberId === me)!;
-    const pick = (id: number, w: number) => {
-        const t = weeks.get(id)?.get(w);
-        return (view === 'all' ? t?.total : t?.byEvent[view]) || null;
-    };
+    /** A side's or pair's score each week, for the event picked above the chart. */
+    const line = (id: number) => weekNums.map((w) => groupWeek(g, teams, weeks, id, w, view) || null);
     const score = (m: typeof you) => (practice ? (m.week?.total ?? 0) : m.total);
 
     const eventToggle = (
@@ -148,7 +146,6 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
         const theirs = groupEvents(g, teams, weeks, other.group.id, weekNums);
         const aheadOn = EVENTS.filter((e) => ours[e] > theirs[e]);
         const average = mine.members.reduce((s, m) => s + score(m), 0) / mine.members.length;
-        const line = (id: number) => weekNums.map((w) => groupWeek(g, teams, weeks, id, w, view) || null);
         const outcome = (m: { w: number; by: number }) =>
             practiceAndDrop && m.w === firstWeek ? 'Practice' : m.by === 0 ? 'Tied' : live && m.w === week ? (m.by > 0 ? 'Ahead' : 'Behind') : m.by > 0 ? 'Won' : 'Lost';
         return (
@@ -220,32 +217,27 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
     const mate = mine.members.find((m) => m !== you)!;
     const rival = rows.find((r) => r !== mine);
     const gap = rival ? Math.abs(mine.total - rival.total) : 0;
-    const together = weekNums.filter((w) => w >= firstCounted || practice).map((w) => ({ w, total: groupWeek(g, teams, weeks, mine.group.id, w) })).sort((a, b) => b.total - a.total)[0];
-    const total = (id: number, w: number) => weeks.get(id)?.get(w)?.total ?? 0;
-    const better = weekNums.filter((w) => total(me, w) > total(mate.team.memberId, w)).length;
     const own = (id: number, e: Event) => weekNums.reduce((s, w) => s + (weeks.get(id)?.get(w)?.byEvent[e] ?? 0), 0);
-    const average = weekNums.map((w) => {
-        const scores = teams.map((t) => pick(t.memberId, w)).filter((v): v is number => v !== null);
+    const pairLines = rows.map((r) => line(r.group.id));
+    const average = weekNums.map((_, i) => {
+        const scores = pairLines.map((v) => v[i]).filter((v): v is number => v !== null);
         return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
     });
     return (
         <>
-            <section className="an-tiles" aria-label="Your pair">
+            <section className="an-tiles gr-tiles" aria-label="Your pair">
                 <Tile label="Pair place" value={ordinal(mine.rank)} sub={`of ${rows.length} ${rows.length === 1 ? 'pair' : 'pairs'}`} />
                 <Tile label={practice ? 'Practice score' : 'Pair total'} value={fmtScore(mine.total)} sub={!rival ? 'both of you together' : mine.rank === 1 ? `${fmtScore(gap)} ahead of the next pair` : `${fmtScore(mine.behind)} behind 1st`} />
-                <Tile label="Best week together" value={fmtScore(together?.total ?? 0)} sub={`Week ${together?.w ?? week}`} />
-                <Tile label="Weeks you outscored your partner" value={`${better} of ${weekNums.length}`} sub={`you ${fmtScore(score(you))}, partner ${fmtScore(score(mate))}`} />
             </section>
             <section className="an-card">
                 <h2 className="an-h2">Week by week</h2>
-                <p className="an-sub">You and {mate.team.ownerName}, compared with the average team in the league.</p>
+                <p className="an-sub">Your score and {mate.team.ownerName}’s added up, compared with the average pair in the league.</p>
                 {eventToggle}
                 <WeekLineChart
                     weeks={weekNums}
                     series={[
-                        { key: 'you', label: 'You', className: 'wlc-s1', values: weekNums.map((w) => pick(me, w)) },
-                        { key: 'mate', label: mate.team.ownerName, className: 'wlc-s2', values: weekNums.map((w) => pick(mate.team.memberId, w)) },
-                        { key: 'avg', label: 'League avg', className: 'wlc-s2', values: average, guide: true }
+                        { key: 'pair', label: 'Your pair', className: 'wlc-s1', values: line(mine.group.id) },
+                        { key: 'avg', label: 'Average pair', className: 'wlc-s2', values: average }
                     ]}
                 />
             </section>

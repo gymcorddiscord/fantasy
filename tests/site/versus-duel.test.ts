@@ -221,10 +221,25 @@ test.describe('during the season', () => {
         await shot(page, 'board-duel', info);
         await page.goto(`/fantasy/#/leagues/${teams[1].id}/analytics`);
         await page.getByRole('button', { name: 'Your pair' }).click();
-        await expect(page.getByText('Best week together')).toBeVisible();
+        await expect(page.locator('.an-tile__label')).toHaveText(['Pair place', 'Pair total']);
         await expect(page.locator('.an-contrib li')).toHaveCount(6);
         await fitsAcross(page);
         await shot(page, 'analytics-duel', info);
+        // The chart is the two partners' scores added up, next to the average pair.
+        await expect(page.locator('.wlc__legend li')).toHaveText(['Your pair', 'Average pair']);
+        await page.getByRole('button', { name: 'Show table' }).click();
+        for (const [button, column] of [['Total', 'total'], ['Vault', 'vault_total']]) {
+            await page.getByRole('button', { name: button, exact: true }).click();
+            const { rows } = await db.query(
+                `select sum(s.${column}) filter (where m.group_no = 2) as pair, sum(s.${column}) / 2 as average
+                 from team_week_scores s join league_members m on m.id = s.league_member_id
+                 where s.league_id = $1 and m.group_no is not null and s.week_number <= 3 group by s.week_number order by s.week_number`,
+                [l.id]
+            );
+            const cells = (await page.locator('.wlc__table tbody td:not(:first-child)').allTextContents()).map(Number);
+            expect(cells).toHaveLength(6);
+            for (const [i, v] of rows.flatMap((r) => [Number(r.pair), Number(r.average)]).entries()) expect(cells[i]).toBeCloseTo(v, 2);
+        }
         // Someone without a partner sees only their own numbers.
         const alone = await visit(`/leagues/${teams[4].id}/analytics`, teams[4].player);
         await expect(alone.getByRole('heading', { name: 'Analytics' })).toBeVisible();

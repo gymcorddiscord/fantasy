@@ -102,7 +102,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 
 export const RELEASES: Release[] = [
     { version: 'v0.3.89', date: '2026-12-23', changes: [
-        'On the Leaderboard, the arrow for moving up is green and the arrow for moving down is red.'
+        'On the Leaderboard, the arrow for moving up is green and the arrow for moving down is red.',
+        'Duel Analytics is simpler: your pair\u2019s place and total are at the top, with the weekly chart right below.',
+        'That chart now shows your pair\u2019s combined score against the average pair, instead of a line for each partner.'
     ] },
     { version: 'v0.3.88', date: '2026-12-23', changes: [
         'Locked weeks on Lineups are shorter: the cards under Team total are gone. An orange circle still marks a score that would have counted if she had been up.'
