@@ -981,3 +981,11 @@
 
 /* One missed week from being removed */
 .lu-inactive { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--text-primary); font-size: 0.92rem; border-left: 3px solid var(--warning); }
+
+/* Spots held by placeholders: shown for the count, never picked. */
+.lu-placeholder { flex: none; width: 30px; height: 30px; border: 1.5px dashed var(--border-strong, var(--text-tertiary)); border-radius: 50%; }
+.lu-row--placeholder { color: var(--text-secondary); font-size: 15px; }
+.lu-mlist + .lu-mlist { margin-top: 10px; }
+.lu-mrow .lu-placeholder { width: 32px; height: 32px; }
+.lu-matrix tbody .lu-row--placeholder { border-top: 1px solid var(--border-subtle); }
+.lu-row--placeholder small { display: block; font-size: 0.8rem; color: var(--text-tertiary); }

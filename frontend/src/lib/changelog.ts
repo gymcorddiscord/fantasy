@@ -34,6 +34,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.82', date: '2026-12-23', changes: [
+        'Drafted early, and some picks aren\u2019t on a college roster? League hosts can fill those spots with placeholders, so every team is full. Placeholders can\u2019t go in lineups.',
+        'It\u2019s for leagues that draft somewhere else, in League settings under Draft, until Week 1 locks. It also locks rosters.'
+    ] },
     { version: 'v0.3.80', date: '2026-12-23', changes: [
         'Works better with screen readers: the league menu, the league pages, Send feedback and the gymnast stats table now say what they are.'
     ] },

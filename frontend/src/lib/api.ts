@@ -144,6 +144,8 @@ export interface League {
     practiceAndDrop: boolean;
     /** Who can be drafted: null is everyone, 'freshmen', or 'conference:SEC' (lib/draftPool.ts). */
     poolLimit: string | null;
+    /** For drafts held elsewhere: open roster spots show as "Placeholder", and nobody can add or drop gymnasts themselves. */
+    placeholders: boolean;
 }
 
 export interface LeagueMembership {
@@ -224,7 +226,8 @@ function toLeague(row: any, joinCode: string | null = null): League {
         removeInactive: row.remove_inactive ?? true,
         firstWeek: row.first_week ?? 1,
         practiceAndDrop: row.practice_and_drop ?? true,
-        poolLimit: row.pool_limit ?? null
+        poolLimit: row.pool_limit ?? null,
+        placeholders: row.placeholders === true
     };
 }
 
@@ -313,7 +316,7 @@ const LEAGUE_COLUMNS = `
     late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
-    first_week, practice_and_drop, pool_limit
+    first_week, practice_and_drop, pool_limit, placeholders
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, leagues (${LEAGUE_COLUMNS})`;

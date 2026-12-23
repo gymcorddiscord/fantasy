@@ -27,7 +27,7 @@ import { formatCountdown, formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
-import { noTradesLocked, tradeErrorMessage } from '../lib/trades';
+import { noTradesLocked, placeholderCount, tradeErrorMessage } from '../lib/trades';
 import { Link } from 'react-router-dom';
 import '../styles/league.css';
 import { withHostOverride } from '../lib/hostOverride';
@@ -69,7 +69,7 @@ export function ViewLeague() {
     const season = useSeason();
     const toast = useToast();
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
-    const [maxRoster, setMaxRoster] = useState(0);
+    const [rosterCounts, setRosterCounts] = useState<Map<number, number>>(new Map());
     const [leagueSettingsOpen, setLeagueSettingsOpen] = useState(false);
     const [draftListOpen, setDraftListOpen] = useState<false | 'pick' | 'paste'>(false);
     const [draftListVersion, setDraftListVersion] = useState(0);
@@ -81,7 +81,7 @@ export function ViewLeague() {
         setTeams(t);
         const counts = new Map<number, number>();
         for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
-        setMaxRoster(Math.max(0, ...Array.from(counts.values())));
+        setRosterCounts(counts);
     }
 
     async function reloadMembership() {
@@ -287,8 +287,9 @@ export function ViewLeague() {
     const rostersLocked = season.phase !== 'preseason';
     const isCommish = withHostOverride(membership.id, Boolean(user && (league.commissionerId === user.id || user.role === 'admin')));
     const noTrades = noTradesLocked(league, rostersLocked);
-    const canAdd = (!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds);
-    const canRemove = !rostersLocked && !noTrades;
+    const canAdd = !league.placeholders && ((!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds));
+    const canRemove = !rostersLocked && !noTrades && !league.placeholders;
+    const placeholders = placeholderCount(league, rosterRows.length);
     const draftPending = isPreDraft(league);
     const liveDraft = league.draftStyle === 'live';
 
@@ -351,8 +352,13 @@ export function ViewLeague() {
                 <Card elevation="raised">
                     <div className="wizard-panel">
                         <Heading level={3}>
-                            Your roster ({rosterRows.length}/{membership.league.rosterSize})
+                            Your roster ({rosterRows.length + placeholders}/{league.rosterSize})
                         </Heading>
+                        {league.placeholders && (
+                            <Text tone="secondary">
+                                Rosters are locked.{placeholders > 0 && ` You have ${placeholders} placeholder${placeholders === 1 ? '' : 's'} for picks who aren’t on a college roster. They can’t go in lineups.`}
+                            </Text>
+                        )}
                         {rosterRows.length === 0 ? (
                             <Text tone="tertiary">No gymnasts yet.</Text>
                         ) : (
@@ -403,6 +409,19 @@ export function ViewLeague() {
                                             </tr>
                                         ))}
                                     </tbody>
+                                    {/* Its own section, so placeholders can't be dragged. */}
+                                    {placeholders > 0 && (
+                                        <tbody className="roster-table__placeholders">
+                                            {Array.from({ length: placeholders }, (_, i) => (
+                                                <tr key={i}>
+                                                    <td />
+                                                    <td>Placeholder</td>
+                                                    <td className="roster-table__wide" />
+                                                    <td className="roster-table__wide" />
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    )}
                                 </table>
                             </div>
                         )}
@@ -497,7 +516,7 @@ export function ViewLeague() {
                 <LeagueSettingsDialog
                     league={league}
                     teams={teams}
-                    maxRoster={maxRoster}
+                    rosterCounts={rosterCounts}
                     onDelete={() => navigate(`/leagues/${membership.id}/info?settings=delete`)}
                     onClose={() => setLeagueSettingsOpen(false)}
                     onSaved={() => {
