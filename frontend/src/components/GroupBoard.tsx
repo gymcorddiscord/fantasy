@@ -71,7 +71,7 @@ export function VersusScore({ rows, mine, week, wins, state, practice }: { rows:
     );
 }
 
-export function SidesList({ rows, me, week, href, removed }: { rows: GroupRow[]; me: number; week: number; href: (id: number) => string; removed: (id: number) => boolean }) {
+export function SidesList({ rows, me, week, practice, href, removed }: { rows: GroupRow[]; me: number; week: number; practice: boolean; href: (id: number) => string; removed: (id: number) => boolean }) {
     return (
         <div className="gr-sides">
             {rows.map((r) => (
@@ -88,7 +88,7 @@ export function SidesList({ rows, me, week, href, removed }: { rows: GroupRow[];
                                     <TeamBadge color1={m.team.color1} color2={m.team.color2} size="sm" />
                                     <span className="gr-who">
                                         <span className="gr-who__name">{m.team.teamName}{m.team.memberId === me && <span className="lb-you">You</span>}{removed(m.team.memberId) && <span className="lb-you">Removed</span>}</span>
-                                        <span className="gr-who__sub">{m.team.ownerName} · Week {week} <span className="lb-num">{fmtScore(m.week?.total ?? 0)}</span></span>
+                                        <span className="gr-who__sub">{m.team.ownerName}{!practice && <> · Week {week} <span className="lb-num">{fmtScore(m.week?.total ?? 0)}</span></>}</span>
                                     </span>
                                     <span className="lb-num gr-pts">{fmtScore(m.total)}</span>
                                 </Link>

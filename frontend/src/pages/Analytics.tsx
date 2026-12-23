@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronDownIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, LeagueMembership, toGymnast } from '../lib/api';
-import { isPreDraft } from '../lib/predraft';
+import { AnalyticsExample } from '../components/AnalyticsExample';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { supabase } from '../lib/supabase';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
-import { formatLock, lockAt, weekStatus } from '../lib/season';
-import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
+import { weekStatus } from '../lib/season';
+import { anyScored, buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
 import { Event, EVENT_LONG, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { EventBest, fetchBestPossible, sumEvents } from '../lib/bestPossible';
 import { trendOf } from '../lib/trend';
@@ -200,26 +200,12 @@ export function Analytics() {
         );
     }
 
-    if (latestLocked < 1 || !data || !chart) {
+    // Week 1 can be locked for hours before its first meet has scores. Until then there's nothing real to show.
+    if (latestLocked < 1 || !data || !chart || (latestLocked === 1 && !anyScored(weeks))) {
         return (
             <main className="page page--wide an">
-                <h1 className="an-title">Analytics</h1>
-                <section className="an-card an-empty">
-                    <h2>Your numbers start after Week 1</h2>
-                    <p>
-                        Week 1 locks {formatLock(lockAt(season.season, 1))}. Once scores come in, you'll see how you compare with the league each
-                        week, who scores your points, and how many you left in the dungeon (good scores from gymnasts you didn't put up).
-                    </p>
-                    {isPreDraft(membership.league) ? (
-                        <Link className="an-cta" to={`/leagues/${membership.id}`}>
-                            Go to my draft list
-                        </Link>
-                    ) : (
-                        <Link className="an-cta" to={`/leagues/${membership.id}/lineups`}>
-                            Set your Week 1 lineup
-                        </Link>
-                    )}
-                </section>
+                <h1 className="sr-only">Analytics</h1>
+                <AnalyticsExample practiceAndDrop={membership.league.practiceAndDrop} />
             </main>
         );
     }

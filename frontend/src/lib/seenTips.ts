@@ -13,6 +13,7 @@ export type Tip =
     | 'league-list-lineups' // the lineups symbol in the league list on phones
     | 'league-list-place' // your place in the league list on phones
     | 'draft-list-guide' // the draft list pop-up, the first time it opens
+    | 'practice-week' // the note on the Leaderboard that the practice week doesn't count
     | 'lineup-menus' // the glow on the two Lineups menus
     | `drafted:${number}` // "Your team is drafted", by membership id
     | `draft-confetti:${number}` // confetti on the finished live draft, by membership id

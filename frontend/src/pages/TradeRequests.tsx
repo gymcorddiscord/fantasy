@@ -8,7 +8,7 @@ import { Button, Dialog, TextField } from 'gymcord-design-system';
 import { Gymnast, LeagueMembership } from '../lib/api';
 import { schoolClash, schoolmate } from '../lib/draftPool';
 import { fmtScore } from '../lib/lineups';
-import { effectiveWeek, formatWhen, now as clockNow } from '../lib/season';
+import { effectiveWeek, formatLock, formatWhen, now as clockNow } from '../lib/season';
 import { LeagueTeam } from '../lib/standings';
 import {
     cancelTradeRequest,
@@ -304,11 +304,14 @@ export function RequestDialog({
 
 /** Commissioner queue on the Commissioner tab. */
 export function ReviewQueue({
+    opensAt,
     beatsWaivers,
     requests,
     teamById,
     onChanged
 }: {
+    /** When teams can start asking, or null once they can. */
+    opensAt: Date | null;
     /** The league has waivers too, so approving can take a gymnast someone has claimed. */
     beatsWaivers: boolean;
     requests: TradeRequest[];
@@ -355,7 +358,7 @@ export function ReviewQueue({
                 <p className="tr-muted">An approved swap happens right away, before any waiver claim for the same gymnast.</p>
             )}
             {requests.length === 0 ? (
-                <p className="tr-muted">No requests waiting for you.</p>
+                <p className="tr-muted">{opensAt ? `Teams can send requests once Week 1 locks, ${formatLock(opensAt)}.` : 'No requests waiting for you.'}</p>
             ) : (
                 <ul className="tq-list">
                     {requests.map((r) => {
