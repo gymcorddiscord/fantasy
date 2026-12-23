@@ -1,11 +1,12 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { injuryLabel } from '../lib/injury';
-import { Dialog, LoadingIndicator } from 'gymcord-design-system';
+import { Button, Dialog, LoadingIndicator } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore } from '../lib/lineups';
 import { meetWhenLocal } from '../lib/season';
 import { useClubHighs } from '../lib/clubHighs';
+import { useSeason } from '../lib/SeasonContext';
 import { SchoolLogo } from './SchoolLogo';
 import { Sparkline } from './Sparkline';
 
@@ -262,4 +263,47 @@ export function GymnastSheet({
             </div>
         </Dialog>
     );
+}
+
+/** Lets someone reading stats choose that gymnast without going back to the list. */
+export interface SheetPick {
+    /** What choosing does: "Choose" or "Drop". */
+    verb: string;
+    /** Already chosen. */
+    on: boolean;
+    toggle: () => void;
+}
+
+/** Stats that open on top of another pop-up. Render `sheet` beside that pop-up, and give it `under(onClose)`, so Escape closes only the stats. */
+export function useGymnastSheet() {
+    const season = useSeason();
+    const [shown, setShown] = useState<{ g: Gymnast; pick?: SheetPick } | null>(null);
+    const close = () => setShown(null);
+    const pick = shown?.pick;
+    return {
+        open: (g: Gymnast, pick?: SheetPick) => setShown({ g, pick }),
+        under: (onClose: () => void) => () => {
+            if (!shown) onClose();
+        },
+        sheet: (
+            <GymnastSheet
+                gymnast={shown?.g ?? null}
+                season={season.season}
+                onClose={close}
+                actions={
+                    pick && (
+                        <Button
+                            variant={pick.on ? 'secondary' : 'primary'}
+                            onClick={() => {
+                                pick.toggle();
+                                close();
+                            }}
+                        >
+                            {pick.on ? 'Unselect' : pick.verb} {shown.g.lastName}
+                        </Button>
+                    )
+                }
+            />
+        )
+    };
 }

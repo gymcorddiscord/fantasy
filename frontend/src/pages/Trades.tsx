@@ -43,11 +43,12 @@ export const ContribContext = createContext<Map<number, number>>(new Map());
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { DraftIcon } from '../components/DraftIcons';
 import { injuryLabel } from '../lib/injury';
-import { DRAFT_ROOM_FILTER, NO_POOL_FILTER, passesPoolFilter, PoolFilters } from '../components/PoolFilters';
+import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
+import { useDialogFeedback } from '../components/DialogFeedback';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
-import { GymnastSheet } from '../components/GymnastSheet';
+import { GymnastSheet, SheetPick, useGymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { withHostOverride } from '../lib/hostOverride';
@@ -84,7 +85,7 @@ function averageLabel(g: Gymnast, event: EventPick): string | null {
     return avg == null ? null : `${(Math.round(avg * 100 + 1e-6) / 100).toFixed(2)} AVG`;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One average, instead of every event's. */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean }) {
     const contrib = useContext(ContribContext);
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
     const avg = averageLabel(g, event);
@@ -672,6 +673,47 @@ export function EventHeads() {
     );
 }
 
+/** A gymnast to choose. Her name opens her stats, and everywhere else on the row chooses her. */
+export function PickRow({
+    g,
+    event,
+    on,
+    mark,
+    verb,
+    drop,
+    showPts,
+    listed,
+    onToggle,
+    onOpen
+}: {
+    g: Gymnast;
+    event?: EventPick;
+    on: boolean;
+    /** What shows whether she's chosen: a circle for one, a box for several, or the word Draft on your turn. */
+    mark: 'round' | 'box' | 'draft';
+    /** What choosing her does, for screen readers. */
+    verb: string;
+    /** Choosing her takes her off a team. */
+    drop?: boolean;
+    showPts?: boolean;
+    listed?: boolean;
+    onToggle: () => void;
+    onOpen: (g: Gymnast, pick?: SheetPick) => void;
+}) {
+    return (
+        <li className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}${on && drop ? ' tr-pick--drop' : ''}`}>
+            <button type="button" className="tr-pick__hit" aria-pressed={on} aria-label={`${verb} ${g.firstName} ${g.lastName}`} onClick={onToggle} />
+            {mark !== 'draft' && <span className={`tr-pick__mark${mark === 'box' ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
+            <GymnastLine g={g} event={event} aaTotal injuryIcon showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
+            {mark === 'draft' && (
+                <span className="tr-pick__draft" aria-hidden="true">
+                    Draft
+                </span>
+            )}
+        </li>
+    );
+}
+
 export function FreeAgentPicker({
     rostered,
     selected,
@@ -681,7 +723,9 @@ export function FreeAgentPicker({
     onOpen,
     listed,
     pool,
-    byAllAround,
+    inRoom,
+    takenBy,
+    full,
     draftList,
     drafting
 }: {
@@ -689,16 +733,20 @@ export function FreeAgentPicker({
     selected: Set<number>;
     onToggle: (g: Gymnast) => void;
     multi?: boolean;
-    /** For building a list: one average and Add on each row, more filters, and anyone already on the list is left out. */
+    /** For building a draft list: like the live draft's pool, with Add on each row. Anyone already on the list is left out. */
     addButtons?: boolean;
-    /** Tapping a name opens their stats. For lists with addButtons or byAllAround. */
-    onOpen?: (g: Gymnast) => void;
+    /** Tapping a name opens their stats. */
+    onOpen: (g: Gymnast, pick?: SheetPick) => void;
     /** What to show when only gymnasts already on the list match the search. Null if none do. */
     listed?: (query: string) => ReactNode;
     /** Every active gymnast, when the page has already loaded them. */
     pool?: Gymnast[];
-    /** For drafting live: All goes from the best all-arounder down, and More filters is shown. */
-    byAllAround?: boolean;
+    /** On the live draft page, where the event letters stick under the tabs by themselves. */
+    inRoom?: boolean;
+    /** Gymnasts on other teams. They only show in a search, marked Taken. With this, a search also shows who's already added. */
+    takenBy?: ReadonlyMap<number, string>;
+    /** No room for more, so Add is off. */
+    full?: boolean;
     /** Your ranked list, to mark who's on it. */
     draftList?: Set<number>;
     /** It's your turn: each row says Draft. */
@@ -709,8 +757,7 @@ export function FreeAgentPicker({
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
-    const start = byAllAround ? DRAFT_ROOM_FILTER : NO_POOL_FILTER;
-    const [more, setMore] = useState(start);
+    const [more, setMore] = useState(DRAFT_ROOM_FILTER);
     // Someone just added stays in place, marked Added, so a quick second tap can't add whoever moves up.
     const [justAdded, setJustAdded] = useState<ReadonlySet<number>>(new Set());
     useEffect(() => {
@@ -719,17 +766,21 @@ export function FreeAgentPicker({
     }, [q, event, more]);
     const matches = useMemo(() => {
         if (!free) return [];
-        const rating = (g: Gymnast) => (byAllAround && event === 'all' ? eventTotal(g) : gymnastAvg(g, event) ?? 0);
+        const hiddenHere = (g: Gymnast) => (takenBy && q.trim() ? false : Boolean(takenBy?.has(g.id)) || (addButtons && selected.has(g.id) && !justAdded.has(g.id)));
+        const rating = (g: Gymnast) => (event === 'all' ? eventTotal(g) : gymnastAvg(g, event) ?? 0);
         // Best text match first when searching; the average breaks ties (and orders everything otherwise).
         const byAverage = free
-            .filter((g) => (event === 'all' || g.events[event] || (addButtons && !hasScores(g))) && passesPoolFilter(g, more) && !(addButtons && selected.has(g.id) && !justAdded.has(g.id)))
+            .filter((g) => (event === 'all' || g.events[event] || (addButtons && !hasScores(g))) && passesPoolFilter(g, more) && !hiddenHere(g))
             .sort((a, b) => rating(b) - rating(a) || gymcordRank(a) - gymcordRank(b));
         return rankBySearch(byAverage, q);
-    }, [free, q, event, more, addButtons && selected, justAdded, byAllAround]);
+    }, [free, q, event, more, addButtons && selected, justAdded, takenBy]);
     // Injured gymnasts start out hidden here. Say so when a search is for one of them.
     const hiddenInjured = useMemo(
-        () => (byAllAround && free && q.trim() && more.hideInjured ? rankBySearch(free.filter((g) => !passesPoolFilter(g, more) && passesPoolFilter(g, { ...more, hideInjured: false })), q).length : 0),
-        [byAllAround, free, q, more]
+        () =>
+            free && q.trim() && more.hideInjured
+                ? rankBySearch(free.filter((g) => !passesPoolFilter(g, more) && passesPoolFilter(g, { ...more, hideInjured: false }) && !(addButtons && selected.has(g.id))), q).length
+                : 0,
+        [free, q, more, addButtons && selected]
     );
     const list = matches.slice(0, limit);
     const alreadyListed = list.length === 0 && q.trim() ? listed?.(q) : null;
@@ -750,8 +801,7 @@ export function FreeAgentPicker({
                         onChange={setEvent}
                         options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
                     />
-                    {byAllAround && (
-                        <button
+                    <button
                             type="button"
                             className={`pf__button tr-fa__injured${more.hideInjured ? '' : ' pf__button--on'}`}
                             aria-pressed={!more.hideInjured}
@@ -762,18 +812,19 @@ export function FreeAgentPicker({
                             <InjuryIcon size={18} />
                             <span>Show injured</span>
                         </button>
-                    )}
-                    {(addButtons || byAllAround) && free && <PoolFilters gymnasts={free} value={more} start={start} onChange={setMore} total={matches.length} />}
+                    {free && <PoolFilters gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} />}
                 </div>
+                {hiddenInjured > 0 && (
+                    <p className="tr-muted">
+                        {hiddenInjured === 1 ? '1 injured gymnast matches too.' : `${hiddenInjured} injured gymnasts match too.`}{' '}
+                        <button type="button" className="dl-link" onClick={() => setMore({ ...more, hideInjured: false })}>
+                            Show {hiddenInjured === 1 ? 'her' : 'them'}
+                        </button>
+                    </p>
+                )}
+                {/* In here so the letters stay in view with the search on phones. */}
+                {!inRoom && event === 'all' && list.length > 0 && <EventHeads />}
             </div>
-            {hiddenInjured > 0 && (
-                <p className="tr-muted">
-                    {hiddenInjured === 1 ? '1 injured gymnast matches too.' : `${hiddenInjured} injured gymnasts match too.`}{' '}
-                    <button type="button" className="dl-link" onClick={() => setMore({ ...more, hideInjured: false })}>
-                        Show {hiddenInjured === 1 ? 'her' : 'them'}
-                    </button>
-                </p>
-            )}
             {!free ? (
                 <div className="tr-fa__loading">
                     <LoadingIndicator />
@@ -784,61 +835,43 @@ export function FreeAgentPicker({
                     {alreadyListed}
                 </>
             ) : list.length === 0 ? (
-                <p className="tr-muted">{addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : byAllAround ? 'No one left matches. Try fewer filters. They may already be drafted.' : 'No match in the draft pool. She may be on another team.'}</p>
+                <p className="tr-muted">{takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters. They may already be drafted.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
             ) : (
                 <>
-                {byAllAround && event === 'all' && <EventHeads />}
-                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : ''}`} role={multi ? 'group' : byAllAround && onOpen ? undefined : 'listbox'}>
+                {inRoom && event === 'all' && <EventHeads />}
+                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : ''}`} role={multi ? 'group' : undefined}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
                         if (addButtons) {
                             return (
                                 <li key={g.id} className="tr-pick">
-                                    <GymnastLine g={g} event={event} oneScore club={clubHighs.get(g.id)} onOpen={onOpen} />
+                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} onOpen={onOpen} />
                                     {on ? (
                                         <span className="tr-pick__added">Added</span>
+                                    ) : takenBy?.has(g.id) ? (
+                                        <span className="tr-pick__added" title={`On ${takenBy.get(g.id)}`}>
+                                            Taken
+                                        </span>
                                     ) : (
-                                        <button type="button" className="tr-pick__add" aria-label={`Add ${g.firstName} ${g.lastName}`} onClick={() => add(g)}>
+                                        <button type="button" className="tr-pick__add" disabled={full} aria-label={`Add ${g.firstName} ${g.lastName}`} onClick={() => add(g)}>
                                             Add
                                         </button>
                                     )}
                                 </li>
                             );
                         }
-                        if (byAllAround && onOpen) {
-                            // The name opens her stats. Everywhere else on the row chooses her.
-                            return (
-                                <li key={g.id} className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}`}>
-                                    <button
-                                        type="button"
-                                        className="tr-pick__hit"
-                                        aria-pressed={on}
-                                        aria-label={`${drafting ? 'Draft' : 'Choose'} ${g.firstName} ${g.lastName}`}
-                                        onClick={() => onToggle(g)}
-                                    />
-                                    {!drafting && <span className="tr-pick__mark" aria-hidden="true" />}
-                                    <GymnastLine g={g} event={event} aaTotal injuryIcon listed={draftList?.has(g.id)} onOpen={onOpen} />
-                                    {drafting && (
-                                        <span className="tr-pick__draft" aria-hidden="true">
-                                            Draft
-                                        </span>
-                                    )}
-                                </li>
-                            );
-                        }
                         return (
-                            <li key={g.id}>
-                                <button
-                                    type="button"
-                                    className={`tr-pick${on ? ' tr-pick--on' : ''}`}
-                                    aria-pressed={on}
-                                    onClick={() => onToggle(g)}
-                                >
-                                    {!drafting && <span className={`tr-pick__mark${multi ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
-                                    <GymnastLine g={g} event={event} aaTotal={byAllAround} injuryIcon={byAllAround} listed={draftList?.has(g.id)} />
-                                    {drafting && <span className="tr-pick__draft">Draft</span>}
-                                </button>
-                            </li>
+                            <PickRow
+                                key={g.id}
+                                g={g}
+                                event={event}
+                                on={on}
+                                mark={drafting ? 'draft' : multi ? 'box' : 'round'}
+                                verb={drafting ? 'Draft' : 'Choose'}
+                                listed={draftList?.has(g.id)}
+                                onToggle={() => onToggle(g)}
+                                onOpen={onOpen}
+                            />
                         );
                     })}
                 </ul>
@@ -849,7 +882,7 @@ export function FreeAgentPicker({
                     Show more ({matches.length - list.length} left)
                 </button>
             )}
-            <p className="tr-fine">{q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'} {event !== 'all' ? `${EVENT_SHORT[event]} average` : byAllAround ? 'all-around: event averages added up' : 'season average'}.</p>
+            <p className="tr-fine">{q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'} {event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.</p>
         </div>
     );
 }
@@ -870,11 +903,13 @@ function DropPicker({
     onClose: () => void;
 }) {
     const [pick, setPick] = useState<number | null>(value);
+    const stats = useGymnastSheet();
     const canSkip = roster.length < rosterSize;
     return (
+        <>
         <Dialog
             open
-            onClose={onClose}
+            onClose={stats.under(onClose)}
             title={title}
             actions={
                 <>
@@ -887,15 +922,17 @@ function DropPicker({
                 </>
             }
         >
-            <DropList roster={roster} canSkip={canSkip} value={pick} onChange={setPick} />
+            <DropList roster={roster} canSkip={canSkip} value={pick} onChange={setPick} onOpen={stats.open} />
         </Dialog>
+        {stats.sheet}
+        </>
     );
 }
 
-function DropList({ roster, canSkip, value, onChange }: { roster: Gymnast[]; canSkip: boolean; value: number | null; onChange: (id: number | null) => void }) {
+function DropList({ roster, canSkip, value, onChange, onOpen }: { roster: Gymnast[]; canSkip: boolean; value: number | null; onChange: (id: number | null) => void; onOpen: (g: Gymnast, pick?: SheetPick) => void }) {
     const sorted = roster; // already in drop order: fewest points for this team first
     return (
-        <ul className="tr-pick-list" role="listbox">
+        <ul className="tr-pick-list">
             {canSkip && (
                 <li>
                     <button type="button" className={`tr-pick${value === null ? ' tr-pick--on' : ''}`} aria-pressed={value === null} onClick={() => onChange(null)}>
@@ -905,14 +942,23 @@ function DropList({ roster, canSkip, value, onChange }: { roster: Gymnast[]; can
                 </li>
             )}
             {sorted.map((g) => (
-                <li key={g.id}>
-                    <button type="button" className={`tr-pick${value === g.id ? ' tr-pick--on tr-pick--drop' : ''}`} aria-pressed={value === g.id} onClick={() => onChange(g.id)}>
-                        <span className="tr-pick__mark" aria-hidden="true" />
-                        <GymnastLine g={g} showPts />
-                    </button>
-                </li>
+                <PickRow key={g.id} g={g} on={value === g.id} mark="round" verb="Drop" drop showPts onToggle={() => onChange(g.id)} onOpen={onOpen} />
             ))}
         </ul>
+    );
+}
+
+/** The two steps of a claim or request. Tap either to go there; the second opens once someone is chosen. */
+export function ClaimSteps({ step, second, ready, onStep }: { step: 1 | 2; second: string; ready: boolean; onStep: (step: 1 | 2) => void }) {
+    return (
+        <div className="tr-steps" role="group" aria-label="Steps">
+            <button type="button" className={step === 1 ? 'on' : undefined} aria-current={step === 1 ? 'step' : undefined} onClick={() => onStep(1)}>
+                <span>1 Add</span>
+            </button>
+            <button type="button" className={step === 2 ? 'on' : undefined} aria-current={step === 2 ? 'step' : undefined} disabled={!ready} onClick={() => onStep(2)}>
+                <span>2 {second}</span>
+            </button>
+        </div>
     );
 }
 
@@ -932,6 +978,8 @@ function ClaimDialog({
     onFiled: () => void;
 }) {
     const [step, setStep] = useState<1 | 2>(1);
+    const stats = useGymnastSheet();
+    const feedback = useDialogFeedback('waiver claim');
     useEffect(() => {
         document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
     }, [step]);
@@ -956,40 +1004,43 @@ function ClaimDialog({
     }
 
     return (
+        <>
         <Dialog
             open
             size="lg"
-            onClose={onClose}
+            onClose={feedback.under(stats.under(onClose))}
             title={step === 1 ? 'Who do you want?' : 'Who would you drop?'}
             actions={
-                step === 1 ? (
-                    <>
-                        <Button variant="tertiary" onClick={onClose}>
-                            Cancel
-                        </Button>
-                        <Button disabled={!add} onClick={() => setStep(2)}>
-                            Next
-                        </Button>
-                    </>
-                ) : (
-                    <>
-                        <Button variant="tertiary" onClick={() => setStep(1)}>
-                            Back
-                        </Button>
-                        <Button disabled={busy || (drop === null && !canSkip)} onClick={submit}>
-                            {busy ? 'Saving' : 'Make claim'}
-                        </Button>
-                    </>
-                )
+                <>
+                    {feedback.button}
+                    {step === 1 ? (
+                        <>
+                            <Button variant="tertiary" onClick={onClose}>
+                                Cancel
+                            </Button>
+                            <Button disabled={!add} onClick={() => setStep(2)}>
+                                Next
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button variant="tertiary" onClick={() => setStep(1)}>
+                                Back
+                            </Button>
+                            <Button disabled={busy || (drop === null && !canSkip)} onClick={submit}>
+                                {busy ? 'Saving' : 'Make claim'}
+                            </Button>
+                        </>
+                    )}
+                </>
             }
         >
-            <div className="tr-steps" aria-hidden="true">
-                <span className={step === 1 ? 'on' : 'done'}>1 Add</span>
-                <span className={step === 2 ? 'on' : ''}>2 Drop</span>
+            <ClaimSteps step={step} second="Drop" ready={Boolean(add)} onStep={setStep} />
+            {/* Kept in place so a search or filter is still there when you come back. */}
+            <div hidden={step !== 1}>
+                <FreeAgentPicker rostered={rostered} selected={new Set(add ? [add.id] : [])} onToggle={(g) => setAdd((cur) => (cur?.id === g.id ? null : g))} onOpen={stats.open} />
             </div>
-            {step === 1 ? (
-                <FreeAgentPicker rostered={rostered} selected={new Set(add ? [add.id] : [])} onToggle={(g) => setAdd((cur) => (cur?.id === g.id ? null : g))} />
-            ) : (
+            {step === 2 && (
                 <>
                     <div className="tr-swap">
                         <div className="tr-swap__side tr-swap__side--add">
@@ -1004,7 +1055,7 @@ function ClaimDialog({
                             {dropG ? <GymnastLine g={dropG} /> : <span className="tr-muted">{canSkip ? 'Open spot' : 'Pick someone below'}</span>}
                         </div>
                     </div>
-                    <DropList roster={myRoster} canSkip={canSkip} value={drop} onChange={setDrop} />
+                    <DropList roster={myRoster} canSkip={canSkip} value={drop} onChange={setDrop} onOpen={stats.open} />
                     <p className="tr-fine">
                         {nextRank > 1 ? `This will be your number ${nextRank} choice. You can reorder your claims later. ` : ''}Your roster only changes if you win the claim.
                     </p>
@@ -1012,6 +1063,9 @@ function ClaimDialog({
                 </>
             )}
         </Dialog>
+        {stats.sheet}
+        {feedback.form}
+        </>
     );
 }
 
@@ -1354,6 +1408,8 @@ function MoveDialog({
     onDone: () => void;
 }) {
     const [a, setA] = useState<number>(teams[0]?.memberId ?? 0);
+    const stats = useGymnastSheet();
+    const feedback = useDialogFeedback('host move');
     // Moves are always between one team and the draft pool: no team-to-team swaps.
     const b = FREE;
     const [rosters, setRosters] = useState<Record<number, Gymnast[]>>({});
@@ -1424,13 +1480,15 @@ function MoveDialog({
     };
 
     return (
+        <>
         <Dialog
             open
             size="lg"
-            onClose={onClose}
+            onClose={feedback.under(stats.under(onClose))}
             title="Make a roster move"
             actions={
                 <>
+                    {feedback.button}
                     <Button variant="tertiary" onClick={onClose}>
                         Cancel
                     </Button>
@@ -1447,12 +1505,7 @@ function MoveDialog({
                     <p className="tr-fine">Pick who leaves {aName}, if anyone.</p>
                     <ul className="tr-pick-list tr-pick-list--short">
                         {rosterA.map((g) => (
-                            <li key={g.id}>
-                                <button type="button" className={`tr-pick${fromA.has(g.id) ? ' tr-pick--on' : ''}`} aria-pressed={fromA.has(g.id)} onClick={() => toggleA(g.id)}>
-                                    <span className="tr-pick__mark tr-pick__mark--box" aria-hidden="true" />
-                                    <GymnastLine g={g} />
-                                </button>
-                            </li>
+                            <PickRow key={g.id} g={g} on={fromA.has(g.id)} mark="box" verb="Remove" onToggle={() => toggleA(g.id)} onOpen={stats.open} />
                         ))}
                     </ul>
                 </div>
@@ -1460,7 +1513,7 @@ function MoveDialog({
                     <p className="tr-kicker">Draft pool</p>
                     <p className="tr-fine">{b === FREE ? `Pick who joins ${aName}.` : `Pick who leaves ${bName}.`}</p>
                     {b === FREE ? (
-                        <FreeAgentPicker rostered={rostered} selected={new Set(fromB.keys())} onToggle={toggleB} multi />
+                        <FreeAgentPicker rostered={rostered} selected={new Set(fromB.keys())} onToggle={toggleB} onOpen={stats.open} multi />
                     ) : (
                         <ul className="tr-pick-list tr-pick-list--short">
                             {rosterB.map((g) => (
@@ -1506,5 +1559,8 @@ function MoveDialog({
             <TextField label="Note for the league (required)" value={note} onChange={setNote} multiline rows={2} placeholder="e.g. Injury replacement, approved in Discord" />
             {error && <p className="tr-error">{error}</p>}
         </Dialog>
+        {stats.sheet}
+        {feedback.form}
+        </>
     );
 }

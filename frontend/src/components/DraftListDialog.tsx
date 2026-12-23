@@ -26,7 +26,7 @@ const GUIDE_ADD: TourStep[] = [
     {
         targets: ['.dl-find .tr-fa__filters'],
         title: 'Find who you want',
-        body: 'Search by name or school, or pick an event. Tap the filter button to narrow it by class, division or conference.'
+        body: 'Search by name or school, or pick an event. Injured gymnasts are hidden at first. The filter button can show them, or narrow by class, division or conference.'
     }
 ];
 const GUIDE: TourStep[] = [
@@ -127,7 +127,7 @@ export function useRowActions(actions: RowActions): RowActions {
 }
 
 /** One gymnast on the list. `at` is the row's place on screen, which differs from `index` while searching. */
-export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick, room, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; /** In the live draft room: shows the all-around total and marks injuries with an icon. */ room?: boolean; actions: RowActions }) {
+export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; actions: RowActions }) {
     return (
         <li>
             {canDrag && (
@@ -152,7 +152,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick,
                 name={fullName(g)}
                 onMove={(to, byKeyboard) => actions.move(index, to - 1, byKeyboard ? `li:nth-child(${at + 1}) .dl-rank` : undefined)}
             />
-            <GymnastLine g={g} onOpen={actions.open} aaTotal={room} injuryIcon={room} />
+            <GymnastLine g={g} onOpen={actions.open} aaTotal injuryIcon />
             {canPick && (
                 <Button className={`ld-mini${canPick === 'later' ? ' ld-mini--later' : ''}`} disabled={canPick === 'later'} title={canPick === 'later' ? 'You can draft her on your turn' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft
@@ -472,7 +472,18 @@ export function DraftListDialog({
                 </div>
             )}
         </Dialog>
-        <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
+        <GymnastSheet
+            gymnast={sheet}
+            season={season.season}
+            onClose={() => setSheet(null)}
+            actions={
+                sheet && (
+                    <Button variant={selected.has(sheet.id) ? 'secondary' : 'primary'} onClick={() => toggle(sheet)}>
+                        {selected.has(sheet.id) ? 'Take off draft list' : 'Add to draft list'}
+                    </Button>
+                )
+            }
+        />
         </>
     );
 }

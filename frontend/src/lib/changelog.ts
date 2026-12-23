@@ -34,6 +34,13 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.68', date: '2026-12-23', changes: [
+        'Everywhere you add gymnasts now works like the live draft\u2019s Draft pool: the best all-arounders come first, with a score for every event. That covers draft lists, waiver claims, trade requests and leagues drafted elsewhere.',
+        'Injured gymnasts are hidden there until you choose to show them, and an icon marks them.',
+        'Tap a name to see her stats, also when you choose who to drop.',
+        'In a waiver claim or trade request, tap 1 Add or 2 Drop to go back and forth. Your choices stay put.',
+        'On computers, you can send feedback from inside those pop-ups.'
+    ] },
     { version: 'v0.3.67', date: '2026-12-23', changes: [
         'The Announce on Discord form no longer closes when you click outside it. If you close it, what you filled in is still there when you come back.',
         'The bot now pins the league\u2019s rules in its private Discord channel, and updates them when the host changes the settings.'
