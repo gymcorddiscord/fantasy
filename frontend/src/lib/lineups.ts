@@ -160,6 +160,31 @@ export async function weeksWithSelections(leagueMemberId: number, seasonYear: nu
     return [...new Set((data || []).map((r) => r.week_number as number))].sort((a, b) => a - b);
 }
 
+/** The `count` highest values, best first. Anyone without one is left out, and ties keep the order given. */
+export function topPicks(candidates: { gymnastId: number; value: number | null }[], count: number): number[] {
+    return candidates
+        .filter((c): c is { gymnastId: number; value: number } => c.value != null)
+        .sort((a, b) => b.value - a.value)
+        .slice(0, count)
+        .map((c) => c.gymnastId);
+}
+
+/** The same lineup with some events' picks swapped for others. Events not named stay as they are. */
+export function withEventPicks(selections: SelectionMap, picks: Partial<Record<Event, number[]>>): SelectionMap {
+    const next: SelectionMap = new Map();
+    for (const [id, events] of selections) {
+        const kept = [...events].filter((e) => !picks[e]);
+        if (kept.length > 0) next.set(id, new Set(kept));
+    }
+    for (const e of EVENTS) for (const id of picks[e] ?? []) next.set(id, new Set([...(next.get(id) ?? []), e]));
+    return next;
+}
+
+/** Who is up on an event. */
+export function picksOn(selections: SelectionMap, event: Event): number[] {
+    return [...selections].filter(([, events]) => events.has(event)).map(([id]) => id);
+}
+
 // ---- results --------------------------------------------------------------
 
 export interface WeekScoreRow {

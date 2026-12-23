@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.77', date: '2026-12-23', changes: [
+        'Lineups can pick for you: tap the three dots, then Select top. It puts up your best healthy gymnasts who have a meet, by the score you\u2019re viewing, and you can undo it.'
+    ] },
     { version: 'v0.3.74', date: '2026-12-23', changes: [
         'The Gymcord list now leaves out injured gymnasts. They come back to it once they\u2019re healthy. Draft lists you already saved stay as they are.'
     ] },

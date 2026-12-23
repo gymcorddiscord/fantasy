@@ -118,11 +118,8 @@
 .lu-ribbon__aside {
     text-align: right;
 }
-.lu-ribbon__save {
+.lu-save {
     font-size: 13px;
-    color: var(--text-secondary);
-}
-.lu-ribbon__saved {
     color: var(--text-secondary);
 }
 .lu-ribbon__score {
@@ -742,7 +739,9 @@
 .lu-key b { font-family: 'Space Mono', monospace; font-weight: 400; color: var(--text-secondary); }
 .lu-key__corner { border-top: 8px solid var(--text-tertiary); border-left: 8px solid transparent; }
 .lu-team { margin: 0 0 4px; font-size: 14px; color: var(--text-secondary); }
-.lu-team strong { font-size: 18px; color: var(--text-primary); margin-right: 6px; }
+.lu-team { display: flex; align-items: baseline; gap: 6px; }
+.lu-team strong { font-size: 18px; color: var(--text-primary); }
+.lu-team .lu-save { margin-left: auto; padding-left: 6px; flex: none; }
 
 .lu-empty {
     text-align: center;
