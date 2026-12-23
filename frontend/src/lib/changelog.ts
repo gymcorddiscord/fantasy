@@ -42,6 +42,13 @@ export const RELEASES: Release[] = [
         'On computers, the Add gymnasts pop-up is bigger, and only the lists in it scroll.',
         'Freshmen are now listed by their club highs, highest first, everywhere you add gymnasts. They come after everyone with college scores.'
     ] },
+    { version: 'v0.3.72', date: '2026-12-23', changes: [
+        'Pages and pop-ups fit phones, tablets and small laptops better, with less scrolling and nothing cut off at the side.',
+        'Pop-ups where you pick a gymnast have one scroll bar instead of two, and use more of the screen.',
+        'Long names and schools show in full, and gray text is easier to read in light and dark mode.',
+        'On phones, the shading in the top menu covers the whole tab, not just its icon.',
+        'For league hosts: Make a move now goes one step at a time (drop, add, note).'
+    ] },
     { version: 'v0.3.71', date: '2026-12-23', changes: [
         'The pinned rules in each league\u2019s Discord channel now have a button that opens your team in that league.'
     ] },
