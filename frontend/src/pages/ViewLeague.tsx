@@ -421,6 +421,7 @@ export function ViewLeague() {
                 <Text>
                     Leaving removes your team "{membership.teamName}" from {membership.league.name} and frees every
                     gymnast on your roster back to the pool for other teams to draft. This can't be undone.
+                    {!isCommish && ' If you leave after Week 1 locks, you can only rejoin if your league host lets you.'}
                 </Text>
             </Dialog>
             {leagueSettingsOpen && (

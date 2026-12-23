@@ -218,7 +218,7 @@ describe('undoing it', () => {
         const code = await t.value('select join_code from leagues where id = $1', [league.id]);
         await t.as(player, 'delete from league_members where id = $1', [team.id]);
         const join = () => t.as(player, `select join_league($1, 'Fresh Start', '#111111', '#222222')`, [code]);
-        await expect(join()).rejects.toThrow(/Your team was removed from this league/);
+        await expect(join()).rejects.toThrow(/You left this league/);
         expect(await restore(host, id)).toEqual({ back: 0, total: 5, left: true });
         await join();
     });
