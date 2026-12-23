@@ -13,15 +13,55 @@ type CreditGroup = {
     items: Credit[];
 };
 
-/** People and data come first. An item with no public page has no href and isn't a link. */
-const PEOPLE_AND_DATA: CreditGroup[] = [
+/** One icon for each kind of help, from Phosphor. The words beside it say the same thing. */
+const MEMBER_ICONS = {
+    hosts: 'M232,64H208V48a8,8,0,0,0-8-8H56a8,8,0,0,0-8,8V64H24A16,16,0,0,0,8,80V96a40,40,0,0,0,40,40h3.65A80.13,80.13,0,0,0,120,191.61V216H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V191.58c31.94-3.23,58.44-25.64,68.08-55.58H208a40,40,0,0,0,40-40V80A16,16,0,0,0,232,64ZM48,120A24,24,0,0,1,24,96V80H48v32q0,4,.39,8Zm144-8.9c0,35.52-29,64.64-64,64.9a64,64,0,0,1-64-64V56H192ZM232,96a24,24,0,0,1-24,24h-.5a81.81,81.81,0,0,0,.5-8.9V80h24Z',
+    logos: 'M216,40H72A16,16,0,0,0,56,56V72H40A16,16,0,0,0,24,88V200a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V184h16a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM72,56H216v62.75l-10.07-10.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L72,109.37ZM184,200H40V88H56v80a16,16,0,0,0,16,16H184Zm32-32H72V132l36-36,49.66,49.66a8,8,0,0,0,11.31,0L194.63,120,216,141.38V168ZM160,84a12,12,0,1,1,12,12A12,12,0,0,1,160,84Z',
+    feedback: 'M168,112a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,112Zm-8,24H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16Zm72-8A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Zm-16,0A88,88,0,1,0,51.81,172.06a8,8,0,0,1,.66,6.54L40,216,77.4,203.53a7.85,7.85,0,0,1,2.53-.42,8,8,0,0,1,4,1.08A88,88,0,0,0,216,128Z',
+    injuries: 'M216,56H176V48a24,24,0,0,0-24-24H104A24,24,0,0,0,80,48v8H40A16,16,0,0,0,24,72V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V72A16,16,0,0,0,216,56ZM96,48a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96ZM216,200H40V72H216V200Zm-56-64a8,8,0,0,1-8,8H136v16a8,8,0,0,1-16,0V144H104a8,8,0,0,1,0-16h16V112a8,8,0,0,1,16,0v16h16A8,8,0,0,1,160,136Z',
+    draftList: 'M224,128a8,8,0,0,1-8,8H104a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM104,72H216a8,8,0,0,0,0-16H104a8,8,0,0,0,0,16ZM216,184H104a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16ZM43.58,55.16,48,52.94V104a8,8,0,0,0,16,0V40a8,8,0,0,0-11.58-7.16l-16,8a8,8,0,0,0,7.16,14.32ZM79.77,156.72a23.73,23.73,0,0,0-9.6-15.95,24.86,24.86,0,0,0-34.11,4.7,23.63,23.63,0,0,0-3.57,6.46,8,8,0,1,0,15,5.47,7.84,7.84,0,0,1,1.18-2.13,8.76,8.76,0,0,1,12-1.59A7.91,7.91,0,0,1,63.93,159a7.64,7.64,0,0,1-1.57,5.78,1,1,0,0,0-.08.11L33.59,203.21A8,8,0,0,0,40,216H72a8,8,0,0,0,0-16H56l19.08-25.53A23.47,23.47,0,0,0,79.77,156.72Z',
+    rosters: 'M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z',
+};
+
+type Member = {
+    names: string[];
+    did: string;
+    icon: keyof typeof MEMBER_ICONS;
+};
+
+/** Gymcord members come first on the page. Use their names as they write them, and only what they did. */
+const MEMBERS: Member[] = [
+    { names: ['Murmer'], did: 'Tested the site early and gave feedback', icon: 'feedback' },
+    { names: ['Jard'], did: 'Tested the site early and gave feedback', icon: 'feedback' },
+    { names: ['Fantasy Hosts'], did: 'Host the leagues and tested the site early', icon: 'hosts' },
+    { names: ['Ally'], did: 'Provided the school logos and Level 10 data', icon: 'logos' },
     {
-        title: 'Early testers',
-        items: [
-            { name: 'Murmer', role: 'Early testing and feedback' },
-            { name: 'Jard', role: 'Early testing and feedback' },
-        ],
+        names: ['Gymfan95'],
+        did: 'Made the NCAA injuries spreadsheet and helped update the 2027 rosters',
+        icon: 'injuries',
     },
+    {
+        names: ['Bruin_Hokie'],
+        did: 'Made the Gymcord draft list, supported the fantasy sheets and helped update the 2027 rosters',
+        icon: 'draftList',
+    },
+    {
+        names: ['enna', 'kale', 'sl'],
+        did: 'Supported the fantasy sheets and helped update the 2027 rosters',
+        icon: 'rosters',
+    },
+    { names: ['welcometomunity'], did: 'Started the 2027 roster spreadsheet', icon: 'rosters' },
+];
+
+/** An item with no public page has no href and isn't a link. */
+const INSPIRATION: CreditGroup[] = [
+    {
+        title: 'Inspiration',
+        items: [{ name: 'Gymlytics', role: 'Early inspiration for fantasy gymnastics' }],
+    },
+];
+
+const DATA: CreditGroup[] = [
     {
         title: 'Gymnastics data',
         items: [
@@ -42,15 +82,15 @@ const PEOPLE_AND_DATA: CreditGroup[] = [
             },
             {
                 name: '2027 roster spreadsheet',
-                role: 'Team rosters and class years. Started by welcometomunity on Discord and updated by kale2497, kallaxmalmbilly, Gymfan95, enna2102, Bruin_Hokie and sl559',
+                role: 'Team rosters and class years, from Gymcord members',
             },
             {
                 name: 'Gymcord draft list',
-                role: 'The ready-made draft list, also used for rosters. Made by Bruin_Hokie',
+                role: 'The ready-made draft list, also used for rosters. By Bruin_Hokie',
             },
             {
                 name: 'NCAA WAG Injuries spreadsheet',
-                role: 'Injury reports. Made by Gymfan95',
+                role: 'Injury reports. By Gymfan95',
             },
             {
                 name: 'College athletics sites',
@@ -156,6 +196,20 @@ function CreditItem({ item }: { item: Credit }) {
     );
 }
 
+function MemberCard({ member }: { member: Member }) {
+    return (
+        <li className="credits-member">
+            <svg width="24" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                <path d={MEMBER_ICONS[member.icon]} />
+            </svg>
+            <div className="credits-member__main">
+                <span className="credits-member__name">{member.names.join(', ')}</span>
+                <span className="credits-member__did">{member.did}</span>
+            </div>
+        </li>
+    );
+}
+
 function CreditGroups({ groups }: { groups: CreditGroup[] }) {
     return (
         <>
@@ -176,11 +230,20 @@ export function Credits() {
         <main className="page">
             <h1 className="page-title">Credits</h1>
             <p className="page-subtitle">
-                Thanks to the people, data sources and open source projects behind Gymcord Fantasy.
-                The sources listed here don’t run or sponsor this site.
+                Gymcord Fantasy is made by and for the Gymcord community.
             </p>
 
-            <CreditGroups groups={PEOPLE_AND_DATA} />
+            <section className="credits-group">
+                <h2 className="section-title">Gymcord members</h2>
+                <ul className="credits-members">
+                    {MEMBERS.map((member) => <MemberCard key={member.names[0]} member={member} />)}
+                </ul>
+                <p className="credits-thanks">Thank you to all members of Gymcord for making it so special.</p>
+            </section>
+
+            <CreditGroups groups={INSPIRATION} />
+            <CreditGroups groups={DATA} />
+            <p className="credits-note">The data sources listed here don’t run or sponsor this site.</p>
             <CreditGroups groups={OPEN_SOURCE} />
 
             <p className="credits-footnote">

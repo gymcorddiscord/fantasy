@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.62', date: '2026-12-23', changes: [
+        'Credits now start with the Gymcord members who helped, and what each of them did.'
+    ] },
     { version: 'v0.3.61', date: '2026-12-23', changes: [
         'New feedback page you can link to: gymcorddiscord.github.io/fantasy/#/feedback. No login needed.'
     ] },
