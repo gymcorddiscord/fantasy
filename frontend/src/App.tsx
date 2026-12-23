@@ -1,5 +1,5 @@
 import { HashRouter, Route, Routes, Navigate, useLocation } from 'react-router-dom';
-import { LoadingIndicator } from 'gymcord-design-system';
+import { Dialog, LoadingIndicator } from 'gymcord-design-system';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { ModalsProvider } from './lib/ModalsContext';
 import { SeasonProvider } from './lib/SeasonContext';
@@ -189,13 +189,22 @@ function HomeRoute() {
 
 /** Create League and Build Your Roster: downloaded the first time one opens, then kept so they hold their place. */
 function ShellModals() {
-    const { createLeagueOpen, rosterMembershipId } = useModals();
+    const { createLeagueOpen, closeCreateLeague, rosterMembershipId, closeRoster } = useModals();
     const [used, setUsed] = useState({ create: false, roster: false });
     const create = used.create || createLeagueOpen;
     const roster = used.roster || rosterMembershipId !== null;
     if (create !== used.create || roster !== used.roster) setUsed({ create, roster });
     return (
-        <Suspense fallback={null}>
+        <Suspense
+            fallback={
+                // Only while one is open: a tap gets an answer right away, even on a slow connection.
+                (createLeagueOpen || rosterMembershipId !== null) && (
+                    <Dialog open size="lg" ariaLabel="Loading" onClose={createLeagueOpen ? closeCreateLeague : closeRoster}>
+                        <PageLoader />
+                    </Dialog>
+                )
+            }
+        >
             {create && <CreateLeague />}
             {roster && <AddGymnasts />}
         </Suspense>

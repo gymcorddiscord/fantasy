@@ -191,3 +191,24 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .gds-app-header-shell__primary-inner[data-clip='true'] { overflow: visible; }
     .gds-app-header-spacer { display: none; }
 }
+
+/* ---------- Loading ----------
+   While a page loads, its message sits in the middle of the screen, in the same spot whether or not the
+   header is there yet. The footer waits for the page: next to nothing else, it came up right under the
+   message, and on small phones squeezed it against the menu. */
+.app-shell:not(:has(.outage)):has(> .full-page-loader > .gds-loading, > .page .full-page-loader > .gds-loading) > .site-footer { display: none; }
+.app-shell > .full-page-loader > .gds-loading {
+    position: fixed;
+    top: max(50%, 232px); /* never under the header, even on a phone on its side */
+    left: 50%;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    transform: translate(-50%, -50%);
+}
+/* The words change every two seconds. Above them, the circle stays still. */
+.full-page-loader > .gds-loading { flex-direction: column; text-align: center; }
+/* Inside a page or a pop-up: in the middle, with room around it. */
+.page .full-page-loader { min-height: 40vh; }
+.gds-dialog .full-page-loader { min-height: min(50vh, 420px); }
+.gds-loading { display: flex; justify-content: center; }
+:is(.page, .gds-dialog) :not(.full-page-loader, .dl-loading, .tr-fa__loading, .si__wait) > .gds-loading { padding: 32px 0; }
