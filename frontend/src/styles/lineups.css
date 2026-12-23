@@ -149,7 +149,8 @@
     gap: 12px;
     margin-bottom: 14px;
 }
-.lu-menu { position: relative; margin-left: auto; }
+.lu-toolbar__end { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+.lu-menu { position: relative; }
 .lu-menu__button {
     display: grid;
     place-items: center;

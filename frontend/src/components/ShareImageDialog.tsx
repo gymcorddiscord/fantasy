@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Dialog, LoadingIndicator, ShareFatIcon } from 'gymcord-design-system';
+import { Button, CopyIcon, Dialog, DownloadSimpleIcon, LoadingIndicator, ShareFatIcon } from 'gymcord-design-system';
 import { canCopyImage, canShareImage, copyImage, shareImage } from '../lib/draftImage';
 import { downloadFile } from '../lib/spreadsheet';
 
@@ -55,10 +55,10 @@ export function ShareImageDialog({ title, alt, fileName, draw, onClose }: { titl
                     </Button>
                 ) : (
                     <>
-                        <Button variant={copies ? 'secondary' : 'primary'} onClick={download}>
+                        <Button variant={copies ? 'secondary' : 'primary'} icon={<DownloadSimpleIcon size={18} />} onClick={download}>
                             Download
                         </Button>
-                        {copies && <Button onClick={copy}>Copy picture</Button>}
+                        {copies && <Button icon={<CopyIcon size={18} />} onClick={copy}>Copy picture</Button>}
                     </>
                 ))
             }

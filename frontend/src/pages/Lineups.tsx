@@ -57,6 +57,7 @@ import {
 } from '../lib/lineups';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
+import { ShareRosterButton } from '../components/ShareRosterButton';
 import { Sparkline } from '../components/Sparkline';
 import { TeamBadge } from '../components/TeamBadge';
 import { DraftedCard } from '../components/DraftedCard';
@@ -698,23 +699,26 @@ export function Lineups() {
                         ) : (
                             <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
                         )}
-                        {!results && (
-                            <LineupMenu
-                                items={[
-                                    ...(editable
-                                        ? [{ label: `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
-                                        : []),
-                                    { label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
-                                    ...(editable && viewedWeek > 1 ? [{ label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
-                                    ...(editable
-                                        ? [
-                                              { label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
-                                              { label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
-                                          ]
-                                        : [])
-                                ]}
-                            />
-                        )}
+                        <div className="lu-toolbar__end">
+                            {isOwnTeam && <ShareRosterButton membership={viewing} gymnasts={roster.map((r) => r.gymnast)} />}
+                            {!results && (
+                                <LineupMenu
+                                    items={[
+                                        ...(editable
+                                            ? [{ label: `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
+                                            : []),
+                                        { label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
+                                        ...(editable && viewedWeek > 1 ? [{ label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
+                                        ...(editable
+                                            ? [
+                                                  { label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
+                                                  { label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
+                                              ]
+                                            : [])
+                                    ]}
+                                />
+                            )}
+                        </div>
                     </div>
 
                     {results &&

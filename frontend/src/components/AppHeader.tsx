@@ -1,8 +1,10 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from 'react';
 import {
     AppHeader as DSAppHeader,
     Logo,
+    Dialog,
+    LoadingIndicator,
     LoggedOutHeader,
     LeagueSwitcher,
     PlusIcon,
@@ -29,7 +31,10 @@ import { withHostOverride } from '../lib/hostOverride';
 import { isPreDraft } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
 import { useMediaQuery } from '../lib/useMediaQuery';
+import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
+import type { ShareRosterProps } from './ShareRosterDialog';
 
+const ShareRosterDialog = lazyPage<'ShareRosterDialog', ShareRosterProps>(() => import('./ShareRosterDialog'), 'ShareRosterDialog');
 
 /** The Draft tab only matters until rosters are set: once Week 1 locks, or the league has drafted on the site. */
 function draftIsOver(m: LeagueMembership | undefined, preseason: boolean): boolean {
@@ -49,6 +54,8 @@ export function AppHeader() {
     const season = useSeason();
     const phone = useMediaQuery(LEAGUE_SHEET_QUERY);
     const [leaguesOpen, setLeaguesOpen] = useState(false);
+    /** The page Share your team was opened on, so going to another page closes it. */
+    const [sharingOn, setSharingOn] = useState<string | null>(null);
 
     // Every week in the season for the header's week switcher, labeled by
     // where it stands right now: OPEN (picks editable), LIVE (locked, meets
@@ -279,6 +286,7 @@ export function AppHeader() {
                     }
                     onLeagueSettings={() => navigate(`/leagues/${membershipId}/info?settings=league`)}
                     onTeamSettings={thisMembership?.isPlaying === false ? undefined : () => navigate(`/leagues/${membershipId}/info?settings=team`)}
+                    onShare={thisMembership?.isPlaying && !predraft ? () => setSharingOn(location.pathname) : undefined}
                     onAdmin={user.role === 'admin' ? () => navigate('/admin') : undefined}
                     onCopyInvite={
                         isHost && inviteCode
@@ -289,6 +297,19 @@ export function AppHeader() {
                             : undefined
                     }
                 />
+                {thisMembership && sharingOn === location.pathname && (
+                    <PageErrorBoundary path={location.pathname}>
+                        <Suspense
+                            fallback={
+                                <Dialog open title="Share your team" onClose={() => setSharingOn(null)}>
+                                    <LoadingIndicator />
+                                </Dialog>
+                            }
+                        >
+                            <ShareRosterDialog membership={thisMembership} onClose={() => setSharingOn(null)} />
+                        </Suspense>
+                    </PageErrorBoundary>
+                )}
                 <LeagueAccountMenu key={`account-${location.pathname}`} {...account} />
                 {!predraft && <WeekArrows
                     key={`wk-${location.pathname}`}

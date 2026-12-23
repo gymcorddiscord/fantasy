@@ -37,8 +37,8 @@ test('your roster shows schools, scores and what the team could score', async ({
     await page.keyboard.press('Escape');
 
     // Share shows a picture of the team first.
-    await page.getByRole('button', { name: 'Share your roster' }).click();
-    const share = page.getByRole('dialog', { name: 'Share your roster' });
+    await page.getByRole('button', { name: 'Share your team' }).click();
+    const share = page.getByRole('dialog', { name: 'Share your team' });
     await expect(share.getByRole('img', { name: /^Host Team: 3 gymnasts/ })).toBeVisible();
     const saved = page.waitForEvent('download');
     await share.getByRole('button', { name: 'Download' }).click();

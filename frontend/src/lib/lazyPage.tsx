@@ -8,7 +8,7 @@ import { Component, ComponentType, lazy, ReactNode } from 'react';
  * for a file that is gone, so the first failure reloads the site once to pick
  * up the new version. A second failure in a row (offline, say) is reported.
  */
-export function lazyPage<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+export function lazyPage<K extends string, P = object>(load: () => Promise<Record<K, ComponentType<NoInfer<P>>>>, name: K) {
     const get = () => load().then((m) => ({ default: m[name] }));
     const Page = lazy(async () => {
         try {
