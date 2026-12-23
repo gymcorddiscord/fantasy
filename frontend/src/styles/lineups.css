@@ -428,6 +428,19 @@
     font-size: 14px;
     color: var(--text-secondary);
 }
+.lu-pick__form {
+    display: grid;
+    gap: 3px;
+    line-height: 1.15;
+}
+.lu-pick__trend .sparkline {
+    width: auto;
+    height: auto;
+    color: var(--text-tertiary);
+}
+.lu-pick--on .lu-pick__trend .sparkline {
+    color: var(--text-secondary);
+}
 .lu-pick--on .lu-pick__score {
     color: var(--text-primary);
     font-weight: 700;

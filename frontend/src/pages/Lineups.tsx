@@ -37,9 +37,11 @@ import {
     fetchMeetSchedule,
     fetchScheduledTeamIds,
     fetchSelections,
+    fetchScoresBetween,
     fetchScoresIn,
     fetchWeekScores,
     isScorePending,
+    TREND_WEEKS,
     type ScoresIn,
     fmtScore,
     lineupWriteErrorMessage,
@@ -50,6 +52,7 @@ import {
 } from '../lib/lineups';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
+import { Sparkline } from '../components/Sparkline';
 import { TeamBadge } from '../components/TeamBadge';
 import { DraftedCard } from '../components/DraftedCard';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
@@ -98,6 +101,7 @@ interface ShownValue {
 }
 
 const METRIC_KEY = 'gymcord-lineup-metric';
+const TRENDS_KEY = 'gymcord-lineup-trends';
 
 function readMetric(): ViewMetric {
     try {
@@ -108,6 +112,17 @@ function readMetric(): ViewMetric {
     }
     return 'average';
 }
+
+function readShowTrends(): boolean {
+    try {
+        return window.localStorage.getItem(TRENDS_KEY) === 'on';
+    } catch {
+        return false;
+    }
+}
+
+/** Passed to the phone list while trend lines are off. */
+const NO_TRENDS: Map<string, number[]> = new Map();
 
 // ---------------------------------------------------------------------------
 
@@ -138,6 +153,10 @@ export function Lineups() {
     const [weekCountScore, setWeekCountScore] = useState<number | null>(null);
     // Which schools' scores have loaded this week, so a missing score isn't mistaken for not competing.
     const [scoresIn, setScoresIn] = useState<ScoresIn | null>(null);
+    // Trend lines are off until someone turns them on, and this browser remembers it.
+    const [showTrends, setShowTrends] = useState(readShowTrends);
+    // Each gymnast's scores over the last few weeks, by cellKey, for the trend lines.
+    const [recent, setRecent] = useState<Map<string, number[]>>(new Map());
     const [lastWeekResults, setLastWeekResults] = useState<WeekBreakdown | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -212,14 +231,14 @@ export function Lineups() {
                 const ids = rosterRows.map((r) => r.gymnastId);
                 const prevWeek = viewedWeek - 1;
                 const showPrev = prevWeek >= 1 && isWeekLocked(season.season, prevWeek) && !locked;
-                const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, prevScores, loadedScores] = await Promise.all([
+                const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores] = await Promise.all([
                     loadSeasonMetrics(ids, season.season),
                     fetchMeetSchedule(ids, season.season, viewedWeek),
                     fetchScheduledTeamIds(season.season),
                     fetchSelections(target.id, season.season, viewedWeek),
                     locked ? fetchWeekScores(ids, season.season, viewedWeek) : Promise.resolve([]),
                     showPrev ? fetchSelections(target.id, season.season, prevWeek) : Promise.resolve(new Map() as SelectionMap),
-                    showPrev ? fetchWeekScores(ids, season.season, prevWeek) : Promise.resolve([]),
+                    locked ? Promise.resolve([]) : fetchScoresBetween(ids, season.season, Math.max(1, season.week - TREND_WEEKS), prevWeek),
                     locked ? fetchScoresIn(rosterRows.map((r) => r.gymnast.team.id), season.season, viewedWeek) : Promise.resolve(null)
                 ]);
                 if (cancelled) return;
@@ -231,7 +250,14 @@ export function Lineups() {
                 setSelections(sel);
                 setScoresIn(loadedScores);
                 setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, lockedCount) : null);
+                const prevScores = recentScores.filter((s) => s.week === prevWeek);
                 setLastWeekResults(showPrev ? computeWeekBreakdown(ids, prevSel, prevScores, target.league.countScore) : null);
+                const byCell = new Map<string, number[]>();
+                for (const s of recentScores) {
+                    const key = cellKey(s.gymnastId, s.event as Event);
+                    byCell.set(key, [...(byCell.get(key) ?? []), s.score]);
+                }
+                setRecent(byCell);
             } catch {
                 if (!cancelled) setError("Couldn't load this lineup. Check your connection and refresh.");
             } finally {
@@ -438,6 +464,19 @@ export function Lineups() {
         }
     }
 
+    const hasTrends = useMemo(() => [...recent.values()].some((s) => s.length >= 2), [recent]);
+
+    function toggleTrends() {
+        const show = !showTrends;
+        setShowTrends(show);
+        try {
+            window.localStorage.setItem(TRENDS_KEY, show ? 'on' : 'off');
+        } catch {
+            // Private browsing: it still works until the page closes.
+        }
+        if (show && !hasTrends) toast('Trend lines are on. They start once a gymnast has two scores this season.', 'info');
+    }
+
     async function askFill() {
         if (!viewing) return;
         try {
@@ -563,12 +602,17 @@ export function Lineups() {
                         ) : (
                             <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
                         )}
-                        {editable && (
+                        {!results && (
                             <LineupMenu
                                 items={[
-                                    ...(viewedWeek > 1 ? [{ label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
-                                    { label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
-                                    { label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
+                                    { label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
+                                    ...(editable && viewedWeek > 1 ? [{ label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
+                                    ...(editable
+                                        ? [
+                                              { label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
+                                              { label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
+                                          ]
+                                        : [])
                                 ]}
                             />
                         )}
@@ -597,6 +641,7 @@ export function Lineups() {
                             results={results}
                             notInYet={notInYet}
                             lastWeek={lastWeekResults}
+                            recent={showTrends ? recent : NO_TRENDS}
                             valueOf={valueOf}
                             statusFor={statusFor}
                             editable={editable}
@@ -672,6 +717,7 @@ export function Lineups() {
                                                             isResults={Boolean(results)}
                                                             notInYet={notInYet(g, e)}
                                                             value={valueOf(g, e)}
+                                                            recent={showTrends ? recent.get(cellKey(g.id, e)) : undefined}
                                                             lastWeekCounted={lastWeekResults?.cells.get(cellKey(g.id, e))?.state === 'counted'}
                                                             onToggle={() => toggle(g, e)}
                                                         />
@@ -711,6 +757,11 @@ export function Lineups() {
                                 ) : (
                                     <li>
                                         <b>9.850’</b> last season’s score, until she competes that event this year
+                                    </li>
+                                )}
+                                {showTrends && hasTrends && (
+                                    <li>
+                                        <span className="lu-pick__trend lu-key__trend"><Sparkline values={[9.7, 9.8, 9.75, 9.9]} width={30} height={13} /></span> her last {TREND_WEEKS} weeks on that event
                                     </li>
                                 )}
                                 {lastWeekResults && (
@@ -877,7 +928,7 @@ function LineupMenu({ items }: { items: { label: string; disabled: boolean; onSe
 
     return (
         <div className="lu-menu" ref={ref}>
-            <button ref={buttonRef} type="button" className="lu-menu__button" aria-label="Copy or clear this lineup" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <button ref={buttonRef} type="button" className="lu-menu__button" aria-label="Lineup options" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                 <span aria-hidden="true">•••</span>
             </button>
             {open && (
@@ -1035,11 +1086,13 @@ function PickCell(props: {
     notInYet: boolean;
     result: { state: string; score: number | null; rank?: number } | null;
     value: ShownValue;
+    /** Her scores over the last few weeks, oldest first. */
+    recent?: number[];
     lastWeekCounted: boolean;
     onToggle: () => void;
     big?: boolean;
 }) {
-    const { gymnast: g, event, use, checked, atCap, editable, isResults, notInYet, result, value, lastWeekCounted, onToggle, big } = props;
+    const { gymnast: g, event, use, checked, atCap, editable, isResults, notInYet, result, value, recent, lastWeekCounted, onToggle, big } = props;
 
     if (isResults) {
         if (!result) {
@@ -1065,7 +1118,8 @@ function PickCell(props: {
     }
 
     const disabled = !editable || (!checked && atCap);
-    const label = `${g.firstName} ${g.lastName}, ${EVENT_LONG[event]}${value.value != null ? `, ${value.value.toFixed(3)}` : ''}`;
+    const trend = recent && recent.length >= 2 ? `Last ${recent.length} scores: ${recent.map((s) => fmtScore(s)).join(', ')}` : null;
+    const label = `${g.firstName} ${g.lastName}, ${EVENT_LONG[event]}${value.value != null ? `, ${value.value.toFixed(3)}` : ''}${trend ? `. ${trend}` : ''}`;
     return (
         <button
             type="button"
@@ -1080,9 +1134,16 @@ function PickCell(props: {
             <span className="lu-pick__box" aria-hidden="true">
                 {checked && <CheckIcon size={big ? 17 : 15} />}
             </span>
-            <span className={`lu-pick__score${value.fromLastSeason ? ' lu-pick__score--prev' : ''}`}>
-                {fmtScore(value.value)}
-                {value.fromLastSeason && <span className="lu-pick__prev-mark">’</span>}
+            <span className="lu-pick__form">
+                <span className={`lu-pick__score${value.fromLastSeason ? ' lu-pick__score--prev' : ''}`}>
+                    {fmtScore(value.value)}
+                    {value.fromLastSeason && <span className="lu-pick__prev-mark">’</span>}
+                </span>
+                {trend && (
+                    <span className="lu-pick__trend" title={trend}>
+                        <Sparkline values={recent!} width={44} height={13} />
+                    </span>
+                )}
             </span>
             {lastWeekCounted && <span
                     className="lu-pick__last"
@@ -1192,6 +1253,7 @@ function MobileList(props: {
     results: WeekBreakdown | null;
     notInYet: (g: Gymnast, e: Event) => boolean;
     lastWeek: WeekBreakdown | null;
+    recent: Map<string, number[]>;
     valueOf: (g: Gymnast, e: Event) => ShownValue;
     statusFor: (g: Gymnast) => GymnastStatus;
     editable: boolean;
@@ -1202,7 +1264,7 @@ function MobileList(props: {
     onToggle: (g: Gymnast, e: Event) => void;
     onOpen: (g: Gymnast) => void;
 }) {
-    const { rows, event, onEvent, counts, upCount, selections, results, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
+    const { rows, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
     const groups = useMemo(() => {
         if (results) return [{ key: 'all', title: null, rows }];
         // Best score first, so the gymnasts to put up are at the top of every event. Anyone who doesn't usually compete it goes last.
@@ -1240,6 +1302,7 @@ function MobileList(props: {
                     notInYet={notInYet(g, event)}
                     result={results?.cells.get(cellKey(g.id, event)) ?? null}
                     value={valueOf(g, event)}
+                    recent={recent.get(cellKey(g.id, event))}
                     lastWeekCounted={lastWeek?.cells.get(cellKey(g.id, event))?.state === 'counted'}
                     onToggle={() => onToggle(g, event)}
                     big
