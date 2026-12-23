@@ -298,7 +298,7 @@ export function Leaderboard() {
                 </div>
             )}
             {standings.some((r) => removed(r.team.memberId)) && (
-                <p className="lb-foot">Removed teams had no lineup 3 weeks in a row. They keep the points they earned.</p>
+                <p className="lb-foot">Removed teams had no lineup 3 weeks in a row, or the league host removed them. They keep the points they earned.</p>
             )}
             {practiceAndDrop && !practice && (
                 <p className="lb-foot">

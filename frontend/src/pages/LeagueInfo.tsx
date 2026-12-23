@@ -10,6 +10,10 @@ import { LeagueBadge } from '../components/LeagueBadge';
 import { TeamBadge } from '../components/TeamBadge';
 import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
+import { DeleteLeagueDialog } from '../components/DeleteLeague';
+import { ManageTeamDialog } from '../components/ManageTeamDialog';
+import { pageAfterLeague } from '../lib/hostTools';
+import { useInactiveTeams } from '../lib/inactiveTeams';
 import { useToast } from '../components/Toast';
 import { AnnounceDialog } from '../components/AnnounceDialog';
 import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord, useDiscordPosting } from '../lib/discord';
@@ -57,7 +61,10 @@ export function LeagueInfo() {
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
     const [hostName, setHostName] = useState<string | null>(null);
-    const [maxRoster, setMaxRoster] = useState(0);
+    const [rosterCounts, setRosterCounts] = useState<Map<number, number>>(new Map());
+    const maxRoster = Math.max(0, ...rosterCounts.values());
+    const inactive = useInactiveTeams(membership);
+    const [managing, setManaging] = useState<LeagueTeam | null>(null);
     const [discord, setDiscord] = useState<LeagueDiscord | null>(null);
     const discordOn = useDiscordPosting();
 
@@ -70,7 +77,7 @@ export function LeagueInfo() {
         const [t, lr, d] = await Promise.all([fetchLeagueTeams(m.leagueId), api.rosterForLeague(m.leagueId), fetchLeagueDiscord(m.leagueId)]);
         const counts = new Map<number, number>();
         for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
-        setMaxRoster(Math.max(0, ...Array.from(counts.values())));
+        setRosterCounts(counts);
         const hostTeam = t.find((x) => x.userId === m.league.commissionerId);
         setHostName(hostTeam ? hostTeam.ownerName : await fetchDisplayName(m.league.commissionerId).catch(() => null));
         setTeams(t);
@@ -102,7 +109,8 @@ export function LeagueInfo() {
     const channelUrl = discordChannelUrl(discord);
     const teamOpen = which === 'team';
     const leagueOpen = isHost && which === 'league';
-    const openSettings = (w: 'team' | 'league' | 'announce') => setParams({ settings: w }, { replace: true });
+    const deleteOpen = (isHost || user?.role === 'admin') && which === 'delete';
+    const openSettings = (w: 'team' | 'league' | 'announce' | 'delete') => setParams({ settings: w }, { replace: true });
     const closeSettings = () => setParams({}, { replace: true });
     const week1Lock = lockAt(season.season, 1);
     const lockLocal = lockDayTime(week1Lock);
@@ -276,8 +284,14 @@ export function LeagueInfo() {
                                 <span className="li-teams__owner">
                                     {t.ownerName}
                                     {t.userId === league.commissionerId && <span className="li-host">League host</span>}
+                                    {inactive.of(t.memberId)?.removed && <span className="li-host">Removed</span>}
                                 </span>
                             </span>
+                            {isHost && t.userId !== league.commissionerId && (
+                                <button type="button" className="li-manage" aria-label={`Manage ${t.teamName}`} onClick={() => setManaging(t)}>
+                                    Manage
+                                </button>
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -311,12 +325,42 @@ export function LeagueInfo() {
                     }}
                 />
             )}
+            {isHost && managing && (
+                <ManageTeamDialog
+                    key={managing.memberId}
+                    league={league}
+                    team={managing}
+                    gymnasts={rosterCounts.get(managing.memberId) ?? 0}
+                    removed={inactive.of(managing.memberId)?.removed ?? null}
+                    hostIsPlaying={membership.isPlaying}
+                    membershipId={membership.id}
+                    onClose={() => setManaging(null)}
+                    onDone={async (message, leftLeague) => {
+                        setManaging(null);
+                        toast(message, 'success');
+                        if (leftLeague) return navigate(await pageAfterLeague());
+                        await Promise.all([load(), inactive.reload()]).catch(() => {});
+                    }}
+                />
+            )}
+            {deleteOpen && (
+                <DeleteLeagueDialog
+                    league={league}
+                    teamCount={teams.length}
+                    onClose={closeSettings}
+                    onDeleted={async () => {
+                        toast(`${league.name} was deleted`, 'success');
+                        navigate(await pageAfterLeague());
+                    }}
+                />
+            )}
             {leagueOpen && (
                 <LeagueSettingsDialog
                     league={league}
                     teams={teams}
                     maxRoster={maxRoster}
                     onClose={closeSettings}
+                    onDelete={() => openSettings('delete')}
                     onSaved={() => {
                         closeSettings();
                         toast('League settings saved', 'success');

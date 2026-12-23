@@ -153,12 +153,14 @@ export interface LeagueMembership {
     teamColor2: string | null;
     /** False for a league host who runs the league without a team of their own. */
     isPlaying: boolean;
+    /** The league host picked the team name, so only the host can change it. */
+    nameLocked: boolean;
     league: League;
 }
 
 /** Thrown by `joinLeague` for the two spec'd unique-constraint conflicts, so pages can render the exact matching error copy without parsing Postgres error text themselves. */
 export class JoinLeagueError extends Error {
-    constructor(public reason: 'already_member' | 'team_name_taken' | 'full', message: string) {
+    constructor(public reason: 'already_member' | 'team_name_taken' | 'full' | 'removed', message: string) {
         super(message);
         this.name = 'JoinLeagueError';
     }
@@ -272,6 +274,9 @@ export function toGymnast(g: any): Gymnast {
 // Invite codes of the leagues this person hosts. A code never changes, so each is fetched once.
 const inviteCodes = new Map<number, string>();
 
+/** For a league this person just stopped hosting. */
+export const forgetInviteCode = (leagueId: number) => void inviteCodes.delete(leagueId);
+
 /** toMembership, plus the invite code when the membership is the league host's own. */
 async function withInviteCodes(rows: any[]): Promise<LeagueMembership[]> {
     if (rows.some((r) => r.leagues.commissioner_id === r.user_id && !inviteCodes.has(r.league_id))) {
@@ -291,6 +296,7 @@ function toMembership(row: any): LeagueMembership {
         teamColor1: row.team_color_1,
         teamColor2: row.team_color_2,
         isPlaying: row.is_playing !== false,
+        nameLocked: row.name_locked === true,
         league: toLeague(row.leagues, inviteCodes.get(row.league_id))
     };
 }
@@ -307,7 +313,7 @@ const LEAGUE_COLUMNS = `
     first_week, practice_and_drop
 `;
 
-const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, leagues (${LEAGUE_COLUMNS})`;
+const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, leagues (${LEAGUE_COLUMNS})`;
 
 // No 0/O/1/I — avoids ambiguous characters in a code someone has to read
 // off a screen or type out.
@@ -659,6 +665,7 @@ export const api = {
                 throw new JoinLeagueError('already_member', "You're already in this league!");
             }
             if (error.message.includes('This league is full')) throw new JoinLeagueError('full', 'This league just filled up. Ask the league host if a spot opens up.');
+            if (error.message.includes('Your team was removed')) throw new JoinLeagueError('removed', error.message);
             throw error;
         }
         return toMembership(data);

@@ -52,6 +52,11 @@ export const RELEASES: Release[] = [
         'The Announce on Discord form no longer closes when you click outside it. If you close it, what you filled in is still there when you come back.',
         'The bot now pins the league\u2019s rules in its private Discord channel, and updates them when the host changes the settings.'
     ] },
+    { version: 'v0.3.66', date: '2026-12-23', changes: [
+        'League hosts can rename a team, remove a team, or make another player the host: tap Manage beside a team on League info.',
+        'A removed team\u2019s gymnasts go back to the draft pool. If it had already drafted, it keeps its past scores, and the host can bring it back.',
+        'Hosts can delete a league, under Basics in League settings.'
+    ] },
     { version: 'v0.3.65', date: '2026-12-23', changes: [
         'New on Lineups: tap the three dots, then Show trend lines, to see each gymnast\u2019s last 5 weeks under her scores. They start once she has two scores this season.'
     ] },
