@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.98', date: '2026-12-23', changes: [
+        'On phones, the menu and the event tabs on Lineups no longer jump while you scroll. The row with the week scrolls away with the page, and it\u2019s back at the top.'
+    ] },
     { version: 'v0.3.95', date: '2026-12-23', changes: [
         'If your league drafted outside the site, Your roster now shows school logos, every event\u2019s average and what your team could score in a week.',
         'Tap a name there for her stats, or VT, UB, BB or FX to sort. If you remove someone by accident, tap Undo.',

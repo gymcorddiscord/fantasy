@@ -177,3 +177,17 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 
 /* ---- The gymnast you'd drop reads as clearly as the one you'd add ---- */
 .tr-claim__row--drop { opacity: 1; }
+
+/* On phones the logo row scrolls away with the page and the menu under it sticks. The design system
+   animates the row shut and open instead, which moved the menu on every small change of direction,
+   and moved the whole page when the browser's address bar came or went. */
+@media (max-width: 600px) {
+    /* No box of its own, so the shell can stick for the length of the page. */
+    .app-header--authed:has(> .gds-app-header-shell) { display: contents; }
+    /* 72px is the height of .gds-app-header in the design system. */
+    .app-shell .app-header--authed > .gds-app-header-shell { position: sticky; top: calc(var(--test-banner-h, 0px) - 72px); }
+    .gds-app-header-shell__primary,
+    .gds-app-header-shell__primary[data-collapsed='true'] { grid-template-rows: 1fr; transition: none; }
+    .gds-app-header-shell__primary-inner[data-clip='true'] { overflow: visible; }
+    .gds-app-header-spacer { display: none; }
+}
