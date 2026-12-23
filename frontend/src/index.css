@@ -2769,9 +2769,10 @@ a.credits-item:hover {
 /* ---------- Color rules ----------
    The interface is grayscale so that color always means something:
      green  the main button on a page, a gymnast you've put up, a full
-            event (10/10), an open week, a counted score, "it worked"
+            event (10/10), an open week, a counted score, "it worked",
+            moving up the Leaderboard
      amber  needs your attention
-     red    injured, removing or something failed
+     red    injured, removing or something failed, moving down the Leaderboard
    Tabs, switches, other checkboxes, links and "this is you" rows are all gray.
    Team colors, league icons and school logos keep their own colors.
    Overrides the design system's brand tokens, so its controls follow. */

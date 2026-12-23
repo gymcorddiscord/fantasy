@@ -1,4 +1,5 @@
 import { addGymnasts, addLeague, addPlayer, addTeam, putUp, roster } from '../lib/world.mjs';
+import { problems } from './axe';
 import { expect, test } from './fixtures';
 
 test.use({ moment: 'season' });
@@ -41,6 +42,29 @@ test('standings match the scores in the database', async ({ visit, db }) => {
     expect(rows).toHaveLength(2);
     const page = await visit(`/leagues/${mine.id}/leaderboard`, mine.player);
     for (const r of rows) await expect(page.getByText(r.total).first()).toBeVisible();
+});
+
+test('the Leaderboard arrows are green for up and red for down', async ({ visit, db }, info) => {
+    const { mine, rival } = await league(db);
+    await putUp(db, mine, 2, 'vault', [11, 12, 13]);
+    await putUp(db, rival, 2, 'vault', [21]);
+    await putUp(db, rival, 3, 'vault', [21, 22, 23]);
+    await putUp(db, rival, 3, 'floor', [21, 22, 23]);
+    const page = await visit(`/leagues/${mine.id}/leaderboard`, mine.player);
+    const up = page.getByLabel('Up 1 from last week');
+    const down = page.getByLabel('Down 1 from last week');
+    await expect(up).toHaveText('▲ 1');
+    await expect(down).toHaveText('▼ 1');
+    for (const theme of ['dark', 'light']) {
+        await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+        await page.waitForTimeout(300);
+        const rgb = (at: typeof up) => at.evaluate((e) => (getComputedStyle(e).color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number));
+        const [u, d] = [await rgb(up), await rgb(down)];
+        expect(u[1], `${theme}: green is the strongest part of ${u}`).toBeGreaterThan(Math.max(u[0], u[2]));
+        expect(d[0], `${theme}: red is the strongest part of ${d}`).toBeGreaterThan(Math.max(d[1], d[2]));
+        if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-arrows-${theme}.png` });
+    }
+    expect(await problems(page, 'arrows')).toEqual([]);
 });
 
 test('a waiver claim is filed', async ({ visit, db }) => {

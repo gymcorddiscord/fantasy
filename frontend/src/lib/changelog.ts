@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.89', date: '2026-12-23', changes: [
+        'On the Leaderboard, the arrow for moving up is green and the arrow for moving down is red.'
+    ] },
     { version: 'v0.3.88', date: '2026-12-23', changes: [
         'Locked weeks on Lineups are shorter: the cards under Team total are gone. An orange circle still marks a score that would have counted if she had been up.'
     ] },
