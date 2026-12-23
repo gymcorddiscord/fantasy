@@ -2,13 +2,16 @@ import { IS_TEST_SITE } from './season';
 
 /**
  * Version history shown on #/updates. Add an entry (newest first) with every
- * release, and bump the version in components/Footer.tsx to match.
+ * release. The footer shows the first entry's version.
  * Keep each line short and in plain words: what a player or host will notice.
+ * Bugs go in their own lists, never in `changes`. Leave out a list with nothing in it.
  */
 export interface Release {
     version: string;
     date: string; // YYYY-MM-DD
-    changes: string[];
+    changes?: string[]; // new or different on purpose
+    designFixes?: string[]; // it looked wrong: layout, spacing, cut off, covered, jumping
+    fixes?: string[]; // it did the wrong thing
 }
 
 // The practice live draft only exists on the test site, so the live site doesn't announce it yet.
@@ -34,7 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
-    { version: 'v0.3.102', date: '2026-12-23', changes: [
+    { version: 'v0.3.103', date: '2026-12-23', changes: [
+        'This page now lists bug fixes separately from what\u2019s new, with design bugs in their own list.'
+    ] },
+    { version: 'v0.3.102', date: '2026-12-23', fixes: [
         'A league you create or join is in your league list right away, even on a slow connection.',
         'If you create or join one on another device, it shows up when you come back to the site.'
     ] },
@@ -42,10 +48,11 @@ export const RELEASES: Release[] = [
         'On phones, swipe down from the top of any page to refresh it. It also works when Gymcord Fantasy is on your home screen.'
     ] },
     { version: 'v0.3.100', date: '2026-12-23', changes: [
-        'While a page loads, the message is in the middle of the screen, and the bottom of the page waits until everything is there.',
         'Pop-ups that take a moment to open now show that they\u2019re loading.'
+    ], designFixes: [
+        'While a page loads, the message is in the middle of the screen, and the bottom of the page waits until everything is there.'
     ] },
-    { version: 'v0.3.98', date: '2026-12-23', changes: [
+    { version: 'v0.3.98', date: '2026-12-23', designFixes: [
         'On phones, the menu and the event tabs on Lineups no longer jump while you scroll. The row with the week scrolls away with the page, and it\u2019s back at the top.'
     ] },
     { version: 'v0.3.95', date: '2026-12-23', changes: [
@@ -53,13 +60,15 @@ export const RELEASES: Release[] = [
         'Tap a name there for her stats, or VT, UB, BB or FX to sort. If you remove someone by accident, tap Undo.',
         'Share makes a picture of your whole team to post or save. Every Share button has a new arrow icon.'
     ] },
-    { version: 'v0.3.94', date: '2026-12-23', changes: [
+    { version: 'v0.3.94', date: '2026-12-23', designFixes: [
         'The X buttons are bigger and easier to see: on your draft list, in pop-ups, and in search boxes and filters.'
     ] },
     { version: 'v0.3.93', date: '2026-12-23', changes: [
-        'New league icons, including vault, beam, a leotard, a hair bow, the SEC, Big Ten, Big 12 and ACC. The unicorn now looks like one.',
+        'New league icons, including vault, beam, a leotard, a hair bow, the SEC, Big Ten, Big 12 and ACC.',
         'Icons are easier to find when you create a league. League hosts can change theirs in League settings.',
         'When you join a league or change your team colors, see the league icon in your colors before you save, and swap the two.'
+    ], designFixes: [
+        'The unicorn league icon now looks like a unicorn.'
     ] },
     { version: 'v0.3.92', date: '2026-12-23', changes: [
         'On phones, leagues that need you are at the top of your list: a lineup to set or, for hosts, a trade to review. The rest show your place.'
@@ -89,7 +98,7 @@ export const RELEASES: Release[] = [
         'Drafted early, and some picks aren\u2019t on a college roster? League hosts can fill those spots with placeholders, so every team is full. Placeholders can\u2019t go in lineups.',
         'It\u2019s for leagues that draft somewhere else, in League settings under Draft, until Week 1 locks. It also locks rosters.'
     ] },
-    { version: 'v0.3.80', date: '2026-12-23', changes: [
+    { version: 'v0.3.80', date: '2026-12-23', fixes: [
         'Works better with screen readers: the league menu, the league pages, Send feedback and the gymnast stats table now say what they are.'
     ] },
     { version: 'v0.3.79', date: '2026-12-23', changes: [
@@ -115,11 +124,12 @@ export const RELEASES: Release[] = [
         'Freshmen are now listed by their club highs, highest first, everywhere you add gymnasts. They come after everyone with college scores.'
     ] },
     { version: 'v0.3.72', date: '2026-12-23', changes: [
+        'For league hosts: Make a move now goes one step at a time (drop, add, note).'
+    ], designFixes: [
         'Pages and pop-ups fit phones, tablets and small laptops better, with less scrolling and nothing cut off at the side.',
         'Pop-ups where you pick a gymnast have one scroll bar instead of two, and use more of the screen.',
         'Long names and schools show in full, and gray text is easier to read in light and dark mode.',
-        'On phones, the shading in the top menu covers the whole tab, not just its icon.',
-        'For league hosts: Make a move now goes one step at a time (drop, add, note).'
+        'On phones, the shading in the top menu covers the whole tab, not just its icon.'
     ] },
     { version: 'v0.3.71', date: '2026-12-23', changes: [
         'The pinned rules in each league\u2019s Discord channel now have a button that opens your team in that league.'
@@ -141,8 +151,9 @@ export const RELEASES: Release[] = [
         'On computers, you can send feedback from inside those pop-ups.'
     ] },
     { version: 'v0.3.67', date: '2026-12-23', changes: [
-        'The Announce on Discord form no longer closes when you click outside it. If you close it, what you filled in is still there when you come back.',
         'The bot now pins the league\u2019s rules in its private Discord channel, and updates them when the host changes the settings.'
+    ], fixes: [
+        'The Announce on Discord form no longer closes when you click outside it. If you close it, what you filled in is still there when you come back.'
     ] },
     { version: 'v0.3.66', date: '2026-12-23', changes: [
         'League hosts can rename a team, remove a team, or make another player the host: tap Manage beside a team on League info.',
@@ -152,7 +163,7 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.65', date: '2026-12-23', changes: [
         'New on Lineups: tap the three dots, then Show trend lines, to see each gymnast\u2019s last 5 weeks under her scores. They start once she has two scores this season.'
     ] },
-    { version: 'v0.3.64', date: '2026-12-23', changes: [
+    { version: 'v0.3.64', date: '2026-12-23', fixes: [
         'Past lineups and Analytics now use the gymnasts each team had that week, so points stay put after a trade.'
     ] },
     { version: 'v0.3.63', date: '2026-12-23', changes: [
@@ -196,9 +207,10 @@ export const RELEASES: Release[] = [
         'Waivers can run Monday to Thursday. Friday, Saturday and Sunday are no longer choices.'
     ] },
     { version: 'v0.3.50', date: '2026-12-22', changes: [
-        'Lineups say \u201cNot in yet\u201d until a meet\u2019s scores load. DNC now only means a gymnast didn\u2019t compete.',
         'If the site is having trouble, it says so and tells you your saved teams are safe.',
         'A live draft pauses itself if nobody is in the draft room. Any player can resume it.'
+    ], fixes: [
+        'Lineups say \u201cNot in yet\u201d until a meet\u2019s scores load. DNC now only means a gymnast didn\u2019t compete.'
     ] },
     { version: 'v0.3.49', date: '2026-12-22', changes: [
         'Gymnast stats now shows freshmen\u2019s scores from their last club season, in gray and marked with their club level, thanks to Meet Scorebook.'
@@ -212,9 +224,10 @@ export const RELEASES: Release[] = [
         'A sound plays when it\u2019s your turn. You can mute it at the top of the page.',
         'Want to try it first? Live draft leagues have a practice draft on the Draft tab.',
         'When the draft ends, you see your team\u2019s scoring potential and can share it as a picture.',
-        'The home and away icons are back beside each name on Lineups.',
-        'When you create a league with a live draft, the draft time starts at 20 minutes from now. You can change it.',
-        'Send feedback is now a button at the bottom of the page instead of floating over it.'
+        'When you create a league with a live draft, the draft time starts at 20 minutes from now. You can change it.'
+    ], designFixes: [
+        'Send feedback is now a button at the bottom of the page instead of floating over it.',
+        'The home and away icons are back beside each name on Lineups.'
     ] },
     { version: 'v0.3.42', date: '2026-12-22', changes: [
         'New leagues get stronger invite codes. Invite links and codes you\u2019ve already shared still work.'
@@ -234,16 +247,17 @@ export const RELEASES: Release[] = [
             ? 'When you create a league, the draft time starts at an hour from now for a live draft, or 4 days from now for an autodraft.'
             : 'When you create an autodraft league, the draft time starts at 4 days from now.'
     ] },
-    { version: 'v0.3.28.1', date: '2026-12-22', changes: [
+    { version: 'v0.3.28.1', date: '2026-12-22', fixes: [
         'Fixed last season\u2019s averages: scores now match Road to Nationals, and 122 gymnasts who were missing scores now have them.'
     ] },
     { version: 'v0.3.28', date: '2026-12-22', changes: [
         'Lineups on phones list your best scores first on every event, with injured and bye week gymnasts in their own group below.',
         'The event names and your counts stay on screen as you scroll. On a computer, click an event name to sort by it.',
         'Copying or clearing a lineup is now behind the three dots. If your connection drops partway, your saved lineup stays as it was.',
-        'Copying last week no longer clears your lineup when last week was empty.',
-        'Freshmen show as competing an event once they have a score on it.',
         'Credits now name who made the Gymcord draft list and the injury spreadsheet.'
+    ], fixes: [
+        'Copying last week no longer clears your lineup when last week was empty.',
+        'Freshmen show as competing an event once they have a score on it.'
     ] },
     { version: 'v0.3.27', date: '2026-12-22', changes: [
         'Freshmen now show their best club score when you add gymnasts. Tap a name to see every event. Scores are from Meet Scorebook.'
@@ -278,9 +292,11 @@ export const RELEASES: Release[] = [
             ? 'See how many gymnasts you have on each event, and their average, on your draft list and in live drafts.'
             : 'See how many gymnasts you have on each event, and their average, on your draft list.',
         'Averages are labelled when you add gymnasts, and all-arounders show their all-around average.',
-        'Filters are quicker: tap more than one class or division, hide injured gymnasts, and see which filters are on.',
-        'Picking an event no longer hides gymnasts with no scores from last season.',
+        'Filters are quicker: tap more than one class or division, hide injured gymnasts, and see which filters are on.'
+    ], designFixes: [
         ...(IS_TEST_SITE ? ['In a live draft, event scores line up in columns, even when a gymnast skips an event or was picked for you.'] : [])
+    ], fixes: [
+        'Picking an event no longer hides gymnasts with no scores from last season.'
     ] },
     { version: 'v0.3.21', date: '2026-12-22', changes: [
         'League hosts can now turn off all trades, when creating a league or in League settings.'
@@ -293,9 +309,10 @@ export const RELEASES: Release[] = [
     ...(IS_TEST_SITE ? [PRACTICE_RELEASE] : []),
     { version: 'v0.3.18', date: '2026-12-22', changes: [
         'Creating a league is shorter: the less-used choices are folded away, and Next is always on screen.',
-        'Closing the pop-up keeps what you typed, and clicking outside it no longer closes it.',
         'You can type the number of gymnasts per team.',
         'When your league is ready, copy the invite link with one tap and see your draft time.'
+    ], fixes: [
+        'Closing the pop-up keeps what you typed, and clicking outside it no longer closes it.'
     ] },
     { version: 'v0.3.17', date: '2026-12-22', changes: [
         'Add Gymcord Fantasy to your phone\u2019s home screen. It gets its own icon and opens full screen. \u201cAdd to your phone\u201d at the bottom of any page has the steps.'
@@ -322,7 +339,8 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.11', date: '2026-12-22', changes: [
         'Much less color. Menus, tabs and scores are gray; green marks the main button, the gymnasts you put up, full events and the scores that counted.',
         'On phones, locked lineups show the scores first. Tap \u201cWhat the marks mean\u201d for the key.',
-        'On Trades, Next waivers is folded so your claims come first. Tap it to see the waiver order.',
+        'On Trades, Next waivers is folded so your claims come first. Tap it to see the waiver order.'
+    ], designFixes: [
         'The list of weeks opens properly on phones.'
     ] },
     { version: 'v0.3.10', date: '2026-12-22', changes: [
@@ -334,22 +352,25 @@ export const RELEASES: Release[] = [
         'League info says how your league drafts: autodraft, or on Discord.'
     ] },
     { version: 'v0.3.8', date: '2026-12-22', changes: [
-        'Shorter trade rules.',
+        'Shorter trade rules.'
+    ], designFixes: [
         'The buttons for adding a pasted list of gymnasts fit on phones.'
     ] },
     { version: 'v0.3.7', date: '2026-12-22', changes: [
         'Clearer wording on every page.',
-        'On phones, the tabs have names and the feedback button no longer covers the page.',
+        'On phones, the tabs have names.',
         'An invite link takes you straight to the league.',
         'Gymnast stats is in the More menu from any league page.',
         'Lineup warnings name the gymnasts who are injured or have no meet.',
         'When the season ends, the leaderboard shows the winner.'
+    ], designFixes: [
+        'On phones, the feedback button no longer covers the page.'
     ] },
     { version: 'v0.3.6', date: '2026-12-22', changes: [
         'The site opens faster, especially on phones.',
         'Gymnast stats load in about half the time, and searching them is instant.'
     ] },
-    { version: 'v0.3.5', date: '2026-12-22', changes: [
+    { version: 'v0.3.5', date: '2026-12-22', fixes: [
         'League hosts who aren\u2019t playing can now open their league and use every host tool.',
         'Waivers keep running if a claimed gymnast leaves the draft pool, changing the waiver day waits for the next one, and automatic draft picks choose healthy gymnasts first.'
     ] },
@@ -359,7 +380,8 @@ export const RELEASES: Release[] = [
     ] },
     { version: 'v0.3.2', date: '2026-12-22', changes: [
         'Before an autodraft runs, every league tab says the draft hasn\u2019t happened yet, and the week shows Preseason.',
-        'League hosts can change the autodraft date and time in league settings.',
+        'League hosts can change the autodraft date and time in league settings.'
+    ], designFixes: [
         'The header no longer jumps around when you scroll.'
     ] },
     { version: 'v0.3.1', date: '2026-12-22', changes: [

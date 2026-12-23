@@ -2902,6 +2902,8 @@ html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden;
 .updates { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-direction: column; gap: 28px; max-width: 680px; }
 .updates__head { margin: 0 0 8px; font-size: 1.1rem; }
 .updates__head span { margin-left: 8px; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); }
+.updates__kind { margin: 0 0 6px; font-size: 0.9rem; font-weight: 700; color: var(--text); }
+.updates__release section + section { margin-top: 14px; }
 .updates__release ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); line-height: 1.45; }
 
 /* Header scroll: on wider screens keep the full header in place (no hide-on-scroll motion at all),
