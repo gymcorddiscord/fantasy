@@ -92,7 +92,6 @@ test('dragging by the dots moves a league', async ({ visit, db, isMobile }) => {
         const touch = await page.context().newCDPSession(page);
         const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
         await send('touchStart', y1);
-        await page.waitForTimeout(300);
         for (let i = 1; i <= 10; i++) {
             await send('touchMove', y1 + ((y2 - y1) * i) / 10);
             await page.waitForTimeout(30);

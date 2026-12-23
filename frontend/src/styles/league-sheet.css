@@ -73,6 +73,8 @@
 .league-order__arrow { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-primary); cursor: pointer; }
 .league-order__arrow[aria-disabled='true'] { opacity: 0.35; cursor: default; }
 .league-order .dls__grip { margin: 0; color: var(--text-secondary); }
+/* Here the wider room to grab is on the left, so the dots stay under the X. */
+@media (max-width: 760px), (pointer: coarse) { .league-order .dls__grip { padding: 0 0 0 12px; } }
 .league-order :is(.league-order__bar button, .league-order__pick, .league-order__arrow, .dls__grip):focus-visible, .league-sheet__edit:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
 .league-order__error { flex: none; margin: 8px 12px; font-size: 14px; line-height: 20px; color: #ffb020; }
 [data-theme='light'] .league-order__error { color: #b45309; }
