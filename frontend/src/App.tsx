@@ -41,6 +41,7 @@ const PracticeLiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'PracticeL
 const LiveDraftEntry = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraftEntry');
 const Credits = lazyPage(() => import('./pages/Credits'), 'Credits');
 const Faq = lazyPage(() => import('./pages/Faq'), 'Faq');
+const Why = lazyPage(() => import('./pages/Why'), 'Why');
 const Feedback = lazyPage(() => import('./pages/Feedback'), 'Feedback');
 const Updates = lazyPage(() => import('./pages/Updates'), 'Updates');
 const AddToPhone = lazyPage(() => import('./pages/AddToPhone'), 'AddToPhone');
@@ -393,6 +394,7 @@ function Shell() {
                                     }
                                 />
                             )}
+                            <Route path="/why" element={<Why />} />
                             <Route path="/faq" element={<Faq />} />
                             <Route path="/feedback" element={<Feedback />} />
                             <Route path="/credits" element={<Credits />} />

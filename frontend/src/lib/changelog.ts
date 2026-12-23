@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.78', date: '2026-12-23', changes: [
+        'New page, Why Gymcord Fantasy?, about what the site does and what\u2019s coming.'
+    ] },
     { version: 'v0.3.77', date: '2026-12-23', changes: [
         'Lineups can pick for you: tap the three dots, then Select top. It puts up your best healthy gymnasts who have a meet, by the score you\u2019re viewing, and you can undo it.'
     ] },

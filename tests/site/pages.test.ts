@@ -26,10 +26,19 @@ for (const moment of ['preseason', 'season'] as Moment[]) {
 
 test('every page that isn’t in a league', async ({ visit, db }) => {
     const page = await visit('/join', await addPlayer(db, 'Reader', { admin: true }));
-    for (const path of ['/join', '/gymnasts', '/updates', '/credits', '/add-to-phone', '/admin']) {
+    for (const path of ['/join', '/gymnasts', '/why', '/updates', '/credits', '/add-to-phone', '/admin']) {
         await page.goto(`/fantasy/#${path}`);
         await page.waitForLoadState('networkidle');
         await expect(page.locator('main').first(), path).toContainText(/\w{3}/);
         await fitsAcross(page);
     }
+});
+
+test('Why Gymcord Fantasy? opens logged out', async ({ visit }) => {
+    const page = await visit('/why');
+    await expect(page.getByRole('heading', { level: 1, name: 'Why Gymcord Fantasy?' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log in with Discord' })).toBeVisible();
+    // Versus leagues aren't built yet, so they stay under Coming soon.
+    await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Coming soon' }) })).toContainText('Versus');
+    await fitsAcross(page);
 });
