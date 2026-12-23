@@ -54,6 +54,7 @@ export const test = base.extend<Fixtures>({
             return page;
         });
         for (const c of contexts) {
+            await Promise.all(c.pages().map((p) => p.evaluate(() => (window as any).checkScrollEdges?.()).catch(() => {}))); // a page on its way somewhere else has nothing to check
             if (info.status !== info.expectedStatus) for (const [i, p] of c.pages().entries()) await info.attach(`page-${contexts.indexOf(c)}-${i}`, { body: await p.screenshot(), contentType: 'image/png' });
             await c.close();
         }

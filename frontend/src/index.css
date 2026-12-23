@@ -1162,7 +1162,7 @@ a.nav-tile:hover {
 .gymnast-modal__close {
     position: absolute;
     top: 10px;
-    right: 10px;
+    right: 16px; /* clear of the scroll bar */
     width: 44px;
     height: 44px;
     display: flex;

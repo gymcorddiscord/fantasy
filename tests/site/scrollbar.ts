@@ -45,7 +45,8 @@ export function watchScrollEdges(report: string) {
     const look = () => {
         const dialog = [...document.querySelectorAll('[role="dialog"], dialog[open]')].filter((d) => d.checkVisibility()).at(-1);
         if (dialog) {
-            const body = [dialog, ...dialog.querySelectorAll('*')].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY)) ?? dialog;
+            const body = [dialog, ...dialog.querySelectorAll('*')].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY));
+            if (!body) return ''; // nothing in it scrolls, like the tour's cards
             const found = measure(body, Math.min(body.getBoundingClientRect().right, innerWidth));
             return found && `${dialog.getAttribute('aria-label') ?? dialog.querySelector('h1, h2, h3')?.textContent ?? 'pop-up'}: ${found}`;
         }
@@ -54,7 +55,7 @@ export function watchScrollEdges(report: string) {
     };
     let before = '';
     const said = new Set<string>();
-    setInterval(() => {
+    const check = () => {
         const at = `${location.hash.replace(/\d+/g, 'N')} at ${innerWidth}px, `;
         const found = look();
         const now = found ? at + found : '';
@@ -64,5 +65,12 @@ export function watchScrollEdges(report: string) {
             console.debug(report + now);
         }
         before = now;
-    }, 250);
+    };
+    setInterval(check, 200);
+    // For the end of a test, so a pop-up opened at the last moment is still checked (fixtures.ts).
+    Object.assign(window, { checkScrollEdges: async () => {
+        check();
+        await new Promise((r) => setTimeout(r, 250));
+        check();
+    } });
 }
