@@ -506,9 +506,10 @@ export const api = {
 
     submitFeedback: async (pagePath: string, message: string): Promise<{ ok: true }> => {
         const user = await sessionUser();
+        if (!user) throw new Error('Log in to send feedback');
         const { error } = await supabase
             .from('feedback')
-            .insert({ user_id: user?.id ?? null, page_path: pagePath, message });
+            .insert({ user_id: user.id, page_path: pagePath, message });
         if (error) throw error;
         return { ok: true };
     },

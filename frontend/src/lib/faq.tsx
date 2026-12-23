@@ -361,7 +361,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <p>
                             For your league’s rules or a roster mistake, ask your league host. For a wrong score or a problem with the site, use Send feedback at the bottom of any page
-                            and say which league and gymnast it’s about.
+                            and say which league and gymnast it’s about. You need to be logged in to send it.
                         </p>
                     )
                 }

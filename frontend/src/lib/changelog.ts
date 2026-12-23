@@ -101,11 +101,14 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.63', date: '2026-12-23', changes: [
+        'You now need to log in with Discord to send feedback, which keeps spam out.'
+    ] },
     { version: 'v0.3.62', date: '2026-12-23', changes: [
         'Credits now start with the Gymcord members who helped, and what each of them did.'
     ] },
     { version: 'v0.3.61', date: '2026-12-23', changes: [
-        'New feedback page you can link to: gymcorddiscord.github.io/fantasy/#/feedback. No login needed.'
+        'New feedback page you can link to: gymcorddiscord.github.io/fantasy/#/feedback.'
     ] },
     { version: 'v0.3.60', date: '2026-12-22', changes: [
         'The FAQ now says what\u2019s planned for starting a league after the season begins.'
