@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ClipboardTextIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon, ShareFatIcon } from 'gymcord-design-system';
+import { GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon, ShareFatIcon } from 'gymcord-design-system';
+import { LineupIcon } from './LineupIcons';
 
 // Phosphor "DotsThree", which the design system doesn't have: bold, and filled for when the tab is open.
 const DOTS_BOLD = 'M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z';
@@ -121,7 +122,7 @@ export function LeagueNavExtras({
                         </button>
                         {onDraftResults && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onDraftResults)}>
-                                <ClipboardTextIcon size={18} /> Draft results
+                                <LineupIcon name="draft" /> Draft results
                             </button>
                         )}
                         {isHost && (

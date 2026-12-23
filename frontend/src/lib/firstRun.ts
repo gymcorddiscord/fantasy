@@ -39,6 +39,26 @@ export function announceLeaguesChanged(added?: LeagueMembership | null) {
     window.dispatchEvent(new CustomEvent(LEAGUES_CHANGED, { detail: added }));
 }
 
+// Tips in the league list on phones: what the lineups symbol means, and what your place is. Each shows once.
+export type LeagueListTip = 'lineups' | 'place';
+const LEAGUE_LIST_TIP = 'gymcord-fre-league-list';
+
+export function leagueListTipPending(tip: LeagueListTip, userId: string): boolean {
+    try {
+        return !localStorage.getItem(`${LEAGUE_LIST_TIP}-${tip}:${userId}`);
+    } catch {
+        return false; // private mode: it would come back every time
+    }
+}
+
+export function finishLeagueListTip(tip: LeagueListTip, userId: string) {
+    try {
+        localStorage.setItem(`${LEAGUE_LIST_TIP}-${tip}:${userId}`, new Date().toISOString());
+    } catch {
+        /* ignore */
+    }
+}
+
 // Guide to the draft list pop-up, shown the first time someone opens it.
 const DRAFT_LIST_DONE = 'gymcord-fre-draft-list-done';
 

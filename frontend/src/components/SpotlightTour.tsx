@@ -92,9 +92,9 @@ export function SpotlightTour({
     const hole = { top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const cardW = Math.min(300, vw - 24);
+    const cardW = Math.min(300, vw - 32);
     const center = hole.left + hole.width / 2;
-    const cardLeft = Math.max(12, Math.min(center - cardW / 2, vw - cardW - 12));
+    const cardLeft = Math.max(16, Math.min(center - cardW / 2, vw - cardW - 16)) /* clear of the scroll bar */;
     const arrowLeft = Math.max(18, Math.min(center - cardLeft, cardW - 18));
     const above = hole.top + hole.height + CARD_SPACE > vh && hole.top > CARD_SPACE;
     const place = above ? { bottom: vh - hole.top + 14 } : { top: hole.top + hole.height + 14 };
@@ -104,9 +104,11 @@ export function SpotlightTour({
             <div className="tour__hole" style={hole} aria-hidden="true" />
             <div ref={cardRef} className="tour__card" style={{ ...place, left: cardLeft, width: cardW }}>
                 <span className={`tour__arrow${above ? ' tour__arrow--down' : ''}`} style={{ left: arrowLeft }} aria-hidden="true" />
-                <p className="tour__step">
-                    {step + 1} of {steps.length}
-                </p>
+                {steps.length > 1 && (
+                    <p className="tour__step">
+                        {step + 1} of {steps.length}
+                    </p>
+                )}
                 <h2 id="tour-title" className="tour__title">
                     {s.title}
                 </h2>
@@ -115,9 +117,7 @@ export function SpotlightTour({
                 </p>
                 <div className="tour__foot">
                     <span className="tour__dots" aria-hidden="true">
-                        {steps.map((_, i) => (
-                            <span key={i} className={i === step ? 'is-on' : ''} />
-                        ))}
+                        {steps.length > 1 && steps.map((_, i) => <span key={i} className={i === step ? 'is-on' : ''} />)}
                     </span>
                     {canSkip && !last && (
                         <button type="button" className="tour__skip" onClick={onDone}>

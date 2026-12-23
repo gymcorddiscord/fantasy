@@ -1,16 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, CheckIcon, Dialog, LinkSimpleIcon, PlusIcon, type LeagueOption } from 'gymcord-design-system';
+import { Button, Dialog, LinkSimpleIcon, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
 import type { LeagueMembership } from '../lib/api';
 import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
+import { finishLeagueListTip, leagueListTipPending, type LeagueListTip } from '../lib/firstRun';
 import { ordinal } from '../lib/lineups';
 import { useSeason } from '../lib/SeasonContext';
+import { LineupIcon } from './LineupIcons';
+import { SpotlightTour } from './SpotlightTour';
 
 /** Phones, upright or sideways. Bigger screens keep the design system's drop-down menu. */
 export const LEAGUE_SHEET_QUERY = '(max-width: 640px), (max-height: 500px)';
 
+/** The first-time tips. Each points at the first league it's about. */
+const tipStep = (tip: LeagueListTip) =>
+    tip === 'lineups'
+        ? { targets: ['.league-sheet [data-tip="lineups"]'], title: 'A nudge to set lineups', body: 'This symbol means your lineups for the upcoming week still need to be set.' }
+        : { targets: ['.league-sheet [data-tip="place"]'], title: 'Your place in the league', body: 'This is your place in the season standings.' };
+
 /** How long to wait to learn which leagues go on top, so rows don't move once they show. */
 const WAIT_MS = 500;
+/** Tips that come later than this would land under someone's finger. */
+const TIPS_WAIT_MS = 1200;
 
 /**
  * Every league on one full screen, for phones, where the drop-down menu hid
@@ -34,7 +45,7 @@ export function LeagueSheet({
     memberships: LeagueMembership[];
     /** Null outside a league. */
     activeLeagueId: string | null;
-    /** Leagues just joined or created: they say "New" instead of showing the check. */
+    /** Leagues just joined or created: they say "New". */
     newLeagueIds: string[];
     /** `path` is set when the league needs something: the page that deals with it. */
     onPick: (id: string, path?: string) => void;
@@ -50,6 +61,9 @@ export function LeagueSheet({
     const [places, setPlaces] = useState<Map<number, number>>(new Map());
     // The leagues on top, decided once per opening. Null until then.
     const [onTop, setOnTop] = useState<Set<string> | null>(null);
+    // Tips to show, decided once per opening. One that isn't ready in time comes the next time the list opens.
+    const [settled, setSettled] = useState(false);
+    const [tips, setTips] = useState<LeagueListTip[]>([]);
 
     // Looked up each time the list opens, so a lineup just set drops its label. If it fails, the list still works.
     useEffect(() => {
@@ -58,17 +72,21 @@ export function LeagueSheet({
         // The first answer, or running out of time, decides what's on top.
         const place = (ids: number[]) => !cancelled && setOnTop((was) => was ?? new Set(ids.map(String)));
         const late = window.setTimeout(() => place([]), WAIT_MS);
-        leagueNeeds(memberships, season).then(
+        const needed = leagueNeeds(memberships, season).then(
             (found) => {
                 if (!cancelled) setNeeds(found);
                 place([...found.keys()]);
             },
             () => place([])
         );
-        myPlaces(memberships, season).then((p) => !cancelled && setPlaces(p), () => {});
+        const placed = myPlaces(memberships, season).then((p) => !cancelled && setPlaces(p), () => {});
+        const settle = () => !cancelled && setSettled(true);
+        const tipsLate = window.setTimeout(settle, TIPS_WAIT_MS);
+        Promise.all([needed, placed]).then(settle);
         return () => {
             cancelled = true;
             window.clearTimeout(late);
+            window.clearTimeout(tipsLate);
         };
         // The season clock ticks every 30 seconds. Only a new week matters here.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,6 +108,17 @@ export function LeagueSheet({
         if (ready) (list?.querySelector<HTMLElement>('[aria-current]') ?? list?.querySelector<HTMLElement>('button'))?.focus();
     }, [ready]);
 
+    const userId = memberships[0]?.userId;
+    useEffect(() => {
+        if (!ready || !settled || !userId) return;
+        setTips((['lineups', 'place'] as const).filter((tip) => leagueListTipPending(tip, userId) && listRef.current?.querySelector(`[data-tip="${tip}"]`)));
+    }, [ready, settled, userId]);
+    const endTips = () => {
+        for (const tip of tips) finishLeagueListTip(tip, userId);
+        setTips([]);
+        (listRef.current?.querySelector<HTMLElement>('[aria-current]') ?? listRef.current?.querySelector<HTMLElement>('button'))?.focus();
+    };
+
     const top = leagues.filter((l) => onTop?.has(l.id));
     const rest = leagues.filter((l) => !onTop?.has(l.id));
     const ROW = 'minmax(min-content, 64px)';
@@ -109,11 +138,19 @@ export function LeagueSheet({
                 <button type="button" className="league-sheet__row" aria-current={here ? 'true' : undefined} onClick={() => onPick(l.id, need?.path)}>
                     <span className="league-sheet__badge">{l.icon}</span>
                     <span className="league-sheet__text">
-                        <span className="league-sheet__team">{l.teamName}</span>
+                        <span className="league-sheet__name">
+                            <span className="league-sheet__team">{l.teamName}</span>
+                            {newLeagueIds.includes(l.id) && <span className="league-new">New</span>}
+                        </span>
                         <span className="league-sheet__league">{l.leagueName}</span>
                     </span>
-                    {need ? <span className="league-sheet__need">{need.label}</span> : place && <span className="league-sheet__place">{ordinal(place)}</span>}
-                    {newLeagueIds.includes(l.id) ? <span className="league-new">New</span> : here && <CheckIcon size={20} />}
+                    {need && (
+                        <span className="league-sheet__place" role="img" aria-label={need.label} data-tip={need.trades ? undefined : 'lineups'}>
+                            {need.trades}
+                            {need.trades ? <SwapIcon size={22} /> : <LineupIcon name="clipboard" size={22} />}
+                        </span>
+                    )}
+                    {!need && place && <span className="league-sheet__place" data-tip="place">{ordinal(place)}</span>}
                 </button>
             </li>
         );
@@ -150,6 +187,14 @@ export function LeagueSheet({
                     </ul>
                 )}
             </Dialog>
+            {tips.length > 0 && (
+                <SpotlightTour
+                    steps={tips.map((tip) => tipStep(tip))}
+                    canSkip
+                    onStep={(i) => listRef.current?.querySelector(`[data-tip="${tips[i]}"]`)?.scrollIntoView({ block: 'center' })}
+                    onDone={endTips}
+                />
+            )}
         </div>,
         document.body
     );

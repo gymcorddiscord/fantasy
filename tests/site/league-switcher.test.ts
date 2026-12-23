@@ -23,16 +23,16 @@ const scrolls = (page: Page) => page.locator('.league-sheet .gds-dialog__body').
 test.describe('on a phone', () => {
     test.skip(({ isMobile }) => !isMobile, 'computers keep the drop-down menu');
 
-    test('twelve leagues fit on an iPhone screen without scrolling', async ({ visit, db }) => {
-        const { me, teams } = await leagues(db, 12);
+    test('nine leagues fit on an iPhone screen without scrolling', async ({ visit, db }) => {
+        const { me, teams } = await leagues(db, 9);
         const page = await visit(`/leagues/${teams[0].id}/lineups`, me);
         // An iPhone's 664, plus the 32 the test site's banner takes.
         await page.setViewportSize({ width: 390, height: 696 });
         // Every league all set: headings only show when something needs you.
         await putUp(db, teams[1], WEEK, 'vault', [1]);
         await openSwitcher(page);
-        await expect(sheet(page).getByRole('listitem')).toHaveCount(12);
-        await expect(sheet(page).getByText('Switcher Team 12', { exact: true })).toBeInViewport({ ratio: 1 });
+        await expect(sheet(page).getByRole('listitem')).toHaveCount(9);
+        await expect(sheet(page).getByText('Switcher Team 9', { exact: true })).toBeInViewport({ ratio: 1 });
         await expect(sheet(page).getByRole('button', { name: 'Join a league' })).toBeInViewport({ ratio: 1 });
         await expect(sheet(page).getByRole('button', { name: 'Create a league' })).toBeInViewport({ ratio: 1 });
         expect(await scrolls(page)).toBe(false);
@@ -48,14 +48,14 @@ test.describe('on a phone', () => {
         const page = await visit(`/leagues/${teams[0].id}/leaderboard`, me);
         await openSwitcher(page);
         const row = (n: number) => sheet(page).getByRole('button', { name: `Switcher Team ${n}` });
-        await expect(row(2)).toContainText('Lineups not yet set');
-        await expect(sheet(page).getByText('Lineups not yet set')).toHaveCount(1);
+        await expect(row(2)).toHaveAccessibleName(/Lineups not yet set/);
+        await expect(sheet(page).getByRole('img', { name: 'Lineups not yet set' })).toHaveCount(1);
         await expect(row(1)).toHaveAttribute('aria-current', 'true');
         // The one that needs you comes first, under its own heading.
         await expect(sheet(page).getByRole('heading', { name: 'Needs you' })).toBeVisible();
         await expect(sheet(page).locator('.league-sheet__team')).toHaveText(['Switcher Team 2', 'Switcher Team 1', 'Switcher Team 3']);
         await page.waitForTimeout(700); // The list stops waiting for answers after half a second. The label stays.
-        await expect(row(2)).toContainText('Lineups not yet set');
+        await expect(row(2)).toHaveAccessibleName(/Lineups not yet set/);
         await row(2).click();
         await expect(page).toHaveURL(new RegExp(`/leagues/${teams[1].id}/lineups`));
         await expect(sheet(page)).toHaveCount(0);
@@ -63,7 +63,7 @@ test.describe('on a phone', () => {
         await putUp(db, teams[1], WEEK, 'beam', [2]);
         await openSwitcher(page);
         await expect(row(2)).toHaveAttribute('aria-current', 'true');
-        await expect(sheet(page).getByText('Lineups not yet set')).toHaveCount(0);
+        await expect(sheet(page).getByRole('img', { name: 'Lineups not yet set' })).toHaveCount(0);
     });
 
     test('a host sees trades to review, and everyone sees their place', async ({ visit, db }) => {
@@ -117,13 +117,13 @@ test.describe('before Week 1 locks', () => {
         await putUp(db, team, 1, 'floor', [1, 2]);
         const page = await visit(`/leagues/${team.id}/lineups`, me);
         await openSwitcher(page);
-        await expect(sheet(page).getByText('Lineups not yet set')).toBeVisible();
+        await expect(sheet(page).getByRole('img', { name: 'Lineups not yet set' })).toBeVisible();
         await sheet(page).getByRole('button', { name: 'Close' }).click();
         await putUp(db, team, 1, 'floor', [3]);
         const answer = page.waitForResponse((r) => r.url().includes('lineup_selections') && r.url().includes('league_members'));
         await openSwitcher(page);
         await answer;
-        await expect(sheet(page).getByText('Lineups not yet set')).toHaveCount(0);
+        await expect(sheet(page).getByRole('img', { name: 'Lineups not yet set' })).toHaveCount(0);
     });
 });
 
@@ -194,4 +194,84 @@ test('on phones the league icon and the profile photo are the same size, as far 
         expect(Math.round(width - face.x - face.width), `distance from the edges at ${width}`).toBe(Math.round(icon.x));
         expect(Math.abs(face.y - icon.y), `heights at ${width}`).toBeLessThanOrEqual(1);
     }
+});
+
+test('long names keep to themselves on small phones', async ({ visit, db, isMobile }) => {
+    test.skip(!isMobile, 'computers keep the drop-down menu');
+    const me = await addPlayer(db, 'Me');
+    const host = await addPlayer(db, 'Host');
+    const names = [['Up way too late for this', 'Saturday Morning Chalkers Autodraft'], ['Straddle-centered fun', 'Leaping Llamas Live Draft'], ['A very long team name that needs two lines', 'A league name that is long enough for two lines']];
+    const teams = [];
+    for (const [team, name] of names) teams.push(await addTeam(db, await addLeague(db, host, { name }), me, team));
+    for (const team of teams) await addGymnasts(db, team, [1, 2]);
+    const page = await visit(`/leagues/${teams[1].id}/leaderboard`, me);
+    await page.setViewportSize({ width: 360, height: 640 });
+    await openSwitcher(page);
+    await expect(sheet(page).getByRole('img', { name: 'Lineups not yet set' })).toHaveCount(3);
+    const lines = (cls: string, n: number) => page.locator(`.league-sheet__${cls}`).nth(n).evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+    const cutOff = (cls: string, n: number) => page.locator(`.league-sheet__${cls}`).nth(n).evaluate((el) => el.scrollWidth > el.clientWidth);
+    // Every name keeps to one line. Only names longer than the limit end in "...".
+    for (const n of [0, 1, 2]) for (const cls of ['team', 'league']) expect(await lines(cls, n)).toBe(1);
+    expect(await cutOff('team', 1)).toBe(false);
+    expect(await cutOff('league', 1)).toBe(false);
+    expect(await cutOff('team', 2)).toBe(true);
+    expect(await cutOff('league', 2)).toBe(true);
+    const gaps = await page.locator('.league-sheet__row').evaluateAll((rows) => rows.slice(1).map((row, i) => row.querySelector('.league-sheet__text')!.getBoundingClientRect().top - rows[i].querySelector('.league-sheet__text')!.getBoundingClientRect().bottom));
+    for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(18);
+    await fitsAcross(page);
+});
+
+test('league and team names stop at 28 characters', async ({ visit, db }) => {
+    const me = await addPlayer(db, 'Me');
+    const page = await visit(`/leagues/${(await addLeague(db, me)).host.id}`, me);
+    await openSwitcher(page);
+    await page.getByText('Create a league').click();
+    const name = page.getByLabel('League name');
+    await name.fill('Leaping Llamas Live Draft League');
+    await expect(name).toHaveValue('Leaping Llamas Live Draft Le');
+    await expect(page.getByText('28/28')).toBeVisible();
+});
+
+test('tips explain the lineups symbol and your place, once each', async ({ visit, db, isMobile }) => {
+    test.skip(!isMobile, 'computers keep the drop-down menu');
+    const me = await addPlayer(db, 'Me');
+    const host = await addPlayer(db, 'Host');
+    const teams = [];
+    for (const name of ['Placed', 'Waiting']) {
+        const league = await addLeague(db, host, { name, practice_and_drop: false });
+        const team = await addTeam(db, league, me, `${name} Team`);
+        await addGymnasts(db, team, [1, 2]);
+        teams.push(team);
+    }
+    await putUp(db, teams[0], 1, 'vault', [1]);
+    await putUp(db, teams[0], WEEK, 'vault', [1]);
+    const page = await visit(`/leagues/${teams[0].id}/leaderboard`, me);
+    const bringBack = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('gymcord-fre-league-list')).forEach((k) => localStorage.removeItem(k)));
+    await bringBack();
+    await openSwitcher(page);
+    const lineups = page.getByRole('dialog', { name: 'A nudge to set lineups' });
+    await expect(lineups).toContainText('your lineups for the upcoming week still need to be set.');
+    await expect(lineups).toContainText('1 of 2');
+    await page.waitForTimeout(400);
+    await lineups.getByRole('button', { name: 'Next' }).click();
+    const place = page.getByRole('dialog', { name: 'Your place in the league' });
+    await expect(place).toContainText('season standings');
+    await page.waitForTimeout(400);
+    await place.getByRole('button', { name: 'Done' }).click();
+    await expect(place).toHaveCount(0);
+    await expect(sheet(page)).toBeVisible();
+
+    // Not again, and Escape closes the tip only.
+    await sheet(page).getByRole('button', { name: 'Close' }).click();
+    await openSwitcher(page);
+    await expect(sheet(page).getByRole('img', { name: 'Lineups not yet set' })).toBeVisible();
+    await page.waitForTimeout(700);
+    await expect(page.locator('.tour__card')).toHaveCount(0);
+    await sheet(page).getByRole('button', { name: 'Close' }).click();
+    await bringBack();
+    await openSwitcher(page);
+    await expect(lineups).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(lineups).toHaveCount(0);
+    await expect(sheet(page)).toBeVisible();
 });

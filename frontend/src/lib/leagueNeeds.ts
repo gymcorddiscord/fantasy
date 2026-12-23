@@ -7,7 +7,10 @@ import { tradeRequestsOpen } from './trades';
 
 /** What a league is waiting on you for, and the page that deals with it. */
 export interface LeagueNeed {
+    /** Said by screen readers. On screen it's the symbol of the tab that deals with it. */
     label: string;
+    /** Trades to review. Left out for a lineup. */
+    trades?: number;
     path: string;
 }
 
@@ -19,7 +22,7 @@ export async function leagueNeeds(memberships: LeagueMembership[], season: Seaso
         const waiting = trades.get(m.leagueId) ?? 0;
         // A lineup has a deadline, so it comes before a trade.
         if (lineups.has(m.id)) needs.set(m.id, { label: 'Lineups not yet set', path: `/leagues/${m.id}/lineups` });
-        else if (waiting > 0) needs.set(m.id, { label: `${waiting} ${waiting === 1 ? 'trade' : 'trades'} to review`, path: `/leagues/${m.id}/trades?tab=host` });
+        else if (waiting > 0) needs.set(m.id, { label: `${waiting} ${waiting === 1 ? 'trade' : 'trades'} to review`, trades: waiting, path: `/leagues/${m.id}/trades?tab=host` });
     }
     return needs;
 }
