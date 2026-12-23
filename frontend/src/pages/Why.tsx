@@ -45,12 +45,12 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
             {
                 icon: 'calm',
                 title: 'Designed to be neuro-inclusive',
-                text: 'Pages are mostly gray, and color is saved for what needs your attention. Words are plain, and setup goes one step at a time.',
+                text: 'Minimalist design, with color saved for what needs your attention. Words are plain, and setup goes one step at a time.',
             },
             {
                 icon: 'accessible',
                 title: 'Designed to be accessible',
-                text: 'Text is easy to read in light and dark mode, names are never cut off, and there’s less motion if your device is set to reduce it.',
+                text: 'Text is easy to read in light and dark mode.',
             },
             {
                 icon: 'phone',
