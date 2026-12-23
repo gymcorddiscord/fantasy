@@ -34,6 +34,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.95', date: '2026-12-23', changes: [
+        'If your league drafted outside the site, Your roster now shows school logos, every event\u2019s average and what your team could score in a week.',
+        'Tap a name there for her stats, or VT, UB, BB or FX to sort. If you remove someone by accident, tap Undo.',
+        'Share makes a picture of your whole team to post or save. Every Share button has a new arrow icon.'
+    ] },
     { version: 'v0.3.94', date: '2026-12-23', changes: [
         'The X buttons are bigger and easier to see: on your draft list, in pop-ups, and in search boxes and filters.'
     ] },

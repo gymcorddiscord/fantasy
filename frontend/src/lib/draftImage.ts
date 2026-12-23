@@ -6,9 +6,11 @@ export interface DraftImage {
     leagueName: string;
     teamName: string;
     colors: [string | null, string | null];
-    total: { score: string; rank: number };
+    total: { score: string; rank?: number };
     highlights: { label: string; name: string; detail: string; team?: NcaaTeam; stripe?: string; rank?: number }[];
-    events: { name: string; score: string; rank: number; gymnasts: { name: string; score: string; stripe: string }[] }[];
+    events: { name: string; score: string; rank?: number; gymnasts: { name: string; score: string; stripe: string }[] }[];
+    /** The whole team with school logos. The events are then just their totals, on one line. */
+    roster?: { name: string; team: NcaaTeam }[];
 }
 
 // Always the dark look, whatever the page is set to, so every shared image matches.
@@ -33,10 +35,14 @@ const loadImage = (src: string) =>
 
 const loadLogo = (team: NcaaTeam) => (team.logoUrl ? loadImage(`${import.meta.env.BASE_URL}${team.logoUrl}`) : Promise.resolve(null));
 
-/** Draws a finished draft as a PNG, in the browser. */
+/** "beam-team-draft.png" */
+export const imageName = (teamName: string, what: string) => `${teamName.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'my-team'}-${what}.png`;
+
+/** Draws a finished draft, or a whole roster, as a PNG in the browser. */
 export async function drawDraftImage(d: DraftImage): Promise<Blob> {
-    const [logos, mark] = await Promise.all([
+    const [logos, rosterLogos, mark] = await Promise.all([
         Promise.all(d.highlights.map((h) => (h.team ? loadLogo(h.team) : null))),
+        Promise.all((d.roster ?? []).map((g) => loadLogo(g.team))),
         loadImage(`${import.meta.env.BASE_URL}icon-192.png`),
         ...[`400 24px ${WORDS}`, `700 24px ${WORDS}`, `800 24px ${WORDS}`, `400 24px ${NUMBERS}`, `700 24px ${NUMBERS}`].map((f) => document.fonts.load(f).catch(() => []))
     ]);
@@ -46,7 +52,9 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
     const tileRows = Math.ceil(d.highlights.length / 2);
     const eventHeights = d.events.map((e) => lines(e.gymnasts.length) * 92 + 14);
     const potentialTop = top + tileRows * 172 + (tileRows ? 24 : 0);
-    const H = potentialTop + 90 + eventHeights.reduce((a, b) => a + b, 0) + 100;
+    const ROW = 84;
+    const bodyHeight = d.roster ? 130 + Math.ceil(d.roster.length / 2) * ROW : eventHeights.reduce((a, b) => a + b, 0);
+    const H = potentialTop + 90 + bodyHeight + 100;
 
     const canvas = document.createElement('canvas');
     canvas.width = W;
@@ -166,15 +174,34 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
     y = potentialTop + 30;
     let x = PAD + text('Scoring potential', PAD, y, { size: 32, weight: 700 }) + 24;
     x += text(d.total.score, x, y, { size: 48, weight: 700, family: NUMBERS }) + 24;
-    medal(d.total.rank, x, y - PILL.h / 2);
+    if (d.total.rank) medal(d.total.rank, x, y - PILL.h / 2);
 
     y = potentialTop + 90;
+    if (d.roster) {
+        const w = (W - 2 * PAD - 3 * 12) / 4;
+        d.events.forEach((e, i) => {
+            const ex = PAD + i * (w + 12);
+            box(ex, y, w, 96, 16, () => fill(INK.box, ex, y, w, 96));
+            text(e.name, ex + w / 2, y + 28, { size: 24, color: INK.soft, align: 'center' });
+            text(e.score, ex + w / 2, y + 64, { size: 32, weight: 700, family: NUMBERS, align: 'center' });
+        });
+        y += 130;
+        const perColumn = Math.ceil(d.roster.length / 2);
+        d.roster.forEach((g, i) => {
+            const gx = PAD + Math.floor(i / perColumn) * (half + 16);
+            const gy = y + (i % perColumn) * ROW;
+            const img = rosterLogos[i];
+            if (img) logo(img, gx + 4, gy + 12, 48);
+            text(g.name, gx + 72, gy + 24, { size: 28, min: 22, weight: 700, max: half - 76 });
+            text(g.team.shortName, gx + 72, gy + 56, { size: 22, color: INK.soft, max: half - 76 });
+        });
+    }
     const namesX = PAD + 270;
-    d.events.forEach((e, i) => {
+    if (!d.roster) d.events.forEach((e, i) => {
         const h = eventHeights[i] - 14;
         text(e.name, PAD, y + 40, { size: 28, weight: 800 });
         text(e.score, PAD + 56, y + 40, { size: 30, weight: 700, family: NUMBERS });
-        medal(e.rank, PAD + 176, y + 40 - PILL.h / 2);
+        if (e.rank) medal(e.rank, PAD + 176, y + 40 - PILL.h / 2);
         const perLine = Math.min(PER_LINE, e.gymnasts.length);
         const w = (W - PAD - namesX - (perLine - 1) * 4) / perLine;
         box(namesX, y, W - PAD - namesX, h, 16, () =>
@@ -197,21 +224,12 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
     return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('The image came out empty.'))), 'image/png'));
 }
 
-/**
- * Hands over an image. Phones and tablets get their own share sheet, which can save it to photos; computers download it.
- * A phone that won't share pictures downloads it too.
- */
-export async function shareImage(blob: Blob, fileName: string) {
-    const file = new File([blob], fileName, { type: blob.type });
-    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-        try {
-            await navigator.share({ files: [file] });
-            return;
-        } catch (e) {
-            // They closed the share sheet.
-            if (e instanceof DOMException && e.name === 'AbortError') return;
-        }
-    }
+const asFile = (blob: Blob, fileName: string) => new File([blob], fileName, { type: blob.type });
+
+/** Phones and tablets with a share menu that takes pictures. */
+export const canShareImage = (blob: Blob, fileName: string) => window.matchMedia('(pointer: coarse)').matches && Boolean(navigator.canShare?.({ files: [asFile(blob, fileName)] }));
+
+export function downloadImage(blob: Blob, fileName: string) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -220,4 +238,33 @@ export async function shareImage(blob: Blob, fileName: string) {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export const canCopyImage = () => typeof ClipboardItem !== 'undefined' && Boolean(navigator.clipboard?.write);
+
+/** Copies a PNG and says whether it worked: browsers can refuse. */
+export async function copyImage(blob: Blob) {
+    try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Hands over an image. Phones and tablets get their own share sheet, which can save it to photos; computers download it.
+ * A phone that won't share pictures downloads it too.
+ */
+export async function shareImage(blob: Blob, fileName: string) {
+    if (canShareImage(blob, fileName)) {
+        try {
+            await navigator.share({ files: [asFile(blob, fileName)] });
+            return;
+        } catch (e) {
+            // They closed the share sheet.
+            if (e instanceof DOMException && e.name === 'AbortError') return;
+        }
+    }
+    downloadImage(blob, fileName);
 }

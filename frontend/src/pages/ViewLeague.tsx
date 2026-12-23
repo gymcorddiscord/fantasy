@@ -2,13 +2,9 @@ import { AnnounceReminder } from '../components/AnnounceReminder';
 import { syncDiscord } from '../lib/discord';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Sortable, { MultiDrag } from 'sortablejs';
 import {
     Button,
-    Card,
-    CloseIcon,
     Dialog,
-    DotsSixIcon,
     Heading,
     LoadingIndicator,
     Text,
@@ -19,6 +15,8 @@ import { useModals } from '../lib/ModalsContext';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog';
+import { RosterList } from '../components/RosterList';
+import { RosterPotential } from '../components/RosterPotential';
 import { LiveDraftCard } from '../components/LiveDraftCard';
 import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
@@ -31,11 +29,10 @@ import { supabase } from '../lib/supabase';
 import { noTradesLocked, placeholderCount, tradeErrorMessage } from '../lib/trades';
 import { Link } from 'react-router-dom';
 import '../styles/league.css';
+import '../styles/trades.css';
+import '../styles/live-draft.css';
+import '../styles/roster.css';
 import { withHostOverride } from '../lib/hostOverride';
-
-// Multi-item drag (select several rows, then drag any of them together) is
-// an opt-in plugin, not part of Sortable's core — must be mounted once.
-Sortable.mount(new MultiDrag());
 
 interface RosterRow {
     gymnastId: number;
@@ -53,9 +50,6 @@ export function ViewLeague() {
     const [loading, setLoading] = useState(true);
     const [, setMemberCount] = useState(0);
     const [rosterRows, setRosterRows] = useState<RosterRow[]>([]);
-    const rosterRowsRef = useRef<RosterRow[]>([]);
-    const tbodyRef = useRef<HTMLTableSectionElement>(null);
-    rosterRowsRef.current = rosterRows;
 
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [editTeamName, setEditTeamName] = useState('');
@@ -232,50 +226,6 @@ export function ViewLeague() {
     }
 
 
-    async function handleRemove(gymnastId: number) {
-        if (!membership) return;
-        const prev = rosterRows;
-        setRosterRows(prev.filter((r) => r.gymnastId !== gymnastId));
-        try {
-            await api.removeFromRoster(membership.id, gymnastId);
-        } catch (e) {
-            setRosterRows(prev);
-            toast(tradeErrorMessage(e), 'warning');
-        }
-    }
-
-    // Sortable.js drags the actual DOM nodes directly (not through React), so
-    // after any drag the DOM's row order is the source of truth — read it
-    // back into React state (a no-op for the DOM, since it already matches)
-    // and persist it. This one Sortable instance is created once the table
-    // first has rows and left alone; it isn't torn down on every reorder.
-    useEffect(() => {
-        if (loading || !tbodyRef.current || !membership) return;
-        const tbody = tbodyRef.current;
-        const sortable = Sortable.create(tbody, {
-            handle: '.roster-table__handle',
-            multiDrag: true,
-            selectedClass: 'roster-table__row--selected',
-            ghostClass: 'roster-table__row--ghost',
-            chosenClass: 'roster-table__row--chosen',
-            animation: 150,
-            onEnd: () => {
-                const orderedIds = Array.from(tbody.children)
-                    .map((el) => Number((el as HTMLElement).dataset.gymnastId))
-                    .filter((id) => !Number.isNaN(id));
-                if (orderedIds.length === 0) return;
-                const byId = new Map(rosterRowsRef.current.map((r) => [r.gymnastId, r]));
-                const reordered = orderedIds.map((id) => byId.get(id)).filter((r): r is RosterRow => Boolean(r));
-                setRosterRows(reordered);
-                api.reorderRoster(membership.leagueId, membership.id, orderedIds).catch(() => {
-                    // Best-effort — a page refresh re-fetches the last-saved order if this failed.
-                });
-            }
-        });
-        return () => sortable.destroy();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [loading, membership?.id]);
-
     if (loading || !membership) {
         return (
             <div className="full-page-loader">
@@ -293,10 +243,12 @@ export function ViewLeague() {
     const placeholders = placeholderCount(league, rosterRows.length);
     const draftPending = isPreDraft(league);
     const liveDraft = league.draftStyle === 'live';
+    const gymnasts = rosterRows.map((r) => r.gymnast);
+    const rosterReady = membership.isPlaying && !draftPending;
 
     return (
         <main className="page">
-            <div className={`roster-page${draftPending && membership.isPlaying ? ' draft-page' : ''}`}>
+            <div className={`roster-page${draftPending && membership.isPlaying ? ' draft-page' : ''}${rosterReady ? ' roster-page--ready' : ''}`}>
                 {!membership.isPlaying && (
                     <>
                         {draftPending && league.autodraftStartAt && (
@@ -307,20 +259,20 @@ export function ViewLeague() {
                         <HostOnlyNotice membership={membership} invite={season.phase === 'preseason'} />
                     </>
                 )}
-                {membership.isPlaying && !draftPending && (
-                <div className="league-summary league-summary--bare">
-                    {canAdd ? (
-                        rosterRows.length < league.rosterSize && (
-                            <button type="button" className="gds-button gds-button--primary" onClick={() => openRoster(membership.id)}>
-                                Add gymnasts
-                            </button>
-                        )
-                    ) : league.tradeMode === 'none' ? null : (
-                        <Link to={`/leagues/${membership.id}/trades`} className="gds-button gds-button--secondary">
-                            {league.tradeMode === 'waiver' ? 'Go to waivers' : 'Go to trades'}
-                        </Link>
-                    )}
-                </div>
+                {rosterReady && (
+                    <aside className="roster-side" aria-label="Your team">
+                        {rosterRows.length > 0 && <RosterPotential membership={membership} gymnasts={gymnasts} />}
+                        {canRemove && rosterRows.length >= league.rosterSize && (
+                            <Link to={`/leagues/${membership.id}/lineups`} className="gds-button gds-button--primary">
+                                Set your Week 1 lineup
+                            </Link>
+                        )}
+                        {!canAdd && league.tradeMode !== 'none' && (
+                            <Link to={`/leagues/${membership.id}/trades`} className="gds-button gds-button--secondary">
+                                {league.tradeMode === 'waiver' ? 'Go to waivers' : 'Go to trades'}
+                            </Link>
+                        )}
+                    </aside>
                 )}
 
                 <AnnounceReminder membership={membership} />
@@ -351,90 +303,35 @@ export function ViewLeague() {
                         onEdit={(paste) => setDraftListOpen(paste ? 'paste' : 'pick')}
                     />
                 ) : (
-                <Card elevation="raised">
-                    <div className="wizard-panel">
-                        <Heading level={3}>
-                            Your roster ({rosterRows.length + placeholders}/{league.rosterSize})
-                        </Heading>
+                    <section className="dls" aria-label="Your roster">
+                        <div className="dls__head">
+                            <h3 className="dls__title">
+                                Your roster{' '}
+                                <span className="dls__count">
+                                    {rosterRows.length + placeholders}/{league.rosterSize}
+                                </span>
+                            </h3>
+                            {canAdd && rosterRows.length < league.rosterSize && <Button onClick={() => openRoster(membership.id)}>Add gymnasts</Button>}
+                        </div>
                         {league.placeholders && (
-                            <Text tone="secondary">
+                            <p className="dls__sub">
                                 Rosters are locked.{placeholders > 0 && ` You have ${placeholders} placeholder${placeholders === 1 ? '' : 's'} for picks who aren’t on a college roster. They can’t go in lineups.`}
-                            </Text>
+                            </p>
                         )}
                         {rosterRows.length === 0 ? (
-                            <Text tone="tertiary">No gymnasts yet.</Text>
+                            <p className="dls__sub">No gymnasts yet.</p>
                         ) : (
-                            <div className="roster-table-wrap">
-                                <table className="roster-table">
-                                    <thead>
-                                        <tr>
-                                            <th aria-hidden="true" />
-                                            <th>Name</th>
-                                            <th className="roster-table__wide">School</th>
-                                            <th className="roster-table__wide">Year</th>
-                                            {canRemove && <th aria-hidden="true" />}
-                                        </tr>
-                                    </thead>
-                                    <tbody ref={tbodyRef}>
-                                        {rosterRows.map((row) => (
-                                            <tr key={row.gymnastId} data-gymnast-id={row.gymnastId}>
-                                                <td className="roster-table__handle-cell">
-                                                    {/* Mouse and touch only, so screen readers skip it. */}
-                                                    <span className="roster-table__handle" aria-hidden="true">
-                                                        <DotsSixIcon size={16} />
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    {row.gymnast.firstName} {row.gymnast.lastName}
-                                                    <span className="roster-table__meta">
-                                                        {row.gymnast.team.shortName}
-                                                        {row.gymnast.classYear ? ` · ${row.gymnast.classYear}` : ''}
-                                                    </span>
-                                                </td>
-                                                <td className="roster-table__wide">{row.gymnast.team.shortName}</td>
-                                                <td className="roster-table__wide">{row.gymnast.classYear ?? 'N/A'}</td>
-                                                {canRemove && (
-                                                <td className="roster-table__remove-cell">
-                                                    <button
-                                                        type="button"
-                                                        className="roster-table__remove"
-                                                        aria-label={`Remove ${row.gymnast.firstName} ${row.gymnast.lastName}`}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            handleRemove(row.gymnastId);
-                                                        }}
-                                                    >
-                                                        <CloseIcon size={14} />
-                                                    </button>
-                                                </td>
-                                                )}
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                    {/* Its own section, so placeholders can't be dragged. */}
-                                    {placeholders > 0 && (
-                                        <tbody className="roster-table__placeholders">
-                                            {Array.from({ length: placeholders }, (_, i) => (
-                                                <tr key={i}>
-                                                    <td />
-                                                    <td>Placeholder</td>
-                                                    <td className="roster-table__wide" />
-                                                    <td className="roster-table__wide" />
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    )}
-                                </table>
-                            </div>
+                            <RosterList
+                                gymnasts={gymnasts}
+                                leagueId={membership.leagueId}
+                                memberId={membership.id}
+                                countScore={league.countScore}
+                                placeholders={placeholders}
+                                canRemove={canRemove}
+                                onChange={(next) => setRosterRows(next.map((gymnast) => ({ gymnastId: gymnast.id, gymnast })))}
+                            />
                         )}
-                    </div>
-                </Card>
-                )}
-
-                {!draftPending && canRemove && rosterRows.length >= league.rosterSize && (
-                    <p className="roster-next">
-                        Your roster is full. <Link to={`/leagues/${membership.id}/lineups`}>Set your Week 1 lineup</Link>
-                    </p>
+                    </section>
                 )}
 
                 {draftPending && !membership.isPlaying && !liveDraft && (isCommish || !league.autodraftStartAt) && (
