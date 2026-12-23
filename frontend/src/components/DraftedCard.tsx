@@ -34,7 +34,7 @@ export function DraftedCard({ memberId, league, rosterIds }: { memberId: number;
     return (
         <section className="drafted" aria-label="Your team is drafted">
             <button type="button" className="drafted__close" aria-label="Close" onClick={() => setOpen(false)}>
-                <CloseIcon size={16} />
+                <CloseIcon />
             </button>
             <h2>Your team is drafted</h2>
             <p>

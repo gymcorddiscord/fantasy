@@ -181,7 +181,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick,
             )}
             {actions.remove && (
                 <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => actions.remove!(g)}>
-                    <CloseIcon size={14} />
+                    <CloseIcon />
                 </button>
             )}
         </li>

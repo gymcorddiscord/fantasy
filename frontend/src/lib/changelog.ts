@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.94', date: '2026-12-23', changes: [
+        'The X buttons are bigger and easier to see: on your draft list, in pop-ups, and in search boxes and filters.'
+    ] },
     { version: 'v0.3.92', date: '2026-12-23', changes: [
         'On phones, leagues that need you are at the top of your list: a lineup to set or, for hosts, a trade to review. The rest show your place.'
     ] },

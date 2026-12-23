@@ -24,6 +24,7 @@
 .ad-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .ad-chips li { display: inline-flex; border-radius: var(--radius-pill); background: var(--bg-2); border: 1px solid var(--border-subtle); overflow: hidden; }
 .ad-chips button { background: none; border: 0; color: var(--text-primary); font: inherit; font-size: 0.82rem; padding: 5px 10px; cursor: pointer; }
+.ad-chips button svg { display: block; }
 .ad-chips button.on { background: var(--selected); color: var(--text-primary); font-weight: 700; }
 .ad-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ad-form--one { grid-template-columns: 1fr; }

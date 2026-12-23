@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, CloseIcon, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, forgetGymnastPool, Gymnast, GYMNAST_SELECT, InjuryStatus, NcaaTeam, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
@@ -329,7 +329,7 @@ function MeetDialog({ meet, teams, seasonYear, onClose, onSaved }: { meet: Meet;
                                         {hostId === id && ' · host'}
                                     </button>
                                     <button type="button" aria-label={`Remove ${t?.shortName}`} onClick={() => setTeamIds(teamIds.filter((x) => x !== id))}>
-                                        ×
+                                        <CloseIcon size={18} />
                                     </button>
                                 </li>
                             );
