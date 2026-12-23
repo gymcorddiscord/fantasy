@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.129', date: '2026-12-24', changes: [
+        'The Leaderboard tab has a medal icon. In the Lineups drop-down for scores, NQS now has a checked seal and Last 3 meets has a calendar with three dots.'
+    ] },
     { version: 'v0.3.126', date: '2026-12-24', changes: [
         'Tips and pop-ups you\u2019ve already seen stay away on all your devices, not just the one you saw them on.'
     ] },

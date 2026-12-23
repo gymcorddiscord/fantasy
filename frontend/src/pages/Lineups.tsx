@@ -18,7 +18,6 @@ import {
     ClockIcon,
     CopyIcon,
     GraduationCapIcon,
-    MedalIcon,
     ShareFatIcon,
     type DropdownOption
 } from 'gymcord-design-system';
@@ -86,7 +85,7 @@ const METRIC_OPTIONS: DropdownOption<ViewMetric>[] = [
     { value: 'rolling3', label: 'Last 3 meets', icon: <LineupIcon name="meets" /> },
     { value: 'avgHome', label: 'Home average', icon: <HomeIcon size={18} /> },
     { value: 'avgAway', label: 'Away average', icon: <AwayIcon size={18} /> },
-    { value: 'nqs', label: 'NQS (last season)', icon: <MedalIcon size={18} /> }
+    { value: 'nqs', label: 'NQS (last season)', icon: <LineupIcon name="nqs" /> }
 ];
 
 /** 'event' is the phone's "best scores first", which follows whichever event tab is open. */
