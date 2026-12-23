@@ -25,6 +25,10 @@ export interface LeagueState {
         other_trade_rules: string | null;
         /** Who can be drafted: null is everyone, 'freshmen', or 'conference:SEC'. */
         pool_limit?: string | null;
+        /** 'solo' is every team for itself, 'versus' two sides, 'duel' teams of two. */
+        format?: string | null;
+        side_names?: string[] | null;
+        placed_by?: string | null;
         max_teams: number;
     };
     host_name: string | null;
@@ -121,6 +125,20 @@ function seasonText({ league }: LeagueState): string {
     return lines.join('\n');
 }
 
+/** Nothing for a league where every team is on its own, which is most of them. */
+function formatText({ league }: LeagueState): string | null {
+    if (league.format === 'versus') {
+        const [a, b] = (league.side_names ?? []).map((n) => plain(n, 60));
+        const how = league.placed_by === 'random' ? 'Sides are drawn at random.' : league.placed_by === 'host' ? 'The host puts you on a side.' : 'You pick your side when you join.';
+        return `**Versus:** ${a || 'Side 1'} against ${b || 'Side 2'}. Each side's scores add up. ${how}`;
+    }
+    if (league.format === 'duel') {
+        const how = league.placed_by === 'random' ? 'Partners are drawn at random.' : league.placed_by === 'host' ? 'The host picks the partners.' : 'You can ask someone when you join.';
+        return `**Duel:** Teams of two. You and your partner's scores add up. ${how}`;
+    }
+    return null;
+}
+
 export function leagueEmbed(s: LeagueState, forPost: boolean) {
     const { league, discord } = s;
     const theme = plain(league.theme_text, 200);
@@ -129,7 +147,9 @@ export function leagueEmbed(s: LeagueState, forPost: boolean) {
         `⏱️ **Time commitment:** ${discord.time_commitment}`,
         `🔰 **Good for beginners?** ${discord.beginners ? 'Yes' : 'No'}`
     ].join('\n');
+    const format = formatText(s);
     const fields = [
+        ...(format ? [{ name: '🤝 League format', value: format }] : []),
         { name: '📋 Draft', value: draftText(s) },
         { name: '🔁 Trades', value: tradeText(s) },
         { name: '🤸 Team format', value: `${league.roster_size} gymnasts per team\n${league.up_count} up / ${league.count_score} count` }

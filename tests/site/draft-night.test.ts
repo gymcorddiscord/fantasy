@@ -13,7 +13,7 @@ test('a host starts a live draft league from Create League', async ({ visit, db 
     await wizard.getByLabel('Team name').fill('Host Hawks');
     await wizard.getByRole('button', { name: 'Blue' }).click();
     await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
     await wizard.getByRole('button', { name: /^Live draft/ }).click();
     await wizard.getByRole('button', { name: /^Next/ }).click();
     await wizard.getByRole('button', { name: /^Create/ }).click();

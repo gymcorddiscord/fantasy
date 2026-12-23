@@ -265,7 +265,13 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'What types of leagues can I run?',
                     a: (
                         <>
-                            <p>Pick a scoring setup, or set your own numbers:</p>
+                            <p>Pick a format:</p>
+                            <ul>
+                                <li><strong>Solo:</strong> every team for itself.</li>
+                                <li><strong>Versus:</strong> two sides. Each side’s score is its teams’ season totals added up.</li>
+                                <li><strong>Duel:</strong> teams of two. You each have your own team, and your season totals add up.</li>
+                            </ul>
+                            <p>Then pick a scoring setup, or set your own numbers:</p>
                             <ul>
                                 <li><strong>Standard:</strong> 20 gymnasts per team, 10 up, 5 count.</li>
                                 <li><strong>Hardcore:</strong> 20 gymnasts, 5 up, 5 count, so every score you put up counts.</li>
@@ -273,7 +279,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li><strong>Deep:</strong> 30 gymnasts, 20 up, 5 count.</li>
                             </ul>
                             <p>
-                                Then choose {LIVE_DRAFTS ? 'an autodraft, a live draft or a draft somewhere else' : 'an autodraft or a draft somewhere else'}. After the
+                                Next, choose {LIVE_DRAFTS ? 'an autodraft, a live draft or a draft somewhere else' : 'an autodraft or a draft somewhere else'}. After the
                                 draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday
                                 to Thursday Eastern time, and the week they start. You can also give your league a theme, or limit the draft: freshmen only, one conference only, or one gymnast per school on each team. The first week is practice and each team’s lowest week is dropped, unless you turn that off under Scoring in League settings.
                             </p>
@@ -315,6 +321,21 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             lock after the day your draft finishes, and earlier meets won’t count for anyone in it. If you finish on Tuesday, January 19, you’d start in Week 3,
                             which locks Friday, January 22. For now, plan to draft before Week 1 locks.
                         </p>
+                    )
+                },
+                {
+                    q: 'How do players get a side or a partner?',
+                    a: (
+                        <>
+                            <p>
+                                You decide when you create the league. Players can pick a side when they join, or ask each other to be partners. The site can also pick at random, or you can place
+                                everyone yourself in League settings, under Format. Anyone left over gets a place at random when the draft starts, or when Week 1 locks if you draft somewhere else.
+                            </p>
+                            <p>
+                                Versus and Duel need an even number of teams, so the draft waits until there is one. It stops waiting 12 hours before Week 1 locks. You can move people, or change
+                                the format, until Week 1 locks.
+                            </p>
+                        </>
                     )
                 },
                 {

@@ -18,6 +18,7 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
     await wizard.getByRole('button', { name: 'White' }).click();
     const next = wizard.getByRole('button', { name: /^Next/ });
     await next.click();
+    await next.click();
     await wizard.getByRole('button', { name: /^Deep/ }).click();
     await next.click();
     await wizard.getByRole('button', { name: /^Autodraft/ }).click();

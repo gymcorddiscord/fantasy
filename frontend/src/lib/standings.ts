@@ -14,6 +14,10 @@ export interface LeagueTeam {
     color2: string | null;
     ownerName: string;
     draftPosition: number | null;
+    /** The side (1 or 2) or the pair this team is in, or null. */
+    group: number | null;
+    /** Duel: the team this one asked to be partners. */
+    ask: number | null;
 }
 
 export interface TeamWeek {
@@ -71,7 +75,7 @@ const EMPTY_WEEK = (): TeamWeek => ({
 export async function fetchLeagueTeams(leagueId: number): Promise<LeagueTeam[]> {
     let res = await supabase
         .from('league_members')
-        .select('id, user_id, team_name, team_color_1, team_color_2, draft_position')
+        .select('id, user_id, team_name, team_color_1, team_color_2, draft_position, group_no, partner_ask')
         .eq('league_id', leagueId)
         .eq('is_playing', true)
         .order('draft_position', { ascending: true, nullsFirst: false })
@@ -99,7 +103,9 @@ export async function fetchLeagueTeams(leagueId: number): Promise<LeagueTeam[]> 
         color1: m.team_color_1,
         color2: m.team_color_2,
         ownerName: names[m.user_id] || 'Player',
-        draftPosition: m.draft_position ?? null
+        draftPosition: m.draft_position ?? null,
+        group: m.group_no ?? null,
+        ask: m.partner_ask ?? null
     }));
 }
 

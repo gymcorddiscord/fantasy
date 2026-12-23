@@ -3,6 +3,7 @@
  * no custom backend. Auth lives in AuthContext; this file covers reads of
  * public catalog data and feedback submission.
  */
+import type { LeagueFormat, PlacedBy } from './groups';
 import { supabase } from './supabase';
 import { Category, MetricSet } from './scoreMetrics';
 import { rankBySearch } from './search';
@@ -146,6 +147,16 @@ export interface League {
     poolLimit: string | null;
     /** For drafts held elsewhere: open roster spots show as "Placeholder", and nobody can add or drop gymnasts themselves. */
     placeholders: boolean;
+    /** Every team for itself, two sides, or teams of two (lib/groups.ts). */
+    format: LeagueFormat;
+    /** Versus only: what the two sides are called. */
+    sideNames: string[] | null;
+    /** How teams get a side or a partner. */
+    placedBy: PlacedBy;
+}
+
+export interface InvitedLeague extends League {
+    partner: number | null;
 }
 
 export interface LeagueMembership {
@@ -164,7 +175,7 @@ export interface LeagueMembership {
 
 /** Thrown by `joinLeague` for the two spec'd unique-constraint conflicts, so pages can render the exact matching error copy without parsing Postgres error text themselves. */
 export class JoinLeagueError extends Error {
-    constructor(public reason: 'already_member' | 'team_name_taken' | 'full' | 'removed', message: string) {
+    constructor(public reason: 'already_member' | 'team_name_taken' | 'full' | 'removed' | 'side_full', message: string) {
         super(message);
         this.name = 'JoinLeagueError';
     }
@@ -227,7 +238,10 @@ function toLeague(row: any, joinCode: string | null = null): League {
         firstWeek: row.first_week ?? 1,
         practiceAndDrop: row.practice_and_drop ?? true,
         poolLimit: row.pool_limit ?? null,
-        placeholders: row.placeholders === true
+        placeholders: row.placeholders === true,
+        format: row.format ?? 'solo',
+        sideNames: row.side_names ?? null,
+        placedBy: row.placed_by ?? 'players'
     };
 }
 
@@ -316,7 +330,7 @@ const LEAGUE_COLUMNS = `
     late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
-    first_week, practice_and_drop, pool_limit, placeholders
+    first_week, practice_and_drop, pool_limit, placeholders, format, side_names, placed_by
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, leagues (${LEAGUE_COLUMNS})`;
@@ -549,6 +563,12 @@ export const api = {
         waiverPriority: WaiverPriority | null;
         leagueIcon: LeagueIcon;
         poolLimit: string | null;
+        format: LeagueFormat;
+        sideNames: string[] | null;
+        placedBy: PlacedBy;
+        maxTeams: number | null;
+        /** Versus: the side the host plays on, when players pick their own. */
+        side: number | null;
         /** Set when an earlier try saved the league but not the host's team: only the team is added. */
         savedLeague?: League | null;
     }): Promise<{ league: League; membership: LeagueMembership | null }> => {
@@ -595,7 +615,11 @@ export const api = {
                     waiver_process_day: isWaiver ? params.waiverProcessDay : null,
                     waiver_priority: isWaiver ? params.waiverPriority : null,
                     league_icon: params.leagueIcon,
-                    pool_limit: params.poolLimit
+                    pool_limit: params.poolLimit,
+                    format: params.format,
+                    side_names: params.sideNames,
+                    placed_by: params.placedBy,
+                    max_teams: params.maxTeams
                 })
                 .select(LEAGUE_COLUMNS)
                 .single();
@@ -621,7 +645,8 @@ export const api = {
                           user_id: user.id,
                           team_name: params.teamName,
                           team_color_1: params.teamColor1,
-                          team_color_2: params.teamColor2
+                          team_color_2: params.teamColor2,
+                          group_no: params.side
                       }
                     : { league_id: league.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false }
             )
@@ -637,10 +662,11 @@ export const api = {
         return { league, membership: toMembership(memberRow) };
     },
 
-    getLeagueByCode: async (code: string): Promise<League | null> => {
+    /** The league an invite leads to. `partner` is the team that sent it, when it's a partner link in a Duel league. */
+    getLeagueByCode: async (code: string): Promise<InvitedLeague | null> => {
         const { data, error } = await supabase.rpc('league_by_code', { p_code: code });
         if (error) throw error;
-        return data ? toLeague(data) : null;
+        return data ? { ...toLeague(data), partner: data.partner ?? null } : null;
     },
 
     leagueMemberCount: async (leagueId: number): Promise<number> => {
@@ -657,12 +683,14 @@ export const api = {
         code: string,
         teamName: string,
         teamColor1: string,
-        teamColor2: string
+        teamColor2: string,
+        /** The side to join (Versus), or the team to ask to be partners (Duel). */
+        group: { side?: number | null; ask?: number | null } = {}
     ): Promise<LeagueMembership> => {
         const user = await sessionUser();
         if (!user) throw new Error('Not signed in.');
         const { data, error } = await supabase
-            .rpc('join_league', { p_code: code, p_team_name: teamName, p_color_1: teamColor1, p_color_2: teamColor2 })
+            .rpc('join_league', { p_code: code, p_team_name: teamName, p_color_1: teamColor1, p_color_2: teamColor2, p_side: group.side ?? null, p_ask: group.ask ?? null })
             .select(MEMBERSHIP_SELECT)
             .single();
         if (error) {
@@ -673,6 +701,9 @@ export const api = {
                 throw new JoinLeagueError('already_member', "You're already in this league!");
             }
             if (error.message.includes('This league is full')) throw new JoinLeagueError('full', 'This league just filled up. Ask the league host if a spot opens up.');
+            // A partner's link works once.
+            if (error.message.includes('No league has that code')) throw new JoinLeagueError('full', 'Someone already used that link. Ask for a new one.');
+            if (error.message.includes('is full. Pick the other side')) throw new JoinLeagueError('side_full', error.message);
             if (error.message.includes('Your team was removed')) throw new JoinLeagueError('removed', error.message);
             throw error;
         }

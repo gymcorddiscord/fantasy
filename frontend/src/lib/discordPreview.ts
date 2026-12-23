@@ -35,6 +35,9 @@ export function previewPost(league: League, teams: number, hostName: string, pos
             any_reason_swaps: league.anyReasonSwaps,
             waiver_start_week: league.waiverStartWeek,
             other_trade_rules: league.otherTradeRules,
+            format: league.format,
+            side_names: league.sideNames,
+            placed_by: league.placedBy,
             max_teams: post.maxTeams
         },
         host_name: hostName,

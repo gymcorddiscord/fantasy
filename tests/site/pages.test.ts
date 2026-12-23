@@ -38,7 +38,6 @@ test('Why Gymcord Fantasy? opens logged out', async ({ visit }) => {
     const page = await visit('/why');
     await expect(page.getByRole('heading', { level: 1, name: 'Why Gymcord Fantasy?' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log in with Discord' })).toBeVisible();
-    // Versus leagues aren't built yet, so they stay under Coming soon.
-    await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Coming soon' }) })).toContainText('Versus');
+    await expect(page.locator('section', { has: page.getByRole('heading', { name: 'Fits your league' }) })).toContainText('Versus and Duel leagues');
     await fitsAcross(page);
 });

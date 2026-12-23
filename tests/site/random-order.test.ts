@@ -15,8 +15,7 @@ for (const style of ['Autodraft', 'Live draft']) {
         await wizard.getByLabel('Team name').fill('Host Hawks');
         await wizard.getByRole('button', { name: 'Blue' }).click();
         await wizard.getByRole('button', { name: 'White' }).click();
-        await next.click();
-        await next.click();
+        for (let i = 0; i < 3; i++) await next.click();
         await wizard.getByRole('button', { name: new RegExp(`^${style}`) }).click();
         await wizard.getByText('Snake, teams in random order').click();
         await expect(wizard.getByRole('tab', { name: 'Random' })).toHaveAttribute('aria-selected', 'true');

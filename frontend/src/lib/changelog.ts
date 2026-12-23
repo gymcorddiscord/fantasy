@@ -109,6 +109,12 @@ export const RELEASES: Release[] = [
         'Drafted early, and some picks aren\u2019t on a college roster? League hosts can fill those spots with placeholders, so every team is full. Placeholders can\u2019t go in lineups.',
         'It\u2019s for leagues that draft somewhere else, in League settings under Draft, until Week 1 locks. It also locks rosters.'
     ] },
+    { version: 'v0.3.81', date: '2026-12-23', changes: [
+        'New league formats. In Versus, the league splits into two sides. In Duel, everyone has a partner. Scores add up all season.',
+        'Players can pick a side or ask someone to be partners, the site can pick at random, or the host can decide.',
+        'The Leaderboard shows sides or pairs, and still shows individual places. Analytics has a page for your side or your pair.',
+        'Hosts can change a league’s format until Week 1 locks, in League settings under Format.'
+    ] },
     { version: 'v0.3.80', date: '2026-12-23', changes: [
         'Works better with screen readers: the league menu, the league pages, Send feedback and the gymnast stats table now say what they are.'
     ] },

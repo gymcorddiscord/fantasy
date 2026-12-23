@@ -37,7 +37,7 @@ describe('a week’s lineup', () => {
     });
 });
 
-const team = (memberId: number): LeagueTeam => ({ memberId, userId: '', teamName: `Team ${memberId}`, color1: null, color2: null, ownerName: '', draftPosition: null });
+const team = (memberId: number): LeagueTeam => ({ memberId, userId: '', teamName: `Team ${memberId}`, color1: null, color2: null, ownerName: '', draftPosition: null, group: null, ask: null });
 const week = (total: number, dropped = 0): TeamWeek => ({ total, dropped, byEvent: { vault: 0, bars: 0, beam: 0, floor: 0 }, counted: 0, scored: 0, selections: 0 });
 const table = (weeks: Record<number, TeamWeek[]>, through: number) =>
     buildStandings(Object.keys(weeks).map((id) => team(Number(id))), new Map(Object.entries(weeks).map(([id, w]) => [Number(id), new Map(w.map((x, i) => [i + 1, x]))])), through);

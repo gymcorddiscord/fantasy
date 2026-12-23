@@ -14,6 +14,9 @@ import { trendOf } from '../lib/trend';
 import { WeekLineChart } from '../components/WeekLineChart';
 import { SchoolLogo } from '../components/SchoolLogo';
 import '../styles/analytics.css';
+import { GroupAnalytics } from '../components/GroupAnalytics';
+import { ViewToggle } from '../components/GroupBoard';
+import { leagueGroups } from '../lib/groups';
 
 interface Contributor {
     gymnast: Gymnast;
@@ -36,6 +39,8 @@ export function Analytics() {
     const [view, setView] = useState<Event | 'all'>('all');
     const [showBest, setShowBest] = useState(false);
     const [loading, setLoading] = useState(true);
+    const g = useMemo(() => leagueGroups(membership?.league, teams), [membership, teams]);
+    const [who, setWho] = useState<'you' | 'group'>('you');
 
     const latestLocked = season.phase === 'preseason' ? 0 : season.phase === 'postseason' ? season.lastWeek : season.week - 1;
 
@@ -228,6 +233,7 @@ export function Analytics() {
     const effTotalBest = eff.reduce((s, x) => s + x.best, 0);
     const effPct = eff.length && effTotalBest > 0 ? (eff.reduce((s, x) => s + x.actual, 0) / effTotalBest) * 100 : null;
     const maxContribution = contributors[0]?.points || 1;
+    const inGroup = g.of[membership.id] !== undefined;
 
     return (
         <main className="page page--wide an">
@@ -238,6 +244,20 @@ export function Analytics() {
                 </p>
             </header>
 
+            {inGroup && (
+                <ViewToggle
+                    value={who}
+                    onChange={setWho}
+                    options={[
+                        ['you', 'You'],
+                        ['group', g.format === 'versus' ? 'Your side' : 'Your pair']
+                    ]}
+                />
+            )}
+            {inGroup && who === 'group' ? (
+                <GroupAnalytics g={g} league={membership.league} teams={teams} weeks={weeks} week={latestLocked} season={season.season} live={latestLive} me={membership.id} />
+            ) : (
+                <>
             <section className="an-tiles" aria-label="Season summary">
                 <div className="an-tile">
                     <span className="an-tile__label">Place</span>
@@ -406,6 +426,8 @@ export function Analytics() {
                         height={170}
                     />
                 </section>
+            )}
+                </>
             )}
         </main>
     );

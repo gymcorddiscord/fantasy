@@ -5,14 +5,18 @@ import { api, LeagueMembership } from '../lib/api';
 import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { formatCountdown, formatLock, lockAt, weekRangeLabel, weekStatus } from '../lib/season';
-import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, StandingRow, TeamWeek } from '../lib/standings';
+import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
 import { EVENT_SHORT, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { TeamBadge } from '../components/TeamBadge';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import '../styles/leaderboard.css';
+import { BoardView, PairsTop, PairsList, SidesList, VersusScore, ViewToggle, YourPlaces } from '../components/GroupBoard';
+import { formatName, groupLabel, groupStandings, leagueGroups, weeksWon } from '../lib/groups';
 import { useInactiveTeams } from '../lib/inactiveTeams';
 import { TRADE_CHOICE_LABEL, tradeChoice } from '../lib/trades';
 
+/** Every whole number from a to b. Empty when b is smaller. */
+const range = (a: number, b: number) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
 
 export function Leaderboard() {
     const { membershipId } = useParams<{ membershipId: string }>();
@@ -26,6 +30,8 @@ export function Leaderboard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    const g = useMemo(() => leagueGroups(membership?.league, teams), [membership, teams]);
+    const [view, setView] = useState<BoardView>('groups');
     const inactive = useInactiveTeams(membership);
     const removed = (memberId: number) => Boolean(inactive.of(memberId)?.removed);
 
@@ -113,6 +119,15 @@ export function Leaderboard() {
     const anyScores = standings.some((r) => (r.week?.scored ?? 0) > 0);
     const practice = practiceAndDrop && week === firstWeek;
     const second = standings.find((r) => r.rank > 1) ?? null;
+    // A league with a format but nobody in a side or pair yet shows the usual board.
+    const grouped = Object.keys(g.of).length > 0;
+    const live = status === 'live';
+    const gRows = grouped ? groupStandings(g, standings, week > firstWeek ? buildStandings(teams, weeks, week - 1, { firstWeek, practiceAndDrop, live: false }) : [], practice) : [];
+    const myGroup = gRows.find((r) => r.group.id === g.of[membership.id]);
+    const firstCounted = firstWeek + (practiceAndDrop ? 1 : 0);
+    const wins = grouped && g.format === 'versus' ? weeksWon(g, teams, weeks, range(firstCounted, live ? week - 1 : week)) : new Map<number, number>();
+    /** A team's side or partner, after its owner's name. */
+    const groupName = (id: number) => groupLabel(g, teams, id) ?? (g.format === 'versus' ? 'no side' : 'no partner');
 
     return (
         <main className="page page--wide lb">
@@ -120,6 +135,12 @@ export function Leaderboard() {
                 <div>
                     <h1 className="lb-title">{league.name}</h1>
                     <p className="lb-meta">
+                        {g.format !== 'solo' && (
+                            <>
+                                <span>{formatName(g.format)}</span>
+                                <span aria-hidden="true">·</span>
+                            </>
+                        )}
                         <span>{configLine}</span>
                         <span aria-hidden="true">·</span>
                         <span>{tradeLine}</span>
@@ -130,7 +151,7 @@ export function Leaderboard() {
                 {!isMobile && <WeekStepper membershipId={membership.id} week={week} latestLocked={latestLocked} />}
             </header>
 
-            <section className="lb-board" aria-label={`Week ${week} summary`}>
+            <section className={`lb-board${grouped && g.format === 'versus' ? ' lb-board--versus' : ''}`} aria-label={`Week ${week} summary`}>
                 <div className="lb-board__week">
                     <span className={`lb-status lb-status--${status}`}>
                         {status === 'live' ? (
@@ -145,7 +166,13 @@ export function Leaderboard() {
                     <span className="lb-board__range">{weekRangeLabel(season.season, week)}</span>
                     {status === 'live' && <span className="lb-board__hint">Totals change as scores come in.</span>}
                 </div>
-                {you && (
+                {grouped && g.format === 'versus' && <VersusScore rows={gRows} mine={myGroup?.group.id ?? null} week={week} wins={wins} state={seasonOver ? 'over' : live ? 'live' : 'final'} practice={practice} />}
+                {g.format === 'duel' && myGroup && (
+                    <div className="lb-board__you">
+                        <div className="lb-board__stat"><span className="lb-board__big">{ordinal(myGroup.rank)}</span><span className="lb-board__cap">{practice ? 'your pair, in practice' : 'your pair'}</span></div>
+                    </div>
+                )}
+                {!grouped && you && (
                     <div className="lb-board__you">
                         <div className="lb-board__stat">
                             <span className="lb-board__big">{ordinal(you.rank)}</span>
@@ -167,7 +194,7 @@ export function Leaderboard() {
                         </div>}
                     </div>
                 )}
-                {champion && champion.total > 0 && (
+                {!grouped && champion && champion.total > 0 && (
                     <div className="lb-board__top">
                         <TrophyIcon size={18} />
                         <span>
@@ -176,7 +203,8 @@ export function Leaderboard() {
                         </span>
                     </div>
                 )}
-                {!champion && topWeek && (
+                {grouped && g.format === 'duel' && <PairsTop live={live} rows={gRows} week={week} season={seasonOver ? season.season : null} />}
+                {!grouped && !champion && topWeek && (
                     <div className="lb-board__top">
                         <TrophyIcon size={18} />
                         <span>
@@ -197,8 +225,37 @@ export function Leaderboard() {
 
             {practice && <p className="lb-note">Week {week} is practice. These scores don’t count toward the season total, which starts with Week {week + 1}.</p>}
 
+            {grouped && (
+                <div className="gr-bar">
+                    <ViewToggle value={view} onChange={setView} options={[['groups', g.format === 'versus' ? 'Sides' : 'Pairs'], ['all', 'Individual']]} />
+                    {you && myGroup && !practice && g.format === 'versus' && <YourPlaces row={you} side={{ place: myGroup.members.indexOf(you) + 1, name: myGroup.group.name }} />}
+                    {you && !practice && g.format === 'duel' && <p className="gr-places">On your own, you’re <strong>{ordinal(you.rank)}</strong> of {teams.length}.</p>}
+                </div>
+            )}
             {isMobile && <p className="lb-hint">Tap a team to see its lineup.</p>}
-            {isMobile ? (
+            {grouped && view === 'groups' ? (
+                <>
+                    {g.format === 'versus' ? (
+                        <SidesList rows={gRows} me={membership.id} week={week} href={viewTeamHref} removed={removed} />
+                    ) : (
+                        <PairsList
+                            rows={gRows}
+                            me={membership.id}
+                            week={week}
+                            href={viewTeamHref}
+                            removed={removed}
+                            mark={(rank) => <RankMark rank={rank} />}
+                            move={(r) => <Movement by={r.movement} />}
+                        />
+                    )}
+                    {g.alone.length > 0 && (
+                        <p className="lb-foot">
+                            {g.format === 'versus' ? 'Not on a side: ' : 'No partner: '}
+                            {g.alone.map((t) => t.teamName).join(', ')}. {g.alone.length === 1 ? 'It’s' : 'They’re'} on the Individual list.
+                        </p>
+                    )}
+                </>
+            ) : isMobile ? (
                 <ol className="lb-list">
                     {standings.map((row) => (
                         <li key={row.team.memberId}>
@@ -210,14 +267,15 @@ export function Leaderboard() {
                                         <span className="lb-ellipsis">{row.team.teamName}</span>
                                         {removed(row.team.memberId) && <span className="lb-you">Removed</span>}
                                     </span>
+                                    {grouped && <span className="lb-card__sub">{row.team.ownerName} · {groupName(row.team.memberId)}</span>}
                                     <span className="lb-card__sub">
-                                        {row.team.ownerName} · Week {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
+                                        {!grouped && `${row.team.ownerName} · `}Week {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
                                     </span>
                                     {row.droppedWeek !== null && <span className="lb-card__sub">Drops Week {row.droppedWeek}</span>}
                                 </span>
                                 <span className="lb-card__right">
                                     <span className="lb-num lb-card__total">{fmtScore(row.total)}</span>
-                                    <Movement row={row} />
+                                    <Movement by={row.prevRank === null ? 0 : row.movement} />
                                 </span>
                             </Link>
                         </li>
@@ -261,7 +319,7 @@ export function Leaderboard() {
                                                         {removed(row.team.memberId) && <span className="lb-you">Removed</span>}
                                                     </span>
                                                     <span className="lb-team__owner">
-                                                        {row.team.ownerName}
+                                                        {row.team.ownerName}{grouped && ` · ${groupName(row.team.memberId)}`}
                                                         {row.weeklyWins > 0 && ` · ${row.weeklyWins} weekly win${row.weeklyWins === 1 ? '' : 's'}`}
                                                         {row.droppedWeek !== null && ` · drops Week ${row.droppedWeek}`}
                                                     </span>
@@ -283,7 +341,7 @@ export function Leaderboard() {
                                         </td>
                                         <td className="lb-col-num lb-col-total lb-num">{fmtScore(row.total)}</td>
                                         <td className="lb-col-move">
-                                            <Movement row={row} />
+                                            <Movement by={row.prevRank === null ? 0 : row.movement} />
                                         </td>
                                         <td className="lb-col-view">
                                             <Link to={viewTeamHref(row.team.memberId)} className="lb-view">
@@ -300,6 +358,7 @@ export function Leaderboard() {
             {standings.some((r) => removed(r.team.memberId)) && (
                 <p className="lb-foot">Removed teams had no lineup 3 weeks in a row, or the league host removed them. They keep the points they earned.</p>
             )}
+            {grouped && <p className="lb-foot">{g.format === 'versus' ? 'A side’s score is its teams’ season totals added up.' : 'A pair’s score is both partners’ season totals added up.'}</p>}
             {practiceAndDrop && !practice && (
                 <p className="lb-foot">
                     Totals leave out Week {firstWeek} (practice) and each team’s lowest week after that.
@@ -321,18 +380,18 @@ function RankMark({ rank }: { rank: number }) {
     );
 }
 
-function Movement({ row }: { row: StandingRow }) {
-    if (row.prevRank === null || row.movement === 0) {
+function Movement({ by }: { by: number }) {
+    if (by === 0) {
         return (
             <span className="lb-move lb-move--flat" aria-label="No change">
                 –
             </span>
         );
     }
-    const up = row.movement > 0;
+    const up = by > 0;
     return (
-        <span className={`lb-move lb-move--${up ? 'up' : 'down'}`} aria-label={`${up ? 'Up' : 'Down'} ${Math.abs(row.movement)} from last week`}>
-            {up ? '▲' : '▼'} {Math.abs(row.movement)}
+        <span className={`lb-move lb-move--${up ? 'up' : 'down'}`} aria-label={`${up ? 'Up' : 'Down'} ${Math.abs(by)} from last week`}>
+            {up ? '▲' : '▼'} {Math.abs(by)}
         </span>
     );
 }
@@ -379,12 +438,19 @@ function PreseasonBoard({
     lock: Date;
     now: Date;
 }) {
+    const g = leagueGroups(membership.league, teams);
     return (
         <main className="page page--wide lb">
             <header className="lb-head">
                 <div>
                     <h1 className="lb-title">{membership.league.name}</h1>
                     <p className="lb-meta">
+                        {g.format !== 'solo' && (
+                            <>
+                                <span>{formatName(g.format)}</span>
+                                <span aria-hidden="true">·</span>
+                            </>
+                        )}
                         <span>{configLine}</span>
                         <span aria-hidden="true">·</span>
                         <span>{tradeLine}</span>
@@ -422,7 +488,10 @@ function PreseasonBoard({
                                 {t.teamName}
                                 {t.memberId === membership.id && <span className="lb-you">You</span>}
                             </span>
-                            <span className="lb-team__owner">{t.ownerName}</span>
+                            <span className="lb-team__owner">
+                                {t.ownerName}
+                                {groupLabel(g, teams, t.memberId) && ` · ${groupLabel(g, teams, t.memberId)}`}
+                            </span>
                         </span>
                     </li>
                 ))}

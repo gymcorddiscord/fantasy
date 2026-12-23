@@ -143,6 +143,11 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
                 text: 'Hosts choose the team size, how many scores count, and whether to use waivers, host-approved trades, both or neither.',
             },
             {
+                icon: 'versus',
+                title: 'Versus and Duel leagues',
+                text: 'In Versus, half the league plays against the other half. In Duel, you and a partner add your scores together.',
+            },
+            {
                 icon: 'announce',
                 title: 'Easy to announce',
                 text: 'Any host can post their league in the Gymcord Discord. You see the post first, then our bot puts it up with a Join button.',
@@ -152,11 +157,6 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
     {
         title: 'Coming soon',
         items: [
-            {
-                icon: 'versus',
-                title: 'Versus and Duel leagues',
-                text: 'In Versus, half the league plays against the other half. In Duel, you and a partner add your scores together.',
-            },
             {
                 icon: 'late',
                 title: 'Late starts',
