@@ -37,7 +37,8 @@ const NEEDED: [string, bigint][] = [
     ['Embed Links', 1n << 14n],
     ['Read Message History', 1n << 16n],
     ['Manage Channels', 1n << 4n],
-    ['Manage Roles', 1n << 28n]
+    ['Manage Roles', 1n << 28n],
+    ['Pin Messages', 1n << 51n]
 ];
 const ADMIN = 1n << 3n;
 

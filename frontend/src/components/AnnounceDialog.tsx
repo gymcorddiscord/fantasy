@@ -1,11 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, DateTimePicker, Dialog, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { League } from '../lib/api';
 import { DISCORD_CHANNEL, LeagueDiscord, postLeague, removePost, TimeCommitment } from '../lib/discord';
 import { formatLock, lockAt } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
+import { useNoStrayClose } from '../lib/useNoStrayClose';
 
 const PITCH_MAX = 500;
+
+/** What a host has filled in but not saved, by league and post, so closing the form doesn't lose it. Gone when the page reloads. */
+interface Draft {
+    pitch: string;
+    time: TimeCommitment;
+    beginners: string;
+    teams: string;
+    channel: string;
+    hasDraftTime: string;
+    draftAt: Date;
+}
+const drafts = new Map<string, Draft>();
 
 /** 8 PM tomorrow, as a starting point for a draft time. */
 function nextEvening(now: Date): Date {
@@ -28,18 +41,26 @@ export function AnnounceDialog({
 }) {
     const isUp = Boolean(discord?.isUp);
     const season = useSeason();
-    const [pitch, setPitch] = useState(discord?.pitch ?? '');
-    const [time, setTime] = useState<TimeCommitment>(discord?.timeCommitment ?? 'Normal');
-    const [beginners, setBeginners] = useState(discord?.beginners ? 'Yes' : 'No');
-    const [teams, setTeams] = useState(String(league.maxTeams ?? 8));
+    const draftKey = `${league.id} ${isUp ? 'edit' : 'new'}`;
+    const kept = drafts.get(draftKey);
+    const [pitch, setPitch] = useState(kept?.pitch ?? discord?.pitch ?? '');
+    const [time, setTime] = useState<TimeCommitment>(kept?.time ?? discord?.timeCommitment ?? 'Normal');
+    const [beginners, setBeginners] = useState(kept?.beginners ?? (discord?.beginners ? 'Yes' : 'No'));
+    const [teams, setTeams] = useState(kept?.teams ?? String(league.maxTeams ?? 8));
     // Only asked while there's no channel, so a post that's up without one means the host said no.
-    const [channel, setChannel] = useState(isUp ? 'No' : 'Yes');
+    const [channel, setChannel] = useState(kept?.channel ?? (isUp ? 'No' : 'Yes'));
     // The site knows the draft time, unless the league drafts somewhere else.
     const draftsElsewhere = league.draftStyle === 'previously_drafted';
-    const [hasDraftTime, setHasDraftTime] = useState(discord?.draftAt ? 'Pick a time' : 'Not set yet');
-    const [draftAt, setDraftAt] = useState(() => (discord?.draftAt ? new Date(discord.draftAt) : nextEvening(season.now)));
+    const [hasDraftTime, setHasDraftTime] = useState(kept?.hasDraftTime ?? (discord?.draftAt ? 'Pick a time' : 'Not set yet'));
+    const [draftAt, setDraftAt] = useState(() => kept?.draftAt ?? (discord?.draftAt ? new Date(discord.draftAt) : nextEvening(season.now)));
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    // Only the X and Cancel close this form.
+    useNoStrayClose(true, { escapeCloses: false });
+    useEffect(() => {
+        drafts.set(draftKey, { pitch, time, beginners, teams, channel, hasDraftTime, draftAt });
+    }, [draftKey, pitch, time, beginners, teams, channel, hasDraftTime, draftAt]);
 
     const total = Number(teams);
     const fewest = Math.max(2, teamCount + 1);
@@ -60,6 +81,7 @@ export function AnnounceDialog({
         setError(null);
         try {
             await work();
+            drafts.delete(draftKey);
             onDone(message);
         } catch (e) {
             setError((e as Error).message);

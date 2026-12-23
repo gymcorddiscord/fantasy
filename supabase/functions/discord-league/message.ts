@@ -18,6 +18,9 @@ export interface LeagueState {
         season_ending_only: boolean | null;
         any_reason_swaps?: boolean | null;
         waiver_start_week?: number | null;
+        practice_and_drop?: boolean | null;
+        first_week?: number | null;
+        remove_inactive?: boolean | null;
         other_trade_rules: string | null;
         max_teams: number;
     };
@@ -40,6 +43,9 @@ export interface LeagueState {
         post_message_id: string | null;
         channel_id: string | null;
         given_access: string[];
+        /** The pinned rules in the league's channel, and what they said when they were last saved there. */
+        rules_message_id?: string | null;
+        rules_text?: string | null;
         /** For a draft outside the site, if the host gave a time. */
         draft_at: string | null;
     };
@@ -97,6 +103,14 @@ function tradeText({ league }: LeagueState): string {
     return lines.join('\n');
 }
 
+function seasonText({ league }: LeagueState): string {
+    const lines = league.practice_and_drop === false
+        ? ['Every week counts.']
+        : [`Week ${league.first_week ?? 1} is practice and doesn't count. After it, each team's lowest week is dropped.`];
+    if (league.remove_inactive !== false && league.trade_mode !== 'none') lines.push('A team with no lineup 3 weeks in a row is removed.');
+    return lines.join('\n');
+}
+
 export function leagueEmbed(s: LeagueState, forPost: boolean) {
     const { league, discord } = s;
     const theme = plain(league.theme_text, 200);
@@ -111,6 +125,7 @@ export function leagueEmbed(s: LeagueState, forPost: boolean) {
         { name: '🤸 Team format', value: `${league.roster_size} gymnasts per team\n${league.up_count} up / ${league.count_score} count` }
     ];
     if (forPost) fields.push({ name: '👥 Spots', value: `${s.teams} of ${league.max_teams} taken` });
+    else fields.push({ name: '🏆 Season', value: seasonText(s) });
     return {
         title: plain(league.name, 200) || 'New league',
         description: `${plain(discord.pitch)}\n\n${facts}`,
@@ -129,6 +144,16 @@ export function announcement(s: LeagueState, joinUrl: string, roleId: string | n
         allowed_mentions: { parse: [], roles: roleId ? [roleId] : [] }
     };
 }
+
+/** The first message in a league's channel. The bot pins it and keeps it up to date. */
+export function rulesMessage(s: LeagueState) {
+    return {
+        content: `Welcome to ${channelName(s.league.name, s.league.id)}! ${RULES_LINE}`,
+        embeds: [leagueEmbed(s, false)],
+        allowed_mentions: { parse: [] }
+    };
+}
+export const RULES_LINE = "Here are the league's rules.";
 
 export function channelName(name: string, id: number): string {
     const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);

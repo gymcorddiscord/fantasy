@@ -10,7 +10,7 @@
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, leagueEmbed, type LeagueState } from './message.ts';
+import { announcement, channelName, rulesMessage, RULES_LINE, type LeagueState } from './message.ts';
 import { checkSetup, findPlace, type Place } from './server.ts';
 
 export interface Config {
@@ -126,15 +126,46 @@ export function makeHandler(cfg: Config) {
                 : e;
         });
         // Saved right away, so a later failure can't leave a second channel behind.
-        await save(s.league.id, { channel_id: channel.id, guild_id: guildId, given_access: [] });
+        await save(s.league.id, { channel_id: channel.id, guild_id: guildId, given_access: [], rules_message_id: null, rules_text: null });
         s.discord.channel_id = channel.id;
         s.discord.given_access = [];
-        await discord('POST', `/channels/${channel.id}/messages`, {
-            content: `Welcome to ${channelName(s.league.name, s.league.id)}! Here are the league's rules.`,
-            embeds: [leagueEmbed(s, false)],
-            allowed_mentions: { parse: [] }
-        });
+        s.discord.rules_message_id = null;
+        s.discord.rules_text = null;
+        await syncRules(s, true);
         return channel.id;
+    }
+
+    /** Keeps one pinned message with the league's rules in its channel. A problem here never stops the rest: the next run tries again. */
+    async function syncRules(s: LeagueState, isNew = false): Promise<void> {
+        const channel = s.discord.channel_id;
+        if (!channel) return;
+        const message = rulesMessage(s);
+        const text = JSON.stringify(message);
+        if (s.discord.rules_message_id && s.discord.rules_text === text) return;
+        try {
+            let id = s.discord.rules_message_id ?? null;
+            if (!id && !isNew) {
+                // Channels from before rules were pinned: the bot's rules are the very first message. It reads no others.
+                botId ??= (await discord('GET', '/users/@me')).id as string;
+                const [first] = await discord('GET', `/channels/${channel}/messages?after=0&limit=1`);
+                if (first?.author?.id === botId && first.content?.includes(RULES_LINE)) id = first.id;
+            }
+            if (id) {
+                await discord('PATCH', `/channels/${channel}/messages/${id}`, message).catch((e) => {
+                    if (!gone(e)) throw e;
+                    id = null; // someone deleted it
+                });
+            }
+            id ??= (await discord('POST', `/channels/${channel}/messages`, message)).id as string;
+            s.discord.rules_message_id = id;
+            await save(s.league.id, { rules_message_id: id });
+            await discord('PUT', `/channels/${channel}/messages/pins/${id}`);
+            // Saved last, so a pin that failed is tried again.
+            await save(s.league.id, { rules_text: text });
+            s.discord.rules_text = text;
+        } catch (e) {
+            console.warn(`League ${s.league.id}: couldn't pin the rules.`, String(e));
+        }
     }
 
     /** Lets in everyone who is in the league, and takes out people the bot let in who have left. No roles involved. */
@@ -153,7 +184,7 @@ export function makeHandler(cfg: Config) {
             } catch (e) {
                 if (gone(e) && (e as DiscordError).code === 10003) {
                     // Someone deleted the channel. Forget it; the next post makes a new one.
-                    await save(s.league.id, { channel_id: null, given_access: [] });
+                    await save(s.league.id, { channel_id: null, given_access: [], rules_message_id: null, rules_text: null });
                     s.discord.channel_id = null;
                     return;
                 }
@@ -217,6 +248,7 @@ export function makeHandler(cfg: Config) {
             }
             if (!s.discord.channel_id && b.channel !== false) await makeChannel(s);
             await syncPeople(s);
+            await syncRules(s);
             if (s.discord.post_message_id) {
                 await syncPost(s);
             } else {
@@ -239,6 +271,7 @@ export function makeHandler(cfg: Config) {
                 try {
                     if (removePost) await takeDown(s);
                     await syncPeople(s);
+                    await syncRules(s);
                     await syncPost(s);
                 } finally {
                     await save(leagueId, { busy: false });

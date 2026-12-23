@@ -1,4 +1,5 @@
 import { canAnnounce, useDiscordPosting } from '../lib/discord';
+import { useNoStrayClose } from '../lib/useNoStrayClose';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
@@ -263,28 +264,7 @@ export function CreateLeague() {
         return () => document.removeEventListener('mousedown', onDocClick);
     }, [iconPickerOpen]);
 
-    // A stray click outside the pop-up doesn't close it, and Escape closes an open
-    // menu (icons, date, waiver day) before it closes the pop-up itself.
-    useEffect(() => {
-        if (!createLeagueOpen || created) return;
-        function onClick(e: MouseEvent) {
-            if ((e.target as Element).classList.contains('gds-dialog-backdrop')) e.stopPropagation();
-        }
-        function onKeyDown(e: KeyboardEvent) {
-            if (e.key !== 'Escape') return;
-            const openMenu = document.querySelector<HTMLElement>('.gds-dialog [aria-expanded="true"]');
-            if (!openMenu) return;
-            e.stopImmediatePropagation();
-            openMenu.click();
-            openMenu.focus();
-        }
-        document.addEventListener('click', onClick, true);
-        document.addEventListener('keydown', onKeyDown, true);
-        return () => {
-            document.removeEventListener('click', onClick, true);
-            document.removeEventListener('keydown', onKeyDown, true);
-        };
-    }, [createLeagueOpen, created]);
+    useNoStrayClose(createLeagueOpen && !created, { escapeCloses: true });
 
     const [rosterSize, setRosterSize] = useState(20);
     const [upCount, setUpCount] = useState(10);
