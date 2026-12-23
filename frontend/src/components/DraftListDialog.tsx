@@ -2,12 +2,11 @@ import { memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState 
 import { Button, CloseIcon, Dialog, DotsSixIcon, LoadingIndicator, SearchBar } from 'gymcord-design-system';
 import { api, Gymnast } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM } from '../lib/draftList';
+import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
 import { draftListGuidePending, finishDraftListGuide } from '../lib/firstRun';
 import { EventAverages } from './EventAverages';
 import { FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
-import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { useSeason } from '../lib/SeasonContext';
@@ -322,7 +321,7 @@ export function DraftListDialog({
         setAdding(true);
         try {
             const added = await gymcordAdditions(listRef.current);
-            if (added.length === 0) setNote({ text: 'Everyone on the Gymcord list is already on yours' });
+            if (added.length === 0) setNote({ text: 'Everyone healthy on the Gymcord list is already on yours' });
             else change([...listRef.current, ...added], `Added ${added.length} from the Gymcord list`);
         } catch (e) {
             setNote({ text: tradeErrorMessage(e) });
@@ -374,7 +373,7 @@ export function DraftListDialog({
 
     const selected = useMemo(() => new Set((list ?? []).map((g) => g.id)), [list]);
     const averages = hasList && <EventAverages gymnasts={list!.slice(0, rosterSize)} label={list!.length > rosterSize ? `Your top ${rosterSize}` : 'Your list'} />;
-    const canAddGymcord = Boolean(offerGymcordList && list && GYMCORD_LIST.some((id) => !selected.has(id)));
+    const canAddGymcord = useCanAddGymcord(offerGymcordList, list);
 
     return (
         <>
@@ -413,7 +412,7 @@ export function DraftListDialog({
                                 {offerGymcordList && <div className="dl-gcl">
                                     <div>
                                         <strong>Gymcord list</strong>
-                                        <span>{GYMCORD_LIST.length} gymnasts ranked by the Gymcord community</span>
+                                        <span>Healthy gymnasts ranked by the Gymcord community</span>
                                     </div>
                                     <Button variant="secondary" disabled={adding} onClick={addGymcordList}>
                                         {adding ? 'Adding' : 'Use this list'}
@@ -616,7 +615,7 @@ export function DraftListSummary({
         onEdit(paste);
     }
 
-    const canAddGymcord = offerGymcordList && list && GYMCORD_LIST.some((id) => !list.some((g) => g.id === id));
+    const canAddGymcord = useCanAddGymcord(offerGymcordList, list);
     const shown = search.rows.slice(0, limit);
     const bar = (
         <div className="dls__bar" role="status">
@@ -655,7 +654,7 @@ export function DraftListSummary({
                             <Button disabled={adding} onClick={addGymcordList}>
                                 {adding ? 'Adding' : 'Start with the Gymcord list'}
                             </Button>
-                            <p className="dls__sub">{GYMCORD_LIST.length} gymnasts ranked by the Gymcord community. Reorder it however you like.</p>
+                            <p className="dls__sub">Healthy gymnasts ranked by the Gymcord community. Reorder it however you like.</p>
                         </>
                     )}
                     <div className="dls__starts">
