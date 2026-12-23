@@ -55,6 +55,13 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.98', date: '2026-12-23', designFixes: [
         'On phones, the menu and the event tabs on Lineups no longer jump while you scroll. The row with the week scrolls away with the page, and it\u2019s back at the top.'
     ] },
+    { version: 'v0.3.97', date: '2026-12-23', changes: [
+        'When you create a league, Live draft is now first and already chosen. Autodraft is second, and We draft ourselves is third.'
+    ], designFixes: [
+        'When you create a league, the outline around your choice is now even on every side and corner.'
+    ], fixes: [
+        'If you create a second league right after the first, the pick order starts on random again.'
+    ] },
     { version: 'v0.3.96', date: '2026-12-23', changes: [
         'When something big is added, a What\u2019s new pop-up shows it once, the next time you open the site.'
     ] },

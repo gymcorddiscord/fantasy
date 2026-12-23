@@ -4,7 +4,7 @@ import { expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
-test('a host starts a live draft league from Create League', async ({ visit, db }) => {
+test('a host starts a live draft league from Create League', async ({ visit, db }, info) => {
     const host = await addPlayer(db, 'Host');
     const page = await visit('/join', host);
     await page.getByRole('button', { name: 'Start a league' }).click();
@@ -14,7 +14,11 @@ test('a host starts a live draft league from Create League', async ({ visit, db 
     await wizard.getByRole('button', { name: 'Blue' }).click();
     await wizard.getByRole('button', { name: 'White' }).click();
     for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Live draft/ }).click();
+    // Live draft is first and already chosen, so the host only has to go on.
+    await expect(wizard.locator('.choice-card__title')).toHaveText(['Live draft', 'Autodraft', 'We draft ourselves']);
+    await expect(wizard.getByRole('button', { name: /^Live draft/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(wizard.getByText(/^Live draft time/)).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-draft-step.png` });
     await wizard.getByRole('button', { name: /^Next/ }).click();
     await wizard.getByRole('button', { name: /^Create/ }).click();
     await expect(page.getByRole('heading', { name: 'Draft Night is ready' })).toBeVisible();
@@ -92,4 +96,20 @@ test('phones and laptops in one draft: a pause, an undo, a reload and a no-show'
     for (const page of pages) await fitsAcross(page);
     expect((await db.query('select count(distinct gymnast_id)::int as n from roster_gymnasts where league_id = $1', [league.id])).rows).toEqual([{ n: 20 }]);
     expect((await db.query('select autodraft_completed_at is not null as done from leagues where id = $1', [league.id])).rows).toEqual([{ done: true }]);
+});
+
+test.describe('after the last day to draft on the site', () => {
+    test.use({ moment: 'season' });
+    test('Create League starts on drafting ourselves', async ({ visit, db }) => {
+        const page = await visit('/join', await addPlayer(db, 'Host'));
+        await page.getByRole('button', { name: 'Start a league' }).click();
+        const wizard = page.getByRole('dialog');
+        await wizard.getByLabel('League name').fill('Late Start');
+        await wizard.getByLabel('Team name').fill('Host Hawks');
+        await wizard.getByRole('button', { name: 'Blue' }).click();
+        await wizard.getByRole('button', { name: 'White' }).click();
+        for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+        await expect(wizard.getByRole('button', { name: /^Live draft/ })).toBeDisabled();
+        await expect(wizard.getByRole('button', { name: /^We draft ourselves/ })).toHaveAttribute('aria-pressed', 'true');
+    });
 });
