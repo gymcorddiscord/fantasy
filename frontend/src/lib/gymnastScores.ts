@@ -1,0 +1,125 @@
+import { EVENTS, Event } from './lineups';
+import { supabase } from './supabase';
+
+/** One of her meets, with every score from it. */
+export interface MeetScores {
+    date: string | null;
+    /** "vs LSU", "@ Utah" or "SEC Championships". Null if we don't know. */
+    meet: string | null;
+    scores: Partial<Record<Event, number>>;
+}
+
+export interface SeasonScores {
+    season: number;
+    /** The school she competed for, if it isn't the one she's at now. */
+    school: string | null;
+    /** Newest first. */
+    meets: MeetScores[];
+    /** How many meets her school has scores from, plus any she went to on her own. Null if we don't know. */
+    teamMeets: number | null;
+}
+
+interface SchoolMeets {
+    school: string | null;
+    /** Dates her school competed. */
+    dates: string[];
+    /** What to call each meet, by date. */
+    names: Map<string, string>;
+}
+
+// The database has no 2026 meets, only scores. They're all over, so they come with the site instead (loaded when needed).
+async function meets2026(gymnastId: number, teamId: number): Promise<SchoolMeets> {
+    const file = (await import('./meets2026.json')).default;
+    const from = (file.movedFrom as Record<string, number>)[gymnastId];
+    const meets = (file.meets as unknown as Record<string, [date: string, kind: 'h' | 'a' | 'n', name: string, individualsOnly?: 1][]>)[from ?? teamId] ?? [];
+    return {
+        school: from ? (file.names as Record<string, string>)[from] : null,
+        dates: meets.filter((m) => !m[3]).map((m) => m[0]),
+        names: new Map(meets.map(([date, kind, name]) => [date, kind === 'h' ? `vs ${name}` : kind === 'a' ? `@ ${name}` : name]))
+    };
+}
+
+async function currentMeets(gymnastId: number, teamId: number, season: number): Promise<SchoolMeets> {
+    const [scoresIn, schedule] = await Promise.all([
+        supabase.from('team_scores_in').select('meet_date').eq('season_year', season).eq('ncaa_team_id', teamId).not('meet_date', 'is', null),
+        supabase.from('gymnast_meet_schedule').select('meet_date, opponent, location, meet_format').eq('season_year', season).eq('gymnast_id', gymnastId)
+    ]);
+    if (scoresIn.error) throw scoresIn.error;
+    const names = new Map<string, string>();
+    for (const m of schedule.data ?? []) {
+        if (m.opponent) names.set(m.meet_date, m.location === 'home' ? `vs ${m.opponent}` : m.meet_format === 'dual' ? `@ ${m.opponent}` : m.opponent);
+    }
+    return { school: null, dates: scoresIn.data.map((r) => r.meet_date), names };
+}
+
+/** Every score from this season, or from last season if she has none yet. Null if she has none from either. */
+export async function loadSeasonScores(gymnastId: number, teamId: number, season: number): Promise<SeasonScores | null> {
+    const { data, error } = await supabase
+        .from('gymnast_event_scores_all')
+        .select('season_year, week_number, event, score, meet_date')
+        .eq('gymnast_id', gymnastId)
+        .in('season_year', [season, season - 1])
+        .neq('event', 'aa')
+        .order('meet_date')
+        .order('week_number');
+    if (error) throw error;
+    if (data.length === 0) return null;
+    const used = data.some((r) => r.season_year === season) ? season : season - 1;
+
+    const byMeet = new Map<string, MeetScores>();
+    for (const r of data) {
+        if (r.season_year !== used || !EVENTS.includes(r.event)) continue;
+        const key = `${r.meet_date}|${r.week_number}`;
+        const meet = byMeet.get(key) ?? { date: r.meet_date, meet: null, scores: {} as MeetScores['scores'] };
+        const e = r.event as Event;
+        meet.scores[e] = Math.max(meet.scores[e] ?? 0, Number(r.score));
+        byMeet.set(key, meet);
+    }
+    const meets = [...byMeet.values()].reverse();
+
+    // An older season's meets can't be looked up by school, since she may have moved.
+    const loading = used === 2026 ? meets2026(gymnastId, teamId) : used === season ? currentMeets(gymnastId, teamId, used) : null;
+    // Her scores matter most: show them even if this part doesn't load.
+    const school = await loading?.catch(() => null);
+    for (const m of meets) m.meet = (m.date && school?.names.get(m.date)) || null;
+    return {
+        season: used,
+        school: school?.school ?? null,
+        meets,
+        teamMeets: school ? new Set([...school.dates, ...meets.map((m) => m.date).filter(Boolean)]).size : null
+    };
+}
+
+export interface EventSummary {
+    average: number;
+    median: number;
+    high: number;
+    last: number;
+    /** Oldest first. */
+    scores: number[];
+}
+
+/** Each event she has scores on, with the same numbers as gymnast_event_season_metrics in the database. */
+export function summarize(meets: MeetScores[]): (EventSummary & { event: Event })[] {
+    return EVENTS.flatMap((event) => {
+        const summary = summarizeEvent(meets, event);
+        return summary ? [{ event, ...summary }] : [];
+    });
+}
+
+function summarizeEvent(meets: MeetScores[], event: Event): EventSummary | null {
+    const scores = meets.map((m) => m.scores[event]).filter((s): s is number => s != null).reverse();
+    if (scores.length === 0) return null;
+    const sorted = [...scores].sort((a, b) => a - b);
+    const mid = sorted.length >> 1;
+    // Scores have at most 4 decimals, so whole numbers keep the rounding exact.
+    const round = (tenThousandths: number, count: number) => Math.round(tenThousandths / count / 10 + 1e-9) / 1000;
+    const whole = (n: number) => Math.round(n * 10000);
+    return {
+        average: round(scores.reduce((a, s) => a + whole(s), 0), scores.length),
+        median: sorted.length % 2 ? round(whole(sorted[mid]), 1) : round(whole(sorted[mid - 1]) + whole(sorted[mid]), 2),
+        high: sorted[sorted.length - 1],
+        last: scores[scores.length - 1],
+        scores
+    };
+}

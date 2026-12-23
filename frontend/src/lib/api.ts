@@ -481,27 +481,6 @@ export const api = {
         return { count: gymnasts.length, gymnasts };
     },
 
-    weeklyScores: async (
-        gymnastId: number,
-        seasonYear = 2026
-    ): Promise<Record<'vault' | 'bars' | 'beam' | 'floor', { week: number; score: number }[]>> => {
-        const { data, error } = await supabase
-            .from('scores')
-            .select('event, week_number, score')
-            .eq('gymnast_id', gymnastId)
-            .eq('season_year', seasonYear)
-            .order('week_number');
-        if (error) throw error;
-
-        const byEvent: Record<'vault' | 'bars' | 'beam' | 'floor', { week: number; score: number }[]> = {
-            vault: [], bars: [], beam: [], floor: []
-        };
-        for (const row of data || []) {
-            byEvent[row.event as 'vault' | 'bars' | 'beam' | 'floor']?.push({ week: row.week_number, score: row.score });
-        }
-        return byEvent;
-    },
-
     // Every metric (Average/Median/Most Recent/High/Avg-Home/Avg-Away/
     // Rolling-3) x category (VT/UB/BB/FX/AA) for a batch of gymnasts,
     // read straight from the gymnast_event_season_metrics SQL view — see

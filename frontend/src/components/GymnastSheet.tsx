@@ -2,73 +2,28 @@ import { ReactNode, useEffect, useState } from 'react';
 import { injuryLabel } from '../lib/injury';
 import { Button, Dialog, LoadingIndicator } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
-import { supabase } from '../lib/supabase';
-import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore } from '../lib/lineups';
+import { EVENTS, EVENT_LONG, EVENT_SHORT, MeetScheduleEntry, fmtScore } from '../lib/lineups';
+import { SeasonScores, loadSeasonScores, summarize } from '../lib/gymnastScores';
 import { meetWhenLocal } from '../lib/season';
 import { useClubHighs } from '../lib/clubHighs';
 import { useSeason } from '../lib/SeasonContext';
 import { SchoolLogo } from './SchoolLogo';
+import { ScoreList, meetCount } from './ScoreList';
 import { Sparkline } from './Sparkline';
-
-interface EventStats {
-    average: number | null;
-    median: number | null;
-    high: number | null;
-    last: number | null;
-    meets: number;
-    weekly: { week: number; score: number }[];
-}
 
 const CLASS_LABEL: Record<string, string> = { FR: 'Freshman', SO: 'Sophomore', JR: 'Junior', SR: 'Senior', GR: 'Graduate', '5TH': '5th year' };
 
-async function loadStats(gymnastId: number, season: number): Promise<Record<Event, EventStats>> {
-    const [{ data: metrics }, { data: weeks }] = await Promise.all([
-        supabase
-            .from('gymnast_event_season_metrics')
-            .select('event, average_score, median_score, high_score, most_recent_score, meet_count')
-            .eq('gymnast_id', gymnastId)
-            .eq('season_year', season),
-        supabase
-            .from('gymnast_event_week_scores')
-            .select('event, week_number, score')
-            .eq('gymnast_id', gymnastId)
-            .eq('season_year', season)
-            .order('week_number')
-    ]);
-    const out = {} as Record<Event, EventStats>;
-    for (const e of EVENTS) out[e] = { average: null, median: null, high: null, last: null, meets: 0, weekly: [] };
-    const n = (v: unknown) => (v == null ? null : Number(v));
-    for (const m of metrics || []) {
-        if (!(m.event in out)) continue;
-        out[m.event as Event] = {
-            ...out[m.event as Event],
-            average: n(m.average_score),
-            median: n(m.median_score),
-            high: n(m.high_score),
-            last: n(m.most_recent_score),
-            meets: Number(m.meet_count ?? 0)
-        };
-    }
-    for (const w of weeks || []) {
-        if (w.event in out) out[w.event as Event].weekly.push({ week: w.week_number, score: Number(w.score) });
-    }
-    return out;
-}
-
-function trendNote(weekly: { score: number }[]): string | null {
-    if (weekly.length < 3) return null;
-    const last3 = weekly.slice(-3).map((w) => w.score);
-    const avgAll = weekly.reduce((a, b) => a + b.score, 0) / weekly.length;
-    const avg3 = last3.reduce((a, b) => a + b, 0) / 3;
-    if (avg3 - avgAll > 0.03) return 'Trending up';
-    if (avgAll - avg3 > 0.03) return 'Trending down';
-    return 'Steady';
+function trendNote(scores: number[]): string | null {
+    if (scores.length < 3) return null;
+    const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+    const change = average(scores.slice(-3)) - average(scores);
+    return change > 0.03 ? 'Trending up' : change < -0.03 ? 'Trending down' : 'Steady';
 }
 
 /**
  * Everything worth knowing about one gymnast before you put her up: this
- * week's meet(s), and each event's numbers this season (or last season's,
- * before she's competed). Opens from a tap on her name anywhere.
+ * week's meet(s), each event's numbers, and every score behind them, from this
+ * season (or last season, before she's competed). Opens from a tap on her name anywhere.
  */
 export function GymnastSheet({
     gymnast,
@@ -91,23 +46,21 @@ export function GymnastSheet({
     actions?: ReactNode;
     onClose: () => void;
 }) {
-    const [stats, setStats] = useState<{ season: number; byEvent: Record<Event, EventStats> } | null>(null);
+    // Undefined while loading, null if she has no scores.
+    const [stats, setStats] = useState<SeasonScores | null | undefined>();
+    const [failed, setFailed] = useState(false);
 
     const clubHighs = useClubHighs(gymnast != null);
 
     useEffect(() => {
         if (!gymnast) return;
         let cancelled = false;
-        setStats(null);
-        (async () => {
-            let byEvent = await loadStats(gymnast.id, season);
-            let usedSeason = season;
-            if (EVENTS.every((e) => byEvent[e].meets === 0)) {
-                byEvent = await loadStats(gymnast.id, season - 1);
-                usedSeason = season - 1;
-            }
-            if (!cancelled) setStats({ season: usedSeason, byEvent });
-        })();
+        setStats(undefined);
+        setFailed(false);
+        loadSeasonScores(gymnast.id, gymnast.team.id, season).then(
+            (s) => !cancelled && setStats(s),
+            () => !cancelled && setFailed(true)
+        );
         return () => {
             cancelled = true;
         };
@@ -116,6 +69,7 @@ export function GymnastSheet({
     if (!gymnast) return null;
     const events = EVENTS.filter((e) => gymnast.events[e]);
     const club = clubHighs.get(gymnast.id);
+    const summaries = stats ? summarize(stats.meets) : [];
 
     return (
         <Dialog open onClose={onClose} ariaLabel={`${gymnast.firstName} ${gymnast.lastName}`} size="lg" actions={actions}>
@@ -175,11 +129,14 @@ export function GymnastSheet({
                 <section className="gsheet__section">
                     <h4 className="gsheet__label">
                         {stats && stats.season !== season ? `Last season (${stats.season})` : `${season} season`}
+                        {stats?.school && ` at ${stats.school}`}
                     </h4>
-                    {!stats ? (
+                    {failed ? (
+                        <p className="gsheet__note">Couldn't load her scores. Check your connection and try again.</p>
+                    ) : stats === undefined ? (
                         <LoadingIndicator />
-                    ) : events.length === 0 ? (
-                        <p className="gsheet__note">{club ? 'No college scores yet.' : "We don't have her events yet."}</p>
+                    ) : stats === null ? (
+                        <p className="gsheet__note">{club ? 'No college scores yet.' : `We don't have any scores for her from ${season - 1} or ${season}.`}</p>
                     ) : (
                         <div className="gsheet__table-wrap">
                             <table className="gsheet__table">
@@ -190,30 +147,26 @@ export function GymnastSheet({
                                         <th>Median</th>
                                         <th>High</th>
                                         <th>Last</th>
-                                        <th className="gsheet__hide-sm">Meets</th>
+                                        <th>Meets</th>
                                         <th className="gsheet__trend-col">Trend</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {events.map((e) => {
-                                        const s = stats.byEvent[e];
-                                        const trend = trendNote(s.weekly);
-                                        return (
-                                            <tr key={e}>
-                                                <th scope="row" title={EVENT_LONG[e]}>
-                                                    {EVENT_SHORT[e]}
-                                                </th>
-                                                <td>{fmtScore(s.average)}</td>
-                                                <td>{fmtScore(s.median)}</td>
-                                                <td>{fmtScore(s.high)}</td>
-                                                <td>{fmtScore(s.last)}</td>
-                                                <td className="gsheet__hide-sm">{s.meets || '—'}</td>
-                                                <td className="gsheet__trend-col">
-                                                    {s.weekly.length >= 2 ? <Sparkline values={s.weekly.map((w) => w.score)} label={trend ?? undefined} /> : <span className="gsheet__muted">—</span>}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
+                                    {summaries.map((s) => (
+                                        <tr key={s.event}>
+                                            <th scope="row" title={EVENT_LONG[s.event]}>
+                                                {EVENT_SHORT[s.event]}
+                                            </th>
+                                            <td>{fmtScore(s.average)}</td>
+                                            <td>{fmtScore(s.median)}</td>
+                                            <td>{fmtScore(s.high)}</td>
+                                            <td>{fmtScore(s.last)}</td>
+                                            <td className="gsheet__count">{meetCount(stats, s)}</td>
+                                            <td className="gsheet__trend-col">
+                                                {s.scores.length >= 2 ? <Sparkline values={s.scores} label={trendNote(s.scores) ?? undefined} /> : <span className="gsheet__muted">—</span>}
+                                            </td>
+                                        </tr>
+                                    ))}
                                 </tbody>
                             </table>
                         </div>
@@ -227,6 +180,8 @@ export function GymnastSheet({
                         </p>
                     )}
                 </section>
+
+                {stats && <ScoreList stats={stats} summaries={summaries} />}
 
                 {club && (
                     <section className="gsheet__section">

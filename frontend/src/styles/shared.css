@@ -156,8 +156,13 @@ img.school-logo {
 .gsheet__trend-col { width: 90px; }
 .gsheet__muted { color: var(--text-tertiary); }
 .gsheet__note { font-size: 0.82rem; color: var(--text-tertiary); margin: 0; }
+.gsheet__table .gsheet__count { font-family: inherit; white-space: nowrap; }
+.gsheet__table--scores tbody th { white-space: normal; font-size: 0.85rem; line-height: 1.35; padding-block: 6px; }
+.gsheet__date { display: inline-block; min-width: 6.4em; color: var(--text-primary); white-space: nowrap; }
+.gsheet__meet { font-weight: 400; color: var(--text-secondary); }
+.gsheet__table--scores td { width: 4.6em; }
 @media (max-width: 560px) {
-    .gsheet__hide-sm { display: none; }
+    .gsheet__date { display: block; }
 }
 
 /* ---------- Test-site strip + time travel ---------- */

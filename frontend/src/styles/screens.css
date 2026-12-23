@@ -138,8 +138,10 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 @media (max-width: 480px) {
     .gsheet__table { font-size: 0.82rem; }
     .gsheet__table :is(th, td) { padding-inline: 4px; }
-    .gsheet__trend-col { width: 68px; }
+    .gsheet__trend-col { width: 56px; }
+    .gsheet__table .sparkline svg { width: 48px; }
     .gsheet__table .sparkline__label { display: none; }
+    .gsheet__table--scores td { width: 3.9em; }
     .gsheet__meets li { flex-wrap: wrap; gap: 2px 8px; }
 }
 
@@ -173,6 +175,8 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 @media (max-width: 380px) {
     .gds-dialog .tr-pick--drop .tr-g__evs, .gds-dialog .tr-pick-list .tr-pick .tr-g__evs { grid-template-columns: repeat(4, auto); }
     .gsheet__table :is(th, td) { padding-inline: 2px; }
+    /* How many meets matters more than the line, and every score is listed below. */
+    .gsheet__table .gsheet__trend-col { display: none; }
     .ea__avg { font-size: 0.74rem; letter-spacing: -0.02em; }
     .gds-dialog .pf__panel { padding-inline: 10px; }
     .pf__row { gap: 6px; }
