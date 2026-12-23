@@ -45,6 +45,13 @@ export const RELEASES: Release[] = [
         'Tap a gymnast to see every score with its date and meet, newest first. Until she competes in 2027, you see her 2026 scores.',
         'Next to each average you can see how many meets it comes from, like \u201c5 of 6\u201d. It counts the meets her school competed in, and it shows on phones too.'
     ] },
+    { version: 'v0.3.109', date: '2026-12-23', changes: [
+        'When you choose gymnasts for a waiver claim, a trade or your draft list, the filter menu now lets you pick several schools and several conferences.',
+        'You can also sort that list by last name, A to Z. Both work in the live draft too.',
+        'Opening the school or conference list now gives it the whole menu, on Gymnast stats too, so you see more of it at once.'
+    ], designFixes: [
+        'In the live draft, the VT, UB, BB and FX labels no longer cover the top of the filter menu.'
+    ] },
     { version: 'v0.3.108', date: '2026-12-23', changes: [
         'You can share a picture of your team any time in the season. Tap the share button on Lineups, or Share your team in the More menu.',
         'Copy picture and Download have icons now.',
