@@ -280,6 +280,17 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: <p>A draft on this site has to be by {formatLock(autodraftDeadline(season.season))}, the day before Week 1 locks.</p>
                 },
                 {
+                    // Not built yet (planned for early January 2027). Reword as available when it ships.
+                    q: 'Can I start a league after the season begins?',
+                    a: (
+                        <p>
+                            Not yet, but it’s coming in January. You’ll be able to create a league and draft until January 31. Your league will start with the first Friday
+                            lock after the day your draft finishes, and earlier meets won’t count for anyone in it. If you finish on Tuesday, January 19, you’d start in Week 3,
+                            which locks Friday, January 22. For now, plan to draft before Week 1 locks.
+                        </p>
+                    )
+                },
+                {
                     q: 'Can I change the rules later?',
                     a: (
                         <p>
