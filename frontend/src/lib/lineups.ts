@@ -181,6 +181,25 @@ export async function fetchWeekScores(gymnastIds: number[], seasonYear: number, 
     return (data || []).map((r) => ({ gymnastId: r.gymnast_id, event: r.event, score: Number(r.score) }));
 }
 
+// How many weeks back the trend lines go.
+export const TREND_WEEKS = 5;
+
+/** Every score from `fromWeek` to `toWeek`, oldest week first. One request, however many weeks. */
+export async function fetchScoresBetween(gymnastIds: number[], seasonYear: number, fromWeek: number, toWeek: number): Promise<(WeekScoreRow & { week: number })[]> {
+    if (gymnastIds.length === 0 || toWeek < fromWeek) return [];
+    const { data, error } = await supabase
+        .from('gymnast_event_week_scores')
+        .select('gymnast_id, event, score, week_number')
+        .eq('season_year', seasonYear)
+        .gte('week_number', fromWeek)
+        .lte('week_number', toWeek)
+        .in('gymnast_id', gymnastIds)
+        // Newest first, so if a huge roster ever hits the 1,000-row limit only the oldest weeks are cut.
+        .order('week_number', { ascending: false });
+    if (error) throw error;
+    return (data || []).map((r) => ({ gymnastId: r.gymnast_id, event: r.event, score: Number(r.score), week: r.week_number })).reverse();
+}
+
 /** "school|date|event" for every score that has loaded this week, for the schools asked about. */
 export type ScoresIn = Set<string>;
 
