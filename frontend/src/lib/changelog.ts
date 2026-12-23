@@ -112,6 +112,9 @@ export const RELEASES: Release[] = [
         'The Announce on Discord form no longer closes when you click outside it. If you close it, what you filled in is still there when you come back.',
         'The bot now pins the league\u2019s rules in its private Discord channel, and updates them when the host changes the settings.'
     ] },
+    { version: 'v0.3.64', date: '2026-12-23', changes: [
+        'Past lineups and Analytics now use the gymnasts each team had that week, so points stay put after a trade.'
+    ] },
     { version: 'v0.3.63', date: '2026-12-23', changes: [
         'You now need to log in with Discord to send feedback, which keeps spam out.',
         'Credits now thank Harry Coo and more early testers.'
