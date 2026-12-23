@@ -68,6 +68,8 @@ img.school-logo {
 }
 /* The link's tap area fills the toast's height. */
 .toast a { pointer-events: auto; display: inline-block; margin: -10px -14px -10px 0; padding: 10px 14px; color: inherit; text-decoration: underline; }
+.toast:has(button) { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.toast button { flex: none; pointer-events: auto; margin: -10px -14px -10px 0; padding: 12px 14px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .toast--success { border-left-color: var(--success); }
 .toast--warning { border-left-color: var(--warning); }
 @keyframes toast-in {

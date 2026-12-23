@@ -46,9 +46,12 @@ import {
     fmtScore,
     lineupWriteErrorMessage,
     ordinal,
+    picksOn,
     replaceWeeks,
     setSelection,
-    weeksWithSelections
+    topPicks,
+    weeksWithSelections,
+    withEventPicks
 } from '../lib/lineups';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
@@ -182,6 +185,9 @@ export function Lineups() {
     const [bulkBusy, setBulkBusy] = useState(false);
     const [savedAt, setSavedAt] = useState<Date | null>(null);
     const pending = useRef(0);
+    // The lineup on screen, so an Undo tapped after moving to another week doesn't show there.
+    const shownLineup = useRef('');
+    shownLineup.current = `${viewing?.id}:${viewedWeek}`;
     const [saving, setSaving] = useState(false);
 
     const tbodyRef = useRef<HTMLTableSectionElement>(null);
@@ -397,6 +403,7 @@ export function Lineups() {
             if (isOwnTeam && locked) toast(`Week ${viewedWeek} is locked.`, 'warning');
             return;
         }
+        if (bulkBusy) return;
         const checked = !(selections.get(g.id)?.has(event) ?? false);
         if (checked && counts[event] >= upCount) {
             toast(`${EVENT_LONG[event]} is full.`, 'warning');
@@ -461,6 +468,84 @@ export function Lineups() {
         } finally {
             setBulkBusy(false);
             setConfirm(null);
+        }
+    }
+
+    // Phones show one event at a time, so it picks for that one. Computers show all four.
+    const topEvents = isMobile ? [mobileEvent] : EVENTS;
+
+    /** Puts up the best gymnasts by the score on screen, leaving out anyone injured, on a bye week or who doesn't compete the event. */
+    async function selectTop() {
+        if (!viewing) return;
+        if (isWeekLocked(season.season, viewedWeek, now())) {
+            toast(`Week ${viewedWeek} just locked.`, 'warning');
+            return;
+        }
+        const ready = roster.map((r) => r.gymnast).filter((g) => !unlikelyToScore(g));
+        const picks: Partial<Record<Event, number[]>> = {};
+        const before: Partial<Record<Event, number[]>> = {};
+        for (const e of topEvents) {
+            const top = topPicks(
+                ready.filter((g) => eventsOf(g)[e] !== 'no').map((g) => ({ gymnastId: g.id, value: valueOf(g, e).value })),
+                upCount
+            );
+            // Nobody to put up: leave that event as it is.
+            if (top.length === 0) continue;
+            picks[e] = top;
+            before[e] = picksOn(selections, e);
+        }
+        const picked = topEvents.filter((e) => picks[e]);
+        const onEvents = (events: Event[]) => new Intl.ListFormat('en-US').format(events.map((e) => EVENT_LONG[e].toLowerCase()));
+        if (picked.length === 0) {
+            toast(`Nobody who can score this week has a score to go by on ${onEvents(topEvents)}.`, 'info');
+            return;
+        }
+        if (picked.every((e) => picks[e]!.length === before[e]!.length && picks[e]!.every((id) => before[e]!.includes(id)))) {
+            toast(`Your top gymnasts are already up on ${onEvents(picked)}.`, 'info');
+            return;
+        }
+
+        const by = metric === 'nqs' ? 'NQS' : METRIC_OPTIONS.find((o) => o.value === metric)!.label.toLowerCase();
+        const full = picked.length === topEvents.length && picked.every((e) => picks[e]!.length === upCount);
+        const message = full
+            ? `Put up your top ${upCount} on ${onEvents(picked)}, by ${by}.`
+            : `Put up ${new Intl.ListFormat('en-US').format(picked.map((e) => `${picks[e]!.length} on ${EVENT_LONG[e].toLowerCase()}`))}, by ${by}. The rest are injured, on a bye week or have no score there.`;
+        const lineup = shownLineup.current;
+        const undo = async () => {
+            setBulkBusy(true);
+            beginSave();
+            try {
+                // Only these events go back, so later changes to the others stay.
+                const restored = withEventPicks(await fetchSelections(viewing.id, season.season, viewedWeek), before);
+                await replaceWeeks(viewing.id, season.season, [viewedWeek], restored);
+                if (shownLineup.current === lineup) setSelections(restored);
+                endSave(true);
+                toast('Your earlier picks are back.', 'success');
+            } catch (err) {
+                endSave(false);
+                toast(lineupWriteErrorMessage(err), 'warning');
+            } finally {
+                setBulkBusy(false);
+            }
+        };
+
+        setBulkBusy(true);
+        beginSave();
+        const next = withEventPicks(selections, picks);
+        setSelections(next);
+        try {
+            await replaceWeeks(viewing.id, season.season, [viewedWeek], next);
+            endSave(true);
+            toast(message, 'success', { label: 'Undo', onClick: undo });
+            if (inactive.of(viewing.id)) inactive.reload();
+        } catch (err) {
+            endSave(false);
+            toast(lineupWriteErrorMessage(err), 'warning');
+            // The save may have gone through even though the reply was lost, so show what's really saved.
+            const saved = await fetchSelections(viewing.id, season.season, viewedWeek).catch(() => selections);
+            if (shownLineup.current === lineup) setSelections(saved);
+        } finally {
+            setBulkBusy(false);
         }
     }
 
@@ -563,6 +648,7 @@ export function Lineups() {
                 {isMobile && isOwnTeam && (
                     <p className="lu-team">
                         <strong>{viewing.teamName}</strong> <span>{league.name}</span>
+                        {editable && <SaveState saving={saving} savedAt={savedAt} />}
                     </p>
                 )}
                 <WeekRibbon
@@ -572,7 +658,7 @@ export function Lineups() {
                     results={results}
                     upCount={upCount}
                     counts={counts}
-                    editable={editable}
+                    showSave={editable && !isMobile}
                     saving={saving}
                     savedAt={savedAt}
                 />
@@ -605,6 +691,9 @@ export function Lineups() {
                         {!results && (
                             <LineupMenu
                                 items={[
+                                    ...(editable
+                                        ? [{ label: `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
+                                        : []),
                                     { label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
                                     ...(editable && viewedWeek > 1 ? [{ label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
                                     ...(editable
@@ -953,6 +1042,14 @@ function LineupMenu({ items }: { items: { label: string; disabled: boolean; onSe
     );
 }
 
+function SaveState({ saving, savedAt }: { saving: boolean; savedAt: Date | null }) {
+    return (
+        <span className="lu-save" aria-live="polite">
+            {saving ? 'Saving' : savedAt ? 'Saved' : ''}
+        </span>
+    );
+}
+
 function WeekRibbon(props: {
     season: number;
     week: number;
@@ -960,11 +1057,12 @@ function WeekRibbon(props: {
     results: WeekBreakdown | null;
     upCount: number;
     counts: Record<Event, number>;
-    editable: boolean;
+    /** Phones show it beside the team name, where there's room. */
+    showSave: boolean;
     saving: boolean;
     savedAt: Date | null;
 }) {
-    const { season, week, status, results, editable, saving, savedAt } = props;
+    const { season, week, status, results, showSave, saving, savedAt } = props;
     const lock = lockAt(season, week);
     const msLeft = lock.getTime() - now().getTime();
     const urgent = status === 'open' && msLeft < 24 * 3600 * 1000;
@@ -989,11 +1087,8 @@ function WeekRibbon(props: {
                         {fmtScore(results.total)}
                         <span className="lu-ribbon__score-label">{results.hasAnyScores ? (status === 'live' ? 'so far' : 'points') : 'no scores yet'}</span>
                     </span>
-                ) : editable ? (
-                    <span className="lu-ribbon__save" aria-live="polite">
-                        {saving ? 'Saving' : ''}
-                        {!saving && savedAt && <span className="lu-ribbon__saved">Saved</span>}
-                    </span>
+                ) : showSave ? (
+                    <SaveState saving={saving} savedAt={savedAt} />
                 ) : null}
             </div>
         </section>

@@ -44,6 +44,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.78', date: '2026-12-23', changes: [
         'New page, Why Gymcord Fantasy?, about what the site does and what\u2019s coming.'
     ] },
+    { version: 'v0.3.77', date: '2026-12-23', changes: [
+        'Lineups can pick for you: tap the three dots, then Select top. It puts up your best healthy gymnasts who have a meet, by the score you\u2019re viewing, and you can undo it.'
+    ] },
     { version: 'v0.3.76', date: '2026-12-23', changes: [
         'League hosts have a third way to limit the draft: one gymnast per school on each team. Find it beside freshmen only and one conference.',
         'The draft skips schools a team already has. Waiver claims and trades for someone from the same school have to replace her.'
