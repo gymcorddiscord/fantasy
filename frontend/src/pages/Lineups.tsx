@@ -56,6 +56,7 @@ import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useInactiveTeams } from '../lib/inactiveTeams';
+import { fetchLockedRoster } from '../lib/bestPossible';
 import '../styles/lineups.css';
 
 type ViewMetric = Metric | 'nqs';
@@ -134,6 +135,7 @@ export function Lineups() {
     const [scheduledTeams, setScheduledTeams] = useState<Set<number>>(new Set());
     const [selections, setSelections] = useState<SelectionMap>(new Map());
     const [results, setResults] = useState<WeekBreakdown | null>(null);
+    const [weekCountScore, setWeekCountScore] = useState<number | null>(null);
     // Which schools' scores have loaded this week, so a missing score isn't mistaken for not competing.
     const [scoresIn, setScoresIn] = useState<ScoresIn | null>(null);
     const [lastWeekResults, setLastWeekResults] = useState<WeekBreakdown | null>(null);
@@ -172,7 +174,8 @@ export function Lineups() {
     const editable = isOwnTeam && !locked;
     const league = viewing?.league ?? membership?.league;
     const upCount = league?.upCount ?? 10;
-    const countScore = league?.countScore ?? 5;
+    // A locked week keeps the count it was scored with, even if the host changed it later.
+    const countScore = (locked ? weekCountScore : null) ?? league?.countScore ?? 5;
 
     // ---- load ----------------------------------------------------------------
     useEffect(() => {
@@ -201,7 +204,10 @@ export function Lineups() {
                 if (cancelled) return;
                 setViewing(target);
 
-                const rosterRows = await (target.id === wantedId ? wantedRoster : api.rosterForMember(target.id));
+                const todaysRoster = await (target.id === wantedId ? wantedRoster : api.rosterForMember(target.id));
+                const { roster: rosterRows, countScore: lockedCount } = locked
+                    ? await fetchLockedRoster(target.id, { id: target.leagueId, countScore: target.league.countScore }, season.season, viewedWeek, todaysRoster)
+                    : { roster: todaysRoster, countScore: target.league.countScore };
                 if (cancelled) return;
                 const ids = rosterRows.map((r) => r.gymnastId);
                 const prevWeek = viewedWeek - 1;
@@ -218,12 +224,13 @@ export function Lineups() {
                 ]);
                 if (cancelled) return;
                 setRoster(rosterRows);
+                setWeekCountScore(locked ? lockedCount : null);
                 setMetrics(metricsResult);
                 setSchedule(scheduleResult);
                 setScheduledTeams(teamsWithSchedule);
                 setSelections(sel);
                 setScoresIn(loadedScores);
-                setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, target.league.countScore) : null);
+                setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, lockedCount) : null);
                 setLastWeekResults(showPrev ? computeWeekBreakdown(ids, prevSel, prevScores, target.league.countScore) : null);
             } catch {
                 if (!cancelled) setError("Couldn't load this lineup. Check your connection and refresh.");

@@ -9,6 +9,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, weekStatus } from '../lib/season';
 import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
 import { Event, EVENT_LONG, EVENTS, fmtScore, ordinal } from '../lib/lineups';
+import { fetchBestPossible, sumEvents } from '../lib/bestPossible';
 import { WeekLineChart } from '../components/WeekLineChart';
 import { SchoolLogo } from '../components/SchoolLogo';
 import '../styles/analytics.css';
@@ -50,7 +51,7 @@ export function Analytics() {
                 setLoading(false);
                 return;
             }
-            const [t, w, picks, roster] = await Promise.all([
+            const [t, w, picks, roster, best] = await Promise.all([
                 fetchLeagueTeams(m.leagueId),
                 fetchTeamWeeks(m.leagueId, season.season),
                 supabase
@@ -59,7 +60,8 @@ export function Analytics() {
                     .eq('league_member_id', m.id)
                     .eq('season_year', season.season)
                     .lte('week_number', latestLocked),
-                api.rosterForMember(m.id)
+                api.rosterForMember(m.id),
+                fetchBestPossible({ id: m.leagueId, countScore: m.league.countScore }, season.season, Array.from({ length: latestLocked }, (_, i) => i + 1), m.id)
             ]);
             if (cancelled) return;
             setTeams(t);
@@ -111,31 +113,7 @@ export function Analytics() {
                 )
             );
 
-            // Best lineup the current roster could have fielded each week.
-            const rosterIds = roster.map((r) => r.gymnastId);
-            if (rosterIds.length > 0) {
-                const { data: sc } = await supabase
-                    .from('gymnast_event_week_scores')
-                    .select('gymnast_id, week_number, event, score')
-                    .eq('season_year', season.season)
-                    .lte('week_number', latestLocked)
-                    .in('gymnast_id', rosterIds);
-                const byWeekEvent = new Map<string, number[]>();
-                for (const s of sc ?? []) {
-                    const k = `${s.week_number}|${s.event}`;
-                    byWeekEvent.set(k, [...(byWeekEvent.get(k) ?? []), Number(s.score)]);
-                }
-                const best = new Map<number, number>();
-                for (const [k, arr] of byWeekEvent) {
-                    const wk = Number(k.split('|')[0]);
-                    const top = arr
-                        .sort((a, b) => b - a)
-                        .slice(0, m.league.countScore)
-                        .reduce((x, y) => x + y, 0);
-                    best.set(wk, (best.get(wk) ?? 0) + top);
-                }
-                if (!cancelled) setBestPossible(best);
-            }
+            if (!cancelled) setBestPossible(new Map([...(best.get(m.id) ?? [])].map(([wk, b]) => [wk, sumEvents(b)])));
             if (!cancelled) setLoading(false);
         })();
         return () => {
@@ -352,7 +330,7 @@ export function Analytics() {
             {eff.length > 0 && (
                 <section className="an-card">
                     <h2 className="an-h2">Points left in the dungeon</h2>
-                    <p className="an-sub">Your score each week, and the best you could have scored with the gymnasts on your roster.</p>
+                    <p className="an-sub">Your score each week, and the best you could have scored with the gymnasts on your roster that week.</p>
                     <ul className="an-eff">
                         {eff.map((x) => {
                             const pct = (x.actual / x.best) * 100;
@@ -377,7 +355,6 @@ export function Analytics() {
                         format={(n) => `${n.toFixed(1)}%`}
                         height={170}
                     />
-                    <p className="an-fine">This uses today's roster for every week, even weeks before a roster change.</p>
                 </section>
             )}
         </main>
