@@ -21,6 +21,7 @@ import { api, Gymnast, League, LeagueMembership } from '../lib/api';
 import { placeholderCount } from '../lib/trades';
 import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
+import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { Metric } from '../lib/scoreMetrics';
 import { loadSeasonMetrics, metricFor, SeasonMetrics } from '../lib/metrics';
@@ -186,6 +187,8 @@ export function Lineups() {
     const [bulkBusy, setBulkBusy] = useState(false);
     const [savedAt, setSavedAt] = useState<Date | null>(null);
     const pending = useRef(0);
+    /** Goes up with every change to the lineup or the roster's order. */
+    const edits = useRef(0);
     // The lineup on screen, so an Undo tapped after moving to another week doesn't show there.
     const shownLineup = useRef('');
     shownLineup.current = `${viewing?.id}:${viewedWeek}`;
@@ -205,77 +208,78 @@ export function Lineups() {
     const countScore = (locked ? weekCountScore : null) ?? league?.countScore ?? 5;
 
     // ---- load ----------------------------------------------------------------
-    useEffect(() => {
+    useLoad(async (run) => {
         if (!membershipId || !user) return;
-        let cancelled = false;
-        (async () => {
+        // A change made while this loads is newer than what comes back.
+        const editsBefore = edits.current;
+        const saving = pending.current > 0;
+        if (!run.refresh) {
             setLoading(true);
             setError(null);
-            try {
-                // Start on the roster right away; it's only used once the membership checks out.
-                const wantedId = Number(viewTeamParam) || Number(membershipId);
-                const wantedRoster = api.rosterForMember(wantedId);
-                wantedRoster.catch(() => {});
-                const m = await api.getMembershipById(Number(membershipId));
-                if (cancelled) return;
-                if (!m || m.userId !== user.id) {
-                    navigate('/home', { replace: true });
-                    return;
-                }
-                setMembership(m);
-                let target = m;
-                if (viewTeamParam && Number(viewTeamParam) !== m.id) {
-                    const other = await api.getMembershipById(Number(viewTeamParam));
-                    if (other && other.leagueId === m.leagueId) target = other;
-                }
-                if (cancelled) return;
-                setViewing(target);
-
-                const todaysRoster = await (target.id === wantedId ? wantedRoster : api.rosterForMember(target.id));
-                const { roster: rosterRows, countScore: lockedCount } = locked
-                    ? await fetchLockedRoster(target.id, { id: target.leagueId, countScore: target.league.countScore }, season.season, viewedWeek, todaysRoster)
-                    : { roster: todaysRoster, countScore: target.league.countScore };
-                if (cancelled) return;
-                const ids = rosterRows.map((r) => r.gymnastId);
-                const prevWeek = viewedWeek - 1;
-                const showPrev = prevWeek >= 1 && isWeekLocked(season.season, prevWeek) && !locked;
-                const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores] = await Promise.all([
-                    loadSeasonMetrics(ids, season.season),
-                    fetchMeetSchedule(ids, season.season, viewedWeek),
-                    fetchScheduledTeamIds(season.season),
-                    fetchSelections(target.id, season.season, viewedWeek),
-                    locked ? fetchWeekScores(ids, season.season, viewedWeek) : Promise.resolve([]),
-                    showPrev ? fetchSelections(target.id, season.season, prevWeek) : Promise.resolve(new Map() as SelectionMap),
-                    locked ? Promise.resolve([]) : fetchScoresBetween(ids, season.season, Math.max(1, season.week - TREND_WEEKS), prevWeek),
-                    locked ? fetchScoresIn(rosterRows.map((r) => r.gymnast.team.id), season.season, viewedWeek) : Promise.resolve(null)
-                ]);
-                if (cancelled) return;
-                setRoster(rosterRows);
-                setWeekCountScore(locked ? lockedCount : null);
-                setMetrics(metricsResult);
-                setSchedule(scheduleResult);
-                setScheduledTeams(teamsWithSchedule);
-                setSelections(sel);
-                setScoresIn(loadedScores);
-                setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, lockedCount) : null);
-                const prevScores = recentScores.filter((s) => s.week === prevWeek);
-                setLastWeekResults(showPrev ? computeWeekBreakdown(ids, prevSel, prevScores, target.league.countScore) : null);
-                const byCell = new Map<string, number[]>();
-                for (const s of recentScores) {
-                    const key = cellKey(s.gymnastId, s.event as Event);
-                    byCell.set(key, [...(byCell.get(key) ?? []), s.score]);
-                }
-                setRecent(byCell);
-            } catch {
-                if (!cancelled) setError("Couldn't load this lineup. Check your connection and refresh.");
-            } finally {
-                if (!cancelled) setLoading(false);
+        }
+        try {
+            // Start on the roster right away; it's only used once the membership checks out.
+            const wantedId = Number(viewTeamParam) || Number(membershipId);
+            const wantedRoster = api.rosterForMember(wantedId);
+            wantedRoster.catch(() => {});
+            const m = await api.getMembershipById(Number(membershipId));
+            if (run.stale) return;
+            if (!m || m.userId !== user.id) {
+                navigate('/home', { replace: true });
+                return;
             }
-        })();
-        return () => {
-            cancelled = true;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+            setMembership(m);
+            let target = m;
+            if (viewTeamParam && Number(viewTeamParam) !== m.id) {
+                const other = await api.getMembershipById(Number(viewTeamParam));
+                if (other && other.leagueId === m.leagueId) target = other;
+            }
+            if (run.stale) return;
+            setViewing(target);
+
+            const todaysRoster = await (target.id === wantedId ? wantedRoster : api.rosterForMember(target.id));
+            const { roster: rosterRows, countScore: lockedCount } = locked
+                ? await fetchLockedRoster(target.id, { id: target.leagueId, countScore: target.league.countScore }, season.season, viewedWeek, todaysRoster)
+                : { roster: todaysRoster, countScore: target.league.countScore };
+            if (run.stale) return;
+            const ids = rosterRows.map((r) => r.gymnastId);
+            const prevWeek = viewedWeek - 1;
+            const showPrev = prevWeek >= 1 && isWeekLocked(season.season, prevWeek) && !locked;
+            const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores] = await Promise.all([
+                loadSeasonMetrics(ids, season.season),
+                fetchMeetSchedule(ids, season.season, viewedWeek),
+                fetchScheduledTeamIds(season.season),
+                fetchSelections(target.id, season.season, viewedWeek),
+                locked ? fetchWeekScores(ids, season.season, viewedWeek) : Promise.resolve([]),
+                showPrev ? fetchSelections(target.id, season.season, prevWeek) : Promise.resolve(new Map() as SelectionMap),
+                locked ? Promise.resolve([]) : fetchScoresBetween(ids, season.season, Math.max(1, season.week - TREND_WEEKS), prevWeek),
+                locked ? fetchScoresIn(rosterRows.map((r) => r.gymnast.team.id), season.season, viewedWeek) : Promise.resolve(null)
+            ]);
+            if (run.stale) return;
+            const keepEdits = run.refresh && (saving || edits.current !== editsBefore);
+            if (!keepEdits) setRoster(rosterRows);
+            setWeekCountScore(locked ? lockedCount : null);
+            setMetrics(metricsResult);
+            setSchedule(scheduleResult);
+            setScheduledTeams(teamsWithSchedule);
+            if (!keepEdits) setSelections(sel);
+            setScoresIn(loadedScores);
+            setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, lockedCount) : null);
+            const prevScores = recentScores.filter((s) => s.week === prevWeek);
+            setLastWeekResults(showPrev ? computeWeekBreakdown(ids, prevSel, prevScores, target.league.countScore) : null);
+            const byCell = new Map<string, number[]>();
+            for (const s of recentScores) {
+                const key = cellKey(s.gymnastId, s.event as Event);
+                byCell.set(key, [...(byCell.get(key) ?? []), s.score]);
+            }
+            setRecent(byCell);
+            setError(null);
+        } catch (e) {
+            if (run.refresh) throw e;
+            if (!run.stale) setError("Couldn't load this lineup. Check your connection and refresh.");
+        } finally {
+            if (!run.stale) setLoading(false);
+        }
     }, [membershipId, viewTeamParam, viewedWeek, locked, user?.id, season.season]);
 
     const notInYet = useCallback(
@@ -379,7 +383,10 @@ export function Lineups() {
                     .filter((id) => !Number.isNaN(id));
                 const byId = new Map(rosterRef.current.map((r) => [r.gymnastId, r]));
                 setRoster(orderedIds.map((id) => byId.get(id)).filter((r): r is RosterRow => Boolean(r)));
-                api.reorderRoster(viewing.leagueId, viewing.id, orderedIds).catch(() => toast("Couldn't save the new order.", 'warning'));
+                edits.current++;
+                api.reorderRoster(viewing.leagueId, viewing.id, orderedIds)
+                    .catch(() => toast("Couldn't save the new order.", 'warning'))
+                    .finally(() => edits.current++);
             }
         });
         return () => sortable.destroy();
@@ -388,6 +395,7 @@ export function Lineups() {
 
     // ---- writes ------------------------------------------------------------------
     function beginSave() {
+        edits.current++;
         pending.current++;
         setSaving(true);
     }

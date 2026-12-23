@@ -21,6 +21,7 @@ import {
     totalPicks
 } from '../lib/liveDraft';
 import { formatLock } from '../lib/season';
+import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
 import { DraftControls, SettingsPatch, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
@@ -135,6 +136,10 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
     const navigate = useNavigate();
     const [setup, setSetup] = useState<Setup | null>(null);
     const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    useRefresh(async () => {
+        if (failed) setAttempt((n) => n + 1);
+    });
 
     useEffect(() => {
         if (membershipId && authLoading) return;
@@ -197,7 +202,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
             cancelled = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [membershipId, practice, authLoading, user?.id]);
+    }, [membershipId, practice, authLoading, user?.id, attempt]);
 
     if (failed) {
         return (

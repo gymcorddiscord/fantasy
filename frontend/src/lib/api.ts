@@ -391,6 +391,11 @@ export function forgetGymnastPool() {
     pool = null;
 }
 
+/** For a swipe down to refresh: the next read is fresh, unless the copy is under a minute old. It's one of the bigger downloads. */
+export function refreshGymnastPool() {
+    if (pool && Date.now() - pool.at > 60_000) pool = null;
+}
+
 /** Narrows the pool. With a search, best matches come first; equal matches keep the order they came in. */
 export function filterGymnasts(
     all: Gymnast[],

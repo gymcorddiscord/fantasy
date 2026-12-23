@@ -20,6 +20,7 @@ import { lazyPage, PageErrorBoundary, whenIdle } from './lib/lazyPage';
 import { useModals } from './lib/ModalsContext';
 import { checkService, useRecoveries, whenServiceIsBack } from './lib/outage';
 import { announceLeaguesChanged } from './lib/firstRun';
+import { PullToRefresh } from './components/PullToRefresh';
 import { OutageNotice } from './components/OutageNotice';
 
 const Home = lazyPage(() => import('./pages/Home'), 'Home');
@@ -232,6 +233,7 @@ function Shell() {
             <TestSiteBanner />
             <AppHeader />
             <OutageNotice />
+            <PullToRefresh />
             {/* Create League and Build Your Roster are modals, not routes —
                 mounted here so opening either one never navigates away from
                 (and loses) whatever page is showing underneath. Each renders

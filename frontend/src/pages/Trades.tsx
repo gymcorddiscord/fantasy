@@ -4,6 +4,7 @@ import { Button, Dialog, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, Segm
 import { api, AVERAGES_SEASON, Gymnast, LeagueMembership } from '../lib/api';
 import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
+import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { effectiveWeek, formatCountdown, formatLock, formatWhen, lockAt } from '../lib/season';
 import { EVENT_SHORT, EVENTS, Event, fmtScore, ordinal } from '../lib/lineups';
@@ -196,7 +197,11 @@ export function Trades() {
     const rostersLocked = season.phase !== 'preseason';
     const seasonOver = season.phase === 'postseason';
 
-    const reload = useCallback(async (m: LeagueMembership, commish: boolean) => {
+    // The team this page is for now, so data that arrives after switching leagues isn't shown.
+    const shownId = useRef(0);
+    shownId.current = Number(membershipId);
+
+    const reload = useCallback(async (m: LeagueMembership, commish: boolean, wanted: () => boolean = () => true) => {
         const reqOpen = tradeRequestsOpen(m.league);
         const [t, roster, leagueRoster, c, o, nr, h, mine, q, contrib] = await Promise.all([
             fetchLeagueTeams(m.leagueId),
@@ -210,6 +215,7 @@ export function Trades() {
             reqOpen && commish ? fetchPendingRequests(m.leagueId) : Promise.resolve([] as TradeRequest[]),
             fetchContributions(m.id, seasonYear).catch(() => new Map<number, number>())
         ]);
+        if (!wanted()) return;
         setContrib(contrib);
         setRequests(mine);
         setQueue(q);
@@ -248,6 +254,14 @@ export function Trades() {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [membershipId]);
+
+    useRefresh(async () => {
+        if (!membership || loading) return;
+        const m = await api.getMembershipById(membership.id);
+        if (!m || shownId.current !== m.id) return;
+        setMembership(m);
+        await reload(m, withHostOverride(m.id, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin'))), () => shownId.current === m.id);
+    });
 
     if (loading || !membership) {
         return (
@@ -1339,6 +1353,7 @@ function CommishPanel({
         lastWaiverRun(league.id).then(setLast).catch(() => {});
     }, [league.id, league.tradeMode]);
     useEffect(load, [load]);
+    useRefresh(async () => load());
 
     const totalPending = Object.values(counts).reduce((a, b) => a + b, 0);
 

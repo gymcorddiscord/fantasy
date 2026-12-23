@@ -3,7 +3,8 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ChevronLeftIcon, CloseIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import { NO_POOL_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
-import { api, Division, Gymnast, NcaaTeam } from '../lib/api';
+import { api, Division, Gymnast, NcaaTeam, refreshGymnastPool } from '../lib/api';
+import { useLoad } from '../lib/refresh';
 import { Category, MetricSet } from '../lib/scoreMetrics';
 import { pageBeforeStats } from '../lib/lastPage';
 import { useClubSeasons, type ClubSeason } from '../lib/clubSeason';
@@ -601,21 +602,21 @@ export function Gymnasts() {
 
     // Every gymnast and their numbers load once, side by side. Searching and
     // filtering then happen here, with nothing to wait for.
-    useEffect(() => {
-        let cancelled = false;
-        Promise.all([
-            api.gymnasts(),
+    useLoad(async (run) => {
+        if (run.refresh) refreshGymnastPool();
+        try {
             // Without the numbers the list is still useful, so don't fail the page.
-            api.allScoreMetrics().catch(() => ({}))
-        ])
-            .then(([{ gymnasts }, computed]) => {
-                if (cancelled) return;
-                setAll(gymnasts);
-                setMetrics(computed);
-            })
-            .catch(() => { if (!cancelled) setError("Couldn't load gymnasts. Check your connection and try again."); })
-            .finally(() => { if (!cancelled) setLoading(false); });
-        return () => { cancelled = true; };
+            const [{ gymnasts }, computed] = await Promise.all([api.gymnasts(), api.allScoreMetrics().catch(() => null)]);
+            if (run.stale) return;
+            setAll(gymnasts);
+            if (computed) setMetrics(computed);
+            setError(null);
+        } catch (e) {
+            if (run.refresh) throw e;
+            if (!run.stale) setError("Couldn't load gymnasts. Check your connection and try again.");
+        } finally {
+            if (!run.stale) setLoading(false);
+        }
     }, []);
 
     // Freshmen have no college numbers, so their last club season fills the gap.

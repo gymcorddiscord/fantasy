@@ -21,6 +21,7 @@ import { LiveDraftCard } from '../components/LiveDraftCard';
 import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { announceLeaguesChanged } from '../lib/firstRun';
+import { LoadRun, useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { formatCountdown, formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
@@ -71,8 +72,9 @@ export function ViewLeague() {
     const [draftConfirm, setDraftConfirm] = useState(false);
     const [drafting, setDrafting] = useState(false);
 
-    async function loadLeagueSide(m: LeagueMembership) {
+    async function loadLeagueSide(m: LeagueMembership, run?: LoadRun) {
         const [t, lr] = await Promise.all([fetchLeagueTeams(m.leagueId), api.rosterForLeague(m.leagueId)]);
+        if (run?.stale) return;
         setTeams(t);
         const counts = new Map<number, number>();
         for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
@@ -148,33 +150,30 @@ export function ViewLeague() {
         }
     }
 
-    useEffect(() => {
+    useLoad(async (run) => {
         // Wait for auth to resolve — user starts out null while the session
         // loads, and checking ownership against a not-yet-loaded user would
         // bounce the page home even for its rightful owner.
         if (!membershipId || authLoading) return;
-        let cancelled = false;
-        (async () => {
-            const m = await api.getMembershipById(Number(membershipId));
-            if (cancelled) return;
-            if (!m || m.userId !== user?.id) {
-                navigate('/home');
-                return;
-            }
-            setMembership(m);
-            setEditTeamName(m.teamName);
-            setEditColors([m.teamColor1, m.teamColor2].filter((c): c is string => Boolean(c)));
-            const [count, roster] = await Promise.all([api.leagueMemberCount(m.leagueId), api.rosterForMember(m.id)]);
-            if (cancelled) return;
-            setMemberCount(count);
-            setRosterRows(roster);
-            setLoading(false);
-            loadLeagueSide(m).catch(() => {});
-        })();
-        return () => {
-            cancelled = true;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        const m = await api.getMembershipById(Number(membershipId));
+        if (run.stale) return;
+        if (!m || m.userId !== user?.id) {
+            navigate('/home');
+            return;
+        }
+        // The draft ran since this page loaded.
+        if (run.refresh && waitingId === m.id && !isPreDraft(m.league)) return showDrafted();
+        setMembership(m);
+        setEditTeamName(m.teamName);
+        setEditColors([m.teamColor1, m.teamColor2].filter((c): c is string => Boolean(c)));
+        const [count, roster] = await Promise.all([api.leagueMemberCount(m.leagueId), api.rosterForMember(m.id)]);
+        if (run.stale) return;
+        setMemberCount(count);
+        setRosterRows(roster);
+        setLoading(false);
+        await loadLeagueSide(m, run).catch((e) => {
+            if (run.refresh) throw e;
+        });
     }, [membershipId, authLoading, user?.id]);
 
     // Build Your Roster is a modal now (see ModalsContext), not a page this

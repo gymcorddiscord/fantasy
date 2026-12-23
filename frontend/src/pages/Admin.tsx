@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, CloseIcon, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, forgetGymnastPool, Gymnast, GYMNAST_SELECT, InjuryStatus, NcaaTeam, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
+import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { rankSchools } from '../lib/search';
 import { formatShortDate } from '../lib/season';
@@ -103,6 +104,7 @@ function MeetsAdmin() {
         load();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [school, season.season]);
+    useRefresh(load);
 
     useEffect(() => {
         supabase
@@ -498,6 +500,7 @@ function FeedbackAdmin() {
         load();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [show]);
+    useRefresh(load);
     const fmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
     return (
         <section className="ad-card">

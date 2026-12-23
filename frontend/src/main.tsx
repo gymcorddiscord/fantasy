@@ -29,6 +29,7 @@ import 'gymcord-design-system/styles.css';
 import './index.css';
 import './styles/shared.css';
 import './styles/league-sheet.css';
+import './styles/pull-to-refresh.css';
 import './styles/screens.css'; // after the rest, so its rules win
 import { applyTheme, getInitialTheme } from './lib/theme';
 import { startHomeScreenSupport } from './lib/homeScreen';

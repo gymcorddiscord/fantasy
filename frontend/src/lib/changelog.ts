@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.101', date: '2026-12-23', changes: [
+        'On phones, swipe down from the top of any page to refresh it. It also works when Gymcord Fantasy is on your home screen.'
+    ] },
     { version: 'v0.3.100', date: '2026-12-23', changes: [
         'While a page loads, the message is in the middle of the screen, and the bottom of the page waits until everything is there.',
         'Pop-ups that take a moment to open now show that they\u2019re loading.'

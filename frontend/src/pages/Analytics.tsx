@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronDownIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, GYMNAST_SELECT, LeagueMembership, toGymnast } from '../lib/api';
 import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { supabase } from '../lib/supabase';
+import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, weekStatus } from '../lib/season';
 import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
@@ -39,90 +40,85 @@ export function Analytics() {
 
     const latestLocked = season.phase === 'preseason' ? 0 : season.phase === 'postseason' ? season.lastWeek : season.week - 1;
 
-    useEffect(() => {
+    useLoad(async (run) => {
         if (!membershipId) return;
-        let cancelled = false;
-        (async () => {
-            const m = await api.getMembershipById(Number(membershipId));
-            if (cancelled) return;
-            if (!m) {
-                navigate('/home');
-                return;
-            }
-            setMembership(m);
-            if (latestLocked < 1) {
-                setLoading(false);
-                return;
-            }
-            const [t, w, picks, roster, best] = await Promise.all([
-                fetchLeagueTeams(m.leagueId),
-                fetchTeamWeeks(m.leagueId, season.season),
-                supabase
-                    .from('team_week_event_results')
-                    .select('gymnast_id, week_number, event, score, counted')
-                    .eq('league_member_id', m.id)
-                    .eq('season_year', season.season)
-                    .lte('week_number', latestLocked),
-                api.rosterForMember(m.id),
-                fetchBestPossible({ id: m.leagueId, countScore: m.league.countScore }, season.season, Array.from({ length: latestLocked }, (_, i) => i + 1), m.id)
-            ]);
-            if (cancelled) return;
-            setTeams(t);
-            setWeeks(w);
+        const m = await api.getMembershipById(Number(membershipId));
+        if (run.stale) return;
+        if (!m) {
+            navigate('/home');
+            return;
+        }
+        setMembership(m);
+        if (latestLocked < 1) {
+            setLoading(false);
+            return;
+        }
+        const [t, w, picks, roster, best] = await Promise.all([
+            fetchLeagueTeams(m.leagueId),
+            fetchTeamWeeks(m.leagueId, season.season),
+            supabase
+                .from('team_week_event_results')
+                .select('gymnast_id, week_number, event, score, counted')
+                .eq('league_member_id', m.id)
+                .eq('season_year', season.season)
+                .lte('week_number', latestLocked),
+            api.rosterForMember(m.id),
+            fetchBestPossible({ id: m.leagueId, countScore: m.league.countScore }, season.season, Array.from({ length: latestLocked }, (_, i) => i + 1), m.id)
+        ]);
+        if (run.stale) return;
+        // Missing scores would read as zeros, so keep the ones on screen.
+        if (run.refresh && picks.error) throw picks.error;
+        setTeams(t);
+        setWeeks(w);
 
-            // Who scored the counted points.
-            const agg = new Map<number, { points: number; counted: number; dropped: number }>();
-            const perEvent = new Map<string, Map<number, { points: number; counted: number }>>();
-            for (const r of picks.data ?? []) {
-                if (r.score == null) continue;
-                if (r.counted) {
-                    const em = perEvent.get(r.event) ?? new Map<number, { points: number; counted: number }>();
-                    const e = em.get(r.gymnast_id) ?? { points: 0, counted: 0 };
-                    e.points += Number(r.score);
-                    e.counted += 1;
-                    em.set(r.gymnast_id, e);
-                    perEvent.set(r.event, em);
-                }
-                const a = agg.get(r.gymnast_id) ?? { points: 0, counted: 0, dropped: 0 };
-                if (r.counted) {
-                    a.points += Number(r.score);
-                    a.counted += 1;
-                } else a.dropped += 1;
-                agg.set(r.gymnast_id, a);
+        // Who scored the counted points.
+        const agg = new Map<number, { points: number; counted: number; dropped: number }>();
+        const perEvent = new Map<string, Map<number, { points: number; counted: number }>>();
+        for (const r of picks.data ?? []) {
+            if (r.score == null) continue;
+            if (r.counted) {
+                const em = perEvent.get(r.event) ?? new Map<number, { points: number; counted: number }>();
+                const e = em.get(r.gymnast_id) ?? { points: 0, counted: 0 };
+                e.points += Number(r.score);
+                e.counted += 1;
+                em.set(r.gymnast_id, e);
+                perEvent.set(r.event, em);
             }
-            const ids = Array.from(agg.keys());
-            const gyms = new Map<number, Gymnast>(roster.map((r) => [r.gymnastId, r.gymnast]));
-            const missing = ids.filter((id) => !gyms.has(id));
-            if (missing.length > 0) {
-                const { data } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', missing);
-                for (const g of data ?? []) gyms.set((g as any).id, toGymnast(g));
-            }
-            setContributors(
-                ids
-                    .filter((id) => gyms.has(id))
-                    .map((id) => ({ gymnast: gyms.get(id)!, ...agg.get(id)! }))
-                    .sort((a, b) => b.points - a.points)
-            );
+            const a = agg.get(r.gymnast_id) ?? { points: 0, counted: 0, dropped: 0 };
+            if (r.counted) {
+                a.points += Number(r.score);
+                a.counted += 1;
+            } else a.dropped += 1;
+            agg.set(r.gymnast_id, a);
+        }
+        const ids = Array.from(agg.keys());
+        const gyms = new Map<number, Gymnast>(roster.map((r) => [r.gymnastId, r.gymnast]));
+        const missing = ids.filter((id) => !gyms.has(id));
+        if (missing.length > 0) {
+            const { data } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', missing);
+            for (const g of data ?? []) gyms.set((g as any).id, toGymnast(g));
+        }
+        setContributors(
+            ids
+                .filter((id) => gyms.has(id))
+                .map((id) => ({ gymnast: gyms.get(id)!, ...agg.get(id)! }))
+                .sort((a, b) => b.points - a.points)
+        );
 
-            setEventContrib(
-                Object.fromEntries(
-                    Array.from(perEvent.entries()).map(([ev, em]) => [
-                        ev,
-                        Array.from(em.entries())
-                            .filter(([id]) => gyms.has(id))
-                            .map(([id, v]) => ({ gymnast: gyms.get(id)!, ...v }))
-                            .sort((a, b) => b.points - a.points)
-                    ])
-                )
-            );
+        setEventContrib(
+            Object.fromEntries(
+                Array.from(perEvent.entries()).map(([ev, em]) => [
+                    ev,
+                    Array.from(em.entries())
+                        .filter(([id]) => gyms.has(id))
+                        .map(([id, v]) => ({ gymnast: gyms.get(id)!, ...v }))
+                        .sort((a, b) => b.points - a.points)
+                ])
+            )
+        );
 
-            if (!cancelled) setBestPossible(best.get(m.id) ?? new Map());
-            if (!cancelled) setLoading(false);
-        })();
-        return () => {
-            cancelled = true;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        if (!run.stale) setBestPossible(best.get(m.id) ?? new Map());
+        if (!run.stale) setLoading(false);
     }, [membershipId, season.season, latestLocked]);
 
     const latestLive = latestLocked >= 1 && weekStatus(season.season, latestLocked, season.now) === 'live';

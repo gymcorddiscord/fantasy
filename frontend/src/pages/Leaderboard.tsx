@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { LoadingIndicator, TrophyIcon } from 'gymcord-design-system';
 import { api, LeagueMembership } from '../lib/api';
 import { draftWhen, isPreDraft } from '../lib/predraft';
+import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { formatCountdown, formatLock, lockAt, weekRangeLabel, weekStatus } from '../lib/season';
 import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, StandingRow, TeamWeek } from '../lib/standings';
@@ -36,34 +37,28 @@ export function Leaderboard() {
     const week = hasRequest ? Math.min(requested, latestLocked) : latestLocked;
     const status = week >= 1 ? weekStatus(season.season, week, season.now) : 'open';
 
-    useEffect(() => {
+    useLoad(async (run) => {
         if (!membershipId) return;
-        let cancelled = false;
-        setLoading(true);
-        (async () => {
-            try {
-                const m = await api.getMembershipById(Number(membershipId));
-                if (cancelled) return;
-                if (!m) {
-                    navigate('/home');
-                    return;
-                }
-                const [t, w] = await Promise.all([fetchLeagueTeams(m.leagueId), fetchTeamWeeks(m.leagueId, season.season)]);
-                if (cancelled) return;
-                setMembership(m);
-                setTeams(t);
-                setWeeks(w);
-                setError(null);
-            } catch (e) {
-                if (!cancelled) setError("Couldn't load the standings. Check your connection and try again.");
-            } finally {
-                if (!cancelled) setLoading(false);
+        if (!run.refresh) setLoading(true);
+        try {
+            const m = await api.getMembershipById(Number(membershipId));
+            if (run.stale) return;
+            if (!m) {
+                navigate('/home');
+                return;
             }
-        })();
-        return () => {
-            cancelled = true;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+            const [t, w] = await Promise.all([fetchLeagueTeams(m.leagueId), fetchTeamWeeks(m.leagueId, season.season)]);
+            if (run.stale) return;
+            setMembership(m);
+            setTeams(t);
+            setWeeks(w);
+            setError(null);
+        } catch (e) {
+            if (run.refresh) throw e;
+            if (!run.stale) setError("Couldn't load the standings. Check your connection and try again.");
+        } finally {
+            if (!run.stale) setLoading(false);
+        }
     }, [membershipId, season.season]);
 
     // While a week is live, scores land in batches through the weekend — refresh every 2 minutes.

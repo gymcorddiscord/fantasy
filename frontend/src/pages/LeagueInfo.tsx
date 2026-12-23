@@ -1,8 +1,9 @@
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
+import { LoadRun, useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, lockDayTime } from '../lib/season';
 import { fetchDisplayName, fetchLeagueTeams, LeagueTeam } from '../lib/standings';
@@ -70,13 +71,15 @@ export function LeagueInfo() {
     const discordOn = useDiscordPosting();
     const [cardClosed, closeCard] = useAnnounceCardClosed(membership?.leagueId);
 
-    async function load() {
+    async function load(run?: LoadRun) {
         const m = await api.getMembershipById(Number(membershipId));
+        if (run?.stale) return;
         if (!m) {
             navigate('/home');
             return;
         }
         const [t, lr, d] = await Promise.all([fetchLeagueTeams(m.leagueId), api.rosterForLeague(m.leagueId), fetchLeagueDiscord(m.leagueId)]);
+        if (run?.stale) return;
         const counts = new Map<number, number>();
         for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
         setRosterCounts(counts);
@@ -87,10 +90,10 @@ export function LeagueInfo() {
         setMembership(m);
     }
 
-    useEffect(() => {
+    useLoad(async (run) => {
+        if (run.refresh) return load(run);
         setMembership(null);
-        load().catch(() => toast("Couldn't load this league", 'warning'));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        await load(run).catch(() => toast("Couldn't load this league", 'warning'));
     }, [membershipId]);
 
     if (!membership) {
