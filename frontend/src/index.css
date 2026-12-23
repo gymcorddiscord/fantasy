@@ -1836,79 +1836,6 @@ a.credits-item:hover {
     background: var(--bg-3);
     color: var(--text-primary);
 }
-.roster-table-wrap {
-    overflow-x: auto;
-}
-.roster-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 14px;
-}
-.roster-table th {
-    text-align: left;
-    padding: 8px 12px;
-    color: var(--text-tertiary);
-    font-size: 12px;
-    font-weight: 600;
-    border-bottom: 1px solid var(--border-default);
-    white-space: nowrap;
-}
-.roster-table td {
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border-subtle);
-    color: var(--text-primary);
-    white-space: nowrap;
-}
-.roster-table tr:last-child td {
-    border-bottom: none;
-}
-/* Sortable.js-driven states — set via the ghostClass/chosenClass/selectedClass
-   options in ViewLeague.tsx, not plain :hover/:active. */
-.roster-table__row--ghost {
-    opacity: 0.4;
-}
-.roster-table__row--chosen {
-    background: var(--bg-3);
-}
-.roster-table__row--selected {
-    background: color-mix(in srgb, var(--brand-primary) 14%, transparent);
-}
-.roster-table tr[data-gymnast-id] {
-    cursor: pointer;
-}
-.roster-table__handle-cell,
-.roster-table__remove-cell {
-    width: 1%;
-    padding-left: 4px;
-    padding-right: 4px;
-}
-.roster-table__handle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-tertiary);
-    cursor: grab;
-    padding: 4px;
-}
-.roster-table__handle:active {
-    cursor: grabbing;
-}
-.roster-table__remove {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: var(--radius-pill);
-    border: none;
-    background: transparent;
-    color: var(--text-tertiary);
-    cursor: pointer;
-}
-.roster-table__remove:hover {
-    background: var(--bg-3);
-    color: var(--danger);
-}
 .danger-zone-inline {
     display: flex;
     flex-direction: column;
@@ -2720,7 +2647,7 @@ html:root[data-theme='light'] {
 .gds-dropdown__item--selected .gds-league-switcher__item-icon { background: var(--bg-3); color: var(--text-primary); }
 
 /* Links in text are gray too, so the underline says they're links. */
-main a:not([class]), .updates a, .roster-next a { text-decoration: underline; text-underline-offset: 3px; }
+main a:not([class]), .updates a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Feedback button: the design system floats it over the page, where it covered things.
    Here it's an ordinary gray button in the footer. */
@@ -2993,8 +2920,6 @@ html { overscroll-behavior-y: none; }
 .nav-gear-menu__sep { margin-top: 5px; border-top: 1px solid var(--border-subtle); border-radius: 0; }
 .invite-code-box__label { font-size: 14px; font-weight: 500; letter-spacing: normal; color: var(--text-secondary); margin-right: 8px; }
 .choice-card:disabled { opacity: 0.55; cursor: default; }
-.roster-next { margin: 0; text-align: center; color: var(--text-secondary); }
-.roster-next a { font-weight: 700; }
 
 
 @media (max-width: 640px) {
@@ -3171,5 +3096,3 @@ html { overscroll-behavior-y: none; }
     .fb__kind .gds-segmented__item { flex: 1; justify-content: center; }
 }
 
-.roster-table__placeholders td { color: var(--text-secondary); }
-.roster-table__placeholders tr:first-child td { border-top: 1px solid var(--border-subtle); }

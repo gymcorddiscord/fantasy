@@ -246,12 +246,6 @@ img.school-logo {
 .time-travel__reset { color: var(--brand-primary) !important; font-weight: 700 !important; }
 .time-travel__error { color: var(--danger); font-size: 0.8rem; padding: 6px 10px; }
 
-/* Roster table on phones: school and year fold under the name. */
-.roster-table__meta { display: none; }
-@media (max-width: 560px) {
-    .roster-table__wide { display: none; }
-    .roster-table__meta { display: block; font-size: 0.8rem; color: var(--text-tertiary); margin-top: 2px; }
-}
 .test-host-toggle {
     font: inherit;
     font-weight: 700;

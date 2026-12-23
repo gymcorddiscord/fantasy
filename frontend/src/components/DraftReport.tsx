@@ -1,12 +1,11 @@
-import { Button } from 'gymcord-design-system';
+import { Button, ShareFatIcon } from 'gymcord-design-system';
 import { useMemo, useState } from 'react';
 import type { Gymnast, NcaaTeam } from '../lib/api';
 import { clubHighLabel, useClubHighs } from '../lib/clubHighs';
-import { drawDraftImage, ordinal, shareImage } from '../lib/draftImage';
+import { drawDraftImage, imageName, ordinal, shareImage } from '../lib/draftImage';
 import type { DraftTeam } from '../lib/liveDraft';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, fmtScore } from '../lib/lineups';
 import { useToast } from './Toast';
-import { DraftIcon } from './DraftIcons';
 import { schoolLook, schoolStripe } from './DraftTeamArt';
 import { SchoolLogo } from './SchoolLogo';
 import { teamPotential } from './ScoringPotential';
@@ -63,7 +62,7 @@ export function DraftReport({ teams, roster, teamId, countScore, names, onOpen }
                     gymnasts: mine.events[e].best.map((g) => ({ name: g.lastName, score: fmtScore(g.eventAverages[e]), stripe: schoolStripe(g.team).onDark }))
                 }))
             });
-            await shareImage(image, `${names.team.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'my-team'}-draft.png`);
+            await shareImage(image, imageName(names.team, 'draft'));
         } catch {
             toast('That image didn\u2019t save. Try again.', 'warning');
         } finally {
@@ -81,7 +80,7 @@ export function DraftReport({ teams, roster, teamId, countScore, names, onOpen }
                             <span className="rep__label">Scoring potential</span> <strong className="rep-num">{total.score.toFixed(2)}</strong> <Medal rank={total.rank} />
                         </button>
                     </h2>
-                    <Button variant="secondary" className="rep__share" icon={<DraftIcon name="share" size={18} />} disabled={busy} onClick={share}>
+                    <Button variant="secondary" className="rep__share" icon={<ShareFatIcon size={18} />} disabled={busy} onClick={share}>
                         Share
                     </Button>
                 </div>

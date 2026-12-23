@@ -18,15 +18,12 @@ export function teamPotential(gymnasts: Gymnast[], countScore: number) {
             return [e, { up: able.filter((g) => g.events[e]).length, score: hundredths(best.reduce((sum, g) => sum + g.eventAverages[e]!, 0)), best, short: countScore - best.length }];
         })
     ) as Record<Event, { up: number; score: number; best: Gymnast[]; short: number }>;
-    return { able, events, total: EVENTS.reduce((sum, e) => sum + events[e].score, 0) };
+    return { events, total: EVENTS.reduce((sum, e) => sum + events[e].score, 0) };
 }
 
 /** What a team could score in a week if everyone hit their average: the best averages on each event, as many as the league counts. */
 export function ScoringPotential({ gymnasts, upCount, countScore }: { gymnasts: Gymnast[]; /** How many go up on each event. */ upCount: number; /** How many scores count on each event. */ countScore: number }) {
-    const { able, events, total } = teamPotential(gymnasts, countScore);
-    const unscored = able.filter((g) => EVENTS.every((e) => g.eventAverages[e] == null)).length;
-    const out = gymnasts.length - able.length;
-    const left = [unscored > 0 && `${unscored} with no ${AVERAGES_SEASON} scores`, out > 0 && `${out} out long term`].filter(Boolean).join(' and ');
+    const { events, total } = teamPotential(gymnasts, countScore);
     return (
         <div className="ea sp">
             <p className="ea__label sp__head">
@@ -46,7 +43,6 @@ export function ScoringPotential({ gymnasts, upCount, countScore }: { gymnasts: 
             </ul>
             <p className="tr-fine sp__note">
                 {countScore === 1 ? `In a week, using the best ${AVERAGES_SEASON} average on each event.` : `In a week, using the best ${countScore} averages from ${AVERAGES_SEASON} on each event.`}
-                {left && ` Not counted: ${left}.`}
             </p>
         </div>
     );
