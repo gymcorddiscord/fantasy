@@ -45,7 +45,7 @@ export const ContribContext = createContext<Map<number, number>>(new Map());
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { DraftIcon } from '../components/DraftIcons';
 import { injuryLabel } from '../lib/injury';
-import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters } from '../components/PoolFilters';
+import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolSort } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useDialogFeedback } from '../components/DialogFeedback';
 import { TeamBadge } from '../components/TeamBadge';
@@ -708,6 +708,8 @@ const GYMCORD_RANKS = new Map(GYMCORD_LIST.map((id, i) => [id, i]));
 /** Orders gymnasts with the same average, or none, by the community's ranking. */
 const gymcordRank = (g: Gymnast) => GYMCORD_RANKS.get(g.id) ?? GYMCORD_LIST.length;
 
+const byLastName = (a: Gymnast, b: Gymnast) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName);
+
 /** VT, UB, BB and FX once above a list, lined up with the scores in it. */
 /** VT, UB, BB and FX above a list, unless nobody on it has event scores (freshmen show one club high instead). */
 export function EventHeads({ gymnasts }: { gymnasts: Gymnast[] }) {
@@ -819,23 +821,24 @@ export function FreeAgentPicker({
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
     const [more, setMore] = useState(DRAFT_ROOM_FILTER);
+    const [sort, setSort] = useState<PoolSort>('scores');
     // Someone just added stays in place, marked Added, so a quick second tap can't add whoever moves up.
     const [justAdded, setJustAdded] = useState<ReadonlySet<number>>(new Set());
     useEffect(() => {
         setLimit(60);
         setJustAdded(new Set());
-    }, [q, event, more]);
+    }, [q, event, more, sort]);
     const matches = useMemo(() => {
         if (!free) return [];
         const hiddenHere = (g: Gymnast) => (takenBy && q.trim() ? false : Boolean(takenBy?.has(g.id)) || (addButtons && selected.has(g.id) && !justAdded.has(g.id)));
         const rating = (g: Gymnast) => (event === 'all' ? eventTotal(g) : gymnastAvg(g, event) ?? 0);
-        // Best text match first when searching; the average breaks ties (and orders everything otherwise).
-        const byAverage = free
+        // Best text match first when searching; the average or her name breaks ties (and orders everything otherwise).
+        const sorted = free
             .filter((g) => (event === 'all' || g.events[event] || !hasScores(g)) && passesPoolFilter(g, more) && !hiddenHere(g))
             // Club scores aren't comparable with college ones, so they come after every college average.
-            .sort((a, b) => rating(b) - rating(a) || Number(hasScores(b)) - Number(hasScores(a)) || (hasScores(a) ? 0 : compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), event)) || gymcordRank(a) - gymcordRank(b));
-        return rankBySearch(byAverage, q);
-    }, [free, q, event, more, clubHighs, addButtons && selected, justAdded, takenBy]);
+            .sort((a, b) => (sort === 'name' && byLastName(a, b)) || rating(b) - rating(a) || Number(hasScores(b)) - Number(hasScores(a)) || (hasScores(a) ? 0 : compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), event)) || gymcordRank(a) - gymcordRank(b));
+        return rankBySearch(sorted, q);
+    }, [free, q, event, more, sort, clubHighs, addButtons && selected, justAdded, takenBy]);
     // Injured gymnasts start out hidden here. Say so when a search is for one of them.
     const hiddenInjured = useMemo(
         () =>
@@ -882,7 +885,7 @@ export function FreeAgentPicker({
                             <InjuryIcon size={18} />
                             <span>Show injured</span>
                         </button>
-                    {free && <PoolFilters gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} />}
+                    {free && <PoolFilters gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={{ value: sort, onChange: setSort }} />}
                 </div>
                 {hiddenInjured > 0 && (
                     <p className="tr-muted">
@@ -976,7 +979,9 @@ export function FreeAgentPicker({
             )}
             <p className="tr-fine">
                 {q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'}{' '}
-                {!anyClub || list.some(hasScores)
+                {sort === 'name'
+                    ? 'last name, A to Z.'
+                    : !anyClub || list.some(hasScores)
                     ? `${event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.${anyClub ? ` Gymnasts without college scores come after, by ${event !== 'all' ? `${EVENT_SHORT[event]} ` : ''}club high.` : ''}`
                     : event !== 'all'
                       ? `${EVENT_SHORT[event]} club high.`

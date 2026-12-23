@@ -914,7 +914,7 @@ export function Gymnasts() {
                         <InjuryIcon size={18} />
                         <span>Show injured</span>
                     </button>
-                    <PoolFilters gymnasts={all} value={filter} start={DRAFT_ROOM_FILTER} onChange={setFilter} total={sortedItems.length} pickSchools />
+                    <PoolFilters gymnasts={all} value={filter} start={DRAFT_ROOM_FILTER} onChange={setFilter} total={sortedItems.length} />
                 </div>
 
                 <div className="results-row">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CloseIcon, InjuryIcon } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 
@@ -12,6 +12,9 @@ export interface PoolFilter {
     schools: string[];
     hideInjured: boolean;
 }
+/** Best scores first, or by last name. */
+export type PoolSort = 'scores' | 'name';
+
 export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conferences: [], schools: [], hideInjured: false };
 /** In the live draft room, injured gymnasts are hidden until you ask for them. */
 export const DRAFT_ROOM_FILTER: PoolFilter = { ...NO_POOL_FILTER, hideInjured: true };
@@ -38,13 +41,15 @@ export function passesPoolFilter(g: Gymnast, f: PoolFilter): boolean {
     return f.conferences.length === 0 || f.conferences.includes(g.team.conference ?? '');
 }
 
-/** A row that opens a list of checkboxes. It opens inside the menu, so picking several doesn't close anything. */
-function PickSeveral({ label, options, on, pick }: { label: string; options: { value: string; name: string }[]; on: string[]; pick: (v: string) => void }) {
-    const [open, setOpen] = useState(false);
+/** More schools or conferences than this share one tag, so the tags don't push the list down. */
+const MOST_TAGS = 3;
+
+/** A row that opens a list of checkboxes. The list takes the menu's place, so there's only one thing to scroll. */
+function PickSeveral({ label, options, on, pick, open, setOpen }: { label: string; options: { value: string; name: string }[]; on: string[]; pick: (v: string) => void; open: boolean; setOpen: (open: boolean) => void }) {
     const names = options.filter((o) => on.includes(o.value)).map((o) => o.name);
     return (
         <>
-            <div className="pf__row">
+            <div className={`pf__row${open ? ' pf__row--open' : ''}`}>
                 <span>{label}</span>
                 <button type="button" className="pf__several" aria-expanded={open} aria-label={`${label}: ${names.length > 0 ? names.join(', ') : 'Any'}`} onClick={() => setOpen(!open)}>
                     <span>{names.length > 2 ? `${names.length} picked` : names.join(', ') || 'Any'}</span>
@@ -74,7 +79,7 @@ export function PoolFilters({
     start = NO_POOL_FILTER,
     onChange,
     total,
-    pickSchools
+    sort
 }: {
     gymnasts: Gymnast[];
     value: PoolFilter;
@@ -83,11 +88,14 @@ export function PoolFilters({
     onChange: (f: PoolFilter) => void;
     /** How many gymnasts match right now. */
     total: number;
-    /** Also offer schools, and let people pick several conferences. */
-    pickSchools?: boolean;
+    /** Also offer the list's order, where nothing else on the page does. */
+    sort?: { value: PoolSort; onChange: (s: PoolSort) => void };
 }) {
     const [open, setOpen] = useState(false);
+    /** The list of checkboxes that's open, if one is. */
+    const [picking, setPicking] = useState<'Conference' | 'School' | null>(null);
     const wrapRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
 
     const conferencesIn = (divisions: string[]) =>
@@ -100,7 +108,10 @@ export function PoolFilters({
         const bySlug = new Map(gymnasts.map((g) => [g.team.slug, g.team]));
         return [...bySlug.values()].sort((a, b) => a.shortName.localeCompare(b.shortName));
     }, [gymnasts]);
-    const schoolName = (slug: string) => schools.find((s) => s.slug === slug)?.shortName ?? slug;
+    // A picked school leaves the list once its last gymnast is drafted, but its tag still needs a name.
+    const names = useRef(new Map<string, string>());
+    for (const s of schools) names.current.set(s.slug, s.shortName);
+    const schoolName = (slug: string) => names.current.get(slug) ?? slug;
     // Only schools that fit the division and conference, so a choice here always finds someone.
     const schoolsThatFit = schools.filter(
         (s) =>
@@ -108,8 +119,23 @@ export function PoolFilters({
             (value.conferences.length === 0 || value.conferences.includes(s.conference ?? ''))
     );
 
-    useEffect(() => {
+    // The menu ends where its pop-up does, because on phones it stays put while the list scrolls. A page can scroll to the rest.
+    useLayoutEffect(() => {
         if (!open) return;
+        const fit = () => {
+            const panel = panelRef.current;
+            if (!panel) return;
+            const popUp = panel.closest('.gds-dialog__body');
+            const bottom = popUp ? popUp.getBoundingClientRect().bottom : window.innerHeight;
+            panel.style.maxHeight = `${Math.min(Math.max(bottom - panel.getBoundingClientRect().top - 12, popUp ? 200 : 400), 520)}px`;
+        };
+        fit();
+        window.addEventListener('resize', fit);
+        return () => window.removeEventListener('resize', fit);
+    }, [open]);
+
+    useEffect(() => {
+        if (!open) return setPicking(null);
         // On click, not mousedown: closing brings the tags back, and rows moving mid-tap would lose the tap.
         const onClick = (e: MouseEvent) => {
             if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
@@ -151,14 +177,21 @@ export function PoolFilters({
     const setConferences = (v: string) => narrow(value.divisions, flip(value.conferences, v));
     const setSchools = (v: string) => onChange({ ...value, schools: flip(value.schools, v) });
 
+    const byName = sort?.value === 'name';
+    const label = sort ? 'Sort and filters' : 'More filters';
     const tags = [
         ...CLASSES.filter((c) => value.classYears.includes(c.value)).map((c) => ({ name: c.name, off: () => setClasses(c.value) })),
         ...DIVISIONS.filter((d) => value.divisions.includes(d.value)).map((d) => ({ name: d.name, off: () => setDivisions(d.value) })),
-        ...value.conferences.map((c) => ({ name: c, off: () => setConferences(c) })),
-        ...value.schools.map((slug) => ({ name: schoolName(slug), off: () => setSchools(slug) })),
+        ...(value.conferences.length > MOST_TAGS
+            ? [{ name: `${value.conferences.length} conferences`, off: () => narrow(value.divisions, []) }]
+            : value.conferences.map((c) => ({ name: c, off: () => setConferences(c) }))),
+        ...(value.schools.length > MOST_TAGS
+            ? [{ name: `${value.schools.length} schools`, off: () => onChange({ ...value, schools: [] }) }]
+            : value.schools.map((slug) => ({ name: schoolName(slug), off: () => setSchools(slug) }))),
         ...(value.hideInjured && !start.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : []),
         // On computers the Show injured button already says so.
-        ...(!value.hideInjured && start.hideInjured ? [{ name: 'Injured shown', off: () => onChange({ ...value, hideInjured: true }), phoneOnly: true }] : [])
+        ...(!value.hideInjured && start.hideInjured ? [{ name: 'Injured shown', off: () => onChange({ ...value, hideInjured: true }), phoneOnly: true }] : []),
+        ...(sort && byName ? [{ name: 'A to Z', says: 'Stop sorting A to Z', off: () => sort.onChange('scores') }] : [])
     ];
 
     const choices = (label: string, options: typeof CLASSES, on: string[], pick: (v: string) => void) => (
@@ -181,8 +214,8 @@ export function PoolFilters({
                     ref={buttonRef}
                     type="button"
                     className={`pf__button${open ? ' pf__button--on' : ''}`}
-                    aria-label={tags.length > 0 ? `More filters, ${tags.length} on` : 'More filters'}
-                    title="More filters"
+                    aria-label={tags.length > 0 ? `${label}, ${tags.length} on` : label}
+                    title={label}
                     aria-expanded={open}
                     onClick={() => setOpen(!open)}
                 >
@@ -191,36 +224,62 @@ export function PoolFilters({
                     </svg>
                 </button>
                 {open && (
-                    <div className="pf__panel" role="group" aria-label="More filters">
-                        {choices('Class', CLASSES, value.classYears, setClasses)}
-                        {choices('Division', DIVISIONS, value.divisions, setDivisions)}
-                        {pickSchools ? (
-                            <>
-                                <PickSeveral label="Conference" options={conferences.map((c) => ({ value: c, name: c }))} on={value.conferences} pick={setConferences} />
-                                <PickSeveral label="School" options={schoolsThatFit.map((s) => ({ value: s.slug, name: s.shortName }))} on={value.schools} pick={setSchools} />
-                            </>
-                        ) : (
-                            <label className="pf__row">
-                                <span>Conference</span>
-                                <select value={value.conferences[0] ?? ''} onChange={(e) => narrow(value.divisions, e.target.value ? [e.target.value] : [])}>
-                                    <option value="">Any</option>
-                                    {conferences.map((c) => (
-                                        <option key={c} value={c}>
-                                            {c}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                        )}
-                        <label className="pf__row">
-                            <span className="pf__injured">
-                                <InjuryIcon size={18} /> Hide injured
-                            </span>
-                            <input type="checkbox" checked={value.hideInjured} onChange={(e) => onChange({ ...value, hideInjured: e.target.checked })} />
-                        </label>
+                    <div className="pf__panel" ref={panelRef} role="group" aria-label={label}>
+                        <div className="pf__body">
+                            {sort && !picking && (
+                                <div className="pf__row" role="group" aria-label="Sort by">
+                                    <span>Sort by</span>
+                                    <span className="pf__choices">
+                                        <button type="button" aria-pressed={!byName} onClick={() => sort.onChange('scores')}>
+                                            Scores
+                                        </button>
+                                        <button type="button" aria-label="Last name, A to Z" aria-pressed={byName} onClick={() => sort.onChange('name')}>
+                                            A to Z
+                                        </button>
+                                    </span>
+                                </div>
+                            )}
+                            {!picking && choices('Class', CLASSES, value.classYears, setClasses)}
+                            {!picking && choices('Division', DIVISIONS, value.divisions, setDivisions)}
+                            {picking !== 'School' && (
+                                <PickSeveral
+                                    label="Conference"
+                                    options={conferences.map((c) => ({ value: c, name: c }))}
+                                    on={value.conferences}
+                                    pick={setConferences}
+                                    open={picking === 'Conference'}
+                                    setOpen={(o) => setPicking(o ? 'Conference' : null)}
+                                />
+                            )}
+                            {picking !== 'Conference' && (
+                                <PickSeveral
+                                    label="School"
+                                    options={schoolsThatFit.map((s) => ({ value: s.slug, name: s.shortName }))}
+                                    on={value.schools}
+                                    pick={setSchools}
+                                    open={picking === 'School'}
+                                    setOpen={(o) => setPicking(o ? 'School' : null)}
+                                />
+                            )}
+                            {!picking && (
+                                <label className="pf__row">
+                                    <span className="pf__injured">
+                                        <InjuryIcon size={18} /> Hide injured
+                                    </span>
+                                    <input type="checkbox" checked={value.hideInjured} onChange={(e) => onChange({ ...value, hideInjured: e.target.checked })} />
+                                </label>
+                            )}
+                        </div>
                         <div className="pf__foot">
                             {tags.length > 0 && (
-                                <button type="button" className="dl-link" onClick={() => onChange(start)}>
+                                <button
+                                    type="button"
+                                    className="dl-link"
+                                    onClick={() => {
+                                        onChange(start);
+                                        sort?.onChange('scores');
+                                    }}
+                                >
                                     Clear
                                 </button>
                             )}
@@ -235,7 +294,7 @@ export function PoolFilters({
             {!open && tags.length > 0 && (
                 <div className="pf__tags">
                     {tags.map((t) => (
-                        <button key={t.name} type="button" className={'phoneOnly' in t ? 'pf__tag--phone' : undefined} aria-label={`Remove filter: ${t.name}`} onClick={t.off}>
+                        <button key={t.name} type="button" className={'phoneOnly' in t ? 'pf__tag--phone' : undefined} aria-label={'says' in t ? t.says : `Remove filter: ${t.name}`} onClick={t.off}>
                             {t.name}
                             <CloseIcon />
                         </button>

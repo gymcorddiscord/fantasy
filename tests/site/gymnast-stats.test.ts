@@ -62,6 +62,8 @@ test('several conferences and schools can be picked at once', async ({ visit }) 
     const one = await count();
     await conferences.nth(1).check();
     await expect.poll(count).toBeGreaterThan(one);
+    // The open list takes the menu's place, so close it to get to the schools.
+    await menu.getByRole('button', { name: /^Conference: / }).click();
     await menu.getByRole('button', { name: 'School: Any' }).click();
     const schools = menu.getByRole('group', { name: 'School' }).getByRole('checkbox');
     await schools.nth(0).check();
