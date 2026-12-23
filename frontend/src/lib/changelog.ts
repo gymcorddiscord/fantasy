@@ -101,6 +101,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.86', date: '2026-12-23', changes: [
+        'On phones, your leagues open on a full screen, so they\u2019re all easy to find. Join and Create are always at the bottom.',
+        'A league says \u201cLineups not yet set\u201d there until your Week 1 lineup is full. In later weeks it shows until you\u2019ve put someone up.'
+    ] },
     { version: 'v0.3.85', date: '2026-12-23', changes: [
         'League hosts can close the Looking for players? card with the X. You can still post your league from League info.'
     ] },

@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from 'react';
 import {
     AppHeader as DSAppHeader,
     Logo,
@@ -20,12 +20,15 @@ import { LeagueBadge } from './LeagueBadge';
 import { AccountMenu, LeagueAccountMenu } from './AccountMenu';
 import { WeekArrows } from './WeekArrows';
 import { LeagueNavExtras } from './LeagueNavExtras';
+import { LEAGUE_SHEET_QUERY, LeagueSheet } from './LeagueSheet';
 import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
 import { LEAGUES_CHANGED } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { isPreDraft } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
+import { lineupsNeeded } from '../lib/lineupsNeeded';
+import { useMediaQuery } from '../lib/useMediaQuery';
 
 
 /** The Draft tab only matters until rosters are set: once Week 1 locks, or the league has drafted on the site. */
@@ -44,6 +47,9 @@ export function AppHeader() {
     const [theme, setTheme] = useState<Theme>(getInitialTheme());
     const [myLeagues, setMyLeagues] = useState<LeagueMembership[]>([]);
     const season = useSeason();
+    const phone = useMediaQuery(LEAGUE_SHEET_QUERY);
+    const [leaguesOpen, setLeaguesOpen] = useState(false);
+    const [needLineups, setNeedLineups] = useState<Set<number>>(new Set());
 
     // Every week in the season for the header's week switcher, labeled by
     // where it stands right now: OPEN (picks editable), LIVE (locked, meets
@@ -122,6 +128,47 @@ export function AppHeader() {
         if (id === '__join__') navigate('/join');
         else if (id === '__create__') openCreateLeague();
         else navigate(`/leagues/${id}`);
+    }
+
+    // Looked up each time the list opens, so a lineup just set drops its label. If it fails, the list still works.
+    useEffect(() => {
+        if (!leaguesOpen) return;
+        let cancelled = false;
+        const show = (ids: Set<number>) => !cancelled && setNeedLineups(ids);
+        lineupsNeeded(myLeagues, season).then(show, () => show(new Set()));
+        return () => {
+            cancelled = true;
+        };
+        // The season clock ticks every 30 seconds. Only a new week matters here.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [leaguesOpen, myLeagues, season.season, season.week, season.phase]);
+
+    // On phones the switcher opens a full screen list instead of the design system's menu. The menu
+    // opens itself, so take the tap before it gets there.
+    function openLeagueSheet(e: MouseEvent) {
+        if (!phone || !(e.target as Element).closest('.gds-league-switcher')) return;
+        e.stopPropagation();
+        setLeaguesOpen(true);
+    }
+
+    function leagueSheet(activeLeagueId: string | null) {
+        if (!phone || !leaguesOpen) return null;
+        const go = (id: string) => {
+            setLeaguesOpen(false);
+            if (needLineups.has(Number(id))) navigate(`/leagues/${id}/lineups`);
+            else if (id !== activeLeagueId) handleLeagueChange(id);
+        };
+        return (
+            <LeagueSheet
+                leagues={leagueOptions.filter((l) => !l.id.startsWith('__'))}
+                activeLeagueId={activeLeagueId}
+                needLineups={needLineups}
+                onPick={go}
+                onJoin={() => go('__join__')}
+                onCreate={() => go('__create__')}
+                onClose={() => setLeaguesOpen(false)}
+            />
+        );
     }
 
     async function onLogout() {
@@ -211,7 +258,8 @@ export function AppHeader() {
         const predraft = isPreDraft(thisMembership?.league);
         const weekOpen = weekOptions.find((w) => w.value === viewedWeek)?.statusLabel === 'OPEN';
         return (
-            <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}${predraft ? ' app-header--predraft' : ''}${weekOpen ? ' app-header--week-open' : ''}`}>
+            <div className={`app-header--authed${hideDraft ? ' app-header--no-draft' : ''}${predraft ? ' app-header--predraft' : ''}${weekOpen ? ' app-header--week-open' : ''}`} onClickCapture={openLeagueSheet}>
+                {leagueSheet(membershipId)}
                 <LeagueNavExtras
                     key={location.pathname}
                     active={section === 'info' || section === 'draft-results'}
@@ -265,7 +313,8 @@ export function AppHeader() {
     const joining = location.pathname.startsWith('/join');
 
     return (
-        <div className={`app-header--authed${draftRoomId ? '' : ' app-header--no-league'}`}>
+        <div className={`app-header--authed${draftRoomId ? '' : ' app-header--no-league'}`} onClickCapture={openLeagueSheet}>
+            {leagueSheet(draftRoomId)}
             <header className="gds-app-header">
                 <div className="gds-app-header__row">
                     <Link to="/home" className="gds-app-header__logo-link">
