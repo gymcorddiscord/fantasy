@@ -23,6 +23,9 @@ import { checkService, useRecoveries, whenServiceIsBack } from './lib/outage';
 import { announceLeaguesChanged } from './lib/firstRun';
 import { PullToRefresh } from './components/PullToRefresh';
 import { OutageNotice } from './components/OutageNotice';
+import { ClosedBar, SiteClosed } from './components/SiteClosed';
+import { startSiteSwitch, useReopenings, useSiteSwitch } from './lib/siteSwitch';
+import { refreshAll } from './lib/refresh';
 
 const Home = lazyPage(() => import('./pages/Home'), 'Home');
 const Gymnasts = lazyPage(() => import('./pages/Gymnasts'), 'Gymnasts');
@@ -213,6 +216,9 @@ function ShellModals() {
     );
 }
 
+/** Pages with nothing to change on them. They stay open while the site is closed. */
+const ALWAYS_OPEN = ['/why', '/faq', '/feedback', '/credits', '/updates', '/add-to-phone'];
+
 function Shell() {
     const { user, loading } = useAuth();
     const { pathname } = useLocation();
@@ -229,10 +235,23 @@ function Shell() {
         announceLeaguesChanged();
         if (document.querySelector('.full-page-loader, [data-load-failed]')) setPageKey((k) => k + 1);
     }, [recoveries]);
+    // The "under construction" switch. Site admins still see the site, so they can check it before it opens.
+    const { closed, message } = useSiteSwitch();
+    const isAdmin = user?.role === 'admin';
+    const shut = closed && !loading && !isAdmin && !ALWAYS_OPEN.includes(pathname);
+    useEffect(startSiteSwitch, []);
+    const reopenings = useReopenings();
+    useEffect(() => {
+        if (reopenings === 0) return;
+        announceLeaguesChanged();
+        void refreshAll().catch(() => {});
+    }, [reopenings]);
     return (
-        <div className="app-shell">
+        <div className={`app-shell${shut ? ' app-shell--closed' : ''}`}>
             <TestSiteBanner />
+            {shut && <SiteClosed message={message} />}
             <AppHeader />
+            {closed && isAdmin && <ClosedBar />}
             <OutageNotice />
             <PullToRefresh />
             {/* Create League and Build Your Roster are modals, not routes —
@@ -243,8 +262,8 @@ function Shell() {
             <PageErrorBoundary path={pathname}>
                 <ShellModals />
             </PageErrorBoundary>
-            <SwitcherTour />
-            <WhatsNew />
+            {!closed && <SwitcherTour />}
+            {!closed && <WhatsNew />}
             {loading ? (
                 <PageLoader />
             ) : (

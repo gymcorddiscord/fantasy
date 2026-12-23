@@ -659,7 +659,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         : prep
           ? `${s.list.length === 0 ? 'Tap a bookmark to add someone.' : 'Changes save as you go.'} The draft opens here when ${isHost ? 'you start it' : 'your league host starts it'}.`
         : paused && s.autoPaused
-          ? `Nobody was here, so the draft paused itself. ${isHost || playing ? "Tap Resume when everyone's back." : ''}`
+          ? `The draft paused itself, so nobody misses a turn. ${isHost || playing ? "Tap Resume when everyone's back." : ''}`
         : myTurn && paused
           ? "You're next when it resumes"
           : s.autopick

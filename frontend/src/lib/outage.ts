@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { checkAfterRefusal } from './siteSwitch';
 
 /**
  * Notices when the database stops answering, so the site can say so instead of
@@ -83,6 +84,7 @@ export const watchedFetch: typeof fetch = async (input, init) => {
         const res = await fetch(input, init);
         if (isTrouble(res.status)) void checkService();
         else if (state !== 'none') void checkService();
+        if (res.status === 400) checkAfterRefusal();
         return res;
     } catch (e) {
         if (!init?.signal?.aborted) void checkService();

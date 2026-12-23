@@ -32,6 +32,10 @@
 .ad-field--wide { grid-column: 1 / -1; }
 .ad-field input { font: inherit; font-weight: 400; color: var(--text-primary); background: var(--bg-2); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 10px 12px; color-scheme: dark; }
 [data-theme='light'] .ad-field input { color-scheme: light; }
+.ad-field textarea { font: inherit; font-size: 16px; font-weight: 400; color: var(--text-primary); resize: vertical; }
+.ad-site__now { margin: 0; }
+.ad-site__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.ad-card .closed-card { margin: 0 auto; }
 .ad-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ad-inj { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--radius-md); background: var(--bg-2); }
 .ad-inj__name { font-weight: 700; display: flex; flex-direction: column; min-width: 0; }

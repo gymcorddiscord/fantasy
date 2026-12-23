@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, CloseIcon, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, forgetGymnastPool, Gymnast, GYMNAST_SELECT, InjuryStatus, NcaaTeam, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -8,13 +8,22 @@ import { useSeason } from '../lib/SeasonContext';
 import { rankSchools } from '../lib/search';
 import { formatShortDate } from '../lib/season';
 import { useToast } from '../components/Toast';
+import { ClosedCard, DEFAULT_CLOSED_MESSAGE } from '../components/SiteClosed';
+import { checkSiteSwitch, setSiteSwitch, useSiteSwitch } from '../lib/siteSwitch';
 import { tradeErrorMessage } from '../lib/trades';
 import '../styles/admin.css';
 
-type Tab = 'meets' | 'injuries' | 'feedback';
+type Tab = 'meets' | 'injuries' | 'feedback' | 'site';
 
 export function Admin() {
+    const [params, setParams] = useSearchParams();
     const [tab, setTab] = useState<Tab>('meets');
+    // The "Open it" link shown while the site is closed comes here.
+    useEffect(() => {
+        if (params.get('tab') !== 'site') return;
+        setTab('site');
+        setParams({}, { replace: true });
+    }, [params, setParams]);
     return (
         <main className="page page--wide ad">
             <header className="ad-head">
@@ -31,14 +40,99 @@ export function Admin() {
                     options={[
                         { value: 'meets' as Tab, label: 'Meet schedule' },
                         { value: 'injuries' as Tab, label: 'Injuries' },
-                        { value: 'feedback' as Tab, label: 'Feedback' }
+                        { value: 'feedback' as Tab, label: 'Feedback' },
+                        { value: 'site' as Tab, label: 'Site' }
                     ]}
                 />
             </header>
             {tab === 'meets' && <MeetsAdmin />}
             {tab === 'injuries' && <InjuriesAdmin />}
             {tab === 'feedback' && <FeedbackAdmin />}
+            {tab === 'site' && <SiteAdmin />}
         </main>
+    );
+}
+
+// ---------------------------------------------------------------- site
+
+const MESSAGE_MAX = 240;
+
+/** Closes the whole site for an update, and opens it again. */
+function SiteAdmin() {
+    const { closed, message: saved } = useSiteSwitch();
+    const toast = useToast();
+    const [message, setMessage] = useState(saved || DEFAULT_CLOSED_MESSAGE);
+    const [asking, setAsking] = useState(false);
+    const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+        void checkSiteSwitch();
+    }, []);
+
+    async function flip(next: boolean) {
+        setBusy(true);
+        const { data, error } = await supabase.rpc('set_site_closed', { p_closed: next, p_message: message });
+        setBusy(false);
+        setAsking(false);
+        if (error) return toast(error.message, 'warning');
+        setSiteSwitch(data);
+        toast(!next ? 'The site is open again' : closed ? 'Message saved' : 'The site is closed to players', 'success');
+    }
+
+    return (
+        <div className="ad-grid">
+            <section className="ad-card">
+                <h2>Under construction</h2>
+                <p className="ad-site__now">{closed ? 'The site is closed. Only site admins can use it.' : 'The site is open.'}</p>
+                <label className="ad-field">
+                    <span>Message for players</span>
+                    <textarea rows={3} maxLength={MESSAGE_MAX} value={message} onChange={(e) => setMessage(e.target.value)} />
+                </label>
+                <p className="ad-muted">
+                    While it&rsquo;s closed, live drafts are paused and waivers and autodrafts wait. Lineups still lock at their usual time. This covers the
+                    live site and the test site.
+                </p>
+                <div className="ad-site__buttons">
+                    {closed ? (
+                        <>
+                            <Button disabled={busy} onClick={() => flip(false)}>
+                                Open the site
+                            </Button>
+                            {message.trim() !== '' && message.trim() !== saved && (
+                                <Button variant="tertiary" disabled={busy} onClick={() => flip(true)}>
+                                    Save message
+                                </Button>
+                            )}
+                        </>
+                    ) : (
+                        <Button className="btn-danger" disabled={busy || !message.trim()} onClick={() => setAsking(true)}>
+                            Close the site
+                        </Button>
+                    )}
+                </div>
+            </section>
+            <section className="ad-card">
+                <h2>What players see</h2>
+                <ClosedCard message={message} heading="p" />
+            </section>
+            <Dialog
+                open={asking}
+                onClose={() => setAsking(false)}
+                title="Close the site to players?"
+                actions={
+                    <>
+                        <Button variant="tertiary" onClick={() => setAsking(false)}>
+                            Keep it open
+                        </Button>
+                        <Button className="btn-danger" disabled={busy} onClick={() => flip(true)}>
+                            Close the site
+                        </Button>
+                    </>
+                }
+            >
+                <p>Everyone sees your message until you open it again. Live drafts pause now, and a player has to tap Resume once you open it.</p>
+            </Dialog>
+        </div>
     );
 }
 
