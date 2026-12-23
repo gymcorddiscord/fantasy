@@ -15,7 +15,8 @@ Nothing here can reach the real database, and no secrets are needed.
 First time: `npm ci` here and in `../frontend`, the design system in the folder next to this repo, and
 `apt-get install postgresql faketime` (Linux). `npx playwright install chromium` gets the browser.
 
-They run on every push to beta and main (`.github/workflows/tests.yml`). A failure shows as a red cross. It doesn't stop the site from publishing.
+They run on every push to beta and main (`.github/workflows/tests.yml`). A failure shows as a red cross.
+`deploy.yml` runs `unit` and `database` too, on both branches, and publishes neither site if one of them fails. The browser tests only warn.
 
 - **New database change:** put it in `db/migrations`. The tests apply it by themselves.
 - **New league table:** also add it to `league_backups.tables()`, or a test fails.

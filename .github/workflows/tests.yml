@@ -2,7 +2,8 @@ name: Tests
 
 # Checks the branch that was pushed, on a throwaway copy of the site and its database.
 # Nothing here touches the real database, and it needs no secrets. How it works: tests/README.md
-# This reports problems. Publishing is deploy.yml's job and doesn't wait for it.
+# This reports problems. Publishing is deploy.yml's job: it runs the unit and database tests
+# itself and stops if they fail, but doesn't wait for the browser tests here.
 
 on:
   push:

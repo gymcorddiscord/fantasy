@@ -7,6 +7,11 @@ name: Deploy to GitHub Pages (stable + beta)
 #   beta -> https://gymcorddiscord.github.io/fantasy/beta/   (test site, shows a TEST banner)
 # A push to either branch rebuilds both. Keep this file identical on main and
 # beta, since GitHub runs the copy from whichever branch was pushed.
+#
+# Nothing is published unless the unit and database tests pass on both branches
+# and both sites build. Both branches count because both are published, so a
+# broken beta also holds up the live site until it's fixed or taken back out.
+# The browser tests (layout, buttons, speed) are in tests.yml and only warn.
 
 on:
   push:
@@ -23,6 +28,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  checks:
+    name: Must pass (${{ matrix.branch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [main, beta]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      # Same folders as tests.yml: the design system sits next to the site.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          path: fantasy
+      - uses: actions/checkout@v4
+        with:
+          repository: gymcorddiscord/gymcord-design-system
+          path: gymcord-design-system
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            fantasy/frontend/package-lock.json
+            fantasy/tests/package-lock.json
+            gymcord-design-system/package-lock.json
+      - name: Install
+        run: |
+          (cd gymcord-design-system && npm ci && npm run build)
+          npm ci --prefix fantasy/frontend
+          npm ci --prefix fantasy/tests
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql faketime
+      - name: Unit tests
+        run: npm run unit
+        working-directory: fantasy/tests
+      - name: Database tests
+        if: ${{ !cancelled() }}
+        run: npm run database
+        working-directory: fantasy/tests
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -90,7 +138,7 @@ jobs:
           path: site
 
   deploy:
-    needs: build
+    needs: [checks, build]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
