@@ -222,3 +222,52 @@ it('the undo file puts every function back as it was', async () => {
     await t.db.query(file('20261227_host_tools.sql'));
     expect(await all()).toEqual(after);
 });
+
+describe('quitting and coming back', () => {
+    const leave = (who: Person) => t.as(who, 'delete from league_members where league_id = $1 and user_id = $2', [league.id, who.id]);
+    const list = (who: Person) => t.as(who, 'select removed_id, team_name, by_host, member_id from inactive_teams($1)', [league.id]);
+
+    it('after Week 1 locks, takes the league host’s OK', async () => {
+        await addGymnasts(t.db, team, [21, 22]);
+        await addGymnasts(t.db, second, [31, 32]);
+        await leave(player);
+        await expect(join(player)).rejects.toThrow(/You left this league. Ask your league host/);
+        const [gone, ...more] = await list(host);
+        expect(more).toEqual([]);
+        expect(gone).toMatchObject({ team_name: 'Bad Name', by_host: false, member_id: null });
+        await expect(t.as(player, 'select restore_removed_team($1)', [gone.removed_id])).rejects.toThrow(/Only the league host/);
+        await expect(t.as(other, 'select restore_removed_team($1)', [gone.removed_id])).rejects.toThrow(/Only the league host/);
+        await t.as(host, 'select restore_removed_team($1)', [gone.removed_id]);
+        await join(player);
+        expect(await list(host)).toEqual([]);
+        // Quitting again takes a new OK.
+        await leave(player);
+        await expect(join(player)).rejects.toThrow(/You left this league/);
+        expect(await list(host)).toHaveLength(1);
+    });
+    it('is free before Week 1 locks, and in a league with no gymnasts yet', async () => {
+        await leave(player);
+        await join(player);
+        await start({}, BEFORE);
+        await addGymnasts(t.db, team, [21, 22]);
+        await leave(player);
+        await join(player);
+        expect(await list(host)).toEqual([]);
+    });
+    it('never locks the league host out, and a removed team is listed once', async () => {
+        await addGymnasts(t.db, team, [21, 22]);
+        await leave(host);
+        await join(host);
+        await remove(host);
+        await leave(player);
+        expect(await list(host)).toHaveLength(1);
+        await expect(join(player)).rejects.toThrow(/Your team was removed/);
+    });
+    it('doesn’t list anyone when an account or the whole league is deleted', async () => {
+        await addGymnasts(t.db, team, [21, 22]);
+        await t.db.query('delete from league_members where id = $1', [team.id]);
+        expect(await list(host)).toEqual([]);
+        await del(host);
+        expect(await members()).toBe(0);
+    });
+});

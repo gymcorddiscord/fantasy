@@ -71,7 +71,7 @@ export function TeamSettingsDialog({
             >
                 <Text>
                     This removes {membership.teamName} from {membership.league.name} and puts every gymnast on your roster back in the draft
-                    pool. You can't undo it.
+                    pool. You can't undo it.{!isHost && ' If you leave after Week 1 locks, you can only rejoin if your league host lets you.'}
                 </Text>
             </Dialog>
         );

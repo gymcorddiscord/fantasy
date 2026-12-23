@@ -143,6 +143,15 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             </p>
                         </>
                     )
+                },
+                {
+                    q: 'If I leave a league, can I come back?',
+                    a: (
+                        <p>
+                            Until Week 1 locks, yes, with the invite code. After that, only if your league host lets you. Either way you start with an empty roster, because your gymnasts
+                            went back to the draft pool.
+                        </p>
+                    )
                 }
             ]
         },

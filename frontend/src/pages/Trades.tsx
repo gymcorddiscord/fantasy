@@ -1327,7 +1327,7 @@ function InactiveTeams({ leagueId, teams, week, onChanged }: { leagueId: number;
     return (
         <section className="tr-card">
             <div className="tr-card__head">
-                <h2>{late.length > 0 ? 'Inactive teams' : 'Removed teams'}</h2>
+                <h2>{late.length > 0 ? 'Inactive teams' : gone.some((t) => t.memberId !== null || t.removed!.byHost) ? 'Removed teams' : 'Teams that left'}</h2>
             </div>
             {late.length > 0 && (
                 <p className="tr-muted">
@@ -1337,8 +1337,8 @@ function InactiveTeams({ leagueId, teams, week, onChanged }: { leagueId: number;
             {gone.map((t) => (
                 <div key={t.removed!.id} className="tr-card__head">
                     <p className="tr-muted">
-                        <strong>{t.teamName}</strong> was removed {formatWhen(t.removed!.at)}.{' '}
-                        {t.memberId === null ? (t.removed!.byHost ? 'The player can’t rejoin unless you allow it.' : 'The player left the league.') : `${t.removed!.stillFree} of ${t.removed!.gymnasts} gymnasts are still in the draft pool.`}
+                        <strong>{t.teamName}</strong> {t.memberId === null && !t.removed!.byHost ? 'left the league' : 'was removed'} {formatWhen(t.removed!.at)}.{' '}
+                        {t.memberId === null ? 'The player can’t rejoin unless you allow it.' : `${t.removed!.stillFree} of ${t.removed!.gymnasts} gymnasts are still in the draft pool.`}
                     </p>
                     <Button variant="secondary" onClick={() => setAsking(t)}>
                         {t.memberId === null ? 'Let them rejoin' : 'Bring back'}

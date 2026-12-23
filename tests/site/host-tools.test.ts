@@ -147,3 +147,33 @@ test('deleting a league takes its name', async ({ visit, db }, info) => {
     const theirs = await visit(`/leagues/${rude.id}/lineups`, rude.player);
     await expect(theirs).toHaveURL(/#\/join/);
 });
+
+test('a player who quit mid-season needs the host to let them back in', async ({ visit, db }, info) => {
+    const { l, host, rude } = await league(db);
+    const theirs = await visit(`/leagues/${rude.id}/info?settings=team`, rude.player);
+    await theirs.getByRole('button', { name: 'Leave league' }).click();
+    await expect(theirs.getByText(/you can only rejoin if your league host lets you/)).toBeVisible();
+    await theirs.screenshot({ path: info.outputPath('9-leave.png') });
+    await theirs.getByRole('dialog').getByRole('button', { name: 'Leave league' }).click();
+    await expect(theirs).toHaveURL(/#\/home/);
+    // Home sends someone with no league to Join a league.
+    await expect(theirs.getByRole('heading', { name: 'Join a league' })).toBeVisible();
+    await theirs.goto(`/fantasy/#/join/${l.join_code}`);
+    await theirs.getByRole('button', { name: /set up your team/ }).click();
+    await theirs.getByLabel('Team name').fill('Back Again');
+    await theirs.getByRole('button', { name: 'Red' }).click();
+    await theirs.getByRole('button', { name: 'Black' }).click();
+    await theirs.getByRole('button', { name: 'Join league' }).click();
+    await expect(theirs.getByText('You left this league. Ask your league host to let you rejoin.')).toBeVisible();
+    await theirs.screenshot({ path: info.outputPath('10-refused.png') });
+    const page = await visit(`/leagues/${host.id}/trades?tab=host`, host.player);
+    await expect(page.getByText(/Rude Name left the league/)).toBeVisible();
+    await page.getByRole('button', { name: 'Let them rejoin' }).scrollIntoViewIfNeeded();
+    await fitsAcross(page);
+    await page.screenshot({ path: info.outputPath('11-host.png') });
+    await page.getByRole('button', { name: 'Let them rejoin' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Let them rejoin' }).click();
+    await expect(page.getByText('They can join the league again.')).toBeVisible();
+    await theirs.getByRole('button', { name: 'Join league' }).click();
+    await expect(theirs.getByRole('heading', { name: /You're in/ })).toBeVisible();
+});
