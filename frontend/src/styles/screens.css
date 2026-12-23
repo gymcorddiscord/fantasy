@@ -33,7 +33,6 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) .tr-g__school { white-space: normal; }
 .li-teams__owner { flex-wrap: wrap; gap: 0 8px; white-space: normal; overflow-wrap: anywhere; }
 .updates { overflow-wrap: anywhere; }
-.team-identity__preview .gds-text { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 
 /* ---- Leaderboard table: fits from small tablets up ---- */
 .lb-table-wrap { position: relative; } /* keeps its hidden labels from widening the page */

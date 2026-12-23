@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { TextField, Heading, Text, CheckIcon } from 'gymcord-design-system';
-import { TEAM_COLOR_SWATCHES } from '../lib/teamColors';
+import { firstSwatches, markOn, TEAM_COLOR_SWATCHES } from '../lib/teamColors';
 import { LeagueBadge } from './LeagueBadge';
 import { LeagueIcon } from '../lib/api';
 
@@ -11,7 +12,6 @@ export interface TeamIdentityStepProps {
     /** Selected swatch hex values, in pick order. 0, 1, or 2 entries. */
     colors: string[];
     onColorsChange: (colors: string[]) => void;
-    leagueName: string;
     leagueIcon: LeagueIcon;
     teamNameError?: string | null;
     /** Set when the player can't change the name: why. */
@@ -21,8 +21,8 @@ export interface TeamIdentityStepProps {
      *  already-titled Team Settings dialog) where that heading would duplicate
      *  the surrounding chrome. */
     hideHeading?: boolean;
-    /** Omits the badge preview under the colors, where the form has to stay short. */
-    hidePreview?: boolean;
+    /** Where the form has to stay short: no league icon preview, and the name's count only shows near the limit. */
+    compact?: boolean;
 }
 
 /**
@@ -36,14 +36,18 @@ export function TeamIdentityStep({
     onTeamNameChange,
     colors,
     onColorsChange,
-    leagueName,
     leagueIcon,
     teamNameError,
     nameLocked,
     disabled,
     hideHeading,
-    hidePreview
+    compact
 }: TeamIdentityStepProps) {
+    // Two rows to start with. Set once, so a color doesn't move or vanish as you pick.
+    const [first] = useState(() => firstSwatches(colors));
+    const [showAll, setShowAll] = useState(false);
+    const open = showAll || colors.some((hex) => !first.some((s) => s.hex === hex));
+
     function toggleSwatch(hex: string) {
         if (disabled) return;
         if (colors.includes(hex)) {
@@ -67,16 +71,35 @@ export function TeamIdentityStep({
                 onChange={(v) => onTeamNameChange(v.slice(0, MAX_TEAM_NAME_LENGTH))}
                 placeholder="e.g. Vault Vixens"
                 error={teamNameError ?? undefined}
-                helperText={teamNameError ? undefined : nameLocked ?? `${teamName.length}/${MAX_TEAM_NAME_LENGTH}`}
+                helperText={teamNameError ? undefined : nameLocked ?? (compact && teamName.length < 20 ? undefined : `${teamName.length}/${MAX_TEAM_NAME_LENGTH}`)}
                 disabled={disabled || Boolean(nameLocked)}
             />
 
+            {compact ? null : (
+                <div className="team-identity__preview">
+                    <span className="team-identity__preview-icon">
+                        <LeagueBadge icon={leagueIcon} color1={colors[0] ?? null} color2={colors[1] ?? null} size="lg" />
+                    </span>
+                    <div className="team-identity__preview-text">
+                        <strong>{teamName.trim() || 'Your team'}</strong>
+                        <span>{colors.length === 2 ? 'How the league icon will look for you' : 'Pick two colors to see the league icon in them'}</span>
+                    </div>
+                </div>
+            )}
+
             <div className="team-identity__color-picker">
-                <Text size="caption" tone="secondary">
-                    Team colors (pick two)
-                </Text>
+                <div className="team-identity__colors-head">
+                    <Text size="caption" tone="secondary">
+                        Team colors (pick two)
+                    </Text>
+                    {colors.length === 2 ? (
+                        <button type="button" className="team-identity__swap" disabled={disabled} onClick={() => onColorsChange([colors[1], colors[0]])}>
+                            Swap colors
+                        </button>
+                    ) : null}
+                </div>
                 <div className="team-identity__swatch-grid" role="group" aria-label="Team colors">
-                    {TEAM_COLOR_SWATCHES.map((swatch) => {
+                    {(open ? TEAM_COLOR_SWATCHES : first).map((swatch) => {
                         const selected = colors.includes(swatch.hex);
                         return (
                             <button
@@ -94,36 +117,25 @@ export function TeamIdentityStep({
                                     <CheckIcon
                                         size={16}
                                         className="team-identity__swatch-check"
-                                        style={{
-                                            color:
-                                                swatch.token === 'white' || swatch.token === 'yellow' || swatch.token === 'gold'
-                                                    ? '#14141f'
-                                                    : '#f5f5fa'
-                                        }}
+                                        style={{ color: markOn(swatch.hex) }}
                                     />
                                 ) : null}
                             </button>
                         );
                     })}
+                    {open ? null : (
+                        <button
+                            type="button"
+                            className="team-identity__swatch team-identity__more"
+                            aria-label={`More colors, ${TEAM_COLOR_SWATCHES.length} in all`}
+                            disabled={disabled}
+                            onClick={() => setShowAll(true)}
+                        >
+                            More
+                        </button>
+                    )}
                 </div>
             </div>
-
-            {hidePreview ? null : (
-                <div className="team-identity__preview">
-                    <span className="team-identity__preview-icon">
-                        <LeagueBadge icon={leagueIcon} color1={colors[0] ?? null} color2={colors[1] ?? null} />
-                    </span>
-                    <Text tone="secondary">
-                        {teamName.trim() ? (
-                            <>
-                                {teamName.trim()} in {leagueName}
-                            </>
-                        ) : (
-                            <>Your team in {leagueName}</>
-                        )}
-                    </Text>
-                </div>
-            )}
         </div>
     );
 }

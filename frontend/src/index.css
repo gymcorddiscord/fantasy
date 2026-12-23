@@ -1619,73 +1619,27 @@ a.credits-item:hover {
     gap: 12px;
     margin-top: 8px; /* stacks on the panel's own 20px gap for extra room before actions */
 }
+/* Stays at the bottom of the screen while the card above it scrolls. The
+   margins cover the card's own 24px padding, so nothing shows beside it. */
+.wizard-footer--anchored {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 0 -24px -24px;
+    padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-subtle);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background: var(--bg-1);
+}
 .wizard-footer--stacked {
     flex-direction: column;
     align-items: stretch;
 }
 
-.step-indicator {
-    position: relative;
-    display: flex;
-    justify-content: space-between;
-    margin: 0 0 32px;
-}
-.step-indicator__track,
-.step-indicator__fill {
-    position: absolute;
-    top: 17px;
-    height: 3px;
-    border-radius: 2px;
-    z-index: 0;
-}
-.step-indicator__track {
-    background: var(--border-default);
-}
-.step-indicator__fill {
-    background: var(--brand-primary);
-    transition: width 0.2s ease;
-}
-.step-indicator__step {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-}
-.step-indicator__circle {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 14px;
-    background: var(--bg-2);
-    border: 2px solid var(--border-default);
-    color: var(--text-tertiary);
-}
-.step-indicator__circle--done {
-    background: var(--brand-primary);
-    border-color: var(--brand-primary);
-    color: var(--on-brand-fg);
-}
-.step-indicator__circle--current {
-    background: var(--bg-2);
-    border-color: var(--brand-primary);
-    color: var(--brand-primary);
-}
-.step-indicator__label {
-    font-size: 12.5px;
-    font-weight: 700;
-    color: var(--text-primary);
-    text-align: center;
-}
-.step-indicator__label--inactive {
-    font-weight: 500;
-    color: var(--text-tertiary);
-}
+.step-indicator__text { font-size: 14px; color: var(--text-secondary); }
+.step-indicator__bars { display: flex; gap: 6px; margin-top: 10px; }
+.step-indicator__bars i { flex: 1; max-width: 72px; height: 4px; border-radius: 2px; background: var(--border-default); }
+.step-indicator__bars .step-indicator__on { background: var(--brand-primary); }
 
 .league-preview {
     display: grid;
@@ -1747,6 +1701,7 @@ a.credits-item:hover {
     justify-content: center;
     transition: transform 0.1s ease, border-color 0.1s ease;
 }
+.team-identity__more { background: var(--bg-2); color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 700; padding: 0; }
 .team-identity__swatch:hover {
     transform: translateY(-1px);
 }
@@ -1756,25 +1711,34 @@ a.credits-item:hover {
 .team-identity__preview {
     display: flex;
     align-items: center;
-    gap: 14px;
-    background: var(--bg-2);
+    gap: 16px;
+    min-height: 100px;
+    padding: 14px;
     border-radius: var(--radius-md);
-    padding: 16px;
-}
-/* Reserves height for 2 lines up front (14px body text × 1.5 line-height)
-   so the card doesn't visibly grow mid-keystroke the moment "Your team
-   '[name]' in [league]" wraps to a second line as the name gets longer. */
-.team-identity__preview .gds-text {
-    min-height: 42px;
-    display: flex;
-    align-items: center;
+    background: var(--bg-2);
 }
 .team-identity__preview-icon {
-    display: inline-flex;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-sm);
+    width: 72px;
+    height: 72px;
     flex-shrink: 0;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid var(--border-default);
+}
+.team-identity__preview-text { min-width: 0; display: grid; justify-items: start; gap: 2px; font-size: 14px; color: var(--text-secondary); }
+.team-identity__preview-text strong { font-size: 16px; color: var(--text-primary); overflow-wrap: anywhere; }
+.team-identity__colors-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+.team-identity__swap {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--bg-3);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
 }
 
 .team-badge {
@@ -1799,12 +1763,6 @@ a.credits-item:hover {
     align-items: center;
     justify-content: center;
     border-radius: inherit;
-}
-/* A thin white outline around the glyph so it stays legible on any pair of team colors. */
-.league-badge svg {
-    filter:
-        drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff)
-        drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
 }
 
 /* ---------- Add Gymnasts / roster building ---------- */
@@ -2140,75 +2098,30 @@ a.credits-item:hover {
     accent-color: var(--brand-primary);
 }
 
-.league-name-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 12px;
-}
-.league-name-row__field {
-    flex: 1;
+/* League icons: a short row when creating a league, and the full list in groups. */
+.league-icons { display: grid; gap: 10px; }
+.league-icons__label { font-size: 14px; font-weight: 400; color: var(--text-secondary); margin: 0; }
+.league-icons__row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.league-icons__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 8px; }
+.league-icons--all { gap: 18px; }
+.league-icons__group { display: grid; gap: 8px; }
+.league-icon {
+    height: 48px;
     min-width: 0;
-}
-.league-icon-picker {
-    position: relative;
-    flex-shrink: 0;
-}
-.league-icon-picker__trigger {
-    width: 50px;
-    height: 50px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--bg-2);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-sm);
-    color: var(--brand-primary);
-    cursor: pointer;
-}
-.league-icon-picker__trigger:hover {
-    background: var(--bg-3);
-}
-.league-icon-picker__menu {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 20;
+    padding: 0;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    grid-auto-rows: min-content;
-    gap: 6px;
-    padding: 8px;
-    width: 258px;
-    max-height: 340px;
-    overflow-y: auto;
-    overflow-x: hidden;
-    background: var(--bg-3);
-    border: 1px solid var(--border-default);
-    border-radius: 10px;
-    box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.4));
-}
-.league-icon-picker__option {
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    place-items: center;
+    border: 2px solid var(--border-default);
+    border-radius: var(--radius-md);
     background: var(--bg-2);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-sm);
     color: var(--text-secondary);
+    font: inherit;
+    font-size: 14px;
     cursor: pointer;
 }
-.league-icon-picker__option:hover {
-    background: var(--bg-3);
-    color: var(--text-primary);
-}
-.league-icon-picker__option--selected {
-    border-color: var(--brand-primary);
-    color: var(--brand-primary);
-    box-shadow: 0 0 0 1px var(--brand-primary);
-}
-
+.league-icon:hover { color: var(--text-primary); }
+.league-icon--on { border-color: var(--text-primary); background: var(--bg-3); color: var(--text-primary); }
+.league-icon--all { font-weight: 700; color: var(--text-primary); }
 
 .panel {
     display: flex;
@@ -3129,14 +3042,19 @@ html { overscroll-behavior-y: none; }
 .gds-dialog:has(.create-league) { position: relative; }
 .gds-dialog:has(.create-league) .gds-dialog__head { position: absolute; top: 12px; right: 12px; z-index: 6; margin: 0; }
 .cl-top { position: sticky; top: 0; z-index: 5; padding: 0 52px 14px 0; background: var(--bg-2); }
-.cl-top__step { font-size: 14px; color: var(--text-secondary); }
-.cl-top__bar { display: flex; gap: 6px; margin-top: 10px; }
-.cl-top__bar i { flex: 1; max-width: 72px; height: 4px; border-radius: 2px; background: var(--border-default); }
-.cl-top__bar .cl-top__on { background: var(--brand-primary); }
 .create-league h1 { margin: 4px 0 20px; font-size: 24px; line-height: 1.3; }
 
 .create-league .gds-text--caption { font-size: 14px; }
 .create-league .cl-inline { flex-direction: row; align-items: center; justify-content: space-between; }
+.cl-team { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border-default); }
+.cl-team h2 { margin: 0; font-size: 18px; line-height: 1.3; }
+/* Step 1 is the longest, so it sits closer together to fit on one phone screen. */
+.create-league:has(.cl-name) h1 { margin-bottom: 10px; }
+.create-league .cl-name { gap: 12px; }
+.cl-name .league-icons { gap: 6px; }
+.cl-name .league-icon { height: 44px; }
+.cl-name .team-identity { gap: 6px; }
+.cl-name .team-identity__color-picker { gap: 4px; }
 .create-league .team-identity__swatch { aspect-ratio: auto; height: 44px; }
 .create-league .preset-row { display: flex; flex-direction: column; gap: 8px; }
 .create-league .preset-btn { padding: 12px 14px; font-size: 16px; text-align: left; }

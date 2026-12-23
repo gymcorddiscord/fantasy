@@ -164,7 +164,7 @@ export function JoinLeague() {
                             helperText={!user ? "Next, you'll log in with Discord." : undefined}
                             disabled={submitting}
                         />
-                        <div className="wizard-footer">
+                        <div className="wizard-footer wizard-footer--anchored">
                             {user ? (
                                 <Button variant="tertiary" onClick={openCreateLeague} disabled={submitting}>
                                     Start a league
@@ -189,7 +189,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator steps={['The league', 'Your team']} currentIndex={0} />
+                        <StepIndicator label="Join a league" step={1} count={2} />
                         <Heading level={3}>{league.name}</Heading>
                         <dl className="league-preview">
                             <div>
@@ -227,7 +227,7 @@ export function JoinLeague() {
                                 <dd>{tradeRulesSummary(league)}</dd>
                             </div>
                         </dl>
-                        <div className="wizard-footer">
+                        <div className="wizard-footer wizard-footer--anchored">
                             <Button variant="tertiary" onClick={() => setStep('code')} disabled={submitting}>
                                 ← Back
                             </Button>
@@ -246,7 +246,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator steps={['The league', 'Your team']} currentIndex={1} />
+                        <StepIndicator label="Join a league" step={2} count={2} />
                         <TeamIdentityStep
                             teamName={teamName}
                             onTeamNameChange={(v) => {
@@ -255,12 +255,11 @@ export function JoinLeague() {
                             }}
                             colors={colors}
                             onColorsChange={setColors}
-                            leagueName={league.name}
                             leagueIcon={league.leagueIcon}
                             teamNameError={teamNameError}
                             disabled={submitting}
                         />
-                        <div className="wizard-footer">
+                        <div className="wizard-footer wizard-footer--anchored">
                             <Button variant="tertiary" onClick={() => setStep('preview')} disabled={submitting}>
                                 ← Back
                             </Button>

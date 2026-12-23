@@ -101,7 +101,20 @@ export type LeagueIcon =
     | 'student'
     | 'trophy'
     | 'unicorn'
-    | 'yin-yang';
+    | 'yin-yang'
+    | 'acc'
+    | 'beam'
+    | 'big-12'
+    | 'big-ten'
+    | 'gem'
+    | 'hair-bow'
+    | 'heart'
+    | 'leotard'
+    | 'lightning'
+    | 'perfect-10'
+    | 'rainbow'
+    | 'sec'
+    | 'vault';
 
 export interface League {
     id: number;

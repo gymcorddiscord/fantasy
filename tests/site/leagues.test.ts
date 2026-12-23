@@ -24,15 +24,17 @@ test('a host starts a league and a friend joins from the invite link', async ({ 
     await expect(theirs.getByRole('heading', { name: 'Chalk Club' })).toBeVisible();
     await theirs.getByRole('button', { name: /set up your team/ }).click();
     await theirs.getByLabel('Team name').fill('Host Hawks');
-    await theirs.getByRole('button', { name: 'Red' }).click();
-    await theirs.getByRole('button', { name: 'Black' }).click();
+    await theirs.getByRole('button', { name: 'Navy' }).click();
+    await theirs.getByRole('button', { name: /^More colors/ }).click();
+    await theirs.getByRole('button', { name: 'Maroon' }).click();
     await theirs.getByRole('button', { name: 'Join league' }).click();
     await expect(theirs.getByText('That team name is already taken in this league.')).toBeVisible();
     await theirs.getByLabel('Team name').fill('Friendly Flips');
     await theirs.getByRole('button', { name: 'Join league' }).click();
     await expect(theirs.getByRole('heading', { name: /You're in Chalk Club/ })).toBeVisible();
-    const teams = await db.query('select team_name from league_members where league_id = $1 order by id', [rows[0].id]);
+    const teams = await db.query('select team_name, team_color_1, team_color_2 from league_members where league_id = $1 order by id', [rows[0].id]);
     expect(teams.rows.map((r) => r.team_name)).toEqual(['Host Hawks', 'Friendly Flips']);
+    expect([teams.rows[1].team_color_1, teams.rows[1].team_color_2]).toEqual(['#011f5b', '#7a0019']);
 });
 
 test('a wrong code and a full league explain themselves', async ({ visit, db }) => {
