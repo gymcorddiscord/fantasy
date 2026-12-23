@@ -37,6 +37,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.112', date: '2026-12-23', changes: [
+        'You can put your leagues in any order. Open your league list and choose Edit order to drag them, move them with arrows or sort them A to Z. Your order follows you to every device, and on phones the leagues that need you still come first.',
+        'A league you just joined or created says New in your league list the first time you open it.'
+    ], designFixes: [
+        'On computers, a long league list no longer runs off the bottom of the screen.'
+    ] },
     { version: 'v0.3.111', date: '2026-12-23', changes: [
         'You can download gymnasts and their schools as a spreadsheet that opens in Excel, Google Sheets and Numbers. On Gymnast stats, set your filters and tap the download button.',
         'On the Trades page you can download everyone still in your league\u2019s draft pool. On the Draft tab you can download your draft list in order.'

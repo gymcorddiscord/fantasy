@@ -22,21 +22,27 @@ export function LeagueSheet({
     leagues,
     memberships,
     activeLeagueId,
+    newLeagueIds,
     onPick,
     onJoin,
     onCreate,
-    onClose
+    onClose,
+    onEditOrder
 }: {
     /** The leagues to show; each id is a membership id. */
     leagues: LeagueOption[];
     memberships: LeagueMembership[];
     /** Null outside a league. */
     activeLeagueId: string | null;
+    /** Leagues just joined or created: they say "New" instead of showing the check. */
+    newLeagueIds: string[];
     /** `path` is set when the league needs something: the page that deals with it. */
     onPick: (id: string, path?: string) => void;
     onJoin: () => void;
     onCreate: () => void;
     onClose: () => void;
+    /** Left out with a single league. `needsYou` says some leagues are on top because they need something. */
+    onEditOrder?: (needsYou: boolean) => void;
 }) {
     const season = useSeason();
     const listRef = useRef<HTMLUListElement>(null);
@@ -107,7 +113,7 @@ export function LeagueSheet({
                         <span className="league-sheet__league">{l.leagueName}</span>
                     </span>
                     {need ? <span className="league-sheet__need">{need.label}</span> : place && <span className="league-sheet__place">{ordinal(place)}</span>}
-                    {here && <CheckIcon size={20} />}
+                    {newLeagueIds.includes(l.id) ? <span className="league-new">New</span> : here && <CheckIcon size={20} />}
                 </button>
             </li>
         );
@@ -130,6 +136,11 @@ export function LeagueSheet({
                     </>
                 }
             >
+                {onEditOrder && (
+                    <button type="button" className="league-sheet__edit" onClick={() => onEditOrder(top.length > 0)}>
+                        Edit order
+                    </button>
+                )}
                 {ready && (
                     <ul className="league-sheet__list" ref={listRef} style={{ gridTemplateRows: rows.join(' ') }}>
                         {top.length > 0 && heading('Needs you')}

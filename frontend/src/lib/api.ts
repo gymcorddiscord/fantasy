@@ -348,7 +348,7 @@ const LEAGUE_COLUMNS = `
     first_week, practice_and_drop, pool_limit, placeholders, format, side_names, placed_by
 `;
 
-const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, leagues (${LEAGUE_COLUMNS})`;
+const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS})`;
 
 // No 0/O/1/I — avoids ambiguous characters in a code someone has to read
 // off a screen or type out.
@@ -763,6 +763,13 @@ export const api = {
         if (error) throw error;
     },
 
+    /** Saves the order your leagues are listed in, top first, by membership id. */
+    setLeagueOrder: async (membershipIds: number[]) => {
+        const { error } = await supabase.rpc('set_league_order', { p_members: membershipIds });
+        if (error) throw error;
+    },
+
+    /** Your leagues in your own order. Ones you never placed go last, oldest first. */
     myLeagues: async (): Promise<LeagueMembership[]> => {
         const user = await sessionUser();
         if (!user) return [];
@@ -771,6 +778,7 @@ export const api = {
             .from('league_members')
             .select(MEMBERSHIP_SELECT)
             .eq('user_id', user.id)
+            .order('my_order', { nullsFirst: false })
             .order('id');
         if (error) throw error;
 
@@ -783,7 +791,7 @@ export const api = {
             await supabase
                 .from('league_members')
                 .insert(missing.map((l) => ({ league_id: l.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false })));
-            const again = await supabase.from('league_members').select(MEMBERSHIP_SELECT).eq('user_id', user.id).order('id');
+            const again = await supabase.from('league_members').select(MEMBERSHIP_SELECT).eq('user_id', user.id).order('my_order', { nullsFirst: false }).order('id');
             if (!again.error) return withInviteCodes(again.data || []);
         }
 
