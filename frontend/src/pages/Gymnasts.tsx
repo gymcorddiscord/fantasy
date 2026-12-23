@@ -1,7 +1,7 @@
 import { SchoolLogo } from '../components/SchoolLogo';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeftIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { ChevronLeftIcon, CloseIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import { NO_POOL_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
 import { api, Division, Gymnast, NcaaTeam } from '../lib/api';
 import { Category, MetricSet } from '../lib/scoreMetrics';
@@ -350,7 +350,7 @@ function GymnastDetailModal({
                 onClick={(e) => e.stopPropagation()}
             >
                 <button type="button" className="gymnast-modal__close" onClick={onClose} aria-label="Close">
-                    &times;
+                    <CloseIcon />
                 </button>
 
                 <div className="gymnast-modal__head">
@@ -795,7 +795,7 @@ export function Gymnasts() {
                         spellCheck={false}
                     />
                     {searchText && (
-                        <button type="button" className="gt-search__clear" onClick={() => setSearchText('')} aria-label="Clear search">×</button>
+                        <button type="button" className="gt-search__clear" onClick={() => setSearchText('')} aria-label="Clear search"><CloseIcon /></button>
                     )}
                 </div>
 

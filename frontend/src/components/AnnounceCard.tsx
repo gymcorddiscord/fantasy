@@ -21,7 +21,7 @@ export function AnnounceCard({ title, onOpen, onDismiss, quiet = false, children
         <section className="ac" aria-label={title}>
             {onDismiss && (
                 <button type="button" className="ac__close" aria-label={`Close ${title}`} onClick={onDismiss}>
-                    <CloseIcon size={16} />
+                    <CloseIcon />
                 </button>
             )}
             <h2>{title}</h2>

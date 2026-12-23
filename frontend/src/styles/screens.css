@@ -16,6 +16,17 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 .gymnast-modal__season-value { color: #fff; }
 .gymnast-modal__season-label { color: rgba(255, 176, 32, 0.8); }
 
+/* ---- X buttons: one size for closing or clearing something, a smaller one for taking a gymnast off a list ---- */
+:root { --x-close: 22px; --x-remove: 20px; }
+@media (max-width: 760px) { :root { --x-close: 26px; --x-remove: 22px; } }
+.gds-dialog__close { width: 44px; height: 44px; margin: -10px -10px -10px 0; color: var(--text-primary); }
+.gds-dialog__close svg { width: var(--x-close); height: var(--x-close); }
+/* The circle stays small enough for the search box. The area around it takes taps too. */
+.gds-searchbar { padding-right: 6px; }
+.gds-searchbar__clear { position: relative; width: 32px; height: 32px; color: var(--text-primary); }
+.gds-searchbar__clear::after { content: ''; position: absolute; inset: -6px; }
+.gds-searchbar__clear svg { width: 20px; height: 20px; }
+
 /* ---- Names wrap ---- */
 .lu-name__full { align-items: center; }
 .lu-name__text, .lu-name__meet, .tr-g__name, .tr-g__sub, .lb-ellipsis, .lb-card__sub, .an-contrib__who, .li-teams__name, .ls-order__name, .ad-meet__who, .gt-g__sub { white-space: normal; overflow-wrap: break-word; }
@@ -76,10 +87,11 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 .gds-dialog__body { overflow-x: hidden; }
 /* These start with their own heading, so the close button sits beside it, not on a row of its own. */
 .gds-dialog:has(.roster-page, .gsheet) { position: relative; }
-.gds-dialog:has(.roster-page, .gsheet) > .gds-dialog__head { position: absolute; top: 18px; right: 18px; z-index: 6; margin: 0; }
-.gds-dialog .gsheet > :first-child { padding-right: 40px; }
+.gds-dialog:has(.roster-page, .gsheet) > .gds-dialog__head { position: absolute; top: 10px; right: 10px; z-index: 6; margin: 0; }
+.gds-dialog:has(.roster-page, .gsheet, .create-league) .gds-dialog__close { margin: 0; }
+.gds-dialog .gsheet > :first-child { padding-right: 44px; }
 .gds-dialog .roster-page { gap: 14px; }
-.gds-dialog .roster-page .roster-header { gap: 4px 16px; padding-right: 40px; }
+.gds-dialog .roster-page .roster-header { gap: 4px 16px; padding-right: 44px; }
 .gds-dialog .roster-page h1 { font-size: 20px; line-height: 1.3; }
 
 @media (min-width: 601px) {
@@ -112,7 +124,7 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .gds-dialog-backdrop { padding: 0 16px; align-items: stretch; }
     .gds-dialog { max-height: none; height: auto; gap: 8px; padding: 12px 20px 10px; border-block: 0; border-radius: 0; }
     .gds-dialog__body { flex: 1; }
-    .gds-dialog:has(.roster-page, .gsheet) > .gds-dialog__head { top: 10px; }
+    .gds-dialog:has(.roster-page, .gsheet) > .gds-dialog__head { top: 6px; }
     .page { padding-top: 16px; }
 }
 

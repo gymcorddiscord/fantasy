@@ -5,8 +5,8 @@
 .ac p { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; }
 .ac .ls-fine { font-size: 0.8rem; }
 .ac__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ac__close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; }
-.ac__close:hover { color: var(--text-primary); }
+.ac__close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
+.ac__close svg { width: var(--x-close); height: var(--x-close); }
 .ac:has(.ac__close) h2 { padding-right: 32px; }
 .create-success .ac { background: var(--bg-2); }
 .create-success .ac .ac__actions > * { flex: 1; }
@@ -39,7 +39,6 @@
 .af__done .af__what { text-align: left; align-self: stretch; }
 @media (max-width: 760px) {
     .ac__close { width: 48px; height: 48px; }
-    .ac__close svg { width: 26px; height: 26px; }
     .ac:has(.ac__close) h2 { padding-right: 36px; }
     .gds-dialog:has(.af), .gds-dialog:has(.af--one) { width: 100%; }
     .af { grid-template-columns: minmax(0, 1fr); }

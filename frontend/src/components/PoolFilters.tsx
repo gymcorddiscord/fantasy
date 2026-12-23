@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { InjuryIcon } from 'gymcord-design-system';
+import { CloseIcon, InjuryIcon } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 
 export interface PoolFilter {
@@ -191,7 +191,8 @@ export function PoolFilters({
                                     <div className="pf__tags pf__tags--in">
                                         {value.schools.map((slug) => (
                                             <button key={slug} type="button" aria-label={`Remove school: ${schoolName(slug)}`} onClick={() => setSchools(slug)}>
-                                                {schoolName(slug)} <span aria-hidden="true">×</span>
+                                                {schoolName(slug)}
+                                                <CloseIcon />
                                             </button>
                                         ))}
                                     </div>
@@ -222,7 +223,8 @@ export function PoolFilters({
                 <div className="pf__tags">
                     {tags.map((t) => (
                         <button key={t.name} type="button" className={'phoneOnly' in t ? 'pf__tag--phone' : undefined} aria-label={`Remove filter: ${t.name}`} onClick={t.off}>
-                            {t.name} <span aria-hidden="true">×</span>
+                            {t.name}
+                            <CloseIcon />
                         </button>
                     ))}
                 </div>

@@ -870,8 +870,8 @@
 .drafted h2 { margin: 0; font-size: 1.1rem; font-weight: 800; }
 .drafted p { margin: 0; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.45; }
 .drafted a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-primary); font-size: 0.9rem; text-decoration: underline; text-underline-offset: 3px; }
-.drafted__close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
-.drafted__close:hover { color: var(--text-primary); }
+.drafted__close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); cursor: pointer; }
+.drafted__close svg { width: var(--x-close); height: var(--x-close); }
 
 /* Desktop headings: tap to sort by that column, tap again for your own order. */
 .lu-sort { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
