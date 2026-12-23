@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { TrophyIcon } from 'gymcord-design-system';
 import { TeamBadge } from './TeamBadge';
-import { fmtScore, ordinal } from '../lib/lineups';
+import { fmtScore } from '../lib/lineups';
 import { GroupRow } from '../lib/groups';
 import '../styles/groups.css';
 
@@ -78,7 +78,6 @@ export function SidesList({ rows, me, week, practice, href, removed }: { rows: G
                 <section key={r.group.id} className="gr-side">
                     <header>
                         <h2><TeamBadge color1={r.group.color1} color2={r.group.color2} size="sm" />{r.group.name}</h2>
-                        <span className="lb-num">{fmtScore(r.total)}</span>
                     </header>
                     <ol>
                         {r.members.map((m, i) => (
@@ -134,22 +133,16 @@ export function PairsList({ rows, me, week, href, removed, move, mark }: { rows:
     );
 }
 
-/** Who won the week, or the season once it's over. */
-export function PairsTop({ rows, week, season, live }: { rows: GroupRow[]; week: number; season: number | null; live: boolean }) {
-    const top = season ? rows[0] : [...rows].sort((x, y) => y.week - x.week)[0];
-    const score = season ? top.total : top.week;
-    if (score === 0) return null;
+/** The pair that won, once the season is over. */
+export function PairsChampion({ rows, season }: { rows: GroupRow[]; season: number }) {
+    const [top] = rows;
+    if (!top || top.total === 0) return null;
     return (
-        <div className="lb-board__top">
+        <p className="lb-champion">
             <TrophyIcon size={18} />
             <span>
-                <strong>{top.members.map((m) => m.team.teamName).join(' and ')}</strong> {season ? `won the ${season} season` : `${live ? 'lead' : 'won'} Week ${week}`} with{' '}
-                <span className="lb-num">{fmtScore(score)}</span>
+                <strong>{top.members.map((m) => m.team.teamName).join(' and ')}</strong> won the {season} season with <span className="lb-num">{fmtScore(top.total)}</span>
             </span>
-        </div>
+        </p>
     );
-}
-
-export function YourPlaces({ row, side }: { row: { rank: number }; side: { place: number; name: string } }) {
-    return <p className="gr-places">You’re <strong>{ordinal(row.rank)}</strong> in the league and <strong>{ordinal(side.place)}</strong> on {side.name}.</p>;
 }

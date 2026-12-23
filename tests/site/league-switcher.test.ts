@@ -283,3 +283,26 @@ test('tips explain the lineups symbol and your place, once each', async ({ visit
     await expect(lineups).toHaveCount(0);
     await expect(sheet(page)).toBeVisible();
 });
+
+test('the week is in the middle of the header on tablets and computers', async ({ visit, db, isMobile }) => {
+    test.skip(isMobile, 'phones have their own test');
+    const me = await addPlayer(db, 'Me');
+    const teams = [];
+    for (const [league, team] of [['Duo', 'Kip'], ['The Extraordinarily Long Winter League Name', 'Supercalifragilistic Landings']]) {
+        teams.push(await addTeam(db, await addLeague(db, await addPlayer(db, 'Host'), { name: league }), me, team));
+    }
+    for (const team of teams) {
+        const page = await visit(`/leagues/${team.id}/leaderboard`, me);
+        await expect(page.locator('.week-pill')).toBeVisible();
+        for (const width of [641, 768, 861, 1024, 1280, 1920]) {
+            await page.setViewportSize({ width, height: 800 });
+            const at = await page.evaluate(() => {
+                const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+                const week = box('.week-pill');
+                return { off: Math.abs((week.left + week.right) / 2 - document.documentElement.clientWidth / 2), gap: week.left - box('.gds-league-switcher').right };
+            });
+            expect(at.off, `off center at ${width}`).toBeLessThan(1);
+            expect(at.gap, `room beside the league at ${width}`).toBeGreaterThan(8);
+        }
+    }
+});
