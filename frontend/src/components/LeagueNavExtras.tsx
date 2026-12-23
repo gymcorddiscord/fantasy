@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ClipboardTextIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon } from 'gymcord-design-system';
+import { ClipboardTextIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon, ShareFatIcon } from 'gymcord-design-system';
+
+// Phosphor "DotsThree", which the design system doesn't have: bold, and filled for when the tab is open.
+const DOTS_BOLD = 'M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z';
+const DOTS_FILL =
+    'M224,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V96A16,16,0,0,0,224,80ZM60,140a12,12,0,1,1,12-12A12,12,0,0,1,60,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,196,140Z';
 
 /**
  * The "More" tab at the end of the design system's league nav bar. It opens a
  * small menu: League info, Draft results (once an autodraft has run), League settings (league host only), Team settings,
- * the invite link, and Admin for admins. Gymnast stats is linked in the footer
+ * Share your team, the invite link, and Admin for admins. Gymnast stats is linked in the footer
  * instead (Footer.tsx). The design system's tab list is fixed, and the
- * stable site builds from the same design system, so the gear is rendered into
+ * stable site builds from the same design system, so this tab is rendered into
  * its nav row from here rather than changing the shared header.
  */
 export function LeagueNavExtras({
@@ -17,6 +22,7 @@ export function LeagueNavExtras({
     onDraftResults,
     onLeagueSettings,
     onTeamSettings,
+    onShare,
     onCopyInvite,
     onAdmin
 }: {
@@ -28,6 +34,8 @@ export function LeagueNavExtras({
     onLeagueSettings: () => void;
     /** Left out for a host who isn't playing. */
     onTeamSettings?: () => void;
+    /** Left out until there's a team to share. */
+    onShare?: () => void;
     onCopyInvite?: () => void;
     onAdmin?: () => void;
 }) {
@@ -93,8 +101,12 @@ export function LeagueNavExtras({
                 >
                     <span className="gds-m3-tab__indicator" aria-hidden="true" />
                     <span className="gds-m3-tab__icon" aria-hidden="true">
-                        <GearIcon size={20} className="gds-m3-tab__icon-bold" />
-                        <GearIcon size={20} className="gds-m3-tab__icon-fill" />
+                        <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" className="gds-m3-tab__icon-bold">
+                            <path d={DOTS_BOLD} />
+                        </svg>
+                        <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" className="gds-m3-tab__icon-fill">
+                            <path d={DOTS_FILL} />
+                        </svg>
                     </span>
                     <span className="gds-m3-tab__label">More</span>
                 </button>,
@@ -120,6 +132,11 @@ export function LeagueNavExtras({
                         {onTeamSettings && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onTeamSettings)}>
                                 <PeopleIcon size={18} /> Team settings
+                            </button>
+                        )}
+                        {onShare && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onShare)}>
+                                <ShareFatIcon size={18} /> Share your team
                             </button>
                         )}
                         {onCopyInvite && (

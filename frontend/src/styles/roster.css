@@ -50,3 +50,4 @@
 .si__wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 320px; }
 .si__done { min-height: 1.4em; margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
 @media (max-width: 760px) { .gds-dialog:has(.si) .gds-dialog__actions .gds-button { flex: 1; } }
+@media (max-width: 360px) { .gds-dialog:has(.si) .gds-dialog__actions .gds-button { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; } }

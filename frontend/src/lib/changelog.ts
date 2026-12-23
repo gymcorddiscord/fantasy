@@ -113,6 +113,11 @@ export const RELEASES: Release[] = [
         'Tap a gymnast to see every score with its date and meet, newest first. Until she competes in 2027, you see her 2026 scores.',
         'Next to each average you can see how many meets it comes from, like \u201c5 of 6\u201d. It counts the meets her school competed in, and it shows on phones too.'
     ] },
+    { version: 'v0.3.108', date: '2026-12-23', changes: [
+        'You can share a picture of your team any time in the season. Tap the share button on Lineups, or Share your team in the More menu.',
+        'Copy picture and Download have icons now.',
+        'The More tab now has three dots instead of a gear.'
+    ] },
     { version: 'v0.3.107', date: '2026-12-23', designFixes: [
         'On phones, the scrollbar no longer covers what\u2019s at the right edge of a page, a pop-up or a list.',
         'The account button in the header no longer touches the edge of bigger phones.'
