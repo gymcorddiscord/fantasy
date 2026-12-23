@@ -84,6 +84,12 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 /* ---- Pop-ups ---- */
 .gds-dialog-backdrop { top: var(--test-banner-h, 0px); }
 .gds-dialog__body { overflow-x: hidden; }
+/* A pop-up's scrollbar sits at its edge, with the pop-up's own padding between it and the text. Many computers always show the bar. */
+.gds-dialog__body { --dialog-pad: 24px; margin-right: calc(-1 * var(--dialog-pad)); padding-right: var(--dialog-pad); scrollbar-width: thin; scrollbar-color: var(--border-default) transparent; }
+/* The same for a list that scrolls inside one. The room comes out of the pop-up's padding, so its columns stay put. */
+.gds-dialog :is(.tr-pick-list, .dl-rows) { margin-right: -12px; padding-right: 12px; scrollbar-width: thin; scrollbar-color: var(--border-default) transparent; }
+@media (max-width: 600px) { .gds-dialog__body { --dialog-pad: 16px; } }
+.gds-dialog .ev-heads { scrollbar-width: thin; } /* keeps the same room for a scrollbar as the list under it */
 /* These start with their own heading, so the close button sits beside it, not on a row of its own. */
 .gds-dialog:has(.roster-page, .gsheet) { position: relative; }
 .gds-dialog:has(.roster-page, .gsheet) > .gds-dialog__head { position: absolute; top: 10px; right: 10px; z-index: 6; margin: 0; }
@@ -122,7 +128,7 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 @media (min-width: 601px) and (max-height: 500px) {
     .gds-dialog-backdrop { padding: 0 16px; align-items: stretch; }
     .gds-dialog { max-height: none; height: auto; gap: 8px; padding: 12px 20px 10px; border-block: 0; border-radius: 0; }
-    .gds-dialog__body { flex: 1; }
+    .gds-dialog__body { flex: 1; --dialog-pad: 20px; }
     .gds-dialog:has(.roster-page, .gsheet) > .gds-dialog__head { top: 6px; }
     .page { padding-top: 16px; }
 }

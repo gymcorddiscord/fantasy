@@ -1,5 +1,7 @@
 import type { LeagueIcon } from './api';
-import { IS_TEST_SITE } from './season';
+import { IS_TEST_SITE, now } from './season';
+import { supabase } from './supabase';
+import type { DraftView } from './useSharedDraft';
 
 /**
  * The What's new pop-up: each person sees it once, the next time they open the site.
@@ -82,7 +84,31 @@ export function markNewsSeen(userId: string) {
     }
 }
 
-/** Pages it can open on: a league's own pages, gymnast stats, and Join without an invite. */
+/** Pages it can open on: a league's own pages, gymnast stats, and Join without an invite. Never the live draft room or a practice draft. */
 export const newsPage = (path: string) => /^\/(leagues\/\d+(\/(lineups(\/\d+)?|leaderboard|trades|analytics|info|draft-results))?|gymnasts|join)\/?$/.test(path);
-/** Someone who came for an invite or a draft is busy, so it waits for their next visit. */
-export const newsWaits = (path: string) => /^\/(join\/.+|league\/.+|leagues\/\d+\/draft(\/.*)?|live-draft)$/.test(path);
+const MINUTE = 60_000;
+
+/**
+ * Is one of this person's leagues in a live draft, or just about to be? They could be on any page.
+ * Asks only about leagues with a live draft still to come, and only while the pop-up is waiting to open.
+ */
+export async function draftIsOn(userId: string): Promise<boolean> {
+    const { data, error } = await supabase
+        .from('league_members')
+        .select('league_id, leagues!inner(autodraft_start_at)')
+        .eq('user_id', userId)
+        .eq('leagues.draft_style', 'live')
+        .is('leagues.autodraft_completed_at', null);
+    if (error) throw error;
+    const drafts = data.map((r: any) => ({ id: r.league_id as number, wait: r.leagues.autodraft_start_at ? Date.parse(r.leagues.autodraft_start_at) - now().getTime() : Infinity }));
+    // From 15 minutes before until an hour after the time, people are getting ready even if the host hasn't started it.
+    if (drafts.some((d) => d.wait < 15 * MINUTE && d.wait > -60 * MINUTE)) return true;
+    const phases = await Promise.all(
+        drafts.map(async ({ id }) => {
+            const { data, error } = await supabase.rpc('live_draft_sync', { p_league: id, p_have: 0, p_undos: 0, p_here: false });
+            if (error) throw error;
+            return (data as DraftView | null)?.phase;
+        })
+    );
+    return phases.includes('live');
+}

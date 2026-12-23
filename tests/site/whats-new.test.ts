@@ -1,4 +1,4 @@
-import { addLeague, addPlayer } from '../lib/world.mjs';
+import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
 import { expect, fitsAcross, test } from './fixtures';
 
@@ -76,17 +76,56 @@ test('links to the Updates page, and does not come back', async ({ visit, db }) 
     await quiet(page);
 });
 
-test('stays away from new players, invites and draft rooms', async ({ visit, db }) => {
-    const league = await addLeague(db, await before(db, 'Host'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2027-01-05T01:00:00Z' });
-    const pages = await Promise.all([
-        visit('/join', await addPlayer(db, 'Newcomer')),
-        visit(`/join/${league.join_code}`, await before(db, 'Invited')),
-        visit(`/leagues/${league.host.id}/draft`, league.host.player)
-    ]);
-    await Promise.all(pages.map(quiet));
-    // Leaving the draft room doesn't bring it up either. It waits for the next visit.
-    await pages[2].evaluate((id) => (location.hash = `/leagues/${id}/info`), league.host.id);
-    await quiet(pages[2]);
-    await pages[2].reload();
-    await expect(news(pages[2])).toBeVisible();
+test('stays away from new players and invites', async ({ visit, db }) => {
+    const league = await addLeague(db, await before(db, 'Host'));
+    await Promise.all([await visit('/join', await addPlayer(db, 'Newcomer')), await visit(`/join/${league.join_code}`, await before(db, 'Invited'))].map(quiet));
+});
+
+test('never opens during a live draft, on any page', async ({ visit, db }) => {
+    const at = (iso: string) => ({ draft_style: 'live', draft_order: 'snake', autodraft_start_at: iso });
+    // One draft is on, one starts in ten minutes, and one is a week away.
+    const on = await addLeague(db, await before(db, 'On'), at('2026-12-28T15:00:00Z'));
+    await addTeam(db, on, await addPlayer(db, 'Rival'));
+    const soon = await addLeague(db, await before(db, 'Soon'), at('2026-12-28T17:10:00Z'));
+    const later = await addLeague(db, await before(db, 'Later'), at('2027-01-05T01:00:00Z'));
+    const room = await visit(`/leagues/${on.host.id}/draft`, on.host.player);
+    await room.getByRole('button', { name: 'Start the draft' }).click();
+    await room.getByRole('button', { name: 'Start now' }).click();
+    await expect.poll(async () => (await db.query('select phase from live_drafts where league_id = $1', [on.id])).rows[0]?.phase).toBe('live');
+    await Promise.all(
+        [
+            room,
+            await visit(`/leagues/${on.host.id}/info`, on.host.player),
+            await visit('/gymnasts', on.host.player),
+            await visit('/', on.host.player),
+            await visit(`/leagues/${soon.host.id}/info`, soon.host.player),
+            await visit(`/leagues/${later.host.id}/draft`, later.host.player),
+            await visit(`/leagues/${later.host.id}/draft/practice`, later.host.player)
+        ].map(quiet)
+    );
+    // It can once the draft is over.
+    await db.query("update live_drafts set phase = 'done' where league_id = $1", [on.id]);
+    await db.query('update leagues set autodraft_completed_at = now() where id = $1', [on.id]);
+    await expect(news(await visit('/gymnasts', on.host.player))).toBeVisible();
+});
+
+test('opens for people who start at the front page or a league link', async ({ visit, db }) => {
+    const start = (style: string) => ({ draft_style: style, draft_order: 'snake', autodraft_start_at: '2027-01-05T01:00:00Z' });
+    const [auto, live, linked] = [await addLeague(db, await before(db, 'Auto'), start('autodraft')), await addLeague(db, await before(db, 'Live'), start('live')), await addLeague(db, await before(db, 'Linked'))];
+    const pages = await Promise.all([visit('/', auto.host.player), visit('/', live.host.player), visit(`/league/${linked.id}`, linked.host.player)]);
+    for (const page of pages) await expect(news(page)).toBeVisible();
+});
+
+test('the scrollbar stays clear of the text', async ({ visit, db }) => {
+    const page = await visit('/join', await before(db, 'Scroller'));
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 640 });
+    const [bar, text, edge] = await news(page).locator('.gds-dialog__body').evaluate((b: HTMLElement) => {
+        // Tests hide scrollbars, so make one that takes up space.
+        b.style.overflowY = 'scroll';
+        const box = b.getBoundingClientRect();
+        const right = Math.max(...[...b.querySelectorAll('h4, li, .news__samples')].map((e) => e.getBoundingClientRect().right));
+        return [box.left + b.clientWidth, right, b.closest('.gds-dialog')!.getBoundingClientRect().right - box.right];
+    });
+    expect(bar - text).toBeGreaterThanOrEqual(15.5);
+    expect(Math.abs(edge)).toBeLessThanOrEqual(1);
 });
