@@ -86,7 +86,7 @@
 }
 .tr-pick { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-height: 52px; border-radius: var(--radius-md); border: 1px solid transparent; background: var(--bg-2); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
 /* A button behind the row chooses her, so the name on top can open her stats. */
-.tr-pick--split { position: relative; box-sizing: border-box; }
+.tr-pick--split { position: relative; box-sizing: border-box; flex: none; }
 .tr-pick__hit { position: absolute; inset: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
 .tr-pick--split > :not(.tr-pick__hit) { position: relative; pointer-events: none; }
 .tr-pick--split .tr-g__name, .tr-pick--split .tr-g__mark { pointer-events: auto; }
@@ -97,10 +97,15 @@
 .tr-pick__mark--box { border-radius: 5px; }
 .tr-pick--on .tr-pick__mark { border-color: var(--brand-primary); background: var(--brand-primary); box-shadow: inset 0 0 0 3px var(--bg-2); }
 .tr-pick--on.tr-pick--drop .tr-pick__mark { border-color: var(--danger); background: var(--danger); }
-.tr-steps { display: flex; gap: 6px; margin-bottom: 12px; }
-.tr-steps span { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--bg-2); color: var(--text-tertiary); }
-.tr-steps span.on { background: var(--selected); color: var(--text-primary); }
-.tr-steps span.done { color: var(--text-secondary); }
+.tr-steps { display: flex; gap: 6px; margin: -8px 0 4px; }
+.tr-steps button { display: flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); cursor: pointer; }
+/* The pill is inside a taller button, so it's easy to tap. */
+.tr-steps button > span { padding: 3px 10px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); }
+.tr-steps button:not(:disabled):hover { color: var(--text-primary); }
+.tr-steps button.on { color: var(--text-primary); }
+.tr-steps button.on > span { border-color: transparent; background: var(--selected); }
+.tr-steps button:disabled { color: var(--text-tertiary); cursor: default; }
+.tr-steps button:disabled > span { border-color: transparent; }
 .tr-swap { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin-bottom: 12px; }
 .tr-swap__side { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg-2); min-width: 0; }
 .tr-swap__arrow { font-size: 1.3rem; color: var(--text-tertiary); }
@@ -248,3 +253,50 @@
     .tr-clock__meta { flex-basis: 100%; margin-left: 0; }
 }
 .tr-card__head > .gds-button { flex-shrink: 0; white-space: nowrap; }
+
+/* The draft pool in a pop-up: one fixed column per event, like the live draft's. */
+.gds-dialog .tr-fa { container-type: inline-size; --ev: 2.35rem; --ev-gap: 6px; }
+.gds-dialog .tr-fa :is(.ev-heads, .tr-g__evs) { display: grid; grid-template-columns: repeat(4, var(--ev)); gap: var(--ev-gap); width: auto; padding: 0; justify-content: end; }
+.gds-dialog .tr-fa .ev-heads { padding-right: 11px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; color: var(--text-secondary); text-align: right; }
+.gds-dialog .dl-find .ev-heads { padding-right: 86px; } /* past the Add button */
+.gds-dialog .tr-fa .tr-g__evk { display: none; }
+.gds-dialog .tr-fa .tr-g__ev { align-items: flex-end; }
+.gds-dialog .tr-fa .tr-g__ev--vault { grid-area: 1 / 1; }
+.gds-dialog .tr-fa .tr-g__ev--bars { grid-area: 1 / 2; }
+.gds-dialog .tr-fa .tr-g__ev--beam { grid-area: 1 / 3; }
+.gds-dialog .tr-fa .tr-g__ev--floor { grid-area: 1 / 4; }
+.gds-dialog .tr-fa .tr-g { flex-wrap: nowrap; }
+.gds-dialog .tr-fa .tr-g__text { min-width: 0; }
+.gds-dialog .tr-fa .tr-g__name { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+/* Where it's narrow, rows are two lines: the name, then the scores beside the school. */
+@container (max-width: 520px) {
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1px 10px; }
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1 / 3; }
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) :is(.tr-g__text, .tr-g__sub) { display: contents; }
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) .tr-g__line { grid-area: 1 / 2 / 2 / 4; }
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__aa) .tr-g__line { padding-right: 62px; }
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) .tr-g__school { grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; color: var(--text-secondary); }
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) .tr-g__aa { grid-area: 1 / 3; justify-self: end; font-size: 0.78rem; color: var(--text-secondary); }
+    .gds-dialog .tr-fa .tr-g__dot { display: none; }
+    .gds-dialog .tr-fa .tr-g .tr-g__evs { grid-area: 2 / 3; }
+    .gds-dialog .tr-fa .tr-g__evv { font-size: 0.76rem; }
+    .tr-fa__injured span { display: none; }
+}
+@container (min-width: 520.01px) {
+    .gds-dialog .tr-fa :is(.ev-heads, .tr-g__evs) { --ev: 2.75rem; --ev-gap: 10px; }
+}
+@media (min-width: 761px) {
+    .gds-dialog:has(.tr-move) { max-width: 960px; }
+    /* Both leave room for a scroll bar, so the letters stay over their scores. */
+    .gds-dialog .tr-fa .ev-heads { overflow: hidden; scrollbar-gutter: stable; }
+    .gds-dialog .tr-fa .tr-pick-list { scrollbar-gutter: stable; }
+}
+@media (max-width: 760px) {
+    .gds-dialog .tr-fa__filters { position: sticky; top: 0; z-index: 2; padding-bottom: 6px; background: var(--bg-2); }
+}
+/* A list with a set height scrolls instead of squeezing its rows. */
+.tr-pick-list > li { flex: none; }
+/* Feedback at the left of a pop-up's buttons. Computers only. */
+.dialog-feedback { min-width: 44px; min-height: 44px; margin: 0 auto 0 -4px; white-space: nowrap; padding: 0 4px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 0.88rem; cursor: pointer; }
+.dialog-feedback:hover { color: var(--text-primary); }
+@media (max-width: 760px) { .dialog-feedback { display: none; } }

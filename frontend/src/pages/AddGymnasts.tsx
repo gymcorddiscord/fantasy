@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
     Button,
     Card,
@@ -7,20 +7,19 @@ import {
     LoadingIndicator,
     Text,
     TextField,
-    SearchBar,
     SegmentedToggle,
     Dropdown,
-    DisciplineTag,
-    type Discipline,
     type SegmentedToggleOption
 } from 'gymcord-design-system';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { matchGymnastName, NameMatchResult } from '../lib/nameMatch';
+import { useGymnastSheet } from '../components/GymnastSheet';
 import { TeamBadge } from '../components/TeamBadge';
 import { useModals } from '../lib/ModalsContext';
 import { useToast } from '../components/Toast';
 import { tradeErrorMessage } from '../lib/trades';
+import { FreeAgentPicker } from './Trades';
 
 type Method = 'search' | 'paste';
 
@@ -35,23 +34,12 @@ type PasteRowState =
     | { kind: 'unmatched'; pasted: string; retryText: string }
     | { kind: 'rostered'; pasted: string; gymnast: Gymnast; teamName: string };
 
-function eventsToDisciplines(g: Gymnast): Discipline[] {
-    const list: Discipline[] = [];
-    if (g.events.vault) list.push('VT');
-    if (g.events.bars) list.push('UB');
-    if (g.events.beam) list.push('BB');
-    if (g.events.floor) list.push('FX');
-    if (g.events.allAround) list.push('AA');
-    return list;
-}
-
-function initials(g: Gymnast): string {
-    return g.team.shortName.slice(0, 2).toUpperCase();
-}
+/** The picker shows everyone here and marks who's taken, instead of leaving them out. */
+const NOBODY = new Map<number, number>();
 
 const ADD_METHOD_OPTIONS: SegmentedToggleOption<Method>[] = [
     { value: 'paste', label: 'Paste a list' },
-    { value: 'search', label: 'Search' }
+    { value: 'search', label: 'Draft pool' }
 ];
 
 export function AddGymnasts() {
@@ -62,15 +50,11 @@ export function AddGymnasts() {
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
     const [loading, setLoading] = useState(true);
     const toast = useToast();
+    const stats = useGymnastSheet();
     const [method, setMethod] = useState<Method>('paste');
 
     const [allGymnasts, setAllGymnasts] = useState<Gymnast[]>([]);
     const [roster, setRoster] = useState<Map<number, RosterEntry>>(new Map());
-
-    // Method A: Search & Add
-    const [searchQuery, setSearchQuery] = useState('');
-    const [searchResults, setSearchResults] = useState<Gymnast[]>([]);
-    const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Method B: Paste from Clipboard
     const [pasteText, setPasteText] = useState('');
@@ -105,21 +89,6 @@ export function AddGymnasts() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [membershipId, authLoading, user?.id]);
 
-    useEffect(() => {
-        if (searchDebounce.current) clearTimeout(searchDebounce.current);
-        if (!searchQuery.trim()) {
-            setSearchResults([]);
-            return;
-        }
-        searchDebounce.current = setTimeout(async () => {
-            const { gymnasts } = await api.gymnasts({ search: searchQuery });
-            setSearchResults(gymnasts);
-        }, 300);
-        return () => {
-            if (searchDebounce.current) clearTimeout(searchDebounce.current);
-        };
-    }, [searchQuery]);
-
     const rosterSize = membership?.league.rosterSize ?? 0;
     const rosterCount = useMemo(() => {
         if (!membership) return 0;
@@ -129,6 +98,8 @@ export function AddGymnasts() {
     }, [roster, membership]);
     const remainingSlots = Math.max(0, rosterSize - rosterCount);
     const full = remainingSlots === 0;
+    const mine = useMemo(() => new Set([...roster].filter(([, r]) => r.leagueMemberId === membership?.id).map(([id]) => id)), [roster, membership]);
+    const takenBy = useMemo(() => new Map([...roster].filter(([, r]) => r.leagueMemberId !== membership?.id).map(([id, r]) => [id, r.teamName])), [roster, membership]);
     async function handleAdd(gymnast: Gymnast) {
         if (!membership || full || roster.has(gymnast.id)) return;
         setRoster((prev) => new Map(prev).set(gymnast.id, { leagueMemberId: membership.id, teamName: membership.teamName }));
@@ -248,7 +219,8 @@ export function AddGymnasts() {
     }
 
     return (
-        <Dialog open size="lg" ariaLabel="Add gymnasts" onClose={closeRoster}>
+        <>
+        <Dialog open size="lg" ariaLabel="Add gymnasts" onClose={stats.under(closeRoster)}>
             <div className="roster-page">
             <div className="roster-header">
                 <div>
@@ -274,52 +246,9 @@ export function AddGymnasts() {
             <SegmentedToggle value={method} onChange={setMethod} options={ADD_METHOD_OPTIONS} />
 
             {method === 'search' ? (
-                <Card elevation="flat">
-                    <div className="wizard-panel">
-                    <SearchBar value={searchQuery} onChange={setSearchQuery} placeholder="Search by name or school" />
-                    <div className="gymnast-result-list">
-                        {searchResults.map((g) => {
-                            const entry = roster.get(g.id);
-                            const mine = entry?.leagueMemberId === membership.id;
-                            const takenByOther = Boolean(entry) && !mine;
-                            return (
-                                <div className="gymnast-result-row" key={g.id}>
-                                    <span className="school-avatar">{initials(g)}</span>
-                                    <div className="gymnast-result-row__info">
-                                        <Text>
-                                            {g.firstName} {g.lastName}
-                                        </Text>
-                                        <Text size="caption" tone="secondary">
-                                            {g.team.shortName} {g.classYear ? `· ${g.classYear}` : ''}
-                                        </Text>
-                                        <div className="gymnast-result-row__tags">
-                                            {eventsToDisciplines(g).map((d) => (
-                                                <DisciplineTag key={d} discipline={d} />
-                                            ))}
-                                        </div>
-                                    </div>
-                                    {mine ? (
-                                        <Button variant="secondary" disabled>
-                                            Added ✓
-                                        </Button>
-                                    ) : takenByOther ? (
-                                        <Button variant="tertiary" disabled>
-                                            Taken
-                                        </Button>
-                                    ) : (
-                                        <Button onClick={() => handleAdd(g)} disabled={full}>
-                                            Add
-                                        </Button>
-                                    )}
-                                </div>
-                            );
-                        })}
-                        {searchQuery.trim() && searchResults.length === 0 && (
-                            <Text tone="tertiary">No gymnast matches "{searchQuery}". Check the spelling or try just her last name.</Text>
-                        )}
-                    </div>
-                    </div>
-                </Card>
+                <div className="dl-find">
+                    <FreeAgentPicker rostered={NOBODY} pool={allGymnasts} selected={mine} takenBy={takenBy} full={full} onToggle={handleAdd} addButtons onOpen={stats.open} />
+                </div>
             ) : (
                 <Card elevation="flat">
                     {!pasteRows ? (
@@ -432,5 +361,7 @@ export function AddGymnasts() {
             </div>
             </div>
         </Dialog>
+        {stats.sheet}
+        </>
     );
 }

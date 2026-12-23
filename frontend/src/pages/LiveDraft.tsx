@@ -551,7 +551,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const picker = (
         <FreeAgentPicker
             pool={pool}
-            byAllAround
+            inRoom
             draftList={listIds}
             drafting={myTurn && !paused && !s.autopick}
             rostered={taken}
@@ -1149,7 +1149,7 @@ function MyList({
                     {shown.length > 0 && <EventHeads />}
                     <ol className="dls__list ld-mylist" ref={olRef}>
                         {shown.map(({ g, index }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={onPick ? 'now' : 'later'} room actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={onPick ? 'now' : 'later'} actions={actions} />
                         ))}
                     </ol>
                 </>

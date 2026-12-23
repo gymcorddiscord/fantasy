@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { InjuryIcon } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 
 export interface PoolFilter {
@@ -124,7 +125,9 @@ export function PoolFilters({
         ...DIVISIONS.filter((d) => value.divisions.includes(d.value)).map((d) => ({ name: d.name, off: () => setDivisions(d.value) })),
         ...(value.conference ? [{ name: value.conference, off: () => onChange({ ...value, conference: '' }) }] : []),
         ...value.schools.map((slug) => ({ name: schoolName(slug), off: () => setSchools(slug) })),
-        ...(value.hideInjured && !start.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : [])
+        ...(value.hideInjured && !start.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : []),
+        // On computers the Show injured button already says so.
+        ...(!value.hideInjured && start.hideInjured ? [{ name: 'Injured shown', off: () => onChange({ ...value, hideInjured: true }), phoneOnly: true }] : [])
     ];
 
     const choices = (label: string, options: typeof CLASSES, on: string[], pick: (v: string) => void) => (
@@ -196,7 +199,9 @@ export function PoolFilters({
                             </>
                         )}
                         <label className="pf__row">
-                            <span>Hide injured</span>
+                            <span className="pf__injured">
+                                <InjuryIcon size={18} /> Hide injured
+                            </span>
                             <input type="checkbox" checked={value.hideInjured} onChange={(e) => onChange({ ...value, hideInjured: e.target.checked })} />
                         </label>
                         <div className="pf__foot">
@@ -216,7 +221,7 @@ export function PoolFilters({
             {!open && tags.length > 0 && (
                 <div className="pf__tags">
                     {tags.map((t) => (
-                        <button key={t.name} type="button" aria-label={`Remove filter: ${t.name}`} onClick={t.off}>
+                        <button key={t.name} type="button" className={'phoneOnly' in t ? 'pf__tag--phone' : undefined} aria-label={`Remove filter: ${t.name}`} onClick={t.off}>
                             {t.name} <span aria-hidden="true">×</span>
                         </button>
                     ))}

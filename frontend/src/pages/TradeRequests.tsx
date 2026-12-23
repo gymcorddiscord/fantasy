@@ -17,9 +17,11 @@ import {
     TradeRequest,
     tradeErrorMessage
 } from '../lib/trades';
+import { useDialogFeedback } from '../components/DialogFeedback';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
-import { FreeAgentPicker, GymnastLine } from './Trades';
+import { useGymnastSheet } from '../components/GymnastSheet';
+import { FreeAgentPicker, ClaimSteps, GymnastLine, PickRow } from './Trades';
 
 const STATUS_LABEL: Record<RequestStatus, string> = {
     pending: 'Waiting on league host',
@@ -167,6 +169,8 @@ export function RequestDialog({
 }) {
     const size = membership.league.rosterSize;
     const [step, setStep] = useState<1 | 2>(1);
+    const stats = useGymnastSheet();
+    const feedback = useDialogFeedback('trade request');
     useEffect(() => {
         document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
     }, [step]);
@@ -210,50 +214,51 @@ export function RequestDialog({
     }
 
     return (
+        <>
         <Dialog
             open
             size="lg"
-            onClose={onClose}
+            onClose={feedback.under(stats.under(onClose))}
             title={step === 1 ? 'Who do you want?' : 'Who would she replace, and why?'}
             actions={
-                step === 1 ? (
-                    <>
-                        <Button variant="tertiary" onClick={onClose}>
-                            Cancel
-                        </Button>
-                        <Button disabled={add.size === 0} onClick={() => setStep(2)}>
-                            Next
-                        </Button>
-                    </>
-                ) : (
-                    <>
-                        <Button variant="tertiary" onClick={() => setStep(1)}>
-                            Back
-                        </Button>
-                        <Button disabled={busy || mustDrop > 0 || reason.trim().length < 3} onClick={submit}>
-                            {busy ? 'Sending' : 'Send to league host'}
-                        </Button>
-                    </>
-                )
+                <>
+                    {feedback.button}
+                    {step === 1 ? (
+                        <>
+                            <Button variant="tertiary" onClick={onClose}>
+                                Cancel
+                            </Button>
+                            <Button disabled={add.size === 0} onClick={() => setStep(2)}>
+                                Next
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button variant="tertiary" onClick={() => setStep(1)}>
+                                Back
+                            </Button>
+                            <Button disabled={busy || mustDrop > 0 || reason.trim().length < 3} onClick={submit}>
+                                {busy ? 'Sending' : 'Send to league host'}
+                            </Button>
+                        </>
+                    )}
+                </>
             }
         >
             {membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps && membership.league.seasonEndingOnly && (
                 <p className="tr-rule-note">In this league, swaps are only for season-ending injuries or gymnasts who've left their school's roster.</p>
             )}
-            <div className="tr-steps" aria-hidden="true">
-                <span className={step === 1 ? 'on' : 'done'}>1 Add</span>
-                <span className={step === 2 ? 'on' : ''}>2 Drop and reason</span>
+            <ClaimSteps step={step} second="Drop and reason" ready={add.size > 0} onStep={setStep} />
+            {/* Kept in place so a search or filter is still there when you come back. */}
+            <div hidden={step !== 1}>
+                {add.size > 0 && (
+                    <p className="tq-picked">
+                        Adding <strong>{Array.from(add.values()).map((g) => `${g.firstName} ${g.lastName}`).join(', ')}</strong>
+                    </p>
+                )}
+                <FreeAgentPicker rostered={rostered} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
             </div>
-            {step === 1 ? (
-                <>
-                    {add.size > 0 && (
-                        <p className="tq-picked">
-                            Adding <strong>{Array.from(add.values()).map((g) => `${g.firstName} ${g.lastName}`).join(', ')}</strong>
-                        </p>
-                    )}
-                    <FreeAgentPicker rostered={rostered} selected={new Set(add.keys())} onToggle={toggleAdd} multi />
-                </>
-            ) : (
+            {step === 2 && (
                 <>
                     <div className={`tq-meter${mustDrop > 0 ? ' tq-meter--over' : ''}`} aria-live="polite">
                         <span>
@@ -265,17 +270,9 @@ export function RequestDialog({
                         </span>
                     </div>
                     <ul className="tr-pick-list tr-pick-list--short" role="group" aria-label="Gymnasts to drop">
-                        {sorted.map((g) => {
-                            const on = drop.has(g.id);
-                            return (
-                                <li key={g.id}>
-                                    <button type="button" className={`tr-pick${on ? ' tr-pick--on tr-pick--drop' : ''}`} aria-pressed={on} onClick={() => toggleDrop(g.id)}>
-                                        <span className="tr-pick__mark tr-pick__mark--box" aria-hidden="true" />
-                                        <GymnastLine g={g} showPts />
-                                    </button>
-                                </li>
-                            );
-                        })}
+                        {sorted.map((g) => (
+                            <PickRow key={g.id} g={g} on={drop.has(g.id)} mark="box" verb="Drop" drop showPts onToggle={() => toggleDrop(g.id)} onOpen={stats.open} />
+                        ))}
                     </ul>
                     <TextField
                         label="Why? (your league host sees this)"
@@ -290,6 +287,9 @@ export function RequestDialog({
                 </>
             )}
         </Dialog>
+        {stats.sheet}
+        {feedback.form}
+        </>
     );
 }
 
