@@ -18,11 +18,13 @@ test('your roster shows schools, scores and what the team could score', async ({
     await expect(rows.nth(0).locator('.school-logo')).toBeVisible();
     await expect(rows.nth(0).locator('.tr-g__school')).toContainText(of(13).school);
     const potential = page.getByRole('button', { name: /^Scoring potential \d+\.\d\d$/ });
-    // The X and the drag dots are really drawn: an icon missing from the design system comes out empty.
-    for (const icon of ['.dl-remove svg', '.dls__grip svg']) {
-        const drawn = await rows.nth(0).locator(icon).evaluate((svg: SVGSVGElement) => svg.getBBox().width);
-        expect(drawn, icon).toBeGreaterThan(50);
-    }
+    // The X is really drawn: an icon missing from the design system comes out empty.
+    expect(await rows.nth(0).locator('.dl-remove svg').evaluate((svg: SVGSVGElement) => svg.getBBox().width)).toBeGreaterThan(50);
+    // The league drafted itself, so there's no order to set.
+    await expect(page.locator('.dls__grip')).toHaveCount(0);
+    // Every score sits under its heading.
+    const ends = (selector: string) => page.locator(selector).evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+    expect(await ends('.dls__list > li:first-child .tr-g__evs > *')).toEqual(await ends('.ev-heads button'));
     // Closed at first where it sits above the roster, open beside it.
     await expect(potential).toHaveAttribute('aria-expanded', String(!isMobile));
     if (isMobile) await potential.click();
@@ -31,7 +33,7 @@ test('your roster shows schools, scores and what the team could score', async ({
 
     await page.getByRole('button', { name: 'BB, sort by beam' }).click();
     await expect(rows.nth(0)).toContainText(of(11).name);
-    await page.getByRole('button', { name: 'My order' }).click();
+    await page.getByRole('button', { name: 'Clear sort' }).click();
     await expect(rows.nth(0)).toContainText(of(13).name);
 
     await page.getByRole('button', { name: of(13).name, exact: true }).click();
@@ -79,11 +81,6 @@ test('your roster shows schools, scores and what the team could score', async ({
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(rows).toHaveCount(3);
     await expect.poll(() => roster(db, league.host)).toEqual([13, 11, 12]);
-
-    // The order can be changed by keyboard, and it's saved.
-    await page.locator('[data-grip="13"]').press('ArrowDown');
-    await expect(rows.nth(1)).toContainText(of(13).name);
-    await expect.poll(() => roster(db, league.host)).toEqual([11, 13, 12]);
 });
 
 for (const style of ['autodraft', 'live']) {

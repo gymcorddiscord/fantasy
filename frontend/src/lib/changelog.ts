@@ -109,6 +109,13 @@ export const RELEASES: Release[] = [
         'If you leave a league after Week 1 locks, you can only rejoin if your league host lets you. Before that, you can come back with the invite code.',
         'League hosts: players who left are listed on the Host tab in Trades, with a button to let them rejoin.'
     ] },
+    { version: 'v0.3.121', date: '2026-12-23', changes: [
+        'If your league drafted outside the site, the dots for changing the order are gone from your team on the Draft tab. There was no draft order to set.'
+    ], designFixes: [
+        'On phones, the dots that move a gymnast on your draft list are easier to grab, and so are the ones in Edit order for your leagues. The row lights up when you touch them, and an empty space shows where it will land.'
+    ], fixes: [
+        'On phones, dragging the dots right away scrolled the page instead of moving the gymnast. You no longer have to hold them first.'
+    ] },
     { version: 'v0.3.120', date: '2026-12-23', designFixes: [
         'On narrow phones, a long week like Week 10 UPCOMING now sits in the middle of the header too.'
     ] },

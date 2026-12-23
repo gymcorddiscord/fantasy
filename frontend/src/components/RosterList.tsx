@@ -1,15 +1,14 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Button, Dialog, SearchBar, SearchIcon, Text } from 'gymcord-design-system';
 import { api, Gymnast } from '../lib/api';
 import { Event, EVENTS, EVENT_LONG, EVENT_SHORT } from '../lib/lineups';
 import { rankBySearch } from '../lib/search';
 import { tradeErrorMessage } from '../lib/trades';
-import { useDragToReorder } from '../lib/useDragToReorder';
 import { useSeason } from '../lib/SeasonContext';
 import { GymnastLine } from '../pages/Trades';
 import { GymnastSheet } from './GymnastSheet';
-import { DragIcon, RemoveIcon } from './RowIcons';
+import { RemoveIcon } from './RowIcons';
 import { useToast } from './Toast';
 
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
@@ -17,8 +16,8 @@ const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 /**
  * Your gymnasts: school, year and every event's average.
  * A tap on a name opens her stats. VT, UB, BB and FX sort by that event, and the search icon finds a name or school.
- * Your own order is dragged, and Lineups uses it too. Only leagues that drafted outside the site see this,
- * so only they get asked before removing someone: the X on a draft list doesn't ask.
+ * Only leagues that drafted outside the site see this. They have no order to set, so nothing is dragged here (Christa, Dec 23 2026),
+ * and they get asked before removing someone: the X on a draft list doesn't ask.
  */
 export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemove, onChange }: { gymnasts: Gymnast[]; leagueId: number; memberId: number; placeholders: number; canRemove: boolean; onChange: (next: Gymnast[]) => void }) {
     const toast = useToast();
@@ -30,48 +29,21 @@ export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemo
     /** Who the X was tapped for, until they say yes or no. */
     const [asking, setAsking] = useState<Gymnast | null>(null);
     const [removed, setRemoved] = useState<{ g: Gymnast; order: Gymnast[] } | null>(null);
-    const listRef = useRef<HTMLOListElement>(null);
     const searchRef = useRef<HTMLDivElement>(null);
     const searchButton = useRef<HTMLButtonElement>(null);
     const latest = useRef(gymnasts);
     latest.current = gymnasts;
-    const focusRef = useRef<number | null>(null);
 
     const searching = Boolean(query?.trim());
     const shown = useMemo(() => {
         const ordered = sort ? [...gymnasts].sort((a, b) => (b.eventAverages[sort] ?? -1) - (a.eventAverages[sort] ?? -1)) : gymnasts;
         return searching ? rankBySearch(ordered, query!) : ordered;
     }, [gymnasts, sort, query, searching]);
-    /** Only the whole list in your own order can be dragged. */
-    const canMove = !sort && !searching;
 
     function change(next: Gymnast[]) {
         latest.current = next;
         onChange(next);
     }
-
-    async function move(from: number, to: number) {
-        const before = latest.current;
-        if (to < 0 || to >= before.length) return;
-        const next = [...before];
-        const [g] = next.splice(from, 1);
-        next.splice(to, 0, g);
-        change(next);
-        try {
-            await api.reorderRoster(leagueId, memberId, next.map((x) => x.id));
-        } catch {
-            if (latest.current === next) change(before);
-            toast("Your new order didn't save. Check your connection and try again.", 'warning');
-        }
-    }
-    useDragToReorder(listRef, gymnasts.length > 1 && canMove, move);
-
-    // Moving a row by keyboard drops focus; put it back.
-    useLayoutEffect(() => {
-        if (focusRef.current == null) return;
-        listRef.current?.querySelector<HTMLElement>(`[data-grip="${focusRef.current}"]`)?.focus();
-        focusRef.current = null;
-    }, [gymnasts]);
 
     function toggleSearch() {
         if (query !== null) return setQuery(null);
@@ -140,7 +112,7 @@ export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemo
                 </button>
                 {sort && (
                     <button type="button" className="rl-reset" onClick={() => setSort(null)}>
-                        My order
+                        Clear sort
                     </button>
                 )}
                 <div className="ev-heads" role="group" aria-label="Sort by event">
@@ -152,24 +124,9 @@ export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemo
                 </div>
             </div>
             {searching && shown.length === 0 && <p className="dl-hint">No gymnasts match.</p>}
-            <ol className="dls__list" ref={listRef}>
-                {shown.map((g, i) => (
+            <ol className="dls__list">
+                {shown.map((g) => (
                     <li key={g.id}>
-                        <button
-                            type="button"
-                            className="dls__grip"
-                            disabled={!canMove}
-                            data-grip={g.id}
-                            aria-label={`Move ${fullName(g)}, number ${i + 1}. Use the up and down arrow keys.`}
-                            onKeyDown={(e) => {
-                                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-                                e.preventDefault();
-                                focusRef.current = g.id;
-                                move(i, i + (e.key === 'ArrowUp' ? -1 : 1));
-                            }}
-                        >
-                            <DragIcon />
-                        </button>
                         <GymnastLine g={g} onOpen={setSheet} aaTotal injuryIcon year />
                         {canRemove && (
                             <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => setAsking(g)}>
@@ -179,7 +136,6 @@ export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemo
                     </li>
                 ))}
             </ol>
-            {/* Its own list, so placeholders can't be dragged. */}
             {placeholders > 0 && !searching && (
                 <ul className="dls__list rl-placeholders">
                     {Array.from({ length: placeholders }, (_, i) => (

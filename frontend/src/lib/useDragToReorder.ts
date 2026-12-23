@@ -1,6 +1,16 @@
 import { RefObject, useEffect, useRef } from 'react';
 import Sortable from 'sortablejs';
 
+/** How close to the edge a dragged row starts scrolling. */
+const EDGE = 80;
+
+/** Where the page starts, under whatever stays at the top of the screen. A pop-up covers all of that. */
+function pageTop(list: HTMLElement) {
+    if (list.closest('[role="dialog"]')) return 0;
+    const pinned = Array.from(document.querySelectorAll('.gds-app-header-shell, .ld-pin'), (el) => el.getBoundingClientRect());
+    return Math.max(0, ...pinned.filter((b) => b.top <= EDGE).map((b) => b.bottom));
+}
+
 /**
  * Drag rows of a list by their grabber. The list itself stays React's: a drop
  * puts the row back where React left it, then `onMove` reorders the data.
@@ -15,6 +25,18 @@ export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boole
     useEffect(() => {
         const el = listRef.current;
         if (!enabled || !el) return;
+        // Sortable measures from the top of the screen, where the menu is. Without this, a long list only
+        // scrolled up with the finger on top of the menu.
+        const nearEdge = (e: PointerEvent | TouchEvent) => {
+            const y = 'touches' in e ? e.touches[0].clientY : e.clientY;
+            sortable.option('scrollSensitivity', y < window.innerHeight / 2 ? Math.max(EDGE, pageTop(el) + EDGE / 2) : EDGE);
+        };
+        const watch = (on: boolean) => {
+            for (const move of ['pointermove', 'touchmove'] as const) {
+                if (on) document.addEventListener(move, nearEdge, { capture: true, passive: true });
+                else document.removeEventListener(move, nearEdge, { capture: true });
+            }
+        };
         const sortable = Sortable.create(el, {
             handle: '.dls__grip',
             draggable: 'li',
@@ -22,15 +44,19 @@ export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boole
             forceFallback: true,
             ghostClass: 'dls__row--ghost',
             fallbackClass: 'dls__row--drag',
-            // On touch, a short hold picks a row up. A swipe that starts on the grabber still scrolls the page.
-            delay: 150,
-            delayOnTouchOnly: true,
-            touchStartThreshold: 5,
-            // Start scrolling a little before the finger reaches the header or the bottom of the screen.
-            scrollSensitivity: 80,
+            // The row looks picked up as soon as the grabber is touched, and follows from the first small move.
+            // There's no hold: a finger that moved before it was over scrolled the page instead.
+            // The grabber's touch-action (league.css) keeps the page still.
+            chosenClass: 'dls__row--held',
+            fallbackTolerance: 3,
+            scrollSensitivity: EDGE,
             scrollSpeed: 14,
-            onStart: () => onDraggingRef.current?.(true),
+            onStart: () => {
+                watch(true);
+                onDraggingRef.current?.(true);
+            },
             onEnd: ({ item, from, oldIndex, newIndex }) => {
+                watch(false);
                 if (oldIndex == null || newIndex == null || oldIndex === newIndex) return onDraggingRef.current?.(false);
                 item.remove();
                 from.insertBefore(item, from.children[oldIndex] ?? null);
@@ -38,6 +64,9 @@ export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boole
                 onDraggingRef.current?.(false);
             }
         });
-        return () => sortable.destroy();
+        return () => {
+            watch(false);
+            sortable.destroy();
+        };
     }, [listRef, enabled]);
 }

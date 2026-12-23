@@ -320,7 +320,7 @@ export function ViewLeague() {
                         onEdit={(paste) => setDraftListOpen(paste ? 'paste' : 'pick')}
                     />
                 ) : (
-                    <section className="dls" aria-label="Your roster">
+                    <section className={`dls${canRemove ? '' : ' dls--no-x'}`} aria-label="Your roster">
                         <div className="dls__head">
                             <h3 className="dls__title">
                                 {rosterRows.length + placeholders} of {league.rosterSize} gymnasts

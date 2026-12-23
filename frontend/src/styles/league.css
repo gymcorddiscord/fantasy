@@ -180,12 +180,17 @@
 .dls .tr-g__name { display: block; white-space: normal; overflow-wrap: anywhere; }
 /* Grabbers sit on the right, in from the screen edge. touch-action stays on so a swipe over them scrolls. */
 .dls__list li { padding-right: 12px; user-select: none; -webkit-user-select: none; }
-.dls__grip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: grab; -webkit-touch-callout: none; }
+.dls__grip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: grab; touch-action: none; -webkit-touch-callout: none; }
 /* The same size and gray as the X beside them. */
 .dls__grip svg { width: var(--x-remove); height: var(--x-remove); }
 .dls__grip:hover { color: var(--text-primary); }
-.dls__row--ghost { opacity: 0.35; }
-.dls__row--drag { opacity: 1 !important; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); cursor: grabbing; }
+/* Picked up: the row is shaded and lifted, and an empty space shows where it will land. */
+.dls__list .dls__row--held, .dl-rows .dls__row--held, .league-order__list .dls__row--held, .dls__list .dls__row--drag, .dl-rows .dls__row--drag, .league-order__list .dls__row--drag { background: var(--bg-3); }
+.dls__row--held .dls__grip, .dls__row--drag .dls__grip { color: var(--text-primary); }
+.dls__row--drag { opacity: 1 !important; border-color: transparent !important; border-radius: var(--radius-md) !important; box-shadow: 0 0 0 1px var(--border-default), 0 8px 24px rgb(0 0 0 / 0.35); cursor: grabbing; }
+.dls__list .dls__row--ghost { background: var(--bg-2); }
+.dl-rows .dls__row--ghost, .league-order__list .dls__row--ghost { background: var(--bg-1); }
+.dls__row--ghost > * { visibility: hidden; }
 .dls__bar { display: flex; justify-content: space-between; gap: 12px; min-height: 1.3em; font-size: 0.85rem; color: var(--text-secondary); }
 .dls__bar span { white-space: nowrap; }
 .dls__foot { display: flex; flex-wrap: wrap; gap: 4px 20px; }
@@ -224,7 +229,11 @@
 .dls__list .tr-linkish { max-width: 100%; }
 /* Grabber on the left with a mouse. On touch it stays on the right, away from the scrolling thumb. */
 @media (min-width: 761px) and (pointer: fine) { .dls__list .dls__grip, .dl-rows .dls__grip { width: 32px; margin-left: -8px; } }
-@media (max-width: 760px), (pointer: coarse) { .dls__list .dls__grip, .dl-rows .dls__grip { order: 1; } }
+@media (max-width: 760px), (pointer: coarse) {
+    .dls__list .dls__grip, .dl-rows .dls__grip { order: 1; }
+    /* Easy to grab: as tall as the row, and into the empty space beside it. The dots themselves don't move. */
+    .dls__grip.dls__grip { align-self: stretch; width: 56px; height: auto; min-height: 44px; margin: -6px -12px -6px 0; padding-right: 12px; border-radius: 0; }
+}
 .draft-side__actions { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 @media (max-width: 960px) {
     .draft-side__kind { display: none; }
