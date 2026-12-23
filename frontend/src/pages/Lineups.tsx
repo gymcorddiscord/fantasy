@@ -851,7 +851,11 @@ export function Lineups() {
                         </div>
                     )}
 
-                    {results && <ResultsSummary results={results} roster={roster} status={status} isOwn={isOwnTeam} onOpen={setSheetGymnast} />}
+                    {results && !results.hasAnyScores && (
+                        <p className="lu-no-scores">
+                            {status === 'live' ? 'No scores are in yet for this week. They show up here as meets finish.' : 'No scores were recorded for this week.'}
+                        </p>
+                    )}
 
                     {!results && (
                         <div className="lu-footnote">
@@ -1294,63 +1298,6 @@ function Legend({ countScore, highlight, onHighlight }: { countScore: number; hi
                 </button>
             ))}
         </div>
-    );
-}
-
-function ResultsSummary({ results, roster, status, isOwn, onOpen }: { results: WeekBreakdown; roster: RosterRow[]; status: WeekStatus; isOwn: boolean; onOpen: (g: Gymnast) => void }) {
-    const byId = new Map(roster.map((r) => [r.gymnastId, r.gymnast]));
-    if (!results.hasAnyScores) {
-        return (
-            <section className="lu-summary">
-                <p className="muted">{status === 'live' ? 'No scores are in yet for this week. They show up here as meets finish.' : 'No scores were recorded for this week.'}</p>
-            </section>
-        );
-    }
-    const efficiency = results.maxPossible > 0 ? (results.total / results.maxPossible) * 100 : 0;
-    const gap = results.maxPossible - results.total;
-    return (
-        <section className="lu-summary">
-            <div className="lu-summary__stats">
-                <div className="lu-stat">
-                    <span className="lu-stat__value">{fmtScore(results.total)}</span>
-                    <span className="lu-stat__label">{isOwn ? 'Your' : 'Their'} score{status === 'live' ? ' so far' : ''}</span>
-                </div>
-                <div className="lu-stat">
-                    <span className="lu-stat__value">{fmtScore(results.maxPossible)}</span>
-                    <span className="lu-stat__label">Best possible with this roster</span>
-                </div>
-                <div className="lu-stat">
-                    <span className="lu-stat__value">{efficiency.toFixed(1)}%</span>
-                    <span className="lu-stat__label">of the best possible score</span>
-                    <span className="lu-meter" aria-hidden="true">
-                        <span style={{ width: `${Math.min(efficiency, 100)}%` }} />
-                    </span>
-                </div>
-            </div>
-            {results.missed.length > 0 ? (
-                <div className="lu-missed">
-                    <h3 className="lu-section-title">
-                        Not up, but would have counted <span className="lu-missed__gap">{gap.toFixed(3)} points missed</span>
-                    </h3>
-                    <ul>
-                        {results.missed.slice(0, 6).map((m) => {
-                            const g = byId.get(m.gymnastId);
-                            if (!g) return null;
-                            return (
-                                <li key={`${m.gymnastId}-${m.event}`}>
-                                    <button type="button" className="lu-link" onClick={() => onOpen(g)}>
-                                        {g.firstName} {g.lastName}
-                                    </button>{' '}
-                                    scored <strong>{fmtScore(m.score)}</strong> on {EVENT_LONG[m.event].toLowerCase()}, {isOwn ? 'your' : 'their'} {m.wouldRank === 1 ? 'best' : `${ordinal(m.wouldRank)} best`} there.
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </div>
-            ) : (
-                <p className="lu-perfect">Perfect lineup: every score that could count did.</p>
-            )}
-        </section>
     );
 }
 

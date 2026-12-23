@@ -11,7 +11,6 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 [data-theme='light'] .gds-week-switcher__status { color: var(--good-text); }
 [data-theme='light'] :is(.app-header--locked, .week-pill) .gds-week-switcher__status:not([class*='open']) { color: var(--text-secondary); }
 [data-theme='light'] .gds-textfield__helper--error { color: var(--bad-text); }
-[data-theme='light'] .lu-missed__gap { color: var(--bad-text); }
 .school-logo--initials { color: var(--text-primary); }
 /* The scoreboard is black in both themes, so its number stays white. */
 .gymnast-modal__season-value { color: #fff; }

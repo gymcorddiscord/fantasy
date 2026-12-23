@@ -45,6 +45,6 @@ test('Select top says when it can’t fill every spot, and isn’t offered once 
     await page.getByRole('menuitem', { name: /^Select top 5 on/ }).click();
     await expect(page.getByText(/^Put up 3 on vault.*The rest are injured/)).toBeVisible();
     await page.goto(`/fantasy/#/leagues/${host.id}/lineups/3`);
-    await expect(page.locator('.lu-stat__value').first()).toBeVisible();
+    await expect(page.locator('.lu-ribbon__score')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Lineup options' })).toHaveCount(0);
 });

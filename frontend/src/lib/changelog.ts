@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.88', date: '2026-12-23', changes: [
+        'Locked weeks on Lineups are shorter: the cards under Team total are gone. An orange circle still marks a score that would have counted if she had been up.'
+    ] },
     { version: 'v0.3.85', date: '2026-12-23', changes: [
         'League hosts can close the Looking for players? card with the X. You can still post your league from League info.'
     ] },

@@ -54,11 +54,10 @@ test('past weeks use the roster the team had then, on Lineups and Analytics', as
     const week3 = (await bestFor(db, after, 3, 2)).total;
 
     // The old gymnast's points still count on the past lineup, so it matches the Leaderboard.
-    for (const [week, best] of [[1, week1], [2, week2], [3, week3]] as const) {
+    for (const week of [1, 2, 3]) {
         const { rows } = await db.query('select total::text from team_week_scores where league_member_id = $1 and week_number = $2', [l.host.id, week]);
         await page.goto(`/fantasy/#/leagues/${l.host.id}/lineups/${week}`);
-        await expect(page.locator('.lu-stat__value').first()).toHaveText(rows[0].total);
-        await expect(page.locator('.lu-stat__value').nth(1)).toHaveText(best.toFixed(3));
+        await expect(page.locator('.lu-ribbon__score')).toContainText(rows[0].total);
     }
     await page.goto(`/fantasy/#/leagues/${l.host.id}/analytics`);
     for (const [i, best] of [week1, week2, week3].entries()) await expect(page.locator('.an-eff__num').nth(i)).toContainText(`/ ${best.toFixed(3)}`);
