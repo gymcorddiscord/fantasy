@@ -15,6 +15,8 @@ export interface User {
     /** Their Discord photo, on Discord's servers. */
     photoUrl: string | null;
     role: 'player' | 'commissioner' | 'admin' | string;
+    /** When they first logged in. */
+    createdAt: string | null;
 }
 
 export type Division = 'Div I' | 'Div II' | 'Div III';

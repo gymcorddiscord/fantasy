@@ -1,0 +1,119 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Button, Dialog } from 'gymcord-design-system';
+import { useAuth } from '../lib/AuthContext';
+import { useModals } from '../lib/ModalsContext';
+import { switcherTourPending } from '../lib/firstRun';
+import { LEAGUE_ICON_COMPONENTS } from '../lib/leagueIcons';
+import { TEAM_COLOR_SWATCHES } from '../lib/teamColors';
+import { markNewsSeen, NEWS, newsPage, newsPending, newsWaits } from '../lib/whatsNew';
+import '../styles/whats-new.css';
+
+/** Let the page settle first, so it doesn't open over something that's still loading. */
+const SETTLE_MS = 1200;
+/** Another pop-up, a guide, or a draft that's on comes first. */
+const BUSY = '.gds-dialog, .gymnast-modal, .tour, [data-draft-on]';
+
+const hex = (label: string) => TEAM_COLOR_SWATCHES.find((s) => s.label === label)!.hex;
+const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(NEWS.date));
+
+export function WhatsNewDialog({ onClose, onUpdates }: { onClose: () => void; onUpdates: () => void }) {
+    const box = useRef<HTMLDivElement>(null);
+    // Keep the keyboard and screen readers in the pop-up while it's open.
+    useEffect(() => {
+        const opener = document.activeElement as HTMLElement | null;
+        const page = document.getElementById('root');
+        page?.setAttribute('inert', '');
+        // So the arrow keys can scroll it.
+        box.current?.querySelector('.gds-dialog__body')?.setAttribute('tabindex', '0');
+        box.current?.querySelector<HTMLElement>('.gds-dialog__close')?.focus({ preventScroll: true });
+        return () => {
+            page?.removeAttribute('inert');
+            opener?.focus({ preventScroll: true });
+        };
+    }, []);
+    return createPortal(
+        <div className="news" ref={box}>
+            <Dialog
+                open
+                size="lg"
+                title="What’s new"
+                onClose={onClose}
+                actions={
+                    <>
+                        <button type="button" className="news__all" onClick={onUpdates}>
+                            See all updates
+                        </button>
+                        <Button onClick={onClose}>Got it</Button>
+                    </>
+                }
+            >
+                <p className="news__date">{day}</p>
+                {NEWS.sections.map((s) => (
+                    <section key={s.title} className="news__section">
+                        <h4>{s.title}</h4>
+                        {(s.colors || s.icons) && (
+                            <div className="news__samples" aria-hidden="true">
+                                {s.colors && <span>{s.colors.map((c) => <i key={c} style={{ background: hex(c) }} />)}</span>}
+                                {s.icons && (
+                                    <span>
+                                        {s.icons.map((name) => {
+                                            const Icon = LEAGUE_ICON_COMPONENTS[name];
+                                            return <Icon key={name} size={26} />;
+                                        })}
+                                    </span>
+                                )}
+                            </div>
+                        )}
+                        <ul>
+                            {s.items.map((i) => (
+                                <li key={i.title}>
+                                    <strong>{i.title}:</strong> {i.text}
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                ))}
+            </Dialog>
+        </div>,
+        document.body
+    );
+}
+
+/** Opens What's new once per person, on a calm page, with nothing else open. */
+export function WhatsNew() {
+    const { user } = useAuth();
+    const { createLeagueOpen, rosterMembershipId } = useModals();
+    const { pathname } = useLocation();
+    const navigate = useNavigate();
+    const [open, setOpen] = useState(false);
+    const nextVisit = useRef(false);
+    if (newsWaits(pathname)) nextVisit.current = true;
+
+    const busy = createLeagueOpen || rosterMembershipId !== null;
+    useEffect(() => {
+        if (!user || open || busy || nextVisit.current || !newsPage(pathname) || !newsPending(user)) return;
+        const t = window.setInterval(() => {
+            if (document.hidden || switcherTourPending(user.id) || document.querySelector(BUSY)) return;
+            window.clearInterval(t);
+            setOpen(true);
+        }, SETTLE_MS);
+        return () => window.clearInterval(t);
+    }, [user, open, busy, pathname]);
+
+    if (!open || !user) return null;
+    const close = () => {
+        markNewsSeen(user.id);
+        setOpen(false);
+    };
+    return (
+        <WhatsNewDialog
+            onClose={close}
+            onUpdates={() => {
+                close();
+                navigate('/updates');
+            }}
+        />
+    );
+}

@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.96', date: '2026-12-23', changes: [
+        'When something big is added, a What\u2019s new pop-up shows it once, the next time you open the site.'
+    ] },
     { version: 'v0.3.95', date: '2026-12-23', changes: [
         'If your league drafted outside the site, Your roster now shows school logos, every event\u2019s average and what your team could score in a week.',
         'Tap a name there for her stats, or VT, UB, BB or FX to sort. If you remove someone by accident, tap Undo.',

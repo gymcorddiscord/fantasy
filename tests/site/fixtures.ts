@@ -4,7 +4,7 @@ import { PORTS } from '../lib/ports.mjs';
 import { session } from '../lib/stack.mjs';
 
 export type Moment = 'preseason' | 'season';
-type Person = { id: string; name: string };
+type Person = { id: string; name: string; since?: string };
 
 interface Fixtures {
     /** Dec 28 (before the season) or Jan 26 (Week 4 open, Weeks 1 to 3 played). Set with test.use. */
@@ -36,7 +36,7 @@ export const test = base.extend<Fixtures>({
                     if (login) localStorage.setItem('sb-localhost-auth-token', login);
                     if (id) localStorage.setItem(`gymcord-fre-switchers-done:${id}`, '1');
                 },
-                [who ? JSON.stringify(session(who.id, who.name)) : '', who?.id ?? '']
+                [who ? JSON.stringify(session(who.id, who.name, who.since)) : '', who?.id ?? '']
             );
             // Nothing outside this computer: a test must never reach a real service.
             await context.route((url) => url.hostname !== 'localhost', (route) => {

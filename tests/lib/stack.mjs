@@ -268,10 +268,11 @@ export async function startSite({ apis, port, site }) {
 const encode = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 /** What the browser would hold after a Discord login. */
-export function session(userId, name) {
+/** `since` is when they first logged in. A date far ahead keeps the What's new pop-up, which is for people who were here before it, out of the other tests. */
+export function session(userId, name, since = '2099-01-01T00:00:00Z') {
     const exp = Math.floor(Date.now() / 1000) + 86400;
     const body = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: userId, role: 'authenticated', aud: 'authenticated', exp })}`;
-    const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: `${userId}@example.test`, user_metadata: { full_name: name }, app_metadata: {} };
+    const user = { id: userId, aud: 'authenticated', role: 'authenticated', email: `${userId}@example.test`, user_metadata: { full_name: name }, app_metadata: {}, created_at: since };
     return {
         access_token: `${body}.${createHmac('sha256', JWT_SECRET).update(body).digest('base64url')}`,
         refresh_token: 'none',

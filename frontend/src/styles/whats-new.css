@@ -1,0 +1,21 @@
+/* What's new pop-up. Gray, except the team colors it's showing. */
+.news .gds-dialog { max-width: 520px; gap: 12px; }
+.news .gds-dialog__head { margin-bottom: -10px; }
+.news .gds-dialog__title { font-size: 1.35rem; line-height: 1.3; }
+.news .gds-dialog__body { gap: 20px; overscroll-behavior: contain; }
+.news__date { margin: 0 0 -6px; color: var(--text-secondary); font-size: 0.85rem; }
+
+.news__section h4 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 1rem; font-weight: 800; }
+.news__section h4::after { content: ''; flex: 1; height: 1px; background: var(--border-default); }
+.news__section ul { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
+.news__section li { line-height: 1.5; color: var(--text-secondary); }
+.news__section li strong { color: var(--text-primary); }
+.news__samples { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-bottom: 12px; }
+.news__samples span { display: flex; align-items: center; gap: 8px; }
+.news__samples i { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 1px var(--border-default); }
+
+.news .gds-dialog__actions { align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--border-default); }
+.news__all { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 0.95rem; text-decoration: underline; cursor: pointer; }
+@media (max-width: 350px) {
+    .news__samples span { gap: 6px; }
+}
