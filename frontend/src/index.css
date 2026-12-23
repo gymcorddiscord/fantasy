@@ -2788,6 +2788,8 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
 .gt-g__injured { margin-right: 4px; color: var(--warning); }
 .gt-g__injured svg { vertical-align: -2px; }
 .gt-taken { display: block; min-height: 24px; padding: 0; font-size: 13px; text-align: left; }
+.gt-download { margin-left: auto; padding: 0; }
+.gt-page .columns-menu__trigger { white-space: nowrap; }
 .gt-taken--on { color: var(--text-primary); font-weight: 700; }
 .tg { display: flex; flex-direction: column; gap: 16px; }
 .tg__intro { margin: 0; color: var(--text-secondary); }

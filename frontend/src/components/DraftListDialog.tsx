@@ -13,6 +13,7 @@ import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
+import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
@@ -661,6 +662,11 @@ export function DraftListSummary({
         }
     }
 
+    async function download() {
+        const saved = await saveSpreadsheet(['my draft list'], [['Rank', ...GYMNAST_HEADINGS], ...listRef.current.map((g, i) => [i + 1, ...gymnastCells(g)])]);
+        if (saved) toast(saved, 'success');
+    }
+
     async function edit(paste = false) {
         // The editor loads the list from the database, so let a save in progress finish first.
         await savingRef.current;
@@ -740,6 +746,11 @@ export function DraftListSummary({
                         {canAddGymcord && !search.searching && (
                             <button type="button" className="dl-link" disabled={adding} onClick={addGymcordList}>
                                 {adding ? 'Adding' : 'Add the Gymcord list'}
+                            </button>
+                        )}
+                        {!search.searching && (
+                            <button type="button" className="dl-link" onClick={download}>
+                                Download as a spreadsheet
                             </button>
                         )}
                     </div>

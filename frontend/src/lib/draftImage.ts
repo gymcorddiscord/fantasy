@@ -1,3 +1,4 @@
+import { downloadFile } from './spreadsheet';
 import type { NcaaTeam } from './api';
 
 export interface DraftImage {
@@ -229,17 +230,6 @@ const asFile = (blob: Blob, fileName: string) => new File([blob], fileName, { ty
 /** Phones and tablets with a share menu that takes pictures. */
 export const canShareImage = (blob: Blob, fileName: string) => window.matchMedia('(pointer: coarse)').matches && Boolean(navigator.canShare?.({ files: [asFile(blob, fileName)] }));
 
-export function downloadImage(blob: Blob, fileName: string) {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 export const canCopyImage = () => typeof ClipboardItem !== 'undefined' && Boolean(navigator.clipboard?.write);
 
 /** Copies a PNG and says whether it worked: browsers can refuse. */
@@ -266,5 +256,5 @@ export async function shareImage(blob: Blob, fileName: string) {
             if (e instanceof DOMException && e.name === 'AbortError') return;
         }
     }
-    downloadImage(blob, fileName);
+    downloadFile(blob, fileName);
 }
