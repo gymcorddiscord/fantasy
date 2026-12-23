@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.85', date: '2026-12-23', changes: [
+        'League hosts can close the Looking for players? card with the X. You can still post your league from League info.'
+    ] },
     { version: 'v0.3.84', date: '2026-12-23', changes: [
         'Shorter, clearer wording on Why Gymcord Fantasy?'
     ] },

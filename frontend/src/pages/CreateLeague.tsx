@@ -1,4 +1,4 @@
-import { AnnounceCard } from '../components/AnnounceCard';
+import { AnnounceCard, useAnnounceCardClosed } from '../components/AnnounceCard';
 import { DiscordPreview } from '../components/DiscordPreview';
 import { canAnnounce, useDiscordPosting } from '../lib/discord';
 import { previewPost } from '../lib/discordPreview';
@@ -276,6 +276,7 @@ export function CreateLeague() {
     const [activePresetLabel, setActivePresetLabel] = useState<string | null>('Standard');
 
     const discordOn = useDiscordPosting();
+    const [cardClosed, closeCard] = useAnnounceCardClosed(createdLeague?.id);
     const [draftStyle, setDraftStyle] = useState<DraftStyle>('previously_drafted');
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
     const [firstPick, setFirstPick] = useState<'joined' | 'random'>('random');
@@ -496,7 +497,7 @@ export function CreateLeague() {
         const mayAnnounce = Boolean(createdMembership) && discordOn && canAnnounce(createdLeague, season.now);
         const announceFirst = mayAnnounce && createdLeague.draftStyle !== 'previously_drafted';
         const announceCard = mayAnnounce && (
-            <AnnounceCard title={announceFirst ? 'Next, find your players' : 'Need more players?'} onOpen={handleAnnounce} quiet={!announceFirst}>
+            <AnnounceCard title={announceFirst ? 'Next, find your players' : 'Need more players?'} onOpen={handleAnnounce} onDismiss={announceFirst ? undefined : closeCard} quiet={!announceFirst}>
                 {announceFirst && (
                     <DiscordPreview
                         short
@@ -522,7 +523,7 @@ export function CreateLeague() {
                         {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
                     </button>
 
-                    {!announceFirst && announceCard}
+                    {!announceFirst && !cardClosed && announceCard}
 
                         <dl className="summary-card">
                             {createdMembership?.isPlaying ? (
