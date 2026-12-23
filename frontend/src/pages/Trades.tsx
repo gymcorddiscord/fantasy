@@ -56,7 +56,7 @@ import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
-import { ClubHighs, clubHighLabel, useClubHighs } from '../lib/clubHighs';
+import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
 type EventPick = 'all' | Event;
@@ -666,7 +666,9 @@ const GYMCORD_RANKS = new Map(GYMCORD_LIST.map((id, i) => [id, i]));
 const gymcordRank = (g: Gymnast) => GYMCORD_RANKS.get(g.id) ?? GYMCORD_LIST.length;
 
 /** VT, UB, BB and FX once above a list, lined up with the scores in it. */
-export function EventHeads() {
+/** VT, UB, BB and FX above a list, unless nobody on it has event scores (freshmen show one club high instead). */
+export function EventHeads({ gymnasts }: { gymnasts: Gymnast[] }) {
+    if (!gymnasts.some(hasScores)) return null;
     return (
         <div className="ev-heads" aria-hidden="true">
             {EVENTS.map((e) => (
@@ -686,6 +688,7 @@ export function PickRow({
     drop,
     showPts,
     listed,
+    club,
     onToggle,
     onOpen
 }: {
@@ -700,6 +703,8 @@ export function PickRow({
     drop?: boolean;
     showPts?: boolean;
     listed?: boolean;
+    /** Her club highs, shown if she has no college scores. Leave out where club scores don't belong. */
+    club?: ReadonlyMap<number, ClubHighs>;
     onToggle: () => void;
     onOpen: (g: Gymnast, pick?: SheetPick) => void;
 }) {
@@ -707,7 +712,7 @@ export function PickRow({
         <li className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}${on && drop ? ' tr-pick--drop' : ''}`}>
             <button type="button" className="tr-pick__hit" aria-pressed={on} aria-label={`${verb} ${g.firstName} ${g.lastName}`} onClick={onToggle} />
             {mark !== 'draft' && <span className={`tr-pick__mark${mark === 'box' ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
-            <GymnastLine g={g} event={event} aaTotal injuryIcon showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
+            <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
             {mark === 'draft' && (
                 <span className="tr-pick__draft" aria-hidden="true">
                     Draft
@@ -756,7 +761,7 @@ export function FreeAgentPicker({
     drafting?: boolean;
 }) {
     const free = useFreeAgents(rostered, pool);
-    const clubHighs = useClubHighs(addButtons);
+    const clubHighs = useClubHighs();
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
@@ -773,10 +778,11 @@ export function FreeAgentPicker({
         const rating = (g: Gymnast) => (event === 'all' ? eventTotal(g) : gymnastAvg(g, event) ?? 0);
         // Best text match first when searching; the average breaks ties (and orders everything otherwise).
         const byAverage = free
-            .filter((g) => (event === 'all' || g.events[event] || (addButtons && !hasScores(g))) && passesPoolFilter(g, more) && !hiddenHere(g))
-            .sort((a, b) => rating(b) - rating(a) || gymcordRank(a) - gymcordRank(b));
+            .filter((g) => (event === 'all' || g.events[event] || !hasScores(g)) && passesPoolFilter(g, more) && !hiddenHere(g))
+            // Club scores aren't comparable with college ones, so they come after every college average.
+            .sort((a, b) => rating(b) - rating(a) || Number(hasScores(b)) - Number(hasScores(a)) || (hasScores(a) ? 0 : compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), event)) || gymcordRank(a) - gymcordRank(b));
         return rankBySearch(byAverage, q);
-    }, [free, q, event, more, addButtons && selected, justAdded, takenBy]);
+    }, [free, q, event, more, clubHighs, addButtons && selected, justAdded, takenBy]);
     // Injured gymnasts start out hidden here. Say so when a search is for one of them.
     const hiddenInjured = useMemo(
         () =>
@@ -786,6 +792,8 @@ export function FreeAgentPicker({
         [free, q, more, addButtons && selected]
     );
     const list = matches.slice(0, limit);
+    /** Someone shown has no college scores, so club highs are in play. */
+    const anyClub = list.some((g) => !hasScores(g));
     const alreadyListed = list.length === 0 && q.trim() ? listed?.(q) : null;
 
     function add(g: Gymnast) {
@@ -826,7 +834,7 @@ export function FreeAgentPicker({
                     </p>
                 )}
                 {/* In here so the letters stay in view with the search on phones. */}
-                {!inRoom && event === 'all' && list.length > 0 && <EventHeads />}
+                {!inRoom && event === 'all' && <EventHeads gymnasts={list} />}
             </div>
             {!free ? (
                 <div className="tr-fa__loading">
@@ -841,7 +849,7 @@ export function FreeAgentPicker({
                 <p className="tr-muted">{takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters. They may already be drafted.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
             ) : (
                 <>
-                {inRoom && event === 'all' && <EventHeads />}
+                {inRoom && event === 'all' && <EventHeads gymnasts={list} />}
                 <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : ''}`} role={multi ? 'group' : undefined}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
@@ -872,6 +880,7 @@ export function FreeAgentPicker({
                                 mark={drafting ? 'draft' : multi ? 'box' : 'round'}
                                 verb={drafting ? 'Draft' : 'Choose'}
                                 listed={draftList?.has(g.id)}
+                                club={clubHighs}
                                 onToggle={() => onToggle(g)}
                                 onOpen={onOpen}
                             />
@@ -885,7 +894,14 @@ export function FreeAgentPicker({
                     Show more ({matches.length - list.length} left)
                 </button>
             )}
-            <p className="tr-fine">{q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'} {event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.</p>
+            <p className="tr-fine">
+                {q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'}{' '}
+                {!anyClub || list.some(hasScores)
+                    ? `${event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.${anyClub ? ` Gymnasts without college scores come after, by ${event !== 'all' ? `${EVENT_SHORT[event]} ` : ''}club high.` : ''}`
+                    : event !== 'all'
+                      ? `${EVENT_SHORT[event]} club high.`
+                      : 'club high: all-around first, then single events.'}
+            </p>
         </div>
     );
 }

@@ -5,7 +5,8 @@ import { supabase } from './supabase';
 
 /**
  * A freshman's best club scores, from Meet Scorebook. These are highs, not
- * averages: never use them for sorting, event averages or team totals.
+ * averages: never mix them into event averages, team totals or autopick. Lists put
+ * them after every college average, highest first (compareClubHighs).
  */
 export interface ClubHighs {
     level: string;
@@ -70,4 +71,11 @@ export function clubHighLabel(c: ClubHighs, event: 'all' | Event): string | null
     if (c.aa != null) return label(c.aa, 'AA');
     const best = EVENTS.filter((e) => c.events[e] != null).sort((a, b) => c.events[b]! - c.events[a]!)[0];
     return best ? label(c.events[best]!, EVENT_SHORT[best]) : null;
+}
+
+/** Highest first: all-around scores, then those with only an event score, then none. With an event picked, only that event counts. */
+export function compareClubHighs(a: ClubHighs | undefined, b: ClubHighs | undefined, event: 'all' | Event): number {
+    const best = (c: ClubHighs | undefined) => Math.max(0, ...EVENTS.map((e) => c?.events[e] ?? 0));
+    if (event !== 'all') return (b?.events[event] ?? 0) - (a?.events[event] ?? 0);
+    return (b?.aa ?? 0) - (a?.aa ?? 0) || best(b) - best(a);
 }

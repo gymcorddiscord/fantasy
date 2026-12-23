@@ -60,7 +60,7 @@
 .dl-rows .tr-g { flex-wrap: nowrap; }
 .dl-rows .tr-g__text { min-width: 0; }
 .dl-rows .tr-g__name { white-space: normal; overflow-wrap: anywhere; }
-.dl-rows .tr-g__evs, .dl-rows .tr-g__avg { display: none; }
+.dl-rows .tr-g__avg { display: none; }
 .dl .tr-g__sub { color: var(--text-secondary); }
 .dl-rank { flex: none; box-sizing: border-box; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font: 700 16px 'Space Mono', ui-monospace, monospace; text-align: center; cursor: text; }
 .dl-rank:hover { border-color: var(--border-default); }
@@ -110,12 +110,16 @@
 .dl-status button { flex: none; min-height: 44px; }
 .dl-status .dl-status__failed { color: var(--danger); font-weight: 600; }
 @media (min-width: 761px) {
-    .gds-dialog:has(.dl, .dl-loading) { max-width: 960px; }
-    /* Both lists scroll on their own and end above the buttons, so the pop-up itself never scrolls. */
-    .dl { min-height: 50vh; }
-    .dl .dl-rows { max-height: max(180px, calc(85vh - 240px)); }
-    .dl .ea ~ .dl-rows { max-height: max(180px, calc(85vh - 336px)); }
-    .dl .dl-find .tr-pick-list { max-height: max(180px, calc(85vh - 432px)); }
+    .gds-dialog:has(.dl, .dl-loading) { width: 100%; max-width: min(1120px, calc(100vw - 32px)); height: 900px; max-height: calc(100dvh - 32px); }
+    /* The pop-up is as tall as the screen allows, and only the two lists scroll. */
+    .gds-dialog__body:has(> .dl) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .dl { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    .dl-list, .dl-find, .dl-find .tr-fa { display: flex; flex-direction: column; min-height: 0; }
+    .dl-find .tr-fa { flex: 1; }
+    .dl-list > *, .dl-find > *, .dl-find .tr-fa > * { flex-shrink: 0; }
+    .dl .dl-rows, .dl .dl-find .tr-pick-list, .dl-find > .tr-fa { flex-shrink: 1; }
+    .dl .dl-rows, .dl .dl-find .tr-pick-list { min-height: 150px; max-height: none; }
+    .dl-find:has(.dl-paste) { overflow-y: auto; }
 }
 /* Gymnasts and average per event, for a team or the top of a draft list. */
 .ea { margin: 0 0 12px; }
@@ -165,7 +169,6 @@
 
 .dls .tr-g { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .dls .tr-g__text { min-width: 0; }
-.dls .tr-g__evs { display: none; }
 .dls .tr-g__name { display: block; white-space: normal; overflow-wrap: anywhere; }
 /* Grabbers sit on the right, in from the screen edge. touch-action stays on so a swipe over them scrolls. */
 .dls__list li { padding-right: 12px; user-select: none; -webkit-user-select: none; }
@@ -239,3 +242,47 @@
 /* Show injured is its own button on computers. On phones it's only in the filter menu. */
 @media (max-width: 760px) { .pf__button.tr-fa__injured { display: none; } }
 @media (min-width: 761px) { .pf__tags .pf__tag--phone { display: none; } .pf__tags:not(:has(button:not(.pf__tag--phone))) { display: none; } }
+
+/* Every event's score on your draft list, one fixed column each, under VT, UB, BB and FX. --ev-end is what comes after the scores. */
+:is(.dls, .dl-list) { --ev: 2.75rem; --ev-gap: 10px; --ev-end: 48px; }
+.dl-list { --ev: 2.35rem; --ev-gap: 6px; }
+:is(.dls, .dl-list) :is(.ev-heads, .tr-g__evs) { display: grid; grid-template-columns: repeat(4, var(--ev)); gap: var(--ev-gap); justify-content: end; flex: none; }
+:is(.dls, .dl-list) .ev-heads { padding: 0 var(--ev-end) 4px 0; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; color: var(--text-secondary); text-align: right; }
+.dls .ev-heads { margin-bottom: -8px; }
+:is(.dls, .dl-list) .tr-g__evk { display: none; }
+:is(.dls, .dl-list) .tr-g__ev--vault { grid-area: 1 / 1; }
+:is(.dls, .dl-list) .tr-g__ev--bars { grid-area: 1 / 2; }
+:is(.dls, .dl-list) .tr-g__ev--beam { grid-area: 1 / 3; }
+:is(.dls, .dl-list) .tr-g__ev--floor { grid-area: 1 / 4; }
+:is(.dls, .dl-list) .tr-g__text { flex: 1; }
+.dl-list .tr-g { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1px 10px; }
+.dl-list .tr-g > :first-child { grid-row: 1 / 3; }
+.dl-list :is(.tr-g__text, .tr-g__sub) { display: contents; }
+.dl-list .tr-g__line { grid-area: 1 / 2 / 2 / 4; }
+.dl-list .tr-g:has(.tr-g__aa) .tr-g__line { padding-right: 62px; }
+.dl-list .tr-g__school { grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; color: var(--text-secondary); }
+.dl-list .tr-g__aa { grid-area: 1 / 3; justify-self: end; font-size: 0.78rem; color: var(--text-secondary); }
+.dl-list .tr-g__dot { display: none; }
+.dl-list .tr-g__evs { grid-area: 2 / 3; }
+.dl-list .tr-g__evv { font-size: 0.76rem; }
+/* Both leave room for a scroll bar, so the letters stay over their scores. */
+.dl-list .ev-heads { overflow: hidden; scrollbar-gutter: stable; }
+.dl-list .dl-rows { scrollbar-gutter: stable; }
+@media (pointer: coarse) { :is(.dls, .dl-list) { --ev-end: 96px; } }
+/* Phones: the scores go under the name, and the logo stands in for the school, like the draft list in a live draft. */
+@media (max-width: 760px) {
+    .dls { --ev: 2.3rem; --ev-gap: 4px; --ev-end: 80px; }
+    .dls__list li { gap: 0; }
+    .dls__list .dl-rank { width: 34px; margin-right: 0; }
+    .dls__list .dl-remove { margin-left: -8px; }
+    .dls .tr-g:has(.tr-g__evs) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 6px; }
+    .dls .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1 / 3; }
+    .dls .tr-g:has(.tr-g__evs) :is(.tr-g__school, .tr-g__aa) { display: none; }
+    .dls .tr-g:has(.tr-g__evs) .tr-g__text { grid-area: 1 / 2; padding-right: 8px; }
+    .dls .tr-g:has(.tr-g__evs) .tr-g__evs { grid-area: 2 / 2; }
+    .dls .tr-g__evv { font-size: 0.76rem; }
+}
+@media (min-width: 385px) and (max-width: 760px) { .dls { --ev-gap: 10px; } }
+/* No room for the school's name beside the scores here. The logo shows it. */
+@media (min-width: 761px) and (max-width: 940px) { .dl :is(.dl-list, .dl-find) .tr-g:has(.tr-g__evs) .tr-g__school { visibility: hidden; } }
+.gds-dialog .dl-find .ev-heads:has(+ .dl-rows) { padding-right: 48px; margin-bottom: 0; overflow: visible; scrollbar-gutter: auto; } /* past the remove button */

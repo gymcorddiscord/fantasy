@@ -5,7 +5,7 @@ import { useAuth } from '../lib/AuthContext';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
 import { draftListGuidePending, finishDraftListGuide } from '../lib/firstRun';
 import { EventAverages } from './EventAverages';
-import { FreeAgentPicker, GymnastLine } from '../pages/Trades';
+import { EventHeads, FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
@@ -335,11 +335,14 @@ export function DraftListDialog({
         const found = rankBySearch(listRef.current, query);
         if (found.length === 0) return null;
         return (
-            <ol className="dl-rows">
-                {found.slice(0, 20).map((g, at) => (
-                    <DraftRow key={g.id} g={g} index={listRef.current.indexOf(g)} at={at} canDrag={false} actions={rowActions} />
-                ))}
-            </ol>
+            <>
+                <EventHeads gymnasts={found} />
+                <ol className="dl-rows">
+                    {found.slice(0, 20).map((g, at) => (
+                        <DraftRow key={g.id} g={g} index={listRef.current.indexOf(g)} at={at} canDrag={false} actions={rowActions} />
+                    ))}
+                </ol>
+            </>
         );
     }
 
@@ -423,6 +426,7 @@ export function DraftListDialog({
                             <>
                                 {search.box}
                                 {search.none}
+                                <EventHeads gymnasts={search.rows.map((r) => r.g)} />
                                 <ol className="dl-rows" ref={rowsRef}>
                                     {search.rows.map(({ g, index }, at) => (
                                         <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
@@ -672,6 +676,7 @@ export function DraftListSummary({
                     {bar}
                     {search.box}
                     {search.none}
+                    <EventHeads gymnasts={shown.map((r) => r.g)} />
                     <ol className="dls__list" ref={olRef}>
                         {shown.map(({ g, index }, at) => (
                             <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />

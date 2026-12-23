@@ -1147,7 +1147,7 @@ function MyList({
                         )}
                     </div>
                     {search.none}
-                    {shown.length > 0 && <EventHeads />}
+                    <EventHeads gymnasts={shown.map((r) => r.g)} />
                     <ol className="dls__list ld-mylist" ref={olRef}>
                         {shown.map(({ g, index }, at) => (
                             <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={onPick ? 'now' : 'later'} actions={actions} />
@@ -1207,7 +1207,7 @@ function TeamPanel({
                 <p className="tr-muted">No picks yet.</p>
             ) : (
                 <div className="ld-roster">
-                    <EventHeads />
+                    <EventHeads gymnasts={mine.map((p) => p.g)} />
                     <ol className="ls-order ld-scroll">
                         {mine.map((p) => (
                             <li key={p.gymnastId}>
