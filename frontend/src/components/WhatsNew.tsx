@@ -7,11 +7,13 @@ import { useModals } from '../lib/ModalsContext';
 import { switcherTourPending } from '../lib/firstRun';
 import { LEAGUE_ICON_COMPONENTS } from '../lib/leagueIcons';
 import { TEAM_COLOR_SWATCHES } from '../lib/teamColors';
-import { markNewsSeen, NEWS, newsPage, newsPending, newsWaits } from '../lib/whatsNew';
+import { draftIsOn, markNewsSeen, NEWS, newsPage, newsPending } from '../lib/whatsNew';
 import '../styles/whats-new.css';
 
 /** Let the page settle first, so it doesn't open over something that's still loading. */
 const SETTLE_MS = 1200;
+/** How often it looks again while their league is drafting. */
+const DRAFT_CHECK_MS = 60_000;
 /** Another pop-up, a guide, or a draft that's on comes first. */
 const BUSY = '.gds-dialog, .gymnast-modal, .tour, [data-draft-on]';
 
@@ -84,25 +86,36 @@ export function WhatsNewDialog({ onClose, onUpdates }: { onClose: () => void; on
     );
 }
 
-/** Opens What's new once per person, on a calm page, with nothing else open. */
+/** Opens What's new once per person, on a calm page, with nothing else open. Never while they're in a live draft (Christa's rule). */
 export function WhatsNew() {
     const { user } = useAuth();
     const { createLeagueOpen, rosterMembershipId } = useModals();
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const [open, setOpen] = useState(false);
-    const nextVisit = useRef(false);
-    if (newsWaits(pathname)) nextVisit.current = true;
 
     const busy = createLeagueOpen || rosterMembershipId !== null;
     useEffect(() => {
-        if (!user || open || busy || nextVisit.current || !newsPage(pathname) || !newsPending(user)) return;
-        const t = window.setInterval(() => {
-            if (document.hidden || switcherTourPending(user.id) || document.querySelector(BUSY)) return;
-            window.clearInterval(t);
-            setOpen(true);
-        }, SETTLE_MS);
-        return () => window.clearInterval(t);
+        if (!user || open || busy || !newsPage(pathname) || !newsPending(user)) return;
+        const calm = () => !document.hidden && !switcherTourPending(user.id) && !document.querySelector(BUSY);
+        let stopped = false;
+        let t = 0;
+        const look = async () => {
+            let wait = SETTLE_MS;
+            if (calm()) {
+                // If it can't tell, it waits too.
+                const drafting = await draftIsOn(user.id).catch(() => true);
+                if (stopped) return;
+                if (!drafting && calm()) return setOpen(true);
+                if (drafting) wait = DRAFT_CHECK_MS;
+            }
+            t = window.setTimeout(look, wait);
+        };
+        t = window.setTimeout(look, SETTLE_MS);
+        return () => {
+            stopped = true;
+            window.clearTimeout(t);
+        };
     }, [user, open, busy, pathname]);
 
     if (!open || !user) return null;

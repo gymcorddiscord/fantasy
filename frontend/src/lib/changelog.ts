@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.106', date: '2026-12-23', designFixes: [
+        'In What\u2019s new and other pop-ups, the scrollbar no longer runs into the text.'
+    ], fixes: [
+        'What\u2019s new now shows when you open your league from a Discord link. It never shows during a live draft.'
+    ] },
     { version: 'v0.3.105', date: '2026-12-23', changes: [
         'Drafting somewhere else? On Gymnast stats, tap Hide taken gymnasts and paste the names already taken to leave them out of the list. Only you see this, and you can put anyone back.'
     ] },
