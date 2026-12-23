@@ -146,10 +146,12 @@ export function announcement(s: LeagueState, joinUrl: string, roleId: string | n
 }
 
 /** The first message in a league's channel. The bot pins it and keeps it up to date. */
-export function rulesMessage(s: LeagueState) {
+export function rulesMessage(s: LeagueState, leagueUrl: string) {
     return {
         content: `Welcome to ${channelName(s.league.name, s.league.id)}! ${RULES_LINE}`,
         embeds: [leagueEmbed(s, false)],
+        // One address for everyone: the site opens each person's own team. No invite code in it.
+        components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Open your league', url: leagueUrl }] }],
         allowed_mentions: { parse: [] }
     };
 }
