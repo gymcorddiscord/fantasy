@@ -20,6 +20,8 @@ export interface DraftTeam {
     name: string;
     color1: string | null;
     color2: string | null;
+    /** Its side (Versus) or pair (Duel). Null until it has one. */
+    group?: number | null;
     /** Added to fill out a practice draft; not a real team in the league. */
     filler?: boolean;
 }

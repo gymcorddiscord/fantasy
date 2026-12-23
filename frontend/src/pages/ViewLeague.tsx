@@ -299,7 +299,7 @@ export function ViewLeague() {
                         <p className="draft-side__kind">{liveDraft ? 'Live draft' : 'Autodraft'}{league.autodraftStartAt && new Date(league.autodraftStartAt) > season.now ? ' in' : ''}</p>
                         {league.autodraftStartAt ? <DraftCountdown at={new Date(league.autodraftStartAt)} live={liveDraft} /> : <p className="dls__sub">No draft time yet.</p>}
                         {liveDraft ? (
-                            <LiveDraftCard membership={membership} onDone={reloadMembership} />
+                            <LiveDraftCard membership={membership} onDone={reloadMembership} onStart={league.format === 'solo' ? undefined : reloadMembership} />
                         ) : (
                             <div className="draft-side__actions">
                                 {isCommish && (
@@ -311,7 +311,7 @@ export function ViewLeague() {
                         )}
                     </aside>
                 )}
-                {liveDraft && draftPending && !membership.isPlaying && <LiveDraftCard membership={membership} onDone={reloadMembership} />}
+                {liveDraft && draftPending && !membership.isPlaying && <LiveDraftCard membership={membership} onDone={reloadMembership} onStart={league.format === 'solo' ? undefined : reloadMembership} />}
                 {!membership.isPlaying ? null : draftPending ? (
                     <StatsHiddenProvider value={hidesStats(league)}>
                     <DraftListSummary

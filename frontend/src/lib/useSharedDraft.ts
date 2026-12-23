@@ -80,12 +80,15 @@ export function useSharedDraft({
     myTeamId,
     initialTeams,
     initialList,
+    grouped,
     onError
 }: {
     leagueId: number;
     myTeamId: number;
     initialTeams: DraftTeam[];
     initialList: number[];
+    /** A Versus or Duel league, so teams have sides or partners. */
+    grouped: boolean;
     onError: (message: string) => void;
 }): DraftControls | null {
     const [view, setView] = useState<DraftView | null>(null);
@@ -155,7 +158,34 @@ export function useSharedDraft({
         };
     }, [call, myTeamId]);
 
-    useRefresh(() => call('live_draft_sync'));
+    const loadTeams = useCallback(async () => setTeams((await fetchLeagueTeams(leagueId)).map(toDraftTeam)), [leagueId]);
+    useRefresh(() => Promise.all([call('live_draft_sync'), grouped ? loadTeams().catch(() => {}) : null]));
+
+    // Whoever has no side or partner gets one when the draft starts, so look again then. Keeps trying, because people need to know.
+    const [settled, setSettled] = useState(() => initialTeams.every((t) => t.group != null));
+    const started = view != null && view.phase !== 'lobby';
+    useEffect(() => {
+        if (!grouped) return;
+        // A host can still move people around while everyone waits.
+        if (!started) {
+            if (view) setSettled(false);
+            return;
+        }
+        if (settled) return;
+        let stopped = false;
+        let timer = 0;
+        const look = () =>
+            loadTeams().then(
+                () => !stopped && setSettled(true),
+                () => !stopped && (timer = window.setTimeout(look, 5000))
+            );
+        look();
+        return () => {
+            stopped = true;
+            window.clearTimeout(timer);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [grouped, started, view == null, settled, loadTeams]);
 
     // Keep the phone awake while the draft is on.
     const live = view?.phase === 'live';
@@ -183,10 +213,8 @@ export function useSharedDraft({
     const unknown = view && view.phase === 'lobby' ? view.teams.filter((id) => !teams.some((t) => t.id === id)).join() : '';
     useEffect(() => {
         if (!unknown) return;
-        fetchLeagueTeams(leagueId)
-            .then((ts) => setTeams(ts.map(toDraftTeam)))
-            .catch(() => {});
-    }, [unknown, leagueId]);
+        loadTeams().catch(() => {});
+    }, [unknown, loadTeams]);
 
     /** Runs one action at a time, and says so if it didn't work. */
     const act = useCallback(async (fn: string, args: Record<string, unknown> = {}, delta = true): Promise<boolean> => {
@@ -322,6 +350,6 @@ export function useSharedDraft({
 }
 
 /** The draft room calls everyone by their Discord username, not their team's name. */
-export function toDraftTeam(t: { memberId: number; color1: string | null; color2: string | null; ownerName: string }): DraftTeam {
-    return { id: t.memberId, name: t.ownerName, color1: t.color1, color2: t.color2 };
+export function toDraftTeam(t: { memberId: number; color1: string | null; color2: string | null; ownerName: string; group: number | null }): DraftTeam {
+    return { id: t.memberId, name: t.ownerName, color1: t.color1, color2: t.color2, group: t.group };
 }

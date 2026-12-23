@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.131', date: '2026-12-24', changes: [
+        'In Duel leagues, the live draft shows who your partner is from the moment it starts. The list of teams shows everyone\u2019s partner.',
+        'In Versus leagues, it shows your side and everyone else\u2019s.',
+        'After the draft, the card on Lineups that says your team is drafted names your partner or side too. It stays until you tap the X, then it\u2019s gone for good on all your devices.'
+    ] },
     { version: 'v0.3.129', date: '2026-12-24', changes: [
         'The Leaderboard tab has a medal icon. In the Lineups drop-down for scores, NQS now has a checked seal and Last 3 meets has a calendar with three dots.'
     ] },

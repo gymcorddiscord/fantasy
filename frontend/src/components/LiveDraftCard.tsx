@@ -9,11 +9,12 @@ import '../styles/trades.css';
 import '../styles/live-draft.css';
 
 /** Way into the draft room from the Draft tab, for leagues with a live draft still to come. */
-export function LiveDraftCard({ membership, onDone }: { membership: LeagueMembership; onDone?: () => void }) {
+export function LiveDraftCard({ membership, onDone, onStart }: { membership: LeagueMembership; onDone?: () => void; onStart?: () => void }) {
     const real = membership.league.draftStyle === 'live' && !membership.league.autodraftCompletedAt;
     const phase = useDraftPhase(real ? membership.leagueId : null);
     useEffect(() => {
         if (phase === 'done') onDone?.();
+        if (phase === 'live') onStart?.();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase]);
 

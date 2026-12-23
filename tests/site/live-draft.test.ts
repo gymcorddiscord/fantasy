@@ -1,5 +1,6 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
-import { expect, test } from './fixtures';
+import { problems } from './axe';
+import { expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -69,4 +70,70 @@ test('your draft list works from the waiting page to your pick', async ({ visit,
     await page.getByRole('button', { name: 'Undo last pick' }).click();
     await page.getByRole('button', { name: 'Undo the pick' }).click();
     await expect.poll(picks).toBe(1);
+});
+
+test('in a Duel league, everyone sees their partner from the first pick on', async ({ visit, db }, info) => {
+    const shot = (page: any, name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-duel-${name}.png` });
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { format: 'duel', placed_by: 'random', draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2026-12-28T17:00:00Z', up_count: 2, count_score: 1 });
+    const others = [];
+    for (const name of ['Jo', 'Kim', 'Lee']) others.push(await addTeam(db, league, await addPlayer(db, name)));
+    const everyone = [league.host, ...others];
+    const hana = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    const jo = await visit(`/leagues/${others[0].id}/draft`, others[0].player);
+    // The league page is open too, from before the draft.
+    const waiting = await visit(`/leagues/${others[1].id}`, others[1].player);
+    await expect(waiting.getByRole('heading', { name: 'You’ll have a partner' })).toBeVisible();
+    await expect(jo.getByText('Anyone without a partner gets one at random when the draft starts.')).toBeVisible();
+    await shot(jo, 'lobby');
+    await hana.getByRole('button', { name: 'Start the draft' }).click();
+    await hana.getByRole('button', { name: 'Start now' }).click();
+    await expect(hana.getByRole('region', { name: 'On the clock' })).toBeVisible();
+
+    const { rows } = await db.query('select id::int as id, group_no from league_members where league_id = $1', [league.id]);
+    const mate = (id: number) => everyone.find((t) => t.id === rows.find((r: any) => r.id !== id && r.group_no === rows.find((x: any) => x.id === id).group_no).id)!.player.name;
+    for (const [page, team] of [[hana, league.host], [jo, others[0]]] as const) {
+        await expect(page.getByText(`Your partner is ${mate(team.id)}`)).toBeVisible();
+        await page.getByRole('tab', { name: 'Team' }).click();
+        await page.locator('.ld-teampick button').first().click();
+        for (const t of everyone) {
+            const label = t.id === team.id ? `${t.player.name} (you) · with ${mate(t.id)}` : `${t.player.name} · with ${mate(t.id) === team.player.name ? 'you' : mate(t.id)}`;
+            await expect(page.getByText(label, { exact: true }).last()).toBeVisible();
+        }
+        await fitsAcross(page);
+        await page.waitForTimeout(300);
+        await shot(page, `teams-${team === league.host ? 'host' : 'player'}`);
+        await page.keyboard.press('Escape');
+    }
+    await expect(waiting.getByRole('heading', { name: `You and ${mate(others[1].id)} are partners` })).toBeVisible({ timeout: 15_000 });
+    expect(await problems(jo, 'Duel draft')).toEqual([]);
+
+    // Someone who opens the room late, and everyone once it's over.
+    const kim = await visit(`/leagues/${others[1].id}/draft`, others[1].player);
+    await expect(kim.getByText(`Your partner is ${mate(others[1].id)}`)).toBeVisible();
+    // The site picks for everyone, without the wait.
+    await db.query('insert into live_draft_seats (league_member_id, autopick) select id, true from league_members where league_id = $1 on conflict (league_member_id) do update set autopick = true', [league.id]);
+    await expect
+        .poll(async () => {
+            await db.query(`update live_drafts set auto_at = now() where league_id = $1 and phase = 'live'`, [league.id]);
+            await db.query('select live_draft_autopick($1)', [league.id]);
+            return (await db.query('select phase from live_drafts where league_id = $1', [league.id])).rows[0].phase;
+        }, { timeout: 25_000 })
+        .toBe('done');
+    await expect(hana.getByRole('heading', { name: 'Draft finished' })).toBeVisible();
+    await expect(hana.getByText(`Your partner is ${mate(league.host.id)}`)).toBeVisible();
+    await hana.goto(`/fantasy/#/leagues/${league.host.id}`);
+    await expect(hana.getByRole('region', { name: 'Your team is drafted' })).toContainText(`Your partner is ${mate(league.host.id)}.`);
+    await fitsAcross(hana);
+    await shot(hana, 'after');
+});
+
+test('in a Versus league, the draft shows your side', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { format: 'versus', side_names: ['Sun', 'Moon'], placed_by: 'random', draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2026-12-28T17:00:00Z', up_count: 2, count_score: 1 });
+    const jo = await addTeam(db, league, await addPlayer(db, 'Jo'));
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await visit(`/leagues/${jo.id}/draft`, jo.player);
+    await expect(page.getByText('Anyone without a side gets one at random when the draft starts.')).toBeVisible();
+    await expect(page.getByText('2 of 2 players are here')).toBeVisible();
+    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await expect(page.getByText(/^You’re on (Sun|Moon)$/)).toBeVisible();
 });

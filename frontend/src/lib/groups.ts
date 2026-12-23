@@ -61,14 +61,16 @@ export interface GroupInfo {
     color1: string;
     color2: string;
 }
-export interface Groups {
+/** What it takes to work out who is with whom. */
+type Placed = Pick<LeagueTeam, 'memberId' | 'ownerName' | 'group'>;
+export interface Groups<T extends Placed = LeagueTeam> {
     format: LeagueFormat;
     /** The two sides, or every pair. */
     groups: GroupInfo[];
     /** Team -> its side or pair. */
     of: Record<number, number>;
     /** Teams without a side or a partner. */
-    alone: LeagueTeam[];
+    alone: T[];
 }
 
 // Sides are gray, so they never look like one team's colors.
@@ -77,7 +79,7 @@ const SIDE_COLORS = [
     ['#e4e4e7', '#a1a1aa']
 ];
 
-export function leagueGroups(league: Format | null | undefined, teams: LeagueTeam[]): Groups {
+export function leagueGroups<T extends Placed>(league: Format | null | undefined, teams: T[]): Groups<T> {
     const format = league?.format ?? 'solo';
     if (!league || format === 'solo') return { format: 'solo', groups: [], of: {}, alone: [] };
     const count = new Map<number, number>();
@@ -93,7 +95,7 @@ export function leagueGroups(league: Format | null | undefined, teams: LeagueTea
 }
 
 /** A team's side ("Sun") or partner ("with Dana"), or null when it has none. */
-export function groupLabel(g: Groups, teams: LeagueTeam[], memberId: number): string | null {
+export function groupLabel<T extends Placed>(g: Groups<T>, teams: T[], memberId: number): string | null {
     const id = g.of[memberId];
     if (id === undefined) return null;
     if (g.format === 'versus') return g.groups.find((x) => x.id === id)!.name;

@@ -9,6 +9,7 @@ import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
 import { HARD_MODE_NOTE, hidesStats, StatsHiddenProvider, useStatsHidden } from '../lib/hardMode';
+import { groupLabel, leagueGroups } from '../lib/groups';
 import { inPool, PoolLimit, schoolClash, schoolmate, siteChoice } from '../lib/draftPool';
 import {
     bestAvailable,
@@ -235,6 +236,7 @@ function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMe
         myTeamId: setup.myTeamId,
         initialTeams: setup.fresh.teams,
         initialList: setup.fresh.list,
+        grouped: membership.league.format !== 'solo',
         onError: useCallback((message: string) => toast(message, 'warning'), [toast])
     });
     // The league now has rosters, so the header's tabs change.
@@ -409,6 +411,34 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const isHost = !membership || withHostOverride(membership.id, membership.league.commissionerId === user?.id || user?.role === 'admin');
     const teamById = useMemo(() => new Map(s.teams.map((t) => [t.id, t])), [s.teams]);
 
+    /** "with Dana" or "Sun" for each team in a Duel or Versus league that has a partner or a side. */
+    const withWhom = useMemo(() => {
+        const ts = s.teams.map((t) => ({ memberId: t.id, ownerName: t.id === myTeamId ? 'you' : t.name, group: t.group ?? null }));
+        const g = leagueGroups(membership?.league, ts);
+        return new Map(ts.flatMap((t) => [[t.memberId, groupLabel(g, ts, t.memberId)] as const]));
+    }, [s.teams, membership?.league, myTeamId]);
+    const myGroup = playing && withWhom.get(myTeamId) ? teamById.get(myTeamId)?.group : null;
+    const partner = myGroup != null && membership?.league.format === 'duel' ? s.teams.find((t) => t.id !== myTeamId && t.group === myGroup) : undefined;
+    const groupLine = partner ? (
+        <>
+            Your partner is <strong>{partner.name}</strong>
+        </>
+    ) : myGroup != null ? (
+        <>
+            You’re on <strong>{withWhom.get(myTeamId)}</strong>
+        </>
+    ) : null;
+    const hasGroups = [...withWhom.values()].some(Boolean);
+    const teamOptions = useMemo(() => {
+        // Partners and sides sit together, yours first.
+        const place = (t: DraftTeam) => (t.id === myTeamId ? -2 : myGroup != null && t.group === myGroup ? -1 : withWhom.get(t.id) ? t.group! : Number.MAX_SAFE_INTEGER);
+        const ordered = hasGroups ? [...s.teams].sort((a, b) => place(a) - place(b)) : s.teams;
+        return ordered.map((t) => ({
+            value: String(t.id),
+            label: [t.id === myTeamId && t.name !== 'You' ? `${t.name} (you)` : t.name, withWhom.get(t.id)].filter(Boolean).join(' \u00b7 ')
+        }));
+    }, [s.teams, withWhom, hasGroups, myTeamId, myGroup]);
+
     // If someone else drafts the gymnast you were looking at, clear her.
     useEffect(() => {
         if (selected && taken.has(selected.id)) setSelected(null);
@@ -528,6 +558,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     poolLimit={poolLimit}
                     draft={draft}
                     playing={playing}
+                    withWhom={withWhom}
+                    drawn={practice || !membership || membership.league.format === 'solo' ? null : membership.league.format === 'versus' ? 'a side' : 'a partner'}
                     startAt={practice ? null : membership?.league.autodraftStartAt ?? null}
                     onUseGymcord={() => draft.setList(gymcordRanked)}
                     onEditList={() => {
@@ -547,7 +579,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     const BoardView = phone ? PickLog : Board;
     const boardView = <BoardView s={s} byId={byId} myTeamId={myTeamId} onOpen={setSheet} />;
-    const teams = <TeamPanel s={s} byId={byId} teamId={viewTeam} myTeamId={myTeamId} upCount={upCount} countScore={countScore} onTeam={setViewTeam} onOpen={setSheet} />;
+    const teams = <TeamPanel s={s} byId={byId} teamId={viewTeam} upCount={upCount} countScore={countScore} options={teamOptions} withWhom={hasGroups} onTeam={setViewTeam} onOpen={setSheet} />;
 
     if (s.phase === 'done') {
         const sheetEl = sheet && <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />;
@@ -561,6 +593,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         <p className="tr-meta">
                             All {totalPicks(s)} picks are in. {practice ? 'This was practice, so no real rosters changed.' : playing ? 'Your team is ready.' : 'Every team is set.'}
                         </p>
+                        {groupLine && <p className="ld-group">{groupLine}</p>}
                         <div className="ld-actions">
                             {practice && <Button onClick={startOver}>Draft again</Button>}
                             {!practice && membership && playing && (
@@ -584,8 +617,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             <h2 className="tr-h2">{viewTeam === myTeamId ? 'Your team' : teamById.get(viewTeam)?.name}</h2>
                             <span>{rosterOf(viewTeam).length} gymnasts</span>
                         </summary>
-                        <div className="ld-teampick">
-                            <Dropdown options={s.teams.map((t) => ({ value: String(t.id), label: t.name }))} value={String(viewTeam)} onChange={(v) => setViewTeam(Number(v))} />
+                        <div className={`ld-teampick${hasGroups ? ' ld-teampick--with' : ''}`}>
+                            <Dropdown options={teamOptions} value={String(viewTeam)} onChange={(v) => setViewTeam(Number(v))} />
                         </div>
                         <TeamWall gymnasts={rosterOf(viewTeam)} onOpen={setSheet} />
                     </details>
@@ -835,6 +868,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                     </span>
                                 )}
                                 <strong className="ld-top__turn">{turnLine}</strong>
+                                {groupLine && !prep && <span className="ld-group">{groupLine}</span>}
                             </div>
                             {paused && (isHost || practice || (s.autoPaused && playing)) && (
                                 <Button className="ld-resume" disabled={busy} onClick={draft.resume}>
@@ -975,6 +1009,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 function Lobby({
     draft,
     playing,
+    withWhom,
+    drawn,
     startAt,
     myTeamId,
     isHost,
@@ -986,6 +1022,10 @@ function Lobby({
 }: {
     draft: DraftControls;
     playing: boolean;
+    /** Each team's partner or side, once it has one. */
+    withWhom: Map<number, string | null>;
+    /** What a team without one gets at the start: "a partner" or "a side". Null when there is nothing to get. */
+    drawn: string | null;
     /** When the league planned to draft. Null in practice. */
     startAt: string | null;
     myTeamId: number;
@@ -1006,6 +1046,7 @@ function Lobby({
         onSettings({ teams: next });
     }
     const isHere = (id: number) => id === myTeamId || Boolean(here?.has(id));
+    const missing = drawn && s.teams.some((t) => !withWhom.get(t.id));
     const top = s.list.slice(0, 3).map((id) => byId.get(id)).filter((g): g is Gymnast => Boolean(g));
 
     return (
@@ -1092,7 +1133,10 @@ function Lobby({
                             <li key={t.id} className={practice || isHere(t.id) ? undefined : 'lw-away'}>
                                 {!s.random && <span className="ls-order__n">{i + 1}</span>}
                                 <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
-                                <span className="ls-order__name">{t.id === myTeamId ? 'You' : t.name}</span>
+                                <span className="ls-order__name">
+                                    {t.id === myTeamId ? 'You' : t.name}
+                                    {withWhom.get(t.id) && <small className="ld-with">{withWhom.get(t.id)}</small>}
+                                </span>
                                 {!practice && isHere(t.id) && (
                                     <span className="lw-here" title="Here">
                                         <DraftIcon name="check" />
@@ -1112,6 +1156,7 @@ function Lobby({
                             </li>
                         ))}
                     </ol>
+                    {missing && <p className="tr-fine">Anyone without {drawn} gets one at random when the draft starts.</p>}
                 </section>
                 <section className="tr-card lw-rules">
                     <h2>Draft rules</h2>
@@ -1466,18 +1511,21 @@ function TeamPanel({
     s,
     byId,
     teamId,
-    myTeamId,
     upCount,
     countScore,
+    options,
+    withWhom,
     onTeam,
     onOpen
 }: {
     s: DraftState;
     byId: Map<number, Gymnast>;
     teamId: number;
-    myTeamId: number;
     upCount: number;
     countScore: number;
+    options: { value: string; label: string }[];
+    /** The options say who each team is with, so they need more room. */
+    withWhom: boolean;
     onTeam: (id: number) => void;
     onOpen: (g: Gymnast) => void;
 }) {
@@ -1493,9 +1541,9 @@ function TeamPanel({
                 <h2 className="tr-h2">
                     Team <span className="tr-muted">{mine.length}/{s.rounds}</span>
                 </h2>
-                <div className="ld-teampick">
+                <div className={`ld-teampick${withWhom ? ' ld-teampick--with' : ''}`}>
                     <Dropdown
-                        options={s.teams.map((t) => ({ value: String(t.id), label: t.id === myTeamId && t.name !== 'You' ? `${t.name} (you)` : t.name }))}
+                        options={options}
                         value={String(teamId)}
                         onChange={(v) => onTeam(Number(v))}
                     />
