@@ -13,9 +13,9 @@ import { Landing } from './pages/Landing';
 import { MembersOnly } from './pages/MembersOnly';
 import { IS_TEST_SITE } from './lib/season';
 import { LIVE_DRAFTS } from './lib/liveDraft';
-import { takePendingJoinCode } from './lib/pendingJoin';
+import { takePendingJoinCode, takePendingLeague } from './lib/pendingJoin';
 import { api } from './lib/api';
-import { isPreDraft } from './lib/predraft';
+import { leagueStartPage } from './lib/predraft';
 import { ReactElement, Suspense, useEffect, useState } from 'react';
 import { lazyPage, PageErrorBoundary, whenIdle } from './lib/lazyPage';
 import { useModals } from './lib/ModalsContext';
@@ -27,6 +27,7 @@ const Home = lazyPage(() => import('./pages/Home'), 'Home');
 const Gymnasts = lazyPage(() => import('./pages/Gymnasts'), 'Gymnasts');
 const CreateLeague = lazyPage(() => import('./pages/CreateLeague'), 'CreateLeague');
 const JoinLeague = lazyPage(() => import('./pages/JoinLeague'), 'JoinLeague');
+const LeagueLink = lazyPage(() => import('./pages/LeagueLink'), 'LeagueLink');
 const ViewLeague = lazyPage(() => import('./pages/ViewLeague'), 'ViewLeague');
 const AddGymnasts = lazyPage(() => import('./pages/AddGymnasts'), 'AddGymnasts');
 const Lineups = lazyPage(() => import('./pages/Lineups'), 'Lineups');
@@ -113,6 +114,11 @@ function useDefaultLeagueTarget(): string | null | undefined {
                 if (!cancelled) setTarget(`/join/${pendingCode}`);
                 return;
             }
+            const pendingLeague = takePendingLeague();
+            if (pendingLeague) {
+                if (!cancelled) setTarget(`/league/${pendingLeague}`);
+                return;
+            }
             // Signed-in people never see the Home dashboard. League members
             // land on the Draft tab while their draft is still ahead, else on
             // Lineups; anyone with no league goes to Join, which also offers
@@ -127,7 +133,7 @@ function useDefaultLeagueTarget(): string | null | undefined {
                     }
                     const last = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
                     const pick = leagues.find((l) => l.id === last) ?? leagues.find((l) => l.isPlaying) ?? leagues[0];
-                    setTarget(!pick.isPlaying || isPreDraft(pick.league) ? `/leagues/${pick.id}` : `/leagues/${pick.id}/lineups`);
+                    setTarget(leagueStartPage(pick));
                     return;
                 } catch {
                     // Someone with a team must not land on "Join a league" because the database is down.
@@ -291,6 +297,15 @@ function Shell() {
                                 element={
                                     <MembersOrVisitors>
                                         <JoinLeague />
+                                    </MembersOrVisitors>
+                                }
+                            />
+                            {/* The link in a league's Discord channel: one address that opens each person's own team. */}
+                            <Route
+                                path="/league/:leagueId"
+                                element={
+                                    <MembersOrVisitors>
+                                        <LeagueLink />
                                     </MembersOrVisitors>
                                 }
                             />

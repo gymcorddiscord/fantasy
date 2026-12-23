@@ -5,7 +5,7 @@
 //                                                                           channel. draftAt is for drafts outside the site.
 //   { action: 'remove', leagueId }                                            league host only
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
-//   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted
+//   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
 //   { action: 'check' }                                                       anyone: is the bot set up right?
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
@@ -93,7 +93,9 @@ export function makeHandler(cfg: Config) {
         return user.id;
     }
 
-    const joinUrl = (s: LeagueState) => `${cfg.siteUrl}${s.discord.test ? 'beta/' : ''}#/join/${s.league.join_code}`;
+    const site = (s: LeagueState) => `${cfg.siteUrl}${s.discord.test ? 'beta/' : ''}`;
+    const joinUrl = (s: LeagueState) => `${site(s)}#/join/${s.league.join_code}`;
+    const leagueUrl = (s: LeagueState) => `${site(s)}#/league/${s.league.id}`;
     const roleFor = (s: LeagueState) => (s.discord.test ? null : s.live_role_id);
     const save = (league: number, patch: Record<string, unknown>, newPost = false) => rpc('discord_save', { p_league: league, p_patch: patch, p_new_post: newPost });
 
@@ -139,7 +141,7 @@ export function makeHandler(cfg: Config) {
     async function syncRules(s: LeagueState, isNew = false): Promise<void> {
         const channel = s.discord.channel_id;
         if (!channel) return;
-        const message = rulesMessage(s);
+        const message = rulesMessage(s, leagueUrl(s));
         const text = JSON.stringify(message);
         if (s.discord.rules_message_id && s.discord.rules_text === text) return;
         try {
@@ -164,6 +166,12 @@ export function makeHandler(cfg: Config) {
             await save(s.league.id, { rules_text: text });
             s.discord.rules_text = text;
         } catch (e) {
+            if (e instanceof DiscordError && e.code === 10003) {
+                // Someone deleted the channel. Forget it, so the scheduled run stops trying.
+                await save(s.league.id, { channel_id: null, given_access: [], rules_message_id: null, rules_text: null });
+                s.discord.channel_id = null;
+                return;
+            }
             console.warn(`League ${s.league.id}: couldn't pin the rules.`, String(e));
         }
     }
@@ -289,6 +297,13 @@ export function makeHandler(cfg: Config) {
         for (const id of (await rpc('discord_overdue', {})) ?? []) await sync(id);
     }
 
+    /** Channels with no pinned rules yet, or whose rules are marked to be written again (rules_text set to null). A few at a time. */
+    async function pinMissingRules(): Promise<void> {
+        const r = await fetch(`${cfg.supabaseUrl}/rest/v1/league_discord?select=league_id&channel_id=not.is.null&rules_text=is.null&order=league_id&limit=10`, { headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` } });
+        if (!r.ok) throw new Error(`league_discord: ${await r.text()}`);
+        for (const { league_id } of await r.json()) await sync(league_id).catch((e) => console.warn(`League ${league_id}: couldn't update its channel.`, String(e)));
+    }
+
     // The health check needs no login, so repeat calls share one answer instead of asking Discord every time.
     let checked: { at: number; result: ReturnType<typeof checkSetup> } | null = null;
     const check = () => {
@@ -310,6 +325,7 @@ export function makeHandler(cfg: Config) {
             if (b.action === 'check') return answer(await check());
             if (b.action === 'tidy') {
                 await clearOverdue();
+                await pinMissingRules();
                 return answer({ ok: true });
             }
             const user = await signedIn(req);
