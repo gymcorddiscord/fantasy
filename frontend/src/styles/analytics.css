@@ -111,6 +111,8 @@
 @media (max-width: 720px) {
     .wlc__top { flex-wrap: nowrap; align-items: flex-start; }
     .wlc__table-btn { flex: none; padding: 0; }
+    .wlc__legend, .wlc__legend li { min-width: 0; overflow-wrap: anywhere; }
+    .wlc__key { flex: none; }
     .an-events-pick { display: flex; width: 100%; }
     .pill-toggle.an-events-pick button { flex: 1; padding: 9px 0; }
     .an-switch { width: 100%; justify-content: space-between; }
