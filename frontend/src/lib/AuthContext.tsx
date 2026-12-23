@@ -9,6 +9,7 @@ import { supabase } from './supabase';
 import type { User } from './api';
 import { setClockOffset } from './season';
 import { isKeptOut, type Outsider } from './membership';
+import { loadSeenTips } from './seenTips';
 import { whenServiceIsBack } from './outage';
 
 interface AuthState {
@@ -40,6 +41,7 @@ async function loadUser(): Promise<{ user: User | null; outsider: Outsider | nul
     if (!session && isAuthRetryableFetchError(sessionError)) throw sessionError;
     if (!session?.user) {
         setClockOffset(0);
+        loadSeenTips(null, null);
         return { user: null, outsider: null };
     }
 
@@ -49,7 +51,7 @@ async function loadUser(): Promise<{ user: User | null; outsider: Outsider | nul
     const before = Date.now();
     const [{ data: serverNow, clockError, after }, { data: profile, error: profileError }, keptOut] = await Promise.all([
         supabase.rpc('app_now').then((r) => ({ data: r.data, clockError: r.error, after: Date.now() })),
-        supabase.from('profiles').select('display_name, role').eq('id', session.user.id).single(),
+        supabase.from('profiles').select('display_name, role, seen_tips').eq('id', session.user.id).single(),
         isKeptOut().catch(() => false)
     ]);
     // No row is fine (PGRST116). Anything else means we don't know who this is yet.
@@ -59,6 +61,8 @@ async function loadUser(): Promise<{ user: User | null; outsider: Outsider | nul
         const offset = new Date(serverNow).getTime() - (before + after) / 2;
         setClockOffset(Math.abs(offset) > 60000 ? offset : 0);
     }
+
+    loadSeenTips(session.user.id, profile?.seen_tips ?? null);
 
     const displayName = profile?.display_name || session.user.user_metadata?.full_name || 'Player';
     if (keptOut) return { user: null, outsider: { displayName } };

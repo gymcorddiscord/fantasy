@@ -36,7 +36,7 @@ import { formatTimeLeft, useDraftTimeLeft } from '../lib/useDraftTimeLeft';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { launchConfetti } from '../lib/confetti';
-import { firstLookAtFinishedDraft } from '../lib/firstRun';
+import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { TeamWall } from '../components/DraftTeamArt';
 import { DraftReport } from '../components/DraftReport';
 import { ScoringPotential } from '../components/ScoringPotential';
@@ -437,7 +437,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     useEffect(() => {
         if (s.phase === 'live') wasLive.current = true;
         if (s.phase !== 'done' || !playing) return;
-        if (practice ? !wasLive.current : !firstLookAtFinishedDraft(myTeamId)) return;
+        if (practice ? !wasLive.current : tipSeen(`draft-confetti:${myTeamId}`)) return;
+        if (!practice) markTipSeen(`draft-confetti:${myTeamId}`);
         wasLive.current = false;
         const me = teamById.get(myTeamId);
         launchConfetti({ colors: ['#ffffff', me?.color1, me?.color2].filter((c): c is string => Boolean(c)), duration: 1500 }).catch(() => {});

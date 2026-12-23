@@ -101,6 +101,8 @@ export function WhatsNew() {
         let stopped = false;
         let t = 0;
         const look = async () => {
+            // Closed on another device in the meantime.
+            if (!newsPending(user)) return;
             let wait = SETTLE_MS;
             if (calm()) {
                 // If it can't tell, it waits too.
@@ -120,7 +122,7 @@ export function WhatsNew() {
 
     if (!open || !user) return null;
     const close = () => {
-        markNewsSeen(user.id);
+        markNewsSeen();
         setOpen(false);
     };
     return (

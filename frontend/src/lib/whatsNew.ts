@@ -1,5 +1,6 @@
 import type { LeagueIcon } from './api';
 import { IS_TEST_SITE, now } from './season';
+import { markTipSeen, tipSeen } from './seenTips';
 import { supabase } from './supabase';
 import type { DraftView } from './useSharedDraft';
 
@@ -64,25 +65,12 @@ export const NEWS = {
     sections: SECTIONS.map((s) => ({ ...s, items: s.items.filter(shown) })).filter((s) => s.items.length > 0)
 };
 
-// The two sites share the browser's storage but can announce different things.
-const SEEN = IS_TEST_SITE ? 'gymcord-whats-new-beta' : 'gymcord-whats-new';
+// The two sites share accounts but can announce different things.
+const TIP = `${IS_TEST_SITE ? 'whats-new-beta' : 'whats-new'}:${NEWS.id}` as const;
 
-export function newsPending(user: { id: string; createdAt: string | null }): boolean {
-    if (user.createdAt && user.createdAt.slice(0, 10) > NEWS.date) return false;
-    try {
-        return localStorage.getItem(`${SEEN}:${user.id}`) !== NEWS.id;
-    } catch {
-        return false; // private mode: it would come back every time
-    }
-}
+export const newsPending = (user: { createdAt: string | null }): boolean => !(user.createdAt && user.createdAt.slice(0, 10) > NEWS.date) && !tipSeen(TIP);
 
-export function markNewsSeen(userId: string) {
-    try {
-        localStorage.setItem(`${SEEN}:${userId}`, NEWS.id);
-    } catch {
-        /* ignore */
-    }
-}
+export const markNewsSeen = () => markTipSeen(TIP);
 
 /** Pages it can open on: a league's own pages, gymnast stats, and Join without an invite. Never the live draft room or a practice draft. */
 export const newsPage = (path: string) => /^\/(leagues\/\d+(\/(lineups(\/\d+)?|leaderboard|trades|analytics|info|draft-results))?|gymnasts|join)\/?$/.test(path);

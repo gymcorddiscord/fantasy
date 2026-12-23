@@ -1,9 +1,8 @@
 import { memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog, LoadingIndicator, SearchBar } from 'gymcord-design-system';
 import { api, Gymnast } from '../lib/api';
-import { useAuth } from '../lib/AuthContext';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
-import { draftListGuidePending, finishDraftListGuide } from '../lib/firstRun';
+import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { EventAverages } from './EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
@@ -236,7 +235,6 @@ export function DraftListDialog({
     startPasting?: boolean;
     onClose: () => void;
 }) {
-    const { user } = useAuth();
     const season = useSeason();
     const gymcordList = useGymcordList(poolLimit);
     const offerGymcordList = mayOfferGymcord && gymcordList.length > 0;
@@ -252,7 +250,7 @@ export function DraftListDialog({
     const [closing, setClosing] = useState(false);
     /** The last thing that happened, and the list to go back to if it can be undone. */
     const [note, setNote] = useState<{ text: string; undo?: Gymnast[] } | null>(null);
-    const [guide, setGuide] = useState(() => Boolean(user && draftListGuidePending(user.id)));
+    const [guide, setGuide] = useState(() => !tipSeen('draft-list-guide'));
 
     const rowsRef = useRef<HTMLOListElement>(null);
     const listRef = useRef<Gymnast[]>([]);
@@ -498,12 +496,12 @@ export function DraftListDialog({
                             />
                         )}
                     </div>
-                    {guide && user && (
+                    {guide && (
                         <SpotlightTour
                             steps={phone ? PHONE_GUIDE : GUIDE}
                             canSkip
                             onDone={() => {
-                                finishDraftListGuide(user.id);
+                                markTipSeen('draft-list-guide');
                                 setGuide(false);
                             }}
                         />

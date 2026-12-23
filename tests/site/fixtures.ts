@@ -24,21 +24,27 @@ export const test = base.extend<Fixtures>({
         await use(client);
         await client.end();
     },
-    visit: async ({ browser, moment, contextOptions, baseURL, viewport, isMobile, hasTouch, userAgent, timezoneId, locale }, use, info) => {
+    visit: async ({ browser, db, moment, contextOptions, baseURL, viewport, isMobile, hasTouch, userAgent, timezoneId, locale }, use, info) => {
         const problems: string[] = [];
+        const met = new Set<string>();
+        let turn: Promise<unknown> = Promise.resolve(); // one query at a time, also when a test opens several pages at once
         const contexts: Awaited<ReturnType<Browser['newContext']>>[] = [];
         await use(async (path, who = null) => {
             const context = await browser.newContext({ ...contextOptions, baseURL, viewport, isMobile, hasTouch, userAgent, timezoneId, locale, extraHTTPHeaders: { 'x-moment': moment } });
             contexts.push(context);
+            // First-time tips stay out of the way. Their own tests bring them back.
+            if (who && !met.has(who.id)) {
+                met.add(who.id);
+                turn = turn.then(() => seeTips(db, who, ['switcher-tour', 'league-list-lineups', 'league-list-place']));
+            }
+            await turn;
             await context.addInitScript(
-                ([login, id]) => {
+                (login) => {
                     if (sessionStorage.getItem('test-login')) return;
                     sessionStorage.setItem('test-login', '1');
                     if (login) localStorage.setItem('sb-localhost-auth-token', login);
-                    // First-time tips stay out of the way. Their own tests bring them back.
-                    if (id) for (const tip of ['switchers-done', 'league-list-lineups', 'league-list-place']) localStorage.setItem(`gymcord-fre-${tip}:${id}`, '1');
                 },
-                [who ? JSON.stringify(session(who.id, who.name, who.since)) : '', who?.id ?? '']
+                who ? JSON.stringify(session(who.id, who.name, who.since)) : ''
             );
             // Nothing outside this computer: a test must never reach a real service.
             await context.route((url) => url.hostname !== 'localhost', (route) => {
@@ -62,6 +68,17 @@ export const test = base.extend<Fixtures>({
         expect(problems, 'the pages load without errors').toEqual([]);
     }
 });
+
+/** Puts these on the list of tips someone has seen, in place of what was there. */
+export const seeTips = (db: pg.Client, who: { id: string }, tips: string[]) => db.query('update profiles set seen_tips = $2 where id = $1', [who.id, tips]);
+
+/** The same, for someone with the site open. The site is closed first, or it would put back what it still remembers. */
+export async function seeTipsAgain(page: Page, db: pg.Client, who: { id: string }, tips: string[] = []) {
+    const address = page.url();
+    await page.goto('/fantasy/favicon.png');
+    await seeTips(db, who, tips);
+    await page.goto(address);
+}
 
 export async function fitsAcross(page: Page) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${page.url()} scrolls sideways`).toBeLessThanOrEqual(1);
