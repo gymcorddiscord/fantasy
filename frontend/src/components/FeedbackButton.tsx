@@ -4,8 +4,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 
 /**
- * Button after the footer, rendered once at the app shell level, so it's at
- * the bottom of every route. Auto-captures the current path rather than asking the
+ * Button in the footer, so it's at the bottom of every route. Auto-captures the current path rather than asking the
  * user to describe where they were. Logged out, it opens the feedback page, which
  * asks for a login.
  */

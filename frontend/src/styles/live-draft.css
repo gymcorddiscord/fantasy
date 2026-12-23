@@ -129,7 +129,7 @@
 /* Stops under the tabs instead of sliding behind them, so the names on top stay in view. */
 .ld--room .ld-board { position: sticky; top: calc(var(--test-banner-h, 0px) + var(--ld-pin-h, 0px)); box-sizing: border-box; max-height: calc(100vh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 52px); max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 52px); }
 /* The footer and feedback button would push the board up. They're still on the other tabs. */
-.app-shell:has(.ld--room .ld-board) > :is(footer, .footer-note, .gds-feedback-fab) { display: none; }
+.app-shell:has(.ld--room .ld-board) > footer { display: none; }
 
 /* the clock above a gymnast's stats */
 .ld-sheettop { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-1); position: sticky; top: 0; z-index: 1; }
@@ -143,7 +143,7 @@
 .ld-pickbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; background: var(--bg-1); border-top: 1px solid var(--border-default); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
 .ld-pickbar__in { max-width: 1036px; margin: 0 auto; display: flex; align-items: center; gap: 16px; }
 .ld-pickbar__btns { display: flex; gap: 8px; flex: none; }
-.app-shell:has(.ld-pickbar) .gds-feedback-fab { display: none; }
+.app-shell:has(.ld-pickbar) .site-footer__feedback { display: none; }
 
 @media (max-width: 760px) {
     .page.ld { padding: 12px 12px 24px; gap: 10px; }

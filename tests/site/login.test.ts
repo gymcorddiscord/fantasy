@@ -8,6 +8,17 @@ test('logged out, the front page offers one way in', async ({ visit }) => {
     await expect(page.getByRole('button', { name: 'Log in with Discord' })).toBeVisible();
 });
 
+test('the front page answers questions, and the footer has the other pages', async ({ visit }) => {
+    const page = await visit('/');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('link')).toHaveText(['Why Gymcord Fantasy?', 'FAQ']);
+    const footer = page.getByRole('contentinfo');
+    await expect(footer.getByRole('navigation', { name: 'Resources' }).getByRole('link')).toHaveText(['Gymnast stats', 'Add to your phone']);
+    await expect(footer.getByRole('navigation', { name: 'About' }).getByRole('link')).toHaveText(['Why Gymcord Fantasy?', 'FAQ', 'Updates', 'Credits', 'Terms & Privacy']);
+    await footer.getByRole('link', { name: 'Gymnast stats' }).click();
+    await expect(page.getByRole('searchbox', { name: 'Search gymnasts or schools' })).toBeVisible();
+});
+
 test('anyone can look up gymnast stats without logging in', async ({ visit }) => {
     const page = await visit('/public/gymnasts');
     await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill('ada archer');
