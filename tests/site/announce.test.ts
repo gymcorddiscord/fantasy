@@ -30,7 +30,7 @@ async function startLeague(page: Page, draft: string) {
     await wizard.getByLabel('Team name').fill('Host Hawks');
     await wizard.getByRole('button', { name: 'Blue' }).click();
     await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
     await wizard.getByText(draft, { exact: true }).first().click();
     await wizard.getByRole('button', { name: /^Next/ }).click();
     await wizard.getByRole('button', { name: /^Create/ }).click();

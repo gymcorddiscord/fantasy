@@ -15,8 +15,7 @@ for (const style of ['Autodraft', 'Live draft']) {
         await wizard.getByLabel('Team name').fill('Host Hawks');
         await wizard.getByRole('button', { name: 'Blue' }).click();
         await wizard.getByRole('button', { name: 'White' }).click();
-        await next.click();
-        await next.click();
+        for (let i = 0; i < 3; i++) await next.click();
         await wizard.getByRole('button', { name: new RegExp(`^${style}`) }).click();
         await wizard.getByText('Snake, teams in random order').click();
         await expect(wizard.getByRole('tab', { name: 'Random' })).toHaveAttribute('aria-selected', 'true');
@@ -37,9 +36,9 @@ test('in the live draft room, the host can switch between random and their own o
     const random = async () => (await db.query('select random_draft_order as r from leagues where id = $1', [league.id])).rows[0].r;
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
     const theirs = await visit(`/leagues/${other.id}/draft`, other.player);
-    await expect(theirs.getByText('The site draws the team order when your league host starts the draft.')).toBeVisible();
+    await expect(theirs.getByText('Random, drawn at the start')).toBeVisible();
     await expect(theirs.getByRole('tab', { name: 'Set it myself' })).toHaveCount(0);
-    await expect(page.getByText('The site draws the team order when you start the draft.')).toBeVisible();
+    await expect(page.getByText('Drawn when you start the draft.')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Move/ })).toHaveCount(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-r2-room.png` });
     await page.getByRole('tab', { name: 'Set it myself' }).click();
@@ -64,7 +63,7 @@ test('League settings and League info cover live drafts too', async ({ visit, db
 
 test('practice drafts draw an order too', async ({ visit, db }) => {
     const page = await visit('/live-draft', await addPlayer(db, 'Solo'));
-    await expect(page.getByText('The site draws the team order when you start the draft.')).toBeVisible();
+    await expect(page.getByText('Drawn when you start the draft.')).toBeVisible();
     await page.getByRole('button', { name: 'Start practice draft' }).click();
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
 });

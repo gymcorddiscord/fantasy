@@ -22,6 +22,7 @@ import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, sync
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
 import { ONE_PER_SCHOOL, poolLabel } from '../lib/draftPool';
+import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
@@ -120,6 +121,8 @@ export function LeagueInfo() {
     const week1Lock = lockAt(season.season, 1);
     const lockLocal = lockDayTime(week1Lock);
     const drafted = Boolean(league.autodraftCompletedAt);
+    const groups = leagueGroups(league, teams);
+    const wins = league.format === 'solo' ? ' The highest total wins the league.' : '';
     const isWaiver = league.tradeMode === 'waiver';
     const choice = tradeChoice(league);
     const injuryRequests = tradeRequestsOpen(league);
@@ -180,6 +183,13 @@ export function LeagueInfo() {
                 <section className="li-card">
                     <h2>Scoring</h2>
                     <dl>
+                        {league.format !== 'solo' && (
+                            <Rule label="Format">
+                                {league.format === 'versus'
+                                    ? `Versus: ${sideLabels(league.sideNames).join(' against ')}. Each side’s score is its teams’ season totals added up, and the higher side wins.`
+                                    : 'Duel: teams of two. A pair’s score is both partners’ season totals added up, and the highest pair wins.'}
+                            </Rule>
+                        )}
                         <Rule label="Each week">
                             Put up to {league.upCount} gymnasts on each of vault, bars, beam and floor. Your best {league.countScore} scores on
                             each event add up to your team score for the week.
@@ -191,8 +201,8 @@ export function LeagueInfo() {
                         <Rule label="Two meets">If a gymnast competes twice in one week, her better score on each event is used.</Rule>
                         <Rule label="Standings">
                             {league.practiceAndDrop
-                                ? `Weekly team scores from Week ${league.firstWeek + 1} on add up across the season, minus your lowest week. The highest total wins the league.`
-                                : 'Weekly team scores add up across the season. The highest total wins the league.'}
+                                ? `Weekly team scores from Week ${league.firstWeek + 1} on add up across the season, minus your lowest week.${wins}`
+                                : `Weekly team scores add up across the season.${wins}`}
                         </Rule>
                         {league.practiceAndDrop && (
                             <>
@@ -299,6 +309,7 @@ export function LeagueInfo() {
                                 <span className="li-teams__name">{t.teamName}</span>
                                 <span className="li-teams__owner">
                                     {t.ownerName}
+                                    {groupLabel(groups, teams, t.memberId) && ` · ${groupLabel(groups, teams, t.memberId)}`}
                                     {t.userId === league.commissionerId && <span className="li-host">League host</span>}
                                     {inactive.of(t.memberId)?.removed && <span className="li-host">Removed</span>}
                                 </span>

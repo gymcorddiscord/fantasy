@@ -33,12 +33,15 @@ import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
+import { FORMATS, formatName, LeagueFormat, placeChoices, PlacedBy, SIDE_NAME_MAX, sideLabels, sideNameError } from '../lib/groups';
 import { LeagueIconList, LeagueIconRow } from '../components/LeagueIconPicker';
+import { ChoiceList } from '../components/ChoiceList';
+import '../styles/groups.css';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, PoolLimit, useDraftPool } from '../lib/draftPool';
 import { PoolLimitField } from '../components/PoolLimitField';
 
-const STEP_TITLES = ['Name your league', 'How do teams score?', 'How are you drafting?', 'How do rosters change after the draft?'];
+const STEP_TITLES = ['Name your league', 'Pick a format', 'How do teams score?', 'How are you drafting?', 'How do rosters change after the draft?'];
 
 export const PRESETS: { label: string; rosterSize: number; upCount: number; countScore: number }[] = [
     { label: 'Standard', rosterSize: 20, upCount: 10, countScore: 5 },
@@ -199,6 +202,13 @@ export function CreateLeague() {
     const [teamName, setTeamName] = useState('');
     const [teamColors, setTeamColors] = useState<string[]>([]);
     const [leagueIcon, setLeagueIcon] = useState<LeagueIcon>('star');
+    const [format, setFormat] = useState<LeagueFormat>('solo');
+    const [sideNames, setSideNames] = useState(['', '']);
+    const [perSide, setPerSide] = useState(6);
+    const [placedBy, setPlacedBy] = useState<PlacedBy>('players');
+    const [mySide, setMySide] = useState(1);
+    const sides = sideLabels(sideNames);
+    const sideError = format === 'versus' ? sideNameError(sideNames) : null;
     const [iconPickerOpen, setIconPickerOpen] = useState(false);
 
     useNoStrayClose(createLeagueOpen && !created, { escapeCloses: true });
@@ -220,7 +230,7 @@ export function CreateLeague() {
     // Off (null) until the host limits who can be drafted.
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(null);
     const everyone = useDraftPool(null, poolLimit !== null);
-    const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: 0 });
+    const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: format === 'versus' ? perSide * 2 : 0 });
 
     const [tradeMode, setTradeMode] = useState<TradeChoice>('waiver');
     const [waiverStart, setWaiverStart] = useState('2');
@@ -260,6 +270,7 @@ export function CreateLeague() {
     const step0Valid =
         leagueName.trim().length > 0 &&
         (hostPlaying === 'No' || (teamName.trim().length > 0 && teamColors.length === 2));
+    const picksOwnSide = format === 'versus' && placedBy === 'players' && hostPlaying === 'Yes';
     const isWaiver = hasWaivers(tradeMode);
     // Until the week before it locks, a start week still works. A league made mid-season starts with the week that's open.
     const firstStart = Math.max(2, season.week);
@@ -280,8 +291,8 @@ export function CreateLeague() {
         setStep((s) => Math.max(0, s - 1));
     }
     function goNext() {
-        if (step === 0 && !step0Valid) return;
-        setStep((s) => Math.min(3, s + 1));
+        if ((step === 0 && !step0Valid) || (step === 1 && sideError)) return;
+        setStep((s) => Math.min(4, s + 1));
     }
 
     async function handleCreate() {
@@ -311,6 +322,11 @@ export function CreateLeague() {
                 waiverPriority: isWaiver ? waiverPriority : null,
                 leagueIcon,
                 poolLimit,
+                format,
+                sideNames: format === 'versus' ? sides : null,
+                placedBy,
+                maxTeams: format === 'versus' ? perSide * 2 : null,
+                side: picksOwnSide ? mySide : null,
                 savedLeague
             });
             setCreatedLeague(result.league);
@@ -380,6 +396,11 @@ export function CreateLeague() {
         setTeamName('');
         setTeamColors([]);
         setLeagueIcon('star');
+        setFormat('solo');
+        setSideNames(['', '']);
+        setPerSide(6);
+        setPlacedBy('players');
+        setMySide(1);
         setIconPickerOpen(false);
         setRosterSize(20);
         setUpCount(10);
@@ -446,7 +467,11 @@ export function CreateLeague() {
                         <CheckIcon size={28} />
                     </span>
                     <Heading level={2}>{createdLeague.name} is ready</Heading>
-                    {announceFirst ? announceCard : <Text tone="secondary">Send this link to your players. They'll log in with Discord and set up a team.</Text>}
+                    {announceFirst ? (
+                        announceCard
+                    ) : (
+                        <Text tone="secondary">Send this link to your players. They'll log in with Discord{placedBy !== 'players' || format === 'solo' ? ' and set up a team.' : format === 'versus' ? ', set up a team and pick a side.' : ', set up a team and find a partner.'}</Text>
+                    )}
 
                     <Button variant={announceFirst ? 'secondary' : 'primary'} onClick={copyInviteLink} style={{ width: '100%' }}>
                         {linkCopied ? 'Link copied' : 'Copy invite link'}
@@ -471,6 +496,10 @@ export function CreateLeague() {
                                 </div>
                             )}
                             <div className="summary-card__row">
+                                <dt>Format</dt>
+                                <dd>{format === 'versus' ? `Versus: ${sides[0]} against ${sides[1]}` : format === 'duel' ? 'Duel: teams of two' : formatName(format)}</dd>
+                            </div>
+                            <div className="summary-card__row">
                                 <dt>Draft</dt>
                                 <dd>
                                     {createdLeague.draftStyle === 'previously_drafted' || !createdLeague.autodraftStartAt
@@ -479,7 +508,7 @@ export function CreateLeague() {
                                 </dd>
                             </div>
                             <div className="summary-card__row">
-                                <dt>Format</dt>
+                                <dt>Scoring</dt>
                                 <dd>
                                     {createdLeague.rosterSize} gymnasts, {createdLeague.upCount} up, {createdLeague.countScore} count
                                 </dd>
@@ -597,6 +626,65 @@ export function CreateLeague() {
 
                         {step === 1 && (
                             <>
+                                <div className="gr-formats" role="radiogroup" aria-label="League format">
+                                    {FORMATS.map((f) => (
+                                        <button key={f.value} type="button" role="radio" aria-checked={format === f.value} className="gr-format" onClick={() => setFormat(f.value)}>
+                                            <strong>{f.name}</strong>
+                                            <span>{f.text}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                                {format === 'versus' && (
+                                    <>
+                                        <div className="gr-names">
+                                            <TextField label="First side" value={sideNames[0]} placeholder="Side 1" onChange={(v: string) => setSideNames([v.slice(0, SIDE_NAME_MAX), sideNames[1]])} />
+                                            <TextField label="Second side" value={sideNames[1]} placeholder="Side 2" onChange={(v: string) => setSideNames([sideNames[0], v.slice(0, SIDE_NAME_MAX)])} />
+                                        </div>
+                                        {sideError && (
+                                            <p className="tr-error" role="alert">
+                                                {sideError}
+                                            </p>
+                                        )}
+                                        <NumberStepper label="Players on each side" hint={`${perSide * 2} players in the league`} value={perSide} min={2} max={25} onChange={setPerSide} />
+                                    </>
+                                )}
+                                {format !== 'solo' && (
+                                    <div className="gs-block">
+                                        <Text size="caption" tone="secondary">
+                                            {format === 'versus' ? 'How do players get on a side?' : 'How do players get a partner?'}
+                                        </Text>
+                                        <ChoiceList
+                                            label={format === 'versus' ? 'How players get on a side' : 'How players get a partner'}
+                                            value={placedBy}
+                                            onChange={setPlacedBy}
+                                            options={placeChoices(format)}
+                                        />
+                                        <p>
+                                            {format === 'versus'
+                                                ? 'You can move anyone to the other side until Week 1 locks.'
+                                                : placedBy === 'players'
+                                                  ? 'Anyone who doesn’t find a partner gets one at random. The draft waits for an even number of teams.'
+                                                  : 'You can change pairs until Week 1 locks. The draft waits for an even number of teams.'}
+                                        </p>
+                                    </div>
+                                )}
+                                {picksOwnSide && (
+                                    <div className="gs-mine">
+                                        Your side
+                                        <span className="gr-pick" role="group" aria-label="Your side">
+                                            {sides.map((n, i) => (
+                                                <button key={i} type="button" aria-pressed={mySide === i + 1} onClick={() => setMySide(i + 1)}>
+                                                    {n}
+                                                </button>
+                                            ))}
+                                        </span>
+                                    </div>
+                                )}
+                            </>
+                        )}
+
+                        {step === 2 && (
+                            <>
                                 <div>
                                     <Text size="caption" tone="secondary">
                                         Pick a setup. You can change it later in League settings.
@@ -630,7 +718,7 @@ export function CreateLeague() {
                             </>
                         )}
 
-                        {step === 2 && (
+                        {step === 3 && (
                             <>
                                 <div className="panel">
                                     <div className="card-grid cl-choices">
@@ -720,7 +808,7 @@ export function CreateLeague() {
                             </>
                         )}
 
-                        {step === 3 && (
+                        {step === 4 && (
                             <>
                                 <Text tone="secondary">Teams swap gymnasts with the draft pool, which is everyone not on a team. Pick one, both, or no trades.</Text>
 
@@ -852,12 +940,12 @@ export function CreateLeague() {
                                     ← Back
                                 </Button>
                             )}
-                            {step === 3 ? (
+                            {step === 4 ? (
                                 <Button onClick={handleCreate} disabled={submitting || (badDraftTime && !savedLeague)}>
                                     {submitting ? 'Creating' : savedLeague ? 'Try again' : 'Create league'}
                                 </Button>
                             ) : (
-                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 2 && (badDraftTime || !poolCheck.ok))}>
+                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 1 && Boolean(sideError)) || (step === 3 && (badDraftTime || !poolCheck.ok))}>
                                     Next →
                                 </Button>
                             )}

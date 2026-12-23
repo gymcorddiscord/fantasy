@@ -12,9 +12,11 @@ import { WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeag
 import { checkPool, PoolLimit, poolLabel, useDraftPool } from '../lib/draftPool';
 import { PoolLimitField } from './PoolLimitField';
 import { TeamBadge } from './TeamBadge';
+import { formatChanged, formatDraft, formatProblem, FormatSettings, movedTeams } from './FormatSettings';
+import { saveFormat, sideLabels } from '../lib/groups';
 import { tradeErrorMessage } from '../lib/trades';
 
-type Section = 'basics' | 'scoring' | 'trades' | 'order';
+type Section = 'basics' | 'format' | 'scoring' | 'trades' | 'order';
 
 function Stepper({ label, value, min, max, onChange, hint }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; hint?: string }) {
     return (
@@ -81,6 +83,11 @@ export function LeagueSettingsDialog({
     const takesRequests = tradeMode === 'no_trades' || tradeMode === 'both' || (tradeMode === 'waiver' && injuryTrades);
     const [rules, setRules] = useState(league.otherTradeRules ?? '');
     const [removeInactive, setRemoveInactive] = useState(league.removeInactive);
+    // What the league had when this opened, to tell what the host changed.
+    const [savedFormat] = useState(() => formatDraft(league, teams));
+    const [format, setFormat] = useState(savedFormat);
+    const formatDirty = formatChanged(format, savedFormat, teams);
+    const formatError = formatDirty ? formatProblem(format, league, teams, season.phase === 'preseason') : null;
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
@@ -143,7 +150,7 @@ export function LeagueSettingsDialog({
         return p;
     }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders;
+    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -161,6 +168,9 @@ export function LeagueSettingsDialog({
             if (Object.keys(patch).length > 0) {
                 const { error: e } = await supabase.rpc('update_league_settings', { p_league: league.id, p_patch: patch });
                 if (e) throw e;
+            }
+            if (formatDirty) {
+                await saveFormat(league.id, format.format, format.format === 'versus' ? sideLabels(format.names) : null, format.placedBy, movedTeams(format, savedFormat, teams));
             }
             if (removeInactive !== league.removeInactive) {
                 const { error: e } = await supabase.rpc('set_remove_inactive', { p_league: league.id, p_on: removeInactive });
@@ -198,7 +208,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok} onClick={save}>
+                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || Boolean(formatError)} onClick={save}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -211,6 +221,7 @@ export function LeagueSettingsDialog({
                     onChange={setSection}
                     options={[
                         { value: 'basics' as Section, label: 'Basics' },
+                        { value: 'format' as Section, label: 'Format' },
                         { value: 'scoring' as Section, label: 'Scoring' },
                         { value: 'trades' as Section, label: 'Trades' },
                         { value: 'order' as Section, label: canSetDraftTime || canLimitPool ? 'Draft' : 'Order' }
@@ -231,6 +242,8 @@ export function LeagueSettingsDialog({
                         </div>
                     </div>
                 )}
+
+                {section === 'format' && <FormatSettings league={league} teams={teams} value={format} onChange={setFormat} />}
 
                 {section === 'scoring' && (
                     <div className="ls-section">
@@ -417,6 +430,7 @@ export function LeagueSettingsDialog({
                     </div>
                 )}
                 {section !== 'order' && !poolCheck.ok && poolCheck.text && <p className="ls-warn">{poolCheck.text} Change the team size, or the draft pool under Draft.</p>}
+                {formatError && <p className="ls-warn">{section === 'format' ? formatError : `${formatError} It’s under Format.`}</p>}
                 {error && <p className="tr-error">{error}</p>}
             </div>
         </Dialog>

@@ -7,6 +7,7 @@ import { ToastProvider } from './components/Toast';
 import { TestSiteBanner } from './components/TestSiteBanner';
 import { AppHeader } from './components/AppHeader';
 import { SwitcherTour } from './components/SwitcherTour';
+import { WhatsNew } from './components/WhatsNew';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
 import { MembersOnly } from './pages/MembersOnly';
@@ -243,6 +244,7 @@ function Shell() {
                 <ShellModals />
             </PageErrorBoundary>
             <SwitcherTour />
+            <WhatsNew />
             {loading ? (
                 <PageLoader />
             ) : (

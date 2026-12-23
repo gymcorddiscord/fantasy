@@ -26,7 +26,7 @@
 .ld-pin { position: sticky; top: var(--test-banner-h, 0px); z-index: 20; pointer-events: none; }
 .ld-pin__in { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; background: var(--bg); pointer-events: auto; }
 .ld-pin--small .ld-top { padding-top: 8px; padding-bottom: 8px; box-shadow: none; }
-.ld-pin--small :is(.ld-top__round, .ld-last, .ld-next, .ld-clock__bar) { display: none; }
+.ld-pin--small :is(.ld-top__round, .ld-nextup, .ld-last, .ld-turns, .ld-clock__bar) { display: none; }
 .ld-pin--small .ld-top__turn { font-size: 1.05rem; }
 .ld-pin--small .ld-clock { font-size: 1.4rem; }
 .ld .ld-resume { min-height: 40px; height: 40px; padding: 0 16px; margin-left: auto; }
@@ -53,6 +53,16 @@
 
 .ld-last { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: -4px; font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); min-width: 0; }
 .ld-last .dl-link { min-height: 0; }
+.ld-news { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }
+.ld-news strong { color: var(--text-primary); }
+/* Your turn, with someone left on your draft list: she's right here. */
+.ld-nextup { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: var(--radius-md); background: var(--bg-2); }
+.ld-nextup__who { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
+.ld-nextup__who strong { overflow-wrap: anywhere; }
+.ld-nextup small { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+.ld-nextup__draft { flex: none; height: 40px; padding: 0 22px; border: 1px solid var(--text-secondary); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.ld-nextup__draft:hover { background: var(--bg-3); }
+.ld-nextup + .ld-last { display: none; }
 .ld-next__auto { display: inline-flex; color: var(--text-secondary); }
 .ld-tools { display: flex; flex: none; gap: 4px; }
 .ld .ld-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; color: var(--text-secondary); }
@@ -71,6 +81,16 @@
 .tr-pick__draft { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 60px; height: 34px; border-radius: var(--radius-pill); border: 1px solid var(--text-secondary); color: var(--text-primary); font-size: 13px; font-weight: 700; }
 .tr-pick--on .tr-pick__draft { background: var(--selected); border-color: transparent; }
 .ld .ev-heads:has(+ .tr-pick-list--drafting) { padding-right: 81px; }
+/* Blue means on your draft list. */
+:root { --listed: #60a5fa; }
+:root[data-theme='light'] { --listed: #2563eb; }
+/* Between turns the same spot has a bookmark: tap it to add her to your draft list, tap again to take her off. */
+.tr-pick--split > .tr-pick__save { pointer-events: auto; }
+.tr-pick__save { flex: none; display: grid; place-items: center; width: 60px; height: 40px; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: pointer; }
+.tr-pick__save--on, .tr-g__mark--listed { color: var(--listed); }
+@media (hover: hover) { .tr-pick__save:hover { background: var(--bg-3); } }
+.ld .ev-heads:has(+ .tr-pick-list--saving) { padding-right: 81px; }
+.ld-tabs__n { margin-left: 5px; font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .tr-fa__injured { margin-left: auto; font-size: 0.85rem; font-weight: 700; }
 
 /* Your team by event, on one line */
@@ -113,6 +133,73 @@
 .ld-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ld-teampick { min-width: 0; max-width: 60%; }
 
+/* On a computer: the draft pool, with your draft list or a team beside it. */
+.ld-beside { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; align-items: start; }
+.ld-tabs--beside { display: grid; grid-template-columns: minmax(0, 1fr) 171px 171px; gap: 8px; }
+.ld-tabs--beside:not(.ld-tabs--two) button:nth-child(2) { margin-left: 8px; margin-right: -8px; }
+.ld-tabs--beside:not(.ld-tabs--two) button:nth-child(3) { margin-left: 8px; }
+.ld-turns { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ld-turns .ld-next { flex: 1; min-width: 0; }
+.ld-boardbtn { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; border: 1px solid var(--text-secondary); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+.ld-boardbtn:hover { background: var(--bg-3); }
+.ld-boardbtn.on { background: var(--selected); border-color: transparent; }
+.ld-pin--small .ld-boardbtn { height: 30px; margin-left: auto; }
+.ld-side { position: sticky; top: calc(var(--test-banner-h, 0px) + var(--ld-pin-h, 0px)); box-sizing: border-box; max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 12px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-1); }
+.ld--picking .ld-side { max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 92px); }
+/* The pool has every score, so here a row is just the name, school and all-around. */
+.ld-side :is(.ev-heads, .tr-g__evs, .ld-mini--later:not(.ld-mini--school)) { display: none; }
+.ld-side .ld-panel { gap: 10px; }
+.ld-side .tr-card__head { flex-wrap: wrap; row-gap: 0; margin: 0; }
+.ld-side .ld-paste { margin: 0 0 0 auto; }
+.ld-side .ld-autopick { flex-basis: 100%; }
+.ld-side .dls__bar:empty { display: none; }
+.ld-side .dl-rank { width: 30px; margin-right: 0; }
+.ld-side .ld-mylist .tr-g { gap: 8px; }
+.ld-side .ld-mylist .ld-mini { width: 54px; padding: 0; margin: 0; }
+.ld-side .ld-listpanel--pick .dl-remove { display: none; }
+.ld-side .ld-teampick { max-width: 210px; }
+.ld-side .ea__events { grid-template-columns: 1fr 1fr; }
+.ld-side .ea__events li { background: var(--bg-2); }
+.ld-side .ls-order .tr-g > .tr-chip:last-child { margin-right: 0; }
+
+/* before the draft */
+.lw-list, .lw-rules { grid-column: 1; }
+.lw-who { grid-column: 2; grid-row: 1 / span 2; }
+.lw-who:first-child { grid-column: 1; grid-row: 1; }
+.lw-who:first-child + .lw-rules { grid-column: 2; }
+.ld-lobby .tr-card__head { flex-wrap: nowrap; }
+.ld .lw-edit { flex: none; width: auto; height: 40px; min-height: 40px; padding: 0 16px; }
+.lw-players { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lw-players li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 10px; border-radius: var(--radius-md); background: var(--bg-2); }
+.lw-players .ls-order__name { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.lw-away .ls-order__name { color: var(--text-secondary); }
+.lw-here { flex: none; display: inline-flex; color: var(--good-text); }
+.lw-rules dl { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.lw-rules dl div { display: flex; justify-content: space-between; gap: 14px; }
+.lw-rules dt { color: var(--text-secondary); }
+.lw-rules dd { margin: 0; font-weight: 700; text-align: right; }
+.ld-tabs--two { grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; }
+.ld-tabs--two button:nth-child(n) { margin: 0; }
+
+/* A question for the league host at the bottom of the screen, before something that affects everyone. */
+.ld-ask { flex: 1; margin: 0; font-size: 0.95rem; line-height: 1.45; color: var(--text-secondary); }
+.ld-ask strong { display: block; font-size: 1.1rem; color: var(--text-primary); }
+/* For a moment after it appears the confirm button ignores taps, so a double tap can't confirm by accident. */
+.ld .ld-arm, .gds-dialog .ld-arm { animation: ld-arm 400ms; }
+@keyframes ld-arm { from, to { pointer-events: none; } }
+
+/* board on phones */
+.ld-log { display: flex; flex-direction: column; gap: 14px; }
+.ld-log h3 { margin: 0 0 6px; }
+.ld-log ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ld-log li { box-sizing: border-box; display: grid; grid-template-columns: 1.9em auto minmax(0, 0.75fr) minmax(0, 1.25fr); align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border-radius: var(--radius-md); background: var(--bg-2); font-size: 0.86rem; }
+.ld-log li.ld-log--you { background: color-mix(in srgb, var(--brand-primary) 13%, var(--bg-2)); }
+.ld-log li.ld-log--now { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+.ld-log__n { font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.76rem; color: var(--text-secondary); }
+.ld-log__team { overflow-wrap: anywhere; color: var(--text-secondary); }
+.ld-log--you .ld-log__team { color: var(--text-primary); }
+.ld-log li button { display: flex; align-items: center; gap: 8px; min-height: 40px; text-align: left; }
+
 /* board */
 .ld-board { position: relative; overflow: auto; max-height: 640px; border-radius: var(--radius-md); overscroll-behavior-x: contain; }
 .ld-board table { border-collapse: separate; border-spacing: 4px; width: 100%; font-size: 0.82rem; }
@@ -142,13 +229,20 @@
 .ld--picking { padding-bottom: 150px; }
 .ld-pickbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; background: var(--bg-1); border-top: 1px solid var(--border-default); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.25); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
 .ld-pickbar__in { max-width: 1036px; margin: 0 auto; display: flex; align-items: center; gap: 16px; }
-.ld-pickbar__btns { display: flex; gap: 8px; flex: none; }
+.ld-pickbar__btns { display: flex; align-items: center; gap: 8px; flex: none; }
+/* The one tap that makes the pick: the biggest button on the page. */
+.ld-pickbar--you { border-top: 2px solid var(--action); }
+.ld-pickbar .ld-pickbar__draft { height: 52px; min-width: 240px; font-size: 1.05rem; font-weight: 800; }
 .app-shell:has(.ld-pickbar) .site-footer__feedback { display: none; }
 
 @media (max-width: 760px) {
     .page.ld { padding: 12px 12px 24px; gap: 10px; }
     .page.ld--picking { padding-bottom: 190px; }
     .ld-lobby { grid-template-columns: minmax(0, 1fr); }
+    .lw-players li { gap: 7px; padding: 8px; font-size: 0.88rem; }
+    .ld-rounds__row { gap: 6px; }
+    .ld-rounds ol { gap: 1px; }
+    .ld-lobby > .tr-card:nth-child(n) { grid-column: 1; grid-row: auto; }
     .ld-hero .gds-button { align-self: stretch; }
     .ld-mark { margin-bottom: -10px; }
     .ld-bar { gap: 4px; min-height: 40px; margin: -4px 0 -6px; }
@@ -182,6 +276,11 @@
     .ld-mylist li .tr-g .tr-g__evs { justify-self: end; }
     .ld-listpanel .ev-heads { padding-right: 104px; }
     .tr-pick__draft { width: 54px; }
+    .tr-pick__save { width: 46px; height: 46px; margin: -2px -8px -2px -6px; }
+    .ld .ev-heads:has(+ .tr-pick-list--saving) { padding-right: 53px; }
+    /* Less room beside a button, so a long school name takes two lines instead of being cut off. */
+    .ld :is(.tr-pick-list--saving, .tr-pick-list--drafting) .tr-g:has(.tr-g__evs) .tr-g__school { white-space: normal; overflow: visible; line-height: 1.2; }
+    .ld-tabs__n { margin-left: 3px; }
     .ld .ev-heads:has(+ .tr-pick-list--drafting) { padding-right: 75px; }
     .page.ld--room { gap: 8px; }
     .ld-pin__in { padding-bottom: 4px; gap: 6px; }
@@ -202,6 +301,12 @@
     .ld-pickbar__in { flex-direction: column; align-items: stretch; gap: 10px; }
     .ld-pickbar__btns { flex-wrap: wrap; }
     .ld-pickbar__btns .gds-button { flex: 1; min-width: 0; padding: 0 12px; }
+    .ld-pickbar .ld-pickbar__draft { height: 58px; font-size: 1.15rem; }
+    .ld-pickbar .tr-pick__save { width: 52px; height: 52px; margin: 0; }
+    /* Takes the place of the news and the turn order, so nothing moves under your finger when your turn comes. */
+    .ld-nextup { min-height: 56px; box-sizing: border-box; }
+    .ld-nextup ~ .ld-turns { display: none; }
+    .ld-last { min-height: 22px; align-items: center; font-size: 0.84rem; }
 }
 
 /* Draft tab: way in */
@@ -284,4 +389,15 @@ button.hl__tile { cursor: pointer; }
     .ld-fold > summary { padding: 0 14px; }
     .ld-fold > .ld-teampick { width: auto; margin: 0 14px 10px; }
     .ld-fold > .wall, .ld-foldbody { padding: 0 14px 14px; }
+}
+
+/* The smallest phones: scores get their own line, and names stay whole. */
+@media (max-width: 350px) {
+    .ld .tr-pick-list .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1 / 4; }
+    .ld .tr-pick-list .tr-g:has(.tr-g__evs) .tr-g__school { grid-area: 2 / 2 / 3 / 4; }
+    .ld .tr-pick-list .tr-g .tr-g__evs { grid-area: 3 / 2 / 4 / 4; justify-self: end; }
+    .ld-tabs__n { display: none; }
+    .lw-players { grid-template-columns: minmax(0, 1fr); }
+    .lw-players li { gap: 5px; padding: 6px; font-size: 0.8rem; }
+    .ld-log li { gap: 6px; padding: 4px 8px; font-size: 0.78rem; }
 }

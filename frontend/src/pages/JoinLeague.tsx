@@ -3,7 +3,7 @@ import { announceLeaguesChanged } from '../lib/firstRun';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Card, Heading, LoadingIndicator, Text, TextField } from 'gymcord-design-system';
-import { api, League, LeagueMembership, JoinLeagueError } from '../lib/api';
+import { api, InvitedLeague, LeagueMembership, JoinLeagueError } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { setPendingJoinCode } from '../lib/pendingJoin';
 import { useModals } from '../lib/ModalsContext';
@@ -15,12 +15,14 @@ import { useSeason } from '../lib/SeasonContext';
 import { formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
 import { mostTeams, ONE_PER_SCHOOL, poolLabel } from '../lib/draftPool';
-import { tradeRulesSummary } from '../lib/trades';
+import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
+import { formatSummary, openPartnerLink, sideLabels } from '../lib/groups';
+import { PartnerPicker, SidePicker } from '../components/GroupSetup';
+import { tradeErrorMessage, tradeRulesSummary } from '../lib/trades';
 
 const BAD_CODE = "We can't find a league with that code. Check it with your league host.";
 
-type Step = 'code' | 'preview' | 'identity' | 'welcome';
-
+type Step = 'code' | 'preview' | 'identity' | 'group' | 'welcome';
 
 // Accepts either a bare code or a full ".../join/:code" link (including the
 // app's own hash-routed URLs) — pulls just the code segment out either way.
@@ -49,13 +51,24 @@ export function JoinLeague() {
     const [codeError, setCodeError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
 
-    const [league, setLeague] = useState<League | null>(null);
+    const [league, setLeague] = useState<InvitedLeague | null>(null);
     const [memberCount, setMemberCount] = useState<number | null>(null);
 
     const [teamName, setTeamName] = useState('');
     const [teamNameError, setTeamNameError] = useState<string | null>(null);
     const [colors, setColors] = useState<string[]>([]);
 
+    // Versus: everyone picks a side here. Duel: they can ask someone who's free, unless a partner's link brought them.
+    const [leagueTeams, setLeagueTeams] = useState<LeagueTeam[]>([]);
+    const [groupError, setGroupError] = useState<string | null>(null);
+    const versus = league?.format === 'versus';
+    const free = leagueTeams.filter((t) => t.group === null);
+    const invitedBy = free.find((t) => t.memberId === league?.partner);
+    const picksGroup = league?.placedBy === 'players' && (versus || (league.format === 'duel' && !invitedBy && free.length > 0));
+    const stepCount = picksGroup ? 3 : 2;
+    const [side, setSide] = useState<number | null>(null);
+    const [partner, setPartner] = useState<number | null>(null);
+    const asked = free.find((t) => t.memberId === partner);
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
     const draftName = league?.draftStyle === 'live' ? 'Live draft' : 'Autodraft';
 
@@ -108,11 +121,16 @@ export function JoinLeague() {
             }
             const existing = await api.getMembership(found.id);
             if (existing) {
-                toast(`You're already in ${found.name}`);
+                // Someone who's in the league already can still say yes to a partner's link.
+                if (found.partner && found.partner !== existing.id) {
+                    const problem = await openPartnerLink(parsed).then(() => null, tradeErrorMessage);
+                    toast(problem ?? 'You have a partner', problem ? 'warning' : 'success');
+                } else toast(`You're already in ${found.name}`);
                 announceLeaguesChanged(existing);
                 navigate(`/leagues/${existing.id}`);
                 return;
             }
+            setLeagueTeams(found.format !== 'solo' ? await fetchLeagueTeams(found.id) : []);
             setLeague(found);
             setMemberCount(count);
             setStep('preview');
@@ -130,13 +148,22 @@ export function JoinLeague() {
 
         setSubmitting(true);
         setTeamNameError(null);
+        setGroupError(null);
         try {
-            const result = await api.joinLeague(parseJoinCode(code), trimmedName, colors[0], colors[1]);
+            const result = await api.joinLeague(parseJoinCode(code), trimmedName, colors[0], colors[1], { side, ask: partner });
             announceLeaguesChanged(result);
             syncDiscord(league.id);
             setMembership(result);
             setStep('welcome');
         } catch (err) {
+            if (err instanceof JoinLeagueError && err.reason === 'side_full') {
+                setGroupError(err.message);
+                setSide(null);
+                fetchLeagueTeams(league.id).then(setLeagueTeams, () => {});
+                return;
+            }
+            // The other problems are about the team, and show beside its name.
+            setStep('identity');
             if (err instanceof JoinLeagueError) {
                 setTeamNameError(err.message);
             } else {
@@ -190,13 +217,19 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator label="Join a league" step={1} count={2} />
+                        <StepIndicator label="Join a league" step={1} count={stepCount} />
                         <Heading level={3}>{league.name}</Heading>
                         <dl className="league-preview">
                             <div>
                                 <dt>Teams</dt>
                                 <dd>{league.maxTeams ? `${memberCount} of ${league.maxTeams}` : memberCount}</dd>
                             </div>
+                            {league.format !== 'solo' && (
+                                <div>
+                                    <dt>Format</dt>
+                                    <dd>{invitedBy ? `Duel: teams of two. You’ll be partners with ${invitedBy.ownerName}, and your scores add up.` : formatSummary(league)}</dd>
+                                </div>
+                            )}
                             <div>
                                 <dt>Scoring</dt>
                                 <dd>
@@ -247,7 +280,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator label="Join a league" step={2} count={2} />
+                        <StepIndicator label="Join a league" step={2} count={stepCount} />
                         <TeamIdentityStep
                             teamName={teamName}
                             onTeamNameChange={(v) => {
@@ -264,8 +297,40 @@ export function JoinLeague() {
                             <Button variant="tertiary" onClick={() => setStep('preview')} disabled={submitting}>
                                 ← Back
                             </Button>
-                            <Button onClick={handleConfirmAndJoin} disabled={!teamName.trim() || colors.length !== 2 || submitting}>
-                                {submitting ? 'Joining' : 'Join league'}
+                            <Button onClick={picksGroup ? () => setStep('group') : handleConfirmAndJoin} disabled={!teamName.trim() || colors.length !== 2 || submitting}>
+                                {picksGroup ? (versus ? 'Next: pick a side →' : 'Next: find a partner →') : submitting ? 'Joining' : 'Join league'}
+                            </Button>
+                        </div>
+                    </div>
+                </Card>
+            </main>
+        );
+    }
+
+    if (step === 'group' && league) {
+        return (
+            <main className="page-narrow">
+                <Card elevation="raised">
+                    <div className="wizard-panel">
+                        <StepIndicator label="Join a league" step={3} count={stepCount} />
+                        <Heading level={2}>{versus ? 'Pick your side' : 'Find a partner'}</Heading>
+                        <Text tone="secondary">{versus ? 'Your score adds to your side’s all season.' : 'Your scores add up all season. We’ll ask them to say yes.'}</Text>
+                        {versus ? (
+                            <SidePicker league={league} teams={leagueTeams} value={side} onChange={setSide} />
+                        ) : (
+                            <PartnerPicker teams={free} value={partner} onChange={setPartner} later />
+                        )}
+                        {groupError && (
+                            <p className="tr-error" role="alert">
+                                {groupError}
+                            </p>
+                        )}
+                        <div className="wizard-footer wizard-footer--anchored">
+                            <Button variant="tertiary" onClick={() => setStep('identity')} disabled={submitting}>
+                                ← Back
+                            </Button>
+                            <Button onClick={handleConfirmAndJoin} disabled={submitting || (versus && side === null)}>
+                                {submitting ? 'Joining' : asked ? `Join and ask ${asked.ownerName}` : 'Join league'}
                             </Button>
                         </div>
                     </div>
@@ -290,7 +355,7 @@ export function JoinLeague() {
                         <div className="welcome-team-row">
                             <TeamBadge color1={membership.teamColor1} color2={membership.teamColor2} size="md" />
                             <Text>
-                                Your team is <strong>{membership.teamName}</strong>. {next.text}
+                                Your team is <strong>{membership.teamName}</strong>{side ? <>, on <strong>{sideLabels(league.sideNames)[side - 1]}</strong></> : null}. {invitedBy ? `You and ${invitedBy.ownerName} are partners. ` : asked ? `We asked ${asked.ownerName} to be your partner. ` : ''}{next.text}
                             </Text>
                         </div>
                         <div className="wizard-footer wizard-footer--stacked">

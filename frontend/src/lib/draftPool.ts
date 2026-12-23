@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Gymnast } from './api';
+import type { LeagueFormat } from './groups';
 import { EVENTS } from './lineups';
 
 /**
@@ -89,10 +90,12 @@ function teamsFor(limit: PoolLimit, everyone: Gymnast[], rosterSize: number): nu
 }
 
 /** The most teams a league's draft pool can fill, up to the site's own limit of 50. */
-export async function mostTeams(league: { poolLimit: PoolLimit; rosterSize: number }): Promise<number> {
+export async function mostTeams(league: { poolLimit: PoolLimit; rosterSize: number; format: LeagueFormat }): Promise<number> {
     if (!league.poolLimit) return 50;
     const { gymnasts } = await api.gymnasts();
-    return Math.min(50, teamsFor(league.poolLimit, gymnasts, league.rosterSize));
+    const most = Math.min(50, teamsFor(league.poolLimit, gymnasts, league.rosterSize));
+    // Sides and pairs need an even number.
+    return league.format === 'solo' ? most : most - (most % 2);
 }
 
 export interface PoolCheck {

@@ -20,7 +20,7 @@ export function LiveDraftCard({ membership, onDone }: { membership: LeagueMember
     if (!real) return null;
     const on = phase === 'live';
     return (
-        <section className="lg-panel lg-panel--row" aria-label="Live draft">
+        <section className="lg-panel lg-panel--row" aria-label="Live draft" data-draft-on={on || undefined}>
             <div>
                 <h2 className="tr-h2">{on ? 'The draft is on' : 'Live draft'}</h2>
                 <p className="tr-meta">

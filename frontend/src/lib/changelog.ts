@@ -55,6 +55,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.98', date: '2026-12-23', designFixes: [
         'On phones, the menu and the event tabs on Lineups no longer jump while you scroll. The row with the week scrolls away with the page, and it\u2019s back at the top.'
     ] },
+    { version: 'v0.3.96', date: '2026-12-23', changes: [
+        'When something big is added, a What\u2019s new pop-up shows it once, the next time you open the site.'
+    ] },
     { version: 'v0.3.95', date: '2026-12-23', changes: [
         'If your league drafted outside the site, Your roster now shows school logos, every event\u2019s average and what your team could score in a week.',
         'Tap a name there for her stats, or VT, UB, BB or FX to sort. If you remove someone by accident, tap Undo.',
@@ -77,8 +80,17 @@ export const RELEASES: Release[] = [
         'Ten more team colors, taken from real college teams: maroon, burnt orange, tan, brown, forest, sky, ocean, royal, navy and grape.',
         'Already in a league? Change your colors in Team settings.'
     ] },
+    { version: 'v0.3.89', date: '2026-12-23', changes: [
+        'On the Leaderboard, the arrow for moving up is green and the arrow for moving down is red.'
+    ] },
     { version: 'v0.3.88', date: '2026-12-23', changes: [
         'Locked weeks on Lineups are shorter: the cards under Team total are gone. An orange circle still marks a score that would have counted if she had been up.'
+    ] },
+    { version: 'v0.3.87', date: '2026-12-23', changes: [
+        'Live draft: tap the bookmark beside a gymnast to add her to your draft list. On your turn, the next one on your list is at the top, ready to draft.',
+        'On a computer, your draft list or any team stays open beside the draft pool. On phones, the draft board is one list with the newest pick first.',
+        'While you wait for the draft to start, you can work on your draft list and see who\u2019s here.',
+        'League hosts are asked before undoing a pick or picking for someone, so a stray tap can\u2019t change the draft.'
     ] },
     { version: 'v0.3.86', date: '2026-12-23', changes: [
         'On phones, your leagues open on a full screen, so they\u2019re all easy to find. Join and Create are always at the bottom.',
@@ -97,6 +109,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.82', date: '2026-12-23', changes: [
         'Drafted early, and some picks aren\u2019t on a college roster? League hosts can fill those spots with placeholders, so every team is full. Placeholders can\u2019t go in lineups.',
         'It\u2019s for leagues that draft somewhere else, in League settings under Draft, until Week 1 locks. It also locks rosters.'
+    ] },
+    { version: 'v0.3.81', date: '2026-12-23', changes: [
+        'New league formats. In Versus, the league splits into two sides. In Duel, everyone has a partner. Scores add up all season.',
+        'Players can pick a side or ask someone to be partners, the site can pick at random, or the host can decide.',
+        'The Leaderboard shows sides or pairs, and still shows individual places. Analytics has a page for your side or your pair.',
+        'Hosts can change a league’s format until Week 1 locks, in League settings under Format.'
     ] },
     { version: 'v0.3.80', date: '2026-12-23', fixes: [
         'Works better with screen readers: the league menu, the league pages, Send feedback and the gymnast stats table now say what they are.'

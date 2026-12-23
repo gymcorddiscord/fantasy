@@ -71,6 +71,8 @@ const TABS: { value: Tab; label: string; short?: string; icon: ReactNode }[] = [
     { value: 'board', label: 'Draft board', short: 'Board', icon: <DraftIcon name="board" /> }
 ];
 
+const BESIDE_TABS = (['pick', 'list', 'teams'] as const).map((v) => TABS.find((t) => t.value === v)!);
+
 interface Setup {
     membership: LeagueMembership | null;
     pool: Gymnast[];
@@ -355,18 +357,28 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const poolLimit = membership?.league.poolLimit ?? null;
     const season = useSeason();
     const phone = useMediaQuery(MOBILE_QUERY);
-    const [tab, setTab] = useState<Tab>('pick');
+    const wide = useMediaQuery('(min-width: 1100px)');
+    const [chosenTab, setTab] = useState<Tab>('pick');
+    /** On a computer the draft list or a team stays open beside the draft pool. */
+    const [side, setSide] = useState<'list' | 'teams'>('list');
     const timeLeft = useDraftTimeLeft(s);
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
+    /** Something that affects everyone, waiting for a second tap at the bottom of the screen. */
+    const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' } | { kind: 'pickFor'; g: Gymnast } | null>(null);
+    /** Working on your draft list before the draft starts. */
+    const [prepping, setPrepping] = useState(false);
+    const prep = s.phase === 'lobby' && prepping;
     const sound = useTurnSound();
     const pinRef = useRef<HTMLDivElement>(null);
     const markRef = useRef<HTMLDivElement>(null);
-    const { small, listTop } = usePinned(pinRef, markRef, s.phase === 'live');
+    const { small, listTop } = usePinned(pinRef, markRef, s.phase === 'live' || prep);
     /** How far down you were on each tab, for when you come back to it. */
     const places = useRef<Partial<Record<Tab, number>>>({});
     // A host who isn't playing watches and runs the draft without a team.
     const playing = s.teams.some((t) => t.id === myTeamId);
+    const beside = wide && playing;
+    const tab: Tab = beside && chosenTab !== 'board' ? 'pick' : chosenTab;
     const [viewTeam, setViewTeam] = useState(playing ? myTeamId : s.teams[0]?.id ?? 0);
 
     const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
@@ -388,6 +400,14 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     useEffect(() => {
         if (selected && taken.has(selected.id)) setSelected(null);
     }, [selected, taken]);
+
+    // What you were asked about may be out of date once someone picks or the draft pauses.
+    useEffect(() => setAsk(null), [n, paused]);
+
+    // The bar at the bottom is for confirming a pick, so it goes when your turn does.
+    useEffect(() => {
+        if (playing && !myTurn) setSelected(null);
+    }, [playing, myTurn]);
 
     // Your turn: play a sound, buzz the phone, bring up gymnasts to pick from, and say so in the browser tab.
     const wasMyTurn = useRef(false);
@@ -435,6 +455,11 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tab]);
     function openTab(t: Tab) {
+        if (beside && (t === 'list' || t === 'teams')) {
+            setSide(t);
+            if (tab === 'board') setTab('pick');
+            return;
+        }
         places.current[tab] = window.scrollY;
         // Tapping the tab you're on goes back to its top.
         if (t === tab && small) window.scrollTo(0, listTop());
@@ -456,6 +481,11 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         setSheet((cur) => (cur?.id === g.id ? null : cur));
     }
 
+    function askFirst(next: NonNullable<typeof ask>) {
+        setSelected(null);
+        setAsk(next);
+    }
+
     function startOver() {
         setSelected(null);
         setTab('pick');
@@ -473,7 +503,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         </Link>
     );
 
-    if (s.phase === 'lobby') {
+    if (s.phase === 'lobby' && !prep) {
         return (
             <main className="page ld">
                 {back}
@@ -486,6 +516,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     playing={playing}
                     startAt={practice ? null : membership?.league.autodraftStartAt ?? null}
                     onUseGymcord={() => draft.setList(gymcordRanked)}
+                    onEditList={() => {
+                        setTab('pick');
+                        setSide('list');
+                        setPrepping(true);
+                        window.scrollTo(0, 0);
+                    }}
                     onStart={() => {
                         draft.start();
                         window.scrollTo(0, 0);
@@ -495,7 +531,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         );
     }
 
-    const board = <Board s={s} byId={byId} myTeamId={myTeamId} onOpen={setSheet} />;
+    const BoardView = phone ? PickLog : Board;
+    const boardView = <BoardView s={s} byId={byId} myTeamId={myTeamId} onOpen={setSheet} />;
     const teams = <TeamPanel s={s} byId={byId} teamId={viewTeam} myTeamId={myTeamId} upCount={upCount} countScore={countScore} onTeam={setViewTeam} onOpen={setSheet} />;
 
     if (s.phase === 'done') {
@@ -543,9 +580,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             <h2 className="tr-h2">Draft board</h2>
                             <span>{totalPicks(s)} picks</span>
                         </summary>
-                        <div className="ld-foldbody">
-                        {board}
-                        </div>
+                        <div className="ld-foldbody">{boardView}</div>
                     </details>
                 </div>
                 {sheetEl}
@@ -555,8 +590,60 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     const last = n > 0 ? s.picks[n - 1] : null;
     const lastG = last && byId.get(last.gymnastId);
-    const lastLine = last && lastG ? `${last.teamId === myTeamId ? 'You' : teamById.get(last.teamId)?.name} ${last.auto && !practice ? 'automatically got' : 'picked'} ${lastG.firstName} ${lastG.lastName}` : null;
-    const turnLine = paused
+    const lastTeam = last && teamById.get(last.teamId);
+    const lastLine =
+        last && lastG && lastTeam ? (
+            last.auto && !practice && last.teamId === myTeamId ? (
+                `Time ran out. You got ${lastG.firstName} ${lastG.lastName}`
+            ) : (
+                <span className="ld-news">
+                    <TeamBadge color1={lastTeam.color1} color2={lastTeam.color2} size="sm" />
+                    {last.teamId === myTeamId ? 'You' : lastTeam.name}
+                    <span className="sr-only">{last.auto && !practice ? 'automatically got' : 'picked'}</span>
+                    <SchoolLogo team={lastG.team} size={18} />
+                    <strong>
+                        {lastG.firstName} {lastG.lastName}
+                    </strong>
+                    {last.auto && !practice && (
+                        <span className="ld-next__auto" title="Picked by the site">
+                            <MagicWandIcon size={14} />
+                        </span>
+                    )}
+                </span>
+            )
+        ) : null;
+    const boardButton = beside && !prep && (
+        <button type="button" className={`ld-boardbtn${tab === 'board' ? ' on' : ''}`} aria-pressed={tab === 'board'} onClick={() => openTab(tab === 'board' ? 'pick' : 'board')}>
+            <DraftIcon name="board" />
+            Draft board
+        </button>
+    );
+    const lastName = lastG ? `${lastG.firstName} ${lastG.lastName}` : 'The gymnast';
+    const askBar = ask && (ask.kind !== 'pickFor' || onClock) && {
+        undo: {
+            title: 'Undo the last pick?',
+            text: `${lastName} goes back to the draft pool. The draft pauses, and ${last?.teamId === myTeamId ? 'you pick' : `${lastTeam?.name ?? 'the team'} picks`} again.`,
+            no: 'Keep the pick',
+            yes: 'Undo the pick',
+            go: draft.undo
+        },
+        pause: { title: 'Pause the draft?', text: 'It stops for everyone until you tap Resume.', no: 'Keep going', yes: 'Pause', go: draft.pause },
+        pickFor: {
+            title: `Pick for ${onClock?.name}?`,
+            text: ask.kind === 'pickFor' ? `${onClock?.name} gets ${ask.g.firstName} ${ask.g.lastName}.` : '',
+            no: 'Cancel',
+            yes: ask.kind === 'pickFor' ? `Draft ${ask.g.lastName}` : '',
+            go: () => ask.kind === 'pickFor' && pick(ask.g)
+        }
+    }[ask.kind];
+    // Your top choice who's still free, ready to draft without looking for her.
+    const nextUp =
+        myTurn && !paused && !s.autopick && !draft.offline && !(beside && tab === 'pick' && side === 'list')
+            ? s.list.flatMap((id) => (taken.has(id) ? [] : byId.get(id) ?? [])).find((g) => !schoolmate(poolLimit, g, myPicks))
+            : undefined;
+    const turnLine = prep
+        ? 'Your draft list'
+        : paused
         ? 'Draft paused'
         : myTurn
           ? 'Your pick'
@@ -569,6 +656,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
               : `You're up in ${until} picks`;
     const newsLine = draft.offline
         ? 'Connection lost. Trying again.'
+        : prep
+          ? `${s.list.length === 0 ? 'Tap a bookmark to add someone.' : 'Changes save as you go.'} The draft opens here when ${isHost ? 'you start it' : 'your league host starts it'}.`
         : paused && s.autoPaused
           ? `Nobody was here, so the draft paused itself. ${isHost || playing ? "Tap Resume when everyone's back." : ''}`
         : myTurn && paused
@@ -585,6 +674,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             inRoom
             draftList={listIds}
             drafting={myTurn && !paused && !s.autopick}
+            onSave={playing ? toggleList : undefined}
             rostered={taken}
             // A host can pick for others between turns, so they see everyone then.
             myTeam={isHost && !myTurn && !practice ? undefined : myPicks}
@@ -595,6 +685,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     );
     const listPanel = (
         <MyList
+            compact={beside}
             list={s.list}
             taken={taken}
             team={myPicks}
@@ -635,8 +726,20 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         <Button variant={myTurn || sheetListed ? 'secondary' : 'primary'} onClick={() => toggleList(sheet)}>
                             {sheetListed ? 'Take off draft list' : 'Add to draft list'}
                         </Button>
+                        {!myTurn && isHost && onClock && (
+                            <Button
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={() => {
+                                    setSheet(null);
+                                    askFirst({ kind: 'pickFor', g: sheet });
+                                }}
+                            >
+                                Pick for {onClock.name}
+                            </Button>
+                        )}
                         {myTurn && (
-                            <Button disabled={paused || busy} onClick={() => pick(sheet)}>
+                            <Button className="ld-arm" disabled={paused || busy} onClick={() => pick(sheet)}>
                                 Draft {sheet.lastName}
                             </Button>
                         )}
@@ -646,7 +749,9 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         />
     );
 
-    const tabs = TABS.filter((t) => playing || t.value !== 'list');
+    // On a computer the draft list and team have their own tabs above their column, and the board opens from the turn card.
+    const tabs = (beside ? BESIDE_TABS : TABS).filter((t) => (prep ? t.value === 'pick' || t.value === 'list' : playing || t.value !== 'list'));
+    const listCount = s.list.filter((id) => byId.has(id) && !taken.has(id)).length;
     const panels = (
         <>
             {/* Kept mounted so a search isn't lost when you check another tab. */}
@@ -658,14 +763,14 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                 )}
                 {picker}
             </div>
-            {tab === 'board' && board}
-            {tab === 'list' && listPanel}
-            {tab === 'teams' && teams}
+            {tab === 'board' && boardView}
+            {!beside && tab === 'list' && listPanel}
+            {!beside && tab === 'teams' && teams}
         </>
     );
 
     return (
-        <main className={`page ld ld--room${selected ? ' ld--picking' : ''}`}>
+        <main className={`page ld ld--room${selected || ask ? ' ld--picking' : ''}`}>
             <div className="ld-bar">
                 {back}
                 <div className="ld-tools">
@@ -675,19 +780,19 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             <span>{sound.on ? 'Mute sound' : 'Turn on sound'}</span>
                         </button>
                     )}
-                    {!paused && isHost && (
-                        <button type="button" className="tr-text-btn ld-tool" aria-label="Pause" title="Pause the draft" disabled={busy} onClick={draft.pause}>
+                    {!paused && isHost && !prep && (
+                        <button type="button" className="tr-text-btn ld-tool" aria-label="Pause" title="Pause the draft" disabled={busy} onClick={() => (phone ? askFirst({ kind: 'pause' }) : draft.pause())}>
                             <PauseIcon size={18} />
                             <span>Pause</span>
                         </button>
                     )}
-                    {isHost && (
-                        <button type="button" className="tr-text-btn ld-tool" aria-label="Undo last pick" title="Undo last pick" disabled={busy || n === 0} onClick={draft.undo}>
+                    {isHost && !prep && (
+                        <button type="button" className="tr-text-btn ld-tool" aria-label="Undo last pick" title="Undo last pick" disabled={busy || n === 0} onClick={() => askFirst({ kind: 'undo' })}>
                             <DraftIcon name="undo" size={18} />
                             <span>Undo last pick</span>
                         </button>
                     )}
-                    {'skipAhead' in draft && (!myTurn || s.autopick) && (
+                    {'skipAhead' in draft && !prep && (!myTurn || s.autopick) && (
                         <button
                             type="button"
                             className="tr-text-btn ld-tool ld-tool--word"
@@ -707,12 +812,14 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     <section className={`ld-top${myTurn && !paused ? ' ld-top--you' : ''}${paused ? ' ld-top--paused' : ''}`} aria-label="On the clock">
                         <div className="ld-top__row">
                             <div className="ld-top__who">
-                                <span className="ld-top__round">
-                                    <span className="tr-kicker">
-                                        Round {Math.floor(n / s.teams.length) + 1} of {s.rounds}
+                                {!prep && (
+                                    <span className="ld-top__round">
+                                        <span className="tr-kicker">
+                                            Round {Math.floor(n / s.teams.length) + 1} of {s.rounds}
+                                        </span>
+                                        {timeLeft != null && <span className="ld-top__left">{phone ? `Ends in ${formatTimeLeft(timeLeft).replace('about ', '~')}` : `Draft ends in ${formatTimeLeft(timeLeft)}`}</span>}
                                     </span>
-                                    {timeLeft != null && <span className="ld-top__left">{phone ? `Ends in ${formatTimeLeft(timeLeft).replace('about ', '~')}` : `Draft ends in ${formatTimeLeft(timeLeft)}`}</span>}
-                                </span>
+                                )}
                                 <strong className="ld-top__turn">{turnLine}</strong>
                             </div>
                             {paused && (isHost || practice || (s.autoPaused && playing)) && (
@@ -720,8 +827,38 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                     Resume
                                 </Button>
                             )}
-                            <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
+                            {small && boardButton}
+                            {prep ? (
+                                <Button
+                                    variant="secondary"
+                                    className="ld-resume"
+                                    onClick={() => {
+                                        setPrepping(false);
+                                        window.scrollTo(0, 0);
+                                    }}
+                                >
+                                    Done
+                                </Button>
+                            ) : (
+                                <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
+                            )}
                         </div>
+                        {nextUp && (
+                            <div className="ld-nextup">
+                                <span className="tr-g__mark tr-g__mark--listed">
+                                    <DraftIcon name="bookmark" size={18} />
+                                </span>
+                                <span className="ld-nextup__who">
+                                    <small>Next on your list</small>
+                                    <strong>
+                                        {nextUp.firstName} {nextUp.lastName}
+                                    </strong>
+                                </span>
+                                <button type="button" className="ld-nextup__draft" aria-label={`Draft ${nextUp.firstName} ${nextUp.lastName}, next on your list`} onClick={() => setSelected(nextUp)}>
+                                    Draft
+                                </button>
+                            </div>
+                        )}
                         <div className="ld-last">
                             <span aria-live="polite">{newsLine}</span>
                             {s.autopick && !draft.offline && (
@@ -730,40 +867,86 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                 </button>
                             )}
                         </div>
-                        <UpNext s={s} myTeamId={myTeamId} autopickers={draft.autopickers} />
+                        {!prep && (
+                            <div className="ld-turns">
+                                <UpNext s={s} myTeamId={myTeamId} autopickers={draft.autopickers} />
+                                {!small && boardButton}
+                            </div>
+                        )}
                     </section>
-                    <div className="dl-tabs ld-tabs" role="tablist">
-                        {tabs.map(({ value, label, short, icon }) => (
-                            <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'on' : ''} onClick={() => openTab(value)}>
+                    <div className={`dl-tabs ld-tabs${beside ? ' ld-tabs--beside' : ''}${beside && prep ? ' ld-tabs--two' : ''}`} role="tablist">
+                        {tabs.map(({ value, label, short, icon }) => {
+                            const on = tab === value || (beside && tab !== 'board' && side === value);
+                            return (
+                            <button key={value} type="button" role="tab" aria-selected={on} className={on ? 'on' : ''} onClick={() => openTab(value)}>
                                 {icon}
-                                <span>{phone ? short ?? label : label}</span>
+                                <span>
+                                    {phone ? short ?? label : label}
+                                    {value === 'list' && listCount > 0 && <span className="ld-tabs__n">{listCount}</span>}
+                                </span>
                             </button>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             </div>
-            <div className="ld-panels">{panels}</div>
+            <div className={beside && tab !== 'board' ? 'ld-beside' : undefined}>
+                <div className="ld-panels">{panels}</div>
+                {beside && tab !== 'board' && <aside className="ld-side">{side === 'list' ? listPanel : teams}</aside>}
+            </div>
 
             {selected && (
-                <div className="ld-pickbar" role="region" aria-label="Selected gymnast">
+                <div className={`ld-pickbar${myTurn ? ' ld-pickbar--you' : ''}`} role="region" aria-label="Selected gymnast">
                     <div className="ld-pickbar__in">
-                        <GymnastLine g={selected} onOpen={setSheet} aaTotal injuryIcon listed={onList} />
+                        <GymnastLine g={selected} onOpen={setSheet} aaTotal injuryIcon />
                         <div className="ld-pickbar__btns">
                             {!myTurn && isHost && onClock && (
-                                <Button variant="tertiary" className="ld-quiet" disabled={busy} onClick={() => pick(selected)}>
+                                <Button variant="secondary" className="ld-arm" disabled={busy} onClick={() => pick(selected)}>
                                     Pick for {onClock.name}
                                 </Button>
                             )}
                             {playing && (
-                                <Button variant={myTurn || onList ? 'secondary' : 'primary'} onClick={() => toggleList(selected)}>
-                                    {onList ? 'Take off draft list' : 'Add to draft list'}
-                                </Button>
+                                <button
+                                    type="button"
+                                    className={`tr-pick__save${onList ? ' tr-pick__save--on' : ''}`}
+                                    aria-pressed={onList}
+                                    aria-label={`${selected.firstName} ${selected.lastName} on your draft list`}
+                                    title={onList ? 'Take off draft list' : 'Add to draft list'}
+                                    onClick={() => toggleList(selected)}
+                                >
+                                    <DraftIcon name={onList ? 'bookmark' : 'bookmarkOutline'} size={22} />
+                                </button>
                             )}
                             {myTurn && (
-                                <Button disabled={paused || busy} onClick={() => pick(selected)}>
+                                <Button className="ld-pickbar__draft ld-arm" disabled={paused || busy} onClick={() => pick(selected)}>
                                     Draft {selected.lastName}
                                 </Button>
                             )}
+                        </div>
+                    </div>
+                </div>
+            )}
+            {askBar && (
+                <div className="ld-pickbar" role="region" aria-label={askBar.title}>
+                    <div className="ld-pickbar__in">
+                        <p className="ld-ask" role="status">
+                            <strong>{askBar.title}</strong>
+                            {askBar.text}
+                        </p>
+                        <div className="ld-pickbar__btns">
+                            <Button variant="secondary" onClick={() => setAsk(null)}>
+                                {askBar.no}
+                            </Button>
+                            <Button
+                                className="ld-arm"
+                                disabled={busy}
+                                onClick={() => {
+                                    setAsk(null);
+                                    askBar.go();
+                                }}
+                            >
+                                {askBar.yes}
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -784,6 +967,7 @@ function Lobby({
     byId,
     poolLimit,
     onUseGymcord,
+    onEditList,
     onStart
 }: {
     draft: DraftControls;
@@ -795,6 +979,8 @@ function Lobby({
     byId: Map<number, Gymnast>;
     poolLimit: PoolLimit;
     onUseGymcord: () => void;
+    /** Add to your list or reorder it, in the same place you'd do it during the draft. */
+    onEditList: () => void;
     onStart: () => void;
 }) {
     const { s, practice, here } = draft;
@@ -804,6 +990,7 @@ function Lobby({
         [next[i], next[i + dir]] = [next[i + dir], next[i]];
         onSettings({ teams: next });
     }
+    const isHere = (id: number) => id === myTeamId || Boolean(here?.has(id));
     const top = s.list.slice(0, 3).map((id) => byId.get(id)).filter((g): g is Gymnast => Boolean(g));
 
     return (
@@ -823,36 +1010,79 @@ function Lobby({
                 )}
             </section>
             <div className="ld-lobby">
-                <section className="tr-card">
+                {playing && (
+                    <section className="tr-card lw-list">
+                        <div className="tr-card__head">
+                            <h2>
+                                Your draft list {s.list.length > 0 && <span className="tr-muted">{s.list.length}</span>}
+                            </h2>
+                            <Button variant="secondary" className="lw-edit" onClick={onEditList}>
+                                {s.list.length > 0 ? 'Add or reorder' : 'Add gymnasts'}
+                            </Button>
+                        </div>
+                        {top.length > 0 ? (
+                            <ol className="ls-order">
+                                {top.map((g, i) => (
+                                    <li key={g.id}>
+                                        <span className="ls-order__n">{i + 1}</span>
+                                        <SchoolLogo team={g.team} size={24} />
+                                        <span className="ls-order__name">
+                                            {g.firstName} {g.lastName}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ol>
+                        ) : (
+                            <>
+                                <div className="dl-gcl">
+                                    <div>
+                                        <strong>Gymcord list</strong>
+                                        <span>Healthy gymnasts ranked by the Gymcord community</span>
+                                    </div>
+                                    <Button variant="secondary" onClick={onUseGymcord}>
+                                        Use this list
+                                    </Button>
+                                </div>
+                                <p className="tr-fine">Without a list, you get {siteChoice(poolLimit)} when your time runs out.</p>
+                            </>
+                        )}
+                        {!practice && (
+                            <label className="ls-check">
+                                <input type="checkbox" checked={s.autopick} disabled={draft.busy} onChange={(e) => draft.setAutopick(e.target.checked)} />
+                                Can't make it? Autopick from my list.
+                            </label>
+                        )}
+                    </section>
+                )}
+                <section className="tr-card lw-who">
                     <div className="tr-card__head">
-                        <h2>Draft order</h2>
+                        <h2>
+                            {practice ? 'Teams' : 'Players'}{' '}
+                            {!practice && (
+                                <span className="tr-muted">
+                                    {s.teams.filter((t) => isHere(t.id)).length} of {s.teams.length} here
+                                </span>
+                            )}
+                        </h2>
                         {isHost && !s.random && (
                             <button type="button" className="tr-text-btn ld-quiet" onClick={() => onSettings({ teams: shuffled(s.teams) })}>
                                 Shuffle
                             </button>
                         )}
                     </div>
-                    {isHost && (
-                        <SegmentedToggle
-                            size="sm"
-                            value={s.random ? 'random' : 'set'}
-                            onChange={(v: 'random' | 'set') => onSettings(v === 'random' ? { random: true } : { random: false, teams: s.teams })}
-                            options={[
-                                { value: 'random', label: 'Random' },
-                                { value: 'set', label: 'Set it myself' }
-                            ]}
-                        />
-                    )}
-                    {s.random && <p className="tr-fine">The site draws the team order when {isHost ? 'you start' : 'your league host starts'} the draft.</p>}
-                    <ol className="ls-order">
-                        {s.teams.map((t, i) => (
-                            <li key={t.id}>
+                    {/* In order once there is one. Until then, whoever is here comes first. */}
+                    <ol className={s.random ? 'lw-players' : 'ls-order'}>
+                        {(s.random ? [...s.teams].sort((x, y) => Number(isHere(y.id)) - Number(isHere(x.id))) : s.teams).map((t, i) => (
+                            <li key={t.id} className={practice || isHere(t.id) ? undefined : 'lw-away'}>
                                 {!s.random && <span className="ls-order__n">{i + 1}</span>}
                                 <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
-                                <span className="ls-order__name">
-                                    {t.name} {t.id === myTeamId && t.name !== 'You' && <span className="tr-you">You</span>}
-                                    {here?.has(t.id) && t.id !== myTeamId && <span className="ls-fine"> · Here</span>}
-                                </span>
+                                <span className="ls-order__name">{t.id === myTeamId ? 'You' : t.name}</span>
+                                {!practice && isHere(t.id) && (
+                                    <span className="lw-here" title="Here">
+                                        <DraftIcon name="check" />
+                                        <span className="sr-only">Here</span>
+                                    </span>
+                                )}
                                 {isHost && !s.random && (
                                     <>
                                         <button type="button" aria-label={`Move ${t.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
@@ -867,21 +1097,30 @@ function Lobby({
                         ))}
                     </ol>
                 </section>
-                <div className="ld-stack">
-                    <section className="tr-card">
-                        <h2>Draft rules</h2>
-                        <div className="ls-field">
-                            <span className="ls-label">Turn order</span>
-                            {isHost ? (
+                <section className="tr-card lw-rules">
+                    <h2>Draft rules</h2>
+                    {isHost ? (
+                        <>
+                            <div className="ls-field">
+                                <span className="ls-label">Team order</span>
+                                <SegmentedToggle
+                                    size="sm"
+                                    value={s.random ? 'random' : 'set'}
+                                    onChange={(v: 'random' | 'set') => onSettings(v === 'random' ? { random: true } : { random: false, teams: s.teams })}
+                                    options={[
+                                        { value: 'random', label: 'Random' },
+                                        { value: 'set', label: 'Set it myself' }
+                                    ]}
+                                />
+                                {s.random && <p className="tr-fine">Drawn when you start the draft.</p>}
+                            </div>
+                            <div className="ls-field">
+                                <span className="ls-label">Turn order</span>
                                 <Dropdown options={DRAFT_ORDER_OPTIONS} value={s.order} onChange={(v) => onSettings({ order: v as DraftOrder })} />
-                            ) : (
-                                <span>{DRAFT_ORDER_OPTIONS.find((o) => o.value === s.order)?.label}</span>
-                            )}
-                        </div>
-                        {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
-                        <div className="ls-field">
-                            <span className="ls-label">Time for each pick</span>
-                            {isHost ? (
+                            </div>
+                            {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
+                            <div className="ls-field">
+                                <span className="ls-label">Time for each pick</span>
                                 <SegmentedToggle
                                     size="sm"
                                     value={String(s.seconds) as Clock}
@@ -893,41 +1132,32 @@ function Lobby({
                                         { value: '120', label: '2 min' }
                                     ]}
                                 />
-                            ) : (
-                                <span>{s.seconds} seconds</span>
-                            )}
-                        </div>
-                    </section>
-                    {playing && (
-                        <section className="tr-card">
-                            <h2>Your draft list</h2>
-                            <p className="tr-fine">
-                                If your time runs out, you get the top gymnast left on your draft list. Without one, you get {siteChoice(poolLimit)}.
-                            </p>
-                            {top.length > 0 ? (
-                                <p className="ls-preview">
-                                    <strong>{s.list.length} listed.</strong> First up: {top.map((g) => `${g.firstName} ${g.lastName}`).join(', ')}.
-                                </p>
-                            ) : (
-                                <div className="dl-gcl">
-                                    <div>
-                                        <strong>Gymcord list</strong>
-                                        <span>Healthy gymnasts ranked by the Gymcord community</span>
-                                    </div>
-                                    <Button variant="secondary" onClick={onUseGymcord}>
-                                        Use this list
-                                    </Button>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <dl>
+                                <div>
+                                    <dt>Team order</dt>
+                                    <dd>{s.random ? 'Random, drawn at the start' : 'Set by your league host'}</dd>
                                 </div>
-                            )}
-                            {!practice && (
-                                <label className="ls-check">
-                                    <input type="checkbox" checked={s.autopick} disabled={draft.busy} onChange={(e) => draft.setAutopick(e.target.checked)} />
-                                    Can't make it? Autopick from my list.
-                                </label>
-                            )}
-                        </section>
+                                <div>
+                                    <dt>Turn order</dt>
+                                    <dd>{DRAFT_ORDER_OPTIONS.find((o) => o.value === s.order)?.label}</dd>
+                                </div>
+                                <div>
+                                    <dt>Time for each pick</dt>
+                                    <dd>{s.seconds} seconds</dd>
+                                </div>
+                                <div>
+                                    <dt>Rounds</dt>
+                                    <dd>{s.rounds}</dd>
+                                </div>
+                            </dl>
+                            {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
+                        </>
                     )}
-                </div>
+                </section>
             </div>
         </>
     );
@@ -942,7 +1172,7 @@ function StartPanel({ draft, startAt, isHost, onStart }: { draft: DraftControls;
     const count = s.teams.filter((t) => here?.has(t.id)).length;
     const early = Boolean(startAt && season.now.getTime() < new Date(startAt).getTime());
     let action: ReactNode;
-    if (!isHost) action = <p className="tr-meta">Keep this page open. The draft appears here when your league host starts it.</p>;
+    if (!isHost) action = null;
     else if (total < 2) action = <p className="tr-meta">You need at least two teams to draft. Invite your players first.</p>;
     else if (sure && (count < total || early)) {
         action = (
@@ -974,7 +1204,7 @@ function StartPanel({ draft, startAt, isHost, onStart }: { draft: DraftControls;
         <>
             <p className="tr-meta">
                 {startAt && <strong>{formatLock(new Date(startAt))}. </strong>}
-                {count} of {total} {total === 1 ? 'player is' : 'players are'} here. Teams take turns picking until everyone has {s.rounds} gymnasts.
+                {isHost ? `${count} of ${total} ${total === 1 ? 'player is' : 'players are'} here. Everyone drafts ${s.rounds} gymnasts.` : 'It opens here when your league host starts it.'}
             </p>
             {action}
         </>
@@ -1055,6 +1285,7 @@ const LIST_SHOWN = 30;
 
 /** Your ranked list, reordered the same way as on the Draft tab. Drafted gymnasts drop off it as the draft goes on. */
 function MyList({
+    compact,
     list,
     taken,
     team,
@@ -1068,6 +1299,8 @@ function MyList({
     onPick,
     onOpen
 }: {
+    /** In the narrow column beside the draft pool. */
+    compact: boolean;
     list: number[];
     taken: { has: (id: number) => boolean };
     /** Who you've drafted so far. */
@@ -1173,7 +1406,7 @@ function MyList({
                 </div>
             ) : (
                 <>
-                    {search.box}
+                    {(!compact || gymnasts.length > 12) && search.box}
                     <div className="dls__bar" role="status">
                         {note && (
                             <>
@@ -1333,6 +1566,45 @@ function Board({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Map<number,
                     ))}
                 </tbody>
             </table>
+        </div>
+    );
+}
+
+/** The draft board on phones: every pick in one list, newest first, so nothing scrolls sideways. */
+function PickLog({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Map<number, Gymnast>; myTeamId: number; onOpen: (g: Gymnast) => void }) {
+    const T = s.teams.length;
+    const n = s.picks.length;
+    const last = Math.min(n, totalPicks(s) - 1);
+    return (
+        <div className="ld-log">
+            {Array.from({ length: Math.floor(last / T) + 1 }, (_, i) => Math.floor(last / T) - i).map((r) => (
+                <section key={r}>
+                    <h3 className="tr-kicker">Round {r + 1}</h3>
+                    <ol>
+                        {Array.from({ length: Math.min(T, last - r * T + 1) }, (_, i) => Math.min(last, r * T + T - 1) - i).map((i) => {
+                            const t = i < n ? s.teams.find((x) => x.id === s.picks[i].teamId) ?? teamForPick(s, i) : teamForPick(s, i);
+                            const g = i < n ? byId.get(s.picks[i].gymnastId) : undefined;
+                            return (
+                                <li key={i} className={`${t.id === myTeamId ? 'ld-log--you' : ''}${i === n ? ' ld-log--now' : ''}`}>
+                                    <span className="ld-log__n">{i + 1}</span>
+                                    <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
+                                    <span className="ld-log__team">{t.id === myTeamId ? 'You' : t.name}</span>
+                                    {g ? (
+                                        <button type="button" className="tr-linkish" onClick={() => onOpen(g)}>
+                                            <SchoolLogo team={g.team} size={22} />
+                                            <strong>
+                                                {g.firstName} {g.lastName}
+                                            </strong>
+                                        </button>
+                                    ) : (
+                                        <span className="tr-muted">{i === n ? 'Picking' : 'Skipped'}</span>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ol>
+                </section>
+            ))}
         </div>
     );
 }

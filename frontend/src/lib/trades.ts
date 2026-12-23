@@ -6,6 +6,7 @@ import { firstWaiverRun, formatWhen, lockAt, waiverRunLocal } from './season';
  */
 import { supabase } from './supabase';
 import { PoolLimit, poolWords } from './draftPool';
+import { formatName, LeagueFormat, PlacedBy } from './groups';
 import { Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
 
 export type ClaimStatus = 'pending' | 'won' | 'lost' | 'invalid' | 'cancelled';
@@ -209,6 +210,8 @@ const DRAFT_ORDER_LABEL: Record<string, string> = { snake: 'Snake', rotating: 'R
 const WAIVER_ORDER_LABEL: Record<string, string> = { reverse_snake: 'Snake', reverse_rotating: 'Rotating', reverse_fixed: 'Fixed' };
 
 /** One change in plain words, to follow "The league host ". */
+const PLACED_BY_LABEL: Record<PlacedBy, string> = { players: 'the players', random: 'the site, at random', host: 'the league host' };
+
 function changeText({ what, from, to }: LeagueChange): string {
     const fromTo = (show: (v: any) => string = String) => (from == null ? `to ${show(to)}` : `from ${show(from)} to ${show(to)}`);
     switch (what) {
@@ -254,6 +257,16 @@ function changeText({ what, from, to }: LeagueChange): string {
             return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
+        case 'format':
+            return `changed the format ${fromTo((v) => formatName(v as LeagueFormat))}`;
+        case 'side_names':
+            return Array.isArray(to) ? `named the sides ${to[0]} and ${to[1]}` : 'removed the side names';
+        case 'placed_by':
+            return `changed who picks sides or partners ${fromTo((v) => PLACED_BY_LABEL[v as PlacedBy])}`;
+        case 'sides':
+            return `moved ${to === 1 ? '1 team' : `${to} teams`} between sides`;
+        case 'partners':
+            return 'changed who is partners';
         case 'random_draft_order':
             return 'changed the draft order to random';
         case 'team_order':

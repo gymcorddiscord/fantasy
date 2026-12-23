@@ -61,8 +61,9 @@ test.describe('before the season', () => {
         await page.getByRole('tab', { name: /list/i }).click();
         // Phones have no Draft button on the list.
         if (info.project.name === 'phone') return;
-        await expect(page.getByRole('button', { name: `Draft ${blocked}` })).toBeDisabled();
-        await expect(page.getByRole('button', { name: `Draft ${await nameOf(db, 2)}` })).toBeEnabled();
+        const mine = page.locator('.ld-side');
+        await expect(mine.getByRole('button', { name: `Draft ${blocked}` })).toBeDisabled();
+        await expect(mine.getByRole('button', { name: `Draft ${await nameOf(db, 2)}` })).toBeEnabled();
     });
 
     test('a practice draft follows it too', async ({ visit, db }) => {

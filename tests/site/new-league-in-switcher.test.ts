@@ -17,7 +17,7 @@ async function fillWizard(page: Page): Promise<Locator> {
     await wizard.getByLabel('Team name').fill('Brand New Team');
     await wizard.getByRole('button', { name: 'Blue' }).click();
     await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    for (let i = 0; i < 4; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
     return wizard;
 }
 

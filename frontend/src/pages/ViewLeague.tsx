@@ -15,6 +15,7 @@ import { useModals } from '../lib/ModalsContext';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog';
+import { GroupCard, UnevenNote } from '../components/GroupSetup';
 import { RosterList } from '../components/RosterList';
 import { RosterPotential } from '../components/RosterPotential';
 import { LiveDraftCard } from '../components/LiveDraftCard';
@@ -86,8 +87,8 @@ export function ViewLeague() {
         const m = await api.getMembershipById(membership.id);
         if (m) {
             setMembership(m);
-            loadLeagueSide(m).catch(() => {});
             api.rosterForMember(m.id).then(setRosterRows);
+            await loadLeagueSide(m).catch(() => {});
         }
     }
 
@@ -133,6 +134,17 @@ export function ViewLeague() {
             document.removeEventListener('visibilitychange', onVisible);
         };
     }, [waitingId, draftAt]);
+
+    // Partners ask and answer on their own screens, so coming back to this one shows what happened meanwhile.
+    const groupedId = membership && membership.league.format !== 'solo' && season.phase === 'preseason' ? membership.leagueId : null;
+    useEffect(() => {
+        if (groupedId === null) return;
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') fetchLeagueTeams(groupedId).then(setTeams, () => {});
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => document.removeEventListener('visibilitychange', onVisible);
+    }, [groupedId]);
 
     async function runDraftNow() {
         if (!membership) return;
@@ -247,6 +259,12 @@ export function ViewLeague() {
 
     return (
         <main className="page">
+            {league.format !== 'solo' && (
+                <>
+                    <UnevenNote league={league} teams={teams} isHost={isCommish} />
+                    <GroupCard league={league} teams={teams} memberId={membership.id} onChanged={reloadMembership} />
+                </>
+            )}
             <div className={`roster-page${draftPending && membership.isPlaying ? ' draft-page' : ''}${rosterReady ? ' roster-page--ready' : ''}`}>
                 {!membership.isPlaying && (
                     <>

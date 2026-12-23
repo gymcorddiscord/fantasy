@@ -69,7 +69,8 @@ async function loadUser(): Promise<{ user: User | null; outsider: Outsider | nul
             email: session.user.email ?? null,
             displayName,
             photoUrl: discordPhoto(session.user.user_metadata?.avatar_url),
-            role: profile?.role || 'player'
+            role: profile?.role || 'player',
+            createdAt: session.user.created_at ?? null
         },
         outsider: null
     };

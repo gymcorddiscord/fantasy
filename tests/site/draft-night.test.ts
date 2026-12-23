@@ -13,7 +13,7 @@ test('a host starts a live draft league from Create League', async ({ visit, db 
     await wizard.getByLabel('Team name').fill('Host Hawks');
     await wizard.getByRole('button', { name: 'Blue' }).click();
     await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
     await wizard.getByRole('button', { name: /^Live draft/ }).click();
     await wizard.getByRole('button', { name: /^Next/ }).click();
     await wizard.getByRole('button', { name: /^Create/ }).click();
@@ -71,6 +71,7 @@ test('phones and laptops in one draft: a pause, an undo, a reload and a no-show'
         if (n === 5) {
             // The host takes the last pick back, which also pauses the draft, and gives it again.
             await host.getByRole('button', { name: 'Undo last pick' }).click();
+            await host.getByRole('button', { name: 'Undo the pick' }).click();
             await expect.poll(count).toBe(n - 1);
             await host.getByRole('button', { name: 'Resume' }).click();
             await expect.poll(count, { timeout: 25_000 }).toBeGreaterThan(n - 1);

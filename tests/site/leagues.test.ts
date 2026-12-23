@@ -12,7 +12,7 @@ test('a host starts a league and a friend joins from the invite link', async ({ 
     await wizard.getByLabel('Team name').fill('Host Hawks');
     await wizard.getByRole('button', { name: 'Blue' }).click();
     await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    for (let i = 0; i < 4; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
     await wizard.getByRole('button', { name: /^Create/ }).click();
     await expect(page.getByRole('heading', { name: 'Chalk Club is ready' })).toBeVisible();
 

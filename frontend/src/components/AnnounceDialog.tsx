@@ -4,6 +4,7 @@ import { League } from '../lib/api';
 import { DISCORD_CHANNEL, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, postLeague, removePost, TimeCommitment } from '../lib/discord';
 import { previewPost } from '../lib/discordPreview';
 import { mostTeams, poolLimitReason } from '../lib/draftPool';
+import { formatName } from '../lib/groups';
 import { formatLock, lockAt } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { supabase } from '../lib/supabase';
@@ -100,7 +101,8 @@ export function AnnounceDialog({
 
     const total = Number(teams);
     const fewest = Math.max(2, teamCount + 1);
-    const teamsOk = Number.isInteger(total) && total >= fewest && total <= most;
+    const evenOnly = league.format !== 'solo';
+    const teamsOk = Number.isInteger(total) && total >= fewest && total <= most && !(evenOnly && total % 2 === 1);
     const draftTime = draftsElsewhere && hasDraftTime === 'Pick a time' ? draftAt : null;
     const week1Lock = lockAt(season.season, 1);
     const draftTimeError = !draftTime
@@ -266,7 +268,7 @@ export function AnnounceDialog({
                             label="Total teams"
                             value={teams}
                             onChange={(v) => setTeams(v.replace(/\D/g, '').slice(0, 2))}
-                            error={teams && !teamsOk ? `${fewest > most ? `There's no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
+                            error={teams && !teamsOk && evenOnly && total % 2 === 1 && total >= fewest && total <= most ? `${formatName(league.format)} needs an even number of teams.` : teams && !teamsOk ? `${fewest > most ? `There's no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
                         />
                         {!discord?.channelId && (
                             <div className="ls-field">
