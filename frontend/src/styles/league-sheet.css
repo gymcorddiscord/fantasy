@@ -1,0 +1,31 @@
+/* The full screen list of leagues on phones (components/LeagueSheet.tsx). */
+.league-sheet .gds-dialog-backdrop { padding: 0; align-items: stretch; top: var(--test-banner-h, 0px); }
+.league-sheet .gds-dialog {
+    max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0; gap: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.league-sheet .gds-dialog__head { align-items: center; padding: 8px 8px 8px 20px; }
+.league-sheet .gds-dialog__title { font-size: 20px; }
+.league-sheet .gds-dialog__close { width: 44px; height: 44px; margin: 0; }
+.league-sheet .gds-dialog__body { flex: 1; padding: 0 8px; }
+.league-sheet .gds-dialog__actions { flex-shrink: 0; gap: 8px; padding: 12px; border-top: 1px solid var(--border-default); }
+.league-sheet .gds-dialog__actions .gds-button { flex: 1 1 0; min-width: 0; min-height: 48px; padding-inline: 8px; }
+
+/* Rows are 64px with room to spare, and shrink to 44px so more leagues fit before the list scrolls. */
+.league-sheet__list { flex: 1 1 0; min-height: 0; display: grid; grid-auto-rows: minmax(min-content, 64px); align-content: start; margin: 0; padding: 0; list-style: none; }
+.league-sheet__list > li { display: flex; }
+.league-sheet__row {
+    flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 2px 12px;
+    border: 0; border-radius: 12px; background: transparent; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer;
+}
+.league-sheet__row[aria-current] { background: var(--selected-bg, var(--bg-3)); }
+.league-sheet__row:active { background: var(--bg-3); }
+.league-sheet__row:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
+.league-sheet__row > svg { flex: none; }
+.league-sheet__badge { flex: none; width: 36px; height: 36px; border-radius: var(--radius-sm); overflow: hidden; }
+.league-sheet__text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.league-sheet__team { font-size: 16px; line-height: 20px; font-weight: 700; }
+.league-sheet__league { font-size: 14px; line-height: 18px; color: var(--text-secondary); }
+.league-sheet__need { flex: none; max-width: 96px; text-align: right; font-size: 14px; line-height: 18px; font-weight: 700; color: #ffb020; }
+[data-theme='light'] .league-sheet__need { color: #b45309; }
+@media (max-width: 350px) { .league-sheet .gds-dialog__actions .gds-button { padding-inline: 4px; gap: 6px; font-size: 14px; white-space: nowrap; } }
