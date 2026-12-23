@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.84', date: '2026-12-23', changes: [
+        'Shorter, clearer wording on Why Gymcord Fantasy?'
+    ] },
     { version: 'v0.3.83', date: '2026-12-23', changes: [
         'League hosts can see their Discord post before it goes up. Any league host can post, with no training or special role.',
         'After you create a league with a live draft or autodraft, posting it on Discord comes first. If you skip it, the Draft page reminds you.'
