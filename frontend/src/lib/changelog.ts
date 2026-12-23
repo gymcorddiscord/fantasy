@@ -37,6 +37,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.61', date: '2026-12-23', changes: [
         'New feedback page you can link to: gymcorddiscord.github.io/fantasy/#/feedback. No login needed.'
     ] },
+    { version: 'v0.3.60', date: '2026-12-22', changes: [
+        'The FAQ now says what\u2019s planned for starting a league after the season begins.'
+    ] },
     { version: 'v0.3.57', date: '2026-12-23', changes: [
         'League hosts can announce a league in #fantasy on the Gymcord Discord. The button is on League info.',
         'The bot can make a private channel for your league and adds players when they join.',
