@@ -41,6 +41,9 @@ export const RELEASES: Release[] = [
         'If you leave a league after Week 1 locks, you can only rejoin if your league host lets you. Before that, you can come back with the invite code.',
         'League hosts: players who left are listed on the Host tab in Trades, with a button to let them rejoin.'
     ] },
+    { version: 'v0.3.123', date: '2026-12-23', changes: [
+        'If Gymcord Fantasy ever has to close for an update, you\u2019ll see a message that says so, and live drafts pause so nobody misses a pick.'
+    ] },
     { version: 'v0.3.121', date: '2026-12-23', changes: [
         'If your league drafted outside the site, the dots for changing the order are gone from your team on the Draft tab. There was no draft order to set.'
     ], designFixes: [

@@ -102,7 +102,7 @@ export function lineupWriteErrorMessage(err: unknown): string {
     if (e?.code === '42501' || /row-level security/i.test(e?.message ?? '')) {
         return 'This week is locked, so the lineup can no longer change.';
     }
-    if (e?.code === '23514' && /up on/i.test(e?.message ?? '')) return e.message as string;
+    if (e?.code === '23514' && /up on|closed for an update/i.test(e?.message ?? '')) return e.message as string;
     return "Couldn't save that change. Check your connection and try again.";
 }
 

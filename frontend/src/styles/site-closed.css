@@ -1,0 +1,21 @@
+/* The "under construction" switch. Hidden rather than removed, so changes someone was making are still there when the site opens. */
+.app-shell--closed > :not(.site-closed, .site-footer, .test-site-banner) { display: none !important; }
+/* Gymnast stats is closed too, so its link would go nowhere. */
+.app-shell--closed .site-footer li:has(> a[href$='/gymnasts']) { display: none; }
+.site-closed { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 48px 16px; }
+.closed-card {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 440px;
+    padding: 28px 24px;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--bg-1);
+    text-align: center;
+}
+.closed-card img { display: block; margin: 0 auto 16px; border-radius: var(--radius-lg); }
+.closed-card__title { margin: 0 0 6px; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
+.closed-card p:last-child { margin: 0; color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.site-closed__login { min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 0.85rem; text-decoration: underline; cursor: pointer; }
+.closed-bar { padding: 10px 16px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-2); color: var(--text-primary); text-align: center; font-size: 0.9rem; }
+.closed-bar a { color: inherit; font-weight: 700; }
