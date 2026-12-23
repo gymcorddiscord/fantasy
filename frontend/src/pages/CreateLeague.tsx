@@ -59,6 +59,8 @@ import { copyText } from '../lib/clipboard';
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
+import { checkPool, PoolLimit, useDraftPool } from '../lib/draftPool';
+import { PoolLimitField } from '../components/PoolLimitField';
 
 export const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.Element }[] = [
     { value: 'books', label: 'Books', icon: <BooksIcon size={20} /> },
@@ -279,6 +281,11 @@ export function CreateLeague() {
     const [pickedDraftStart, setPickedDraftStart] = useState<Date | null>(null);
     const autodraftStart = pickedDraftStart ?? defaultDraftStart(draftStyle);
 
+    // Off (null) until the host limits who can be drafted.
+    const [poolLimit, setPoolLimit] = useState<PoolLimit>(null);
+    const everyone = useDraftPool(null, poolLimit !== null);
+    const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: 0 });
+
     const [tradeMode, setTradeMode] = useState<TradeChoice>('waiver');
     const [waiverStart, setWaiverStart] = useState('2');
     const [manualInjuryTrades, setManualInjuryTrades] = useState<'Yes' | 'No'>('No');
@@ -367,6 +374,7 @@ export function CreateLeague() {
                 waiverProcessDay: isWaiver ? waiverProcessDay : null,
                 waiverPriority: isWaiver ? waiverPriority : null,
                 leagueIcon,
+                poolLimit,
                 savedLeague
             });
             setCreatedLeague(result.league);
@@ -445,6 +453,7 @@ export function CreateLeague() {
         setDraftOrder('snake');
         setFirstPick('joined');
         setPickedDraftStart(null);
+        setPoolLimit(null);
         setTradeMode('waiver');
         setManualInjuryTrades('No');
         setSeasonEndingOnly('No');
@@ -768,6 +777,7 @@ export function CreateLeague() {
                                             </MoreOptions>
                                         </>
                                     )}
+                                    <PoolLimitField value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} />
                                 </div>
                             </>
                         )}
@@ -909,7 +919,7 @@ export function CreateLeague() {
                                     {submitting ? 'Creating' : savedLeague ? 'Try again' : 'Create league'}
                                 </Button>
                             ) : (
-                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 2 && badDraftTime)}>
+                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 2 && (badDraftTime || !poolCheck.ok))}>
                                     Next →
                                 </Button>
                             )}

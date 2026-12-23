@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
+import { siteChoice } from '../lib/draftPool';
 import { DraftResultPick, DraftResults as Results, explainPicks, fetchDraftListIds, fetchDraftResults } from '../lib/draftResults';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { TeamBadge } from '../components/TeamBadge';
@@ -62,7 +63,7 @@ export function DraftResults() {
     }, [membershipId, user?.id, attempt]);
 
     const why = useMemo(
-        () => (data?.results && data.myList && data.membership.league.draftStyle !== 'live' ? explainPicks(data.results.picks, data.membership.id, data.myList) : new Map<number, string>()),
+        () => (data?.results && data.myList && data.membership.league.draftStyle !== 'live' ? explainPicks(data.results.picks, data.membership.id, data.myList, data.membership.league.poolLimit) : new Map<number, string>()),
         [data]
     );
     const rounds = useMemo(() => {
@@ -135,7 +136,7 @@ export function DraftResults() {
             <p className="dr-rule">
                 {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']}
                 {!live &&
-                    " Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got the best healthy gymnast left."}
+                    ` Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit)}.`}
             </p>
             {rounds.length === 0 && <p className="tr-muted">This team didn't get any gymnasts in the draft.</p>}
             {rounds.map(([round, picks]) => (

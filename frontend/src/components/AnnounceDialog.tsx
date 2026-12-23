@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, DateTimePicker, Dialog, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { League } from '../lib/api';
 import { DISCORD_CHANNEL, LeagueDiscord, postLeague, removePost, TimeCommitment } from '../lib/discord';
+import { mostTeams, poolWords } from '../lib/draftPool';
 import { formatLock, lockAt } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
@@ -47,6 +48,10 @@ export function AnnounceDialog({
     const [time, setTime] = useState<TimeCommitment>(kept?.time ?? discord?.timeCommitment ?? 'Normal');
     const [beginners, setBeginners] = useState(kept?.beginners ?? (discord?.beginners ? 'Yes' : 'No'));
     const [teams, setTeams] = useState(kept?.teams ?? String(league.maxTeams ?? 8));
+    const [most, setMost] = useState(50);
+    useEffect(() => {
+        mostTeams(league).then(setMost, () => {});
+    }, [league]);
     // Only asked while there's no channel, so a post that's up without one means the host said no.
     const [channel, setChannel] = useState(kept?.channel ?? (isUp ? 'No' : 'Yes'));
     // The site knows the draft time, unless the league drafts somewhere else.
@@ -64,7 +69,7 @@ export function AnnounceDialog({
 
     const total = Number(teams);
     const fewest = Math.max(2, teamCount + 1);
-    const teamsOk = Number.isInteger(total) && total >= fewest && total <= 50;
+    const teamsOk = Number.isInteger(total) && total >= fewest && total <= most;
     const draftTime = draftsElsewhere && hasDraftTime === 'Pick a time' ? draftAt : null;
     const week1Lock = lockAt(season.season, 1);
     const draftTimeError = !draftTime
@@ -176,7 +181,7 @@ export function AnnounceDialog({
                     label="Total teams"
                     value={teams}
                     onChange={(v) => setTeams(v.replace(/\D/g, '').slice(0, 2))}
-                    error={teams && !teamsOk ? `Pick ${fewest} to 50. ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
+                    error={teams && !teamsOk ? `${fewest > most ? `There’s no room for more teams: the draft pool is ${poolWords(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because the draft pool is ${poolWords(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
                 />
                 {!discord?.channelId && (
                     <div className="ls-field">

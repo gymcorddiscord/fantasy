@@ -8,6 +8,8 @@ import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
 import { LEAGUE_ICON_OPTIONS, WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
+import { checkPool, PoolLimit, poolLabel, useDraftPool } from '../lib/draftPool';
+import { PoolLimitField } from './PoolLimitField';
 import { TeamBadge } from './TeamBadge';
 import { tradeErrorMessage } from '../lib/trades';
 
@@ -82,6 +84,11 @@ export function LeagueSettingsDialog({
     const canRandomize = canSetDraftTime && league.draftStyle === 'autodraft';
     const [randomOrder, setRandomOrder] = useState(canRandomize && league.randomDraftOrder);
     const randomChanged = canRandomize && randomOrder !== league.randomDraftOrder;
+    // Fixed once the draft starts, or once Week 1 locks for a draft held elsewhere.
+    const canLimitPool = canSetDraftTime || (league.draftStyle === 'previously_drafted' && season.phase === 'preseason');
+    const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
+    const everyone = useDraftPool(null, poolLimit !== null);
+    const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
     const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
     const draftDeadline = autodraftDeadline();
     const draftTimeChangedRaw = () => draftAt.getTime() !== (league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : NaN);
@@ -124,9 +131,11 @@ export function LeagueSettingsDialog({
             p.manual_injury_trades = false;
         }
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
+        // An empty value turns the limit off.
+        if (poolLimit !== league.poolLimit) p.pool_limit = poolLimit ?? '';
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
-    }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, draftTimeChanged, draftAt]);
+    }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, draftTimeChanged, draftAt]);
 
     const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged || removeInactive !== league.removeInactive;
 
@@ -179,7 +188,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast))} onClick={save}>
+                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok} onClick={save}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -194,7 +203,7 @@ export function LeagueSettingsDialog({
                         { value: 'basics' as Section, label: 'Basics' },
                         { value: 'scoring' as Section, label: 'Scoring' },
                         { value: 'trades' as Section, label: 'Trades' },
-                        { value: 'order' as Section, label: canSetDraftTime ? 'Draft' : 'Order' }
+                        { value: 'order' as Section, label: canSetDraftTime || canLimitPool ? 'Draft' : 'Order' }
                     ]}
                 />
 
@@ -346,6 +355,11 @@ export function LeagueSettingsDialog({
                                 </p>
                             </div>
                         )}
+                        {canLimitPool ? (
+                            <PoolLimitField value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} />
+                        ) : (
+                            league.poolLimit && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
+                        )}
                         {canRandomize && (
                             <div className="ls-field">
                                 <span className="ls-label">Draft order</span>
@@ -389,6 +403,7 @@ export function LeagueSettingsDialog({
                         </ol>}
                     </div>
                 )}
+                {section !== 'order' && !poolCheck.ok && poolCheck.text && <p className="ls-warn">{poolCheck.text} Change the team size, or the draft pool under Draft.</p>}
                 {error && <p className="tr-error">{error}</p>}
             </div>
         </Dialog>

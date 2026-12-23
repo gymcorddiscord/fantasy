@@ -7,6 +7,8 @@ import { draftListGuidePending, finishDraftListGuide } from '../lib/firstRun';
 import { EventAverages } from './EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine } from '../pages/Trades';
 import { tradeErrorMessage } from '../lib/trades';
+import { GYMCORD_LIST } from '../lib/gymcordList';
+import { inPool, PoolLimit, poolWords, siteChoice, useDraftPool } from '../lib/draftPool';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { useSeason } from '../lib/SeasonContext';
@@ -46,6 +48,26 @@ const PHONE_GUIDE: TourStep[] = [
         body: 'Tap Done to see your list, top choice first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
     }
 ];
+
+/** The Gymcord list, without anyone outside the league's draft pool. */
+function useGymcordList(poolLimit: PoolLimit): number[] {
+    const pool = useDraftPool(poolLimit, poolLimit !== null);
+    return useMemo(() => {
+        if (!poolLimit) return GYMCORD_LIST;
+        const ids = new Set((pool ?? []).map((g) => g.id));
+        return GYMCORD_LIST.filter((id) => ids.has(id));
+    }, [poolLimit, pool]);
+}
+
+/** Said once above a list that holds gymnasts the league can't draft, usually because the host changed the limit. They stay saved. */
+function OutsidePool({ count, poolLimit }: { count: number; poolLimit: PoolLimit }) {
+    if (count === 0) return null;
+    return (
+        <p className="dls__sub">
+            This league’s draft pool is {poolWords(poolLimit)}, so {count === 1 ? '1 gymnast from your list isn’t' : `${count} gymnasts from your list aren’t`} shown. The draft skips {count === 1 ? 'her' : 'them'}.
+        </p>
+    );
+}
 
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 
@@ -195,13 +217,16 @@ export function DraftListDialog({
     memberId,
     leagueId,
     rosterSize,
-    offerGymcordList,
+    poolLimit,
+    offerGymcordList: mayOfferGymcord,
     startPasting = false,
     onClose
 }: {
     memberId: number;
     leagueId: number;
     rosterSize: number;
+    /** The league's limit on who can be drafted, if it has one. */
+    poolLimit: PoolLimit;
     /** Offer the community's ranking to start from. Only for autodraft leagues. */
     offerGymcordList: boolean;
     /** Open straight to Paste a list. */
@@ -210,6 +235,9 @@ export function DraftListDialog({
 }) {
     const { user } = useAuth();
     const season = useSeason();
+    const gymcordList = useGymcordList(poolLimit);
+    const offerGymcordList = mayOfferGymcord && gymcordList.length > 0;
+    const [outside, setOutside] = useState(0);
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [rostered, setRostered] = useState<Map<number, number>>(new Map());
     const [loadFailed, setLoadFailed] = useState(false);
@@ -234,7 +262,9 @@ export function DraftListDialog({
     useEffect(() => {
         (async () => {
             try {
-                const [rows, lr] = await Promise.all([loadDraftList(memberId), api.rosterForLeague(leagueId)]);
+                const [saved, lr] = await Promise.all([loadDraftList(memberId), api.rosterForLeague(leagueId)]);
+                const rows = saved.filter((g) => inPool(g, poolLimit));
+                setOutside(saved.length - rows.length);
                 listRef.current = rows;
                 savedRef.current = rows;
                 storedRef.current = new Set(rows.map((g) => g.id));
@@ -244,7 +274,7 @@ export function DraftListDialog({
                 setLoadFailed(true);
             }
         })();
-    }, [memberId, leagueId]);
+    }, [memberId, leagueId, poolLimit]);
 
     // One save at a time, always of the newest list, so quick changes can't land out of order.
     async function saveAll(): Promise<boolean> {
@@ -320,7 +350,7 @@ export function DraftListDialog({
     async function addGymcordList() {
         setAdding(true);
         try {
-            const added = await gymcordAdditions(listRef.current);
+            const added = await gymcordAdditions(listRef.current, poolLimit);
             if (added.length === 0) setNote({ text: 'Everyone healthy on the Gymcord list is already on yours' });
             else change([...listRef.current, ...added], `Added ${added.length} from the Gymcord list`);
         } catch (e) {
@@ -376,7 +406,7 @@ export function DraftListDialog({
 
     const selected = useMemo(() => new Set((list ?? []).map((g) => g.id)), [list]);
     const averages = hasList && <EventAverages gymnasts={list!.slice(0, rosterSize)} label={list!.length > rosterSize ? `Your top ${rosterSize}` : 'Your list'} />;
-    const canAddGymcord = useCanAddGymcord(offerGymcordList, list);
+    const canAddGymcord = useCanAddGymcord(offerGymcordList, list, gymcordList);
 
     return (
         <>
@@ -409,6 +439,7 @@ export function DraftListDialog({
                             )}
                         </div>
                         {averages}
+                        <OutsidePool count={outside} poolLimit={poolLimit} />
                         {list.length === 0 ? (
                             <>
                                 <p className="dl-hint">The draft takes the highest gymnast on your list who isn't taken yet. {offerGymcordList ? 'Start with the Gymcord list, or add your own.' : 'Add gymnasts one by one, or paste a list.'}</p>
@@ -445,6 +476,7 @@ export function DraftListDialog({
                         {pasting ? (
                             <DraftListPaste
                                 onList={selected}
+                                poolLimit={poolLimit}
                                 onAdd={(gs) => {
                                     change([...listRef.current, ...gs], `Added ${gs.length} from your pasted list`);
                                     setPasting(false);
@@ -453,6 +485,7 @@ export function DraftListDialog({
                         ) : (
                             <FreeAgentPicker
                                 rostered={rostered}
+                                poolLimit={poolLimit}
                                 selected={selected}
                                 onToggle={toggle}
                                 multi
@@ -496,10 +529,13 @@ const SHOW_STEP = 25;
 /** The draft list on the league page before the draft runs: reorder and remove here, or open the pop-up to add. */
 export function DraftListSummary({
     memberId,
-    offerGymcordList,
+    poolLimit,
+    offerGymcordList: mayOfferGymcord,
     onEdit
 }: {
     memberId: number;
+    /** The league's limit on who can be drafted, if it has one. */
+    poolLimit: PoolLimit;
     /** Offer the community's ranking to start from. Only for autodraft leagues. */
     offerGymcordList: boolean;
     onEdit: (paste?: boolean) => void;
@@ -507,6 +543,9 @@ export function DraftListSummary({
     const toast = useToast();
     const season = useSeason();
     const [sheet, setSheet] = useState<Gymnast | null>(null);
+    const gymcordList = useGymcordList(poolLimit);
+    const offerGymcordList = mayOfferGymcord && gymcordList.length > 0;
+    const [outside, setOutside] = useState(0);
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [limit, setLimit] = useState(() => (window.matchMedia(MOBILE_QUERY).matches ? 10 : SHOW_STEP));
     const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -524,7 +563,9 @@ export function DraftListSummary({
         (async () => {
             let rows: Gymnast[];
             try {
-                rows = await loadDraftList(memberId);
+                const saved = await loadDraftList(memberId);
+                rows = saved.filter((g) => inPool(g, poolLimit));
+                setOutside(saved.length - rows.length);
             } catch {
                 setLoadFailed(true);
                 return;
@@ -534,7 +575,7 @@ export function DraftListSummary({
             storedRef.current = new Set(rows.map((g) => g.id));
             setList(rows);
         })();
-    }, [memberId]);
+    }, [memberId, poolLimit]);
 
     // One save at a time, always of the newest list, so quick changes can't land out of order.
     async function saveOrder() {
@@ -603,7 +644,7 @@ export function DraftListSummary({
     async function addGymcordList() {
         setAdding(true);
         try {
-            const added = await gymcordAdditions(listRef.current);
+            const added = await gymcordAdditions(listRef.current, poolLimit);
             const cur = listRef.current;
             if (added.length > 0) apply([...cur, ...added], { text: `Added ${added.length} from the Gymcord list`, undo: cur });
         } catch (e) {
@@ -619,7 +660,7 @@ export function DraftListSummary({
         onEdit(paste);
     }
 
-    const canAddGymcord = useCanAddGymcord(offerGymcordList, list);
+    const canAddGymcord = useCanAddGymcord(offerGymcordList, list, gymcordList);
     const shown = search.rows.slice(0, limit);
     const bar = (
         <div className="dls__bar" role="status">
@@ -647,6 +688,7 @@ export function DraftListSummary({
                     </Button>
                 )}
             </div>
+            <OutsidePool count={outside} poolLimit={poolLimit} />
             {!list ? (
                 loadFailed ? <p className="dls__sub">Your list didn't load. Refresh the page to try again.</p> : <LoadingIndicator />
             ) : list.length === 0 ? (
@@ -669,7 +711,7 @@ export function DraftListSummary({
                             Paste a list
                         </Button>
                     </div>
-                    <p className="dls__sub">No list by draft time? You'll get the best healthy gymnast left each turn.</p>
+                    <p className="dls__sub">No list by draft time? Each turn you'll get {siteChoice(poolLimit)}.</p>
                 </div>
             ) : (
                 <>

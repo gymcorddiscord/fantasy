@@ -142,6 +142,8 @@ export interface League {
     firstWeek: number;
     /** The league's first week is practice and each team's lowest week after it is dropped. On unless the host turns it off. */
     practiceAndDrop: boolean;
+    /** Who can be drafted: null is everyone, 'freshmen', or 'conference:SEC' (lib/draftPool.ts). */
+    poolLimit: string | null;
 }
 
 export interface LeagueMembership {
@@ -221,7 +223,8 @@ function toLeague(row: any, joinCode: string | null = null): League {
         maxTeams: row.max_teams ?? null,
         removeInactive: row.remove_inactive ?? true,
         firstWeek: row.first_week ?? 1,
-        practiceAndDrop: row.practice_and_drop ?? true
+        practiceAndDrop: row.practice_and_drop ?? true,
+        poolLimit: row.pool_limit ?? null
     };
 }
 
@@ -310,7 +313,7 @@ const LEAGUE_COLUMNS = `
     late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
-    first_week, practice_and_drop
+    first_week, practice_and_drop, pool_limit
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, leagues (${LEAGUE_COLUMNS})`;
@@ -542,6 +545,7 @@ export const api = {
         waiverProcessDay: string | null;
         waiverPriority: WaiverPriority | null;
         leagueIcon: LeagueIcon;
+        poolLimit: string | null;
         /** Set when an earlier try saved the league but not the host's team: only the team is added. */
         savedLeague?: League | null;
     }): Promise<{ league: League; membership: LeagueMembership | null }> => {
@@ -587,7 +591,8 @@ export const api = {
                     trade_mode: params.tradeMode,
                     waiver_process_day: isWaiver ? params.waiverProcessDay : null,
                     waiver_priority: isWaiver ? params.waiverPriority : null,
-                    league_icon: params.leagueIcon
+                    league_icon: params.leagueIcon,
+                    pool_limit: params.poolLimit
                 })
                 .select(LEAGUE_COLUMNS)
                 .single();

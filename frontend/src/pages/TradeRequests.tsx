@@ -256,7 +256,7 @@ export function RequestDialog({
                         Adding <strong>{Array.from(add.values()).map((g) => `${g.firstName} ${g.lastName}`).join(', ')}</strong>
                     </p>
                 )}
-                <FreeAgentPicker rostered={rostered} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
+                <FreeAgentPicker rostered={rostered} poolLimit={membership.league.poolLimit} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
             </div>
             {step === 2 && (
                 <>

@@ -14,13 +14,13 @@ import { useToast } from '../components/Toast';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
+import { mostTeams, poolLabel } from '../lib/draftPool';
 import { tradeRulesSummary } from '../lib/trades';
 
 const BAD_CODE = "We can't find a league with that code. Check it with your league host.";
 
 type Step = 'code' | 'preview' | 'identity' | 'welcome';
 
-const MAX_TEAMS = 50; // PRD §3.3 — hard system-wide cap, not league host-configurable
 
 // Accepts either a bare code or a full ".../join/:code" link (including the
 // app's own hash-routed URLs) — pulls just the code segment out either way.
@@ -99,8 +99,10 @@ export function JoinLeague() {
                 setCodeError(BAD_CODE);
                 return;
             }
-            const count = await api.leagueMemberCount(found.id);
-            if (count >= (found.maxTeams ?? MAX_TEAMS)) {
+            // A league with a small draft pool has room for fewer teams.
+            const [count, most] = await Promise.all([api.leagueMemberCount(found.id), mostTeams(found)]);
+            if (found.poolLimit) found.maxTeams = Math.min(found.maxTeams ?? most, most);
+            if (count >= (found.maxTeams ?? most)) {
                 setCodeError(`${found.name} is full. Ask the league host if a spot opens up.`);
                 return;
             }
@@ -212,6 +214,12 @@ export function JoinLeague() {
                                             : `${draftName}, time not set yet`}
                                 </dd>
                             </div>
+                            {league.poolLimit && (
+                                <div>
+                                    <dt>Draft pool</dt>
+                                    <dd>{poolLabel(league.poolLimit)}</dd>
+                                </div>
+                            )}
                             <div>
                                 <dt>Roster changes</dt>
                                 <dd>{tradeRulesSummary(league)}</dd>
