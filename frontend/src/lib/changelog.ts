@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.119', date: '2026-12-23', designFixes: [
+        'The X that closes a gymnast\u2019s stats has more room beside the scrollbar.'
+    ] },
     { version: 'v0.3.115', date: '2026-12-23', changes: [
         'On phones, your league\u2019s icon moved to the left corner, where the Gymcord logo was. It has more room around it, so it\u2019s easier to tap when you want to change leagues.',
         'The week in the header is bigger on phones, and it sits in the middle of the screen.'
