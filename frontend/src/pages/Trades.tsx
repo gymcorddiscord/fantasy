@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, Dialog, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, Dialog, DownloadSimpleIcon, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, AVERAGES_SEASON, Gymnast, LeagueMembership } from '../lib/api';
 import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
@@ -58,6 +58,7 @@ import { withHostOverride } from '../lib/hostOverride';
 import { inPool, ONE_PER_SCHOOL, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
+import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
@@ -188,6 +189,7 @@ export function Trades() {
     const [requests, setRequests] = useState<TradeRequest[]>([]);
     const [queue, setQueue] = useState<TradeRequest[]>([]);
     const [requestOpen, setRequestOpen] = useState(false);
+    const [savingPool, setSavingPool] = useState(false);
     const [contrib, setContrib] = useState<Map<number, number>>(new Map());
     const seasonYear = season.season;
     const [sheet, setSheet] = useState<Gymnast | null>(null);
@@ -275,6 +277,22 @@ export function Trades() {
     const myRemoval = inactive.of(membership.id)?.removed;
     const myTeamRemoved = Boolean(myRemoval);
     const teamById = new Map(teams.map((t) => [t.memberId, t]));
+
+    /** Everyone nobody has, checked when tapped so it's never out of date. Best all-around first, like the pickers. */
+    async function downloadPool() {
+        setSavingPool(true);
+        try {
+            const [{ gymnasts }, taken] = await Promise.all([api.gymnasts({}), api.rosterForLeague(league.id)]);
+            const gone = new Set(taken.map((r) => r.gymnastId));
+            const free = gymnasts.filter((g) => !gone.has(g.id) && inPool(g, league.poolLimit)).sort((a, b) => eventTotal(b) - eventTotal(a) || gymcordRank(a) - gymcordRank(b));
+            const saved = await saveSpreadsheet([league.name, 'draft pool'], [[...GYMNAST_HEADINGS, ...EVENTS.map((e) => `${EVENT_SHORT[e]} Avg`)], ...free.map((g) => [...gymnastCells(g), ...EVENTS.map((e) => g.eventAverages[e])])]);
+            if (saved) toast(saved, 'success');
+        } catch {
+            toast("The draft pool didn't download. Check your connection and try again.", 'warning');
+        } finally {
+            setSavingPool(false);
+        }
+    }
     const refresh = () => Promise.all([reload(membership, isCommish), inactive.reload()]).catch((e) => toast(tradeErrorMessage(e), 'warning'));
     const reqOpen = tradeRequestsOpen(league);
     const isWaiver = league.tradeMode === 'waiver';
@@ -339,6 +357,9 @@ export function Trades() {
                     <p className="tr-meta">
                         {league.name} · <Link to={`/leagues/${membership.id}/info`}>Trade rules</Link>
                     </p>
+                    <button type="button" className="dl-link tr-download" disabled={savingPool} onClick={downloadPool}>
+                        <DownloadSimpleIcon size={18} /> Download the draft pool
+                    </button>
                 </div>
                 <div className="tr-tabs">
                     <SegmentedToggle size="sm" value={shown} onChange={setTab} options={tabs} />

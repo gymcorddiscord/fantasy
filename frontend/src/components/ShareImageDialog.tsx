@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Dialog, LoadingIndicator, ShareFatIcon } from 'gymcord-design-system';
-import { canCopyImage, canShareImage, copyImage, downloadImage, shareImage } from '../lib/draftImage';
+import { canCopyImage, canShareImage, copyImage, shareImage } from '../lib/draftImage';
+import { downloadFile } from '../lib/spreadsheet';
 
 /**
  * Shows a picture before it goes anywhere. Phones share it or save it with their own share menu, straight from a tap,
@@ -34,7 +35,7 @@ export function ShareImageDialog({ title, alt, fileName, draw, onClose }: { titl
         setDone((await copyImage(blob!)) ? 'Copied. Paste it into a chat.' : 'Your browser didn’t allow copying. Download it instead.');
     }
     function download() {
-        downloadImage(blob!, fileName);
+        downloadFile(blob!, fileName);
         setDone('Saved to your downloads.');
     }
 

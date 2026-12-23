@@ -1,7 +1,7 @@
 import { SchoolLogo } from '../components/SchoolLogo';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeftIcon, CloseIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
 import { TakenGymnastsDialog } from '../components/TakenGymnastsDialog';
 import { useToast } from '../components/Toast';
@@ -9,6 +9,7 @@ import { loadTaken, saveTaken } from '../lib/takenList';
 import { api, Division, Gymnast, NcaaTeam, refreshGymnastPool } from '../lib/api';
 import { injuryLabel } from '../lib/injury';
 import { useLoad } from '../lib/refresh';
+import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { Category, MetricSet } from '../lib/scoreMetrics';
 import { pageBeforeStats } from '../lib/lastPage';
 import { useClubHighs, type ClubHighs } from '../lib/clubHighs';
@@ -810,6 +811,21 @@ export function Gymnasts() {
 
     const hiddenCount = hiddenCols.size;
 
+    /** Everyone in the list, in this order, with the score columns that are on. */
+    async function download() {
+        const events = EVENT_ROW.flatMap(({ key, label }) => visibleMetricsByEvent[key].map((m) => ({ id: columnId(key, m), label: `${label} ${METRICS.find((x) => x.key === m)!.label}` })));
+        const columns: { id: ColumnId | CompositeKey; label: string }[] = [...events, ...visibleComposite.map((c) => ({ id: c.key, label: c.label }))];
+        const saved = await saveSpreadsheet(['gymnast stats'], [
+            [...GYMNAST_HEADINGS, ...columns.map((c) => c.label), 'Scores from'],
+            ...sortedItems.map((g) => {
+                const club = clubOnly.get(g.id);
+                const from = club ? `Level ${club.level} club, ${club.season}` : hasCollegeNumbers(g, metrics[g.id]) ? `College, ${LAST_SEASON}` : null;
+                return [...gymnastCells(g), ...columns.map((c) => (club ? getClubSortValue(club, clubHighs.get(g.id), c.id) : (getSortValue(g, metrics, c.id) as number | null))), from];
+            })
+        ]);
+        if (saved) toast(saved, 'success');
+    }
+
     const columnsMenuRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (!columnsMenuOpen) return;
@@ -895,6 +911,11 @@ export function Gymnasts() {
                             {takenCount > 0 ? `${takenCount} taken ${takenCount === 1 ? 'gymnast' : 'gymnasts'} hidden` : 'Hide taken gymnasts'}
                         </button>
                     </div>
+                    {sortedItems.length > 0 && (
+                        <button type="button" className="pf__button gt-download" aria-label="Download this list as a spreadsheet" title="Download this list as a spreadsheet" onClick={download}>
+                            <DownloadSimpleIcon size={20} />
+                        </button>
+                    )}
                     <div className="columns-menu" ref={columnsMenuRef}>
                         <button
                             type="button"
