@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.120', date: '2026-12-23', designFixes: [
+        'On narrow phones, a long week like Week 10 UPCOMING now sits in the middle of the header too.'
+    ] },
     { version: 'v0.3.119', date: '2026-12-23', designFixes: [
         'The X that closes a gymnast\u2019s stats has more room beside the scrollbar.'
     ] },

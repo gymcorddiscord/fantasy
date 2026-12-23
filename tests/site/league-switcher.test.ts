@@ -154,7 +154,7 @@ test('on phones the header button takes the logo\'s place and is easy to tap', a
     for (const path of ['lineups/5', 'lineups/1', 'lineups/10', 'leaderboard']) {
         await page.goto(`/fantasy/#/leagues/${teams[0].id}/${path}`);
         await expect(page.locator('.week-pill')).toBeVisible();
-        for (const width of [320, 344, 360, 375, 390, 412, 430, 480, 600]) {
+        for (const width of [320, 344, 351, 360, 375, 390, 412, 430, 480, 600]) {
             await page.setViewportSize({ width, height: 800 });
             const size = (await button.boundingBox())!;
             expect(Math.round(size.x), `button starts at the edge at ${width}`).toBe(0);
@@ -166,6 +166,14 @@ test('on phones the header button takes the logo\'s place and is easy to tap', a
             expect(Math.round(week.height), `week is as tall as the icons at ${width}`).toBeGreaterThanOrEqual(36);
             expect(over, `header too wide on ${path} at ${width}`).toBeLessThanOrEqual(0);
         }
+    }
+    // Text comes out a little wider on some phones. The longest label still has to fit in the middle.
+    await page.goto(`/fantasy/#/leagues/${teams[0].id}/lineups/10`);
+    await page.addStyleTag({ content: '.week-pill .gds-week-switcher__text * { letter-spacing: 0.35px !important; }' });
+    for (const width of [360, 375, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        const week = (await page.locator('.week-pill').boundingBox())!;
+        expect(Math.abs(week.x + week.width / 2 - width / 2), `week is centered with wider text at ${width}`).toBeLessThanOrEqual(1);
     }
     // Joining has no league button, so the logo stays.
     await page.goto('/fantasy/#/join');

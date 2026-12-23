@@ -2972,7 +2972,7 @@ html { overscroll-behavior-y: none; }
 [data-theme='light'] :is(.lb-board, .lb-weekwin, .tr-clock__left, .tr-chip, .hm-lock__time) { --scoreboard-glow: #b45309; }
 [data-theme='light'] .lb-board * { text-shadow: none; }
 /* Smallest phones: the account button was pushed off the edge. The lock state is on the page too. */
-@media (max-width: 350px) {
+@media (max-width: 359px) {
     .app-header--authed .week-pill .gds-week-switcher__status { display: none; }
 }
 
