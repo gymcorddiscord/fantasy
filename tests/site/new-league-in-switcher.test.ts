@@ -27,7 +27,7 @@ async function startSecondLeague(page: Page) {
     return fillWizard(page);
 }
 
-test('a league just created is in the switcher without waiting for the list to load again', async ({ visit, db }) => {
+test('a league just created is in the switcher without waiting for the list to load again', async ({ visit, db, isMobile }) => {
     const me = await addPlayer(db, 'Me');
     const first = await addLeague(db, me, { name: 'First League' });
     const page = await visit(`/leagues/${first.host.id}`, me);
@@ -41,6 +41,18 @@ test('a league just created is in the switcher without waiting for the list to l
     await switcher(page).click();
     await expect(list(page).getByText('Brand New League')).toBeVisible();
     await expect(list(page).getByText('First League')).toBeVisible();
+
+    // It says New in the list, never in the header, and only the first time the list opens.
+    const isNew = list(page).getByText('New', { exact: true });
+    await expect(isNew).toHaveCount(1);
+    await expect(list(page).locator('button', { has: page.getByText('New', { exact: true }) })).toContainText('Brand New League');
+    await expect(switcher(page).getByText('New', { exact: true })).not.toBeVisible();
+    if (isMobile) await page.getByRole('button', { name: 'Close', exact: true }).click();
+    else await page.keyboard.press('Escape');
+    await expect(list(page)).toHaveCount(0);
+    await switcher(page).click();
+    await expect(list(page).getByText('Brand New League')).toBeVisible();
+    await expect(isNew).toHaveCount(0);
 });
 
 test('so is a first league', async ({ visit, db }) => {

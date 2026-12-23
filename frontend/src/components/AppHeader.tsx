@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useState, type MouseEvent } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
     AppHeader as DSAppHeader,
     Logo,
@@ -8,6 +8,7 @@ import {
     LoggedOutHeader,
     LeagueSwitcher,
     PlusIcon,
+    DotsSixIcon,
     type AppHeaderTab,
     type LeagueOption,
     type WeekOption
@@ -23,10 +24,11 @@ import { LeagueBadge } from './LeagueBadge';
 import { AccountMenu, LeagueAccountMenu } from './AccountMenu';
 import { WeekArrows } from './WeekArrows';
 import { LeagueNavExtras } from './LeagueNavExtras';
+import { LeagueOrder } from './LeagueOrder';
 import { LEAGUE_SHEET_QUERY, LeagueSheet } from './LeagueSheet';
 import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
-import { LEAGUES_CHANGED } from '../lib/firstRun';
+import { announceLeaguesChanged, LEAGUES_CHANGED } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { isPreDraft } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
@@ -56,6 +58,12 @@ export function AppHeader() {
     const [leaguesOpen, setLeaguesOpen] = useState(false);
     /** The page Share your team was opened on, so going to another page closes it. */
     const [sharingOn, setSharingOn] = useState<string | null>(null);
+    // Edit order is open. On phones it covers the league list, which comes back afterwards.
+    const [ordering, setOrdering] = useState<{ needsYou: boolean } | null>(null);
+    // Leagues just joined or created. They say "New" the first time the league list opens.
+    const [newLeagues, setNewLeagues] = useState<{ id: string; seen: boolean }[]>([]);
+    const listed = useRef(myLeagues);
+    listed.current = myLeagues;
 
     // Every week in the season for the header's week switcher, labeled by
     // where it stands right now: OPEN (picks editable), LIVE (locked, meets
@@ -105,7 +113,8 @@ export function AppHeader() {
         };
         const onChanged = (e: Event) => {
             const added = (e as CustomEvent<LeagueMembership | null>).detail;
-            if (added) setMyLeagues((was) => [...was.filter((m) => m.id !== added.id), added]);
+            if (added && !listed.current.some((m) => m.id === added.id)) setNewLeagues((was) => [...was.filter((n) => n.id !== String(added.id)), { id: String(added.id), seen: false }]);
+            if (added) setMyLeagues((was) => (was.some((m) => m.id === added.id) ? was.map((m) => (m.id === added.id ? added : m)) : [...was, added]));
             load();
         };
         const onVisible = () => {
@@ -134,8 +143,8 @@ export function AppHeader() {
         if (draftIsOver(mem, season.phase === 'preseason')) navigate(`/leagues/${m[1]}/lineups`, { replace: true });
     }, [location.pathname, myLeagues, season.phase, navigate]);
 
-    // Real leagues, plus two synthetic entries so "Join a league" / "Create
-    // a league" stay reachable from the same top-corner switcher now that
+    // Real leagues, plus synthetic entries so "Join a league", "Create
+    // a league" and "Edit order" stay reachable from the same top-corner switcher now that
     // Home (where they used to live front-and-center) isn't the default
     // landing page anymore. The switcher has no other extension point.
     const leagueOptions: LeagueOption[] = useMemo(
@@ -147,26 +156,58 @@ export function AppHeader() {
                 icon: <LeagueBadge icon={m.league.leagueIcon} color1={m.teamColor1} color2={m.teamColor2} size="sm" />
             })),
             { id: '__join__', teamName: 'Join a league', leagueName: 'Use an invite link or code', icon: <PlusIcon size={16} /> },
-            { id: '__create__', teamName: 'Create a league', leagueName: 'Host your own', icon: <PlusIcon size={16} /> }
+            { id: '__create__', teamName: 'Create a league', leagueName: 'Host your own', icon: <PlusIcon size={16} /> },
+            ...(myLeagues.length > 1 ? [{ id: '__order__', teamName: 'Edit order', leagueName: 'Put your leagues in any order', icon: <DotsSixIcon size={18} /> }] : [])
         ],
         [myLeagues]
+    );
+    // The design system types teamName as a string but renders it as-is, so a node lets "New" sit beside the name.
+    // Only for its menu: the league sheet and Edit order need the plain name.
+    const menuLeagues = leagueOptions.map((l) =>
+        newLeagues.some((n) => n.id === l.id)
+            ? { ...l, teamName: (<>{l.teamName}<span className="league-new">New</span></>) as unknown as string }
+            : l
     );
 
     function handleLeagueChange(id: string) {
         if (id === '__join__') navigate('/join');
         else if (id === '__create__') openCreateLeague();
+        else if (id === '__order__') setOrdering({ needsYou: false });
         else navigate(`/leagues/${id}`);
     }
 
     // On phones the switcher opens a full screen list instead of the design system's menu. The menu
     // opens itself, so take the tap before it gets there.
     function openLeagueSheet(e: MouseEvent) {
-        if (!phone || !(e.target as Element).closest('.gds-league-switcher')) return;
+        const button = (e.target as Element).closest('.gds-league-switcher');
+        if (!button) return;
+        if (button.getAttribute('aria-expanded') !== 'true') setNewLeagues((was) => was.filter((n) => !n.seen).map((n) => ({ ...n, seen: true })));
+        if (!phone) return;
         e.stopPropagation();
         setLeaguesOpen(true);
     }
 
+    async function saveOrder(ids: string[]) {
+        await api.setLeagueOrder(ids.map(Number));
+        // Leagues that aren't on the saved list, such as one joined meanwhile, go last.
+        const at = (m: LeagueMembership) => (ids.includes(String(m.id)) ? ids.indexOf(String(m.id)) : ids.length);
+        setMyLeagues((was) => [...was].sort((a, b) => at(a) - at(b)));
+        announceLeaguesChanged();
+        toast(ordering?.needsYou ? 'Order saved. Leagues that need you still come first.' : 'Order saved', 'success');
+        setOrdering(null);
+    }
+
     function leagueSheet(activeLeagueId: string | null) {
+        if (ordering) {
+            return (
+                <LeagueOrder
+                    leagues={leagueOptions.filter((l) => !l.id.startsWith('__'))}
+                    fullScreen={phone}
+                    onSave={saveOrder}
+                    onClose={() => setOrdering(null)}
+                />
+            );
+        }
         if (!phone || !leaguesOpen) return null;
         const close = (then?: () => void) => () => {
             setLeaguesOpen(false);
@@ -177,10 +218,12 @@ export function AppHeader() {
                 leagues={leagueOptions.filter((l) => !l.id.startsWith('__'))}
                 memberships={myLeagues}
                 activeLeagueId={activeLeagueId}
+                newLeagueIds={newLeagues.map((n) => n.id)}
                 onPick={(id, path) => close(() => (path ? navigate(path) : id !== activeLeagueId && handleLeagueChange(id)))()}
                 onJoin={close(() => handleLeagueChange('__join__'))}
                 onCreate={close(() => handleLeagueChange('__create__'))}
                 onClose={close()}
+                onEditOrder={myLeagues.length > 1 ? (needsYou) => setOrdering({ needsYou }) : undefined}
             />
         );
     }
@@ -326,7 +369,7 @@ export function AppHeader() {
                     weeks={weekOptions}
                     activeWeek={viewedWeek}
                     onWeekChange={goWeek}
-                    leagues={leagueOptions}
+                    leagues={menuLeagues}
                     activeLeagueId={membershipId}
                     onLeagueChange={handleLeagueChange}
                 />
@@ -349,7 +392,7 @@ export function AppHeader() {
                         <Logo />
                     </Link>
                     {!joining && myLeagues.length > 0 && (
-                        <LeagueSwitcher leagues={leagueOptions} activeLeagueId={draftRoomId} onChange={handleLeagueChange} />
+                        <LeagueSwitcher leagues={menuLeagues} activeLeagueId={draftRoomId} onChange={handleLeagueChange} />
                     )}
                     <div className="gds-app-header__actions">
                         <AccountMenu {...account} />
