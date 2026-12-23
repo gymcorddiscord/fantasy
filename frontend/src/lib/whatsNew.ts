@@ -26,8 +26,8 @@ const SECTIONS: NewsSection[] = [
     {
         title: 'New league formats',
         items: [
-            { title: 'Versus leagues are here.', text: 'Your league splits into two sides that compete for the best combined score. Try Europe vs North America, or Millennials vs Gen Z.', betaOnly: true },
-            { title: 'So are Duel leagues.', text: 'You and a partner add your scores together and take on every other pair. Choose a friend you can blame.', betaOnly: true },
+            { title: 'Versus leagues are here.', text: 'Your league splits into two sides that compete for the best combined score. Try Europe vs North America, or Millennials vs Gen Z.' },
+            { title: 'So are Duel leagues.', text: 'You and a partner add your scores together and take on every other pair. Choose a friend you can blame.' },
             { title: 'Conference only leagues.', text: 'Hosts can limit the draft to one conference. It’s a B1G update, wait until you SEC it.' },
             { title: 'Freshmen only leagues.', text: 'Predict who’s the next Avery Neff or Kailin Chio.' },
             { title: 'One and done leagues.', text: 'You get one gymnast from each school, so choose your Sooner carefully.' },
@@ -46,7 +46,7 @@ const SECTIONS: NewsSection[] = [
     {
         title: 'Other changes',
         items: [
-            { title: 'Bookmark gymnasts in a live draft.', text: 'When it’s your turn, the next one on your list is at the top.', betaOnly: true },
+            { title: 'Bookmark gymnasts in a live draft.', text: 'When it’s your turn, the next one on your list is at the top.' },
             { title: 'Let the site pick your lineup.', text: 'Tap the three dots on Lineups, then Select top. It puts up your best healthy gymnasts.' }
         ]
     }

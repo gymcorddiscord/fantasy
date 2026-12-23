@@ -220,7 +220,10 @@ export function CreateLeague() {
 
     const discordOn = useDiscordPosting();
     const [cardClosed, closeCard] = useAnnounceCardClosed(createdLeague?.id);
-    const [draftStyle, setDraftStyle] = useState<DraftStyle>('previously_drafted');
+    // Null until the host picks one. Live draft is the default while there's still time for a draft on the site.
+    const [pickedDraftStyle, setDraftStyle] = useState<DraftStyle | null>(null);
+    const autodraftClosed = season.now.getTime() >= autodraftDeadline().getTime();
+    const draftStyle: DraftStyle = pickedDraftStyle ?? (LIVE_DRAFTS && !autodraftClosed ? 'live' : 'previously_drafted');
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
     const [firstPick, setFirstPick] = useState<'joined' | 'random'>('random');
     // Null until the host picks a time, so the default follows the draft type and the clock.
@@ -265,7 +268,6 @@ export function CreateLeague() {
     const draftsOnSite = draftStyle !== 'previously_drafted';
     const autodraftTooLate = draftsOnSite && autodraftStart.getTime() > autodraftDeadline().getTime();
     const autodraftInPast = draftsOnSite && autodraftStart.getTime() <= season.now.getTime();
-    const autodraftClosed = season.now.getTime() >= autodraftDeadline().getTime();
     const badDraftTime = autodraftTooLate || autodraftInPast;
     const step0Valid =
         leagueName.trim().length > 0 &&
@@ -406,9 +408,9 @@ export function CreateLeague() {
         setUpCount(10);
         setCountScore(5);
         setActivePresetLabel('Standard');
-        setDraftStyle('previously_drafted');
+        setDraftStyle(null);
         setDraftOrder('snake');
-        setFirstPick('joined');
+        setFirstPick('random');
         setPickedDraftStart(null);
         setPoolLimit(null);
         setTradeMode('waiver');
@@ -722,21 +724,6 @@ export function CreateLeague() {
                             <>
                                 <div className="panel">
                                     <div className="card-grid cl-choices">
-                                        <ChoiceCard
-                                            selected={draftStyle === 'previously_drafted'}
-                                            icon={<ClipboardTextIcon size={22} />}
-                                            title="We draft ourselves"
-                                            desc="Hold your draft on Discord or anywhere else. Then each player adds the gymnasts they drafted."
-                                            onClick={() => setDraftStyle('previously_drafted')}
-                                        />
-                                        <ChoiceCard
-                                            selected={draftStyle === 'autodraft'}
-                                            icon={<SwapIcon size={22} />}
-                                            title="Autodraft"
-                                            desc={autodraftClosed ? `Closed for this season. It had to run by ${formatLock(autodraftDeadline())}.` : 'Each player ranks the gymnasts they want. At the time you set, the site drafts every team from those lists.'}
-                                            disabled={autodraftClosed}
-                                            onClick={() => setDraftStyle('autodraft')}
-                                        />
                                         {LIVE_DRAFTS && (
                                             <ChoiceCard
                                                 selected={draftStyle === 'live'}
@@ -747,6 +734,21 @@ export function CreateLeague() {
                                                 onClick={() => setDraftStyle('live')}
                                             />
                                         )}
+                                        <ChoiceCard
+                                            selected={draftStyle === 'autodraft'}
+                                            icon={<SwapIcon size={22} />}
+                                            title="Autodraft"
+                                            desc={autodraftClosed ? `Closed for this season. It had to run by ${formatLock(autodraftDeadline())}.` : 'Each player ranks the gymnasts they want. At the time you set, the site drafts every team from those lists.'}
+                                            disabled={autodraftClosed}
+                                            onClick={() => setDraftStyle('autodraft')}
+                                        />
+                                        <ChoiceCard
+                                            selected={draftStyle === 'previously_drafted'}
+                                            icon={<ClipboardTextIcon size={22} />}
+                                            title="We draft ourselves"
+                                            desc="Hold your draft on Discord or anywhere else. Then each player adds the gymnasts they drafted."
+                                            onClick={() => setDraftStyle('previously_drafted')}
+                                        />
                                     </div>
 
                                     <Text size="caption" tone="secondary">
