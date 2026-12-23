@@ -1,0 +1,169 @@
+/* ---------- Every screen size (v0.3.72) ----------
+   Loaded last. Three rules for anything new:
+     1. Nothing scrolls sideways.
+     2. A pop-up has one scroll area, never one inside another.
+     3. Names and schools wrap. They're never cut off. */
+
+/* ---- Text that was too pale to read (4.5 to 1 on every surface) ---- */
+html:root { --text-tertiary: #8f8fae; --text-dim: #9099a8; --action: #1e8259; --action-hover: #1a7350; --good-text: #3fc48d; --bad-text: var(--danger); }
+html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; --text-muted: #5f6673; --good-text: #17704b; --bad-text: #b45309; }
+.lu-counter--full, .lu-evtab__sub--full { color: var(--good-text); }
+[data-theme='light'] .gds-week-switcher__status { color: var(--good-text); }
+[data-theme='light'] :is(.app-header--locked, .week-pill) .gds-week-switcher__status:not([class*='open']) { color: var(--text-secondary); }
+[data-theme='light'] .gds-textfield__helper--error { color: var(--bad-text); }
+[data-theme='light'] .lu-missed__gap { color: var(--bad-text); }
+.school-logo--initials { color: var(--text-primary); }
+/* The scoreboard is black in both themes, so its number stays white. */
+.gymnast-modal__season-value { color: #fff; }
+.gymnast-modal__season-label { color: rgba(255, 176, 32, 0.8); }
+
+/* ---- Names wrap ---- */
+.lu-name__full { align-items: center; }
+.lu-name__text, .lu-name__meet, .tr-g__name, .tr-g__sub, .lb-ellipsis, .lb-card__sub, .an-contrib__who, .li-teams__name, .ls-order__name, .ad-meet__who, .gt-g__sub { white-space: normal; overflow-wrap: break-word; }
+.gds-dialog .tr-fa .tr-g:has(.tr-g__evs) .tr-g__school { white-space: normal; }
+.li-teams__owner { flex-wrap: wrap; gap: 0 8px; white-space: normal; overflow-wrap: anywhere; }
+.updates { overflow-wrap: anywhere; }
+.team-identity__preview .gds-text { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+
+/* ---- Leaderboard table: fits from small tablets up ---- */
+.lb-table-wrap { position: relative; } /* keeps its hidden labels from widening the page */
+.lb-team__name { flex-wrap: wrap; gap: 0 8px; overflow-wrap: anywhere; }
+@media (max-width: 1180px) {
+    .lb-table th, .lb-table td { padding-inline: 7px; }
+    .lb-col-rank { width: 44px; }
+    .lb-col-move, .lb-col-view { width: auto; }
+}
+@media (max-width: 960px) {
+    .lb-table th { letter-spacing: 0.02em; }
+    .lb-table td { font-size: 0.88rem; }
+    .lb-table .lb-col-evt { font-size: 0.8rem; }
+    .lb-table th, .lb-table td { padding-inline: 5px; }
+    .lb-view { display: inline-block; white-space: normal; text-align: right; }
+}
+
+@media (max-width: 820px) {
+    .lb-table th, .lb-table td { padding-inline: 3px; }
+    .lb-table .lb-col-evt { font-size: 0.74rem; }
+    .lb-table td { font-size: 0.84rem; }
+}
+
+/* ---- Gymnast stats table on tablets ---- */
+@media (min-width: 761px) and (max-width: 940px) {
+    .gymnast-table { min-width: 0; }
+    .gymnast-table th, .gymnast-table td { padding-inline: 4px; letter-spacing: 0; }
+    .th-sticky--name, .td-sticky--name { min-width: 160px; max-width: 160px; }
+}
+
+/* ---- Header on small tablets: the week and account buttons stay on screen ---- */
+@media (min-width: 641px) and (max-width: 860px) {
+    .app-header--authed .gds-app-header__row { gap: 14px; }
+    .app-header--authed .gds-league-switcher { min-width: 0; }
+    .app-header--authed .gds-league-switcher__text { min-width: 0; max-width: calc(100vw - 470px); }
+    .app-header--authed .gds-league-switcher__text > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .gds-m3-navbar__row { padding-inline: 8px; }
+}
+@media (min-width: 641px) and (max-width: 720px) { .gds-m3-tab { padding: 9px 9px 9px 7px; gap: 6px; } }
+
+/* ---- Phone menu: the shading wraps the icon and its word, and longer words get more room ---- */
+@media (max-width: 640px) {
+    .gds-m3-tab { flex: 1 1 auto; padding: 5px 0 4px; }
+    .gds-m3-tab__indicator { inset: 0 1px; height: auto; border-radius: 14px; }
+}
+/* The event bar on Lineups lines up with the list, and doesn't shade it. */
+.lu-evtabs { margin-inline: 0; box-shadow: none; }
+
+/* ---- Pop-ups ---- */
+.gds-dialog-backdrop { top: var(--test-banner-h, 0px); }
+.gds-dialog__body { overflow-x: hidden; }
+/* These start with their own heading, so the close button sits beside it, not on a row of its own. */
+.gds-dialog:has(.roster-page, .gsheet) { position: relative; }
+.gds-dialog:has(.roster-page, .gsheet) > .gds-dialog__head { position: absolute; top: 18px; right: 18px; z-index: 6; margin: 0; }
+.gds-dialog .gsheet > :first-child { padding-right: 40px; }
+.gds-dialog .roster-page { gap: 14px; }
+.gds-dialog .roster-page .roster-header { gap: 4px 16px; padding-right: 40px; }
+.gds-dialog .roster-page h1 { font-size: 20px; line-height: 1.3; }
+
+@media (min-width: 601px) {
+    .gds-dialog, .gds-dialog:has(.dl, .dl-loading) { max-height: min(900px, calc(100dvh - var(--test-banner-h, 0px) - 32px)); }
+}
+/* The host's move shows one list at a time, so it's as wide as the other pickers. */
+.gds-dialog:has(.tr-move) { max-width: 640px; }
+.gds-dialog .tr-move { display: block; }
+.tr-move__side[hidden] { display: none; }
+@media (min-width: 601px) {
+    .gds-dialog .tr-move .tr-g__evs { width: auto; padding-left: 0; }
+}
+/* Tall enough: the list takes the room that's left and is the only thing that scrolls. */
+@media (min-width: 761px) and (min-height: 641px) {
+    .gds-dialog:not(:has(.dl)) .gds-dialog__body :has(.tr-pick-list):not([hidden]) { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+    .gds-dialog:not(:has(.dl)) .tr-pick-list { flex: 0 1 auto; min-height: 120px; max-height: none; }
+    .gds-dialog:not(:has(.dl)) :has(.tr-pick-list) > :not(.tr-pick-list, :has(.tr-pick-list)) { flex-shrink: 0; }
+}
+/* Short or narrow: the pop-up scrolls and its list doesn't. */
+@media (max-height: 640.98px), (max-width: 760px) {
+    .gds-dialog:not(:has(.dl)) .tr-pick-list { max-height: none; overflow: visible; }
+}
+/* The draft list keeps its two scrolling lists on computers. On phones and small tablets the pop-up scrolls. */
+@media (max-height: 500px), (max-width: 760px) {
+    .gds-dialog:has(.dl) :is(.tr-pick-list, .dl-rows) { max-height: none; overflow: visible; }
+    .gds-dialog:has(.dl) .gds-dialog__body :is(.dl, .dl-list, .dl-find, .dl-find .tr-fa, .dl-rows, .tr-pick-list) { flex-shrink: 0; min-height: auto; }
+}
+/* Phones on their side: pop-ups use the whole height. */
+@media (min-width: 601px) and (max-height: 500px) {
+    .gds-dialog-backdrop { padding: 0 16px; align-items: stretch; }
+    .gds-dialog { max-height: none; height: auto; gap: 8px; padding: 12px 20px 10px; border-block: 0; border-radius: 0; }
+    .gds-dialog__body { flex: 1; }
+    .gds-dialog:has(.roster-page, .gsheet) > .gds-dialog__head { top: 10px; }
+    .page { padding-top: 16px; }
+}
+
+/* ---- Gymnast pop-up table: fits the smallest phones ---- */
+.gsheet__table-wrap { margin: 0; }
+@media (max-width: 480px) {
+    .gsheet__table { font-size: 0.82rem; }
+    .gsheet__table :is(th, td) { padding-inline: 4px; }
+    .gsheet__trend-col { width: 68px; }
+    .gsheet__table .sparkline__label { display: none; }
+    .gsheet__meets li { flex-wrap: wrap; gap: 2px 8px; }
+}
+
+/* ---- Waiver claims on phones: scores in one row under the name ---- */
+@media (max-width: 760px) {
+    .tr-claim .tr-g__evs { grid-template-columns: repeat(4, auto); justify-content: start; gap: 2px 8px; }
+}
+@media (max-width: 480px) {
+    .gds-dialog .tr-swap .tr-g__evs { grid-template-columns: repeat(4, auto); width: 100%; padding-left: 36px; justify-content: start; }
+    .tr-claim { gap: 8px; }
+    .tr-claim .tr-g__evs { width: 100%; }
+    .tr-claim .tr-g__evv { font-size: 0.76rem; }
+}
+
+/* ---- Pickers in a narrow space: the school gets a line of its own above the scores ---- */
+@container (max-width: 330px) {
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1 / 4; }
+    .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) .tr-g__school { grid-area: 2 / 2 / 3 / 4; }
+    .gds-dialog .tr-fa .tr-g .tr-g__evs { grid-area: 3 / 2 / 4 / 4; }
+    .gds-dialog .tr-fa .gds-segmented__item { padding-inline: 10px; }
+}
+/* An Add button beside the scores takes room too. */
+@container (max-width: 430px) {
+    .gds-dialog .tr-fa li:has(.tr-pick__add, .tr-pick__added) .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1 / 4; }
+    .gds-dialog .tr-fa li:has(.tr-pick__add, .tr-pick__added) .tr-g:has(.tr-g__evs) .tr-g__school { grid-area: 2 / 2 / 3 / 4; }
+    .gds-dialog .tr-fa li:has(.tr-pick__add, .tr-pick__added) .tr-g .tr-g__evs { grid-area: 3 / 2 / 4 / 4; }
+}
+
+/* ---- Smallest phones ---- */
+.ea__events { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 380px) {
+    .gds-dialog .tr-pick--drop .tr-g__evs, .gds-dialog .tr-pick-list .tr-pick .tr-g__evs { grid-template-columns: repeat(4, auto); }
+    .gsheet__table :is(th, td) { padding-inline: 2px; }
+    .ea__avg { font-size: 0.74rem; letter-spacing: -0.02em; }
+    .gds-dialog .pf__panel { padding-inline: 10px; }
+    .pf__row { gap: 6px; }
+    .pf__choices { gap: 2px; }
+    .pf__choices button { min-width: 38px; padding: 0 4px; }
+    .gds-dialog .gds-segmented__item { padding-inline: 10px; }
+}
+
+/* ---- The gymnast you'd drop reads as clearly as the one you'd add ---- */
+.tr-claim__row--drop { opacity: 1; }

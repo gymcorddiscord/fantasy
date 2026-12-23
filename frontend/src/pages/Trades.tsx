@@ -1431,6 +1431,11 @@ function MoveDialog({
     const [a, setA] = useState<number>(teams[0]?.memberId ?? 0);
     const stats = useGymnastSheet();
     const feedback = useDialogFeedback('host move');
+    // One part at a time, so there's only ever one list to scroll.
+    const [part, setPart] = useState<'drop' | 'add' | 'note'>('drop');
+    useEffect(() => {
+        document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
+    }, [part]);
     // Moves are always between one team and the draft pool: no team-to-team swaps.
     const b = FREE;
     const [rosters, setRosters] = useState<Record<number, Gymnast[]>>({});
@@ -1513,14 +1518,31 @@ function MoveDialog({
                     <Button variant="tertiary" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button disabled={busy || empty || !!over || note.trim().length < 3} onClick={submit}>
-                        {busy ? 'Saving' : 'Make move'}
-                    </Button>
+                    {part === 'note' ? (
+                        <Button disabled={busy || empty || !!over || note.trim().length < 3} onClick={submit}>
+                            {busy ? 'Saving' : 'Make move'}
+                        </Button>
+                    ) : (
+                        <Button onClick={() => setPart(part === 'drop' ? 'add' : 'note')}>Next</Button>
+                    )}
                 </>
             }
         >
+            <div className="tr-steps" role="group" aria-label="Steps">
+                {(
+                    [
+                        ['drop', `1 Drop${fromA.size ? ` (${fromA.size})` : ''}`],
+                        ['add', `2 Add${fromB.size ? ` (${fromB.size})` : ''}`],
+                        ['note', '3 Note']
+                    ] as const
+                ).map(([key, label]) => (
+                    <button key={key} type="button" className={part === key ? 'on' : undefined} aria-current={part === key ? 'step' : undefined} onClick={() => setPart(key)}>
+                        <span>{label}</span>
+                    </button>
+                ))}
+            </div>
             <div className="tr-move">
-                <div className="tr-move__side">
+                <div className="tr-move__side" hidden={part !== 'drop'}>
                     <p className="tr-kicker">Team</p>
                     <Dropdown options={teamOpts} value={String(a)} onChange={(v) => setA(Number(v))} />
                     <p className="tr-fine">Pick who leaves {aName}, if anyone.</p>
@@ -1530,7 +1552,7 @@ function MoveDialog({
                         ))}
                     </ul>
                 </div>
-                <div className="tr-move__side">
+                <div className="tr-move__side" hidden={part !== 'add'}>
                     <p className="tr-kicker">Draft pool</p>
                     <p className="tr-fine">{b === FREE ? `Pick who joins ${aName}.` : `Pick who leaves ${bName}.`}</p>
                     {b === FREE ? (
@@ -1550,34 +1572,36 @@ function MoveDialog({
                 </div>
             </div>
 
-            <div className="tr-move__summary" aria-live="polite">
-                {empty ? (
-                    <span className="tr-muted">Nothing selected yet.</span>
-                ) : (
-                    <>
-                        <div>
-                            <strong>{aName}</strong> gets{' '}
-                            {fromB.size ? Array.from(fromB.values()).map((g) => `${g.firstName} ${g.lastName}`).join(', ') : 'nobody'}
-                            <span className="tr-muted">
-                                {' '}
-                                · {sizeA}/{rosterSize}
-                            </span>
-                        </div>
-                        <div>
-                            Back to the draft pool:{' '}
-                            {fromA.size ? Array.from(fromA).map(nameOf).join(', ') : 'nobody'}
-                            {b !== FREE && (
+            <div hidden={part !== 'note'}>
+                <div className="tr-move__summary" aria-live="polite">
+                    {empty ? (
+                        <span className="tr-muted">Nothing selected yet.</span>
+                    ) : (
+                        <>
+                            <div>
+                                <strong>{aName}</strong> gets{' '}
+                                {fromB.size ? Array.from(fromB.values()).map((g) => `${g.firstName} ${g.lastName}`).join(', ') : 'nobody'}
                                 <span className="tr-muted">
                                     {' '}
-                                    · {sizeB}/{rosterSize}
+                                    · {sizeA}/{rosterSize}
                                 </span>
-                            )}
-                        </div>
-                    </>
-                )}
-                {over && <p className="tr-error">{over} would have more than {rosterSize} gymnasts.</p>}
+                            </div>
+                            <div>
+                                Back to the draft pool:{' '}
+                                {fromA.size ? Array.from(fromA).map(nameOf).join(', ') : 'nobody'}
+                                {b !== FREE && (
+                                    <span className="tr-muted">
+                                        {' '}
+                                        · {sizeB}/{rosterSize}
+                                    </span>
+                                )}
+                            </div>
+                        </>
+                    )}
+                    {over && <p className="tr-error">{over} would have more than {rosterSize} gymnasts.</p>}
+                </div>
+                <TextField label="Note for the league (required)" value={note} onChange={setNote} multiline rows={2} placeholder="e.g. Injury replacement, approved in Discord" />
             </div>
-            <TextField label="Note for the league (required)" value={note} onChange={setNote} multiline rows={2} placeholder="e.g. Injury replacement, approved in Discord" />
             {error && <p className="tr-error">{error}</p>}
         </Dialog>
         {stats.sheet}
