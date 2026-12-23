@@ -97,6 +97,11 @@ export function isWeekLocked(season: number, week: number, at: Date = now()): bo
     return at.getTime() >= lockAt(season, week).getTime();
 }
 
+/** True from the Monday after Week 1's meets, 9 AM Eastern, when its weekend scores have loaded. */
+export function weekOneScored(season: number, at: Date = now()): boolean {
+    return at.getTime() >= easternInstant(season, 0, firstFridayDay(season) + 3, 9).getTime();
+}
+
 /** The week whose lineups are open right now (the first week not yet locked). */
 export function currentLineupWeek(season: number = seasonFor(), at: Date = now()): number {
     const first = lockAt(season, 1).getTime();

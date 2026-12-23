@@ -58,6 +58,25 @@ export function finishDraftListGuide(userId: string) {
     }
 }
 
+// The two Lineups menus glow the first time someone opens their own lineup.
+const LINEUP_MENUS_SEEN = 'gymcord-fre-lineup-menus-seen';
+
+export function lineupMenusGlowPending(userId: string): boolean {
+    try {
+        return !localStorage.getItem(`${LINEUP_MENUS_SEEN}:${userId}`);
+    } catch {
+        return false; // private mode: it would come back every time
+    }
+}
+
+export function markLineupMenusSeen(userId: string) {
+    try {
+        localStorage.setItem(`${LINEUP_MENUS_SEEN}:${userId}`, new Date().toISOString());
+    } catch {
+        /* ignore */
+    }
+}
+
 // "Your team is drafted" on the Lineups page, shown the first time someone opens it after the draft.
 const DRAFTED_SEEN = 'gymcord-drafted-seen';
 
