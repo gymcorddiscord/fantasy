@@ -37,6 +37,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.80', date: '2026-12-23', changes: [
         'Works better with screen readers: the league menu, the league pages, Send feedback and the gymnast stats table now say what they are.'
     ] },
+    { version: 'v0.3.79', date: '2026-12-23', changes: [
+        'The bottom of every page is easier to scan: links are in two short lists with icons, and Send feedback sits beside them.',
+        'Why Gymcord Fantasy? and the FAQ are linked on the front page and at the bottom of every page. Gymnast stats moved off the front page, and are still at the bottom.'
+    ] },
     { version: 'v0.3.78', date: '2026-12-23', changes: [
         'New page, Why Gymcord Fantasy?, about what the site does and what\u2019s coming.'
     ] },

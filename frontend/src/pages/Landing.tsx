@@ -12,9 +12,10 @@ export function Landing() {
                 <div className="cta-row">
                     <SignInWithDiscordButton label="Log in with Discord" onClick={signInWithDiscord} className="landing-discord" />
                 </div>
-                <Link to="/public/gymnasts" className="landing-stats">
-                    Browse gymnast stats
-                </Link>
+                <div className="landing-links">
+                    <Link to="/why">Why Gymcord Fantasy?</Link>
+                    <Link to="/faq">FAQ</Link>
+                </div>
             </section>
         </main>
     );
