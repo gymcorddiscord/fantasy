@@ -34,6 +34,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.92', date: '2026-12-23', changes: [
+        'On phones, leagues that need you are at the top of your list: a lineup to set or, for hosts, a trade to review. The rest show your place.'
+    ] },
     { version: 'v0.3.88', date: '2026-12-23', changes: [
         'Locked weeks on Lineups are shorter: the cards under Team total are gone. An orange circle still marks a score that would have counted if she had been up.'
     ] },
