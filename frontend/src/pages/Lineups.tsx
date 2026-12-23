@@ -72,7 +72,7 @@ import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useInactiveTeams } from '../lib/inactiveTeams';
-import { lineupMenusGlowPending, markLineupMenusSeen } from '../lib/firstRun';
+import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { fetchLockedRoster } from '../lib/bestPossible';
 import '../styles/lineups.css';
 
@@ -140,11 +140,11 @@ function readShowTrends(): boolean {
 function useFirstLookGlow(userId: string | undefined, onScreen: boolean) {
     const [glow, setGlow] = useState({ scores: false, options: false });
     useEffect(() => {
-        if (!userId || !onScreen || !lineupMenusGlowPending(userId)) return;
+        if (!userId || !onScreen || tipSeen('lineup-menus')) return;
         const id = window.setInterval(() => {
             if (document.querySelector('.tour, .gds-dialog, .gymnast-modal')) return;
             window.clearInterval(id);
-            markLineupMenusSeen(userId);
+            markTipSeen('lineup-menus');
             setGlow({ scores: true, options: true });
         }, 500);
         return () => window.clearInterval(id);

@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { CloseIcon } from 'gymcord-design-system';
 import type { League } from '../lib/api';
 import { loadDraftListIds } from '../lib/draftList';
-import { draftedCardPending, markDraftedCardSeen } from '../lib/firstRun';
 import { useSeason } from '../lib/SeasonContext';
+import { markTipSeen, tipSeen } from '../lib/seenTips';
 
 // Teams drafted longer ago than this have moved on.
 const SHOW_FOR_MS = 14 * 24 * 60 * 60 * 1000;
@@ -16,13 +16,13 @@ export function DraftedCard({ memberId, league, rosterIds }: { memberId: number;
         () =>
             league.autodraftCompletedAt !== null &&
             season.now.getTime() - new Date(league.autodraftCompletedAt).getTime() < SHOW_FOR_MS &&
-            draftedCardPending(memberId)
+            !tipSeen(`drafted:${memberId}`)
     );
     const [top, setTop] = useState<number[] | null>(null);
 
     useEffect(() => {
         if (!open) return;
-        markDraftedCardSeen(memberId);
+        markTipSeen(`drafted:${memberId}`);
         // Without the list the card still works, just without the count.
         loadDraftListIds(memberId)
             .then((ids) => setTop(ids.slice(0, league.rosterSize)))

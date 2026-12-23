@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Button, Dialog, LinkSimpleIcon, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
 import type { LeagueMembership } from '../lib/api';
 import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
-import { finishLeagueListTip, leagueListTipPending, type LeagueListTip } from '../lib/firstRun';
+import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { ordinal } from '../lib/lineups';
 import { useSeason } from '../lib/SeasonContext';
 import { LineupIcon } from './LineupIcons';
@@ -13,6 +13,7 @@ import { SpotlightTour } from './SpotlightTour';
 export const LEAGUE_SHEET_QUERY = '(max-width: 640px), (max-height: 500px)';
 
 /** The first-time tips. Each points at the first league it's about. */
+type LeagueListTip = 'lineups' | 'place';
 const tipStep = (tip: LeagueListTip) =>
     tip === 'lineups'
         ? { targets: ['.league-sheet [data-tip="lineups"]'], title: 'A nudge to set lineups', body: 'This symbol means your lineups for the upcoming week still need to be set.' }
@@ -111,10 +112,10 @@ export function LeagueSheet({
     const userId = memberships[0]?.userId;
     useEffect(() => {
         if (!ready || !settled || !userId) return;
-        setTips((['lineups', 'place'] as const).filter((tip) => leagueListTipPending(tip, userId) && listRef.current?.querySelector(`[data-tip="${tip}"]`)));
+        setTips((['lineups', 'place'] as const).filter((tip) => !tipSeen(`league-list-${tip}`) && listRef.current?.querySelector(`[data-tip="${tip}"]`)));
     }, [ready, settled, userId]);
     const endTips = () => {
-        for (const tip of tips) finishLeagueListTip(tip, userId);
+        for (const tip of tips) markTipSeen(`league-list-${tip}`);
         setTips([]);
         (listRef.current?.querySelector<HTMLElement>('[aria-current]') ?? listRef.current?.querySelector<HTMLElement>('button'))?.focus();
     };

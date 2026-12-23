@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam, putUp } from '../lib/world.mjs';
-import { expect, fitsAcross, test } from './fixtures';
+import { expect, fitsAcross, seeTipsAgain, test } from './fixtures';
 
 const WEEK = 4; // The open week in the "season" copy.
 
@@ -254,7 +254,7 @@ test('tips explain the lineups symbol and your place, once each', async ({ visit
     await putUp(db, teams[0], 1, 'vault', [1]);
     await putUp(db, teams[0], WEEK, 'vault', [1]);
     const page = await visit(`/leagues/${teams[0].id}/leaderboard`, me);
-    const bringBack = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('gymcord-fre-league-list')).forEach((k) => localStorage.removeItem(k)));
+    const bringBack = () => seeTipsAgain(page, db, me);
     await bringBack();
     await openSwitcher(page);
     const lineups = page.getByRole('dialog', { name: 'A nudge to set lineups' });
