@@ -199,6 +199,9 @@ function rankSeason(teams: LeagueTeam[], weeks: Map<number, Map<number, TeamWeek
     return new Map(rows.map((r, i) => [r.id, { rank: ranks[i], total: r.total, droppedWeek: r.droppedWeek, wins: r.wins }]));
 }
 
+/** Whether any team in the league has a score yet, in any week. */
+export const anyScored = (weeks: Map<number, Map<number, TeamWeek>>) => Array.from(weeks.values()).some((byWeek) => Array.from(byWeek.values()).some((w) => w.scored > 0));
+
 export function buildStandings(teams: LeagueTeam[], weeks: Map<number, Map<number, TeamWeek>>, week: number, rules: SeasonRules = EVERY_WEEK): StandingRow[] {
     if (teams.length === 0) return [];
     const now = rankSeason(teams, weeks, week, rules);

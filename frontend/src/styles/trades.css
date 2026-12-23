@@ -2,6 +2,8 @@
 .tr { display: flex; flex-direction: column; gap: 16px; }
 .tr-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .tr-title { margin: 0; font-size: 1.6rem; font-weight: 800; }
+.tr-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.tr-links .dl-link { display: inline-flex; align-items: center; }
 .tr-download { display: inline-flex; align-items: center; gap: 6px; }
 .tr-meta { margin: 4px 0 0; color: var(--text-secondary); font-size: 0.88rem; }
 .tr-h2, .tr-card h2 { margin: 0; font-size: 1.05rem; font-weight: 800; }

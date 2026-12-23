@@ -112,6 +112,16 @@ export const RELEASES: Release[] = [
         'League hosts can turn on hard mode for a live draft or an autodraft. It hides gymnasts\u2019 stats on the draft pages from everyone in the league until the draft ends, so you draft from your own knowledge and notes.',
         'In hard mode, a player with no draft list gets a random healthy gymnast each time the site picks for them.'
     ] },
+    { version: 'v0.3.127', date: '2026-12-24', changes: [
+        'Before the season, Leaderboard and Trades say what starts and when.',
+        'Analytics shows an example of what you\u2019ll see once Week 1 scores are in.',
+        'When Week 1 is practice, the Leaderboard shows its standings and says they don\u2019t count toward the season total.',
+        'The Leaderboard opens on the teams, without the league name, settings and week summary above them. Versus and Duel leagues keep their score.',
+        'After the draft, you can open any team from the Leaderboard to see its gymnasts.',
+        'Versus leagues list teams under their side before the season too.'
+    ], fixes: [
+        'Trades said everything opens when the season starts, even in leagues where waivers start later.'
+    ] },
     { version: 'v0.3.126', date: '2026-12-24', changes: [
         'Tips and pop-ups you\u2019ve already seen stay away on all your devices, not just the one you saw them on.'
     ] },

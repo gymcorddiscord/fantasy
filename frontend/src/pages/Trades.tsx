@@ -2,11 +2,10 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Dialog, DownloadSimpleIcon, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { api, AVERAGES_SEASON, Gymnast, LeagueMembership } from '../lib/api';
-import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
-import { effectiveWeek, formatCountdown, formatLock, formatWhen, lockAt } from '../lib/season';
+import { effectiveWeek, firstWaiverRun, formatCountdown, formatLock, formatWhen, lockAt } from '../lib/season';
 import { EVENT_SHORT, EVENTS, Event, fmtScore, ordinal } from '../lib/lineups';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import {
@@ -48,6 +47,7 @@ import { injuryLabel } from '../lib/injury';
 import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolSort } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useDialogFeedback } from '../components/DialogFeedback';
+import { PreseasonCard } from '../components/PreseasonCard';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { classLabel, GymnastSheet, SheetPick, useGymnastSheet } from '../components/GymnastSheet';
@@ -319,54 +319,35 @@ export function Trades() {
 
     const claimsOpenAt = waiversOpenAt(league, season.season);
     const waiversOpen = season.now.getTime() >= claimsOpenAt.getTime();
-    const claimsStart = `Waiver claims start when Week ${league.waiverStartWeek - 1} locks, ${formatLock(claimsOpenAt)}.`;
-    const requestsStart = `Trade requests open when Week 1 locks, ${formatLock(lockAt(season.season, 1))}.`;
-    const tradesStart = !isWaiver ? requestsStart : league.waiverStartWeek > 2 && reqOpen ? `${requestsStart} ${claimsStart}` : claimsStart;
+    const requestsOpenAt = lockAt(season.season, 1);
     const seasonOverCard = (
         <section className="tr-card tr-empty">
             <h2>The season is over</h2>
             <p>Rosters are final. You can still see every move from this season in History.</p>
         </section>
     );
-    const preseasonCard = (
-        <section className="tr-card tr-empty">
-            <span className="tr-kicker">Preseason</span>
-            <h2>Trades open when the season starts</h2>
-            {isPreDraft(league) ? (
-                <p>
-                    {draftWhen(league, season.now)} {tradesStart}
-                </p>
-            ) : league.draftStyle !== 'previously_drafted' ? (
-                <p>Your team is set from the draft. {tradesStart}</p>
-            ) : league.placeholders ? (
-                <p>Rosters are locked. {tradesStart}</p>
-            ) : (
-                <p>
-                    {tradesStart} Until then, add and drop gymnasts on the Draft tab. Whoever adds a gymnast first gets her.
-                </p>
-            )}
-            {/* The Draft tab goes away once a draft on the site is done, so there's no roster page to send people to. */}
-            {!isPreDraft(league) && league.draftStyle !== 'previously_drafted' ? (
-                <Link to={`/leagues/${membership.id}/lineups`} className="tr-cta">
-                    Set your Week 1 lineup
-                </Link>
-            ) : (
-                <Link to={`/leagues/${membership.id}`} className="tr-cta">
-                    {isPreDraft(league) ? 'Go to my draft list' : 'Go to my roster'}
-                </Link>
-            )}
-        </section>
+    // Teams that add their own gymnasts can still change them until Week 1 locks.
+    const untilThen =
+        league.draftStyle !== 'previously_drafted' ? '' : league.placeholders ? ' Rosters are locked until then.' : ' Until Week 1 locks, add and drop gymnasts on the Draft tab.';
+    const waiversCard = (
+        <PreseasonCard membership={membership} title={`Waivers open after Week ${league.waiverStartWeek - 1} locks`} at={claimsOpenAt}>
+            The first waivers run <span className="pre-nowrap">{formatLock(firstWaiverRun(league.waiverProcessDay, league.waiverStartWeek, season.season))}.</span>{untilThen}
+        </PreseasonCard>
+    );
+    const injuryOnly = isWaiver && !league.anyReasonSwaps;
+    const requestsCard = (
+        <PreseasonCard membership={membership} title={`${injuryOnly ? 'Injury trades' : 'Trade requests'} open after Week 1 locks`} at={requestsOpenAt}>
+            {isCommish ? 'Then teams can ask you' : 'Then you can ask your league host'} to replace a gymnast{injuryOnly && " who's hurt or has left her school's roster"} with someone from the draft pool.{untilThen}
+        </PreseasonCard>
     );
 
     return (
         <ContribContext.Provider value={contrib}>
         <main className="page page--wide tr">
             <header className="tr-head">
-                <div>
-                    <h1 className="tr-title">Trades</h1>
-                    <p className="tr-meta">
-                        {league.name} · <Link to={`/leagues/${membership.id}/info`}>Trade rules</Link>
-                    </p>
+                <h1 className="sr-only">Trades</h1>
+                <div className="tr-links">
+                    <Link to={`/leagues/${membership.id}/info`} className="dl-link">Trade rules</Link>
                     <button type="button" className="dl-link tr-download" disabled={savingPool} onClick={downloadPool}>
                         <DownloadSimpleIcon size={18} /> Download the draft pool
                     </button>
@@ -383,12 +364,6 @@ export function Trades() {
             )}
 
             {league.otherTradeRules && !seasonOver && <p className="tr-rules-line">House rules: {league.otherTradeRules}</p>}
-
-            {!rostersLocked && league.tradeMode !== 'none' && (shown === 'history' || shown === 'commish') && (
-                <p className="tr-preseason-note" role="status">
-                    {tradesStart}
-                </p>
-            )}
 
             {shown === 'waivers' &&
                 (league.tradeMode !== 'waiver' ? (
@@ -410,7 +385,7 @@ export function Trades() {
                         )}
                     </section>
                 ) : !rostersLocked ? (
-                    preseasonCard
+                    waiversCard
                 ) : seasonOver ? (
                     seasonOverCard
                 ) : !waiversOpen ? (
@@ -436,7 +411,7 @@ export function Trades() {
                     />
                 ))}
 
-            {shown === 'requests' && reqOpen && !rostersLocked && preseasonCard}
+            {shown === 'requests' && reqOpen && !rostersLocked && requestsCard}
             {shown === 'requests' && reqOpen && seasonOver && seasonOverCard}
             {shown === 'requests' && reqOpen && rostersLocked && !seasonOver && (
                 <RequestsPanel
@@ -454,7 +429,7 @@ export function Trades() {
             {shown === 'commish' && isCommish && (
                 <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh}>
                     {inactive.teams.length > 0 && <InactiveTeams leagueId={league.id} teams={inactive.teams} week={season.week} onChanged={refresh} />}
-                    {reqOpen && <ReviewQueue beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
+                    {reqOpen && <ReviewQueue opensAt={rostersLocked ? null : requestsOpenAt} beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
                 </CommishPanel>
             )}
 
@@ -1456,7 +1431,7 @@ function CommishPanel({
             {league.tradeMode === 'waiver' && phase !== 'postseason' && !waiversOpen && (
                 <section className="tr-card">
                     <h2 className="tr-h2">Waivers</h2>
-                    <p className="tr-muted">Waivers start in Week {league.waiverStartWeek}. Until then nobody can put in claims.</p>
+                    <p className="tr-muted">Claims open when Week {league.waiverStartWeek - 1} locks, {formatLock(waiversOpenAt(league, season))}.</p>
                 </section>
             )}
             {league.tradeMode === 'waiver' && phase !== 'postseason' && waiversOpen && (
