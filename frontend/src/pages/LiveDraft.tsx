@@ -11,6 +11,7 @@ import { loadDraftListIds } from '../lib/draftList';
 import { inPool, PoolLimit, siteChoice } from '../lib/draftPool';
 import {
     bestAvailable,
+    shuffled,
     DraftPick,
     draftReducer,
     DraftState,
@@ -181,6 +182,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                     phase: 'lobby',
                     teams,
                     order: m?.league.draftOrder ?? 'snake',
+                    random: true,
                     rounds: m?.league.rosterSize ?? 20,
                     seconds: 60,
                     picks: [],
@@ -313,7 +315,7 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
         here: null,
         autopickers: new Set(s.autopick ? [myTeamId] : []),
         settings: (patch) => dispatch({ type: 'settings', patch }),
-        start: () => dispatch({ type: 'start', at: Date.now() }),
+        start: () => dispatch({ type: 'start', at: Date.now(), teams: s.random ? shuffled(s.teams) : s.teams }),
         pick: async (gymnastId) => {
             dispatch({ type: 'pick', n, gymnastId, auto: false, at: Date.now() });
             return true;
@@ -324,7 +326,7 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
         setList: (list) => dispatch({ type: 'list', list }),
         setAutopick: (on) => dispatch({ type: 'autopick', on }),
         skipAhead,
-        startOver: () => dispatch({ type: 'reset', state: { ...fresh, order: s.order, seconds: s.seconds, teams: s.teams } })
+        startOver: () => dispatch({ type: 'reset', state: { ...fresh, order: s.order, random: s.random, seconds: s.seconds, teams: s.teams } })
     };
     return <DraftRoom setup={setup} draft={draft} />;
 }
@@ -775,14 +777,6 @@ function Lobby({
         [next[i], next[i + dir]] = [next[i + dir], next[i]];
         onSettings({ teams: next });
     }
-    function shuffle() {
-        const next = [...s.teams];
-        for (let i = next.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [next[i], next[j]] = [next[j], next[i]];
-        }
-        onSettings({ teams: next });
-    }
     const top = s.list.slice(0, 3).map((id) => byId.get(id)).filter((g): g is Gymnast => Boolean(g));
 
     return (
@@ -805,22 +799,34 @@ function Lobby({
                 <section className="tr-card">
                     <div className="tr-card__head">
                         <h2>Draft order</h2>
-                        {isHost && (
-                            <button type="button" className="tr-text-btn ld-quiet" onClick={shuffle}>
+                        {isHost && !s.random && (
+                            <button type="button" className="tr-text-btn ld-quiet" onClick={() => onSettings({ teams: shuffled(s.teams) })}>
                                 Shuffle
                             </button>
                         )}
                     </div>
+                    {isHost && (
+                        <SegmentedToggle
+                            size="sm"
+                            value={s.random ? 'random' : 'set'}
+                            onChange={(v: 'random' | 'set') => onSettings(v === 'random' ? { random: true } : { random: false, teams: s.teams })}
+                            options={[
+                                { value: 'random', label: 'Random' },
+                                { value: 'set', label: 'Set it myself' }
+                            ]}
+                        />
+                    )}
+                    {s.random && <p className="tr-fine">The site draws the team order when {isHost ? 'you start' : 'your league host starts'} the draft.</p>}
                     <ol className="ls-order">
                         {s.teams.map((t, i) => (
                             <li key={t.id}>
-                                <span className="ls-order__n">{i + 1}</span>
+                                {!s.random && <span className="ls-order__n">{i + 1}</span>}
                                 <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
                                 <span className="ls-order__name">
                                     {t.name} {t.id === myTeamId && t.name !== 'You' && <span className="tr-you">You</span>}
                                     {here?.has(t.id) && t.id !== myTeamId && <span className="ls-fine"> · Here</span>}
                                 </span>
-                                {isHost && (
+                                {isHost && !s.random && (
                                     <>
                                         <button type="button" aria-label={`Move ${t.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                                             ↑
@@ -845,7 +851,7 @@ function Lobby({
                                 <span>{DRAFT_ORDER_OPTIONS.find((o) => o.value === s.order)?.label}</span>
                             )}
                         </div>
-                        <Rounds s={s} myTeamId={myTeamId} />
+                        {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
                         <div className="ls-field">
                             <span className="ls-label">Time for each pick</span>
                             {isHost ? (

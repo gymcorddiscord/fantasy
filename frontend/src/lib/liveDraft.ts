@@ -36,6 +36,8 @@ export interface DraftState {
     phase: 'lobby' | 'live' | 'done';
     teams: DraftTeam[];
     order: DraftOrder;
+    /** The site draws the team order when the draft starts, so the order in `teams` isn't final yet. */
+    random?: boolean;
     rounds: number;
     seconds: number;
     picks: DraftPick[];
@@ -52,8 +54,8 @@ export interface DraftState {
 }
 
 export type DraftAction =
-    | { type: 'settings'; patch: Partial<Pick<DraftState, 'order' | 'seconds' | 'teams'>> }
-    | { type: 'start'; at: number }
+    | { type: 'settings'; patch: Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams'>> }
+    | { type: 'start'; at: number; teams?: DraftTeam[] }
     | { type: 'pick'; n: number; gymnastId: number; auto: boolean; at: number }
     | { type: 'pickMany'; picks: DraftPick[]; at: number }
     | { type: 'pause'; at: number }
@@ -62,6 +64,16 @@ export type DraftAction =
     | { type: 'list'; list: number[] }
     | { type: 'autopick'; on: boolean }
     | { type: 'reset'; state: DraftState };
+
+/** The same things in a random order. */
+export function shuffled<T>(items: T[]): T[] {
+    const next = [...items];
+    for (let i = next.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [next[i], next[j]] = [next[j], next[i]];
+    }
+    return next;
+}
 
 export function totalPicks(s: Pick<DraftState, 'teams' | 'rounds'>): number {
     return s.teams.length * s.rounds;
@@ -108,7 +120,7 @@ export function draftReducer(s: DraftState, a: DraftAction): DraftState {
         case 'settings':
             return s.phase === 'lobby' ? { ...s, ...a.patch } : s;
         case 'start':
-            return s.phase === 'lobby' ? { ...s, phase: 'live', picks: [], endsAt: a.at + s.seconds * 1000, pausedMs: null } : s;
+            return s.phase === 'lobby' ? { ...s, phase: 'live', teams: a.teams ?? s.teams, picks: [], endsAt: a.at + s.seconds * 1000, pausedMs: null } : s;
         case 'pick':
             // `n` guards against two picks landing on one turn (a tap just as the clock runs out).
             if (s.phase !== 'live' || a.n !== s.picks.length || s.picks.some((p) => p.gymnastId === a.gymnastId)) return s;

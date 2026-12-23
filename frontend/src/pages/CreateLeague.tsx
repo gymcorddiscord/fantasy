@@ -276,7 +276,7 @@ export function CreateLeague() {
     const discordOn = useDiscordPosting();
     const [draftStyle, setDraftStyle] = useState<DraftStyle>('previously_drafted');
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
-    const [firstPick, setFirstPick] = useState<'joined' | 'random'>('joined');
+    const [firstPick, setFirstPick] = useState<'joined' | 'random'>('random');
     // Null until the host picks a time, so the default follows the draft type and the clock.
     const [pickedDraftStart, setPickedDraftStart] = useState<Date | null>(null);
     const autodraftStart = pickedDraftStart ?? defaultDraftStart(draftStyle);
@@ -330,7 +330,7 @@ export function CreateLeague() {
     const waiverStartWeek = Math.max(firstStart, Number(waiverStart));
     const pickOrderNow =
         DRAFT_ORDER_OPTIONS.find((o) => o.value === draftOrder)!.label.split(' (')[0] +
-        (draftStyle === 'autodraft' ? (firstPick === 'random' ? ', random team first' : ', first to join goes first') : '');
+        (firstPick === 'random' ? ', teams in random order' : ', first to join goes first');
     const waiverOrderNow = WAIVER_PRIORITY_OPTIONS.find((o) => o.value === waiverPriority)!.label.split(':')[0];
     const injuryNow = manualInjuryTrades === 'No' ? 'no injury swaps' : seasonEndingOnly === 'Yes' ? 'season-ending swaps' : 'injury swaps';
 
@@ -365,7 +365,7 @@ export function CreateLeague() {
                 draftStyle,
                 draftOrder: draftsOnSite ? draftOrder : null,
                 autodraftStartAt: draftsOnSite ? autodraftStart : null,
-                randomDraftOrder: draftStyle === 'autodraft' && firstPick === 'random',
+                randomDraftOrder: draftsOnSite && firstPick === 'random',
                 tradeMode: tradeMode === 'both' ? 'waiver' : tradeMode,
                 manualInjuryTrades: tradeMode === 'both' || manualInjuryTrades === 'Yes',
                 seasonEndingOnly: tradeMode !== 'both' && seasonEndingOnly === 'Yes',
@@ -753,7 +753,6 @@ export function CreateLeague() {
                                                     })}
                                                 </div>
                                             </div>
-                                            {draftStyle === 'autodraft' && (
                                                 <div className="toggle-block">
                                                     <Text size="caption" tone="secondary">
                                                         Which team goes first?
@@ -763,17 +762,16 @@ export function CreateLeague() {
                                                         value={firstPick}
                                                         onChange={setFirstPick}
                                                         options={[
-                                                            { value: 'joined', label: 'First to join' },
-                                                            { value: 'random', label: 'Random' }
+                                                            { value: 'random', label: 'Random' },
+                                                            { value: 'joined', label: 'First to join' }
                                                         ]}
                                                     />
                                                     <Text size="caption" tone="secondary">
                                                         {firstPick === 'random'
-                                                            ? 'The site draws the team order when the draft runs.'
+                                                            ? `The site draws the team order when ${draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}. You can change it in League settings.`
                                                             : 'Teams pick in the order they join. You can change it in League settings.'}
                                                     </Text>
                                                 </div>
-                                            )}
                                             </MoreOptions>
                                         </>
                                     )}

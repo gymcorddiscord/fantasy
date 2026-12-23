@@ -226,8 +226,8 @@ export function LeagueInfo() {
                                 <Rule label="Draft time">{league.autodraftStartAt ? formatLock(new Date(league.autodraftStartAt)) : 'Not set yet'}</Rule>
                             )
                         )}
-                        {league.draftStyle === 'autodraft' && league.randomDraftOrder && (
-                            <Rule label="Team order">{drafted ? 'Drawn at random when the draft ran.' : 'Drawn at random when the draft runs.'}</Rule>
+                        {league.draftStyle !== 'previously_drafted' && league.randomDraftOrder && (
+                            <Rule label="Team order">{drafted ? `Drawn at random when the draft ${league.draftStyle === 'live' ? 'started' : 'ran'}.` : `Drawn at random when the draft ${league.draftStyle === 'live' ? 'starts' : 'runs'}.`}</Rule>
                         )}
                         <Rule label="Size">Each team has up to {league.rosterSize} gymnasts. No two teams in the league can have the same gymnast.</Rule>
                         <Rule label="Draft pool">
