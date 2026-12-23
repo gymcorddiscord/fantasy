@@ -162,6 +162,19 @@
 .ld-side .ea__events li { background: var(--bg-2); }
 .ld-side .ls-order .tr-g > .tr-chip:last-child { margin-right: 0; }
 
+/* Your partner or side, in a Duel or Versus league */
+.ld-group { margin: 0; font-size: 0.9rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ld-group strong { color: var(--text-primary); }
+.ld-done__say .ld-group { margin: -4px 0 6px; font-size: 1rem; }
+.ld-pin--small .ld-group { display: none; }
+.ld-with { display: block; font-size: 0.82rem; font-weight: 400; color: var(--text-tertiary); }
+/* With partners or sides in it, the team picker gets the whole width, and long names wrap inside it. */
+.tr-card__head:has(.ld-teampick--with) { flex-wrap: wrap; }
+.ld .ld-teampick--with { flex: 1 0 100%; width: auto; max-width: none; }
+.ld-teampick--with :is(.gds-dropdown, .gds-dropdown__trigger) { width: 100%; }
+.ld-teampick--with .gds-dropdown__menu { left: 0; right: 0; min-width: 0; box-sizing: border-box; }
+.ld-teampick--with .gds-dropdown__item { white-space: normal; overflow-wrap: anywhere; }
+
 /* before the draft */
 .lw-list, .lw-rules { grid-column: 1; }
 .lw-who { grid-column: 2; grid-row: 1 / span 2; }

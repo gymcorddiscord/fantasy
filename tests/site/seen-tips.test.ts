@@ -15,8 +15,16 @@ async function drafted(db: Client) {
 test('What you’ve seen on one device doesn’t show on another', async ({ visit, db }) => {
     const { me, id, lineups } = await drafted(db);
     const phone = await visit(lineups, me);
-    await expect(phone.getByRole('region', { name: 'Your team is drafted' })).toBeVisible();
+    const card = phone.getByRole('region', { name: 'Your team is drafted' });
+    await expect(card).toBeVisible();
     await expect(phone.locator('.lu-glow')).toHaveCount(2);
+    // Looking at the card isn't closing it: it's still there next time, until the X.
+    await expect.poll(() => onAccount(db, me)).toContain('lineup-menus');
+    await phone.reload();
+    await expect(card).toBeVisible();
+    expect(await onAccount(db, me)).not.toContain(`drafted:${id}`);
+    await card.getByRole('button', { name: 'Close' }).click();
+    await expect(card).toHaveCount(0);
     await expect.poll(() => onAccount(db, me)).toEqual(expect.arrayContaining([`drafted:${id}`, 'lineup-menus']));
     expect(await phone.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('unsaved-tips')))).toEqual([]);
 
@@ -73,6 +81,7 @@ test('A tip stays away when saving fails, and is saved on a later visit', async 
     await page.goto(`/fantasy/#${lineups}`);
     await expect(card).toBeVisible();
     await expect(page.locator('.lu-glow')).toHaveCount(2);
+    await card.getByRole('button', { name: 'Close' }).click();
     await expect.poll(() => tries).toBeGreaterThan(0);
     for (const working of [false, true]) {
         if (working) await page.unroute('**/rpc/mark_tips_seen');
@@ -93,8 +102,8 @@ test('An account without a list shows no tips, rather than the same ones every t
         const { seen_tips: _, ...profile } = await answer.json();
         return route.fulfill({ response: answer, json: profile });
     });
+    await page.goto('/fantasy/favicon.png'); // so the next page starts fresh
     await page.goto(`/fantasy/#${lineups}`);
-    await page.reload();
     await expect(page.getByRole('button', { name: 'Lineup options' })).toBeVisible();
     await page.waitForTimeout(1200);
     await expect(page.locator('.lu-glow')).toHaveCount(0);
