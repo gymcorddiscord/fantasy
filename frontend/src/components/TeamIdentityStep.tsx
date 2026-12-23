@@ -3,8 +3,7 @@ import { TextField, Heading, Text, CheckIcon } from 'gymcord-design-system';
 import { firstSwatches, markOn, TEAM_COLOR_SWATCHES } from '../lib/teamColors';
 import { LeagueBadge } from './LeagueBadge';
 import { LeagueIcon } from '../lib/api';
-
-const MAX_TEAM_NAME_LENGTH = 30;
+import { limitName, nameCount } from '../lib/names';
 
 export interface TeamIdentityStepProps {
     teamName: string;
@@ -68,10 +67,10 @@ export function TeamIdentityStep({
             <TextField
                 label="Team name"
                 value={teamName}
-                onChange={(v) => onTeamNameChange(v.slice(0, MAX_TEAM_NAME_LENGTH))}
+                onChange={(v) => onTeamNameChange(limitName(v, teamName))}
                 placeholder="e.g. Vault Vixens"
                 error={teamNameError ?? undefined}
-                helperText={teamNameError ? undefined : nameLocked ?? (compact && teamName.length < 20 ? undefined : `${teamName.length}/${MAX_TEAM_NAME_LENGTH}`)}
+                helperText={teamNameError ? undefined : nameLocked ?? nameCount(teamName, compact)}
                 disabled={disabled || Boolean(nameLocked)}
             />
 

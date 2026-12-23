@@ -11,26 +11,31 @@
 .league-sheet .gds-dialog__actions { flex-shrink: 0; gap: 8px; padding: 12px; border-top: 1px solid var(--border-default); }
 .league-sheet .gds-dialog__actions .gds-button { flex: 1 1 0; min-width: 0; min-height: 48px; padding-inline: 8px; }
 
-/* Rows (sized in LeagueSheet.tsx) are 64px with room to spare, and shrink to 44px so more leagues fit before the list scrolls. */
-.league-sheet__list { flex: 1 1 0; min-height: 0; display: grid; align-content: start; margin: 0; padding: 0; list-style: none; }
+/* Rows (sized in LeagueSheet.tsx) are 64px, and shrink to 56px so more leagues fit before the list scrolls. */
+.league-sheet__list { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; margin: 0; padding: 0; list-style: none; }
 .league-sheet__list > li { display: flex; }
 .league-sheet__row {
-    flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 2px 12px;
+    flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 9px 12px;
     border: 0; border-radius: 12px; background: transparent; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer;
 }
 .league-sheet__row[aria-current] { background: var(--selected-bg, var(--bg-3)); }
 .league-sheet__row:active { background: var(--bg-3); }
 .league-sheet__row:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
-.league-sheet__row > svg { flex: none; }
+/* "New" follows the name, so the places on the right line up. */
+.league-sheet__name { min-width: 0; display: flex; align-items: center; gap: 8px; }
+.league-sheet__name > :not(.league-sheet__team) { flex: none; }
 .league-sheet__badge { flex: none; width: 36px; height: 36px; border-radius: var(--radius-sm); overflow: hidden; }
 .league-sheet__text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+/* Names saved before the 28 character limit end in "..." so every league keeps to two lines. */
+.league-sheet__team, .league-sheet__league { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .league-sheet__team { font-size: 16px; line-height: 20px; font-weight: 700; }
 .league-sheet__league { font-size: 14px; line-height: 18px; color: var(--text-secondary); }
 .league-sheet__head { align-items: flex-end; padding: 0 12px 4px; }
 .league-sheet__head h4 { margin: 0; font-size: 14px; line-height: 18px; font-weight: 400; color: var(--text-secondary); }
-.league-sheet__place { flex: none; font-size: 14px; line-height: 18px; color: var(--text-secondary); }
-.league-sheet__need { flex: none; max-width: 96px; text-align: right; font-size: 14px; line-height: 18px; font-weight: 700; color: #ffb020; }
-[data-theme='light'] .league-sheet__need { color: #b45309; }
+/* Your place, or the symbol of the tab that needs you. */
+.league-sheet__place { flex: none; display: flex; align-items: center; gap: 4px; font-size: 14px; line-height: 18px; color: var(--text-secondary); }
+/* Both symbols have 3px of empty space on their right. Without it, they line up with the places. */
+.league-sheet__place svg { margin-right: -3px; }
 @media (max-width: 350px) { .league-sheet .gds-dialog__actions .gds-button { padding-inline: 4px; gap: 6px; font-size: 14px; white-space: nowrap; } }
 
 /* "New" on a league just joined or created, on phones and in the computer menu. The header button shows the plain name. */
@@ -45,7 +50,7 @@
 .league-sheet .gds-dialog { position: relative; }
 .league-sheet__edit {
     position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 60px); height: 44px; padding: 0 12px;
-    border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+    border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
 
 /* Edit order (components/LeagueOrder.tsx): full screen on phones, a pop-up on computers. */
@@ -57,12 +62,12 @@
     flex: none; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-weight: 700;
     text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
-.league-order__list { margin: 0; padding: 0; list-style: none; display: grid; align-content: start; }
-.league-order.league-sheet .league-order__list { flex: 1 1 0; min-height: 0; grid-auto-rows: minmax(min-content, 56px); }
-.league-order__list li { display: flex; align-items: center; min-width: 0; min-height: 48px; padding-right: 4px; border-radius: 12px; user-select: none; -webkit-user-select: none; }
+.league-order__list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.league-order.league-sheet .league-order__list { flex: 1 1 0; min-height: 0; grid-auto-rows: minmax(min-content, 60px); }
+.league-order__list li { display: flex; align-items: center; min-width: 0; min-height: 56px; padding-right: 4px; border-radius: 12px; user-select: none; -webkit-user-select: none; }
 .league-order__list :is(.league-order__row--open, .dls__row--drag) { background: var(--bg-3); }
 .league-order__pick {
-    flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 2px 4px 2px 12px;
+    flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; padding: 9px 4px 9px 12px;
     border: 0; border-radius: 12px; background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer;
 }
 .league-order__arrow { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-primary); cursor: pointer; }

@@ -6,6 +6,7 @@ import { InactiveTeam } from '../lib/inactiveTeams';
 import { handOverLeague, hostToolError, removeTeam, renameTeam } from '../lib/hostTools';
 import { isPreDraft } from '../lib/predraft';
 import { LeagueTeam } from '../lib/standings';
+import { limitName, nameCount } from '../lib/names';
 
 type Step = 'pick' | 'rename' | 'host' | 'remove';
 
@@ -83,7 +84,7 @@ export function ManageTeamDialog({
                 )}
             >
                 <div className="mt">
-                    <TextField label="Team name" value={name} onChange={(v) => { setName(v.slice(0, 30)); setError(null); }} error={error ?? undefined} helperText={`${name.length}/30`} disabled={busy} />
+                    <TextField label="Team name" value={name} onChange={(v) => { setName(limitName(v, name)); setError(null); }} error={error ?? undefined} helperText={nameCount(name)} disabled={busy} />
                     <label className="ls-check">
                         <input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} disabled={busy} />
                         Don’t let {team.ownerName} change it

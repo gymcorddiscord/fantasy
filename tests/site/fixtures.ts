@@ -35,7 +35,8 @@ export const test = base.extend<Fixtures>({
                     if (sessionStorage.getItem('test-login')) return;
                     sessionStorage.setItem('test-login', '1');
                     if (login) localStorage.setItem('sb-localhost-auth-token', login);
-                    if (id) localStorage.setItem(`gymcord-fre-switchers-done:${id}`, '1');
+                    // First-time tips stay out of the way. Their own tests bring them back.
+                    if (id) for (const tip of ['switchers-done', 'league-list-lineups', 'league-list-place']) localStorage.setItem(`gymcord-fre-${tip}:${id}`, '1');
                 },
                 [who ? JSON.stringify(session(who.id, who.name, who.since)) : '', who?.id ?? '']
             );

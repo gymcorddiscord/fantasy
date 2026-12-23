@@ -108,6 +108,15 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.119', date: '2026-12-23', designFixes: [
         'The X that closes a gymnast\u2019s stats has more room beside the scrollbar.'
     ] },
+    { version: 'v0.3.118', date: '2026-12-23', changes: [
+        'The Draft, Lineups, Leaderboard and Analytics tabs have new icons.',
+        'In your league list on phones, a small gray symbol shows what a league needs: the Lineups symbol for a lineup to set or, for hosts, the Trades symbol for trades to review.',
+        'The first time you open that list, short tips explain the Lineups symbol and your place.',
+        'New league and team names can be up to 28 characters. Longer names you already have stay as they are.'
+    ], designFixes: [
+        'In your league list on phones, each name keeps to one line. Longer ones end in "...".',
+        'The league you\u2019re in has a gray background and no check, so your places line up. Every league has more room.'
+    ] },
     { version: 'v0.3.115', date: '2026-12-23', changes: [
         'On phones, your league\u2019s icon moved to the left corner, where the Gymcord logo was. It has more room around it, so it\u2019s easier to tap when you want to change leagues.',
         'The week in the header is bigger on phones, and it sits in the middle of the screen.'

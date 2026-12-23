@@ -46,6 +46,8 @@ test('your draft list works from the waiting page to your pick', async ({ visit,
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByText(name)).toBeVisible();
 
+    // Until everyone is here, starting asks first.
+    await expect(page.getByText('2 of 2 players are here')).toBeVisible();
     await page.getByRole('button', { name: 'Start the draft' }).click();
     const picks = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);
     const next = info.project.name === 'phone' ? page.getByRole('button', { name: `Draft ${name}, next on your list` }) : page.locator('.ld-side').getByRole('button', { name: `Draft ${name}` });

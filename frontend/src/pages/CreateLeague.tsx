@@ -40,6 +40,7 @@ import '../styles/groups.css';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, PoolLimit, useDraftPool } from '../lib/draftPool';
 import { PoolLimitField } from '../components/PoolLimitField';
+import { limitName, nameCount } from '../lib/names';
 
 const STEP_TITLES = ['Name your league', 'Pick a format', 'How do teams score?', 'How are you drafting?', 'How do rosters change after the draft?'];
 
@@ -576,7 +577,8 @@ export function CreateLeague() {
                                 <TextField
                                     label="League name"
                                     value={leagueName}
-                                    onChange={setLeagueName}
+                                    onChange={(v) => setLeagueName(limitName(v, leagueName))}
+                                    helperText={nameCount(leagueName, true)}
                                     placeholder="e.g. Gymopoly"
                                     disabled={submitting}
                                 />

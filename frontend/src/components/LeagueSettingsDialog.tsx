@@ -15,6 +15,7 @@ import { TeamBadge } from './TeamBadge';
 import { formatChanged, formatDraft, formatProblem, FormatSettings, movedTeams } from './FormatSettings';
 import { saveFormat, sideLabels } from '../lib/groups';
 import { tradeErrorMessage } from '../lib/trades';
+import { limitName, nameCount } from '../lib/names';
 
 type Section = 'basics' | 'format' | 'scoring' | 'trades' | 'order';
 
@@ -230,7 +231,7 @@ export function LeagueSettingsDialog({
 
                 {section === 'basics' && (
                     <div className="ls-section">
-                        <TextField label="League name" value={name} onChange={setName} />
+                        <TextField label="League name" value={name} onChange={(v) => setName(limitName(v, name))} helperText={nameCount(name)} />
                         <span className="ls-label">Icon</span>
                         <LeagueIconList value={icon} onChange={setIcon} />
                         <div className="ls-delete">
