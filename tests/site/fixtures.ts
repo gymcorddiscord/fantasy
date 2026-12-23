@@ -2,6 +2,7 @@ import { expect, test as base, type Browser, type Page } from '@playwright/test'
 import pg from 'pg';
 import { PORTS } from '../lib/ports.mjs';
 import { session } from '../lib/stack.mjs';
+import { REPORT, watchScrollEdges } from './scrollbar';
 
 export type Moment = 'preseason' | 'season';
 type Person = { id: string; name: string; since?: string };
@@ -43,7 +44,9 @@ export const test = base.extend<Fixtures>({
                 problems.push(`Asked for ${route.request().url()}`);
                 return route.abort();
             });
+            await context.addInitScript(watchScrollEdges, REPORT);
             const page = await context.newPage();
+            page.on('console', (m) => m.text().startsWith(REPORT) && problems.push(m.text()));
             page.on('pageerror', (e) => problems.push(`Error on ${page.url()}: ${e.message}`));
             // The database refusing something the site puts into words: 409 is already taken, and joining can be refused with a reason.
             page.on('response', (r) => r.status() >= 400 && r.status() !== 409 && !(r.status() === 400 && r.url().includes('/rpc/join_league')) && problems.push(`${r.status()} from ${r.url()}`));
