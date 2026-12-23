@@ -126,6 +126,7 @@ export function JoinLeague() {
                     const problem = await openPartnerLink(parsed).then(() => null, tradeErrorMessage);
                     toast(problem ?? 'You have a partner', problem ? 'warning' : 'success');
                 } else toast(`You're already in ${found.name}`);
+                announceLeaguesChanged(existing);
                 navigate(`/leagues/${existing.id}`);
                 return;
             }
@@ -150,7 +151,7 @@ export function JoinLeague() {
         setGroupError(null);
         try {
             const result = await api.joinLeague(parseJoinCode(code), trimmedName, colors[0], colors[1], { side, ask: partner });
-            announceLeaguesChanged();
+            announceLeaguesChanged(result);
             syncDiscord(league.id);
             setMembership(result);
             setStep('welcome');

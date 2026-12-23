@@ -335,7 +335,7 @@ export function CreateLeague() {
             // Land on the new league underneath the success screen, so closing
             // it (or finishing the roster) shows the league, and the header
             // switchers, ready for the first-run tour.
-            announceLeaguesChanged();
+            announceLeaguesChanged(result.membership);
             if (user) queueSwitcherTour(user.id);
             if (result.membership) navigate(`/leagues/${result.membership.id}`);
             launchConfetti();

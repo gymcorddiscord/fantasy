@@ -1,3 +1,5 @@
+import type { LeagueMembership } from './api';
+
 // First-run tour of the header switchers, shown once after someone creates
 // their first league. State lives in localStorage, per user.
 
@@ -32,9 +34,9 @@ export function finishSwitcherTour(userId: string) {
     }
 }
 
-/** Tell the header to refetch the user's leagues (after create or join). */
-export function announceLeaguesChanged() {
-    window.dispatchEvent(new Event(LEAGUES_CHANGED));
+/** Tell the header to refetch the user's leagues. Pass a league just created or joined, and the switcher lists it without waiting. */
+export function announceLeaguesChanged(added?: LeagueMembership | null) {
+    window.dispatchEvent(new CustomEvent(LEAGUES_CHANGED, { detail: added }));
 }
 
 // Guide to the draft list pop-up, shown the first time someone opens it.
