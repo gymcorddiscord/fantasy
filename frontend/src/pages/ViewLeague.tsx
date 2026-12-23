@@ -323,10 +323,7 @@ export function ViewLeague() {
                     <section className="dls" aria-label="Your roster">
                         <div className="dls__head">
                             <h3 className="dls__title">
-                                Your roster{' '}
-                                <span className="dls__count">
-                                    {rosterRows.length + placeholders}/{league.rosterSize}
-                                </span>
+                                {rosterRows.length + placeholders} of {league.rosterSize} gymnasts
                             </h3>
                             {canAdd && rosterRows.length < league.rosterSize && <Button onClick={() => openRoster(membership.id)}>Add gymnasts</Button>}
                         </div>
@@ -342,7 +339,6 @@ export function ViewLeague() {
                                 gymnasts={gymnasts}
                                 leagueId={membership.leagueId}
                                 memberId={membership.id}
-                                countScore={league.countScore}
                                 placeholders={placeholders}
                                 canRemove={canRemove}
                                 onChange={(next) => setRosterRows(next.map((gymnast) => ({ gymnastId: gymnast.id, gymnast })))}

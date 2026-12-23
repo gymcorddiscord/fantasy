@@ -46,6 +46,13 @@ export const RELEASES: Release[] = [
     ], designFixes: [
         'On phones, your profile photo is now the same size as the league icon across from it.'
     ] },
+    { version: 'v0.3.114', date: '2026-12-23', changes: [
+        'If your league drafted outside the site, tapping the X next to a gymnast on the Draft tab now asks if you\u2019re sure first.',
+        'Your team on the Draft tab has a search icon, so you can find a gymnast by name or school.',
+        'The Draft tab is calmer: lighter scores and icons, a smaller Scoring potential, and a gray Share button there and on Lineups. The heading says how many gymnasts you have, like \u201c12 of 15 gymnasts\u201d.'
+    ], designFixes: [
+        'VT, UB, BB and FX were squeezed together on the Draft tab. They have more space now, on phones and computers.'
+    ] },
     { version: 'v0.3.113', date: '2026-12-23', changes: [
         'On Lineups, every choice in the three-dot menu and in the drop-down for scores and sorting has an icon.',
         'While a week is open, Share your team is in the three-dot menu on Lineups instead of its own button.',

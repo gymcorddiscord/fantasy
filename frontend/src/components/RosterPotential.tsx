@@ -24,7 +24,6 @@ export function RosterPotential({ membership, gymnasts }: { membership: LeagueMe
             {open && (
                 <div className="rp__body">
                     <ScoringPotential gymnasts={gymnasts} upCount={league.upCount} countScore={league.countScore} />
-                    <p className="tr-fine">Those averages are in bold on your roster.</p>
                 </div>
             )}
         </div>
