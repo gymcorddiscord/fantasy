@@ -175,7 +175,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick,
             />
             <GymnastLine g={g} onOpen={actions.open} aaTotal injuryIcon />
             {canPick && (
-                <Button className={`ld-mini${canPick === 'now' ? '' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : canPick === 'school' ? 'Your team already has someone from her school' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
+                <Button className={`ld-mini${canPick === 'now' ? '' : canPick === 'school' ? ' ld-mini--later ld-mini--school' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : canPick === 'school' ? 'Your team already has someone from her school' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft
                 </Button>
             )}

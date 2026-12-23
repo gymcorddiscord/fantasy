@@ -71,6 +71,7 @@ test('phones and laptops in one draft: a pause, an undo, a reload and a no-show'
         if (n === 5) {
             // The host takes the last pick back, which also pauses the draft, and gives it again.
             await host.getByRole('button', { name: 'Undo last pick' }).click();
+            await host.getByRole('button', { name: 'Undo the pick' }).click();
             await expect.poll(count).toBe(n - 1);
             await host.getByRole('button', { name: 'Resume' }).click();
             await expect.poll(count, { timeout: 25_000 }).toBeGreaterThan(n - 1);

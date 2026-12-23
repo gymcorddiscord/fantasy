@@ -119,7 +119,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                         </span>
                     )}
                     {listed && (
-                        <span className="tr-g__mark" title="On your draft list">
+                        <span className="tr-g__mark tr-g__mark--listed" title="On your draft list">
                             <DraftIcon name="bookmark" size={14} />
                             <span className="sr-only">On your draft list</span>
                         </span>
@@ -742,6 +742,7 @@ export function FreeAgentPicker({
     full,
     draftList,
     drafting,
+    onSave,
     myTeam
 }: {
     rostered: Map<number, number>;
@@ -766,6 +767,8 @@ export function FreeAgentPicker({
     full?: boolean;
     /** Your ranked list, to mark who's on it. */
     draftList?: Set<number>;
+    /** Between turns in the live draft: each row has a bookmark that puts her on your draft list or takes her off, and the rest of the row opens her stats. */
+    onSave?: (g: Gymnast) => void;
     /** It's your turn: each row says Draft. */
     drafting?: boolean;
     /** Who's on the team, where nobody leaves to make room. With one gymnast per school, their schools are left out. */
@@ -868,7 +871,7 @@ export function FreeAgentPicker({
             ) : (
                 <>
                 {inRoom && event === 'all' && <EventHeads gymnasts={list} />}
-                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : ''}`} role={multi ? 'group' : undefined}>
+                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : onSave ? ' tr-pick-list--saving' : ''}`} role={multi ? 'group' : undefined}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
                         if (addButtons) {
@@ -886,6 +889,27 @@ export function FreeAgentPicker({
                                             Add
                                         </button>
                                     )}
+                                </li>
+                            );
+                        }
+                        if (onSave && !drafting) {
+                            const saved = Boolean(draftList?.has(g.id));
+                            const name = `${g.firstName} ${g.lastName}`;
+                            return (
+                                <li key={g.id} className="tr-pick tr-pick--split">
+                                    {/* Her name is the button for keyboards and screen readers. This makes the rest of the row work too. */}
+                                    <button type="button" className="tr-pick__hit" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(g)} />
+                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} onOpen={onOpen} />
+                                    <button
+                                        type="button"
+                                        className={`tr-pick__save${saved ? ' tr-pick__save--on' : ''}`}
+                                        aria-pressed={saved}
+                                        aria-label={`${name} on your draft list`}
+                                        title={saved ? 'Take off draft list' : 'Add to draft list'}
+                                        onClick={() => onSave(g)}
+                                    >
+                                        <DraftIcon name={saved ? 'bookmark' : 'bookmarkOutline'} size={22} />
+                                    </button>
                                 </li>
                             );
                         }
