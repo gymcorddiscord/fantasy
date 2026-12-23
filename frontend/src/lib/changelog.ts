@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.98', date: '2026-12-23', changes: [
+        'On phones, the menu and the event tabs on Lineups no longer jump while you scroll. The row with the week scrolls away with the page, and it\u2019s back at the top.'
+    ] },
     { version: 'v0.3.96', date: '2026-12-23', changes: [
         'When something big is added, a What\u2019s new pop-up shows it once, the next time you open the site.'
     ] },
