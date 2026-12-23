@@ -9,7 +9,8 @@ import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, weekStatus } from '../lib/season';
 import { buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
 import { Event, EVENT_LONG, EVENTS, fmtScore, ordinal } from '../lib/lineups';
-import { fetchBestPossible, sumEvents } from '../lib/bestPossible';
+import { EventBest, fetchBestPossible, sumEvents } from '../lib/bestPossible';
+import { trendOf } from '../lib/trend';
 import { WeekLineChart } from '../components/WeekLineChart';
 import { SchoolLogo } from '../components/SchoolLogo';
 import '../styles/analytics.css';
@@ -31,7 +32,9 @@ export function Analytics() {
     const [contributors, setContributors] = useState<Contributor[]>([]);
     const [eventContrib, setEventContrib] = useState<Partial<Record<Event, { gymnast: Gymnast; points: number; counted: number }[]>>>({});
     const [openEvent, setOpenEvent] = useState<Event | null>(null);
-    const [bestPossible, setBestPossible] = useState<Map<number, number>>(new Map());
+    const [bestPossible, setBestPossible] = useState<Map<number, EventBest>>(new Map());
+    const [view, setView] = useState<Event | 'all'>('all');
+    const [showBest, setShowBest] = useState(false);
     const [loading, setLoading] = useState(true);
 
     const latestLocked = season.phase === 'preseason' ? 0 : season.phase === 'postseason' ? season.lastWeek : season.week - 1;
@@ -113,7 +116,7 @@ export function Analytics() {
                 )
             );
 
-            if (!cancelled) setBestPossible(new Map([...(best.get(m.id) ?? [])].map(([wk, b]) => [wk, sumEvents(b)])));
+            if (!cancelled) setBestPossible(best.get(m.id) ?? new Map());
             if (!cancelled) setLoading(false);
         })();
         return () => {
@@ -128,7 +131,6 @@ export function Analytics() {
         const weekNums = Array.from({ length: latestLocked }, (_, i) => i + 1);
         const mine = weeks.get(membership.id) ?? new Map<number, TeamWeek>();
         const myWeekly = weekNums.map((w) => mine.get(w)?.total ?? 0);
-        const leagueAvg = weekNums.map((w) => teams.reduce((s, t) => s + (weeks.get(t.memberId)?.get(w)?.total ?? 0), 0) / teams.length);
         const standings = buildStandings(teams, weeks, latestLocked, {
             firstWeek: membership.league.firstWeek,
             practiceAndDrop: membership.league.practiceAndDrop,
@@ -145,10 +147,40 @@ export function Analytics() {
             })
         ) as Record<Event, { mine: number; avg: number }>;
         const dropped = weekNums.reduce((s, w) => s + (mine.get(w)?.dropped ?? 0), 0);
-        const eff = weekNums.map((w) => ({ w, actual: mine.get(w)?.total ?? 0, best: bestPossible.get(w) ?? 0 })).filter((x) => x.best > 0);
+        const bestTotal = (w: number) => {
+            const b = bestPossible.get(w);
+            return b ? sumEvents(b) : 0;
+        };
+        const eff = weekNums.map((w) => ({ w, actual: mine.get(w)?.total ?? 0, best: bestTotal(w) })).filter((x) => x.best > 0);
         const left = eff.reduce((s, x) => s + Math.max(0, x.best - x.actual), 0);
-        return { weekNums, myWeekly, leagueAvg, me, bestIdx, byEvent, dropped, eff, left };
+        return { weekNums, myWeekly, me, bestIdx, byEvent, dropped, eff, left };
     }, [membership, teams, weeks, latestLocked, latestLive, bestPossible]);
+
+    const chart = useMemo(() => {
+        if (!data || !membership) return null;
+        // A 0 is a week with no lineup or no scores yet. It leaves a gap in the line and stays out of the
+        // league average, or one missed week would squash everyone's real scores flat.
+        const pick = (t: TeamWeek | undefined) => (view === 'all' ? t?.total : t?.byEvent[view]) || null;
+        const mine = weeks.get(membership.id);
+        const you = data.weekNums.map((w) => pick(mine?.get(w)));
+        const avg = data.weekNums.map((w) => {
+            const scores = teams.map((t) => pick(weeks.get(t.memberId)?.get(w))).filter((v): v is number => v !== null);
+            return scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+        });
+        const best = data.weekNums.map((w) => {
+            const b = bestPossible.get(w);
+            return (b && (view === 'all' ? sumEvents(b) : b[view])) || null;
+        });
+        // The week being played isn't finished, so it doesn't say how the team is doing yet.
+        const trend = trendOf(you.map((v, i) => (latestLive && i === you.length - 1 ? null : v)));
+        const whose = view === 'all' ? 'Your scores' : `Your ${EVENT_LONG[view].toLowerCase()} scores`;
+        let summary = 'Your score compared with the league average.';
+        if (trend) {
+            const by = fmtScore(Math.abs(trend.perWeek));
+            summary = Number(by) === 0 ? `${whose} are holding steady.` : `${whose} are going ${trend.perWeek > 0 ? 'up' : 'down'} by about ${by} a week.`;
+        }
+        return { you, avg, best, trend, summary };
+    }, [data, membership, teams, weeks, view, bestPossible, latestLive]);
 
     if (loading || !membership) {
         return (
@@ -167,7 +199,7 @@ export function Analytics() {
         );
     }
 
-    if (latestLocked < 1 || !data) {
+    if (latestLocked < 1 || !data || !chart) {
         return (
             <main className="page page--wide an">
                 <h1 className="an-title">Analytics</h1>
@@ -191,7 +223,7 @@ export function Analytics() {
         );
     }
 
-    const { weekNums, myWeekly, leagueAvg, me, bestIdx, byEvent, dropped, eff, left } = data;
+    const { weekNums, myWeekly, me, bestIdx, byEvent, dropped, eff, left } = data;
     const avgWeek = myWeekly.reduce((a, b) => a + b, 0) / Math.max(1, weekNums.length);
     const effTotalBest = eff.reduce((s, x) => s + x.best, 0);
     const effPct = eff.length && effTotalBest > 0 ? (eff.reduce((s, x) => s + x.actual, 0) / effTotalBest) * 100 : null;
@@ -239,14 +271,32 @@ export function Analytics() {
 
             <section className="an-card">
                 <h2 className="an-h2">Week by week</h2>
-                <p className="an-sub">Your score compared with the league average.</p>
+                <p className="an-sub">{chart.summary}</p>
+                <div className="an-chart-opts">
+                    <div className="pill-toggle an-events-pick" role="group" aria-label="Event">
+                        {(['all', ...EVENTS] as const).map((e) => (
+                            <button key={e} type="button" className={view === e ? 'active' : ''} aria-pressed={view === e} onClick={() => setView(e)}>
+                                {e === 'all' ? 'Total' : EVENT_LONG[e]}
+                            </button>
+                        ))}
+                    </div>
+                    <button type="button" role="switch" aria-checked={showBest} className="an-switch" onClick={() => setShowBest((b) => !b)}>
+                        <span>Best possible score</span>
+                        <span className="an-switch__track" aria-hidden="true" />
+                    </button>
+                </div>
                 <WeekLineChart
                     weeks={weekNums}
                     series={[
-                        { key: 'you', label: 'You', className: 'wlc-s1', values: myWeekly },
-                        { key: 'avg', label: 'League avg', className: 'wlc-s2', values: leagueAvg }
+                        { key: 'you', label: 'You', className: 'wlc-s1', values: chart.you },
+                        { key: 'avg', label: 'League avg', className: 'wlc-s2', values: chart.avg },
+                        ...(chart.trend ? [{ key: 'trend', label: 'Your trend', className: 'wlc-s1', values: chart.trend.values, guide: true }] : []),
+                        ...(showBest ? [{ key: 'best', label: 'Best possible', className: 'wlc-s3', values: chart.best, shadeTo: 'you' }] : [])
                     ]}
                 />
+                {showBest && (
+                    <p className="an-fine">The shaded gap is points left in the dungeon: the most your roster could have scored that week, minus what you did score.</p>
+                )}
             </section>
 
             <div className="an-two">
