@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { iconOn, markOn, TEAM_COLOR_SWATCHES } from '../../frontend/src/lib/teamColors';
+import { firstSwatches, iconOn, markOn, TEAM_COLOR_SWATCHES } from '../../frontend/src/lib/teamColors';
 
 const hex = (token: string) => TEAM_COLOR_SWATCHES.find((s) => s.token === token)!.hex;
 
@@ -21,8 +21,19 @@ describe('team colors', () => {
         expect(['black', 'navy', 'maroon', 'blue'].map((t) => markOn(hex(t)))).toEqual(Array(4).fill('#f5f5fa'));
     });
 
-    it('turn the league icon white only when both colors are dark', () => {
+    it('start as nine, always with the ones already picked', () => {
+        const start = (...picked: string[]) => firstSwatches(picked.map(hex)).map((s) => s.token);
+        expect(start()).toHaveLength(9);
+        for (const picked of [['blue'], ['white', 'black'], ['tan', 'navy'], ['maroon', 'grape']]) {
+            expect(start(...picked)).toHaveLength(9);
+            expect(start(...picked)).toEqual(expect.arrayContaining(picked));
+        }
+    });
+
+    it('turn the league icon black or white when the two are too close to tell apart', () => {
         expect(iconOn(hex('navy'), hex('black'))).toBe('#f5f5fa');
+        expect(iconOn(hex('red'), hex('blue'))).toBe('#f5f5fa');
+        expect(iconOn(hex('gold'), hex('yellow'))).toBe('#14141f');
         expect(iconOn(hex('navy'), hex('gold'))).toBe(hex('navy'));
         expect(iconOn(hex('red'), hex('black'))).toBe(hex('red'));
     });

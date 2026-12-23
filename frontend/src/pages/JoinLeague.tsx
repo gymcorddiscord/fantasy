@@ -65,7 +65,7 @@ export function JoinLeague() {
     const free = leagueTeams.filter((t) => t.group === null);
     const invitedBy = free.find((t) => t.memberId === league?.partner);
     const picksGroup = league?.placedBy === 'players' && (versus || (league.format === 'duel' && !invitedBy && free.length > 0));
-    const steps = ['The league', 'Your team', ...(picksGroup ? [versus ? 'Your side' : 'Your partner'] : [])];
+    const stepCount = picksGroup ? 3 : 2;
     const [side, setSide] = useState<number | null>(null);
     const [partner, setPartner] = useState<number | null>(null);
     const asked = free.find((t) => t.memberId === partner);
@@ -191,7 +191,7 @@ export function JoinLeague() {
                             helperText={!user ? "Next, you'll log in with Discord." : undefined}
                             disabled={submitting}
                         />
-                        <div className="wizard-footer">
+                        <div className="wizard-footer wizard-footer--anchored">
                             {user ? (
                                 <Button variant="tertiary" onClick={openCreateLeague} disabled={submitting}>
                                     Start a league
@@ -216,7 +216,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator steps={steps} currentIndex={0} />
+                        <StepIndicator label="Join a league" step={1} count={stepCount} />
                         <Heading level={3}>{league.name}</Heading>
                         <dl className="league-preview">
                             <div>
@@ -260,7 +260,7 @@ export function JoinLeague() {
                                 <dd>{tradeRulesSummary(league)}</dd>
                             </div>
                         </dl>
-                        <div className="wizard-footer">
+                        <div className="wizard-footer wizard-footer--anchored">
                             <Button variant="tertiary" onClick={() => setStep('code')} disabled={submitting}>
                                 ← Back
                             </Button>
@@ -279,7 +279,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator steps={steps} currentIndex={1} />
+                        <StepIndicator label="Join a league" step={2} count={stepCount} />
                         <TeamIdentityStep
                             teamName={teamName}
                             onTeamNameChange={(v) => {
@@ -288,12 +288,11 @@ export function JoinLeague() {
                             }}
                             colors={colors}
                             onColorsChange={setColors}
-                            leagueName={league.name}
                             leagueIcon={league.leagueIcon}
                             teamNameError={teamNameError}
                             disabled={submitting}
                         />
-                        <div className="wizard-footer">
+                        <div className="wizard-footer wizard-footer--anchored">
                             <Button variant="tertiary" onClick={() => setStep('preview')} disabled={submitting}>
                                 ← Back
                             </Button>
@@ -312,7 +311,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator steps={steps} currentIndex={2} />
+                        <StepIndicator label="Join a league" step={3} count={stepCount} />
                         <Heading level={2}>{versus ? 'Pick your side' : 'Find a partner'}</Heading>
                         <Text tone="secondary">{versus ? 'Your score adds to your side’s all season.' : 'Your scores add up all season. We’ll ask them to say yes.'}</Text>
                         {versus ? (
@@ -325,7 +324,7 @@ export function JoinLeague() {
                                 {groupError}
                             </p>
                         )}
-                        <div className="wizard-footer">
+                        <div className="wizard-footer wizard-footer--anchored">
                             <Button variant="tertiary" onClick={() => setStep('identity')} disabled={submitting}>
                                 ← Back
                             </Button>

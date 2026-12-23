@@ -41,6 +41,18 @@ export const TEAM_COLOR_SWATCHES: TeamColorSwatch[] = [
     { token: 'white', hex: '#f5f5fa', label: 'White' }
 ];
 
+/** Shown before "More": one of each main color, leaving room for the button in two rows of five. */
+const FIRST = ['red', 'orange', 'yellow', 'green', 'blue', 'navy', 'purple', 'black', 'white'];
+
+/** The colors to show before "More". Ones already picked take the place of ones that aren't. */
+export function firstSwatches(picked: string[]): TeamColorSwatch[] {
+    const usual = FIRST.map((token) => TEAM_COLOR_SWATCHES.find((s) => s.token === token)!);
+    const extra = TEAM_COLOR_SWATCHES.filter((s) => picked.includes(s.hex) && !usual.includes(s));
+    const spare = usual.filter((s) => !picked.includes(s.hex)).slice(0, usual.length - picked.length);
+    const shown = [...extra, ...usual.filter((s) => picked.includes(s.hex) || spare.includes(s))];
+    return shown.slice(0, FIRST.length);
+}
+
 /** WCAG relative luminance: 0 is black, 1 is white. */
 function luminance(hex: string): number {
     const [r, g, b] = [1, 3, 5].map((i) => {
@@ -55,7 +67,8 @@ export function markOn(hex: string): string {
     return luminance(hex) > 0.3 ? '#14141f' : '#f5f5fa';
 }
 
-/** The league icon's color. Two dark colors, like navy on black, would hide the icon, so it turns white. */
+/** The league icon's color. Two colors too close to tell apart, like navy on black, would hide the icon, so it turns black or white. */
 export function iconOn(color: string, background: string): string {
-    return luminance(color) < 0.1 && luminance(background) < 0.1 ? '#f5f5fa' : color;
+    const [dark, light] = [luminance(color), luminance(background)].sort((a, b) => a - b);
+    return (light + 0.05) / (dark + 0.05) < 2.2 ? markOn(background) : color;
 }

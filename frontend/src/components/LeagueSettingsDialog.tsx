@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button, DateTimePicker, Dialog, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { autodraftDeadline, formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
+import { LeagueIconList } from './LeagueIconPicker';
 import { League, LeagueIcon, WaiverPriority } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
-import { LEAGUE_ICON_OPTIONS, WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
+import { WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
 import { checkPool, PoolLimit, poolLabel, useDraftPool } from '../lib/draftPool';
 import { PoolLimitField } from './PoolLimitField';
 import { TeamBadge } from './TeamBadge';
@@ -231,22 +232,7 @@ export function LeagueSettingsDialog({
                     <div className="ls-section">
                         <TextField label="League name" value={name} onChange={setName} />
                         <span className="ls-label">Icon</span>
-                        <div className="ls-icons" role="radiogroup" aria-label="League icon">
-                            {LEAGUE_ICON_OPTIONS.map((o) => (
-                                <button
-                                    key={o.value}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={icon === o.value}
-                                    aria-label={o.label}
-                                    title={o.label}
-                                    className={`ls-icon${icon === o.value ? ' ls-icon--on' : ''}`}
-                                    onClick={() => setIcon(o.value)}
-                                >
-                                    {o.icon}
-                                </button>
-                            ))}
-                        </div>
+                        <LeagueIconList value={icon} onChange={setIcon} />
                         <div className="ls-delete">
                             <span className="ls-label">Delete this league</span>
                             <p className="ls-fine">Removes it for everyone, with every team and score.</p>

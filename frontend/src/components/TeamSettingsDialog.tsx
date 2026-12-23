@@ -113,7 +113,6 @@ export function TeamSettingsDialog({
                     }}
                     colors={colors}
                     onColorsChange={setColors}
-                    leagueName={membership.league.name}
                     leagueIcon={membership.league.leagueIcon}
                     teamNameError={error}
                     nameLocked={membership.nameLocked && !isHost ? 'Your league host set this name. Ask them if you want to change it.' : undefined}

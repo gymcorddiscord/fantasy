@@ -9,51 +9,24 @@ import { useAuth } from '../lib/AuthContext';
 import { launchConfetti } from '../lib/confetti';
 import { announceLeaguesChanged, queueSwitcherTour } from '../lib/firstRun';
 import {
-    BooksIcon,
     Button,
-    ButterflyIcon,
     ChatIcon,
     CheckIcon,
     ClipboardTextIcon,
     ClockIcon,
-    CoinsIcon,
-    ConfettiIcon,
     CopyIcon,
-    CrownIcon,
     DateTimePicker,
     Dialog,
-    DiceThreeIcon,
     Dropdown,
-    EvergreenTreeIcon,
-    ExamIcon,
-    FastForwardIcon,
-    FireIcon,
-    GiftIcon,
-    GlobeIcon,
-    GraduationCapIcon,
-    HandPeaceIcon,
     Heading,
     LockIcon,
-    MagicWandIcon,
-    MedalIcon,
-    MoonStarsIcon,
-    MusicNotesIcon,
-    PaletteIcon,
-    PawPrintIcon,
     SegmentedToggle,
-    ShootingStarIcon,
-    SnowflakeIcon,
-    SparkleIcon,
-    StarIcon,
-    StudentIcon,
     SwapIcon,
     Text,
-    TextField,
-    TrophyIcon,
-    UnicornIcon,
-    YinYangIcon
+    TextField
 } from 'gymcord-design-system';
 import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverPriority } from '../lib/api';
+import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
@@ -61,42 +34,12 @@ import { copyText } from '../lib/clipboard';
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
 import { FORMATS, formatName, LeagueFormat, placeChoices, PlacedBy, SIDE_NAME_MAX, sideLabels, sideNameError } from '../lib/groups';
+import { LeagueIconList, LeagueIconRow } from '../components/LeagueIconPicker';
 import { ChoiceList } from '../components/ChoiceList';
 import '../styles/groups.css';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, PoolLimit, useDraftPool } from '../lib/draftPool';
 import { PoolLimitField } from '../components/PoolLimitField';
-
-export const LEAGUE_ICON_OPTIONS: { value: LeagueIcon; label: string; icon: JSX.Element }[] = [
-    { value: 'books', label: 'Books', icon: <BooksIcon size={20} /> },
-    { value: 'butterfly', label: 'Butterfly', icon: <ButterflyIcon size={20} /> },
-    { value: 'coins', label: 'Coins', icon: <CoinsIcon size={20} /> },
-    { value: 'confetti', label: 'Confetti', icon: <ConfettiIcon size={20} /> },
-    { value: 'crown', label: 'Crown', icon: <CrownIcon size={20} /> },
-    { value: 'dice-three', label: 'Dice', icon: <DiceThreeIcon size={20} /> },
-    { value: 'evergreen-tree', label: 'Evergreen tree', icon: <EvergreenTreeIcon size={20} /> },
-    { value: 'exam', label: 'Exam', icon: <ExamIcon size={20} /> },
-    { value: 'fast-forward', label: 'Fast forward', icon: <FastForwardIcon size={20} /> },
-    { value: 'fire', label: 'Fire', icon: <FireIcon size={20} /> },
-    { value: 'gift', label: 'Gift', icon: <GiftIcon size={20} /> },
-    { value: 'globe', label: 'Globe', icon: <GlobeIcon size={20} /> },
-    { value: 'graduation-cap', label: 'Graduation cap', icon: <GraduationCapIcon size={20} /> },
-    { value: 'hand-peace', label: 'Peace sign', icon: <HandPeaceIcon size={20} /> },
-    { value: 'magic-wand', label: 'Magic wand', icon: <MagicWandIcon size={20} /> },
-    { value: 'medal', label: 'Medal', icon: <MedalIcon size={20} /> },
-    { value: 'moon-stars', label: 'Moon and stars', icon: <MoonStarsIcon size={20} /> },
-    { value: 'music-notes', label: 'Music notes', icon: <MusicNotesIcon size={20} /> },
-    { value: 'palette', label: 'Palette', icon: <PaletteIcon size={20} /> },
-    { value: 'paw-print', label: 'Paw print', icon: <PawPrintIcon size={20} /> },
-    { value: 'shooting-star', label: 'Shooting star', icon: <ShootingStarIcon size={20} /> },
-    { value: 'snowflake', label: 'Snowflake', icon: <SnowflakeIcon size={20} /> },
-    { value: 'sparkle', label: 'Sparkle', icon: <SparkleIcon size={20} /> },
-    { value: 'star', label: 'Star', icon: <StarIcon size={20} /> },
-    { value: 'student', label: 'Student', icon: <StudentIcon size={20} /> },
-    { value: 'trophy', label: 'Trophy', icon: <TrophyIcon size={20} /> },
-    { value: 'unicorn', label: 'Unicorn', icon: <UnicornIcon size={20} /> },
-    { value: 'yin-yang', label: 'Yin yang', icon: <YinYangIcon size={20} /> }
-];
 
 const STEP_TITLES = ['Name your league', 'Pick a format', 'How do teams score?', 'How are you drafting?', 'How do rosters change after the draft?'];
 
@@ -267,16 +210,6 @@ export function CreateLeague() {
     const sides = sideLabels(sideNames);
     const sideError = format === 'versus' ? sideNameError(sideNames) : null;
     const [iconPickerOpen, setIconPickerOpen] = useState(false);
-    const iconPickerRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (!iconPickerOpen) return;
-        function onDocClick(e: MouseEvent) {
-            if (iconPickerRef.current && !iconPickerRef.current.contains(e.target as Node)) setIconPickerOpen(false);
-        }
-        document.addEventListener('mousedown', onDocClick);
-        return () => document.removeEventListener('mousedown', onDocClick);
-    }, [iconPickerOpen]);
 
     useNoStrayClose(createLeagueOpen && !created, { escapeCloses: true });
 
@@ -603,64 +536,55 @@ export function CreateLeague() {
         );
     }
 
+    if (iconPickerOpen) {
+        const backToName = () => setIconPickerOpen(false);
+        return (
+            <Dialog open size="lg" ariaLabel="Choose a league icon" onClose={backToName}>
+                <div className="create-league">
+                    <Heading level={1}>Choose a league icon</Heading>
+                    <LeagueIconList
+                        value={leagueIcon}
+                        colors={hostPlaying === 'Yes' ? teamColors : []}
+                        onChange={(icon) => {
+                            setLeagueIcon(icon);
+                            backToName();
+                        }}
+                    />
+                    <div className="wizard-footer cl-foot">
+                        <Button variant="tertiary" onClick={backToName}>
+                            ← Back
+                        </Button>
+                    </div>
+                </div>
+            </Dialog>
+        );
+    }
+
     return (
         <Dialog open size="lg" ariaLabel="Create a league" onClose={submitting ? () => {} : handleDismiss}>
             <div className="create-league">
                 <div className="cl-top">
-                    <span className="cl-top__step">Create a league, step {step + 1} of {STEP_TITLES.length}</span>
-                    <span className="cl-top__bar" aria-hidden="true">
-                        {STEP_TITLES.map((title, i) => (
-                            <i key={title} className={i <= step ? 'cl-top__on' : undefined} />
-                        ))}
-                    </span>
+                    <StepIndicator label="Create a league" step={step + 1} count={STEP_TITLES.length} />
                 </div>
                 <Heading level={1}>{STEP_TITLES[step]}</Heading>
 
-                <div className="wizard-panel">
+                <div className={step === 0 ? 'wizard-panel cl-name' : 'wizard-panel'}>
                         {step === 0 && (
                             <>
-                                <div className="league-name-row">
-                                    <div className="league-name-row__field">
-                                        <TextField
-                                            label="League name"
-                                            value={leagueName}
-                                            onChange={setLeagueName}
-                                            placeholder="e.g. Gymopoly"
-                                            disabled={submitting}
-                                        />
-                                    </div>
-                                    <div className="league-icon-picker" ref={iconPickerRef}>
-                                        <button
-                                            type="button"
-                                            className="league-icon-picker__trigger"
-                                            onClick={() => setIconPickerOpen((o) => !o)}
-                                            aria-expanded={iconPickerOpen}
-                                            aria-label="Choose league icon"
-                                            disabled={submitting}
-                                        >
-                                            {LEAGUE_ICON_OPTIONS.find((o) => o.value === leagueIcon)?.icon}
-                                        </button>
-                                        {iconPickerOpen && (
-                                            <div className="league-icon-picker__menu">
-                                                {LEAGUE_ICON_OPTIONS.map((o) => (
-                                                    <button
-                                                        type="button"
-                                                        key={o.value}
-                                                        className={`league-icon-picker__option${o.value === leagueIcon ? ' league-icon-picker__option--selected' : ''}`}
-                                                        onClick={() => {
-                                                            setLeagueIcon(o.value);
-                                                            setIconPickerOpen(false);
-                                                        }}
-                                                        aria-label={o.label}
-                                                        title={o.label}
-                                                    >
-                                                        {o.icon}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
+                                <TextField
+                                    label="League name"
+                                    value={leagueName}
+                                    onChange={setLeagueName}
+                                    placeholder="e.g. Gymopoly"
+                                    disabled={submitting}
+                                />
+                                <LeagueIconRow
+                                    value={leagueIcon}
+                                    onChange={setLeagueIcon}
+                                    onShowAll={() => setIconPickerOpen(true)}
+                                    colors={hostPlaying === 'Yes' ? teamColors : []}
+                                    disabled={submitting}
+                                />
                                 <TextField
                                     label="Theme (optional)"
                                     value={themeText}
@@ -683,17 +607,19 @@ export function CreateLeague() {
                                     />
                                 </div>
                                 {hostPlaying === 'Yes' && (
-                                    <TeamIdentityStep
-                                        hideHeading
-                                        hidePreview
-                                        teamName={teamName}
-                                        onTeamNameChange={setTeamName}
-                                        colors={teamColors}
-                                        onColorsChange={setTeamColors}
-                                        leagueName={leagueName.trim() || 'your league'}
-                                        leagueIcon={leagueIcon}
-                                        disabled={submitting}
-                                    />
+                                    <div className="cl-team">
+                                        <h2>Your team</h2>
+                                        <TeamIdentityStep
+                                            hideHeading
+                                            compact
+                                            teamName={teamName}
+                                            onTeamNameChange={setTeamName}
+                                            colors={teamColors}
+                                            onColorsChange={setTeamColors}
+                                            leagueIcon={leagueIcon}
+                                            disabled={submitting}
+                                        />
+                                    </div>
                                 )}
                             </>
                         )}

@@ -493,7 +493,6 @@ export function ViewLeague() {
                         }}
                         colors={editColors}
                         onColorsChange={setEditColors}
-                        leagueName={membership.league.name}
                         leagueIcon={membership.league.leagueIcon}
                         teamNameError={editError}
                         disabled={savingTeam}

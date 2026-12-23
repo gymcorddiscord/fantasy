@@ -25,6 +25,7 @@ test('a host starts a league and a friend joins from the invite link', async ({ 
     await theirs.getByRole('button', { name: /set up your team/ }).click();
     await theirs.getByLabel('Team name').fill('Host Hawks');
     await theirs.getByRole('button', { name: 'Navy' }).click();
+    await theirs.getByRole('button', { name: /^More colors/ }).click();
     await theirs.getByRole('button', { name: 'Maroon' }).click();
     await theirs.getByRole('button', { name: 'Join league' }).click();
     await expect(theirs.getByText('That team name is already taken in this league.')).toBeVisible();

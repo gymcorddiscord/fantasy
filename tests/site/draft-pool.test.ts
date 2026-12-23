@@ -119,7 +119,7 @@ test('an invite to a league its pool can’t grow says it’s full', async ({ vi
     const league = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 30, pool_limit: 'freshmen' });
     const page = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Second'));
     await expect(page.getByText('Freshmen only')).toBeVisible();
-    await expect(page.getByText('1 of 2')).toBeVisible();
+    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
     await addTeam(db, league, await addPlayer(db, 'Quick'));
     const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Late'));
     await expect(late.getByText(`${league.name} is full.`)).toBeVisible();
