@@ -10,6 +10,7 @@ import {
     type LeagueOption,
     type WeekOption
 } from 'gymcord-design-system';
+import { useRefresh } from '../lib/refresh';
 import { useAuth } from '../lib/AuthContext';
 import { applyTheme, getInitialTheme, Theme } from '../lib/theme';
 import { api, LeagueMembership } from '../lib/api';
@@ -95,6 +96,10 @@ export function AppHeader() {
             window.removeEventListener(LEAGUES_CHANGED, load);
         };
     }, [user?.id]);
+
+    useRefresh(async () => {
+        if (user) setMyLeagues(await api.myLeagues());
+    });
 
     // After the draft, a league's front door is Lineups rather than the Draft tab.
     useEffect(() => {

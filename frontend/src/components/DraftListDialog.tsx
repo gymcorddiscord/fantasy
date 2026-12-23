@@ -11,6 +11,7 @@ import { GYMCORD_LIST } from '../lib/gymcordList';
 import { inPool, PoolLimit, poolWords, siteChoice, useDraftPool } from '../lib/draftPool';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
+import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from './DraftListPaste';
@@ -559,23 +560,29 @@ export function DraftListSummary({
     const [adding, setAdding] = useState(false);
     const focusRef = useRef<string | null>(null);
 
-    useEffect(() => {
-        (async () => {
-            let rows: Gymnast[];
-            try {
-                const saved = await loadDraftList(memberId);
-                rows = saved.filter((g) => inPool(g, poolLimit));
-                setOutside(saved.length - rows.length);
-            } catch {
-                setLoadFailed(true);
-                return;
-            }
-            listRef.current = rows;
-            savedRef.current = rows;
-            storedRef.current = new Set(rows.map((g) => g.id));
-            setList(rows);
-        })();
-    }, [memberId, poolLimit]);
+    useLoad(async (run) => {
+        // Let a change that's still saving finish, or it would come back as it was before.
+        await savingRef.current;
+        const before = listRef.current;
+        let rows: Gymnast[];
+        try {
+            const saved = await loadDraftList(memberId);
+            // Changed while this loaded: the list on screen is the newer one.
+            if (run.stale || listRef.current !== before) return;
+            rows = saved.filter((g) => inPool(g, poolLimit));
+            setOutside(saved.length - rows.length);
+        } catch (e) {
+            if (run.refresh) throw e;
+            if (!run.stale) setLoadFailed(true);
+            return;
+        }
+        listRef.current = rows;
+        savedRef.current = rows;
+        storedRef.current = new Set(rows.map((g) => g.id));
+        setList(rows);
+        setLoadFailed(false);
+        if (run.refresh) setNote(null);
+    }, [memberId, JSON.stringify(poolLimit)]);
 
     // One save at a time, always of the newest list, so quick changes can't land out of order.
     async function saveOrder() {

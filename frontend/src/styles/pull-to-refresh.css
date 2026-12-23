@@ -1,0 +1,21 @@
+/* Swipe down to refresh (components/PullToRefresh.tsx): a ring in the gap between the header and the page. */
+.ptr { position: absolute; left: 50%; width: 28px; height: 28px; z-index: 1; pointer-events: none; transform-origin: 50% 50%; }
+.ptr[hidden] { display: none; }
+.ptr svg { display: block; }
+.ptr circle { fill: none; stroke-width: 3; }
+.ptr__track { stroke: var(--bg-3); }
+.ptr__arc { stroke: var(--text-tertiary); stroke-linecap: round; transform-origin: 50% 50%; transform: rotate(-90deg); transition: stroke 120ms; }
+.ptr[data-ready='true'] .ptr__arc { stroke: var(--text-primary); }
+
+/* Letting go: the page settles, or springs back. */
+.ptr-glide { transition: transform 280ms cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 200ms ease-out; }
+
+/* !important: the ring's place under the finger is set on the element itself. */
+.ptr--on .ptr__arc { stroke: var(--text-primary); stroke-dashoffset: 44px !important; transition: stroke-dashoffset 200ms; }
+.ptr--on svg { animation: ptr-spin 800ms linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .ptr-glide { transition-timing-function: ease-out; }
+    .ptr--on svg { animation: ptr-fade 1200ms ease-in-out infinite alternate; }
+    @keyframes ptr-fade { to { opacity: 0.4; } }
+}

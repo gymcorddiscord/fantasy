@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftOrder } from './api';
 import type { DraftState, DraftTeam } from './liveDraft';
 import { pollWait } from './draftPolling';
+import { useRefresh } from './refresh';
 import { fetchLeagueTeams } from './standings';
 import { supabase } from './supabase';
 import { tradeErrorMessage } from './trades';
@@ -153,6 +154,8 @@ export function useSharedDraft({
             window.removeEventListener('online', sync);
         };
     }, [call, myTeamId]);
+
+    useRefresh(() => call('live_draft_sync'));
 
     // Keep the phone awake while the draft is on.
     const live = view?.phase === 'live';

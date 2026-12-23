@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { LeagueMembership } from './api';
+import { useRefresh } from './refresh';
 
 export interface InactiveTeam {
     /** Null once the player has left the league. */
@@ -41,6 +42,7 @@ export function useInactiveTeams(membership: LeagueMembership | null) {
     useEffect(() => {
         reload();
     }, [reload]);
+    useRefresh(reload);
     const of = (memberId: number) => teams.find((t) => t.memberId === memberId) ?? null;
     return { teams, of, reload };
 }

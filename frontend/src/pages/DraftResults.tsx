@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Dropdown, LoadingIndicator } from 'gymcord-design-system';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
+import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
@@ -38,28 +39,29 @@ export function DraftResults() {
     const [team, setTeam] = useState('all');
     const [sheet, setSheet] = useState<Gymnast | null>(null);
 
-    useEffect(() => {
-        let cancelled = false;
-        setData(null);
-        setFailed(false);
-        setTeam('all');
-        (async () => {
+    useLoad(async (run) => {
+        if (!run.refresh) {
+            setData(null);
+            setFailed(false);
+            setTeam('all');
+        }
+        try {
             const membership = await api.getMembershipById(Number(membershipId));
+            if (run.stale) return;
             if (!membership) {
-                if (!cancelled) navigate('/home');
+                navigate('/home');
                 return;
             }
             const [teams, results] = await Promise.all([fetchLeagueTeams(membership.leagueId), fetchDraftResults(membership.leagueId)]);
             const mine = teams.some((t) => t.memberId === membership.id && t.userId === user?.id);
             const myList = mine ? await fetchDraftListIds(membership.id) : null;
-            if (!cancelled) setData({ membership, teams, results, myList });
-        })().catch(() => {
-            if (!cancelled) setFailed(true);
-        });
-        return () => {
-            cancelled = true;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+            if (run.stale) return;
+            setData({ membership, teams, results, myList });
+            setFailed(false);
+        } catch (e) {
+            if (run.refresh) throw e;
+            if (!run.stale) setFailed(true);
+        }
     }, [membershipId, user?.id, attempt]);
 
     const why = useMemo(

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { WeekLineChart } from './WeekLineChart';
 import { TeamBadge } from './TeamBadge';
 import { SchoolLogo } from './SchoolLogo';
@@ -6,6 +6,7 @@ import { Gymnast, GYMNAST_SELECT, League, toGymnast } from '../lib/api';
 import { Event, EVENT_LONG, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { groupEvents, Groups, groupStandings, groupWeek, Weeks } from '../lib/groups';
 import { buildStandings, LeagueTeam } from '../lib/standings';
+import { useLoad } from '../lib/refresh';
 import { supabase } from '../lib/supabase';
 import '../styles/groups.css';
 
@@ -44,15 +45,13 @@ const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -
 export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me }: { g: Groups; league: League; teams: LeagueTeam[]; weeks: Weeks; week: number; season: number; live: boolean; me: number }) {
     const [view, setView] = useState<Event | 'all'>('all');
     const [gymnasts, setGymnasts] = useState<GroupGymnast[] | null>(null);
-    useEffect(() => {
-        let cancelled = false;
-        fetchTopGymnasts(me, season, week).then(
-            (x) => !cancelled && setGymnasts(x),
-            () => {}
-        );
-        return () => {
-            cancelled = true;
-        };
+    useLoad(async (run) => {
+        try {
+            const top = await fetchTopGymnasts(me, season, week);
+            if (!run.stale) setGymnasts(top);
+        } catch (e) {
+            if (run.refresh) throw e;
+        }
     }, [me, season, week]);
 
     const { firstWeek, practiceAndDrop } = league;
