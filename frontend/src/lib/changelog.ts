@@ -101,6 +101,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.90', date: '2026-12-23', changes: [
+        'Ten more team colors, taken from real college teams: maroon, burnt orange, tan, brown, forest, sky, ocean, royal, navy and grape.',
+        'Already in a league? Change your colors in Team settings.'
+    ] },
     { version: 'v0.3.89', date: '2026-12-23', changes: [
         'On the Leaderboard, the arrow for moving up is green and the arrow for moving down is red.',
         'Duel Analytics is simpler: your pair\u2019s place and total are at the top, with the weekly chart right below.',

@@ -1,5 +1,5 @@
 import { TextField, Heading, Text, CheckIcon } from 'gymcord-design-system';
-import { TEAM_COLOR_SWATCHES } from '../lib/teamColors';
+import { markOn, TEAM_COLOR_SWATCHES } from '../lib/teamColors';
 import { LeagueBadge } from './LeagueBadge';
 import { LeagueIcon } from '../lib/api';
 
@@ -94,12 +94,7 @@ export function TeamIdentityStep({
                                     <CheckIcon
                                         size={16}
                                         className="team-identity__swatch-check"
-                                        style={{
-                                            color:
-                                                swatch.token === 'white' || swatch.token === 'yellow' || swatch.token === 'gold'
-                                                    ? '#14141f'
-                                                    : '#f5f5fa'
-                                        }}
+                                        style={{ color: markOn(swatch.hex) }}
                                     />
                                 ) : null}
                             </button>
