@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, SegmentedToggle } from 'gymcord-design-system';
+import { Button, SegmentedToggle, SignInWithDiscordButton } from 'gymcord-design-system';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 
@@ -21,9 +21,13 @@ const HINTS: Record<Kind, string> = {
 // The database takes up to 5,000 characters, including the "Problem: " in front.
 const MAX_LENGTH = 4900;
 
-/** A page to link to from outside the site. Messages land in Admin > Feedback, the same place as the Send feedback button. */
+/**
+ * A page to link to from outside the site. Messages land in Admin > Feedback, the same place as the Send feedback button.
+ * It opens logged out, but sending needs a login, which the database checks too.
+ */
 export function Feedback() {
-    const { user } = useAuth();
+    // Someone wrongly kept out as a non-member can still say so.
+    const { user, outsider, signInWithDiscord } = useAuth();
     const [kind, setKind] = useState<Kind>('Problem');
     const [message, setMessage] = useState('');
     const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -47,6 +51,20 @@ export function Feedback() {
         }
     }
 
+    if (!user && !outsider) {
+        return (
+            <main className="page page--prose">
+                <h1 className="page-title">Send feedback</h1>
+                <p className="page-subtitle">Found a problem or have an idea? Log in to tell the people who run Gymcord Fantasy.</p>
+                <div className="fb">
+                    <SignInWithDiscordButton label="Log in with Discord" onClick={signInWithDiscord} className="landing-discord" />
+                    <p className="fb__hint">After you log in, tap Send feedback at the bottom of any page. Can’t log in? Message an admin in the Gymcord Discord.</p>
+                </div>
+                <FaqNote />
+            </main>
+        );
+    }
+
     if (status === 'sent') {
         return (
             <main className="page page--prose">
@@ -66,7 +84,7 @@ export function Feedback() {
         <main className="page page--prose">
             <h1 className="page-title">Send feedback</h1>
             <p className="page-subtitle">
-                Found a problem or have an idea? Tell the people who run Gymcord Fantasy.{!user && ' You don’t need to log in.'}
+                Found a problem or have an idea? Tell the people who run Gymcord Fantasy.
             </p>
             <form className="fb" onSubmit={send}>
                 <div className="fb__kind">
@@ -83,20 +101,22 @@ export function Feedback() {
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}
                     />
-                    <p className="fb__hint">
-                        {user
-                            ? 'Your account is sent with your message.'
-                            : 'You’re not logged in, so add your Discord username if we can message you about it.'}
-                    </p>
+                    <p className="fb__hint">Your account is sent with your message.</p>
                 </div>
                 {error && <p className="fb__error" role="alert">{error}</p>}
                 <Button type="submit" variant="primary" disabled={!text || status === 'sending'}>
                     {status === 'sending' ? 'Sending…' : 'Send feedback'}
                 </Button>
             </form>
-            <p className="fb__else">
-                Not sure how something works? Check the <Link to="/faq">FAQ</Link>. For your league’s rules or a roster mistake, ask your league host.
-            </p>
+            <FaqNote />
         </main>
+    );
+}
+
+function FaqNote() {
+    return (
+        <p className="fb__else">
+            Not sure how something works? Check the <Link to="/faq">FAQ</Link>. For your league’s rules or a roster mistake, ask your league host.
+        </p>
     );
 }
