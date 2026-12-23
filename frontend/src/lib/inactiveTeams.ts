@@ -1,10 +1,9 @@
 /**
- * Teams removed after 3 weeks in a row with no lineup, and teams one missed week away from it. The database decides who
+ * Teams removed after 3 weeks in a row with no lineup or by the league host, and teams one missed week away from it. The database decides who
  * that is, who may see it, and that only the league host can undo it; this only fetches and saves.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import { useSeason } from './SeasonContext';
 import { LeagueMembership } from './api';
 
 export interface InactiveTeam {
@@ -16,7 +15,7 @@ export interface InactiveTeam {
     /** With 3 or more missed: when the team is removed. */
     dueAt: Date | null;
     /** Set for a removed team. */
-    removed: { id: number; at: string; gymnasts: number; stillFree: number } | null;
+    removed: { id: number; at: string; gymnasts: number; stillFree: number; byHost: boolean } | null;
 }
 
 async function fetchInactiveTeams(leagueId: number): Promise<InactiveTeam[]> {
@@ -27,20 +26,18 @@ async function fetchInactiveTeams(leagueId: number): Promise<InactiveTeam[]> {
         teamName: r.team_name,
         missed: r.missed ?? 0,
         dueAt: r.due_at ? new Date(r.due_at) : null,
-        removed: r.removed_id ? { id: r.removed_id, at: r.removed_at, gymnasts: r.gymnasts, stillFree: r.still_free } : null
+        removed: r.removed_id ? { id: r.removed_id, at: r.removed_at, gymnasts: r.gymnasts, stillFree: r.still_free, byHost: r.by_host === true } : null
     }));
 }
 
-/** Loads once per league. Nothing can be missed before Week 2 locks, so it doesn't ask until then. If it fails, the page just goes without. */
+/** Loads once per league. If it fails, the page just goes without. */
 export function useInactiveTeams(membership: LeagueMembership | null) {
-    const season = useSeason();
     const [teams, setTeams] = useState<InactiveTeam[]>([]);
     const leagueId = membership?.leagueId;
-    const started = season.phase === 'postseason' || (season.phase !== 'preseason' && season.week > 2);
     const reload = useCallback(async () => {
-        if (!leagueId || !started) return setTeams([]);
+        if (!leagueId) return setTeams([]);
         await fetchInactiveTeams(leagueId).then(setTeams).catch(() => {});
-    }, [leagueId, started]);
+    }, [leagueId]);
     useEffect(() => {
         reload();
     }, [reload]);

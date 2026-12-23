@@ -14,6 +14,8 @@ export interface TeamIdentityStepProps {
     leagueName: string;
     leagueIcon: LeagueIcon;
     teamNameError?: string | null;
+    /** Set when the player can't change the name: why. */
+    nameLocked?: string;
     disabled?: boolean;
     /** Omits the "Set Up Your Team" heading — for reuse in a context (e.g. an
      *  already-titled Team Settings dialog) where that heading would duplicate
@@ -37,6 +39,7 @@ export function TeamIdentityStep({
     leagueName,
     leagueIcon,
     teamNameError,
+    nameLocked,
     disabled,
     hideHeading,
     hidePreview
@@ -64,8 +67,8 @@ export function TeamIdentityStep({
                 onChange={(v) => onTeamNameChange(v.slice(0, MAX_TEAM_NAME_LENGTH))}
                 placeholder="e.g. Vault Vixens"
                 error={teamNameError ?? undefined}
-                helperText={teamNameError ? undefined : `${teamName.length}/${MAX_TEAM_NAME_LENGTH}`}
-                disabled={disabled}
+                helperText={teamNameError ? undefined : nameLocked ?? `${teamName.length}/${MAX_TEAM_NAME_LENGTH}`}
+                disabled={disabled || Boolean(nameLocked)}
             />
 
             <div className="team-identity__color-picker">

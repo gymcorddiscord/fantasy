@@ -152,6 +152,10 @@ export interface LeagueChange {
     to?: unknown;
     team?: string;
     gymnasts?: number;
+    /** The league host removed the team; the player didn't quit. */
+    by_host?: boolean;
+    /** For a new league host: the user id of the one before. */
+    was?: string;
 }
 
 export interface Transaction {
@@ -233,6 +237,10 @@ function changeText({ what, from, to }: LeagueChange): string {
             return `turned ${to ? 'on' : 'off'} injury swaps`;
         case 'any_reason_swaps':
             return `turned ${to ? 'on' : 'off'} host-approved trades beside waivers`;
+        case 'team_name':
+            return `renamed a team to “${to}”`;
+        case 'host':
+            return `made ${to} the league host`;
         case 'remove_inactive':
             return `turned ${to === false ? 'off' : 'on'} removing inactive teams`;
         case 'other_trade_rules':
@@ -250,12 +258,23 @@ function changeText({ what, from, to }: LeagueChange): string {
     }
 }
 
+/** Who hosted the league when each entry was made. `history` is newest first. */
+export function hostAtEach(history: Transaction[], hostNow: string): Map<number, string> {
+    let host = hostNow;
+    return new Map(
+        history.map((t) => {
+            host = t.changes.find((c) => c.what === 'host')?.was ?? host;
+            return [t.id, host];
+        })
+    );
+}
+
 /** What a rules or quitting entry says: a sentence, and a list when one save changed several things. */
 export function changeSummary(t: Transaction, hostId: string): { text: string; list: string[] } {
     const [first] = t.changes;
     if (first.what === 'left') {
         const back = first.gymnasts ? ` ${first.gymnasts} gymnast${first.gymnasts === 1 ? '' : 's'} went back to the draft pool.` : '';
-        return { text: `${first.team} left the league.${back}`, list: [] };
+        return { text: `${first.by_host ? `The league host removed ${first.team}` : `${first.team} left the league`}.${back}`, list: [] };
     }
     // Site admins can change settings too.
     const who = t.actorId && t.actorId !== hostId ? 'A site admin' : 'The league host';

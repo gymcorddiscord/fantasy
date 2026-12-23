@@ -43,13 +43,15 @@ export function LeagueSettingsDialog({
     teams,
     maxRoster,
     onClose,
-    onSaved
+    onSaved,
+    onDelete
 }: {
     league: League;
     teams: LeagueTeam[];
     maxRoster: number;
     onClose: () => void;
     onSaved: () => void;
+    onDelete: () => void;
 }) {
     const season = useSeason();
     const [section, setSection] = useState<Section>('basics');
@@ -215,6 +217,13 @@ export function LeagueSettingsDialog({
                                     {o.icon}
                                 </button>
                             ))}
+                        </div>
+                        <div className="ls-delete">
+                            <span className="ls-label">Delete this league</span>
+                            <p className="ls-fine">Removes it for everyone, with every team and score.</p>
+                            <Button variant="secondary" onClick={onDelete}>
+                                Delete league
+                            </Button>
                         </div>
                     </div>
                 )}

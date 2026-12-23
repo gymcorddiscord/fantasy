@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { Button, Dialog, TextField } from 'gymcord-design-system';
+import { League } from '../lib/api';
+import { deleteLeague, hostToolError } from '../lib/hostTools';
+
+/** Asks for the league's name before deleting it, so it can't happen by accident. */
+export function DeleteLeagueDialog({ league, teamCount, onClose, onDeleted }: { league: League; teamCount: number; onClose: () => void; onDeleted: () => void }) {
+    const [typed, setTyped] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const matches = typed.trim().toLowerCase() === league.name.trim().toLowerCase();
+
+    async function run() {
+        setBusy(true);
+        setError(null);
+        try {
+            await deleteLeague(league.id, typed);
+            onDeleted();
+        } catch (e) {
+            setError(hostToolError(e));
+            setBusy(false);
+        }
+    }
+
+    return (
+        <Dialog
+            open
+            onClose={() => !busy && onClose()}
+            title={`Delete ${league.name}?`}
+            actions={
+                <>
+                    <Button variant="tertiary" onClick={onClose} disabled={busy}>
+                        Cancel
+                    </Button>
+                    <Button className="btn-danger" onClick={run} disabled={busy || !matches}>
+                        {busy ? 'Deleting' : 'Delete league'}
+                    </Button>
+                </>
+            }
+        >
+            <div className="mt">
+                <p>
+                    This deletes {teamCount === 1 ? 'the 1 team' : `all ${teamCount} teams`}, every roster and lineup, the standings and History, for everyone. You can’t undo it.
+                </p>
+                <p>Only want to stop hosting? Make another player the host instead: on League info, tap Manage beside their team.</p>
+                <TextField label="Type the league name to delete it" value={typed} onChange={setTyped} error={error ?? undefined} helperText={league.name} disabled={busy} />
+            </div>
+        </Dialog>
+    );
+}

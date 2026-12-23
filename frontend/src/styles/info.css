@@ -27,7 +27,7 @@
 .li-rule dt { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-tertiary); padding-top: 3px; }
 .li-rule dd { margin: 0; font-size: 0.92rem; line-height: 1.5; color: var(--text-primary); white-space: pre-line; }
 
-.li-teams ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 20px; }
+.li-teams ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 20px; }
 .li-teams li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 0; }
 .li-teams__text { display: flex; flex-direction: column; min-width: 0; }
 .li-teams__name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -67,3 +67,14 @@
 
 /* Discord post and league channel */
 .li-discord { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+
+/* League host: manage a team, delete the league */
+.li-manage { margin-left: auto; flex: none; min-height: 36px; padding: 0 14px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+.li-manage:hover { background: var(--bg-3); }
+.mt { display: flex; flex-direction: column; gap: 14px; }
+.mt p { margin: 0; line-height: 1.5; }
+.mt .gds-textfield__box { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; }
+/* The label sits on its own line above the text, so the two can't overlap, even while someone starts typing. */
+.mt .gds-textfield__label { position: static; transform: none; transition: none; font-size: 12px; line-height: 1.4; }
+.ls-delete { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+@media (max-width: 760px) { .li-manage { min-height: 44px; } }

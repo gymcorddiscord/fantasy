@@ -499,6 +499,7 @@ export function ViewLeague() {
                     league={league}
                     teams={teams}
                     maxRoster={maxRoster}
+                    onDelete={() => navigate(`/leagues/${membership.id}/info?settings=delete`)}
                     onClose={() => setLeagueSettingsOpen(false)}
                     onSaved={() => {
                         setLeagueSettingsOpen(false);

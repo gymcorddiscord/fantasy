@@ -580,7 +580,7 @@ export function Lineups() {
             )}
 
             {roster.length === 0 && inactive.of(viewing.id)?.removed ? (
-                <RemovedTeam own={isOwnTeam} isHost={league.commissionerId === user?.id} membershipId={membership.id} />
+                <RemovedTeam byHost={inactive.of(viewing.id)!.removed!.byHost} own={isOwnTeam} isHost={league.commissionerId === user?.id} membershipId={membership.id} />
             ) : roster.length === 0 ? (
                 <EmptyRoster membershipId={membership.id} isOwn={isOwnTeam} league={league} />
             ) : (
@@ -1369,12 +1369,12 @@ function RowGroup({ title, count, children }: { title: string; count: number; ch
     );
 }
 
-function RemovedTeam({ own, isHost, membershipId }: { own: boolean; isHost: boolean; membershipId: number }) {
+function RemovedTeam({ byHost, own, isHost, membershipId }: { byHost: boolean; own: boolean; isHost: boolean; membershipId: number }) {
     return (
         <section className="lu-empty">
             <h2>{own ? 'Your team was removed' : 'This team was removed'}</h2>
             <p>
-                {own ? 'You had' : 'It had'} no lineup 3 weeks in a row, so the gymnasts went back to the draft pool. Past scores still count in the standings.
+                {byHost ? 'The league host removed it, and' : `${own ? 'You had' : 'It had'} no lineup 3 weeks in a row, so`} the gymnasts went back to the draft pool. Past scores still count in the standings.
                 {own && !isHost && ' Want to play again? Ask your league host to bring your team back.'}
             </p>
             <Link to={isHost ? `/leagues/${membershipId}/trades?tab=host` : `/leagues/${membershipId}/leaderboard`} className="gds-button gds-button--primary">

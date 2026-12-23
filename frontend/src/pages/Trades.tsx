@@ -12,6 +12,7 @@ import {
     noTradesLocked,
     cancelClaim,
     changeSummary,
+    hostAtEach,
     commissionerMove,
     fetchHistory,
     fetchMyClaims,
@@ -51,6 +52,7 @@ import { useToast } from '../components/Toast';
 import { GymnastSheet, SheetPick, useGymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
+import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
@@ -252,7 +254,8 @@ export function Trades() {
     }
 
     const league = membership.league;
-    const myTeamRemoved = Boolean(inactive.of(membership.id)?.removed);
+    const myRemoval = inactive.of(membership.id)?.removed;
+    const myTeamRemoved = Boolean(myRemoval);
     const teamById = new Map(teams.map((t) => [t.memberId, t]));
     const refresh = () => Promise.all([reload(membership, isCommish), inactive.reload()]).catch((e) => toast(tradeErrorMessage(e), 'warning'));
     const reqOpen = tradeRequestsOpen(league);
@@ -324,7 +327,7 @@ export function Trades() {
 
             {myTeamRemoved && (
                 <p className="tr-preseason-note" role="status">
-                    Your team was removed after 3 weeks in a row with no lineup, so it can't make trades.{!isCommish && ' Ask your league host to bring it back.'}
+                    {myRemoval?.byHost ? 'The league host removed your team' : 'Your team was removed after 3 weeks in a row with no lineup'}, so it can't make trades.{!isCommish && ' Ask your league host to bring it back.'}
                 </p>
             )}
 
@@ -399,7 +402,7 @@ export function Trades() {
 
             {shown === 'commish' && isCommish && (
                 <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh}>
-                    {inactive.teams.length > 0 && <InactiveTeams teams={inactive.teams} week={season.week} onChanged={refresh} />}
+                    {inactive.teams.length > 0 && <InactiveTeams leagueId={league.id} teams={inactive.teams} week={season.week} onChanged={refresh} />}
                     {reqOpen && <ReviewQueue beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
                 </CommishPanel>
             )}
@@ -1087,6 +1090,7 @@ type HistoryFilter = 'all' | 'waiver' | 'trade' | 'moves';
 function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Transaction[]; teamById: Map<number, LeagueTeam>; myMemberId: number; hostId: string }) {
     const [filter, setFilter] = useState<HistoryFilter>('all');
     const [mine, setMine] = useState(false);
+    const hosts = hostAtEach(history, hostId);
     const shown = history.filter((t) => {
         if (filter === 'waiver' && t.kind !== 'waiver') return false;
         if (filter === 'trade' && t.kind !== 'trade' && t.kind !== 'commissioner') return false;
@@ -1123,7 +1127,7 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                             const k = `${i.memberId ?? 'x'}|${i.teamName}`;
                             byTeam.set(k, [...(byTeam.get(k) ?? []), i]);
                         }
-                        const change = t.changes.length > 0 ? changeSummary(t, hostId) : null;
+                        const change = t.changes.length > 0 ? changeSummary(t, hosts.get(t.id) ?? hostId) : null;
                         return (
                             <li key={t.id} className={`tr-tx tr-tx--${t.kind}`}>
                                 <div className="tr-tx__head">
@@ -1177,7 +1181,7 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
 // ---------------------------------------------------------------------------
 
 /** Teams about to be removed, and removed ones the host can bring back. */
-function InactiveTeams({ teams, week, onChanged }: { teams: InactiveTeam[]; week: number; onChanged: () => void }) {
+function InactiveTeams({ leagueId, teams, week, onChanged }: { leagueId: number; teams: InactiveTeam[]; week: number; onChanged: () => void }) {
     const toast = useToast();
     const [asking, setAsking] = useState<InactiveTeam | null>(null);
     const [busy, setBusy] = useState(false);
@@ -1192,6 +1196,7 @@ function InactiveTeams({ teams, week, onChanged }: { teams: InactiveTeam[]; week
             const { back, total, left } = await restoreTeam(r.id);
             toast(left ? 'They can join the league again.' : `${asking.teamName} is back with ${back} of ${total} gymnasts.`, 'success');
             setAsking(null);
+            syncDiscord(leagueId);
             onChanged();
         } catch (e) {
             toast(tradeErrorMessage(e), 'warning');
@@ -1203,7 +1208,7 @@ function InactiveTeams({ teams, week, onChanged }: { teams: InactiveTeam[]; week
     return (
         <section className="tr-card">
             <div className="tr-card__head">
-                <h2>Inactive teams</h2>
+                <h2>{late.length > 0 ? 'Inactive teams' : 'Removed teams'}</h2>
             </div>
             {late.length > 0 && (
                 <p className="tr-muted">
@@ -1214,7 +1219,7 @@ function InactiveTeams({ teams, week, onChanged }: { teams: InactiveTeam[]; week
                 <div key={t.removed!.id} className="tr-card__head">
                     <p className="tr-muted">
                         <strong>{t.teamName}</strong> was removed {formatWhen(t.removed!.at)}.{' '}
-                        {t.memberId === null ? 'The player left the league.' : `${t.removed!.stillFree} of ${t.removed!.gymnasts} gymnasts are still in the draft pool.`}
+                        {t.memberId === null ? (t.removed!.byHost ? 'The player can’t rejoin unless you allow it.' : 'The player left the league.') : `${t.removed!.stillFree} of ${t.removed!.gymnasts} gymnasts are still in the draft pool.`}
                     </p>
                     <Button variant="secondary" onClick={() => setAsking(t)}>
                         {t.memberId === null ? 'Let them rejoin' : 'Bring back'}

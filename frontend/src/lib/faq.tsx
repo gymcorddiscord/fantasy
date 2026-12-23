@@ -280,6 +280,16 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     )
                 },
                 {
+                    q: 'Can I remove a team, or hand my league to someone else?',
+                    a: (
+                        <p>
+                            Yes. On League info, tap Manage beside a team to rename it, remove it, or make that player the league host. A team removed after the draft keeps its
+                            past scores, its gymnasts go back to the draft pool, and you can bring it back. To delete the whole league, go to Basics in League settings. You can’t undo that. None
+                            of these work while a draft is running.
+                        </p>
+                    )
+                },
+                {
                     q: 'I told my league we were hosting on Gymlytics. Should I host on Gymcord Fantasy instead?',
                     a: (
                         <>
