@@ -1,8 +1,9 @@
 import { SchoolLogo } from '../components/SchoolLogo';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeftIcon, LoadingIndicator } from 'gymcord-design-system';
-import { api, Division, filterGymnasts, Gymnast, NcaaTeam } from '../lib/api';
+import { ChevronLeftIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { NO_POOL_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
+import { api, Division, Gymnast, NcaaTeam } from '../lib/api';
 import { Category, MetricSet } from '../lib/scoreMetrics';
 import { pageBeforeStats } from '../lib/lastPage';
 import { useClubSeasons, type ClubSeason } from '../lib/clubSeason';
@@ -160,6 +161,12 @@ type EventAverages = Partial<Record<ApparatusKey, { average: number | null }>>;
 /** Club numbers only stand in for a gymnast with no college numbers at all, so a row never mixes the two. */
 function hasCollegeNumbers(g: Gymnast, metrics: Record<Category, MetricSet> | undefined): boolean {
     return EVENT_ROW.some(({ key }) => g.eventNqs[key] !== null || (metrics?.[key]?.average ?? null) !== null);
+}
+
+/** Whether her row shows anything for this event. */
+function hasScoresOn(g: Gymnast, metrics: Record<Category, MetricSet> | undefined, club: ClubSeason | undefined, event: ApparatusKey): boolean {
+    if (club) return club.events[event].meets > 0;
+    return g.eventNqs[event] !== null || (metrics?.[event]?.average ?? null) !== null;
 }
 
 // Requires at least `n` non-null apparatus averages — a specialist with
@@ -565,8 +572,10 @@ const FIRST_ROWS = 30;
 
 export function Gymnasts() {
     const [teams, setTeams]       = useState<NcaaTeam[]>([]);
-    const [selectedTeams, setSelectedTeams]         = useState<Set<string>>(new Set());
-    const [selectedDivisions, setSelectedDivisions] = useState<Set<string>>(new Set());
+    const [filter, setFilter] = useState<PoolFilter>(NO_POOL_FILTER);
+    const [event, setEvent] = useState<'all' | ApparatusKey>('all');
+    const selectedTeams = useMemo(() => new Set(filter.schools), [filter.schools]);
+    const selectedDivisions = useMemo(() => new Set(filter.divisions), [filter.divisions]);
     const [searchText, setSearchText] = useState<string>('');
     const [all, setAll]           = useState<Gymnast[]>([]);
     const [loading, setLoading]   = useState(true);
@@ -625,8 +634,8 @@ export function Gymnasts() {
     // Typing stays smooth: the box updates first and the table catches up.
     const search = useDeferredValue(searchText);
     const items = useMemo(
-        () => filterGymnasts(all, { teams: [...selectedTeams], divisions: [...selectedDivisions] as Division[] }),
-        [all, selectedTeams, selectedDivisions]
+        () => all.filter((g) => passesPoolFilter(g, filter) && (event === 'all' || hasScoresOn(g, metrics[g.id], clubOnly.get(g.id), event))),
+        [all, filter, event, metrics, clubOnly]
     );
 
     // Picking a column while searching sorts the results by it, until the search changes.
@@ -692,21 +701,17 @@ export function Gymnasts() {
         });
     }
 
-    function toggleTeam(slug: string) {
-        setSelectedTeams(prev => {
-            const next = new Set(prev);
-            if (next.has(slug)) next.delete(slug); else next.add(slug);
-            return next;
-        });
+    /** Shows one event's gymnasts, best first, by a column that's on screen. */
+    function pickEvent(next: 'all' | ApparatusKey) {
+        setEvent(next);
+        const metric = (['nqs', 'avg', 'last'] as const).find((m) => next !== 'all' && !hiddenCols.has(columnId(next, m))) ?? 'nqs';
+        setSort({ key: next === 'all' ? 'aa4' : columnId(next, metric), dir: 'desc' });
     }
 
-    function toggleDivision(division: string) {
-        setSelectedDivisions(prev => {
-            const next = new Set(prev);
-            if (next.has(division)) next.delete(division); else next.add(division);
-            return next;
-        });
-    }
+    // The column headers and the filter menu share one set of choices.
+    const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+    const toggleTeam = (slug: string) => setFilter((f) => ({ ...f, schools: flip(f.schools, slug) }));
+    const toggleDivision = (division: string) => setFilter((f) => ({ ...f, divisions: flip(f.divisions, division) }));
 
     const teamOptions = useMemo(
         () => teams.map(t => ({ value: t.slug, label: t.shortName })),
@@ -760,107 +765,109 @@ export function Gymnasts() {
     }
 
     return (
-        <main className="page page--wide">
+        <main className="page page--wide gt-page">
             <Link to={pageBeforeStats()} className="page-back"><ChevronLeftIcon size={16} /> Back</Link>
             <h1 className="page-title">Gymnast stats</h1>
             <p className="page-subtitle">
                 Scores from last season. Freshmen show their club scores. Tap a gymnast for more.
             </p>
-            <details className="gt-key">
-                <summary>What the columns mean</summary>
-                <dl>
-                    <dt>Avg</dt><dd>Season average</dd>
-                    <dt>Last</dt><dd>Score from her most recent meet</dd>
-                    <dt>NQS</dt><dd>National Qualifying Score, the official average used for rankings</dd>
-                    <dt>Club</dt><dd>Scores in gray are from a freshman's last club season. They're listed after college scores when you sort. Her NQS is worked out from her club meets.</dd>
-                    <dt>AA</dt><dd>All-around: her four event averages added up</dd>
-                    <dt>Best 3, 2, 1</dt><dd>Her highest three, two or one event averages added up</dd>
-                </dl>
-            </details>
 
-            <div className="gt-search">
-                <SearchIcon />
-                <input
-                    type="search"
-                    className="gt-search__input"
-                    placeholder="Search gymnasts or schools"
-                    aria-label="Search gymnasts or schools"
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                    enterKeyHint="search"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="off"
-                    spellCheck={false}
-                />
-                {searchText && (
-                    <button type="button" className="gt-search__clear" onClick={() => setSearchText('')} aria-label="Clear search">×</button>
-                )}
-            </div>
-
-            <div className="results-row">
-                <div className="results-count">
-                    {resultsLabel}
-                </div>
-                <div className="columns-menu" ref={columnsMenuRef}>
-                    <button
-                        type="button"
-                        className="gds-button gds-button--secondary columns-menu__trigger"
-                        onClick={() => setColumnsMenuOpen(o => !o)}
-                        aria-expanded={columnsMenuOpen}
-                    >
-                        {isPhone ? 'More stats' : `Columns${hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ''}`}
-                    </button>
-                    {columnsMenuOpen && (
-                        <div className="columns-menu__panel card">
-                            <div className="columns-menu__group">
-                                <div className="columns-menu__group-label">Info</div>
-                                {INFO_COLUMNS.map(c => (
-                                    <label className="columns-menu__option" key={c.key}>
-                                        <input
-                                            type="checkbox"
-                                            checked={!hiddenCols.has(c.key)}
-                                            onChange={() => toggleColumn(c.key)}
-                                        />
-                                        {c.label}
-                                    </label>
-                                ))}
-                            </div>
-                            {EVENT_ROW.map(({ key: eventKey, label }) => (
-                                <div className="columns-menu__group" key={eventKey}>
-                                    <div className="columns-menu__group-label">{label}</div>
-                                    {METRICS.map(m => {
-                                        const id = columnId(eventKey, m.key);
-                                        return (
-                                            <label className="columns-menu__option" key={id}>
-                                                <input
-                                                    type="checkbox"
-                                                    checked={!hiddenCols.has(id)}
-                                                    onChange={() => toggleColumn(id)}
-                                                />
-                                                {m.label}
-                                            </label>
-                                        );
-                                    })}
-                                </div>
-                            ))}
-                            <div className="columns-menu__group">
-                                <div className="columns-menu__group-label">Totals</div>
-                                {COMPOSITE_COLUMNS.map(c => (
-                                    <label className="columns-menu__option" key={c.key}>
-                                        <input
-                                            type="checkbox"
-                                            checked={!hiddenCols.has(c.key)}
-                                            onChange={() => toggleColumn(c.key)}
-                                        />
-                                        {c.label}
-                                    </label>
-                                ))}
-                            </div>
-                        </div>
+            <div className="gt-bar">
+                <div className="gt-search">
+                    <SearchIcon />
+                    <input
+                        type="search"
+                        className="gt-search__input"
+                        placeholder="Search gymnasts or schools"
+                        aria-label="Search gymnasts or schools"
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                        enterKeyHint="search"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                    />
+                    {searchText && (
+                        <button type="button" className="gt-search__clear" onClick={() => setSearchText('')} aria-label="Clear search">×</button>
                     )}
                 </div>
+
+                <div className="tr-fa__row gt-filters">
+                    <SegmentedToggle
+                        size="sm"
+                        value={event}
+                        onChange={pickEvent}
+                        options={[{ value: 'all' as 'all' | ApparatusKey, label: 'All' }, ...EVENT_ROW.map((e) => ({ value: e.key, label: e.label }))]}
+                    />
+                    <PoolFilters gymnasts={all} value={filter} onChange={setFilter} total={sortedItems.length} pickSchools />
+                </div>
+
+                <div className="results-row">
+                    <div className="results-count">
+                        {resultsLabel}
+                    </div>
+                    <div className="columns-menu" ref={columnsMenuRef}>
+                        <button
+                            type="button"
+                            className="gds-button gds-button--secondary columns-menu__trigger"
+                            onClick={() => setColumnsMenuOpen(o => !o)}
+                            aria-expanded={columnsMenuOpen}
+                        >
+                            {isPhone ? 'More stats' : `Columns${hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ''}`}
+                        </button>
+                        {columnsMenuOpen && (
+                            <div className="columns-menu__panel card">
+                                <div className="columns-menu__group">
+                                    <div className="columns-menu__group-label">Info</div>
+                                    {INFO_COLUMNS.map(c => (
+                                        <label className="columns-menu__option" key={c.key}>
+                                            <input
+                                                type="checkbox"
+                                                checked={!hiddenCols.has(c.key)}
+                                                onChange={() => toggleColumn(c.key)}
+                                            />
+                                            {c.label}
+                                        </label>
+                                    ))}
+                                </div>
+                                {EVENT_ROW.map(({ key: eventKey, label }) => (
+                                    <div className="columns-menu__group" key={eventKey}>
+                                        <div className="columns-menu__group-label">{label}</div>
+                                        {METRICS.map(m => {
+                                            const id = columnId(eventKey, m.key);
+                                            return (
+                                                <label className="columns-menu__option" key={id}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={!hiddenCols.has(id)}
+                                                        onChange={() => toggleColumn(id)}
+                                                    />
+                                                    {m.label}
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                ))}
+                                <div className="columns-menu__group">
+                                    <div className="columns-menu__group-label">Totals</div>
+                                    {COMPOSITE_COLUMNS.map(c => (
+                                        <label className="columns-menu__option" key={c.key}>
+                                            <input
+                                                type="checkbox"
+                                                checked={!hiddenCols.has(c.key)}
+                                                onChange={() => toggleColumn(c.key)}
+                                            />
+                                            {c.label}
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+
             </div>
 
             {error && <div className="form-error" data-load-failed>{error}</div>}
@@ -879,7 +886,7 @@ export function Gymnasts() {
                                         options={teamOptions}
                                         selected={selectedTeams}
                                         onToggle={toggleTeam}
-                                        onClear={() => setSelectedTeams(new Set())}
+                                        onClear={() => setFilter((f) => ({ ...f, schools: [] }))}
                                         searchable
                                     />
                                 </th>
@@ -891,7 +898,7 @@ export function Gymnasts() {
                                         options={divisionOptions}
                                         selected={selectedDivisions}
                                         onToggle={toggleDivision}
-                                        onClear={() => setSelectedDivisions(new Set())}
+                                        onClear={() => setFilter((f) => ({ ...f, divisions: [] }))}
                                     />
                                 </th>
                             )}
