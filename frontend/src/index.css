@@ -3200,6 +3200,18 @@ html { overscroll-behavior-y: none; }
 .faq__answer ul { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding-left: 20px; }
 .faq__answer strong { color: var(--text-primary); }
 
+/* ---------- Why Gymcord Fantasy? ---------- */
+
+.why__section { margin-bottom: 40px; }
+.page.why > * { max-width: 560px; margin-inline: auto; }
+.why__list { display: flex; flex-direction: column; gap: 20px; margin: 0; padding: 0; list-style: none; }
+.why__item { display: flex; align-items: flex-start; gap: 14px; }
+.why__item svg { flex: none; color: var(--text-secondary); }
+.why__item h3 { margin: 0 0 4px; font-size: 1rem; line-height: 1.5; }
+.why__item p { margin: 0; line-height: 1.55; color: var(--text-secondary); }
+.why__item a, .why__next a { text-decoration: underline; }
+.why__next p { margin: 16px 0 0; }
+
 /* ---------- Feedback page ---------- */
 
 .fb { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; max-width: 560px; }
