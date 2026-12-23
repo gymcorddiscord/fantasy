@@ -77,7 +77,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <ul>
                                 <li><strong>Autodraft:</strong> you rank the gymnasts you want, and the site drafts every team from those lists.</li>
                                 {LIVE_DRAFTS && <li><strong>Live draft:</strong> everyone comes to the site at the same time and takes turns picking on a clock.</li>}
-                                <li><strong>Draft somewhere else:</strong> your league drafts on Discord or anywhere you like, then each player adds the gymnasts they drafted.</li>
+                                <li><strong>Draft somewhere else:</strong> your league drafts on Discord or anywhere you like, then each player adds the gymnasts they drafted. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
                             </ul>
                             <p>In drafts on this site, the team order is drawn at random unless your league host sets it.</p>
                             <p>Two teams in the same league can’t have the same gymnast.</p>

@@ -63,7 +63,6 @@ export function LeagueInfo() {
     const [teams, setTeams] = useState<LeagueTeam[]>([]);
     const [hostName, setHostName] = useState<string | null>(null);
     const [rosterCounts, setRosterCounts] = useState<Map<number, number>>(new Map());
-    const maxRoster = Math.max(0, ...rosterCounts.values());
     const inactive = useInactiveTeams(membership);
     const [managing, setManaging] = useState<LeagueTeam | null>(null);
     const [discord, setDiscord] = useState<LeagueDiscord | null>(null);
@@ -230,6 +229,9 @@ export function LeagueInfo() {
                             <Rule label="Team order">{drafted ? `Drawn at random when the draft ${league.draftStyle === 'live' ? 'started' : 'ran'}.` : `Drawn at random when the draft ${league.draftStyle === 'live' ? 'starts' : 'runs'}.`}</Rule>
                         )}
                         <Rule label="Size">Each team has up to {league.rosterSize} gymnasts. No two teams in the league can have the same gymnast.</Rule>
+                        {league.placeholders && (
+                            <Rule label="Placeholders">If someone you drafted isn’t on a college roster, a placeholder takes her spot. Placeholders can’t go in lineups. Rosters are locked.</Rule>
+                        )}
                         <Rule label="Draft pool">
                             {league.poolLimit
                                 ? `${poolLabel(league.poolLimit)}${league.poolLimit === ONE_PER_SCHOOL ? ' on each team' : ''}. Waivers and trades follow this too.`
@@ -259,8 +261,8 @@ export function LeagueInfo() {
                         ) : (
                             <Rule label="How it works">
                                 {league.tradeMode === 'none'
-                                    ? `No trades in this league. ${noTradesLockText(league.draftStyle)} and stay that way all season. Only the league host can move a gymnast, to fix a mistake.`
-                                    : league.lateRosterAdds
+                                    ? `No trades in this league. ${noTradesLockText(league.draftStyle, league.placeholders)} and stay that way all season. Only the league host can move a gymnast, to fix a mistake.`
+                                    : league.lateRosterAdds && !league.placeholders
                                     ? 'After Week 1 locks, a team with an open roster spot can still add a gymnast from the draft pool.'
                                     : "Rosters stay the same after the draft, unless the league host approves a swap."}
                             </Rule>
@@ -363,7 +365,7 @@ export function LeagueInfo() {
                 <LeagueSettingsDialog
                     league={league}
                     teams={teams}
-                    maxRoster={maxRoster}
+                    rosterCounts={rosterCounts}
                     onClose={closeSettings}
                     onDelete={() => openSettings('delete')}
                     onSaved={() => {

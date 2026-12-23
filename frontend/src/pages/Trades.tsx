@@ -293,6 +293,8 @@ export function Trades() {
                 </p>
             ) : league.draftStyle !== 'previously_drafted' ? (
                 <p>Your team is set from the draft. {tradesStart}</p>
+            ) : league.placeholders ? (
+                <p>Rosters are locked. {tradesStart}</p>
             ) : (
                 <p>
                     {tradesStart} Until then, add and drop gymnasts on the Draft tab. Whoever adds a gymnast first gets her.
@@ -628,6 +630,7 @@ function WaiverPanel({
                     roster={myRoster}
                     mate={schoolmate(membership.league.poolLimit, editing.add, myRoster)}
                     rosterSize={membership.league.rosterSize}
+                    placeholders={membership.league.placeholders}
                     value={editing.drop?.id ?? null}
                     onClose={() => setEditing(null)}
                     onPick={async (dropId) => {
@@ -926,6 +929,7 @@ function DropPicker({
     roster,
     mate,
     rosterSize,
+    placeholders,
     value,
     onPick,
     onClose
@@ -935,6 +939,7 @@ function DropPicker({
     /** The one who has to go, because she's from the same school and the league allows one. */
     mate?: Gymnast;
     rosterSize: number;
+    placeholders: boolean;
     value: number | null;
     onPick: (id: number | null) => void;
     onClose: () => void;
@@ -960,7 +965,7 @@ function DropPicker({
             }
         >
             {mate && <SameSchool mate={mate} />}
-            <DropList roster={mate ? [mate] : roster} canSkip={canSkip} value={pick} onChange={setPick} onOpen={stats.open} />
+            <DropList roster={mate ? [mate] : roster} canSkip={canSkip} placeholders={placeholders} value={pick} onChange={setPick} onOpen={stats.open} />
         </Dialog>
         {stats.sheet}
         </>
@@ -976,7 +981,7 @@ function SameSchool({ mate }: { mate: Gymnast }) {
     );
 }
 
-function DropList({ roster, canSkip, value, onChange, onOpen }: { roster: Gymnast[]; canSkip: boolean; value: number | null; onChange: (id: number | null) => void; onOpen: (g: Gymnast, pick?: SheetPick) => void }) {
+function DropList({ roster, canSkip, placeholders, value, onChange, onOpen }: { roster: Gymnast[]; canSkip: boolean; placeholders: boolean; value: number | null; onChange: (id: number | null) => void; onOpen: (g: Gymnast, pick?: SheetPick) => void }) {
     const sorted = roster; // already in drop order: fewest points for this team first
     return (
         <ul className="tr-pick-list">
@@ -984,7 +989,7 @@ function DropList({ roster, canSkip, value, onChange, onOpen }: { roster: Gymnas
                 <li>
                     <button type="button" className={`tr-pick${value === null ? ' tr-pick--on' : ''}`} aria-pressed={value === null} onClick={() => onChange(null)}>
                         <span className="tr-pick__mark" aria-hidden="true" />
-                        <span className="tr-g__name">Nobody. I have an open spot</span>
+                        <span className="tr-g__name">{placeholders ? 'A placeholder' : 'Nobody. I have an open spot'}</span>
                     </button>
                 </li>
             )}
@@ -1101,11 +1106,11 @@ function ClaimDialog({
                         </span>
                         <div className="tr-swap__side tr-swap__side--drop">
                             <span className="tr-kicker">Drop</span>
-                            {dropG ? <GymnastLine g={dropG} /> : <span className="tr-muted">{canSkip ? 'Open spot' : 'Pick someone below'}</span>}
+                            {dropG ? <GymnastLine g={dropG} /> : <span className="tr-muted">{canSkip ? (membership.league.placeholders ? 'Placeholder' : 'Open spot') : 'Pick someone below'}</span>}
                         </div>
                     </div>
                     {mate && <SameSchool mate={mate} />}
-                    <DropList roster={mate ? [mate] : myRoster} canSkip={canSkip} value={drop} onChange={setDrop} onOpen={stats.open} />
+                    <DropList roster={mate ? [mate] : myRoster} canSkip={canSkip} placeholders={membership.league.placeholders} value={drop} onChange={setDrop} onOpen={stats.open} />
                     <p className="tr-fine">
                         {nextRank > 1 ? `This will be your number ${nextRank} choice. You can reorder your claims later. ` : ''}Your roster only changes if you win the claim.
                     </p>

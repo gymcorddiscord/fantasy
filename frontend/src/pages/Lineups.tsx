@@ -18,6 +18,7 @@ import {
     type DropdownOption
 } from 'gymcord-design-system';
 import { api, Gymnast, League, LeagueMembership } from '../lib/api';
+import { placeholderCount } from '../lib/trades';
 import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
 import { useSeason } from '../lib/SeasonContext';
@@ -199,6 +200,7 @@ export function Lineups() {
     const editable = isOwnTeam && !locked;
     const league = viewing?.league ?? membership?.league;
     const upCount = league?.upCount ?? 10;
+    const placeholders = league ? placeholderCount(league, roster.length) : 0;
     // A locked week keeps the count it was scored with, even if the host changed it later.
     const countScore = (locked ? weekCountScore : null) ?? league?.countScore ?? 5;
 
@@ -722,6 +724,7 @@ export function Lineups() {
                     {isMobile ? (
                         <MobileList
                             rows={sortedRoster}
+                            placeholders={placeholders}
                             event={mobileEvent}
                             onEvent={setMobileEvent}
                             counts={counts}
@@ -816,6 +819,19 @@ export function Lineups() {
                                         );
                                     })}
                                 </tbody>
+                                {placeholders > 0 && (
+                                    <tbody>
+                                        <tr className="lu-row--placeholder">
+                                            <td className="lu-matrix__name-col">
+                                                <div className="lu-name">
+                                                    <span className="lu-placeholder" aria-hidden="true" />
+                                                    <PlaceholderText count={placeholders} />
+                                                </div>
+                                            </td>
+                                            <td colSpan={EVENTS.length} />
+                                        </tr>
+                                    </tbody>
+                                )}
                                 {results && (
                                     <tfoot>
                                         <tr>
@@ -1340,6 +1356,7 @@ function ResultsSummary({ results, roster, status, isOwn, onOpen }: { results: W
 
 function MobileList(props: {
     rows: RosterRow[];
+    placeholders: number;
     event: Event;
     onEvent: (e: Event) => void;
     counts: Record<Event, number>;
@@ -1359,7 +1376,7 @@ function MobileList(props: {
     onToggle: (g: Gymnast, e: Event) => void;
     onOpen: (g: Gymnast) => void;
 }) {
-    const { rows, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
+    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
     const groups = useMemo(() => {
         if (results) return [{ key: 'all', title: null, rows }];
         // Best score first, so the gymnasts to put up are at the top of every event. Anyone who doesn't usually compete it goes last.
@@ -1439,6 +1456,14 @@ function MobileList(props: {
                     </RowGroup>
                 )
             )}
+            {placeholders > 0 && (
+                <ul className="lu-mlist">
+                    <li className="lu-mrow lu-row--placeholder">
+                        <span className="lu-placeholder" aria-hidden="true" />
+                        <PlaceholderText count={placeholders} />
+                    </li>
+                </ul>
+            )}
             {results && (
                 <div className="lu-mtotal">
                     <span>Team total</span>
@@ -1446,6 +1471,15 @@ function MobileList(props: {
                 </div>
             )}
         </div>
+    );
+}
+
+function PlaceholderText({ count }: { count: number }) {
+    return (
+        <span>
+            Placeholder{count > 1 && ` × ${count}`}
+            <small>Can’t go in lineups</small>
+        </span>
     );
 }
 
@@ -1497,7 +1531,9 @@ function EmptyRoster({ membershipId, isOwn, league }: { membershipId: number; is
     return (
         <section className="lu-empty">
             <h2>{isOwn ? 'No gymnasts on your roster yet' : 'This team has no gymnasts yet'}</h2>
-            {isOwn && (
+            {isOwn && league.placeholders ? (
+                <p>Rosters are locked. Ask your league host to add your gymnasts.</p>
+            ) : isOwn && (
                 <>
                     <p>Add the gymnasts you drafted first. You can paste the whole list at once.</p>
                     <Link to={`/leagues/${membershipId}`} className="gds-button gds-button--primary">

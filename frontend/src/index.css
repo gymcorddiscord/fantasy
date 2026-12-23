@@ -3254,3 +3254,6 @@ html { overscroll-behavior-y: none; }
     .fb__kind .gds-segmented { display: flex; width: 100%; }
     .fb__kind .gds-segmented__item { flex: 1; justify-content: center; }
 }
+
+.roster-table__placeholders td { color: var(--text-secondary); }
+.roster-table__placeholders tr:first-child td { border-top: 1px solid var(--border-subtle); }

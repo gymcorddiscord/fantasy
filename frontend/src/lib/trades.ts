@@ -216,6 +216,8 @@ function changeText({ what, from, to }: LeagueChange): string {
             return `renamed the league ${fromTo((v) => `“${v}”`)}`;
         case 'roster_size':
             return `changed the roster size ${fromTo()}`;
+        case 'placeholders':
+            return to ? 'filled open spots with placeholders and locked rosters' : 'took out the placeholders and unlocked rosters until Week 1 locks';
         case 'up_count':
             return `changed Up ${fromTo()}`;
         case 'count_score':
@@ -462,18 +464,25 @@ export function waiverStartOptions(dayCode: string, from: number, lastWeek: numb
 }
 
 /** In a no-trades league, rosters lock after a draft on this site, or when Week 1 locks if players add their own teams. */
-export function noTradesLocked(league: Pick<League, 'tradeMode' | 'draftStyle' | 'autodraftCompletedAt'>, weekOneLocked: boolean) {
-    return league.tradeMode === 'none' && (weekOneLocked || (league.draftStyle !== 'previously_drafted' && Boolean(league.autodraftCompletedAt)));
+export function noTradesLocked(league: Pick<League, 'tradeMode' | 'draftStyle' | 'autodraftCompletedAt' | 'placeholders'>, weekOneLocked: boolean) {
+    return league.tradeMode === 'none' && (weekOneLocked || league.placeholders || (league.draftStyle !== 'previously_drafted' && Boolean(league.autodraftCompletedAt)));
 }
 
 /** "Rosters lock after the draft", for no-trades leagues. */
-export function noTradesLockText(draftStyle: League['draftStyle']) {
+export function noTradesLockText(draftStyle: League['draftStyle'], placeholders = false) {
+    if (placeholders) return 'Rosters are locked';
     return draftStyle === 'previously_drafted' ? 'Rosters lock when Week 1 locks' : 'Rosters lock after the draft';
+}
+
+/** How many of a team's spots are placeholders. Always 0 unless the host turned them on. */
+export function placeholderCount(league: Pick<League, 'placeholders' | 'rosterSize'>, gymnasts: number) {
+    return league.placeholders ? Math.max(0, league.rosterSize - gymnasts) : 0;
 }
 
 /** One line on how roster changes work in this league, from its current settings. */
 export function tradeRulesSummary(league: {
     draftStyle: League['draftStyle'];
+    placeholders?: boolean;
     tradeMode: string;
     manualInjuryTrades: boolean;
     seasonEndingOnly?: boolean;
@@ -483,14 +492,14 @@ export function tradeRulesSummary(league: {
     waiverProcessDay?: string | null;
 }): string {
     const parts: string[] = [];
-    if (league.tradeMode === 'none') return `No trades. ${noTradesLockText(league.draftStyle)}.`;
+    if (league.tradeMode === 'none') return `No trades. ${noTradesLockText(league.draftStyle, league.placeholders)}.`;
     if (league.tradeMode === 'waiver') {
         parts.push(`Waivers run ${waiverDayLabel(league.waiverProcessDay)}${(league.waiverStartWeek ?? 2) > 2 ? `, starting in Week ${league.waiverStartWeek}` : ''}`);
         if (league.manualInjuryTrades && league.anyReasonSwaps) parts.push('Other swaps with the draft pool need the league host’s OK');
         else if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Swaps for season-ending injuries need the league host’s OK' : 'Injury swaps need the league host’s OK');
     } else {
         parts.push('Swaps with the draft pool need the league host’s OK');
-        if (league.lateRosterAdds) parts.push('Open roster spots can be filled any time');
+        if (league.lateRosterAdds && !league.placeholders) parts.push('Open roster spots can be filled any time');
     }
     return parts.join(' · ');
 }

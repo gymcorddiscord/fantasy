@@ -43,20 +43,22 @@ function Stepper({ label, value, min, max, onChange, hint }: { label: string; va
 export function LeagueSettingsDialog({
     league,
     teams,
-    maxRoster,
+    rosterCounts,
     onClose,
     onSaved,
     onDelete
 }: {
     league: League;
     teams: LeagueTeam[];
-    maxRoster: number;
+    /** How many gymnasts each team has, by team. Teams with none aren't in it. */
+    rosterCounts: Map<number, number>;
     onClose: () => void;
     onSaved: () => void;
     onDelete: () => void;
 }) {
     const season = useSeason();
     const [section, setSection] = useState<Section>('basics');
+    const maxRoster = Math.max(0, ...rosterCounts.values());
     const [name, setName] = useState(league.name);
     const [icon, setIcon] = useState<LeagueIcon>(league.leagueIcon);
     const [rosterSize, setRosterSize] = useState(league.rosterSize);
@@ -86,6 +88,9 @@ export function LeagueSettingsDialog({
     const randomChanged = canRandomize && randomOrder !== league.randomDraftOrder;
     // Fixed once the draft starts, or once Week 1 locks for a draft held elsewhere.
     const canLimitPool = canSetDraftTime || (league.draftStyle === 'previously_drafted' && season.phase === 'preseason');
+    const canFillSpots = league.draftStyle === 'previously_drafted' && season.phase === 'preseason';
+    const [placeholders, setPlaceholders] = useState(league.placeholders);
+    const shortTeams = teams.map((t) => ({ name: t.teamName, has: rosterCounts.get(t.memberId) ?? 0 })).filter((t) => t.has < rosterSize);
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
     const everyone = useDraftPool(null, poolLimit !== null);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
@@ -137,7 +142,7 @@ export function LeagueSettingsDialog({
         return p;
     }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged || removeInactive !== league.removeInactive;
+    const dirty = Object.keys(patch).length > 0 || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -158,6 +163,10 @@ export function LeagueSettingsDialog({
             }
             if (removeInactive !== league.removeInactive) {
                 const { error: e } = await supabase.rpc('set_remove_inactive', { p_league: league.id, p_on: removeInactive });
+                if (e) throw e;
+            }
+            if (placeholders !== league.placeholders) {
+                const { error: e } = await supabase.rpc('set_placeholders', { p_league: league.id, p_on: placeholders });
                 if (e) throw e;
             }
             if (randomOrder) {
@@ -314,7 +323,7 @@ export function LeagueSettingsDialog({
                                     Let teams ask you for an injury swap outside of waivers. You approve each one.
                                 </label>}
                             </>
-                        ) : tradeMode === 'none' ? null : (
+                        ) : tradeMode === 'none' || placeholders ? null : (
                             <label className="ls-check">
                                 <input type="checkbox" checked={lateAdds} onChange={(e) => setLateAdds(e.target.checked)} />
                                 Let teams fill open roster spots from the draft pool after Week 1 locks
@@ -339,7 +348,7 @@ export function LeagueSettingsDialog({
                                 : tradeMode === 'both'
                                 ? 'Teams can also ask you for a swap for any reason. Approve or decline them on the Host tab in Trades. An approved swap happens right away, before any waiver claim for the same gymnast.'
                                 : tradeMode === 'none'
-                                ? `${noTradesLockText(league.draftStyle)}. You can still move a gymnast yourself, to fix a mistake, from the Host tab in Trades.`
+                                ? `${noTradesLockText(league.draftStyle, placeholders)}. You can still move a gymnast yourself, to fix a mistake, from the Host tab in Trades.`
                                 : 'Teams ask you for swaps with the draft pool. Approve or decline them on the Host tab in Trades.'}
                         </p>
                     </div>
@@ -353,6 +362,26 @@ export function LeagueSettingsDialog({
                                 <p className={`cl-deadline${draftTooLate || draftInPast ? ' cl-deadline--error' : ''}`} role={draftTooLate || draftInPast ? 'alert' : undefined}>
                                     {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(draftDeadline)}.
                                 </p>
+                            </div>
+                        )}
+                        {canFillSpots && (
+                            <div className="ls-field">
+                                <label className="ls-check">
+                                    <input type="checkbox" checked={placeholders} onChange={(e) => setPlaceholders(e.target.checked)} />
+                                    Our draft is finished. Fill open spots with placeholders and lock rosters
+                                </label>
+                                {placeholders && (
+                                    <>
+                                        <p className="ls-fine">
+                                            For picks who aren’t on a college roster. Placeholders can’t go in lineups. If one of those picks makes a team later, add her from the Host tab in Trades and she takes a placeholder’s spot. You can turn this off until Week 1 locks.
+                                        </p>
+                                        {shortTeams.length > 0 && (
+                                            <p className="ls-fine">
+                                                Placeholders: {shortTeams.map((t) => `${t.name} ${rosterSize - t.has}`).join(', ')}.
+                                            </p>
+                                        )}
+                                    </>
+                                )}
                             </div>
                         )}
                         {canLimitPool ? (
