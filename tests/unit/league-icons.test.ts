@@ -5,7 +5,7 @@ const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta
 const names = (text: string) => [...text.matchAll(/'([a-z0-9-]+)'/g)].map((m) => m[1]).sort();
 
 describe('league icons', () => {
-    const allowed = names(read('db/migrations/20270103_league_icons.sql').split('check (league_icon in (')[1]);
+    const allowed = names(read('db/migrations/20270106_more_league_icons.sql').split('check (league_icon in (')[1]);
     const icons = read('frontend/src/lib/leagueIcons.tsx');
     const offered = [...icons.matchAll(/value: '([a-z0-9-]+)'/g)].map((m) => m[1]);
 

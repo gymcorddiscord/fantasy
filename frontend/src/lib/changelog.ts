@@ -120,6 +120,9 @@ export const RELEASES: Release[] = [
         'In your league list on phones, each name keeps to one line. Longer ones end in "...".',
         'The league you\u2019re in has a gray background and no check, so your places line up. Every league has more room.'
     ] },
+    { version: 'v0.3.117', date: '2026-12-23', changes: [
+        'New league icons: bars and floor. Beam has a new look.'
+    ] },
     { version: 'v0.3.115', date: '2026-12-23', changes: [
         'On phones, your league\u2019s icon moved to the left corner, where the Gymcord logo was. It has more room around it, so it\u2019s easier to tap when you want to change leagues.',
         'The week in the header is bigger on phones, and it sits in the middle of the screen.'
