@@ -109,6 +109,7 @@ export function JoinLeague() {
             const existing = await api.getMembership(found.id);
             if (existing) {
                 toast(`You're already in ${found.name}`);
+                announceLeaguesChanged(existing);
                 navigate(`/leagues/${existing.id}`);
                 return;
             }
@@ -131,7 +132,7 @@ export function JoinLeague() {
         setTeamNameError(null);
         try {
             const result = await api.joinLeague(parseJoinCode(code), trimmedName, colors[0], colors[1]);
-            announceLeaguesChanged();
+            announceLeaguesChanged(result);
             syncDiscord(league.id);
             setMembership(result);
             setStep('welcome');

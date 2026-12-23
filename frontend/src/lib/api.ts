@@ -758,7 +758,8 @@ export const api = {
         const { data, error } = await supabase
             .from('league_members')
             .select(MEMBERSHIP_SELECT)
-            .eq('user_id', user.id);
+            .eq('user_id', user.id)
+            .order('id');
         if (error) throw error;
 
         // Leagues made before hosts who don't play got a membership: add one now so the
@@ -770,7 +771,7 @@ export const api = {
             await supabase
                 .from('league_members')
                 .insert(missing.map((l) => ({ league_id: l.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false })));
-            const again = await supabase.from('league_members').select(MEMBERSHIP_SELECT).eq('user_id', user.id);
+            const again = await supabase.from('league_members').select(MEMBERSHIP_SELECT).eq('user_id', user.id).order('id');
             if (!again.error) return withInviteCodes(again.data || []);
         }
 

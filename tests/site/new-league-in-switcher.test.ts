@@ -1,0 +1,82 @@
+import type { Locator, Page } from '@playwright/test';
+import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
+import { expect, test } from './fixtures';
+
+test.use({ moment: 'preseason' });
+
+const switcher = (page: Page) => page.locator('.gds-league-switcher');
+/** The open list: a full screen on phones, a menu on computers. */
+const list = (page: Page) => page.locator('.league-sheet, .gds-league-switcher__menu');
+
+/** Requests for my list of leagues never answer after this, as on a very slow connection. */
+const holdMyLeagues = (page: Page) => page.route(/\/league_members\?.*user_id=eq\./, (route) => (route.request().method() === 'GET' && !route.request().url().includes('league_id=eq.') ? undefined : route.fallback()));
+
+async function fillWizard(page: Page): Promise<Locator> {
+    const wizard = page.getByRole('dialog');
+    await wizard.getByLabel('League name').fill('Brand New League');
+    await wizard.getByLabel('Team name').fill('Brand New Team');
+    await wizard.getByRole('button', { name: 'Blue' }).click();
+    await wizard.getByRole('button', { name: 'White' }).click();
+    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    return wizard;
+}
+
+async function startSecondLeague(page: Page) {
+    await switcher(page).click();
+    await list(page).getByText('Create a league').click();
+    return fillWizard(page);
+}
+
+test('a league just created is in the switcher without waiting for the list to load again', async ({ visit, db }) => {
+    const me = await addPlayer(db, 'Me');
+    const first = await addLeague(db, me, { name: 'First League' });
+    const page = await visit(`/leagues/${first.host.id}`, me);
+    await expect(switcher(page)).toContainText('First League');
+    const wizard = await startSecondLeague(page);
+    await holdMyLeagues(page);
+    await wizard.getByRole('button', { name: /^Create/ }).click();
+    await expect(page.getByRole('heading', { name: 'Brand New League is ready' })).toBeVisible();
+    await expect(switcher(page)).toContainText('Brand New League', { timeout: 1000 });
+    await page.keyboard.press('Escape');
+    await switcher(page).click();
+    await expect(list(page).getByText('Brand New League')).toBeVisible();
+    await expect(list(page).getByText('First League')).toBeVisible();
+});
+
+test('so is a first league', async ({ visit, db }) => {
+    const page = await visit('/join', await addPlayer(db, 'Me'));
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    const wizard = await fillWizard(page);
+    await holdMyLeagues(page);
+    await wizard.getByRole('button', { name: /^Create/ }).click();
+    await expect(switcher(page)).toContainText('Brand New League');
+});
+
+test('so is a league just joined', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'Joined League' });
+    const { rows } = await db.query('select join_code from leagues where id = $1', [league.id]);
+    const me = await addPlayer(db, 'Me');
+    await addLeague(db, me, { name: 'First League' });
+    const page = await visit(`/join/${rows[0].join_code}`, me);
+    await page.getByRole('button', { name: /^(Join|Continue|Next)/ }).first().click();
+    await page.getByLabel('Team name').fill('Joining Team');
+    await page.getByRole('button', { name: 'Blue' }).click();
+    await page.getByRole('button', { name: 'White' }).click();
+    await holdMyLeagues(page);
+    await page.getByRole('button', { name: /^Join/ }).click();
+    await expect.poll(async () => (await db.query('select id from league_members where league_id = $1 and user_id = $2', [league.id, me.id])).rows.length).toBe(1);
+    const { rows: [team] } = await db.query('select id from league_members where league_id = $1 and user_id = $2', [league.id, me.id]);
+    await page.evaluate((id) => { window.location.hash = `#/leagues/${id}`; }, team.id);
+    await expect(switcher(page)).toContainText('Joined League');
+});
+
+test('a league joined on another device shows up on coming back to the tab', async ({ visit, db }) => {
+    const me = await addPlayer(db, 'Me');
+    const first = await addLeague(db, me, { name: 'First League' });
+    const page = await visit(`/leagues/${first.host.id}`, me);
+    await expect(switcher(page)).toContainText('First League');
+    await addTeam(db, await addLeague(db, await addPlayer(db, 'Host'), { name: 'Elsewhere League' }), me, 'Elsewhere Team');
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await switcher(page).click();
+    await expect(list(page).getByText('Elsewhere League')).toBeVisible();
+});

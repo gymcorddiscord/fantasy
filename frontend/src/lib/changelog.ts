@@ -34,6 +34,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.102', date: '2026-12-23', changes: [
+        'A league you create or join is in your league list right away, even on a slow connection.',
+        'If you create or join one on another device, it shows up when you come back to the site.'
+    ] },
     { version: 'v0.3.101', date: '2026-12-23', changes: [
         'On phones, swipe down from the top of any page to refresh it. It also works when Gymcord Fantasy is on your home screen.'
     ] },

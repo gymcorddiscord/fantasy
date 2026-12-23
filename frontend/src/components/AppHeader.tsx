@@ -76,24 +76,42 @@ export function AppHeader() {
 
     useEffect(() => { applyTheme(theme); }, [theme]);
 
-    // Fetched once per session (not per navigation) — only rendered into the
-    // header on the Home page, but cheap enough to keep warm regardless.
+    // Kept across pages. Fetched again after a league is created, joined or changed, and
+    // when someone comes back to the tab, in case they did that on another device.
     useEffect(() => {
         if (!user) {
             setMyLeagues([]);
             return;
         }
-        let cancelled = false;
-        const load = () =>
-            api.myLeagues().then((leagues) => {
-                if (!cancelled) setMyLeagues(leagues);
-            });
+        // Only the newest request counts: an older one can answer last, without the new league.
+        let newest = 0;
+        let retry = 0;
+        const load = async (attempt = 0) => {
+            window.clearTimeout(retry);
+            const mine = ++newest;
+            try {
+                const leagues = await api.myLeagues();
+                if (mine === newest) setMyLeagues((was) => (JSON.stringify(was) === JSON.stringify(leagues) ? was : leagues));
+            } catch {
+                if (mine === newest && attempt < 3) retry = window.setTimeout(() => load(attempt + 1), 2000 * 2 ** attempt);
+            }
+        };
+        const onChanged = (e: Event) => {
+            const added = (e as CustomEvent<LeagueMembership | null>).detail;
+            if (added) setMyLeagues((was) => [...was.filter((m) => m.id !== added.id), added]);
+            load();
+        };
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') load();
+        };
         load();
-        // Refetch after a league is created or joined, so the switcher lists it right away.
-        window.addEventListener(LEAGUES_CHANGED, load);
+        window.addEventListener(LEAGUES_CHANGED, onChanged);
+        document.addEventListener('visibilitychange', onVisible);
         return () => {
-            cancelled = true;
-            window.removeEventListener(LEAGUES_CHANGED, load);
+            newest = -1;
+            window.clearTimeout(retry);
+            window.removeEventListener(LEAGUES_CHANGED, onChanged);
+            document.removeEventListener('visibilitychange', onVisible);
         };
     }, [user?.id]);
 
