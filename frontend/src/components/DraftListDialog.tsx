@@ -1,5 +1,5 @@
 import { memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, CloseIcon, Dialog, DotsSixIcon, LoadingIndicator, SearchBar } from 'gymcord-design-system';
+import { Button, Dialog, LoadingIndicator, SearchBar } from 'gymcord-design-system';
 import { api, Gymnast } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
@@ -19,6 +19,7 @@ import { DraftListPaste } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
 import { useToast } from './Toast';
+import { DragIcon, RemoveIcon } from './RowIcons';
 
 const GUIDE_ADD: TourStep[] = [
     {
@@ -165,7 +166,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick,
                         actions.move(index, index + (e.key === 'ArrowUp' ? -1 : 1), `[data-grip="${g.id}"]`);
                     }}
                 >
-                    <DotsSixIcon size={20} />
+                    <DragIcon />
                 </button>
             )}
             {/* Typing a number by keyboard stays at this spot on screen, ready for the next one. */}
@@ -183,7 +184,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick,
             )}
             {actions.remove && (
                 <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => actions.remove!(g)}>
-                    <CloseIcon />
+                    <RemoveIcon />
                 </button>
             )}
         </li>

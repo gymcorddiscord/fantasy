@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, ChevronDownIcon, ChevronUpIcon, Dialog, DotsSixIcon, type LeagueOption } from 'gymcord-design-system';
+import { Button, ChevronDownIcon, ChevronUpIcon, Dialog, type LeagueOption } from 'gymcord-design-system';
+import { DragIcon } from './RowIcons';
 import { useDragToReorder } from '../lib/useDragToReorder';
 
 /**
@@ -132,7 +133,7 @@ export function LeagueOrder({ leagues, fullScreen, onSave, onClose }: { leagues:
                                         move(i, i + (e.key === 'ArrowUp' ? -1 : 1), `[data-grip="${l.id}"]`);
                                     }}
                                 >
-                                    <DotsSixIcon size={20} />
+                                    <DragIcon />
                                 </button>
                             </li>
                         );

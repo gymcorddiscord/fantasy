@@ -3,12 +3,14 @@
 .roster-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .roster-side:empty { display: none; }
 .rp__top { display: flex; align-items: center; gap: 12px; }
-.rp__toggle { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 0 10px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
-.rp__toggle strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.rp__toggle { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 0 10px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 0.875rem; font-weight: 700; text-align: left; cursor: pointer; }
+.rp__toggle strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1rem; font-variant-numeric: tabular-nums; }
 .rp__toggle strong::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 4px 4px 12px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .rp__toggle[aria-expanded='true'] strong::after { margin-bottom: 0; transform: rotate(225deg); }
-.rp__share { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid color-mix(in srgb, var(--action) 55%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--action) 30%, transparent); color: var(--text-primary); cursor: pointer; }
-.rp__share:hover { background: color-mix(in srgb, var(--action) 45%, transparent); }
+.rp__share { flex: none; display: grid; place-items: center; position: relative; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-3); color: var(--text-primary); cursor: pointer; }
+/* 44px to tap. */
+.rp__share::after { content: ''; position: absolute; inset: -4px; }
+.rp__share:hover { background: var(--border-default); }
 .rp__body { margin-top: 8px; }
 /* The line you tap already has the total. */
 .rp__body .sp__head { display: none; }
@@ -19,25 +21,43 @@
     .roster-page--ready { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 32px; align-items: start; }
     .roster-page--ready > * { grid-column: 1 / -1; }
     .roster-page--ready > .dls { grid-column: 1; }
-    .roster-page--ready > .roster-side { grid-column: 2; grid-row: 1 / span 9; position: sticky; top: 190px; padding-top: 24px; }
+    .roster-page--ready > .roster-side { grid-column: 2; grid-row: 1 / span 9; position: sticky; top: 190px; padding-top: 25px; } /* Share level with Add gymnasts */
     .roster-side .ea__events { grid-template-columns: 1fr 1fr; }
 }
 .rl-heads { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
 .rl-heads .ev-heads { margin: 0 0 0 auto; padding-bottom: 0; }
 .ev-heads button { display: grid; justify-items: end; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
 .ev-heads button:hover, .ev-heads button[aria-pressed='true'] { color: var(--text-primary); text-decoration: underline; text-underline-offset: 4px; }
+/* At the left, over the names: past the drag dots and logo on computers. The room to tap reaches past the icon. */
+.rl-find { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px 0 -6px 48.5px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; }
+.rl-find:hover, .rl-find[aria-expanded='true'] { color: var(--text-primary); }
+/* Room between the events, so four scores don't read as one long number. */
+:is(.roster-page--ready, .draft-page) .dls { --ev-gap: 24px; }
 .rl-reset { padding: 0; min-height: 32px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 0.85rem; font-weight: 700; text-decoration: underline; cursor: pointer; }
-.roster-page--ready .tr-g__evv--counted { font-weight: 700; color: var(--text-primary); }
 .rl-placeholders li { min-height: 44px; padding-left: 8px; color: var(--text-secondary); }
 /* The X's size and gray match the ones on the draft list and pop-ups. */
 .roster-page--ready .dl-remove svg { width: var(--x-remove, 20px); height: var(--x-remove, 20px); }
 @media (max-width: 760px) {
+    /* Scoring potential sits close to the roster it's about. */
+    .roster-page.roster-page--ready { gap: 8px; }
     .roster-page--ready .dl-remove svg { width: var(--x-remove, 22px); height: var(--x-remove, 22px); }
+    /* As wide as it can be with vault starting right under the name. */
+    .roster-page--ready .dls { --ev-gap: clamp(8px, calc((100vw - 170px - 4 * var(--ev)) / 3), 38px); }
+    /* The draft list also has a number on each row, so there vault starts under the logo. */
+    .draft-page .dls { --ev-gap: clamp(4px, calc((100vw - 180px - 4 * var(--ev)) / 3), 38px); }
     .roster-page--ready .dls { padding: 16px 12px 16px 16px; }
     .roster-page--ready .tr-g:has(.tr-g__evs) { grid-template-columns: auto minmax(0, 1fr); }
     .roster-page--ready .tr-g:has(.tr-g__evs) > :first-child { align-self: start; margin-top: 4px; }
     .roster-page--ready .tr-g:has(.tr-g__evs) :is(.tr-g__school, .tr-g__aa) { display: inline; }
-    .roster-page--ready .tr-g:has(.tr-g__evs) .tr-g__evs { justify-content: end; }
+    /* The scores have the line to themselves, so they can start under the logo. */
+    :is(.roster-page--ready, .draft-page) .dls .tr-g:has(.tr-g__evs) .tr-g__evs { grid-column: 1 / -1; justify-content: end; }
+    :is(.roster-page--ready, .draft-page) .dls .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1; }
+    /* No room beside the events, so it goes under them. */
+    .rl-heads:has(.rl-reset) { flex-wrap: wrap; row-gap: 0; }
+    .rl-heads .rl-reset { order: 1; }
+    /* Laid over the empty left end, so the events keep their places above the scores. */
+    .rl-heads { position: relative; }
+    .rl-heads .rl-find { position: absolute; left: -13.5px; top: 0; margin-left: 0; }
 }
 /* Sorted by an event: no dragging, but the scores stay under their headings. */
 .roster-page--ready .dls__grip:disabled { visibility: hidden; }
@@ -51,3 +71,5 @@
 .si__done { min-height: 1.4em; margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
 @media (max-width: 760px) { .gds-dialog:has(.si) .gds-dialog__actions .gds-button { flex: 1; } }
 @media (max-width: 360px) { .gds-dialog:has(.si) .gds-dialog__actions .gds-button { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; } }
+/* The smallest phones: the scores reach under the number, so it sits up beside the name. */
+@media (max-width: 384px) { .draft-page .dls__list .dl-rank { align-self: start; } }

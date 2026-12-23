@@ -14,7 +14,7 @@ test('a host fills open spots with placeholders', async ({ visit, db }, info) =>
     await addGymnasts(db, other, [21, 22, 23, 24, 25]);
 
     const before = await visit(`/leagues/${short.id}`, short.player);
-    await expect(before.getByRole('heading', { name: 'Your roster 4/6' })).toBeVisible();
+    await expect(before.getByRole('heading', { name: '4 of 6 gymnasts' })).toBeVisible();
     await expect(before.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
 
     const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
@@ -31,7 +31,7 @@ test('a host fills open spots with placeholders', async ({ visit, db }, info) =>
     await shot(page, '2-info');
 
     const mine = await visit(`/leagues/${short.id}`, short.player);
-    await expect(mine.getByRole('heading', { name: 'Your roster 6/6' })).toBeVisible();
+    await expect(mine.getByRole('heading', { name: '6 of 6 gymnasts' })).toBeVisible();
     await expect(mine.getByText('You have 2 placeholders')).toBeVisible();
     await expect(mine.getByRole('listitem').filter({ hasText: /^Placeholder$/ })).toHaveCount(2);
     await expect(mine.getByRole('button', { name: 'Add gymnasts' })).toHaveCount(0);
@@ -58,7 +58,7 @@ test('a host fills open spots with placeholders', async ({ visit, db }, info) =>
     await db.query('select commissioner_roster_move($1, $2, $3)', [league.id, JSON.stringify([{ gymnast_id: 15, from_member_id: null, to_member_id: short.id }]), 'Made a team']);
     await mine.goto(`/fantasy/#/leagues/${short.id}`);
     await expect(mine.getByRole('listitem').filter({ hasText: /^Placeholder$/ })).toHaveCount(1);
-    await expect(mine.getByRole('heading', { name: 'Your roster 6/6' })).toBeVisible();
+    await expect(mine.getByRole('heading', { name: '6 of 6 gymnasts' })).toBeVisible();
 
     const joiner = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Late'));
     await expect(joiner.getByText(/rosters are locked. Ask the league host/)).toBeVisible();

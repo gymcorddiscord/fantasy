@@ -180,7 +180,9 @@
 .dls .tr-g__name { display: block; white-space: normal; overflow-wrap: anywhere; }
 /* Grabbers sit on the right, in from the screen edge. touch-action stays on so a swipe over them scrolls. */
 .dls__list li { padding-right: 12px; user-select: none; -webkit-user-select: none; }
-.dls__grip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-tertiary); cursor: grab; -webkit-touch-callout: none; }
+.dls__grip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: grab; -webkit-touch-callout: none; }
+/* The same size and gray as the X beside them. */
+.dls__grip svg { width: var(--x-remove); height: var(--x-remove); }
 .dls__grip:hover { color: var(--text-primary); }
 .dls__row--ghost { opacity: 0.35; }
 .dls__row--drag { opacity: 1 !important; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); cursor: grabbing; }

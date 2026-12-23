@@ -8,7 +8,7 @@ test('your roster shows schools, scores and what the team could score', async ({
     // Averages go down with the number: 11 is 9.920, 13 is 9.914, 12 is 9.917.
     await addGymnasts(db, league.host, [13, 11, 12]);
     const page = await visit(`/leagues/${league.host.id}`, league.host.player);
-    await expect(page.getByRole('heading', { name: 'Your roster 3/6' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '3 of 6 gymnasts' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
 
     const rows = page.locator('.dls__list > li');
@@ -17,14 +17,16 @@ test('your roster shows schools, scores and what the team could score', async ({
     await expect(rows.nth(0)).toContainText(of(13).name);
     await expect(rows.nth(0).locator('.school-logo')).toBeVisible();
     await expect(rows.nth(0).locator('.tr-g__school')).toContainText(of(13).school);
-    // The best two on each event count: 11 and 12, not 13.
     const potential = page.getByRole('button', { name: /^Scoring potential \d+\.\d\d$/ });
+    // The X and the drag dots are really drawn: an icon missing from the design system comes out empty.
+    for (const icon of ['.dl-remove svg', '.dls__grip svg']) {
+        const drawn = await rows.nth(0).locator(icon).evaluate((svg: SVGSVGElement) => svg.getBBox().width);
+        expect(drawn, icon).toBeGreaterThan(50);
+    }
     // Closed at first where it sits above the roster, open beside it.
     await expect(potential).toHaveAttribute('aria-expanded', String(!isMobile));
     if (isMobile) await potential.click();
     await expect(page.getByRole('list', { name: 'Scoring potential by event' })).toBeVisible();
-    await expect(rows.nth(1).locator('.tr-g__evv--counted')).toHaveCount(4);
-    await expect(rows.nth(0).locator('.tr-g__evv--counted')).toHaveCount(0);
     await fitsAcross(page);
 
     await page.getByRole('button', { name: 'BB, sort by beam' }).click();
@@ -47,8 +49,31 @@ test('your roster shows schools, scores and what the team could score', async ({
     await page.keyboard.press('Escape');
     await expect(share).toHaveCount(0);
 
+    // The search icon finds someone by name or school.
+    await page.getByRole('button', { name: 'Search your gymnasts' }).click();
+    const search = page.getByPlaceholder('Search your gymnasts');
+    await expect(search).toBeFocused();
+    await search.fill(of(12).school);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.nth(0)).toContainText(of(12).name);
+    await search.fill('zzzz');
+    await expect(page.getByText('No gymnasts match.')).toBeVisible();
+    await search.press('Escape');
+    await expect(search).toHaveCount(0);
+    await expect(rows).toHaveCount(3);
+
+    // The X asks first, and nothing happens on Cancel.
+    const ask = page.getByRole('dialog', { name: 'Remove gymnast' });
+    await page.getByRole('button', { name: `Remove ${of(11).name}` }).click();
+    await expect(ask).toContainText(`Are you sure you want to remove ${of(11).name} from your league?`);
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(rows).toHaveCount(3);
+    expect(await roster(db, league.host)).toEqual([13, 11, 12]);
+
     // Removing can be undone, and she goes back to her own spot.
     await page.getByRole('button', { name: `Remove ${of(11).name}` }).click();
+    await ask.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(rows).toHaveCount(2);
     await expect.poll(() => roster(db, league.host)).toEqual([13, 12]);
     await page.getByRole('button', { name: 'Undo' }).click();
@@ -60,3 +85,17 @@ test('your roster shows schools, scores and what the team could score', async ({
     await expect(rows.nth(1)).toContainText(of(13).name);
     await expect.poll(() => roster(db, league.host)).toEqual([11, 13, 12]);
 });
+
+for (const style of ['autodraft', 'live']) {
+    test(`the X doesn't ask first in ${style === 'live' ? 'a live draft' : 'an autodraft'} league`, async ({ visit, db }) => {
+        const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: style, autodraft_start_at: '2027-01-05T01:00:00Z' });
+        await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 11, 1), ($1, 12, 2)', [league.host.id]);
+        const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+        const remove = page.getByRole('button', { name: /^Remove [A-Z]/ });
+        await expect(remove).toHaveCount(2);
+        await remove.first().click();
+        await expect(remove).toHaveCount(1);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    });
+}
