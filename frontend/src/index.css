@@ -3140,3 +3140,20 @@ html { overscroll-behavior-y: none; }
 .faq__answer p + p { margin-top: 8px; }
 .faq__answer ul { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding-left: 20px; }
 .faq__answer strong { color: var(--text-primary); }
+
+/* ---------- Feedback page ---------- */
+
+.fb { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; max-width: 560px; }
+.fb > div { width: 100%; }
+.fb .page-title, .fb .page-subtitle { margin-bottom: 0; }
+.fb__label { font-weight: 700; }
+.fb__hint { margin: 4px 0 8px; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
+.fb textarea { display: block; min-height: 150px; font-size: 16px; }
+.fb__error { margin: 0; color: var(--danger); }
+.fb__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.fb__else { max-width: 560px; margin: 32px 0 0; padding-top: 16px; border-top: 1px solid var(--border-subtle); line-height: 1.5; color: var(--text-secondary); }
+@media (max-width: 560px) {
+    .fb .gds-button { width: 100%; }
+    .fb__kind .gds-segmented { display: flex; width: 100%; }
+    .fb__kind .gds-segmented__item { flex: 1; justify-content: center; }
+}
