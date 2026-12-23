@@ -77,6 +77,7 @@ function timeText(iso: string): string {
 
 function draftText(s: LeagueState): string {
     const limit = s.league.pool_limit;
+    if (limit === 'one_per_school') return `${howDrafted(s)}\n**Draft pool:** One gymnast per school on each team.`;
     const pool = limit === 'freshmen' ? 'Freshmen' : plain(limit?.replace('conference:', ''), 60);
     return howDrafted(s) + (pool ? `\n**Draft pool:** ${pool} only.` : '');
 }

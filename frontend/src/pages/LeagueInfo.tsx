@@ -19,7 +19,7 @@ import { AnnounceDialog } from '../components/AnnounceDialog';
 import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord, useDiscordPosting } from '../lib/discord';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
-import { poolLabel } from '../lib/draftPool';
+import { ONE_PER_SCHOOL, poolLabel } from '../lib/draftPool';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
@@ -232,7 +232,7 @@ export function LeagueInfo() {
                         <Rule label="Size">Each team has up to {league.rosterSize} gymnasts. No two teams in the league can have the same gymnast.</Rule>
                         <Rule label="Draft pool">
                             {league.poolLimit
-                                ? `${poolLabel(league.poolLimit)}. Waivers and trades follow this too.`
+                                ? `${poolLabel(league.poolLimit)}${league.poolLimit === ONE_PER_SCHOOL ? ' on each team' : ''}. Waivers and trades follow this too.`
                                 : "Any active gymnast who isn't on a team in this league is in the draft pool."}
                         </Rule>
                     </dl>

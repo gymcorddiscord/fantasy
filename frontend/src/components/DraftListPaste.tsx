@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, TextField } from 'gymcord-design-system';
 import { api, Gymnast } from '../lib/api';
-import { inPool, PoolLimit, poolWords } from '../lib/draftPool';
+import { inPool, ONE_PER_SCHOOL, PoolLimit, poolWords } from '../lib/draftPool';
 import { matchPaste, PastedName } from '../lib/pasteList';
 
 const label = (g: Gymnast) => `${g.firstName} ${g.lastName} · ${g.team.shortName}`;
@@ -41,7 +41,7 @@ export function DraftListPaste({
     if (!names) {
         return (
             <div className="dl-paste">
-                {poolLimit && <p className="tr-muted">This league’s draft pool is {poolWords(poolLimit)}, so other names won’t match.</p>}
+                {poolLimit && poolLimit !== ONE_PER_SCHOOL && <p className="tr-muted">This league’s draft pool is {poolWords(poolLimit)}, so other names won’t match.</p>}
                 <TextField label="Gymnast names, one per line" value={text} onChange={setText} multiline rows={8} placeholder="Your top choice first" />
                 {failed && <p className="tr-error">The gymnasts didn't load. Try again.</p>}
                 <Button variant="secondary" disabled={busy || !text.trim()} onClick={find}>

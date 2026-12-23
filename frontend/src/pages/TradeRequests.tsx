@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Button, Dialog, TextField } from 'gymcord-design-system';
 import { Gymnast, LeagueMembership } from '../lib/api';
+import { schoolClash, schoolmate } from '../lib/draftPool';
 import { fmtScore } from '../lib/lineups';
 import { effectiveWeek, formatWhen, now as clockNow } from '../lib/season';
 import { LeagueTeam } from '../lib/standings';
@@ -182,6 +183,11 @@ export function RequestDialog({
 
     const after = myRoster.length - drop.size + add.size;
     const mustDrop = Math.max(0, after - size);
+    const clash = schoolClash(membership.league.poolLimit, myRoster.filter((g) => !drop.has(g.id)), Array.from(add.values()));
+    /** On the team, and from the same school as someone to add. */
+    const sameSchool = myRoster.filter((g) => !drop.has(g.id) && schoolmate(membership.league.poolLimit, g, Array.from(add.values())));
+    /** Two of the gymnasts to add are from one school, so dropping someone can't fix it. */
+    const addClash = schoolClash(membership.league.poolLimit, [], Array.from(add.values()));
     const sorted = myRoster; // already in drop order: fewest points for this team first
 
     function toggleAdd(g: Gymnast) {
@@ -228,7 +234,7 @@ export function RequestDialog({
                             <Button variant="tertiary" onClick={onClose}>
                                 Cancel
                             </Button>
-                            <Button disabled={add.size === 0} onClick={() => setStep(2)}>
+                            <Button disabled={add.size === 0 || !!addClash} onClick={() => setStep(2)}>
                                 Next
                             </Button>
                         </>
@@ -237,7 +243,7 @@ export function RequestDialog({
                             <Button variant="tertiary" onClick={() => setStep(1)}>
                                 Back
                             </Button>
-                            <Button disabled={busy || mustDrop > 0 || reason.trim().length < 3} onClick={submit}>
+                            <Button disabled={busy || mustDrop > 0 || !!clash || reason.trim().length < 3} onClick={submit}>
                                 {busy ? 'Sending' : 'Send to league host'}
                             </Button>
                         </>
@@ -248,7 +254,7 @@ export function RequestDialog({
             {membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps && membership.league.seasonEndingOnly && (
                 <p className="tr-rule-note">In this league, swaps are only for season-ending injuries or gymnasts who've left their school's roster.</p>
             )}
-            <ClaimSteps step={step} second="Drop and reason" ready={add.size > 0} onStep={setStep} />
+            <ClaimSteps step={step} second="Drop and reason" ready={add.size > 0 && !addClash} onStep={setStep} />
             {/* Kept in place so a search or filter is still there when you come back. */}
             <div hidden={step !== 1}>
                 {add.size > 0 && (
@@ -256,14 +262,17 @@ export function RequestDialog({
                         Adding <strong>{Array.from(add.values()).map((g) => `${g.firstName} ${g.lastName}`).join(', ')}</strong>
                     </p>
                 )}
+                {addClash && <p className="tr-error">{addClash}</p>}
                 <FreeAgentPicker rostered={rostered} poolLimit={membership.league.poolLimit} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
             </div>
             {step === 2 && (
                 <>
-                    <div className={`tq-meter${mustDrop > 0 ? ' tq-meter--over' : ''}`} aria-live="polite">
+                    <div className={`tq-meter${mustDrop > 0 || clash ? ' tq-meter--over' : ''}`} aria-live="polite">
                         <span>
                             {mustDrop > 0
                                 ? `Pick ${mustDrop === 1 ? 'one gymnast' : `${mustDrop} gymnasts`} to drop.`
+                                : clash
+                                  ? `${clash} Drop ${sameSchool.map((g) => `${g.firstName} ${g.lastName}`).join(' and ')}.`
                                 : drop.size === 0
                                   ? 'You have room, so nobody has to leave.'
                                   : 'Your roster fits.'}

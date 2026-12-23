@@ -1,9 +1,9 @@
 import { useRef } from 'react';
 import { Dropdown, SegmentedToggle } from 'gymcord-design-system';
-import { conferenceLimit, conferenceOf, conferencesOf, FRESHMEN, PoolCheck, PoolLimit } from '../lib/draftPool';
+import { conferenceLimit, conferenceOf, conferencesOf, FRESHMEN, ONE_PER_SCHOOL, PoolCheck, PoolLimit } from '../lib/draftPool';
 import type { Gymnast } from '../lib/api';
 
-/** Off unless the host turns it on. Then they pick freshmen or one conference, and see if that's enough gymnasts. */
+/** Off unless the host turns it on. Then they pick freshmen, one conference or one gymnast per school, and see if that's enough gymnasts. */
 export function PoolLimitField({
     value,
     onChange,
@@ -30,11 +30,12 @@ export function PoolLimitField({
                 <div className="pool-limit">
                     <SegmentedToggle
                         size="sm"
-                        value={conference === null ? 'freshmen' : 'conference'}
-                        onChange={(v) => onChange(v === 'freshmen' ? FRESHMEN : conferenceLimit(''))}
+                        value={conference !== null ? 'conference' : value === ONE_PER_SCHOOL ? 'school' : 'freshmen'}
+                        onChange={(v) => onChange(v === 'freshmen' ? FRESHMEN : v === 'school' ? ONE_PER_SCHOOL : conferenceLimit(''))}
                         options={[
                             { value: 'freshmen', label: 'Freshmen only' },
-                            { value: 'conference', label: 'One conference' }
+                            { value: 'conference', label: 'One conference' },
+                            { value: 'school', label: 'One per school' }
                         ]}
                     />
                     {conference !== null && (

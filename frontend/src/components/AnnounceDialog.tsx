@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, DateTimePicker, Dialog, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { League } from '../lib/api';
 import { DISCORD_CHANNEL, LeagueDiscord, postLeague, removePost, TimeCommitment } from '../lib/discord';
-import { mostTeams, poolWords } from '../lib/draftPool';
+import { mostTeams, poolLimitReason } from '../lib/draftPool';
 import { formatLock, lockAt } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
@@ -181,7 +181,7 @@ export function AnnounceDialog({
                     label="Total teams"
                     value={teams}
                     onChange={(v) => setTeams(v.replace(/\D/g, '').slice(0, 2))}
-                    error={teams && !teamsOk ? `${fewest > most ? `There’s no room for more teams: the draft pool is ${poolWords(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because the draft pool is ${poolWords(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
+                    error={teams && !teamsOk ? `${fewest > most ? `There’s no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
                 />
                 {!discord?.channelId && (
                     <div className="ls-field">
