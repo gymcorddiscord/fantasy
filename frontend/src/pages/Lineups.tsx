@@ -15,6 +15,11 @@ import {
     HomeIcon,
     AwayIcon,
     InjuryIcon,
+    ClockIcon,
+    CopyIcon,
+    GraduationCapIcon,
+    MedalIcon,
+    ShareFatIcon,
     type DropdownOption
 } from 'gymcord-design-system';
 import { api, Gymnast, League, LeagueMembership } from '../lib/api';
@@ -25,7 +30,7 @@ import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { Metric } from '../lib/scoreMetrics';
 import { loadSeasonMetrics, metricFor, SeasonMetrics } from '../lib/metrics';
-import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekStatus, WeekStatus, meetDayLocal } from '../lib/season';
+import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekOneScored, weekStatus, WeekStatus, meetDayLocal } from '../lib/season';
 import {
     EVENTS,
     EVENT_LONG,
@@ -58,6 +63,8 @@ import {
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { ShareRosterButton } from '../components/ShareRosterButton';
+import { ShareRosterDialog } from '../components/ShareRosterDialog';
+import { LineupIcon } from '../components/LineupIcons';
 import { Sparkline } from '../components/Sparkline';
 import { TeamBadge } from '../components/TeamBadge';
 import { DraftedCard } from '../components/DraftedCard';
@@ -65,20 +72,21 @@ import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useInactiveTeams } from '../lib/inactiveTeams';
+import { lineupMenusGlowPending, markLineupMenusSeen } from '../lib/firstRun';
 import { fetchLockedRoster } from '../lib/bestPossible';
 import '../styles/lineups.css';
 
 type ViewMetric = Metric | 'nqs';
 
 const METRIC_OPTIONS: DropdownOption<ViewMetric>[] = [
-    { value: 'average', label: 'Average' },
-    { value: 'median', label: 'Median' },
-    { value: 'mostRecent', label: 'Most recent' },
-    { value: 'high', label: 'Season high' },
-    { value: 'rolling3', label: 'Last 3 meets' },
-    { value: 'avgHome', label: 'Home average' },
-    { value: 'avgAway', label: 'Away average' },
-    { value: 'nqs', label: 'NQS (last season)' }
+    { value: 'average', label: 'Average', icon: <LineupIcon name="average" /> },
+    { value: 'median', label: 'Median', icon: <LineupIcon name="middle" /> },
+    { value: 'mostRecent', label: 'Most recent', icon: <ClockIcon size={18} /> },
+    { value: 'high', label: 'Season high', icon: <LineupIcon name="high" /> },
+    { value: 'rolling3', label: 'Last 3 meets', icon: <LineupIcon name="meets" /> },
+    { value: 'avgHome', label: 'Home average', icon: <HomeIcon size={18} /> },
+    { value: 'avgAway', label: 'Away average', icon: <AwayIcon size={18} /> },
+    { value: 'nqs', label: 'NQS (last season)', icon: <MedalIcon size={18} /> }
 ];
 
 /** 'event' is the phone's "best scores first", which follows whichever event tab is open. */
@@ -109,14 +117,15 @@ interface ShownValue {
 const METRIC_KEY = 'gymcord-lineup-metric';
 const TRENDS_KEY = 'gymcord-lineup-trends';
 
-function readMetric(): ViewMetric {
+/** What this person last picked, or null if they never have. */
+function readMetric(): ViewMetric | null {
     try {
         const v = window.localStorage.getItem(METRIC_KEY);
         if (v && METRIC_OPTIONS.some((o) => o.value === v)) return v as ViewMetric;
     } catch {
         // ignore
     }
-    return 'average';
+    return null;
 }
 
 function readShowTrends(): boolean {
@@ -125,6 +134,23 @@ function readShowTrends(): boolean {
     } catch {
         return false;
     }
+}
+
+/** First visit to your own lineup: both menus glow for a few seconds, or until opened. Only counts as seen once nothing covers them. */
+function useFirstLookGlow(userId: string | undefined, onScreen: boolean) {
+    const [glow, setGlow] = useState({ scores: false, options: false });
+    useEffect(() => {
+        if (!userId || !onScreen || !lineupMenusGlowPending(userId)) return;
+        const id = window.setInterval(() => {
+            if (document.querySelector('.tour, .gds-dialog, .gymnast-modal')) return;
+            window.clearInterval(id);
+            markLineupMenusSeen(userId);
+            setGlow({ scores: true, options: true });
+        }, 500);
+        return () => window.clearInterval(id);
+    }, [userId, onScreen]);
+    const glowOver = (menu: keyof typeof glow) => setGlow((g) => (g[menu] ? { ...g, [menu]: false } : g));
+    return { glow, glowOver };
 }
 
 /** Passed to the phone list while trend lines are off. */
@@ -167,7 +193,10 @@ export function Lineups() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [metric, setMetricState] = useState<ViewMetric>(readMetric);
+    const [pickedMetric, setMetricState] = useState<ViewMetric | null>(readMetric);
+    // Until someone picks, it's Average, then Most recent once Week 1's scores are in.
+    const weekOneIn = weekOneScored(season.season) && Object.values(metrics.current).some((byEvent) => Object.values(byEvent).some((m) => m?.mostRecent != null));
+    const metric = pickedMetric ?? (weekOneIn ? 'mostRecent' : 'average');
     const setMetric = (m: ViewMetric) => {
         setMetricState(m);
         try {
@@ -185,6 +214,7 @@ export function Lineups() {
     const [fillConflicts, setFillConflicts] = useState<number[]>([]);
     // Last week's lineup, loaded before asking to copy it.
     const [importSource, setImportSource] = useState<SelectionMap>(new Map());
+    const [sharing, setSharing] = useState(false);
     const [bulkBusy, setBulkBusy] = useState(false);
     const [savedAt, setSavedAt] = useState<Date | null>(null);
     const pending = useRef(0);
@@ -207,6 +237,8 @@ export function Lineups() {
     const placeholders = league ? placeholderCount(league, roster.length) : 0;
     // A locked week keeps the count it was scored with, even if the host changed it later.
     const countScore = (locked ? weekCountScore : null) ?? league?.countScore ?? 5;
+
+    const { glow, glowOver } = useFirstLookGlow(user?.id, !loading && editable && roster.length > 0);
 
     // ---- load ----------------------------------------------------------------
     useLoad(async (run) => {
@@ -686,33 +718,39 @@ export function Lineups() {
                         {results ? (
                             <Dropdown<SortKey>
                                 options={[
-                                    { value: 'custom', label: isOwnTeam ? 'My order' : 'Their order' },
-                                    { value: 'name', label: 'Name' },
-                                    { value: 'school', label: 'School' },
+                                    { value: 'custom', label: isOwnTeam ? 'My order' : 'Their order', icon: <DotsSixIcon size={18} /> },
+                                    { value: 'name', label: 'Name', icon: <LineupIcon name="name" /> },
+                                    { value: 'school', label: 'School', icon: <GraduationCapIcon size={18} /> },
                                     ...(isMobile
-                                        ? [{ value: 'event' as SortKey, label: 'Best scores first' }]
-                                        : EVENTS.map((e) => ({ value: e as SortKey, label: `Highest on ${EVENT_SHORT[e]}` })))
+                                        ? [{ value: 'event' as SortKey, label: 'Best scores first', icon: <LineupIcon name="bestFirst" /> }]
+                                        : EVENTS.map((e) => ({ value: e as SortKey, label: `Highest on ${EVENT_SHORT[e]}`, icon: <LineupIcon name="bestFirst" /> })))
                                 ]}
                                 value={sortKey}
                                 onChange={setSortKey}
                             />
                         ) : (
-                            <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
+                            <div className={glow.scores ? 'lu-glow' : undefined} onClick={() => glowOver('scores')} onAnimationEnd={() => glowOver('scores')}>
+                                <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
+                            </div>
                         )}
                         <div className="lu-toolbar__end">
-                            {isOwnTeam && <ShareRosterButton membership={viewing} gymnasts={roster.map((r) => r.gymnast)} />}
+                            {/* Open weeks have it in the menu. */}
+                            {results && isOwnTeam && <ShareRosterButton membership={viewing} gymnasts={roster.map((r) => r.gymnast)} />}
                             {!results && (
                                 <LineupMenu
+                                    glow={glow.options}
+                                    onGlowOver={() => glowOver('options')}
                                     items={[
                                         ...(editable
-                                            ? [{ label: `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
+                                            ? [{ icon: <LineupIcon name="selectTop" />, label: `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
                                             : []),
-                                        { label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
-                                        ...(editable && viewedWeek > 1 ? [{ label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
+                                        { icon: <LineupIcon name="trends" />, label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
+                                        ...(editable && viewedWeek > 1 ? [{ icon: <LineupIcon name="lastLineup" />, label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
                                         ...(editable
                                             ? [
-                                                  { label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
-                                                  { label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
+                                                  { icon: <CopyIcon size={18} />, label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
+                                              { icon: <ShareFatIcon size={18} />, label: 'Share your team', disabled: false, onSelect: () => setSharing(true) },
+                                                  { icon: <LineupIcon name="clear" />, label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
                                               ]
                                             : [])
                                     ]}
@@ -935,6 +973,8 @@ export function Lineups() {
                 onClose={() => setSheetGymnast(null)}
             />
 
+            {sharing && viewing && <ShareRosterDialog membership={viewing} gymnasts={roster.map((r) => r.gymnast)} onClose={() => setSharing(false)} />}
+
             <Dialog
                 open={confirm === 'clear'}
                 onClose={() => setConfirm(null)}
@@ -1024,7 +1064,7 @@ function SortHeading({ label, on, onClick }: { label: string; on: boolean; onCli
 }
 
 /** The week's less-used actions, behind the three dots. */
-function LineupMenu({ items }: { items: { label: string; disabled: boolean; onSelect: () => void }[] }) {
+function LineupMenu({ glow, onGlowOver, items }: { glow: boolean; onGlowOver: () => void; items: { icon: ReactNode; label: string; disabled: boolean; onSelect: () => void }[] }) {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -1048,8 +1088,11 @@ function LineupMenu({ items }: { items: { label: string; disabled: boolean; onSe
     }, [open]);
 
     return (
-        <div className="lu-menu" ref={ref}>
-            <button ref={buttonRef} type="button" className="lu-menu__button" aria-label="Lineup options" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <div className={`lu-menu${glow ? ' lu-glow' : ''}`} ref={ref} onAnimationEnd={onGlowOver}>
+            <button ref={buttonRef} type="button" className="lu-menu__button" aria-label="Lineup options" aria-haspopup="menu" aria-expanded={open} onClick={() => {
+                onGlowOver();
+                setOpen((o) => !o);
+            }}>
                 <span aria-hidden="true">•••</span>
             </button>
             {open && (
@@ -1065,6 +1108,7 @@ function LineupMenu({ items }: { items: { label: string; disabled: boolean; onSe
                                 i.onSelect();
                             }}
                         >
+                            {i.icon}
                             {i.label}
                         </button>
                     ))}

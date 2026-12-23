@@ -24,6 +24,8 @@ test('Select top puts up the best who can compete, and Undo brings the old picks
     const before = { vault: await up('vault'), bars: await up('bars') };
 
     const page = await visit(`/leagues/${host.id}/lineups`, host.player);
+    await page.locator('.lu-toolbar .gds-dropdown__trigger').click();
+    await page.getByRole('option', { name: 'Average', exact: true }).click();
     await page.getByRole('button', { name: 'Lineup options' }).click();
     await page.getByRole('menuitem').first().click();
     await expect.poll(() => up('vault')).toEqual(topVault);

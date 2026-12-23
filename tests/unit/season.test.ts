@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { autodraftDeadline, currentLineupWeek, effectiveWeek, formatCountdown, isWeekLocked, lockAt, meetWhenLocal, now, seasonFor, seasonState, setClockOffset, waiverRunLocal, weekRangeShort, weekStatus } from '../../frontend/src/lib/season';
+import { autodraftDeadline, currentLineupWeek, effectiveWeek, formatCountdown, isWeekLocked, lockAt, meetWhenLocal, now, seasonFor, seasonState, setClockOffset, waiverRunLocal, weekOneScored, weekRangeShort, weekStatus } from '../../frontend/src/lib/season';
 
 const at = (iso: string) => new Date(iso);
 
@@ -20,6 +20,11 @@ describe('season calendar', () => {
     it('locks at the exact second, not before', () => {
         expect(isWeekLocked(2027, 1, at('2027-01-08T13:59:59Z'))).toBe(false);
         expect(isWeekLocked(2027, 1, at('2027-01-08T14:00:00Z'))).toBe(true);
+    });
+
+    it('counts Week 1 as scored from the Monday after it', () => {
+        expect(weekOneScored(2027, at('2027-01-11T13:59:59Z'))).toBe(false);
+        expect(weekOneScored(2027, at('2027-01-11T14:00:00Z'))).toBe(true);
     });
 
     it('opens the next week the moment one locks', () => {

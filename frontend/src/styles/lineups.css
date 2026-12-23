@@ -180,8 +180,11 @@
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 .lu-menu__list button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     min-height: 44px;
-    padding: 0 14px;
+    padding: 0 12px;
     border: 0;
     border-radius: 8px;
     background: none;
@@ -193,7 +196,22 @@
     cursor: pointer;
 }
 .lu-menu__list button:hover:not(:disabled) { background: var(--bg-3); }
+.lu-menu__list svg, .lu-toolbar .gds-dropdown__icon { flex-shrink: 0; color: var(--text-tertiary); }
 .lu-menu__list button:disabled { color: var(--text-tertiary); cursor: default; }
+/* First visit: three pulses in 3 seconds, each softer than the last, then gone. White, since color is for alerts and main buttons. */
+.lu-glow { --glow: 255, 255, 255; }
+[data-theme='light'] .lu-glow { --glow: 60, 56, 100; }
+.lu-glow :is(.gds-dropdown__trigger, .lu-menu__button) { animation: lu-glow 3s ease-in-out; }
+@keyframes lu-glow {
+    14% { border-color: rgba(var(--glow), 1); box-shadow: 0 0 22px 6px rgba(var(--glow), 0.6); }
+    31% { border-color: rgba(var(--glow), 0.45); box-shadow: 0 0 10px 1px rgba(var(--glow), 0.18); }
+    47% { border-color: rgba(var(--glow), 0.7); box-shadow: 0 0 17px 4px rgba(var(--glow), 0.36); }
+    63% { border-color: rgba(var(--glow), 0.3); box-shadow: 0 0 7px 1px rgba(var(--glow), 0.1); }
+    78% { border-color: rgba(var(--glow), 0.4); box-shadow: 0 0 12px 2px rgba(var(--glow), 0.18); }
+}
+/* Reduced motion: a still outline for the same time. */
+@keyframes lu-lit { from, to { border-color: rgba(var(--glow), 0.8); box-shadow: 0 0 12px 2px rgba(var(--glow), 0.3); } }
+@media (prefers-reduced-motion: reduce) { .lu-glow :is(.gds-dropdown__trigger, .lu-menu__button) { animation-name: lu-lit; } }
 .lu-hidden-note {
     color: var(--text-secondary);
     font-size: 14px;

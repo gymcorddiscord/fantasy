@@ -11,9 +11,11 @@ test('Lineups shares a picture of your own team, in open and locked weeks', asyn
 
     const page = await visit(`/leagues/${league.host.id}/lineups`, league.host.player);
     const button = page.getByRole('button', { name: 'Share your team' });
-    await expect(page.getByRole('button', { name: 'Lineup options' })).toBeVisible();
+    // An open week has it in the three-dot menu, a locked week as a button.
+    await page.getByRole('button', { name: 'Lineup options' }).click();
     await fitsAcross(page);
-    await button.click();
+    await expect(button).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Share your team' }).click();
     const share = page.getByRole('dialog', { name: 'Share your team' });
     await expect(share.getByRole('img', { name: /^Host Team: 3 gymnasts/ })).toBeVisible();
     const saved = page.waitForEvent('download');
@@ -25,7 +27,9 @@ test('Lineups shares a picture of your own team, in open and locked weeks', asyn
     // Someone else's team isn't yours to share.
     await page.goto(`/fantasy/#/leagues/${league.host.id}/lineups?team=${rival.id}`);
     await expect(page.getByText('Back to my team')).toBeVisible();
-    await expect(button).toHaveCount(0);
+    await page.getByRole('button', { name: 'Lineup options' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Show trend lines' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Share your team' })).toHaveCount(0);
 
     await page.goto(`/fantasy/#/leagues/${league.host.id}/lineups/3`);
     await expect(page.locator('.lu-ribbon__score')).toBeVisible();
