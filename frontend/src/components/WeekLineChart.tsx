@@ -6,6 +6,10 @@ export interface LineSeries {
     /** CSS class that sets the stroke/fill color via custom properties (keeps light/dark steps in CSS). */
     className: string;
     values: (number | null)[];
+    /** A straight guide through the weeks: dashed, with no dots, end label or tooltip row. */
+    guide?: boolean;
+    /** Shade the gap between this line and the series with this key. */
+    shadeTo?: string;
 }
 
 /**
@@ -35,19 +39,19 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
     const H = height;
     // The legend already names each line, so narrow screens give that room to the plot.
     const endLabels = W >= 520 && series.length > 1 && weeks.length > 1;
-    const pad = { l: 44, r: endLabels ? 78 : 16, t: 14, b: 30 };
+    const pad = { l: 44, r: endLabels ? 104 : 16, t: 14, b: 30 };
     const everyOther = W / Math.max(1, weeks.length) < 40;
 
     const { min, max, ticks } = useMemo(() => {
         const all = series.flatMap((s) => s.values.filter((v): v is number => v != null));
         let lo = all.length ? Math.min(...all) : 0;
         let hi = all.length ? Math.max(...all) : 1;
-        if (hi - lo < 1) {
-            lo -= 0.5;
-            hi += 0.5;
+        if (hi - lo < 0.3) {
+            lo -= 0.25;
+            hi += 0.25;
         }
         const span = hi - lo;
-        const step = span > 20 ? 5 : span > 8 ? 2 : span > 4 ? 1 : 0.5;
+        const step = span > 40 ? Math.ceil(span / 60) * 10 : span > 20 ? 5 : span > 8 ? 2 : span > 4 ? 1 : span > 1.25 ? 0.5 : 0.25;
         lo = Math.floor(lo / step) * step;
         hi = Math.ceil(hi / step) * step;
         const t: number[] = [];
@@ -74,6 +78,17 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
         setHover(best);
     }
 
+    const readable = series.filter((s) => !s.guide);
+    // End labels sit level with their dots, pushed apart when two lines finish close together.
+    const labelY = useMemo(() => {
+        const last = readable
+            .map((s) => ({ key: s.key, at: y([...s.values].reverse().find((v) => v != null) ?? min) }))
+            .sort((a, b) => a.at - b.at);
+        for (let i = 1; i < last.length; i++) last[i].at = Math.max(last[i].at, last[i - 1].at + 15);
+        return new Map(last.map((l) => [l.key, l.at]));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [series, W, H]);
+
     // Keep the tooltip inside the chart at both ends.
     const tipLeftPct = hover != null ? (Math.min(Math.max(x(hover), 80), W - 80) / W) * 100 : 0;
 
@@ -82,7 +97,7 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
             <div className="wlc__top">
                 <ul className="wlc__legend">
                     {series.map((s) => (
-                        <li key={s.key} className={s.className}>
+                        <li key={s.key} className={`${s.className}${s.guide ? ' is-guide' : ''}`}>
                             <span className="wlc__key" aria-hidden="true" />
                             {s.label}
                         </li>
@@ -98,7 +113,7 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                     width={W}
                     height={H}
                     role="img"
-                    aria-label={`Weekly scores, ${series.map((s) => s.label).join(' and ')}`}
+                    aria-label={`Weekly scores, ${readable.map((s) => s.label).join(' and ')}`}
                     onPointerMove={onMove}
                     onPointerLeave={() => setHover(null)}
                     tabIndex={0}
@@ -112,7 +127,7 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                         <g key={t}>
                             <line className="wlc__grid" x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} />
                             <text className="wlc__tick" x={pad.l - 8} y={y(t)} dy="0.35em" textAnchor="end">
-                                {t % 1 === 0 ? t : t.toFixed(1)}
+                                {ticks.every((n) => n % 1 === 0) ? t : t.toFixed(ticks.every((n) => (n * 2) % 1 === 0) ? 1 : 2)}
                             </text>
                         </g>
                     ))}
@@ -125,6 +140,22 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                     )}
                     {hover != null && <line className="wlc__cross" x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} />}
                     {series.map((s) => {
+                        const to = s.shadeTo && series.find((o) => o.key === s.shadeTo);
+                        if (!to) return null;
+                        // One shape per run of weeks that have both scores, so a missing week isn't shaded over.
+                        const runs: number[][] = [];
+                        weeks.forEach((_, i) => {
+                            if (s.values[i] == null || to.values[i] == null) return;
+                            const run = runs[runs.length - 1];
+                            if (run && run[run.length - 1] === i - 1) run.push(i);
+                            else runs.push([i]);
+                        });
+                        const edge = (v: (number | null)[], is: number[]) => is.map((i) => `${x(i).toFixed(1)},${y(v[i]!).toFixed(1)}`);
+                        return runs.map((run) => (
+                            <polygon key={`${s.key}-gap-${run[0]}`} className="wlc__gap" points={[...edge(s.values, run), ...edge(to.values, [...run].reverse())].join(' ')} />
+                        ));
+                    })}
+                    {series.map((s) => {
                         const pts = s.values.map((v, i) => (v == null ? null : ([x(i), y(v)] as const)));
                         let d = '';
                         pts.forEach((p, i) => {
@@ -133,13 +164,13 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                         });
                         const lastIdx = s.values.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0).pop();
                         return (
-                            <g key={s.key} className={s.className}>
+                            <g key={s.key} className={`${s.className}${s.guide ? ' is-guide' : ''}`}>
                                 <path className="wlc__line" d={d} />
                                 {pts.map((p, i) =>
-                                    p && (i === lastIdx || i === hover) ? <circle key={i} className="wlc__dot" cx={p[0]} cy={p[1]} r={4.5} /> : null
+                                    p && !s.guide && (i === lastIdx || i === hover || (!pts[i - 1] && !pts[i + 1])) ? <circle key={i} className="wlc__dot" cx={p[0]} cy={p[1]} r={4.5} /> : null
                                 )}
-                                {endLabels && lastIdx != null && pts[lastIdx] && (
-                                    <text className="wlc__end" x={pts[lastIdx]![0] + 10} y={pts[lastIdx]![1]} dy="0.35em">
+                                {endLabels && !s.guide && lastIdx != null && pts[lastIdx] && (
+                                    <text className="wlc__end" x={pts[lastIdx]![0] + 10} y={labelY.get(s.key)} dy="0.35em">
                                         {s.label}
                                     </text>
                                 )}
@@ -150,7 +181,7 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                 {hover != null && (
                     <div className="wlc__tip" style={{ left: `${tipLeftPct}%` }} role="status">
                         <div className="wlc__tip-title">Week {weeks[hover]}</div>
-                        {series.map((s) => (
+                        {readable.map((s) => (
                             <div key={s.key} className={`wlc__tip-row ${s.className}`}>
                                 <span className="wlc__key" aria-hidden="true" />
                                 <strong>{s.values[hover] == null ? '—' : format(s.values[hover]!)}</strong>
@@ -165,7 +196,7 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                     <thead>
                         <tr>
                             <th>Week</th>
-                            {series.map((s) => (
+                            {readable.map((s) => (
                                 <th key={s.key}>{s.label}</th>
                             ))}
                         </tr>
@@ -174,7 +205,7 @@ export function WeekLineChart({ weeks, series, format = (n) => n.toFixed(3), hei
                         {weeks.map((w, i) => (
                             <tr key={w}>
                                 <td>Week {w}</td>
-                                {series.map((s) => (
+                                {readable.map((s) => (
                                     <td key={s.key}>{s.values[i] == null ? '—' : format(s.values[i]!)}</td>
                                 ))}
                             </tr>

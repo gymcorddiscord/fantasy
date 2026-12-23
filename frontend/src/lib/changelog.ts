@@ -37,6 +37,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.74', date: '2026-12-23', changes: [
         'The Gymcord list now leaves out injured gymnasts. They come back to it once they\u2019re healthy. Draft lists you already saved stay as they are.'
     ] },
+    { version: 'v0.3.69', date: '2026-12-23', changes: [
+        'The Analytics chart shows whether your scores are trending up or down, for your total or one event.',
+        'Turn on Best possible score to see the points you left in the dungeon each week.'
+    ] },
     { version: 'v0.3.68', date: '2026-12-23', changes: [
         'Everywhere you add gymnasts now works like the live draft\u2019s Draft pool: the best all-arounders come first, with a score for every event. That covers draft lists, waiver claims, trade requests and leagues drafted elsewhere.',
         'Injured gymnasts are hidden there until you choose to show them, and an icon marks them.',
