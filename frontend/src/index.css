@@ -2897,6 +2897,20 @@ main a:not([class]), .updates a, .roster-next a { text-decoration: underline; te
 .gt-search__input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .gt-search__input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .gt-search__clear { position: absolute; right: 4px; width: 36px; height: 36px; border: 0; background: none; color: var(--text-tertiary); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 8px; }
+/* The menu opens over the table and its pinned column */
+.gt-page .page-subtitle { margin-bottom: 16px; }
+.gt-filters { z-index: 21; margin: 0 0 12px; }
+/* With room, search, filters, the count and Columns share one row. Tags for the filters in use go under it. */
+@media (min-width: 761px) {
+  .gt-page { padding-top: 20px; }
+  .gt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+  .gt-bar > .gt-filters { display: contents; }
+  .gt-bar > .results-row { margin: 0 0 0 auto; }
+  .gt-bar > .gt-search { flex: 1 1 140px; max-width: 340px; margin: 0; }
+  .gt-bar .pf { display: block; position: relative; z-index: 21; }
+  .gt-bar .pf__panel { right: auto; left: 0; max-width: none; }
+  .gt-bar .pf__tags { order: 1; padding: 0; }
+}
 
 .auth-discord-btn--left { margin: 8px 0 0; }
 @media (max-width: 480px) { .auth-discord-btn--left { width: 100%; justify-content: center; } }
@@ -3000,11 +3014,6 @@ html { overscroll-behavior-y: none; }
 .roster-next { margin: 0; text-align: center; color: var(--text-secondary); }
 .roster-next a { font-weight: 700; }
 
-.gt-key { margin: -4px 0 14px; font-size: 0.88rem; color: var(--text-secondary); }
-.gt-key summary { cursor: pointer; width: fit-content; padding: 6px 0; font-weight: 600; }
-.gt-key dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 4px 0 0; }
-.gt-key dt { font-weight: 700; color: var(--text); }
-.gt-key dd { margin: 0; }
 
 @media (max-width: 640px) {
     .page, .page-narrow { padding-bottom: 24px; }

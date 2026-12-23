@@ -34,6 +34,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.56', date: '2026-12-23', changes: [
+        'You can now filter Gymnast stats by event, class, division, conference and school, and hide injured gymnasts.',
+        'On computers, search, filters and columns share one row, so more of the table fits on the screen.'
+    ] },
     { version: 'v0.3.54', date: '2026-12-22', changes: [
         'A team with no lineup 3 weeks in a row is removed, and its gymnasts go back to the draft pool. Lineups warns you after 2 missed weeks.',
         'Removed teams keep the points they earned. The league host can bring a team back from the Host tab in Trades.',

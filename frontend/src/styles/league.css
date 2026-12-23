@@ -92,6 +92,7 @@
 .pf__show { height: 44px; margin-left: auto; padding: 0 18px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .pf__tags { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
 .pf__tags button { height: 36px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--selected); color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pf__tags--in { justify-content: flex-end; padding: 0 0 8px; }
 @media (max-width: 760px) { .pf__panel { width: 100%; } }
 .dl-paste { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .dl-paste > .gds-textfield, .dl-paste__check { width: 100%; }
