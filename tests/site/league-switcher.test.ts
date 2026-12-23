@@ -28,6 +28,8 @@ test.describe('on a phone', () => {
         const page = await visit(`/leagues/${teams[0].id}/lineups`, me);
         // An iPhone's 664, plus the 32 the test site's banner takes.
         await page.setViewportSize({ width: 390, height: 696 });
+        // Every league all set: headings only show when something needs you.
+        await putUp(db, teams[1], WEEK, 'vault', [1]);
         await openSwitcher(page);
         await expect(sheet(page).getByRole('listitem')).toHaveCount(12);
         await expect(sheet(page).getByText('Switcher Team 12', { exact: true })).toBeInViewport({ ratio: 1 });
@@ -49,6 +51,11 @@ test.describe('on a phone', () => {
         await expect(row(2)).toContainText('Lineups not yet set');
         await expect(sheet(page).getByText('Lineups not yet set')).toHaveCount(1);
         await expect(row(1)).toHaveAttribute('aria-current', 'true');
+        // The one that needs you comes first, under its own heading.
+        await expect(sheet(page).getByRole('heading', { name: 'Needs you' })).toBeVisible();
+        await expect(sheet(page).locator('.league-sheet__team')).toHaveText(['Switcher Team 2', 'Switcher Team 1', 'Switcher Team 3']);
+        await page.waitForTimeout(700); // The list stops waiting for answers after half a second. The label stays.
+        await expect(row(2)).toContainText('Lineups not yet set');
         await row(2).click();
         await expect(page).toHaveURL(new RegExp(`/leagues/${teams[1].id}/lineups`));
         await expect(sheet(page)).toHaveCount(0);
@@ -57,6 +64,25 @@ test.describe('on a phone', () => {
         await openSwitcher(page);
         await expect(row(2)).toHaveAttribute('aria-current', 'true');
         await expect(sheet(page).getByText('Lineups not yet set')).toHaveCount(0);
+    });
+
+    test('a host sees trades to review, and everyone sees their place', async ({ visit, db }) => {
+        const host = await addPlayer(db, 'Host');
+        const l = await addLeague(db, host, { trade_mode: 'no_trades', practice_and_drop: false });
+        const rival = await addTeam(db, l, await addPlayer(db, 'Rival'));
+        await addGymnasts(db, l.host, [1, 2]);
+        await addGymnasts(db, rival, [3, 4]);
+        for (const week of [1, 2, 3, WEEK]) await putUp(db, l.host, week, 'vault', [1, 2]);
+        const page = await visit(`/leagues/${l.host.id}/leaderboard`, host);
+        await openSwitcher(page);
+        await expect(sheet(page).getByText('1st', { exact: true })).toBeVisible();
+        await expect(sheet(page).getByRole('heading', { name: 'Needs you' })).toHaveCount(0);
+        await sheet(page).getByRole('button', { name: 'Close' }).click();
+
+        await db.query(`insert into trade_requests (league_id, league_member_id, drop_ids, add_ids, reason) values ($1, $2, '{3}', '{9}', 'Out for the season')`, [l.id, rival.id]);
+        await openSwitcher(page);
+        await sheet(page).getByRole('button', { name: /1 trade to review/ }).click();
+        await expect(page).toHaveURL(new RegExp(`/leagues/${l.host.id}/trades\\?tab=host`));
     });
 
     test('closes with the close button or Escape, and opens Join and Create', async ({ visit, db }) => {

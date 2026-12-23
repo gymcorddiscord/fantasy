@@ -27,7 +27,6 @@ import { LEAGUES_CHANGED } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { isPreDraft } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
-import { lineupsNeeded } from '../lib/lineupsNeeded';
 import { useMediaQuery } from '../lib/useMediaQuery';
 
 
@@ -49,7 +48,6 @@ export function AppHeader() {
     const season = useSeason();
     const phone = useMediaQuery(LEAGUE_SHEET_QUERY);
     const [leaguesOpen, setLeaguesOpen] = useState(false);
-    const [needLineups, setNeedLineups] = useState<Set<number>>(new Set());
 
     // Every week in the season for the header's week switcher, labeled by
     // where it stands right now: OPEN (picks editable), LIVE (locked, meets
@@ -130,19 +128,6 @@ export function AppHeader() {
         else navigate(`/leagues/${id}`);
     }
 
-    // Looked up each time the list opens, so a lineup just set drops its label. If it fails, the list still works.
-    useEffect(() => {
-        if (!leaguesOpen) return;
-        let cancelled = false;
-        const show = (ids: Set<number>) => !cancelled && setNeedLineups(ids);
-        lineupsNeeded(myLeagues, season).then(show, () => show(new Set()));
-        return () => {
-            cancelled = true;
-        };
-        // The season clock ticks every 30 seconds. Only a new week matters here.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [leaguesOpen, myLeagues, season.season, season.week, season.phase]);
-
     // On phones the switcher opens a full screen list instead of the design system's menu. The menu
     // opens itself, so take the tap before it gets there.
     function openLeagueSheet(e: MouseEvent) {
@@ -153,20 +138,19 @@ export function AppHeader() {
 
     function leagueSheet(activeLeagueId: string | null) {
         if (!phone || !leaguesOpen) return null;
-        const go = (id: string) => {
+        const close = (then?: () => void) => () => {
             setLeaguesOpen(false);
-            if (needLineups.has(Number(id))) navigate(`/leagues/${id}/lineups`);
-            else if (id !== activeLeagueId) handleLeagueChange(id);
+            then?.();
         };
         return (
             <LeagueSheet
                 leagues={leagueOptions.filter((l) => !l.id.startsWith('__'))}
+                memberships={myLeagues}
                 activeLeagueId={activeLeagueId}
-                needLineups={needLineups}
-                onPick={go}
-                onJoin={() => go('__join__')}
-                onCreate={() => go('__create__')}
-                onClose={() => setLeaguesOpen(false)}
+                onPick={(id, path) => close(() => (path ? navigate(path) : id !== activeLeagueId && handleLeagueChange(id)))()}
+                onJoin={close(() => handleLeagueChange('__join__'))}
+                onCreate={close(() => handleLeagueChange('__create__'))}
+                onClose={close()}
             />
         );
     }

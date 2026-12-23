@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.92', date: '2026-12-23', changes: [
+        'On phones, leagues that need you are at the top of your list: a lineup to set or, for hosts, a trade to review. The rest show your place.'
+    ] },
     { version: 'v0.3.90', date: '2026-12-23', changes: [
         'Ten more team colors, taken from real college teams: maroon, burnt orange, tan, brown, forest, sky, ocean, royal, navy and grape.',
         'Already in a league? Change your colors in Team settings.'
