@@ -82,3 +82,30 @@
     .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(3) { bottom: 100px; border-top: 1px solid var(--border-default); }
     .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(-n + 3):hover { background: var(--bg-3); }
 }
+
+/* The button that opens the list, on phones. It sits where the logo was, and its tap area reaches the edge
+   of the screen. The logo stays on pages without a league switcher. */
+@media (max-width: 640px) {
+    .app-header--authed .gds-app-header__row { padding-inline: 12px; }
+    .app-header--authed .gds-app-header__row:has(.gds-league-switcher) > .gds-app-header__logo-link { display: none; }
+    .app-header--authed .gds-app-header__actions { margin-left: auto; }
+    .app-header--authed .gds-league-switcher { min-height: 56px; margin-left: -12px; padding: 6px 6px 6px 16px; gap: 4px; }
+    /* The week sits in the middle of the screen, whatever is on either side of it. */
+    .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); }
+    .app-header--authed .gds-app-header__row > .gds-league-switcher-root { justify-self: start; }
+    .app-header--authed .gds-app-header__row > .gds-app-header__actions { justify-self: end; }
+    /* The league's icon and the profile photo balance each other: the same size, 16px from their edges. */
+    .app-header--authed .gds-app-header__logo-link { margin-left: 4px; }
+    .account-menu__photo { width: 36px; height: 36px; }
+}
+/* The week is as tall as the icons beside it on small phones too. */
+@media (max-width: 420px) {
+    .app-header--authed .week-pill .week-pill__arrow { width: 28px; height: 32px; }
+    .app-header--authed .week-pill .gds-week-switcher__week { font-size: 15px; }
+}
+@media (min-width: 390px) and (max-width: 420px) {
+    .app-header--authed .week-pill .week-pill__arrow { width: 30px; }
+    .app-header--authed .week-pill .gds-week-switcher__week { font-size: 16px; }
+    .app-header--authed .week-pill .gds-week-switcher__status { font-size: 10px; }
+}
+@media (max-width: 370px) { .app-header--authed .week-pill .week-pill__arrow { width: 26px; } }

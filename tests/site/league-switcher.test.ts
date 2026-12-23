@@ -135,3 +135,63 @@ test('computers keep the drop-down menu', async ({ visit, db, isMobile }) => {
     await expect(page.locator('.gds-league-switcher__menu')).toBeVisible();
     await expect(sheet(page)).toHaveCount(0);
 });
+
+test('on phones the header button takes the logo\'s place and is easy to tap', async ({ visit, db, isMobile }) => {
+    const { me, teams } = await leagues(db, 2);
+    const page = await visit(`/leagues/${teams[0].id}/lineups/5`, me);
+    const button = page.locator('button.gds-league-switcher');
+    const logo = page.locator('.gds-app-header__logo-link');
+    await expect(button).toBeVisible();
+    if (!isMobile) {
+        // Computers have room for the logo and the team's name.
+        await expect(logo).toBeVisible();
+        await expect(button).toContainText('Switcher Team 1');
+        return;
+    }
+    await expect(logo).toBeHidden();
+    await expect(button).toHaveAccessibleName(/Switcher Team 1/);
+    // Upcoming and locked weeks have the longest labels.
+    for (const path of ['lineups/5', 'lineups/1', 'lineups/10', 'leaderboard']) {
+        await page.goto(`/fantasy/#/leagues/${teams[0].id}/${path}`);
+        await expect(page.locator('.week-pill')).toBeVisible();
+        for (const width of [320, 344, 360, 375, 390, 412, 430, 480, 600]) {
+            await page.setViewportSize({ width, height: 800 });
+            const size = (await button.boundingBox())!;
+            expect(Math.round(size.x), `button starts at the edge at ${width}`).toBe(0);
+            expect(Math.round(size.width), `button width at ${width}`).toBeGreaterThanOrEqual(76);
+            expect(Math.round(size.height), `button height at ${width}`).toBeGreaterThanOrEqual(56);
+            const over = await page.locator('.gds-app-header__row').evaluate((row) => row.scrollWidth - row.clientWidth);
+            const week = (await page.locator('.week-pill').boundingBox())!;
+            expect(Math.abs(week.x + week.width / 2 - width / 2), `week is centered on ${path} at ${width}`).toBeLessThanOrEqual(1);
+            expect(Math.round(week.height), `week is as tall as the icons at ${width}`).toBeGreaterThanOrEqual(36);
+            expect(over, `header too wide on ${path} at ${width}`).toBeLessThanOrEqual(0);
+        }
+    }
+    // Joining has no league button, so the logo stays.
+    await page.goto('/fantasy/#/join');
+    await expect(button).toHaveCount(0);
+    await expect(logo).toBeVisible();
+});
+
+test('on phones the league icon and the profile photo are the same size, as far from their edges', async ({ visit, db, isMobile }) => {
+    test.skip(!isMobile, 'phones only');
+    const { me, teams } = await leagues(db, 1);
+    const page = await visit(`/leagues/${teams[0].id}/lineups`, me);
+    await page.route('https://cdn.discordapp.com/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="teal"/></svg>' }));
+    await page.evaluate(() => {
+        const login = JSON.parse(localStorage.getItem('sb-localhost-auth-token')!);
+        login.user.user_metadata.avatar_url = 'https://cdn.discordapp.com/avatars/1/test.png';
+        localStorage.setItem('sb-localhost-auth-token', JSON.stringify(login));
+    });
+    await page.reload();
+    const photo = page.locator('.account-menu__photo');
+    await expect(photo).toBeVisible();
+    for (const width of [320, 390, 480]) {
+        await page.setViewportSize({ width, height: 800 });
+        const icon = (await page.locator('.gds-league-switcher__badge').boundingBox())!;
+        const face = (await photo.boundingBox())!;
+        expect([face.width, face.height], `sizes at ${width}`).toEqual([icon.width, icon.height]);
+        expect(Math.round(width - face.x - face.width), `distance from the edges at ${width}`).toBe(Math.round(icon.x));
+        expect(Math.abs(face.y - icon.y), `heights at ${width}`).toBeLessThanOrEqual(1);
+    }
+});
