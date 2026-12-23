@@ -3,6 +3,9 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ChevronLeftIcon, CloseIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
+import { TakenGymnastsDialog } from '../components/TakenGymnastsDialog';
+import { useToast } from '../components/Toast';
+import { loadTaken, saveTaken } from '../lib/takenList';
 import { api, Division, Gymnast, NcaaTeam, refreshGymnastPool } from '../lib/api';
 import { injuryLabel } from '../lib/injury';
 import { useLoad } from '../lib/refresh';
@@ -603,7 +606,22 @@ export function Gymnasts() {
     const selectedTeams = useMemo(() => new Set(filter.schools), [filter.schools]);
     const selectedDivisions = useMemo(() => new Set(filter.divisions), [filter.divisions]);
     const [searchText, setSearchText] = useState<string>('');
-    const [all, setAll]           = useState<Gymnast[]>([]);
+    const [everyone, setAll]      = useState<Gymnast[]>([]);
+    // Gymnasts already drafted somewhere else, pasted in by the person looking.
+    const [taken, setTaken] = useState(loadTaken);
+    const [takenOpen, setTakenOpen] = useState(false);
+    const all = useMemo(() => (taken.size > 0 ? everyone.filter((g) => !taken.has(g.id)) : everyone), [everyone, taken]);
+    const takenCount = everyone.length - all.length;
+    const toast = useToast();
+    function changeTaken(next: Set<number>, message: string) {
+        const before = taken;
+        const set = (ids: Set<number>) => {
+            setTaken(ids);
+            saveTaken(ids);
+        };
+        set(next);
+        toast(message, 'info', { label: 'Undo', onClick: () => set(before) });
+    }
     const [loading, setLoading]   = useState(true);
     const [error, setError]       = useState<string | null>(null);
     const [selected, setSelected] = useState<Gymnast | null>(null);
@@ -672,6 +690,11 @@ export function Gymnasts() {
                 ? rankBySearch(all.filter((g) => !passesPoolFilter(g, filter) && passesPoolFilter(g, { ...filter, hideInjured: false }) && (event === 'all' || hasScoresOn(g, metrics[g.id], clubOnly.get(g.id), event))), search).length
                 : 0,
         [all, filter, event, metrics, clubOnly, search]
+    );
+
+    const searchedTaken = useMemo(
+        () => (search.trim() && taken.size > 0 ? rankBySearch(everyone.filter((g) => taken.has(g.id)), search).length : 0),
+        [everyone, taken, search]
     );
 
     // Picking a column while searching sorts the results by it, until the search changes.
@@ -868,6 +891,9 @@ export function Gymnasts() {
                 <div className="results-row">
                     <div className="results-count">
                         {resultsLabel}
+                        <button type="button" className={`dl-link gt-taken${takenCount > 0 ? ' gt-taken--on' : ''}`} onClick={() => setTakenOpen(true)}>
+                            {takenCount > 0 ? `${takenCount} taken ${takenCount === 1 ? 'gymnast' : 'gymnasts'} hidden` : 'Hide taken gymnasts'}
+                        </button>
                     </div>
                     <div className="columns-menu" ref={columnsMenuRef}>
                         <button
@@ -936,6 +962,15 @@ export function Gymnasts() {
                     {hiddenInjured === 1 ? '1 injured gymnast matches too.' : `${hiddenInjured} injured gymnasts match too.`}{' '}
                     <button type="button" className="dl-link" onClick={() => setFilter({ ...filter, hideInjured: false })}>
                         Show {hiddenInjured === 1 ? 'her' : 'them'}
+                    </button>
+                </p>
+            )}
+
+            {searchedTaken > 0 && (
+                <p className="gt-injured-note">
+                    {searchedTaken === 1 ? '1 gymnast you marked taken matches too.' : `${searchedTaken} gymnasts you marked taken match too.`}{' '}
+                    <button type="button" className="dl-link" onClick={() => setTakenOpen(true)}>
+                        See your taken list
                     </button>
                 </p>
             )}
@@ -1025,6 +1060,23 @@ export function Gymnasts() {
                     </button>
                     <span>{shown} of {sortedItems.length}</span>
                 </div>
+            )}
+
+            {takenOpen && (
+                <TakenGymnastsDialog
+                    gymnasts={everyone}
+                    taken={taken}
+                    onAdd={(gs) => {
+                        changeTaken(new Set([...taken, ...gs.map((g) => g.id)]), `${gs.length} taken ${gs.length === 1 ? 'gymnast' : 'gymnasts'} hidden`);
+                        setTakenOpen(false);
+                    }}
+                    onPutBack={(g) => changeTaken(new Set([...taken].filter((id) => id !== g.id)), `${g.firstName} ${g.lastName} is back in the list`)}
+                    onClear={() => {
+                        changeTaken(new Set(), 'Everyone is back in the list');
+                        setTakenOpen(false);
+                    }}
+                    onClose={() => setTakenOpen(false)}
+                />
             )}
 
             {selected && (

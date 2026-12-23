@@ -6,19 +6,23 @@ import { matchPaste, PastedName } from '../lib/pasteList';
 
 const label = (g: Gymnast) => `${g.firstName} ${g.lastName} · ${g.team.shortName}`;
 
+const DRAFT_LIST_WORDS = { placeholder: 'Your top choice first', already: 'already on your list', add: (n: number) => `Add ${n} to my list` };
+
 /** Paste names to add them all at once, in the order pasted. Only names that need a decision are listed. */
 export function DraftListPaste({
     onList,
     poolLimit,
     taken,
-    onAdd
+    onAdd,
+    words = DRAFT_LIST_WORDS
 }: {
-    onList: Set<number>;
+    onList: ReadonlySet<number>;
     /** The league's limit on who can be drafted, if it has one. */
     poolLimit: PoolLimit;
     /** Drafted by any team, once a live draft is under way. */
     taken?: { has: (id: number) => boolean };
     onAdd: (gymnasts: Gymnast[]) => void;
+    words?: typeof DRAFT_LIST_WORDS;
 }) {
     const [text, setText] = useState('');
     const [names, setNames] = useState<PastedName[] | null>(null);
@@ -42,7 +46,7 @@ export function DraftListPaste({
         return (
             <div className="dl-paste">
                 {poolLimit && poolLimit !== ONE_PER_SCHOOL && <p className="tr-muted">This league’s draft pool is {poolWords(poolLimit)}, so other names won’t match.</p>}
-                <TextField label="Gymnast names, one per line" value={text} onChange={setText} multiline rows={8} placeholder="Your top choice first" />
+                <TextField label="Gymnast names, one per line" value={text} onChange={setText} multiline rows={8} placeholder={words.placeholder} />
                 {failed && <p className="tr-error">The gymnasts didn't load. Try again.</p>}
                 <Button variant="secondary" disabled={busy || !text.trim()} onClick={find}>
                     {busy ? 'Finding' : 'Find these gymnasts'}
@@ -63,7 +67,7 @@ export function DraftListPaste({
     return (
         <div className="dl-paste">
             <p role="status">
-                Found {matched.length} of {names.length}.{already > 0 && ` ${already} already on your list.`}
+                Found {matched.length} of {names.length}.{already > 0 && ` ${already} ${words.already}.`}
                 {drafted > 0 && ` ${drafted} already drafted.`}
             </p>
             {unsure.length > 0 && (
@@ -99,7 +103,7 @@ export function DraftListPaste({
             )}
             <div className="dl-paste__foot">
                 <Button variant="secondary" disabled={fresh.length === 0} onClick={() => onAdd(fresh)}>
-                    Add {fresh.length} to my list
+                    {words.add(fresh.length)}
                 </Button>
                 <button type="button" className="dl-link" onClick={() => setNames(null)}>
                     Change the names

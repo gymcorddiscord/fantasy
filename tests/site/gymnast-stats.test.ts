@@ -74,3 +74,31 @@ test('several conferences and schools can be picked at once', async ({ visit }) 
     await menu.getByRole('button', { name: /^Show \d+ gymnasts$/ }).click();
     await expect(page.getByRole('button', { name: /^Remove filter:/ })).toHaveCount(4);
 });
+
+test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) => {
+    const { rows } = await db.query(`select id, first_name || ' ' || last_name as name from gymnasts g where active and injury_status = 'healthy'
+        and (select count(*) from gymnasts x where x.first_name = g.first_name and x.last_name = g.last_name) = 1 order by id limit 2`);
+    const [one, two] = rows.map((r) => r.name);
+    const page = await visit('/public/gymnasts');
+    await page.getByRole('button', { name: 'Hide taken gymnasts' }).click();
+    await page.getByLabel(/^Gymnast names/).fill(`1. ${one}\n2) ${two}\nZzyzx Qwertyuiop`);
+    await page.getByRole('button', { name: 'Find these gymnasts' }).click();
+    await expect(page.getByText('Found 2 of 3.')).toBeVisible();
+    await expect(page.getByText('No match for "Zzyzx Qwertyuiop"')).toBeVisible();
+    await fitsAcross(page);
+    await page.getByRole('button', { name: 'Hide 2 gymnasts' }).click();
+    const link = page.getByRole('button', { name: '2 taken gymnasts hidden' });
+    await expect(link).toBeVisible();
+    await page.reload();
+    await expect(link).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(one);
+    await expect(page.getByText(/marked taken match/)).toBeVisible();
+    await expect(row(page, one)).toHaveCount(0);
+    await page.getByRole('button', { name: 'See your taken list' }).click();
+    await page.getByRole('button', { name: `Put back ${one}` }).click();
+    await page.getByRole('button', { name: 'Show everyone again' }).click();
+    await expect(row(page, one)).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Hide taken gymnasts' })).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(page.getByRole('button', { name: '1 taken gymnast hidden' })).toBeVisible();
+});
