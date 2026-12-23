@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.61', date: '2026-12-23', changes: [
+        'New feedback page you can link to: gymcorddiscord.github.io/fantasy/#/feedback. No login needed.'
+    ] },
     { version: 'v0.3.57', date: '2026-12-22', changes: IS_TEST_SITE
         ? [
               'Any league can be announced on Discord now, including ones that draft outside the site.',

@@ -9,6 +9,7 @@ import { api } from '../lib/api';
  */
 export function FeedbackButton() {
     const location = useLocation();
+    if (location.pathname === '/feedback') return null; // the page has its own form
     return (
         <DSFeedbackButton
             currentPath={location.pathname}
