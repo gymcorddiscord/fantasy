@@ -62,6 +62,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.71', date: '2026-12-23', changes: [
         'The pinned rules in each league\u2019s Discord channel now have a button that opens your team in that league.'
     ] },
+    { version: 'v0.3.70', date: '2026-12-23', changes: [
+        'League hosts can limit who can be drafted: freshmen only, or one conference. It\u2019s off unless you turn it on, when you create a league or under Draft in League settings.',
+        'The draft, waivers and trades all follow the limit, and League info shows it.'
+    ] },
     { version: 'v0.3.69', date: '2026-12-23', changes: [
         'The Analytics chart shows whether your scores are trending up or down, for your total or one event.',
         'Turn on Best possible score to see the points you left in the dungeon each week.'

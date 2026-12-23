@@ -54,6 +54,7 @@ import '../styles/trades.css';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
+import { inPool, PoolLimit, poolWords } from '../lib/draftPool';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
 import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
@@ -646,7 +647,7 @@ function WaiverPanel({
 
 // ---------------------------------------------------------------------------
 
-function useFreeAgents(rostered: Map<number, number>, pool?: Gymnast[]) {
+function useFreeAgents(rostered: Map<number, number>, poolLimit: PoolLimit, pool?: Gymnast[]) {
     const [all, setAll] = useState<Gymnast[] | null>(pool ?? null);
     useEffect(() => {
         if (pool) return;
@@ -658,7 +659,7 @@ function useFreeAgents(rostered: Map<number, number>, pool?: Gymnast[]) {
             cancelled = true;
         };
     }, []);
-    return useMemo(() => (all ? all.filter((g) => !rostered.has(g.id)) : null), [all, rostered]);
+    return useMemo(() => (all ? all.filter((g) => !rostered.has(g.id) && inPool(g, poolLimit)) : null), [all, rostered, poolLimit]);
 }
 
 const GYMCORD_RANKS = new Map(GYMCORD_LIST.map((id, i) => [id, i]));
@@ -724,6 +725,7 @@ export function PickRow({
 
 export function FreeAgentPicker({
     rostered,
+    poolLimit,
     selected,
     onToggle,
     multi,
@@ -738,6 +740,8 @@ export function FreeAgentPicker({
     drafting
 }: {
     rostered: Map<number, number>;
+    /** The league's limit on who can be drafted, if it has one. */
+    poolLimit: PoolLimit;
     selected: Set<number>;
     onToggle: (g: Gymnast) => void;
     multi?: boolean;
@@ -760,7 +764,7 @@ export function FreeAgentPicker({
     /** It's your turn: each row says Draft. */
     drafting?: boolean;
 }) {
-    const free = useFreeAgents(rostered, pool);
+    const free = useFreeAgents(rostered, poolLimit, pool);
     const clubHighs = useClubHighs();
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
@@ -803,6 +807,7 @@ export function FreeAgentPicker({
 
     return (
         <div className="tr-fa">
+            {poolLimit && <p className="tr-fine">This league’s draft pool is {poolWords(poolLimit)}.</p>}
             <div className="tr-fa__filters">
                 <SearchBar value={q} onChange={setQ} placeholder="Search by name or school" />
                 <div className="tr-fa__row">
@@ -1057,7 +1062,7 @@ function ClaimDialog({
             <ClaimSteps step={step} second="Drop" ready={Boolean(add)} onStep={setStep} />
             {/* Kept in place so a search or filter is still there when you come back. */}
             <div hidden={step !== 1}>
-                <FreeAgentPicker rostered={rostered} selected={new Set(add ? [add.id] : [])} onToggle={(g) => setAdd((cur) => (cur?.id === g.id ? null : g))} onOpen={stats.open} />
+                <FreeAgentPicker rostered={rostered} poolLimit={membership.league.poolLimit} selected={new Set(add ? [add.id] : [])} onToggle={(g) => setAdd((cur) => (cur?.id === g.id ? null : g))} onOpen={stats.open} />
             </div>
             {step === 2 && (
                 <>
@@ -1397,6 +1402,7 @@ function CommishPanel({
                 <MoveDialog
                     leagueId={league.id}
                     rosterSize={league.rosterSize}
+                    poolLimit={league.poolLimit}
                     teams={teams}
                     rostered={rostered}
                     onClose={() => setMoveOpen(false)}
@@ -1416,6 +1422,7 @@ const FREE = -1;
 function MoveDialog({
     leagueId,
     rosterSize,
+    poolLimit,
     teams,
     rostered,
     onClose,
@@ -1423,6 +1430,7 @@ function MoveDialog({
 }: {
     leagueId: number;
     rosterSize: number;
+    poolLimit: PoolLimit;
     teams: LeagueTeam[];
     rostered: Map<number, number>;
     onClose: () => void;
@@ -1556,7 +1564,7 @@ function MoveDialog({
                     <p className="tr-kicker">Draft pool</p>
                     <p className="tr-fine">{b === FREE ? `Pick who joins ${aName}.` : `Pick who leaves ${bName}.`}</p>
                     {b === FREE ? (
-                        <FreeAgentPicker rostered={rostered} selected={new Set(fromB.keys())} onToggle={toggleB} onOpen={stats.open} multi />
+                        <FreeAgentPicker rostered={rostered} poolLimit={poolLimit} selected={new Set(fromB.keys())} onToggle={toggleB} onOpen={stats.open} multi />
                     ) : (
                         <ul className="tr-pick-list tr-pick-list--short">
                             {rosterB.map((g) => (

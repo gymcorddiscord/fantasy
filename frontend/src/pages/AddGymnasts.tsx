@@ -19,6 +19,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useModals } from '../lib/ModalsContext';
 import { useToast } from '../components/Toast';
 import { tradeErrorMessage } from '../lib/trades';
+import { inPool, poolWords } from '../lib/draftPool';
 import { FreeAgentPicker } from './Trades';
 
 type Method = 'search' | 'paste';
@@ -75,7 +76,7 @@ export function AddGymnasts() {
                 return;
             }
             setMembership(m);
-            setAllGymnasts(catalog.gymnasts);
+            setAllGymnasts(catalog.gymnasts.filter((g) => inPool(g, m.league.poolLimit)));
             const rows = await api.rosterForLeague(m.leagueId);
             if (cancelled) return;
             const map = new Map<number, RosterEntry>();
@@ -247,12 +248,17 @@ export function AddGymnasts() {
 
             {method === 'search' ? (
                 <div className="dl-find">
-                    <FreeAgentPicker rostered={NOBODY} pool={allGymnasts} selected={mine} takenBy={takenBy} full={full} onToggle={handleAdd} addButtons onOpen={stats.open} />
+                    <FreeAgentPicker rostered={NOBODY} poolLimit={membership.league.poolLimit} pool={allGymnasts} selected={mine} takenBy={takenBy} full={full} onToggle={handleAdd} addButtons onOpen={stats.open} />
                 </div>
             ) : (
                 <Card elevation="flat">
                     {!pasteRows ? (
                         <div className="wizard-panel">
+                            {membership.league.poolLimit && (
+                                <Text size="caption" tone="secondary">
+                                    This league’s draft pool is {poolWords(membership.league.poolLimit)}, so other names won’t match.
+                                </Text>
+                            )}
                             <TextField
                                 label="Gymnast names, one per line"
                                 value={pasteText}

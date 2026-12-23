@@ -286,3 +286,11 @@
 /* No room for the school's name beside the scores here. The logo shows it. */
 @media (min-width: 761px) and (max-width: 940px) { .dl :is(.dl-list, .dl-find) .tr-g:has(.tr-g__evs) .tr-g__school { visibility: hidden; } }
 .gds-dialog .dl-find .ev-heads:has(+ .dl-rows) { padding-right: 48px; margin-bottom: 0; overflow: visible; scrollbar-gutter: auto; } /* past the remove button */
+
+/* ---------- who can be drafted (components/PoolLimitField.tsx) ---------- */
+.pool-limit { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 28px; }
+.pool-limit .cl-deadline, .pool-limit .ls-fine { margin: 0; }
+/* Opens in place, so the pop-up scrolls to it instead of cutting it off. */
+.pool-limit > div { scroll-margin-bottom: 96px; }
+.pool-limit .gds-dropdown__menu { position: static; margin-top: 6px; max-height: 264px; overflow-y: auto; }
+.pool-limit__ask { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

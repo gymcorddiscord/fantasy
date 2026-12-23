@@ -87,7 +87,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'What if I don’t make a draft list?',
                     a: (
                         <p>
-                            In a draft on this site, you get the best healthy gymnast left each time the site picks for you. If you’re short on time, add the ready-made
+                            In a draft on this site, you get the best healthy gymnast left each time the site picks for you. If your league drafts only freshmen, it’s the healthy freshman with the best club all-around score left. If you’re short on time, add the ready-made
                             Gymcord list on the Draft tab and change it from there.
                         </p>
                     )
@@ -274,7 +274,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>
                                 Then choose {LIVE_DRAFTS ? 'an autodraft, a live draft or a draft somewhere else' : 'an autodraft or a draft somewhere else'}. After the
                                 draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday
-                                to Thursday Eastern time, and the week they start. You can also give your league a theme. The first week is practice and each team’s lowest week is dropped, unless you turn that off under Scoring in League settings.
+                                to Thursday Eastern time, and the week they start. You can also give your league a theme, or limit the draft pool to freshmen or one conference. The first week is practice and each team’s lowest week is dropped, unless you turn that off under Scoring in League settings.
                             </p>
                         </>
                     )

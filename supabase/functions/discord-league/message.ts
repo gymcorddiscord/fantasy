@@ -22,6 +22,8 @@ export interface LeagueState {
         first_week?: number | null;
         remove_inactive?: boolean | null;
         other_trade_rules: string | null;
+        /** Who can be drafted: null is everyone, 'freshmen', or 'conference:SEC'. */
+        pool_limit?: string | null;
         max_teams: number;
     };
     host_name: string | null;
@@ -72,7 +74,13 @@ function timeText(iso: string): string {
     return `<t:${at}:F> (<t:${at}:R>)`;
 }
 
-function draftText({ league, seconds, discord }: LeagueState): string {
+function draftText(s: LeagueState): string {
+    const limit = s.league.pool_limit;
+    const pool = limit === 'freshmen' ? 'Freshmen' : plain(limit?.replace('conference:', ''), 60);
+    return howDrafted(s) + (pool ? `\n**Draft pool:** ${pool} only.` : '');
+}
+
+function howDrafted({ league, seconds, discord }: LeagueState): string {
     if (league.draft_style === 'previously_drafted') {
         return `This league holds its own draft outside the site. After it, you add your gymnasts on the site.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
     }

@@ -343,6 +343,7 @@ export function ViewLeague() {
                     <DraftListSummary
                         key={draftListVersion}
                         memberId={membership.id}
+                        poolLimit={league.poolLimit}
                         offerGymcordList={league.draftStyle === 'autodraft'}
                         onEdit={(paste) => setDraftListOpen(paste ? 'paste' : 'pick')}
                     />
@@ -511,6 +512,7 @@ export function ViewLeague() {
                     memberId={membership.id}
                     leagueId={membership.leagueId}
                     rosterSize={league.rosterSize}
+                    poolLimit={league.poolLimit}
                     offerGymcordList={league.draftStyle === 'autodraft'}
                     startPasting={draftListOpen === 'paste'}
                     onClose={() => {

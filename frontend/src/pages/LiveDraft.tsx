@@ -8,6 +8,7 @@ import { GYMCORD_LIST } from '../lib/gymcordList';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
+import { inPool, PoolLimit, siteChoice } from '../lib/draftPool';
 import {
     bestAvailable,
     DraftPick,
@@ -140,7 +141,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
         setSetup(null);
         setFailed(false);
         (async () => {
-            const [m, { gymnasts: pool }] = await Promise.all([
+            const [m, { gymnasts: everyone }] = await Promise.all([
                 membershipId ? api.getMembershipById(Number(membershipId)) : Promise.resolve(null),
                 api.gymnasts({})
             ]);
@@ -154,6 +155,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                 navigate(`/leagues/${m.id}`, { replace: true });
                 return;
             }
+            const pool = everyone.filter((g) => inPool(g, m?.league.poolLimit ?? null));
             let teams: DraftTeam[] = [{ id: YOU_SAMPLE, name: 'You', color1: '#249e6b', color2: '#f5f5fa' }];
             let list: number[] = [];
             if (m) {
@@ -452,6 +454,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     myTeamId={myTeamId}
                     isHost={isHost}
                     byId={byId}
+                    poolLimit={membership?.league.poolLimit ?? null}
                     draft={draft}
                     playing={playing}
                     startAt={practice ? null : membership?.league.autodraftStartAt ?? null}
@@ -552,6 +555,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const picker = (
         <FreeAgentPicker
             pool={pool}
+            poolLimit={membership?.league.poolLimit ?? null}
             inRoom
             draftList={listIds}
             drafting={myTurn && !paused && !s.autopick}
@@ -565,6 +569,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         <MyList
             list={s.list}
             taken={taken}
+            poolLimit={membership?.league.poolLimit ?? null}
             byId={byId}
             practice={practice}
             autopick={s.autopick}
@@ -748,6 +753,7 @@ function Lobby({
     myTeamId,
     isHost,
     byId,
+    poolLimit,
     onUseGymcord,
     onStart
 }: {
@@ -758,6 +764,7 @@ function Lobby({
     myTeamId: number;
     isHost: boolean;
     byId: Map<number, Gymnast>;
+    poolLimit: PoolLimit;
     onUseGymcord: () => void;
     onStart: () => void;
 }) {
@@ -862,7 +869,7 @@ function Lobby({
                         <section className="tr-card">
                             <h2>Your draft list</h2>
                             <p className="tr-fine">
-                                If your time runs out, you get the top gymnast left on your draft list. Without one, you get the best healthy gymnast left.
+                                If your time runs out, you get the top gymnast left on your draft list. Without one, you get {siteChoice(poolLimit)}.
                             </p>
                             {top.length > 0 ? (
                                 <p className="ls-preview">
@@ -1017,6 +1024,7 @@ const LIST_SHOWN = 30;
 function MyList({
     list,
     taken,
+    poolLimit,
     byId,
     practice,
     autopick,
@@ -1028,6 +1036,7 @@ function MyList({
 }: {
     list: number[];
     taken: { has: (id: number) => boolean };
+    poolLimit: PoolLimit;
     byId: Map<number, Gymnast>;
     practice: boolean;
     autopick: boolean;
@@ -1103,13 +1112,14 @@ function MyList({
                         Autopick for me
                     </label>
                     <HelpTip label="What is autopick?">
-                        On your turn, the site picks for you: the top gymnast left on your draft list, or the best healthy gymnast left if your list is empty.
+                        On your turn, the site picks for you: the top gymnast left on your draft list, or {siteChoice(poolLimit)} if your list is empty.
                         {!practice && ' It also turns on if you miss two turns in a row.'} You can turn it off any time.
                     </HelpTip>
                 </span>
             </div>
             {pasting ? (
                 <DraftListPaste
+                    poolLimit={poolLimit}
                     onList={new Set(list)}
                     taken={taken}
                     onAdd={(gs) => {

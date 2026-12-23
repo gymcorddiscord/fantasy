@@ -5,6 +5,7 @@ import { firstWaiverRun, formatWhen, lockAt, waiverRunLocal } from './season';
  * enforced in the database; this file only shapes data for the Trades page.
  */
 import { supabase } from './supabase';
+import { PoolLimit, poolWords } from './draftPool';
 import { Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
 
 export type ClaimStatus = 'pending' | 'won' | 'lost' | 'invalid' | 'cancelled';
@@ -249,6 +250,8 @@ function changeText({ what, from, to }: LeagueChange): string {
             return `changed the draft time ${fromTo(formatWhen)}`;
         case 'draft_order':
             return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
+        case 'pool_limit':
+            return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
         case 'random_draft_order':
             return 'changed the draft order to random';
         case 'team_order':

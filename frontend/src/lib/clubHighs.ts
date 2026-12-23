@@ -5,8 +5,9 @@ import { supabase } from './supabase';
 
 /**
  * A freshman's best club scores, from Meet Scorebook. These are highs, not
- * averages: never mix them into event averages, team totals or autopick. Lists put
- * them after every college average, highest first (compareClubHighs).
+ * averages: never mix them into event averages or team totals. Lists put them after every
+ * college average, highest first (compareClubHighs). When the site picks for someone with no
+ * draft list, it uses them only in a freshmen league (run_autodraft_internal in the database).
  */
 export interface ClubHighs {
     level: string;
