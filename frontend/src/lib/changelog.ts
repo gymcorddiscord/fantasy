@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.88', date: '2026-12-23', changes: [
+        'Locked weeks on Lineups are shorter: the cards under Team total are gone. An orange circle still marks a score that would have counted if she had been up.'
+    ] },
     { version: 'v0.3.87', date: '2026-12-23', changes: [
         'Live draft: tap the bookmark beside a gymnast to add her to your draft list. On your turn, the next one on your list is at the top, ready to draft.',
         'On a computer, your draft list or any team stays open beside the draft pool. On phones, the draft board is one list with the newest pick first.',

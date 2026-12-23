@@ -287,8 +287,6 @@ export interface WeekBreakdown {
     cells: Map<string, CellResult>;
     events: Record<Event, EventBreakdown>;
     total: number;
-    maxPossible: number;
-    missed: { gymnastId: number; event: Event; score: number; wouldRank: number }[];
     hasAnyScores: boolean;
 }
 
@@ -300,9 +298,7 @@ export function computeWeekBreakdown(rosterIds: number[], selections: SelectionM
 
     const cells = new Map<string, CellResult>();
     const events = {} as Record<Event, EventBreakdown>;
-    const missed: WeekBreakdown['missed'] = [];
     let total = 0;
-    let maxPossible = 0;
 
     for (const event of EVENTS) {
         const up = rosterIds
@@ -326,9 +322,7 @@ export function computeWeekBreakdown(rosterIds: number[], selections: SelectionM
             const score = scoreByKey.get(cellKey(id, event));
             if (score == null) continue;
             const better = selectedScores.filter((s) => s > score).length;
-            const wouldCount = better < countScore;
-            cells.set(cellKey(id, event), { state: wouldCount ? 'missed' : 'bench', score });
-            if (wouldCount) missed.push({ gymnastId: id, event, score, wouldRank: better + 1 });
+            cells.set(cellKey(id, event), { state: better < countScore ? 'missed' : 'bench', score });
         }
 
         // Best possible: the top COUNT scores anyone on the roster posted this week.
@@ -341,11 +335,9 @@ export function computeWeekBreakdown(rosterIds: number[], selections: SelectionM
 
         events[event] = { total: eventTotal, best, up: up.length, counted, dropped };
         total += eventTotal;
-        maxPossible += best;
     }
 
-    missed.sort((a, b) => b.score - a.score);
-    return { cells, events, total, maxPossible, missed, hasAnyScores: scores.length > 0 };
+    return { cells, events, total, hasAnyScores: scores.length > 0 };
 }
 
 export function fmtScore(n: number | null | undefined, digits = 3): string {

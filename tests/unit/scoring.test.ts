@@ -13,11 +13,11 @@ describe('a week’s lineup', () => {
         expect(r.cells.get(cellKey(3, 'vault'))).toMatchObject({ state: 'dropped', rank: 3 });
     });
 
-    it('points out a benched score that would have counted, and its place', () => {
+    it('points out a benched score that would have counted', () => {
         const r = computeWeekBreakdown([1, 2, 3, 4], up({ 1: ['vault'], 2: ['vault'] }), vault({ 1: 9.8, 2: 9.5, 3: 9.9, 4: 9.1 }), 2);
-        expect(r.missed).toEqual([{ gymnastId: 3, event: 'vault', score: 9.9, wouldRank: 1 }]);
+        expect(r.cells.get(cellKey(3, 'vault'))).toEqual({ state: 'missed', score: 9.9 });
         expect(r.cells.get(cellKey(4, 'vault'))?.state).toBe('bench');
-        expect(r.maxPossible).toBeCloseTo(19.7, 3);
+        expect(r.events.vault.best).toBeCloseTo(19.7, 3);
     });
 
     it('gives nothing for a gymnast who didn’t compete', () => {
