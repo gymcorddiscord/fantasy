@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.105', date: '2026-12-23', changes: [
+        'Drafting somewhere else? On Gymnast stats, tap Hide taken gymnasts and paste the names already taken to leave them out of the list. Only you see this, and you can put anyone back.'
+    ] },
     { version: 'v0.3.104', date: '2026-12-23', changes: [
         'Gymnast stats can now show each gymnast\u2019s highest score on every event. Turn on High under Columns, or More stats on phones.',
         'Gymnast stats leaves out injured gymnasts at first. Tap Show injured to see them. On phones it\u2019s in the filter menu.',
