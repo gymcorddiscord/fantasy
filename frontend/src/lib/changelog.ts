@@ -101,6 +101,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.100', date: '2026-12-23', changes: [
+        'While a page loads, the message is in the middle of the screen, and the bottom of the page waits until everything is there.',
+        'Pop-ups that take a moment to open now show that they\u2019re loading.'
+    ] },
     { version: 'v0.3.98', date: '2026-12-23', changes: [
         'On phones, the menu and the event tabs on Lineups no longer jump while you scroll. The row with the week scrolls away with the page, and it\u2019s back at the top.'
     ] },

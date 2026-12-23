@@ -1,3 +1,4 @@
+import { LoadingIndicator } from 'gymcord-design-system';
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { api, Gymnast } from '../lib/api';
 import { MeetLocation } from '../lib/scoreMetrics';
@@ -612,7 +613,7 @@ export function AdminScoresImport() {
 
             <p className="section-title">To check ({flaggedRows?.length ?? 0})</p>
             {flaggedRows === null ? (
-                <div className="full-page-loader">Loading</div>
+                <div className="full-page-loader"><LoadingIndicator /></div>
             ) : flaggedRows.length === 0 ? (
                 <p style={{ color: 'var(--text-muted)' }}>Nothing to check.</p>
             ) : (
