@@ -37,6 +37,13 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.104', date: '2026-12-23', changes: [
+        'Gymnast stats can now show each gymnast\u2019s highest score on every event. Turn on High under Columns, or More stats on phones.',
+        'Gymnast stats leaves out injured gymnasts at first. Tap Show injured to see them. On phones it\u2019s in the filter menu.',
+        'The Gymnast stats filters let you pick several schools and several conferences at once.',
+        'A thin line now separates each event on Gymnast stats, and the totals.',
+        'The School column is off for everyone at first, since the school is under each name. You can turn it back on.'
+    ] },
     { version: 'v0.3.103', date: '2026-12-23', changes: [
         'This page now lists bug fixes separately from what\u2019s new, with design bugs in their own list.'
     ] },

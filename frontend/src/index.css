@@ -2785,11 +2785,16 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
 .gt-g__open { padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-size: inherit; line-height: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
 .gt-g__sub { font-size: 0.74rem; font-weight: 400; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gt-g__sub--club { white-space: normal; }
+.gt-g__injured { margin-right: 4px; color: var(--warning); }
+.gt-g__injured svg { vertical-align: -2px; }
+.gt-injured-note { margin: 0 0 12px; font-size: 0.85rem; color: var(--text-secondary); }
 @media (max-width: 480px) {
   .th-sticky--name, .td-sticky--name { min-width: 148px; max-width: 148px; }
   .th-sticky--team, .td-sticky--team { left: 148px; }
   .gt-g { gap: 6px; }
 }
+/* A quiet line before each event and the totals */
+.gymnast-table .col-line { border-left: 1px solid var(--border); }
 /* Phones: tight enough that all four events show beside the name */
 @media (max-width: 760px) {
   .gymnast-table { min-width: 0; }
@@ -2819,6 +2824,7 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
   .gt-bar .pf { display: block; position: relative; z-index: 21; }
   .gt-bar .pf__panel { right: auto; left: 0; max-width: none; }
   .gt-bar .pf__tags { order: 1; padding: 0; }
+  .gt-bar .tr-fa__injured { margin-left: 0; }
 }
 
 .auth-discord-btn--left { margin: 8px 0 0; }
