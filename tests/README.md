@@ -21,3 +21,4 @@ They run on every push to beta and main (`.github/workflows/tests.yml`). A failu
 - **New league table:** also add it to `league_backups.tables()`, or a test fails.
 - **Page too slow or too big on purpose:** raise the limit in `site/speed.test.ts`.
 - Keep real player data, and security problems that aren't fixed yet, out of this folder.
+- **Scroll bars:** every site test also reports anything a phone's scroll bar would cover (`site/scrollbar.ts`). A new page is opened by itself. A new pop-up is checked when a test opens it, so give it one.

@@ -1,8 +1,10 @@
 /* ---------- Every screen size (v0.3.72) ----------
-   Loaded last. Three rules for anything new:
+   Loaded last. Four rules for anything new:
      1. Nothing scrolls sideways.
      2. A pop-up has one scroll area, never one inside another.
-     3. Names and schools wrap. They're never cut off. */
+     3. Names and schools wrap. They're never cut off.
+     4. Nothing sits under a scroll bar. Phones draw it on top of the right edge of whatever scrolls,
+        so on phones that edge keeps 16px clear (tests/site/scrollbar.test.ts). */
 
 /* ---- Text that was too pale to read (4.5 to 1 on every surface) ---- */
 html:root { --text-tertiary: #8f8fae; --text-dim: #9099a8; --action: #1e8259; --action-hover: #1a7350; --good-text: #3fc48d; --bad-text: var(--danger); }
@@ -222,3 +224,20 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 .gds-dialog .full-page-loader { min-height: min(50vh, 420px); }
 .gds-loading { display: flex; justify-content: center; }
 :is(.page, .gds-dialog) :not(.full-page-loader, .dl-loading, .tr-fa__loading, .si__wait) > .gds-loading { padding: 32px 0; }
+
+/* ---- Phones: room for the scroll bar beside the page ---- */
+@media (max-width: 760px) {
+    .page.page, .page-narrow { padding-left: 16px; padding-right: 16px; }
+}
+/* The smallest phones get that room back from inside the boxes. */
+@media (max-width: 350px) { .roster-page.draft-page .dls { padding-inline: 12px; } }
+.tr-ellipsis { white-space: normal; overflow-wrap: anywhere; }
+/* The week's LOCKED or UPCOMING pushed the account button to the edge on bigger phones too. */
+@media (min-width: 421px) and (max-width: 480px) {
+    .gds-app-header__row { gap: 6px; }
+    .app-header--authed .gds-league-switcher { padding: 4px; gap: 4px; }
+    .app-header--authed .week-pill .gds-week-switcher__status { padding: 0 4px; letter-spacing: 0; }
+}
+/* Lists with their own scroll bar outside pop-ups, or in a box inside one. */
+.dl-paste__check, .col-filter__options, .ld-scroll { padding-right: 16px; }
+.ld-board { padding-right: 12px; } /* the last column, once it's scrolled all the way over */
