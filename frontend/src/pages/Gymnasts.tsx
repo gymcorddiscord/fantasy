@@ -504,18 +504,16 @@ const GymnastRow = memo(function GymnastRow({
     onOpen: (g: Gymnast) => void;
 }) {
     return (
-        <tr
-            role="button"
-            tabIndex={0}
-            onClick={() => onOpen(g)}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(g); } }}
-            aria-label={`View performance detail for ${g.firstName} ${g.lastName}`}
-        >
+        // The whole row can be tapped. Keyboards and screen readers use the button on her name,
+        // whose click reaches the row, so the scores still read as a table.
+        <tr onClick={() => onOpen(g)}>
             <td className="td-sticky td-sticky--name td-name">
                 <span className="gt-g">
                     <SchoolLogo team={g.team} size={24} />
                     <span className="gt-g__text">
-                        <span className="gt-g__name">{g.firstName} {g.lastName}</span>
+                        <button type="button" className="gt-g__name gt-g__open" aria-label={`View performance detail for ${g.firstName} ${g.lastName}`}>
+                            {g.firstName} {g.lastName}
+                        </button>
                         <span className="gt-g__sub">{g.team.shortName}</span>
                         {club && (
                             <span className="gt-g__sub gt-g__sub--club">

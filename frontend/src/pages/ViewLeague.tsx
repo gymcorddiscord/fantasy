@@ -370,10 +370,8 @@ export function ViewLeague() {
                                         {rosterRows.map((row) => (
                                             <tr key={row.gymnastId} data-gymnast-id={row.gymnastId}>
                                                 <td className="roster-table__handle-cell">
-                                                    <span
-                                                        className="roster-table__handle"
-                                                        aria-label={`Drag to reorder ${row.gymnast.firstName} ${row.gymnast.lastName}`}
-                                                    >
+                                                    {/* Mouse and touch only, so screen readers skip it. */}
+                                                    <span className="roster-table__handle" aria-hidden="true">
                                                         <DotsSixIcon size={16} />
                                                     </span>
                                                 </td>
