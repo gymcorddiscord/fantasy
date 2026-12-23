@@ -104,6 +104,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.74', date: '2026-12-23', changes: [
         'The Gymcord list now leaves out injured gymnasts. They come back to it once they\u2019re healthy. Draft lists you already saved stay as they are.'
     ] },
+    { version: 'v0.3.73', date: '2026-12-23', changes: [
+        'Your draft list now shows every gymnast\u2019s vault, bars, beam and floor scores.',
+        'On computers, the Add gymnasts pop-up is bigger, and only the lists in it scroll.',
+        'Freshmen are now listed by their club highs, highest first, everywhere you add gymnasts. They come after everyone with college scores.'
+    ] },
     { version: 'v0.3.71', date: '2026-12-23', changes: [
         'The pinned rules in each league\u2019s Discord channel now have a button that opens your team in that league.'
     ] },

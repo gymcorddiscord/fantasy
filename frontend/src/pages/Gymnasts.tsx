@@ -652,13 +652,20 @@ export function Gymnasts() {
             .map(g => {
                 const club = isText ? undefined : clubOnly.get(g.id);
                 const value = club ? getClubSortValue(club, sort.key) : getSortValue(g, metrics, sort.key);
-                return { g, value, group: club ? 1 : 0 };
+                // Too few events for this total? Then her best three, two or one, instead of the alphabet.
+                const n = COMPOSITE_COLUMNS.find(c => c.key === sort.key)?.n ?? 0;
+                const fewer = value === null ? Array.from({ length: Math.max(0, n - 1) }, (_, i) => topNAverageSum(club ? club.events : metrics[g.id], n - 1 - i)) : [];
+                return { g, values: [value, ...fewer], group: club ? 1 : 0 };
             })
-            .sort((a, b) =>
-                a.value !== null && b.value !== null && a.group !== b.group
-                    ? a.group - b.group
-                    : compareValues(a.value, b.value, sort.dir)
-            )
+            .sort((a, b) => {
+                for (let i = 0; i < Math.max(a.values.length, b.values.length); i++) {
+                    const x = a.values[i] ?? null;
+                    const y = b.values[i] ?? null;
+                    if (x === null && y === null) continue;
+                    return x !== null && y !== null && a.group !== b.group ? a.group - b.group : compareValues(x, y, sort.dir);
+                }
+                return 0;
+            })
             .map(({ g }) => g);
         // Best matches come first, each group in the table's order, unless a column was picked for this search.
         return bestMatchFirst ? rankBySearch(sorted, search) : sorted;
