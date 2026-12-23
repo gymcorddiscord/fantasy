@@ -1,12 +1,14 @@
 import { SchoolLogo } from '../components/SchoolLogo';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeftIcon, CloseIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
-import { NO_POOL_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
+import { ChevronLeftIcon, CloseIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
 import { api, Division, Gymnast, NcaaTeam, refreshGymnastPool } from '../lib/api';
+import { injuryLabel } from '../lib/injury';
 import { useLoad } from '../lib/refresh';
 import { Category, MetricSet } from '../lib/scoreMetrics';
 import { pageBeforeStats } from '../lib/lastPage';
+import { useClubHighs, type ClubHighs } from '../lib/clubHighs';
 import { useClubSeasons, type ClubSeason } from '../lib/clubSeason';
 import { rankBySearch, rankSchools } from '../lib/search';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
@@ -126,7 +128,7 @@ function ColumnFilterPopover({
 }
 
 type ApparatusKey = 'vault' | 'bars' | 'beam' | 'floor';
-type MetricKey = 'avg' | 'last' | 'nqs';
+type MetricKey = 'avg' | 'high' | 'last' | 'nqs';
 type ColumnId = `${ApparatusKey}-${MetricKey}`;
 
 const EVENT_ROW: { key: ApparatusKey; label: string }[] = [
@@ -138,6 +140,7 @@ const EVENT_ROW: { key: ApparatusKey; label: string }[] = [
 
 const METRICS: { key: MetricKey; label: string; title: string }[] = [
     { key: 'avg',  label: 'Avg',  title: 'Season average' },
+    { key: 'high', label: 'High', title: 'Highest score last season. For freshmen, their highest club score' },
     { key: 'last', label: 'Last', title: 'Most recent meet score' },
     { key: 'nqs',  label: 'NQS',  title: 'National Qualifying Score, the official ranking average' }
 ];
@@ -191,10 +194,12 @@ const INFO_COLUMNS: { key: 'university' | 'division'; label: string }[] = [
     { key: 'division', label: 'Division' }
 ];
 
-// First-run defaults: University/Division and every apparatus's "Last"
-// column start hidden to keep the table dense — the user can turn any of
+const HIGH_COLUMNS = ['vault-high', 'bars-high', 'beam-high', 'floor-high'];
+
+// First-run defaults: University/Division and every apparatus's "Last" and
+// "High" columns start hidden to keep the table dense — the user can turn any of
 // them back on via the Columns menu, and that choice then persists.
-const DEFAULT_HIDDEN_COLUMNS = ['university', 'division', 'vault-last', 'bars-last', 'beam-last', 'floor-last'];
+const DEFAULT_HIDDEN_COLUMNS = ['university', 'division', 'vault-last', 'bars-last', 'beam-last', 'floor-last', ...HIGH_COLUMNS];
 
 // Phones start with only NQS for each event, so all four events fit without
 // scrolling sideways. The rest is one tap away. They keep their own choices,
@@ -205,7 +210,12 @@ const PHONE_DEFAULT_HIDDEN_COLUMNS = [...DEFAULT_HIDDEN_COLUMNS, 'vault-avg', 'b
 function loadHiddenColumns(phone: boolean): Set<string> {
     try {
         const raw = localStorage.getItem(phone ? PHONE_COLUMNS_STORAGE_KEY : COLUMNS_STORAGE_KEY);
-        if (raw) return new Set(JSON.parse(raw));
+        if (raw) {
+            const saved: string[] | { hidden: string[] } = JSON.parse(raw);
+            // A plain list was saved before High existed and before the school moved under the name,
+            // so both start hidden there too. Anyone can turn them back on.
+            return new Set(Array.isArray(saved) ? [...saved, 'university', ...HIGH_COLUMNS] : saved.hidden);
+        }
     } catch {
         // fall through to defaults
     }
@@ -452,20 +462,22 @@ function getSortValue(
     }
     const [event, metric] = key.split('-') as [ApparatusKey, MetricKey];
     if (metric === 'avg') return metrics[g.id]?.[event]?.average ?? null;
+    if (metric === 'high') return metrics[g.id]?.[event]?.high ?? null;
     if (metric === 'last') return metrics[g.id]?.[event]?.mostRecent ?? null;
     return g.eventNqs[event];
 }
 
 /** The same column from her club season. Text columns never need it. */
-function getClubSortValue(club: ClubSeason, key: SortKey): number | null {
+function getClubSortValue(club: ClubSeason, highs: ClubHighs | undefined, key: SortKey): number | null {
     if (COMPOSITE_KEYS.has(key)) {
         return topNAverageSum(club.events, COMPOSITE_COLUMNS.find(c => c.key === key)!.n);
     }
     const [event, metric] = key.split('-') as [ApparatusKey, MetricKey];
-    return clubValue(club, event, metric);
+    return clubValue(club, highs, event, metric);
 }
 
-function clubValue(club: ClubSeason, event: ApparatusKey, metric: MetricKey): number | null {
+function clubValue(club: ClubSeason, highs: ClubHighs | undefined, event: ApparatusKey, metric: MetricKey): number | null {
+    if (metric === 'high') return highs?.events[event] ?? null;
     const e = club.events[event];
     return metric === 'avg' ? e.average : metric === 'last' ? e.last : e.nqs;
 }
@@ -490,18 +502,23 @@ const GymnastRow = memo(function GymnastRow({
     g,
     metrics,
     club,
+    clubHighs,
     hiddenCols,
     visibleMetricsByEvent,
     visibleComposite,
+    lineBefore,
     onOpen
 }: {
     g: Gymnast;
     metrics: Record<Category, MetricSet> | undefined;
     /** Her last club season, if she has no college numbers yet. */
     club: ClubSeason | undefined;
+    clubHighs: ClubHighs | undefined;
     hiddenCols: Set<string>;
     visibleMetricsByEvent: Record<ApparatusKey, MetricKey[]>;
     visibleComposite: typeof COMPOSITE_COLUMNS;
+    /** Columns that start a new group, which get a thin line before them. */
+    lineBefore: Set<string>;
     onOpen: (g: Gymnast) => void;
 }) {
     return (
@@ -515,7 +532,15 @@ const GymnastRow = memo(function GymnastRow({
                         <button type="button" className="gt-g__name gt-g__open" aria-label={`View performance detail for ${g.firstName} ${g.lastName}`}>
                             {g.firstName} {g.lastName}
                         </button>
-                        <span className="gt-g__sub">{g.team.shortName}</span>
+                        <span className="gt-g__sub">
+                            {g.injuryStatus && g.injuryStatus !== 'healthy' && (
+                                <span className="gt-g__injured" title={injuryLabel(g.injuryStatus, g.injuryNote)}>
+                                    <InjuryIcon size={14} />
+                                    <span className="sr-only">Injured, </span>
+                                </span>
+                            )}
+                            {g.team.shortName}
+                        </span>
                         {club && (
                             <span className="gt-g__sub gt-g__sub--club">
                                 Level {club.level} club{club.season < LAST_SEASON ? `, ${club.season}` : ''}
@@ -536,9 +561,11 @@ const GymnastRow = memo(function GymnastRow({
                     let value: number | null;
                     let extraClass = '';
                     if (club) {
-                        value = clubValue(club, eventKey, metric);
+                        value = clubValue(club, clubHighs, eventKey, metric);
                     } else if (metric === 'avg') {
                         value = metrics?.[eventKey]?.average ?? null;
+                    } else if (metric === 'high') {
+                        value = metrics?.[eventKey]?.high ?? null;
                     } else if (metric === 'last') {
                         value = metrics?.[eventKey]?.mostRecent ?? null;
                         extraClass = ' td-last';
@@ -546,7 +573,7 @@ const GymnastRow = memo(function GymnastRow({
                         value = g.eventNqs[eventKey];
                     }
                     return (
-                        <td key={id} className={`stat-figure${extraClass}${value === null ? ' td-muted' : club ? ' td-club' : ''}`}>
+                        <td key={id} className={`stat-figure${lineBefore.has(id) ? ' col-line' : ''}${extraClass}${value === null ? ' td-muted' : club ? ' td-club' : ''}`}>
                             {value !== null ? value.toFixed(2) : '—'}
                         </td>
                     );
@@ -555,7 +582,7 @@ const GymnastRow = memo(function GymnastRow({
             {visibleComposite.map(c => {
                 const value = topNAverageSum(club ? club.events : metrics, c.n);
                 return (
-                    <td key={c.key} className={`stat-figure${value === null ? ' td-muted' : club ? ' td-club' : ''}`}>
+                    <td key={c.key} className={`stat-figure${lineBefore.has(c.key) ? ' col-line' : ''}${value === null ? ' td-muted' : club ? ' td-club' : ''}`}>
                         {value !== null ? value.toFixed(2) : '—'}
                     </td>
                 );
@@ -571,7 +598,7 @@ const FIRST_ROWS = 30;
 
 export function Gymnasts() {
     const [teams, setTeams]       = useState<NcaaTeam[]>([]);
-    const [filter, setFilter] = useState<PoolFilter>(NO_POOL_FILTER);
+    const [filter, setFilter] = useState<PoolFilter>(DRAFT_ROOM_FILTER);
     const [event, setEvent] = useState<'all' | ApparatusKey>('all');
     const selectedTeams = useMemo(() => new Set(filter.schools), [filter.schools]);
     const selectedDivisions = useMemo(() => new Set(filter.divisions), [filter.divisions]);
@@ -621,6 +648,7 @@ export function Gymnasts() {
 
     // Freshmen have no college numbers, so their last club season fills the gap.
     const clubSeasons = useClubSeasons();
+    const clubHighs = useClubHighs();
     const clubOnly = useMemo(() => {
         const map = new Map<number, ClubSeason>();
         for (const g of all) {
@@ -637,6 +665,15 @@ export function Gymnasts() {
         [all, filter, event, metrics, clubOnly]
     );
 
+    // Injured gymnasts start out hidden here. Say so when a search is for one of them.
+    const hiddenInjured = useMemo(
+        () =>
+            search.trim() && filter.hideInjured
+                ? rankBySearch(all.filter((g) => !passesPoolFilter(g, filter) && passesPoolFilter(g, { ...filter, hideInjured: false }) && (event === 'all' || hasScoresOn(g, metrics[g.id], clubOnly.get(g.id), event))), search).length
+                : 0,
+        [all, filter, event, metrics, clubOnly, search]
+    );
+
     // Picking a column while searching sorts the results by it, until the search changes.
     const [sortedSearch, setSortedSearch] = useState<string | null>(null);
     const bestMatchFirst = Boolean(search.trim()) && sortedSearch !== search;
@@ -650,7 +687,7 @@ export function Gymnasts() {
         const sorted = matches
             .map(g => {
                 const club = isText ? undefined : clubOnly.get(g.id);
-                const value = club ? getClubSortValue(club, sort.key) : getSortValue(g, metrics, sort.key);
+                const value = club ? getClubSortValue(club, clubHighs.get(g.id), sort.key) : getSortValue(g, metrics, sort.key);
                 // Too few events for this total? Then her best three, two or one, instead of the alphabet.
                 const n = COMPOSITE_COLUMNS.find(c => c.key === sort.key)?.n ?? 0;
                 const fewer = value === null ? Array.from({ length: Math.max(0, n - 1) }, (_, i) => topNAverageSum(club ? club.events : metrics[g.id], n - 1 - i)) : [];
@@ -668,7 +705,7 @@ export function Gymnasts() {
             .map(({ g }) => g);
         // Best matches come first, each group in the table's order, unless a column was picked for this search.
         return bestMatchFirst ? rankBySearch(sorted, search) : sorted;
-    }, [items, metrics, clubOnly, sort, search, bestMatchFirst]);
+    }, [items, metrics, clubOnly, clubHighs, sort, search, bestMatchFirst]);
 
     const resultsLabel = useMemo(() => {
         if (error) return null;
@@ -702,7 +739,7 @@ export function Gymnasts() {
         setHiddenCols(prev => {
             const next = new Set(prev);
             if (next.has(id)) next.delete(id); else next.add(id);
-            localStorage.setItem(isPhone ? PHONE_COLUMNS_STORAGE_KEY : COLUMNS_STORAGE_KEY, JSON.stringify([...next]));
+            localStorage.setItem(isPhone ? PHONE_COLUMNS_STORAGE_KEY : COLUMNS_STORAGE_KEY, JSON.stringify({ hidden: [...next] }));
             return next;
         });
     }
@@ -710,7 +747,7 @@ export function Gymnasts() {
     /** Shows one event's gymnasts, best first, by a column that's on screen. */
     function pickEvent(next: 'all' | ApparatusKey) {
         setEvent(next);
-        const metric = (['nqs', 'avg', 'last'] as const).find((m) => next !== 'all' && !hiddenCols.has(columnId(next, m))) ?? 'nqs';
+        const metric = (['nqs', 'avg', 'high', 'last'] as const).find((m) => next !== 'all' && !hiddenCols.has(columnId(next, m))) ?? 'nqs';
         setSort({ key: next === 'all' ? 'aa4' : columnId(next, metric), dir: 'desc' });
     }
 
@@ -740,6 +777,13 @@ export function Gymnasts() {
         () => COMPOSITE_COLUMNS.filter(c => !hiddenCols.has(c.key)),
         [hiddenCols]
     );
+
+    // A thin line before each event and before the totals. The pinned name and school columns already end in one.
+    const lineBefore = useMemo(() => {
+        const starts: string[] = EVENT_ROW.flatMap(({ key }) => visibleMetricsByEvent[key].slice(0, 1).map((m) => columnId(key, m)));
+        starts.push(...visibleComposite.slice(0, 1).map((c) => c.key));
+        return new Set(hiddenCols.has('division') ? starts.slice(1) : starts);
+    }, [hiddenCols, visibleMetricsByEvent, visibleComposite]);
 
     const hiddenCount = hiddenCols.size;
 
@@ -807,7 +851,18 @@ export function Gymnasts() {
                         onChange={pickEvent}
                         options={[{ value: 'all' as 'all' | ApparatusKey, label: 'All' }, ...EVENT_ROW.map((e) => ({ value: e.key, label: e.label }))]}
                     />
-                    <PoolFilters gymnasts={all} value={filter} onChange={setFilter} total={sortedItems.length} pickSchools />
+                    <button
+                        type="button"
+                        className={`pf__button tr-fa__injured${filter.hideInjured ? '' : ' pf__button--on'}`}
+                        aria-pressed={!filter.hideInjured}
+                        aria-label="Show injured gymnasts"
+                        title={filter.hideInjured ? 'Injured gymnasts are hidden. Show them.' : 'Hide injured gymnasts'}
+                        onClick={() => setFilter({ ...filter, hideInjured: !filter.hideInjured })}
+                    >
+                        <InjuryIcon size={18} />
+                        <span>Show injured</span>
+                    </button>
+                    <PoolFilters gymnasts={all} value={filter} start={DRAFT_ROOM_FILTER} onChange={setFilter} total={sortedItems.length} pickSchools />
                 </div>
 
                 <div className="results-row">
@@ -876,6 +931,15 @@ export function Gymnasts() {
 
             </div>
 
+            {hiddenInjured > 0 && (
+                <p className="gt-injured-note">
+                    {hiddenInjured === 1 ? '1 injured gymnast matches too.' : `${hiddenInjured} injured gymnasts match too.`}{' '}
+                    <button type="button" className="dl-link" onClick={() => setFilter({ ...filter, hideInjured: false })}>
+                        Show {hiddenInjured === 1 ? 'her' : 'them'}
+                    </button>
+                </p>
+            )}
+
             {error && <div className="form-error" data-load-failed>{error}</div>}
 
             <div className="table-scroll">
@@ -910,11 +974,11 @@ export function Gymnasts() {
                             )}
                             {EVENT_ROW.map(({ key, label }) => (
                                 visibleMetricsByEvent[key].length > 0 && (
-                                    <th key={key} colSpan={visibleMetricsByEvent[key].length} className="th-group">{label}</th>
+                                    <th key={key} colSpan={visibleMetricsByEvent[key].length} className={`th-group${lineBefore.has(columnId(key, visibleMetricsByEvent[key][0])) ? ' col-line' : ''}`}>{label}</th>
                                 )
                             ))}
                             {visibleComposite.length > 0 && (
-                                <th colSpan={visibleComposite.length} className="th-group">Totals</th>
+                                <th colSpan={visibleComposite.length} className={`th-group${lineBefore.has(visibleComposite[0].key) ? ' col-line' : ''}`}>Totals</th>
                             )}
                         </tr>
                         <tr>
@@ -923,14 +987,14 @@ export function Gymnasts() {
                                     const id = columnId(eventKey, metric);
                                     const m = METRICS.find(x => x.key === metric)!;
                                     return (
-                                        <th key={id} className="th-sortable" title={m.title} onClick={() => handleSort(id)}>
+                                        <th key={id} className={`th-sortable${lineBefore.has(id) ? ' col-line' : ''}`} title={m.title} onClick={() => handleSort(id)}>
                                             {m.label}{sortIndicator(id)}
                                         </th>
                                     );
                                 })
                             ))}
                             {visibleComposite.map(c => (
-                                <th key={c.key} className="th-sortable" title={c.title} onClick={() => handleSort(c.key)}>
+                                <th key={c.key} className={`th-sortable${lineBefore.has(c.key) ? ' col-line' : ''}`} title={c.title} onClick={() => handleSort(c.key)}>
                                     {c.label}{sortIndicator(c.key)}
                                 </th>
                             ))}
@@ -943,9 +1007,11 @@ export function Gymnasts() {
                                 g={g}
                                 metrics={metrics[g.id]}
                                 club={clubOnly.get(g.id)}
+                                clubHighs={clubHighs.get(g.id)}
                                 hiddenCols={hiddenCols}
                                 visibleMetricsByEvent={visibleMetricsByEvent}
                                 visibleComposite={visibleComposite}
+                                lineBefore={lineBefore}
                                 onOpen={setSelected}
                             />
                         ))}

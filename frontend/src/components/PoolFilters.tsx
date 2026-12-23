@@ -6,12 +6,13 @@ export interface PoolFilter {
     /** Any of these. Empty means everyone. */
     classYears: string[];
     divisions: string[];
-    conference: string;
+    /** Any of these. Empty means everyone. */
+    conferences: string[];
     /** School slugs. Any of these. Empty means everyone. */
     schools: string[];
     hideInjured: boolean;
 }
-export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conference: '', schools: [], hideInjured: false };
+export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conferences: [], schools: [], hideInjured: false };
 /** In the live draft room, injured gymnasts are hidden until you ask for them. */
 export const DRAFT_ROOM_FILTER: PoolFilter = { ...NO_POOL_FILTER, hideInjured: true };
 
@@ -34,7 +35,36 @@ export function passesPoolFilter(g: Gymnast, f: PoolFilter): boolean {
     if (f.divisions.length > 0 && !f.divisions.includes(g.team.division ?? '')) return false;
     if (f.schools.length > 0 && !f.schools.includes(g.team.slug)) return false;
     if (f.hideInjured && g.injuryStatus && g.injuryStatus !== 'healthy') return false;
-    return !f.conference || g.team.conference === f.conference;
+    return f.conferences.length === 0 || f.conferences.includes(g.team.conference ?? '');
+}
+
+/** A row that opens a list of checkboxes. It opens inside the menu, so picking several doesn't close anything. */
+function PickSeveral({ label, options, on, pick }: { label: string; options: { value: string; name: string }[]; on: string[]; pick: (v: string) => void }) {
+    const [open, setOpen] = useState(false);
+    const names = options.filter((o) => on.includes(o.value)).map((o) => o.name);
+    return (
+        <>
+            <div className="pf__row">
+                <span>{label}</span>
+                <button type="button" className="pf__several" aria-expanded={open} aria-label={`${label}: ${names.length > 0 ? names.join(', ') : 'Any'}`} onClick={() => setOpen(!open)}>
+                    <span>{names.length > 2 ? `${names.length} picked` : names.join(', ') || 'Any'}</span>
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d={open ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} />
+                    </svg>
+                </button>
+            </div>
+            {open && (
+                <div className="pf__list" role="group" aria-label={label}>
+                    {options.map((o) => (
+                        <label key={o.value}>
+                            <input type="checkbox" checked={on.includes(o.value)} onChange={() => pick(o.value)} />
+                            {o.name}
+                        </label>
+                    ))}
+                </div>
+            )}
+        </>
+    );
 }
 
 /** The filters people need less often, in a menu that opens over the list. Closed, each one that's on shows as a tag to tap off. */
@@ -53,7 +83,7 @@ export function PoolFilters({
     onChange: (f: PoolFilter) => void;
     /** How many gymnasts match right now. */
     total: number;
-    /** Also offer schools. */
+    /** Also offer schools, and let people pick several conferences. */
     pickSchools?: boolean;
 }) {
     const [open, setOpen] = useState(false);
@@ -72,11 +102,10 @@ export function PoolFilters({
     }, [gymnasts]);
     const schoolName = (slug: string) => schools.find((s) => s.slug === slug)?.shortName ?? slug;
     // Only schools that fit the division and conference, so a choice here always finds someone.
-    const schoolsLeft = schools.filter(
+    const schoolsThatFit = schools.filter(
         (s) =>
-            !value.schools.includes(s.slug) &&
             (value.divisions.length === 0 || value.divisions.includes(s.division ?? '')) &&
-            (!value.conference || s.conference === value.conference)
+            (value.conferences.length === 0 || value.conferences.includes(s.conference ?? ''))
     );
 
     useEffect(() => {
@@ -107,23 +136,25 @@ export function PoolFilters({
     const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
     const setClasses = (v: string) => onChange({ ...value, classYears: flip(value.classYears, v) });
     /** Schools picked earlier that no longer fit are let go, so the filters never rule each other out. */
-    function narrow(divisions: string[], conference: string) {
+    function narrow(divisions: string[], conferences: string[]) {
         const fits = (slug: string) => {
             const s = schools.find((x) => x.slug === slug);
-            return (divisions.length === 0 || divisions.includes(s?.division ?? '')) && (!conference || s?.conference === conference);
+            return (divisions.length === 0 || divisions.includes(s?.division ?? '')) && (conferences.length === 0 || conferences.includes(s?.conference ?? ''));
         };
-        onChange({ ...value, divisions, conference, schools: value.schools.filter(fits) });
+        onChange({ ...value, divisions, conferences, schools: value.schools.filter(fits) });
     }
     function setDivisions(v: string) {
         const divisions = flip(value.divisions, v);
-        narrow(divisions, conferencesIn(divisions).includes(value.conference) ? value.conference : '');
+        const left = conferencesIn(divisions);
+        narrow(divisions, value.conferences.filter((c) => left.includes(c)));
     }
+    const setConferences = (v: string) => narrow(value.divisions, flip(value.conferences, v));
     const setSchools = (v: string) => onChange({ ...value, schools: flip(value.schools, v) });
 
     const tags = [
         ...CLASSES.filter((c) => value.classYears.includes(c.value)).map((c) => ({ name: c.name, off: () => setClasses(c.value) })),
         ...DIVISIONS.filter((d) => value.divisions.includes(d.value)).map((d) => ({ name: d.name, off: () => setDivisions(d.value) })),
-        ...(value.conference ? [{ name: value.conference, off: () => onChange({ ...value, conference: '' }) }] : []),
+        ...value.conferences.map((c) => ({ name: c, off: () => setConferences(c) })),
         ...value.schools.map((slug) => ({ name: schoolName(slug), off: () => setSchools(slug) })),
         ...(value.hideInjured && !start.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : []),
         // On computers the Show injured button already says so.
@@ -163,41 +194,23 @@ export function PoolFilters({
                     <div className="pf__panel" role="group" aria-label="More filters">
                         {choices('Class', CLASSES, value.classYears, setClasses)}
                         {choices('Division', DIVISIONS, value.divisions, setDivisions)}
-                        <label className="pf__row">
-                            <span>Conference</span>
-                            <select value={value.conference} onChange={(e) => narrow(value.divisions, e.target.value)}>
-                                <option value="">Any</option>
-                                {conferences.map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        {pickSchools && (
+                        {pickSchools ? (
                             <>
-                                <label className="pf__row">
-                                    <span>School</span>
-                                    <select value="" onChange={(e) => e.target.value && setSchools(e.target.value)}>
-                                        <option value="">{value.schools.length > 0 ? 'Add another' : 'Any'}</option>
-                                        {schoolsLeft.map((s) => (
-                                            <option key={s.slug} value={s.slug}>
-                                                {s.shortName}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                                {value.schools.length > 0 && (
-                                    <div className="pf__tags pf__tags--in">
-                                        {value.schools.map((slug) => (
-                                            <button key={slug} type="button" aria-label={`Remove school: ${schoolName(slug)}`} onClick={() => setSchools(slug)}>
-                                                {schoolName(slug)}
-                                                <CloseIcon />
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
+                                <PickSeveral label="Conference" options={conferences.map((c) => ({ value: c, name: c }))} on={value.conferences} pick={setConferences} />
+                                <PickSeveral label="School" options={schoolsThatFit.map((s) => ({ value: s.slug, name: s.shortName }))} on={value.schools} pick={setSchools} />
                             </>
+                        ) : (
+                            <label className="pf__row">
+                                <span>Conference</span>
+                                <select value={value.conferences[0] ?? ''} onChange={(e) => narrow(value.divisions, e.target.value ? [e.target.value] : [])}>
+                                    <option value="">Any</option>
+                                    {conferences.map((c) => (
+                                        <option key={c} value={c}>
+                                            {c}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
                         )}
                         <label className="pf__row">
                             <span className="pf__injured">
