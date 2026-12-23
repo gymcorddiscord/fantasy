@@ -101,6 +101,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.80', date: '2026-12-23', changes: [
+        'Works better with screen readers: the league menu, the league pages, Send feedback and the gymnast stats table now say what they are.'
+    ] },
     { version: 'v0.3.78', date: '2026-12-23', changes: [
         'New page, Why Gymcord Fantasy?, about what the site does and what\u2019s coming.'
     ] },

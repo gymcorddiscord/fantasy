@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
     AppHeader as DSAppHeader,
     Logo,
@@ -136,6 +136,17 @@ export function AppHeader() {
     }, [lastLeagueId, user?.id]);
 
     useEffect(() => rememberPage(location.pathname + location.search), [location.pathname, location.search]);
+
+    // The design system marks the league pages in the nav bar as tabs. They're places to go,
+    // so tell screen readers which page is open instead. Runs after every render on purpose.
+    useLayoutEffect(() => {
+        document.querySelectorAll('.gds-m3-navbar__row > .gds-m3-tab').forEach((tab) => {
+            tab.removeAttribute('role');
+            tab.removeAttribute('aria-selected');
+            if (tab.classList.contains('gds-m3-tab--active') && !tab.classList.contains('nav-gear')) tab.setAttribute('aria-current', 'page');
+            else tab.removeAttribute('aria-current');
+        });
+    });
 
     if (!user) {
         return (

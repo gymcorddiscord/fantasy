@@ -16,7 +16,7 @@ export function FeedbackButton() {
     if (loading) return null;
     if (!user && !outsider) {
         return (
-            <Link to="/feedback" className="gds-feedback-fab">
+            <Link to="/feedback" className="gds-feedback-fab" aria-label="Send feedback">
                 <ChatIcon size={20} aria-hidden="true" />
             </Link>
         );
