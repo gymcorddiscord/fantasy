@@ -5,13 +5,13 @@ import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 're
 import { Link } from 'react-router-dom';
 import { ChevronDownIcon, ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import { DRAFT_ROOM_FILTER, hiddenByInjury, InjuredButton, InjuredMatches, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
-import { ScoreList, meetCount } from '../components/ScoreList';
+import { GymnastSheet } from '../components/GymnastSheet';
 import { TakenGymnastsDialog } from '../components/TakenGymnastsDialog';
 import { useToast } from '../components/Toast';
 import { loadTaken, saveTaken } from '../lib/takenList';
 import { api, Division, Gymnast, NcaaTeam, refreshGymnastPool } from '../lib/api';
 import { injuryLabel } from '../lib/injury';
-import { SeasonScores, loadSeasonScores, summarize } from '../lib/gymnastScores';
+import { useSeason } from '../lib/SeasonContext';
 import { useLoad } from '../lib/refresh';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { Category, MetricSet } from '../lib/scoreMetrics';
@@ -230,238 +230,6 @@ function loadHiddenColumns(phone: boolean): Set<string> {
     return new Set(phone ? PHONE_DEFAULT_HIDDEN_COLUMNS : DEFAULT_HIDDEN_COLUMNS);
 }
 
-const EVENT_DETAIL_ROW: { key: keyof Gymnast['eventAverages']; label: string }[] = [
-    { key: 'vault', label: 'Vault' },
-    { key: 'bars',  label: 'Bars' },
-    { key: 'beam',  label: 'Beam' },
-    { key: 'floor', label: 'Floor' }
-];
-
-// Realistic NCAA scoring band — scores rarely fall outside 9.0-10.0, so
-// scaling to this window (instead of 0-10) makes differences between
-// events actually visible instead of every value reading as ~95% of scale.
-const CHART_MIN = 9.0;
-const CHART_MAX = 10.0;
-
-function trendDirection(scores: number[]): 'up' | 'down' | 'flat' {
-    if (scores.length < 2) return 'flat';
-    const mid = Math.ceil(scores.length / 2);
-    const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
-    const diff = avg(scores.slice(mid)) - avg(scores.slice(0, mid));
-    if (diff > 0.03) return 'up';
-    if (diff < -0.03) return 'down';
-    return 'flat';
-}
-
-const TREND_ICON: Record<'up' | 'down' | 'flat', string> = { up: '↗', down: '↘', flat: '→' };
-
-function Sparkline({ scores }: { scores: number[] }) {
-    const width = 200;
-    const height = 32;
-    const points = scores.map((s, i) => {
-        const clamped = Math.min(Math.max(s, CHART_MIN), CHART_MAX);
-        const x = scores.length > 1 ? (i / (scores.length - 1)) * width : width / 2;
-        const y = height - ((clamped - CHART_MIN) / (CHART_MAX - CHART_MIN)) * height;
-        return [x, y];
-    });
-    const linePath = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-    const areaPath = `${linePath} L${width},${height} L0,${height} Z`;
-    const [lastX, lastY] = points[points.length - 1];
-
-    return (
-        <svg viewBox={`0 0 ${width} ${height}`} className="sparkline" preserveAspectRatio="none" aria-hidden="true">
-            <path d={areaPath} className="sparkline__area" />
-            <path d={linePath} className="sparkline__line" />
-            <circle cx={lastX} cy={lastY} r={2.5} className="sparkline__dot" />
-        </svg>
-    );
-}
-
-/** A freshman's last club season, in place of the college numbers she doesn't have yet. */
-function ClubSeasonStats({ club }: { club: ClubSeason }) {
-    const show = (v: number | null) => (v === null ? '—' : v.toFixed(2));
-    const fewScores = EVENT_ROW.some(({ key }) => club.events[key].meets >= 3 && club.events[key].meets < 6);
-    return (
-        <section className="club-season">
-            <h3 className="club-season__title">{club.season} club season, Level {club.level}</h3>
-            <table className="club-season__table">
-                <thead>
-                    <tr>
-                        <th scope="col">Event</th>
-                        <th scope="col">NQS</th>
-                        <th scope="col">Avg</th>
-                        <th scope="col">Last</th>
-                        <th scope="col">Scores</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {EVENT_DETAIL_ROW.map(({ key, label }) => {
-                        const e = club.events[key];
-                        return (
-                            <tr key={key}>
-                                <th scope="row">{label}</th>
-                                <td>{show(e.nqs)}</td>
-                                <td>{show(e.average)}</td>
-                                <td>{show(e.last)}</td>
-                                <td>{e.meets || '—'}</td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
-            <p className="club-season__note">
-                No college scores yet. NQS here is worked out from her club meets: her six best scores, minus the top one,
-                averaged.{fewScores && " With three to five scores, it's the average of all but the top one."}
-            </p>
-            <p className="club-season__note">
-                Scores from{' '}
-                <a href={club.sourceUrl} target="_blank" rel="noopener noreferrer">Meet Scorebook</a>.
-            </p>
-        </section>
-    );
-}
-
-function GymnastDetailModal({
-    gymnast,
-    metrics,
-    club,
-    onClose
-}: {
-    gymnast: Gymnast;
-    metrics: Record<Category, MetricSet> | undefined;
-    /** Her last club season, if she has no college numbers yet. */
-    club: ClubSeason | undefined;
-    onClose: () => void;
-}) {
-    // Undefined while loading, null if she has no scores.
-    const [stats, setStats] = useState<SeasonScores | null | undefined>();
-    const [failed, setFailed] = useState(false);
-    const summaries = stats?.season === LAST_SEASON ? summarize(stats.meets) : [];
-
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
-
-    useEffect(() => {
-        if (club) return;
-        let cancelled = false;
-        setStats(undefined);
-        setFailed(false);
-        loadSeasonScores(gymnast.id, gymnast.team.id, LAST_SEASON).then(
-            (s) => { if (!cancelled) setStats(s); },
-            () => { if (!cancelled) setFailed(true); }
-        );
-        return () => { cancelled = true; };
-    }, [gymnast.id, club]);
-
-    const bestEvent = useMemo(() => {
-        let best: { key: string; label: string; value: number } | null = null;
-        for (const { key, label } of EVENT_DETAIL_ROW) {
-            const value = metrics?.[key]?.average ?? null;
-            if (value !== null && (!best || value > best.value)) best = { key, label, value };
-        }
-        return best;
-    }, [metrics]);
-
-    return (
-        <div className="gymnast-modal-backdrop" onClick={onClose}>
-            <div
-                className="gymnast-modal card"
-                role="dialog"
-                aria-modal="true"
-                aria-label={`${gymnast.firstName} ${gymnast.lastName} performance detail`}
-                onClick={(e) => e.stopPropagation()}
-            >
-                <button type="button" className="gymnast-modal__close" onClick={onClose} aria-label="Close">
-                    <CloseIcon />
-                </button>
-
-                <div className="gymnast-modal__head">
-                    <div className="gymnast-card__team">
-                        <div className="gymnast-card__team-name">{gymnast.team.shortName}</div>
-                        <div className="gymnast-card__team-conf">{gymnast.team.conference || ''}</div>
-                    </div>
-                </div>
-
-                <div className="gymnast-modal__name-row">
-                    <h2 className="gymnast-modal__name">
-                        {gymnast.firstName} {gymnast.lastName}
-                    </h2>
-                    {gymnast.classYear && <span className="class-pill">{gymnast.classYear}</span>}
-                </div>
-
-                {club ? (
-                    <ClubSeasonStats club={club} />
-                ) : (
-                    <>
-                        <div className="gymnast-modal__season">
-                            <div className="gymnast-modal__season-value">
-                                {gymnast.seasonAverage !== null ? gymnast.seasonAverage.toFixed(2) : '—'}
-                            </div>
-                            <div className="gymnast-modal__season-label">Season average</div>
-                        </div>
-
-                        <div className="gymnast-modal__events">
-                            {EVENT_DETAIL_ROW.map(({ key, label }) => {
-                                const value = metrics?.[key]?.average ?? null;
-                                const competes = gymnast.events[key];
-                                const summary = summaries.find((s) => s.event === key);
-                                const scores = summary?.scores;
-                                const trend = scores ? trendDirection(scores) : null;
-                                return (
-                                    <div className="event-bar-row" key={key}>
-                                        <div className="event-bar-row__label">
-                                            {label}
-                                            {bestEvent?.key === key && (
-                                                <span className="event-bar-row__best">Best event</span>
-                                            )}
-                                            {stats && summary && <span className="event-bar-row__meets">{meetCount(stats, summary)} meets</span>}
-                                        </div>
-                                        <div className="event-bar-row__track">
-                                            {scores && <Sparkline scores={scores} />}
-                                            {!scores && stats !== undefined && competes && (
-                                                <span className="event-bar-row__no-data">No scores last season</span>
-                                            )}
-                                        </div>
-                                        <div className="event-bar-row__value">
-                                            {value !== null ? (
-                                                <>
-                                                    {trend && (
-                                                        <span className={`event-bar-row__trend event-bar-row__trend--${trend}`}>
-                                                            {TREND_ICON[trend]}
-                                                        </span>
-                                                    )}
-                                                    {value.toFixed(2)}
-                                                </>
-                                            ) : competes ? '—' : 'N/A'}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        {failed && <p className="gymnast-modal__note">Couldn't load her scores. Check your connection and try again.</p>}
-                        {stats && summaries.length > 0 && (
-                            <>
-                                <p className="gymnast-modal__note">
-                                    Lines show her scores meet by meet last season ({LAST_SEASON}){stats.school && ` at ${stats.school}`}.
-                                </p>
-                                <ScoreList stats={stats} summaries={summaries} />
-                            </>
-                        )}
-                    </>
-                )}
-
-                {gymnast.events.allAround && (
-                    <div className="gymnast-modal__aa-note">Competes all-around</div>
-                )}
-            </div>
-        </div>
-    );
-}
-
 type SortKey = 'name' | 'university' | 'division' | ColumnId | CompositeKey;
 type SortState = { key: SortKey; dir: 'asc' | 'desc' };
 
@@ -639,6 +407,7 @@ export function Gymnasts() {
     }
     const [loading, setLoading]   = useState(true);
     const [error, setError]       = useState<string | null>(null);
+    const { season } = useSeason();
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [metrics, setMetrics] = useState<Record<number, Record<Category, MetricSet>>>({});
     const [sort, setSort]         = useState<SortState | null>({ key: 'aa4', dir: 'desc' });
@@ -1102,7 +871,7 @@ export function Gymnasts() {
             )}
 
             {selected && (
-                <GymnastDetailModal gymnast={selected} metrics={metrics[selected.id]} club={clubOnly.get(selected.id)} onClose={() => setSelected(null)} />
+                <GymnastSheet gymnast={selected} season={season} onClose={() => setSelected(null)} />
             )}
         </main>
     );

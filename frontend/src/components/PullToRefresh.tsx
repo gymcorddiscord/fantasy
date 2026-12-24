@@ -15,7 +15,7 @@ const SHOW_AT_LEAST_MS = 600;
 const RING = 2 * Math.PI * 10;
 
 /** Pop-ups, tours, open menus, and picking a gymnast in a live draft: a swipe there means something else. */
-const BUSY = '[role="dialog"], dialog[open], .gds-dialog-backdrop, .gymnast-modal-backdrop, .tour, [role="menu"], .gds-dropdown__menu, .ld-pickbar';
+const BUSY = '[role="dialog"], dialog[open], .gds-dialog-backdrop, .tour, [role="menu"], .gds-dropdown__menu, .ld-pickbar';
 /** Things that are dragged or have their own use for a swipe. */
 const OWN_SWIPE = '.dls__grip, .lu-drag, [draggable="true"], input[type="range"], textarea, select';
 

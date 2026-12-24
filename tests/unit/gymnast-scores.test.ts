@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { MeetScores } from '../../frontend/src/lib/gymnastScores';
 
 vi.mock('../../frontend/src/lib/supabase', () => ({ supabase: {} }));
-const { summarize } = await import('../../frontend/src/lib/gymnastScores');
+const { summarize, teamRanks, trendWord } = await import('../../frontend/src/lib/gymnastScores');
 const meets2026 = (await import('../../frontend/src/lib/meets2026.json')).default;
 
 // Newest first, like the list.
@@ -35,4 +35,23 @@ it('has each school’s 2026 meets once, in order, with a name', () => {
 it('shows a score halfway between two as the higher one', async () => {
     const { fmtScore } = await import('../../frontend/src/lib/lineups');
     expect([9.7875, 9.9125, 9.8, null].map((n) => fmtScore(n))).toEqual(['9.788', '9.913', '9.800', '—']);
+});
+
+it('team rank counts higher averages on the same event, and equal ones share a place', () => {
+    const at = (gymnastId: number, event: string, average: number) => ({ gymnastId, event, average });
+    const team = [at(1, 'vault', 9.8), at(2, 'vault', 9.9), at(3, 'vault', 9.8), at(4, 'vault', 9.7), at(2, 'beam', 9.9)];
+    expect(teamRanks(1, team)).toEqual({ vault: { place: 2, of: 4 } });
+    expect(teamRanks(3, team).vault?.place).toBe(2);
+    expect(teamRanks(4, team).vault?.place).toBe(4);
+});
+
+it('says improving or steady from the two halves of the season, and nothing when she is getting worse or has too few scores', () => {
+    const word = (...oldestFirst: (number | null)[]) => trendWord(on(...oldestFirst.reverse()), 'vault');
+    expect(word(9.7, 9.7, 9.7, 9.9, 9.9, 9.9)).toBe('Improving');
+    expect(word(9.8, 9.825, 9.8, 9.825, 9.8)).toBe('Steady');
+    expect(word(9.9, 9.9, 9.9, 9.7, 9.7, 9.7)).toBeNull();
+    // The middle meet counts in the first half.
+    expect(word(9.7, 9.7, 9.85, 9.8, 9.8)).toBe('Improving');
+    expect(word(9.7, null, null, null, 9.9, 9.9)).toBeNull();
+    expect(word(null, null, null, 9.7, 9.8, 9.9)).toBeNull();
 });

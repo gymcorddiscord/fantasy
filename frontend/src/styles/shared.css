@@ -129,7 +129,12 @@ img.school-logo {
 }
 .gsheet__venue--home { background: var(--bg-3); color: var(--text-secondary); }
 .gsheet__venue--away { background: var(--bg-3); color: var(--text-secondary); }
-.gsheet__table-wrap { overflow-x: auto; margin: 0 -4px; }
+.gsheet__label { margin: 0; }
+.gsheet__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gsheet__bar .gds-segmented { flex-shrink: 0; margin-right: -4px; }
+/* Taller to tap than it looks. */
+.gsheet__bar .gds-segmented__item { position: relative; }
+.gsheet__bar .gds-segmented__item::after { content: ''; position: absolute; inset: -8px 0; }
 .gsheet__table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .gsheet__table th {
     text-align: right;
@@ -140,8 +145,7 @@ img.school-logo {
     border-bottom: 1px solid var(--border-subtle);
     white-space: nowrap;
 }
-.gsheet__table th:first-child,
-.gsheet__table td:first-child { text-align: left; }
+.gsheet__table th:first-child { text-align: left; }
 .gsheet__table td {
     text-align: right;
     padding: 8px;
@@ -149,21 +153,55 @@ img.school-logo {
     font-family: 'Space Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
 }
-.gsheet__table td:first-child { font-family: inherit; font-weight: 400; }
-.gsheet__table--club { table-layout: fixed; }
-.gsheet__table--club th:first-child { text-align: right; }
-.gsheet__table--club td:first-child { text-align: right; font-family: 'Space Mono', ui-monospace, monospace; font-weight: 400; }
-.gsheet__trend-col { width: 90px; }
-.gsheet__muted { color: var(--text-tertiary); }
-.gsheet__note { font-size: 14px; color: var(--text-tertiary); margin: 0; }
+.gsheet__table :is(th, td):first-child { padding-left: 0; }
+.gsheet__table :is(th, td):last-child { padding-right: 0; }
 .gsheet__table .gsheet__count { font-family: inherit; white-space: nowrap; }
+.gsheet__muted { color: var(--text-tertiary); }
+/* As wide as a score, so the dash sits in the middle of the scores above and below. */
+.gsheet__dash { display: inline-block; width: 5ch; text-align: center; color: var(--text-tertiary); }
+.gsheet__note { font-size: 14px; color: var(--text-tertiary); margin: 0; }
+.gsheet__note a { text-decoration: underline; text-underline-offset: 3px; }
+.gsheet__more { align-self: center; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* The last column's heading is a menu. */
+.gsheet__table .gsheet__pick { padding-block: 0; }
+.gsheet__pick .gds-dropdown__trigger { overflow: clip; justify-content: flex-end; margin-left: auto; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; font-size: 12px; font-weight: 400; }
+.gsheet__pick .gds-dropdown__menu { left: auto; right: 0; min-width: 184px; }
+.gsheet__pick .gds-dropdown__item { text-align: left; }
 .gsheet__table--scores tbody th { white-space: normal; font-size: 14px; line-height: 1.35; padding-block: 6px; }
 .gsheet__date { display: inline-block; min-width: 6.4em; color: var(--text-primary); white-space: nowrap; }
 .gsheet__meet { font-weight: 400; color: var(--text-secondary); }
 .gsheet__table--scores td { width: 4.6em; }
 @media (max-width: 560px) {
-    .gsheet__date { display: block; }
+    .gsheet__table--scores .gsheet__date { display: block; }
 }
+
+/* ---------- Trend in the gymnast sheet: a line per event on one scale ---------- */
+.strend__head { display: flex; align-items: center; margin-bottom: 4px; }
+.strend__meet { flex: 1; min-width: 0; margin: 0; font-size: 14px; }
+.strend__meet .gsheet__date { display: inline; margin-right: 6px; }
+.strend__head button { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
+.strend__head button:last-child { margin-right: -13px; }
+.strend__head button:disabled { opacity: 0.35; cursor: default; }
+.strend__body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.strend__names > span, .strend__values > div { display: flex; align-items: center; height: 60px; }
+.strend__names > span { font-size: 12px; color: var(--text-tertiary); }
+.strend__values > div > span { min-width: 48px; text-align: right; font-family: 'Space Mono', ui-monospace, monospace; font-size: 14px; }
+.strend__values small { min-width: 64px; padding-left: 8px; font-size: 12px; color: var(--text-primary); }
+/* Phones: under the score, so the lines keep their room. */
+@media (max-width: 560px) {
+    .strend__values > div { flex-direction: column; align-items: flex-end; justify-content: center; }
+    .strend__values small { min-width: 0; padding: 0; line-height: 16px; }
+}
+.strend__plot { min-width: 0; border-radius: var(--radius-sm); touch-action: pan-y; cursor: pointer; }
+.strend__plot svg { display: block; }
+.strend__grid { stroke: var(--border-subtle); }
+.strend__cross { stroke: var(--text-tertiary); }
+.strend__tick { font-size: 12px; fill: var(--text-tertiary); }
+.strend__line { fill: none; stroke: var(--text-secondary); stroke-width: 2; stroke-linecap: round; }
+/* She missed a meet in between. */
+.strend__line--gap { stroke-dasharray: 2 5; }
+.strend__dot { fill: var(--text-secondary); }
+.strend__dot--on { fill: var(--text-primary); stroke: var(--bg-2); stroke-width: 2; }
 
 /* ---------- Test-site strip + time travel ---------- */
 .test-site-banner {
