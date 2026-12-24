@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.140', date: '2026-12-24', changes: [
+        'The Leaderboard tab has a trophy icon.'
+    ] },
     { version: 'v0.3.139', date: '2026-12-24', designFixes: [
         'In light mode, orange buttons like Remove are darker, so the white words on them are easy to read.',
         'Tags on Trades like Won, Declined and Waiting are easier to read, and so are injury notes. A long-term injury now stands out in red, a day-to-day one in amber.',
