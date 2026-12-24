@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.170', date: '2026-12-24', changes: [
+        'Eleven new loading messages, straight from the Discord. See if you can catch them all.'
+    ] },
     { version: 'v0.3.167', date: '2026-12-24', changes: [
         'The league menu no longer has a Join a league button. To join another league, open the invite link from its host. If you only have a code, enter it from the FAQ.'
     ] },
