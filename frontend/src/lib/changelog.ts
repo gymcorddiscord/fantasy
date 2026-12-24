@@ -40,6 +40,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.155', date: '2026-12-24', changes: [
         'Griffin is on the Credits page, for help with the writing, early testing, data and easter eggs.'
     ] },
+    { version: 'v0.3.154', date: '2026-12-24', changes: [
+        'In a live draft, search for a school or pick it in the filters to see who\u2019s already drafted from it, and who has them.',
+        'In a live draft, the top bar turns a soft green when you\u2019re up next.',
+        'When you pick twice in a row in a live draft, the sound plays for each pick.'
+    ] },
     { version: 'v0.3.151', date: '2026-12-24', designFixes: [
         'In light mode, the time left to set your lineup is easier to read on the last day.'
     ] },

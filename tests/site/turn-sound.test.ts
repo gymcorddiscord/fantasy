@@ -44,10 +44,12 @@ test('the your turn sound comes back after another app or a locked screen stoppe
     await pick(hana);
     await expect.poll(() => dings).toBe(1);
 
-    // Two picks in a row are one turn, so one sound.
+    // Two picks in a row make a sound each.
     await pick(jo);
+    await expect.poll(() => dings).toBe(2);
     await pick(jo);
-    expect(dings).toBe(1);
+    await jo.waitForTimeout(500);
+    expect(dings).toBe(2);
 
     // Coming back to the page starts it again without a tap.
     await stop();
@@ -60,10 +62,11 @@ test('the your turn sound comes back after another app or a locked screen stoppe
     await pick(hana);
     await pick(hana);
     await yourPick();
-    await expect.poll(() => dings).toBe(2);
+    await expect.poll(() => dings).toBe(3);
 
     // Muted stays quiet.
     await pick(jo);
+    await expect.poll(() => dings).toBe(4);
     await jo.getByRole('button', { name: 'Mute sound' }).click();
     await pick(jo);
     await stop();
@@ -71,5 +74,5 @@ test('the your turn sound comes back after another app or a locked screen stoppe
     await pick(hana);
     await yourPick();
     await jo.waitForTimeout(1000);
-    expect(dings).toBe(2);
+    expect(dings).toBe(4);
 });

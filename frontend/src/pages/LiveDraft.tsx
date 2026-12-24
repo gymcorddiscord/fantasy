@@ -459,23 +459,24 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }, [playing, myTurn]);
 
     // Your turn: play a sound, buzz the phone, bring up gymnasts to pick from, and say so in the browser tab.
-    const wasMyTurn = useRef(false);
+    // With two picks in a row, each one gets its own.
+    const announced = useRef<number | null>(null);
     useEffect(() => {
         const now = myTurn && !paused;
-        if (now && !wasMyTurn.current && !s.autopick) {
+        if (now && announced.current !== n && !s.autopick) {
             // You can pick from your draft list too, so don't take it away mid-drag.
             setTab((t) => (t === 'list' ? t : 'pick'));
             sound.play();
             navigator.vibrate?.(200);
         }
-        wasMyTurn.current = now;
+        announced.current = now ? n : null;
         if (!now) return;
         const title = document.title;
         document.title = 'Your pick! · Gymcord';
         return () => {
             document.title = title;
         };
-    }, [myTurn, paused, s.autopick, sound.play]);
+    }, [myTurn, n, paused, s.autopick, sound.play]);
 
     const rosterOf = useCallback((id: number) => s.picks.flatMap((p) => (p.teamId === id ? byId.get(p.gymnastId) ?? [] : [])), [s.picks, byId]);
 
@@ -720,6 +721,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             : until === 1
               ? "You're up next"
               : `You're up in ${until} picks`;
+    /** Green on your turn, and a softer green right before it. */
+    const turnClass = paused || prep ? '' : myTurn ? ' ld-top--you' : playing && until === 1 ? ' ld-top--next' : '';
     const newsLine = draft.offline
         ? 'Connection lost. Trying again.'
         : prep
@@ -782,7 +785,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             season={season.season}
             onClose={() => setSheet(null)}
             top={
-                <div className={`ld-sheettop${myTurn && !paused ? ' ld-top--you' : ''}`}>
+                <div className={`ld-sheettop${turnClass}`}>
                     <strong>{turnLine}</strong>
                     <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
                 </div>
@@ -873,7 +876,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             <div ref={markRef} className="ld-mark" />
             <div ref={pinRef} className={`ld-pin${small ? ' ld-pin--small' : ''}`}>
                 <div className="ld-pin__in">
-                    <section className={`ld-top${myTurn && !paused ? ' ld-top--you' : ''}${paused ? ' ld-top--paused' : ''}`} aria-label="On the clock">
+                    <section className={`ld-top${turnClass}${paused ? ' ld-top--paused' : ''}`} aria-label="On the clock">
                         <div className="ld-top__row">
                             <div className="ld-top__who">
                                 {!prep && (

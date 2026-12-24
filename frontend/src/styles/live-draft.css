@@ -34,6 +34,7 @@
 .ld-panels { display: flex; flex-direction: column; min-width: 0; min-height: 100vh; }
 .ld-top { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; border-radius: var(--radius-lg); border: 1px solid var(--border-subtle); background: var(--bg-1); }
 .ld-top--you { border-color: var(--action); background: color-mix(in srgb, var(--action) 14%, var(--bg-1)); }
+.ld-top--next, .ld-sheettop.ld-top--next { border-color: color-mix(in srgb, var(--action) 65%, var(--bg-1)); background: color-mix(in srgb, var(--action) 9%, var(--bg-1)); }
 .ld-top--paused { border-style: dashed; border-color: var(--border-default); }
 .ld-top__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ld-top__who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
