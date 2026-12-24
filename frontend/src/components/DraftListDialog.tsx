@@ -9,7 +9,7 @@ import { useClubHighs } from '../lib/clubHighs';
 import { Event, EVENTS } from '../lib/lineups';
 import { compareStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
-import { GYMCORD_LIST } from '../lib/gymcordList';
+import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { inPool, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
@@ -58,13 +58,13 @@ const phoneGuideSteps = (statsHidden: boolean): TourStep[] => [
     }
 ];
 
-/** The Gymcord list, without anyone outside the league's draft pool. */
+/** The Gymcord ranking, without anyone outside the league's draft pool. */
 function useGymcordList(poolLimit: PoolLimit): number[] {
     const pool = useDraftPool(poolLimit, poolLimit !== null);
     return useMemo(() => {
-        if (!poolLimit) return GYMCORD_LIST;
+        if (!poolLimit) return GYMCORD_RANKING;
         const ids = new Set((pool ?? []).map((g) => g.id));
-        return GYMCORD_LIST.filter((id) => ids.has(id));
+        return GYMCORD_RANKING.filter((id) => ids.has(id));
     }, [poolLimit, pool]);
 }
 

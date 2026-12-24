@@ -56,7 +56,7 @@ import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeam
 import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
 import { inPool, oneEach, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
-import { GYMCORD_LIST } from '../lib/gymcordList';
+import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { isSchoolSearch, rankBySearch, searchGone } from '../lib/search';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
@@ -692,9 +692,9 @@ function useFreeAgents(rostered: Map<number, number>, poolLimit: PoolLimit, pool
     return useMemo(() => (all ? all.filter((g) => !rostered.has(g.id) && inPool(g, poolLimit)) : null), [all, rostered, poolLimit]);
 }
 
-const GYMCORD_RANKS = new Map(GYMCORD_LIST.map((id, i) => [id, i]));
-/** Orders gymnasts with the same average, or none, by the community's ranking. */
-const gymcordRank = (g: Gymnast) => GYMCORD_RANKS.get(g.id) ?? GYMCORD_LIST.length;
+const GYMCORD_RANKS = new Map(GYMCORD_RANKING.map((id, i) => [id, i]));
+/** Orders gymnasts with the same average, or none, by the Gymcord ranking. */
+const gymcordRank = (g: Gymnast) => GYMCORD_RANKS.get(g.id) ?? GYMCORD_RANKING.length;
 
 const byLastName = (a: Gymnast, b: Gymnast) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName);
 

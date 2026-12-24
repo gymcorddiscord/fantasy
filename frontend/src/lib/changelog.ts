@@ -246,6 +246,9 @@ export const RELEASES: Release[] = [
         'The dots and numbers in your draft list line up, with less space between them.',
         'The question mark beside Autopick for me has a clearer icon, and its explanation isn\u2019t cut off on computers anymore.'
     ] },
+    { version: 'v0.3.144', date: '2026-12-24', changes: [
+        'The Gymcord list is now a new top 200. All-arounders who scored 39.4 or better last season come first, then gymnasts with three, two and one high-scoring events. In each group, whoever is most likely to go 9.95 comes first, and more meets last season count for more. Draft lists you already saved stay as they are.'
+    ] },
     { version: 'v0.3.143', date: '2026-12-24', fixes: [
         'In a live draft on a phone, the sound for your turn works again after you switch apps or lock your screen. Before, it stayed off until you tapped the page.'
     ] },

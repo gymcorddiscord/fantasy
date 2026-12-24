@@ -4,7 +4,7 @@ import { Button, Dropdown, FastForwardIcon, LoadingIndicator, MagicWandIcon, Pau
 import { useToast } from '../components/Toast';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-import { GYMCORD_LIST } from '../lib/gymcordList';
+import { gymcordList } from '../lib/gymcordList';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
@@ -283,7 +283,7 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
     }, [pool, statsHidden]);
     const gymcordRanked = useMemo(() => {
         const ids = new Set(pool.filter((g) => !isHurt(g)).map((g) => g.id));
-        return GYMCORD_LIST.filter((id) => ids.has(id));
+        return gymcordList((id) => ids.has(id));
     }, [pool]);
 
     const n = s.picks.length;
@@ -414,7 +414,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
     const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
-    const gymcordRanked = useMemo(() => GYMCORD_LIST.filter((id) => byId.has(id) && !isHurt(byId.get(id)!)), [byId]);
+    const gymcordRanked = useMemo(() => gymcordList((id) => byId.has(id) && !isHurt(byId.get(id)!)), [byId]);
 
     const teamById = useMemo(() => new Map(s.teams.map((t) => [t.id, t])), [s.teams]);
     const draftedBy = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId === myTeamId ? 'you' : teamById.get(p.teamId)?.name ?? 'another team'])), [s.picks, teamById, myTeamId]);

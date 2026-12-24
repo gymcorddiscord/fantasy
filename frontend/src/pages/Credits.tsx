@@ -50,9 +50,10 @@ const MEMBERS: Member[] = [
     },
     {
         names: ['Bruin_Hokie'],
-        did: 'Made the Gymcord draft list, supported the fantasy sheets, helped update the 2027 rosters and put together the gymnast hometowns spreadsheet',
+        did: 'Made the first Gymcord draft list, supported the fantasy sheets, helped update the 2027 rosters and put together the gymnast hometowns spreadsheet',
         icon: 'draftList',
     },
+    { names: ['cosmiclovecat'], did: 'Made the fall training spreadsheet used to rank the Gymcord draft list', icon: 'draftList' },
     {
         names: ['enna', 'kale', 'sl'],
         did: 'Supported the fantasy sheets and helped update the 2027 rosters',
@@ -94,7 +95,16 @@ const DATA: CreditGroup[] = [
             },
             {
                 name: 'Gymcord draft list',
-                role: 'The ready-made draft list, also used for rosters. By Bruin_Hokie',
+                role: 'The first ready-made draft list, also used for rosters. By Bruin_Hokie',
+            },
+            {
+                name: 'Fall 2026 training spreadsheet',
+                role: 'Who was seen training on each event, used to rank the Gymcord draft list. By cosmiclovecat',
+            },
+            {
+                name: 'Spencer, Balance Beam Situation',
+                role: '2027 depth charts, used to rank the Gymcord draft list',
+                href: 'https://balancebeamsituation.com',
             },
             {
                 name: 'Gymnast hometowns spreadsheet',
