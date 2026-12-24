@@ -80,6 +80,15 @@ test.describe('buttons and tags', () => {
         expect(await problems(page, 'Remove team')).toEqual([]);
     });
 
+    test('the time left on the last day before lineups lock', async ({ visit, db }) => {
+        const league = await addLeague(db, await addPlayer(db, 'Host'));
+        // Thursday afternoon. Week 4 locks Friday at 9 AM Eastern.
+        await db.query("insert into qa_time_travel (user_id, offset_interval) values ($1, timestamptz '2027-01-28 20:00Z' - now())", [league.host.player.id]);
+        const page = await visit(`/leagues/${league.host.id}/lineups`, league.host.player);
+        await expect(page.locator('.lu-ribbon--urgent')).toContainText('left');
+        expect(await problems(page, 'Last day')).toEqual([]);
+    });
+
     test('an injured gymnast', async ({ visit, db }) => {
         const league = await addLeague(db, await addPlayer(db, 'Host'));
         const { rows } = await db.query('select id, first_name, last_name from gymnasts order by id desc limit 2');
