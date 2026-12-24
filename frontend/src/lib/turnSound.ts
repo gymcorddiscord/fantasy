@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import turnSoundUrl from '../assets/your-turn.mp3';
 
 const KEY = 'gymcord-draft-sound';
+/** A sound that starts later than this after your turn does would be confusing, so it's skipped. */
+const LATE_MS = 2000;
 
 /** Reads and writes fail when the browser blocks storage. The sound still works then, it just isn't remembered. */
 function isOff(): boolean {
@@ -49,10 +51,16 @@ export function useTurnSound() {
         // Kept on for the whole draft: phones stop the sound again after a call or a locked screen.
         document.addEventListener('click', unlock, true);
         document.addEventListener('keydown', unlock, true);
+        // Phones also stop it while the screen is locked or another app is open. After one tap, it can start again without another.
+        const onVisible = () => {
+            if (!document.hidden) unlock();
+        };
+        document.addEventListener('visibilitychange', onVisible);
         return () => {
             ctx.removeEventListener('statechange', update);
             document.removeEventListener('click', unlock, true);
             document.removeEventListener('keydown', unlock, true);
+            document.removeEventListener('visibilitychange', onVisible);
             ctxRef.current = null;
             ctx.close().catch(() => {});
         };
@@ -69,8 +77,17 @@ export function useTurnSound() {
     }, []);
 
     const play = useCallback(() => {
-        // A sound that can't play now would come out late, after the turn is over.
-        if (ctxRef.current?.state === 'running' && !mutedRef.current) start();
+        const ctx = ctxRef.current;
+        if (!ctx || mutedRef.current) return;
+        if (ctx.state === 'running') {
+            start();
+            return;
+        }
+        // Your turn can start just as you come back to the page, before the sound has. Before the first tap, this waits until it's too late to play.
+        const asked = Date.now();
+        ctx.resume().then(() => {
+            if (Date.now() - asked < LATE_MS && !mutedRef.current) start();
+        }, () => {});
     }, [start]);
 
     const on = ready && !muted;
