@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { TrophyIcon } from 'gymcord-design-system';
+import { NoLineupMark } from './LineupsMissing';
 import { TeamBadge } from './TeamBadge';
 import { fmtScore } from '../lib/lineups';
 import { GroupRow } from '../lib/groups';
@@ -71,7 +72,7 @@ export function VersusScore({ rows, mine, week, wins, state, practice }: { rows:
     );
 }
 
-export function SidesList({ rows, me, week, practice, href, removed }: { rows: GroupRow[]; me: number; week: number; practice: boolean; href: (id: number) => string; removed: (id: number) => boolean }) {
+export function SidesList({ rows, me, week, practice, href, removed, missing }: { rows: GroupRow[]; me: number; week: number; practice: boolean; href: (id: number) => string; removed: (id: number) => boolean; missing: Set<number> }) {
     return (
         <div className="gr-sides">
             {rows.map((r) => (
@@ -86,7 +87,7 @@ export function SidesList({ rows, me, week, practice, href, removed }: { rows: G
                                     <span className="gr-n">{i + 1}</span>
                                     <TeamBadge color1={m.team.color1} color2={m.team.color2} size="sm" />
                                     <span className="gr-who">
-                                        <span className="gr-who__name">{m.team.teamName}{m.team.memberId === me && <span className="lb-you">You</span>}{removed(m.team.memberId) && <span className="lb-you">Removed</span>}</span>
+                                        <span className="gr-who__name"><span>{m.team.teamName}<NoLineupMark show={missing.has(m.team.memberId)} you={m.team.memberId === me} /></span>{m.team.memberId === me && <span className="lb-you">You</span>}{removed(m.team.memberId) && <span className="lb-you">Removed</span>}</span>
                                         <span className="gr-who__sub">{m.team.ownerName}{!practice && <> · Week {week} <span className="lb-num">{fmtScore(m.week?.total ?? 0)}</span></>}</span>
                                     </span>
                                     <span className="lb-num gr-pts">{fmtScore(m.total)}</span>
@@ -100,7 +101,7 @@ export function SidesList({ rows, me, week, practice, href, removed }: { rows: G
     );
 }
 
-export function PairsList({ rows, me, week, href, removed, move, mark }: { rows: GroupRow[]; me: number; week: number; href: (id: number) => string; removed: (id: number) => boolean; move: (r: GroupRow) => ReactNode; mark: (rank: number) => ReactNode }) {
+export function PairsList({ rows, me, week, href, removed, missing, move, mark }: { rows: GroupRow[]; me: number; week: number; href: (id: number) => string; removed: (id: number) => boolean; missing: Set<number>; move: (r: GroupRow) => ReactNode; mark: (rank: number) => ReactNode }) {
     return (
         <div className="gr-pairs">
             <div className="gr-pairs__head" aria-hidden="true"><span>Rank</span><span>Pair</span><span>Week {week}</span><span>Season</span><span>Pair total</span><span>Change</span></div>
@@ -115,7 +116,7 @@ export function PairsList({ rows, me, week, href, removed, move, mark }: { rows:
                                     <Link key={m.team.memberId} to={href(m.team.memberId)}>
                                         <TeamBadge color1={m.team.color1} color2={m.team.color2} size="sm" />
                                         <span className="gr-who">
-                                            <span className="gr-who__name">{m.team.teamName}{m.team.memberId === me && <span className="lb-you">You</span>}{removed(m.team.memberId) && <span className="lb-you">Removed</span>}</span>
+                                            <span className="gr-who__name"><span>{m.team.teamName}<NoLineupMark show={missing.has(m.team.memberId)} you={m.team.memberId === me} /></span>{m.team.memberId === me && <span className="lb-you">You</span>}{removed(m.team.memberId) && <span className="lb-you">Removed</span>}</span>
                                             <span className="gr-who__sub">{m.team.ownerName}</span>
                                         </span>
                                         <span className="lb-num gr-pair__wk">{fmtScore(m.week?.total ?? 0)}</span>

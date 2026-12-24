@@ -191,6 +191,10 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 Lineups. You can still change each week until it locks.
                             </p>
                             <p>
+                                In the last 2 days before a week locks, the Leaderboard marks every team with nobody up yet, so anyone in your league can give a friendly
+                                reminder. They can’t see who’s in a lineup until it locks, and putting up even one gymnast takes the mark away.
+                            </p>
+                            <p>
                                 In Solo leagues, Lineups shows a warning after 2 weeks in a row with no lineup. After 3, and at least 6 days of warning, your team is removed and its
                                 gymnasts go back to the draft pool. You keep the points you earned, and only the league host can bring your team back. Hosts can turn
                                 this off in League settings, and leagues with no trades don’t remove teams.

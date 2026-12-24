@@ -223,6 +223,7 @@ export function LeagueInfo() {
                             Week 1 locks {formatLock(week1Lock)}. Meets before Week 1 don't count toward team scores.
                         </Rule>
                         <Rule label="Planning">You can set lineups for upcoming weeks any time before they lock.</Rule>
+                        <Rule label="Still to set">In the last 2 days before the lock, the Leaderboard shows everyone in the league which teams have nobody up yet. It doesn’t show who’s in a lineup.</Rule>
                         {league.format !== 'solo' && (
                             <Rule label="Missed lineups">
                                 If you leave an event empty when the week locks, the site puts up your top healthy gymnasts who have a meet. It won’t add to an event where you already picked someone. No team is removed for missing lineups.
