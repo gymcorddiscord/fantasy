@@ -128,6 +128,57 @@ test('a search says who drafted someone who’s gone', async ({ visit, db }) => 
     await fitsAcross(page);
 });
 
+test('searching for a school, or picking it in the filters, shows who has its gymnasts', async ({ visit, db }) => {
+    const { league, page } = await underWay(db, visit, { up_count: 4 });
+    // Every pick so far, by the site.
+    for (let i = 0; i < 6; i++) await db.query('select live_draft_autopick($1)', [league.id]);
+    const { rows } = await db.query(
+        `select t.name as school, count(*)::int as n from live_draft_picks p join gymnasts g on g.id = p.gymnast_id join ncaa_teams t on t.id = g.ncaa_team_id
+         where p.league_id = $1 group by 1 order by 2 desc, 1 limit 1`,
+        [league.id]
+    );
+    const { school, n } = rows[0];
+    const short = school.split(' ')[0];
+    await page.reload();
+    const gone = page.getByRole('list', { name: 'Already drafted' }).getByRole('listitem');
+    await expect(gone).toHaveCount(0);
+
+    await page.getByPlaceholder('Search by name or school').fill(school);
+    await expect(page.getByRole('heading', { name: `Already drafted (${n})` })).toBeVisible();
+    await expect(gone).toHaveCount(n);
+    await expect(gone.first()).toContainText(/Drafted by /);
+    await page.getByRole('button', { name: /^See who has/ }).click();
+    await expect(page.getByRole('heading', { name: /^Already drafted/ })).toBeInViewport();
+
+    await page.getByPlaceholder('Search by name or school').fill('');
+    await expect(gone).toHaveCount(0);
+    const picker = page.locator('.tr-fa');
+    await picker.getByRole('button', { name: /^(Sort and )?[Ff]ilters/ }).click();
+    await picker.getByRole('button', { name: 'School: Any' }).click();
+    await picker.getByRole('group', { name: 'School' }).getByLabel(short).check();
+    await picker.getByRole('button', { name: /^Show [\d,]+ gymnast/ }).click();
+    await expect(gone).toHaveCount(n);
+    await fitsAcross(page);
+});
+
+test('the top bar is a softer green when you’re up next than on your turn', async ({ visit, db }) => {
+    const { league, page } = await underWay(db, visit);
+    const bar = page.getByRole('region', { name: 'On the clock' });
+    const pickUntil = async (words: string) => {
+        for (let i = 0; i < 8 && !(await bar.getByText(words, { exact: true }).isVisible()); i++) {
+            await db.query('select live_draft_autopick($1)', [league.id]);
+            await page.reload();
+            await expect(bar).toBeVisible();
+        }
+        await expect(bar.getByText(words, { exact: true })).toBeVisible();
+    };
+    await pickUntil("You're up next");
+    await expect(bar).toHaveClass(/ld-top--next/);
+    await pickUntil('Your pick');
+    await expect(bar).toHaveClass(/ld-top--you/);
+    await expect(bar).not.toHaveClass(/ld-top--next/);
+});
+
 test('clearing the list on the Draft tab', async ({ visit, db }) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 1, 1), ($1, 4, 2)', [league.host.id]);

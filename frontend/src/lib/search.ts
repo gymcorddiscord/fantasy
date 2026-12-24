@@ -115,6 +115,14 @@ export function searchGone<T extends Searchable>(gone: T[], free: T[], query: st
     return { found, ahead: found.length > 0 && searchScore(found[0], query) > best };
 }
 
+/** Whether what's typed is a school's name, or the start of one, rather than a person's. */
+export function isSchoolSearch(items: Searchable[], query: string): boolean {
+    const q = normalize(query);
+    if (!q || items.length === 0) return false;
+    const best = rankBySearch(items, query)[0];
+    return best !== undefined && schoolMatch(best.team, q) >= STARTS && searchScore({ ...best, firstName: '', lastName: '' }, query) >= searchScore(best, query);
+}
+
 /** Matches only, best first. Equal matches keep the order they came in. */
 export function rankBySearch<T extends Searchable>(items: T[], query: string): T[] {
     return rank(items, query, searchScore);

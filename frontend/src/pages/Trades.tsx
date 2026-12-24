@@ -57,7 +57,7 @@ import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
 import { inPool, ONE_PER_SCHOOL, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_LIST } from '../lib/gymcordList';
-import { rankBySearch, searchGone } from '../lib/search';
+import { isSchoolSearch, rankBySearch, searchGone } from '../lib/search';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { compareStats, RowStats, rowStats, STAT_WORDS, useSeasonStats } from '../lib/poolStats';
@@ -809,7 +809,7 @@ export function FreeAgentPicker({
     onSave?: (g: Gymnast) => void;
     /** It's your turn: each row says Draft. */
     drafting?: boolean;
-    /** Live draft: who has each gymnast that's gone. A search finds them too, and says so. */
+    /** Live draft: who has each gymnast that's gone. A search finds them too, and says so. So does picking a school in the filters. */
     draftedBy?: ReadonlyMap<number, string>;
     /** Who's on the team, where nobody leaves to make room. With one gymnast per school, their schools are left out. */
     myTeam?: Gymnast[];
@@ -860,10 +860,19 @@ export function FreeAgentPicker({
                 : 0,
         [free, q, more, addButtons && selected]
     );
-    const gone = useMemo(() => searchGone((pool ?? []).filter((g) => draftedBy?.has(g.id)), matches, q), [pool, draftedBy, matches, q]);
+    const taken = useMemo(() => (pool ?? []).filter((g) => draftedBy?.has(g.id)).sort(byLastName), [pool, draftedBy]);
+    // Picking a school, or searching for one, shows everyone who's gone from it.
+    const wholeSchool = useMemo(() => more.schools.length > 0 || (taken.length > 0 && isSchoolSearch([...matches, ...taken], q)), [more.schools, matches, taken, q]);
+    const gone = useMemo(() => {
+        const here = more.schools.length > 0 ? taken.filter((g) => more.schools.includes(g.team.slug)) : taken;
+        return more.schools.length > 0 && !q.trim() ? { found: here, ahead: false } : searchGone(here, matches, q);
+    }, [taken, matches, q, more.schools]);
+    const goneRef = useRef<HTMLHeadingElement>(null);
     const goneRows = gone.found.length > 0 && (
+        <>
+        {wholeSchool && <h3 ref={goneRef} tabIndex={-1} className="tr-gone__title">Already drafted ({gone.found.length})</h3>}
         <ul className="tr-pick-list tr-gone" aria-label="Already drafted">
-            {gone.found.slice(0, GONE_SHOWN).map((g) => (
+            {gone.found.slice(0, wholeSchool ? undefined : GONE_SHOWN).map((g) => (
                 <li key={g.id} className="tr-pick">
                     <SchoolLogo team={g.team} size={26} />
                     <span className="tr-gone__text">
@@ -878,6 +887,7 @@ export function FreeAgentPicker({
                 </li>
             ))}
         </ul>
+        </>
     );
     const list = matches.slice(0, limit);
     /** Someone shown has no college scores, so club highs are in play. */
@@ -942,12 +952,23 @@ export function FreeAgentPicker({
                     {alreadyListed}
                 </>
             ) : list.length === 0 && goneRows ? (
-                goneRows
+                <>
+                    {wholeSchool && <p className="tr-muted">No one left matches.</p>}
+                    {goneRows}
+                </>
             ) : list.length === 0 ? (
                 <p className="tr-muted">{takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
             ) : (
                 <>
                 {gone.ahead && goneRows}
+                {wholeSchool && !gone.ahead && goneRows && (
+                    <p className="tr-muted tr-gone__jump">
+                        {gone.found.length} already drafted.{' '}
+                        <button type="button" className="dl-link" onClick={() => { goneRef.current?.scrollIntoView({ block: 'start' }); goneRef.current?.focus({ preventScroll: true }); }}>
+                            See who has {gone.found.length === 1 ? 'her' : 'them'}
+                        </button>
+                    </p>
+                )}
                 {inRoom && event === 'all' && <EventHeads gymnasts={list} show={heads} />}
                 <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : onSave ? ' tr-pick-list--saving' : ''}`} role={multi ? 'group' : undefined}>
                     {list.map((g) => {
@@ -1015,7 +1036,6 @@ export function FreeAgentPicker({
                     Show more ({matches.length - list.length} left)
                 </button>
             )}
-            {list.length > 0 && !gone.ahead && goneRows}
             {(list.length > 0 || !goneRows) && (
                 <p className="tr-fine">
                     {q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'}{' '}
@@ -1034,6 +1054,7 @@ export function FreeAgentPicker({
                           : 'club high: all-around first, then single events.'}
                 </p>
             )}
+            {list.length > 0 && !gone.ahead && goneRows}
         </div>
     );
 }

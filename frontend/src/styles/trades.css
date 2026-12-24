@@ -90,6 +90,9 @@
 .tr-pick { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-height: 52px; border-radius: var(--radius-md); border: 1px solid transparent; background: var(--bg-2); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
 /* A button behind the row chooses her, so the name on top can open her stats. */
 /* Found by a search, but already drafted. */
+.tr-gone__title { margin: 16px 0 8px; font-size: 14px; scroll-margin-top: 200px; }
+.tr-gone__title:focus { outline: none; }
+.tr-gone__jump { margin: 0; font-size: 14px; }
 .tr-gone .tr-pick { cursor: default; background: none; border: 1px dashed var(--border-default); }
 /* Crossed out and faded, so she can't be mistaken for someone you can still draft. */
 .tr-gone .tr-pick > :first-child { opacity: 0.45; filter: grayscale(1); }
