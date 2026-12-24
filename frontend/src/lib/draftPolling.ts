@@ -7,7 +7,7 @@ export const POLL = { early: 10_000, lobby: 3000, near: 2000, far: 5000, hidden:
 /** Check quickly from this many picks before your turn. */
 const NEAR_PICKS = 2;
 
-type Turn = Pick<DraftView, 'phase' | 'teams' | 'order' | 'rounds' | 'n' | 'ends_at'>;
+type Turn = Pick<DraftView, 'phase' | 'teams' | 'order' | 'rounds' | 'n' | 'ends_at' | 'canceled'>;
 
 /** True if `teamId` is up now or within the next couple of picks. */
 export function nearTurn(v: Turn, teamId: number): boolean {
@@ -22,6 +22,9 @@ export function nearTurn(v: Turn, teamId: number): boolean {
 const SOON = 30 * 60_000;
 const LATE = 3 * 3600_000;
 
+/** After a canceled draft the host may start again any minute. */
+const AGAIN = 3600_000;
+
 /** Before the draft, when nobody is expected yet. `startAt` is the planned time, or null if there isn't one. */
 export function isEarly(startAt: number | null, now: number): boolean {
     return startAt == null || now < startAt - SOON || now > startAt + LATE;
@@ -29,7 +32,8 @@ export function isEarly(startAt: number | null, now: number): boolean {
 
 /** How long to wait before the next check. `now` is the database's time. */
 export function pollWait(v: Turn | null, teamId: number, hidden: boolean, now: number, startAt: number | null = now): number {
-    if (v?.phase === 'lobby' && isEarly(startAt, now)) {
+    const again = v?.canceled != null && now < v.canceled.at + AGAIN;
+    if (v?.phase === 'lobby' && !again && isEarly(startAt, now)) {
         // A tab in the background days ahead has nothing to ask for until the draft is near.
         if (hidden) return startAt != null && startAt > now ? Math.min(startAt - SOON - now, 3600_000) : 600_000;
         return POLL.early;

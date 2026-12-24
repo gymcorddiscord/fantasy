@@ -1,12 +1,15 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, ClockIcon, Dialog } from 'gymcord-design-system';
+import { Button, ClockIcon, DateTimePicker, Dialog } from 'gymcord-design-system';
 import type { League, LeagueMembership } from '../lib/api';
+import { syncDiscord } from '../lib/discord';
 import { groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
-import { formatCountdownClock, formatLock } from '../lib/season';
+import { autodraftDeadline, formatCountdownClock, formatLock } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
+import { supabase } from '../lib/supabase';
+import { tradeErrorMessage } from '../lib/trades';
 import type { LeagueTeam } from '../lib/standings';
 import { DraftControls, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { DraftIcon } from './DraftIcons';
@@ -39,16 +42,20 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const navigate = useNavigate();
     const toast = useToast();
     const season = useSeason();
-    const startAt = league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : null;
+    const plannedAt = league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : null;
     const draft = useSharedDraft({
         leagueId: league.id,
         myTeamId: membership.id,
         initialTeams: useMemo(() => teams.map(toDraftTeam), []), // eslint-disable-line react-hooks/exhaustive-deps
         initialList: [],
         grouped: league.format !== 'solo',
-        startAt,
+        startAt: plannedAt,
         onError: useCallback((message: string) => toast(message, 'warning'), [toast])
     });
+    // The host can change the time while this page is open.
+    const startAt = draft?.startAt === undefined ? plannedAt : draft.startAt;
+    const [timing, setTiming] = useState(false);
+    const off = draft?.canceled;
     const phase = draft?.s.phase;
     useEffect(() => {
         if (phase === 'live') navigate(`/leagues/${membership.id}/draft`);
@@ -84,7 +91,27 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const total = draft?.s.teams.length ?? teams.length;
     return (
         <>
-            <DraftHero league={league} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} />
+            {off && (
+                <section className="tr-card dw-off" role="status">
+                    <h2 className="tr-h2">
+                        {off.by_id === membership.userId ? 'You' : off.by ?? 'The league host'} canceled the draft{off.times > 1 && ` (${off.times} times so far)`}
+                    </h2>
+                    <p className="tr-meta">
+                        {off.picks > 0 && `${off.picks === 1 ? 'The 1 pick was' : `All ${off.picks} picks were`} thrown out, so everyone starts over. `}
+                        {membership.isPlaying ? 'Your draft list and the draft order' : 'Draft lists and the draft order'} haven’t changed.
+                        {off.picks > 0 && (
+                            <>
+                                {' '}
+                                <Link className="dl-link" to={`/leagues/${membership.id}/trades?tab=history`}>
+                                    See the old picks
+                                </Link>
+                            </>
+                        )}
+                    </p>
+                </section>
+            )}
+            <DraftHero league={league} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} onSetTime={() => setTiming(true)} />
+            {timing && <DraftTimeDialog leagueId={league.id} onClose={() => setTiming(false)} onSaved={() => (setTiming(false), syncDiscord(league.id), onDone())} />}
             {group}
             <div className="dw">
                 {membership.isPlaying && (
@@ -144,7 +171,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
 }
 
 /** Time left and who's here, first thing on the page. The league host starts the draft from here. */
-function DraftHero({ league, startAt, here, total, draft, isHost, reveal }: { league: League; startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null }) {
+function DraftHero({ league, startAt, here, total, draft, isHost, reveal, onSetTime }: { league: League; startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null; onSetTime: () => void }) {
     const season = useSeason();
     const [sure, setSure] = useState(false);
     const opened = useRef(Date.now());
@@ -161,6 +188,7 @@ function DraftHero({ league, startAt, here, total, draft, isHost, reveal }: { le
     }
     const left = startAt === null ? null : startAt - (season.now.getTime() + Date.now() - opened.current);
     const due = left !== null && left <= 0;
+    const canSetTime = startAt === null && season.now < autodraftDeadline();
     return (
         <section className="dw-hero" aria-label="Live draft">
             <div className="dw-hero__stats">
@@ -175,15 +203,15 @@ function DraftHero({ league, startAt, here, total, draft, isHost, reveal }: { le
             </div>
             <p className="tr-meta">
                 {startAt !== null && !due && `${formatLock(new Date(startAt))}. `}
-                {!isHost ? (due ? 'Keep this page open. The draft opens automatically as soon as your league host starts it.' : 'Keep this page open, and the draft opens automatically when your league host starts it.') : !sure && total > 1 && "You can start the draft whenever you're ready."}
+                {!isHost ? (startAt === null ? 'Your league host can set a time, or start when everyone is here.' : due ? 'Keep this page open. The draft opens automatically as soon as your league host starts it.' : 'Keep this page open, and the draft opens automatically when your league host starts it.') : !sure && total > 1 && (canSetTime ? `Set a time so everyone knows when to be here, or start ${draft?.canceled ? 'again ' : ''}now.` : "You can start the draft whenever you're ready.")}
                 {reveal && !sure && !(isHost && total < 2) && ` That's when you'll see ${reveal}.`}
             </p>
-            {isHost && draft && <StartDraft league={league} draft={draft} here={here ?? 0} early={left !== null && left > 0} sure={sure} setSure={setSure} />}
+            {isHost && draft && <StartDraft league={league} draft={draft} here={here ?? 0} early={left !== null && left > 0} sure={sure} setSure={setSure} onSetTime={canSetTime ? onSetTime : undefined} />}
         </section>
     );
 }
 
-function StartDraft({ league, draft, here, early, sure, setSure }: { league: League; draft: DraftControls; here: number; early: boolean; sure: boolean; setSure: (on: boolean) => void }) {
+function StartDraft({ league, draft, here, early, sure, setSure, onSetTime }: { league: League; draft: DraftControls; here: number; early: boolean; sure: boolean; setSure: (on: boolean) => void; onSetTime?: () => void }) {
     const { s, busy } = draft;
     const away = s.teams.length - here;
     if (s.teams.length < 2)
@@ -213,13 +241,62 @@ function StartDraft({ league, draft, here, early, sure, setSure }: { league: Lea
                 </div>
             </>
         );
+    const start = (
+        <Button variant={onSetTime || (early && away > 0) ? 'secondary' : 'primary'} disabled={busy} onClick={() => (away > 0 || early ? setSure(true) : draft.start())}>
+            Start the draft
+        </Button>
+    );
     return (
         <div className="ld-actions">
-            <Button variant={early && away > 0 ? 'secondary' : 'primary'} disabled={busy} onClick={() => (away > 0 || early ? setSure(true) : draft.start())}>
-                Start the draft
-            </Button>
+            {onSetTime && <Button onClick={onSetTime}>Set a {draft.canceled ? 'new ' : ''}time</Button>}
+            {start}
             <ShareDraftLink league={league} />
         </div>
+    );
+}
+
+/** A new time for a draft that doesn't have one. */
+function DraftTimeDialog({ leagueId, onClose, onSaved }: { leagueId: number; onClose: () => void; onSaved: () => void }) {
+    const season = useSeason();
+    const deadline = autodraftDeadline();
+    // Tomorrow at this hour, unless that's too late.
+    const [at, setAt] = useState(() => {
+        const next = new Date(season.now.getTime() + 24 * 3600_000);
+        next.setMinutes(0, 0, 0);
+        return next < deadline ? next : deadline;
+    });
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const problem = at <= season.now ? 'Pick a time that hasn’t passed. ' : at > deadline ? 'Too late. ' : '';
+    async function save() {
+        setBusy(true);
+        const { error: e } = await supabase.rpc('update_league_settings', { p_league: leagueId, p_patch: { autodraft_start_at: at.toISOString() } });
+        if (!e) return onSaved();
+        setError(tradeErrorMessage(e));
+        setBusy(false);
+    }
+    return (
+        <Dialog
+            open
+            title="Set the draft time"
+            onClose={onClose}
+            actions={
+                <>
+                    <Button variant="tertiary" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button disabled={busy || problem !== ''} onClick={save}>
+                        {busy ? 'Saving' : 'Save'}
+                    </Button>
+                </>
+            }
+        >
+            <DateTimePicker label="Live draft time" value={at} onChange={setAt} />
+            <p className={`cl-deadline${problem ? ' cl-deadline--error' : ''}`} role={problem ? 'alert' : undefined}>
+                {problem}The draft has to be by {formatLock(deadline)}.
+            </p>
+            {error && <p className="tr-error" role="alert">{error}</p>}
+        </Dialog>
     );
 }
 

@@ -516,6 +516,7 @@ button.st__team { cursor: pointer; }
 .dw-guide li { display: flex; gap: 14px; }
 .dw-guide svg { flex: none; color: var(--text-secondary); }
 .dw-guide p { margin: 2px 0 0; line-height: 1.5; color: var(--text-secondary); }
+@media (max-width: 380px) { .dw-hero__stats strong { font-size: 28px; } }
 @media (max-width: 960px) { .dw { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
     .dw-hero { padding: 16px; }
@@ -524,6 +525,10 @@ button.st__team { cursor: pointer; }
     .dw-hero > .gds-button { width: 100%; }
     .dw-hero .ld-actions { flex-wrap: nowrap; }
     .dw-hero .ld-actions .gds-button { width: auto; }
+    /* Three buttons: the main one gets its own row. */
+    .dw-hero .ld-actions:has(> :nth-child(3)) { flex-wrap: wrap; width: 100%; }
+    .dw-hero .ld-actions:has(> :nth-child(3)) > * { flex: 1 1 auto; }
+    .dw-hero .ld-actions:has(> :nth-child(3)) > :first-child { flex-basis: 100%; }
     .dw__list .dls, .dw .tr-card { padding: 16px; }
     .draft-page--live :is(.gs-note, .gs-card, .ac) { padding-inline: 16px; }
     .draft-page--live :is(.gs-card, .ac) { padding-block: 16px; }

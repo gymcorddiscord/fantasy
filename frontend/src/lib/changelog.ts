@@ -100,6 +100,12 @@ export const RELEASES: Release[] = [
         'Classes are written FR, SO, JR, SR and 5th.',
         'The spreadsheet has every score stat, for every event.'
     ] },
+    { version: 'v0.3.158', date: '2026-12-24', changes: [
+        'League hosts can cancel a live draft that has started. Pause it first, then tap Cancel draft. All the picks are thrown out, draft lists and the draft order stay, and everyone sees who canceled.',
+        'Old picks from a canceled draft are in League History on the Trades tab.'
+    ], fixes: [
+        'Changing your draft list during a live draft no longer takes drafted gymnasts off your saved list, so your list is whole again if a pick is undone.'
+    ] },
     { version: 'v0.3.157', date: '2026-12-24', changes: [
         'Copy your draft list from another of your teams. Add it after the gymnasts you already have, or replace them.',
         'When you add a gymnast to your draft list, you can change her spot right there. Tap the number and type another one. It works during a live draft too.'

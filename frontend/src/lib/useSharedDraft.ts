@@ -14,6 +14,16 @@ import { tradeErrorMessage } from './trades';
  * it what this player does.
  */
 
+export interface CanceledDraft {
+    by: string | null;
+    by_id: string | null;
+    picks: number;
+    /** When (database clock, ms). */
+    at: number;
+    /** How many times this league's draft has been canceled. */
+    times: number;
+}
+
 /** What the live_draft_* database functions return. */
 export interface DraftView {
     /** Database clock (ms), so a wrong clock on someone's phone doesn't matter. */
@@ -32,6 +42,10 @@ export interface DraftView {
     /** Missing until the database step for this is applied. */
     auto_paused?: boolean;
     autopick: boolean;
+    /** Before the start: the last time the league host canceled this draft. Missing until the database step for this is applied. */
+    canceled?: CanceledDraft | null;
+    /** Before the start: the planned time (ms), or null without one. Missing until the same step. */
+    start_at?: number | null;
     /** Teams whose player has the draft room open. */
     here: number[];
     /** Teams on autopick. The database does not send this yet, so only your own shows. */
@@ -62,6 +76,11 @@ export interface DraftControls {
     pause: () => void;
     resume: () => void;
     undo: () => void;
+    /** Throws out every pick and goes back to waiting for the start. Not in practice. */
+    cancel?: () => Promise<boolean>;
+    canceled?: CanceledDraft | null;
+    /** The planned time as it is now (ms). Undefined until the database says. */
+    startAt?: number | null;
     setList: (list: number[]) => void;
     setAutopick: (on: boolean) => void;
 }
@@ -73,6 +92,23 @@ export function mergeView(prev: DraftView | null, next: DraftView): DraftView | 
     // Only the new picks came back. Without the ones before them, ask again from the start.
     if (!prev || prev.undos !== next.undos || prev.picks.length < next.from) return null;
     return { ...next, from: 0, picks: [...prev.picks.slice(0, next.from), ...next.picks] };
+}
+
+/**
+ * The draft room leaves drafted gymnasts off your list. They keep their place in the saved one,
+ * so it's whole again if a pick is taken back or the draft is canceled.
+ */
+export function keepTaken(before: number[], shown: number[], view: Pick<DraftView, 'picks'> | null): number[] {
+    if (shown.length === 0) return [];
+    const taken = new Set((view?.picks ?? []).map(([, g]) => g));
+    const out = shown.filter((id) => !taken.has(id));
+    before.forEach((id, i) => {
+        if (!taken.has(id)) return;
+        let at = 0;
+        for (let j = i - 1; j >= 0 && at === 0; j--) at = out.indexOf(before[j]) + 1;
+        out.splice(at, 0, id);
+    });
+    return out;
 }
 
 export function useSharedDraft({
@@ -144,7 +180,7 @@ export function useSharedDraft({
             if (stopped) return;
             const v = latest.current;
             if (v?.phase === 'done') return;
-            const wait = pollWait(v, myTeamId, document.hidden, Date.now() + skew.current.ms, startAt);
+            const wait = pollWait(v, myTeamId, document.hidden, Date.now() + skew.current.ms, v?.start_at === undefined ? startAt : v.start_at);
             timer = window.setTimeout(sync, wait);
         }
         const onVisible = () => {
@@ -277,6 +313,7 @@ export function useSharedDraft({
     // Draft list: same idea, and saved on the way out if a change is still waiting.
     const listTimer = useRef(0);
     const unsaved = useRef<number[] | null>(null);
+    const fullList = useRef(initialList);
     const saveList = useCallback(async () => {
         window.clearTimeout(listTimer.current);
         const ids = unsaved.current;
@@ -288,7 +325,9 @@ export function useSharedDraft({
             errorRef.current("Your draft list didn't save. Check your connection and change it again.");
         }
     }, [myTeamId]);
-    const setList = useCallback((ids: number[]) => {
+    const setList = useCallback((shown: number[]) => {
+        const ids = keepTaken(fullList.current, shown, latest.current);
+        fullList.current = ids;
         setListState(ids);
         unsaved.current = ids;
         window.clearTimeout(listTimer.current);
@@ -346,6 +385,9 @@ export function useSharedDraft({
         pause: () => void act('live_draft_pause', { p_paused: true }),
         resume: () => void act('live_draft_pause', { p_paused: false }),
         undo: () => void act('live_draft_undo', { p_n: n }, false),
+        cancel: () => act('live_draft_cancel', { p_n: n }, false),
+        canceled: view?.canceled,
+        startAt: view?.start_at,
         setList,
         // The list goes first: turning autopick on can use it seconds later.
         setAutopick: (on) => void saveList().then(() => act('live_draft_set_autopick', { p_on: on }))
