@@ -14,10 +14,12 @@ import { inPool, PoolLimit, poolWords, siteChoice, useDraftPool } from '../lib/d
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
+import { OtherList, useOtherLists } from '../lib/otherLists';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { CopyListDialog } from './CopyListDialog';
 import { DraftListPaste } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
@@ -82,7 +84,7 @@ export const rankRoom = (count: number) => ({ '--digits': Math.max(2, String(cou
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 
 /** A gymnast's place in the list. Tap it to type a new one. */
-function RankNumber({ rank, count, name, onMove }: { rank: number; count: () => number; name: string; onMove: (to: number, byKeyboard: boolean) => void }) {
+export function RankNumber({ rank, count, name, onMove }: { rank: number; count: () => number; name: string; onMove: (to: number, byKeyboard: boolean) => void }) {
     const [draft, setDraft] = useState<string | null>(null);
     // After the keyboard closes the box without a move, focus goes back to the number.
     const refocusRef = useRef(false);
@@ -129,6 +131,19 @@ function RankNumber({ rank, count, name, onMove }: { rank: number; count: () => 
                 }
             }}
         />
+    );
+}
+
+/** "Added Fay Hale to spot 16", where the number is a box to type another spot in. */
+export function AddedSpot({ g, rank, count, onMove }: { g: Gymnast; rank: number; count: () => number; onMove: (to: number) => void }) {
+    const [moved, setMoved] = useState(false);
+    return (
+        <span className="spot" style={rankRoom(count())}>
+            <span>
+                {moved ? 'Moved' : 'Added'} {fullName(g)} to spot
+            </span>
+            <RankNumber key={g.id} rank={rank} count={count} name={fullName(g)} onMove={(to) => (setMoved(true), onMove(to))} />
+        </span>
     );
 }
 
@@ -300,7 +315,7 @@ export function DraftListDialog({
     const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
     const [closing, setClosing] = useState(false);
     /** The last thing that happened, and the list to go back to if it can be undone. */
-    const [note, setNote] = useState<{ text: string; undo?: Gymnast[] } | null>(null);
+    const [note, setNote] = useState<{ text: string; undo?: Gymnast[]; added?: Gymnast } | null>(null);
     const [guide, setGuide] = useState(() => !tipSeen('draft-list-guide'));
 
     const rowsRef = useRef<HTMLOListElement>(null);
@@ -361,7 +376,19 @@ export function DraftListDialog({
     function toggle(g: Gymnast) {
         const cur = listRef.current;
         if (cur.some((x) => x.id === g.id)) change(cur.filter((x) => x.id !== g.id), `Removed ${fullName(g)}`);
-        else change([...cur, g], `Added ${fullName(g)} at ${cur.length + 1}`);
+        else {
+            change([...cur, g]);
+            setNote({ text: '', undo: cur, added: g });
+        }
+    }
+
+    /** Right after adding: a new spot for her. Undo still takes her off again. */
+    function placeAdded(g: Gymnast, to: number) {
+        const undo = note?.undo;
+        const next = listRef.current.filter((x) => x.id !== g.id);
+        next.splice(to - 1, 0, g);
+        change(next);
+        setNote({ text: '', undo, added: g });
     }
 
     function moveTo(from: number, to: number) {
@@ -446,7 +473,11 @@ export function DraftListDialog({
     else if (note)
         status = (
             <>
-                <span>{note.text}</span>
+                {note.added ? (
+                    <AddedSpot key={note.added.id} g={note.added} rank={list!.indexOf(note.added) + 1} count={() => listRef.current.length} onMove={(to) => placeAdded(note.added!, to)} />
+                ) : (
+                    <span>{note.text}</span>
+                )}
                 {note.undo && (
                     <button type="button" onClick={() => change(note.undo!)}>
                         Undo
@@ -619,6 +650,9 @@ export function DraftListSummary({
     const savingRef = useRef<Promise<void> | null>(null);
     const [adding, setAdding] = useState(false);
     const [clearing, setClearing] = useState(false);
+    const otherLists = useOtherLists(memberId);
+    const [openingCopy, setOpeningCopy] = useState(false);
+    const [copyFrom, setCopyFrom] = useState<OtherList[] | null>(null);
     const focusRef = useRef<string | null>(null);
 
     useLoad(async (run) => {
@@ -722,6 +756,19 @@ export function DraftListSummary({
         }
     }
 
+    async function openCopy() {
+        setOpeningCopy(true);
+        try {
+            const lists = await otherLists.load();
+            if (lists.length > 0) setCopyFrom(lists);
+            else toast('None of your other teams has a draft list anymore.', 'warning');
+        } catch {
+            toast("Your other lists didn't load. Check your connection and try again.", 'warning');
+        } finally {
+            setOpeningCopy(false);
+        }
+    }
+
     async function download() {
         const saved = await saveSpreadsheet(['my draft list'], [['Rank', ...GYMNAST_HEADINGS], ...listRef.current.map((g, i) => [i + 1, ...gymnastCells(g)])]);
         if (saved) toast(saved, 'success');
@@ -782,6 +829,11 @@ export function DraftListSummary({
                             </Button>
                         )}
                     </div>
+                    {otherLists.any && (
+                        <button type="button" className="dl-link dls__copy" disabled={openingCopy} onClick={openCopy}>
+                            {openingCopy ? 'Loading your lists' : 'Copy a list from another team'}
+                        </button>
+                    )}
                     <p className="dls__sub">{live ? "If you run out of time without a list, you'll get" : "No list by draft time? Each turn you'll get"} {siteChoice(poolLimit, statsHidden)}.</p>
                 </div>
             ) : (
@@ -806,6 +858,11 @@ export function DraftListSummary({
                                 {adding ? 'Adding' : 'Add the Gymcord list'}
                             </button>
                         )}
+                        {otherLists.any && !view.arranged && (
+                            <button type="button" className="dl-link" disabled={openingCopy} onClick={openCopy}>
+                                {openingCopy ? 'Loading your lists' : 'Copy from another team'}
+                            </button>
+                        )}
                         {!view.arranged && (
                             <button type="button" className="dl-link" onClick={download}>
                                 Download as a spreadsheet
@@ -820,6 +877,18 @@ export function DraftListSummary({
                 </>
             )}
             {foot}
+            {copyFrom && (
+                <CopyListDialog
+                    others={copyFrom}
+                    list={list ?? []}
+                    poolLimit={poolLimit}
+                    onClose={() => setCopyFrom(null)}
+                    onCopy={(next, text) => {
+                        apply(next, { text, undo: listRef.current });
+                        setCopyFrom(null);
+                    }}
+                />
+            )}
             <Dialog
                 open={clearing}
                 onClose={() => setClearing(false)}

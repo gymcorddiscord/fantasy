@@ -344,3 +344,25 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 /* Sorted or searched, a draft list has no dots to drag, so the scores sit further right. */
 @media (pointer: coarse) { .dls:has(.dls__list):not(:has(.dls__grip)) { --ev-end: 52px; } }
 @media (max-width: 760px) { .dls:has(.dls__list):not(:has(.dls__grip)) { --ev-end: 36px; } }
+
+/* ---------- copy a draft list from another of your teams (components/CopyListDialog.tsx) ---------- */
+.dls__copy { align-self: flex-start; margin: -6px 0; }
+.dls__copy + .dls__sub { margin-top: -4px; }
+.copyl { display: flex; flex-direction: column; gap: 20px; }
+.copyl__teams { display: flex; flex-direction: column; gap: 8px; }
+.copyl__teams button { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px 8px 10px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.copyl__teams button[aria-checked='true'] { border-color: var(--text-primary); background: var(--bg-3); }
+.copyl__icon { flex: none; display: grid; width: 36px; height: 36px; border-radius: 8px; overflow: hidden; }
+.copyl__icon .league-badge.league-badge { width: 36px; height: 36px; min-width: 0; min-height: 0; display: grid; place-items: center; }
+.copyl__name { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.copyl__name strong { font-weight: 700; font-size: 16px; }
+.copyl__name span { font-size: 14px; color: var(--text-secondary); }
+.copyl__n { flex: none; color: var(--text-secondary); font-size: 14px; }
+.copyl .tr-fine { margin: 0; }
+
+/* ---------- the spot of someone just added to a draft list: the number is a box to type in ---------- */
+.spot { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 8px; }
+.dl-status .spot .dl-rank { height: 44px; width: calc(var(--digits, 2) * 1ch + 18px); padding: 0; text-align: center; min-height: 44px; border: 1px solid var(--text-tertiary); border-radius: var(--radius-sm); color: var(--text-primary); text-decoration: none; }
+.dl-status .spot input[type='text'].dl-rank.dl-rank--edit { width: calc(var(--digits, 2) * 1ch + 18px); height: 44px; min-height: 0; margin: 0; padding: 0; text-align: center; border: 1px solid var(--text-primary); border-radius: var(--radius-sm); background: var(--bg-1); color: var(--text-primary); outline: none; box-shadow: none; }
+.ld-pickbar .ld-added { flex-direction: row; align-items: center; gap: 16px; }
+.spot > span { overflow-wrap: anywhere; }
