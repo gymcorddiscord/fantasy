@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.167', date: '2026-12-24', changes: [
+        'The league menu no longer has a Join a league button. To join another league, open the invite link from its host. If you only have a code, enter it from the FAQ.'
+    ] },
     { version: 'v0.3.166', date: '2026-12-24', changes: [
         'A league you just created or joined now goes to the top of your league list. If you put your leagues in your own order, the rest stay where you put them.'
     ] },

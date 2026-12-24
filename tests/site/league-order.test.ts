@@ -149,5 +149,10 @@ test('on computers, twelve leagues scroll inside the menu and Edit order stays i
     const page = await visit(`/leagues/${teams[0].id}/leaderboard`, me);
     await page.setViewportSize({ width: 1280, height: 720 });
     await openSwitcher(page);
-    for (const name of ['Join a league', 'Create a league', 'Edit order']) await expect(page.getByRole('menuitem', { name })).toBeInViewport({ ratio: 1 });
+    for (const name of ['Create a league', 'Edit order']) await expect(page.getByRole('menuitem', { name })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('menuitem', { name: 'Join a league' })).toHaveCount(0);
+    // The line sits between the leagues and Create, not above a league.
+    const lines = await page.locator('.gds-league-switcher__item').evaluateAll((items) => items.filter((i) => parseFloat(getComputedStyle(i).borderTopWidth) > 0).map((i) => i.textContent));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('Create a league');
 });

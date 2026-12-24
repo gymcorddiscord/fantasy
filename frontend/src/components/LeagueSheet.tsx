@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Dialog, LinkSimpleIcon, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
+import { Button, Dialog, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
 import type { LeagueMembership } from '../lib/api';
 import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
@@ -28,7 +28,7 @@ const TIPS_WAIT_MS = 1200;
  * Every league on one full screen, for phones, where the drop-down menu hid
  * some of them below a scroll. The ones that need you go on top, and the
  * rest show your place. Rows shrink to fit more leagues before
- * the list scrolls (see styles/league-sheet.css), and Join and Create stay in view.
+ * the list scrolls (see styles/league-sheet.css), and Create stays in view.
  */
 export function LeagueSheet({
     leagues,
@@ -36,7 +36,6 @@ export function LeagueSheet({
     activeLeagueId,
     newLeagueIds,
     onPick,
-    onJoin,
     onCreate,
     onClose,
     onEditOrder
@@ -50,7 +49,6 @@ export function LeagueSheet({
     newLeagueIds: string[];
     /** `path` is set when the league needs something: the page that deals with it. */
     onPick: (id: string, path?: string) => void;
-    onJoin: () => void;
     onCreate: () => void;
     onClose: () => void;
     /** Left out with a single league. `needsYou` says some leagues are on top because they need something. */
@@ -164,14 +162,9 @@ export function LeagueSheet({
                 onClose={onClose}
                 title="Your leagues"
                 actions={
-                    <>
-                        <Button variant="secondary" onClick={onJoin}>
-                            <LinkSimpleIcon size={18} /> Join a league
-                        </Button>
-                        <Button variant="secondary" onClick={onCreate}>
-                            <PlusIcon size={18} /> Create a league
-                        </Button>
-                    </>
+                    <Button variant="secondary" onClick={onCreate}>
+                        <PlusIcon size={18} /> Create a league
+                    </Button>
                 }
             >
                 {onEditOrder && (

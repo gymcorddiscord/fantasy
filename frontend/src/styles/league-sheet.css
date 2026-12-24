@@ -80,14 +80,13 @@
 [data-theme='light'] .league-order__error { color: #b45309; }
 .league-order__spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
-/* Computers: the league menu ends at the bottom of the window. Its leagues scroll, and Join, Create and Edit order stay in view. */
+/* Computers: the league menu ends at the bottom of the window. Its leagues scroll, and Create and Edit order stay in view. */
 @media (min-width: 641px) and (min-height: 501px) {
     .gds-league-switcher__menu { max-height: calc(100dvh - 84px - var(--test-banner-h, 0px)); overflow-y: auto; padding-bottom: 0; scrollbar-width: thin; scrollbar-color: var(--border-default) transparent; }
     .gds-league-switcher__item { flex: none; }
-    .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(-n + 3) { position: sticky; bottom: 0; height: 50px; margin-top: -2px; border-radius: 0; background: var(--bg-2); }
-    .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(2) { bottom: 50px; }
-    .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(3) { bottom: 100px; border-top: 1px solid var(--border-default); }
-    .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(-n + 3):hover { background: var(--bg-3); }
+    .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(-n + 2) { position: sticky; bottom: 0; height: 50px; margin-top: -2px; border-radius: 0; background: var(--bg-2); }
+    .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(2) { bottom: 50px; border-top: 1px solid var(--border-default); }
+    .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(-n + 2):hover { background: var(--bg-3); }
 }
 
 /* The button that opens the list, on phones. It sits where the logo was, and its tap area reaches the edge

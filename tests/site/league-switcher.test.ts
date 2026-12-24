@@ -33,13 +33,14 @@ test.describe('on a phone', () => {
         await openSwitcher(page);
         await expect(sheet(page).getByRole('listitem')).toHaveCount(9);
         await expect(sheet(page).getByText('Switcher Team 9', { exact: true })).toBeInViewport({ ratio: 1 });
-        await expect(sheet(page).getByRole('button', { name: 'Join a league' })).toBeInViewport({ ratio: 1 });
         await expect(sheet(page).getByRole('button', { name: 'Create a league' })).toBeInViewport({ ratio: 1 });
+        // Hosts give out the links, so there's no way to join from here.
+        await expect(sheet(page).getByText('Join a league')).toHaveCount(0);
         expect(await scrolls(page)).toBe(false);
         // Smaller screens scroll the list only, and never sideways.
         await page.setViewportSize({ width: 320, height: 568 });
         expect(await scrolls(page)).toBe(true);
-        await expect(sheet(page).getByRole('button', { name: 'Join a league' })).toBeInViewport({ ratio: 1 });
+        await expect(sheet(page).getByRole('button', { name: 'Create a league' })).toBeInViewport({ ratio: 1 });
         await fitsAcross(page);
     });
 
@@ -98,11 +99,6 @@ test.describe('on a phone', () => {
         await openSwitcher(page);
         await sheet(page).getByRole('button', { name: 'Create a league' }).click();
         await expect(page.getByLabel('League name')).toBeVisible();
-        await page.goto(`/fantasy/#/leagues/${teams[0].id}/leaderboard`);
-        await page.reload();
-        await openSwitcher(page);
-        await sheet(page).getByRole('button', { name: 'Join a league' }).click();
-        await expect(page).toHaveURL(/#\/join/);
     });
 });
 
@@ -232,6 +228,8 @@ test('long names keep to themselves on small phones', async ({ visit, db, isMobi
 test('league and team names stop at 28 characters', async ({ visit, db }) => {
     const me = await addPlayer(db, 'Me');
     const page = await visit(`/leagues/${(await addLeague(db, me)).host.id}`, me);
+    // Until the leagues load, the switcher itself says "Create a league".
+    await expect(page.locator('.gds-league-switcher')).toContainText('Host Team');
     await openSwitcher(page);
     await page.getByText('Create a league').click();
     const name = page.getByLabel('League name');
