@@ -7,8 +7,10 @@ export interface DraftImage {
     leagueName: string;
     teamName: string;
     colors: [string | null, string | null];
+    /** What the total is, if not scoring potential. */
+    totalName?: string;
     /** Left out for a team without scores. */
-    total?: { score: string; rank?: number };
+    total?: { score: string; rank?: number; /** After the medal, such as "of 8 this week". */ note?: string };
     /** What the scores are: "by NQS". */
     scoreName?: string;
     highlights: { label: string; name: string; detail: string; team?: NcaaTeam; stripe?: string; rank?: number }[];
@@ -174,9 +176,13 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
     // Scoring potential
     if (d.total) {
         y = potentialTop + 30;
-        let x = PAD + text(`Scoring potential${d.scoreName ? ` ${d.scoreName}` : ''}`, PAD, y, { size: 32, weight: 700 }) + 24;
-        x += text(d.total.score, x, y, { size: 48, weight: 700, family: NUMBERS }) + 24;
-        if (d.total.rank) medal(d.total.rank, x, y - PILL.h / 2);
+        let x = PAD + text(d.totalName ?? `Scoring potential${d.scoreName ? ` ${d.scoreName}` : ''}`, PAD, y, { size: 32, weight: 700 }) + 24;
+        x += text(d.total.score, x, y, { size: d.totalName ? 60 : 48, weight: 700, family: NUMBERS }) + 24;
+        if (d.total.rank) {
+            medal(d.total.rank, x, y - PILL.h / 2);
+            x += PILL.w + 16;
+        }
+        if (d.total.note) text(d.total.note, x, y, { size: 26, min: 18, color: INK.soft, max: W - PAD - x });
     }
 
     y = eventsTop;
@@ -184,7 +190,8 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
     d.events.forEach((e, i) => {
         const h = eventHeights[i] - 14;
         text(e.name, PAD, y + 40, { size: 28, min: 22, weight: 800, max: e.score ? undefined : 250 });
-        if (e.score) text(e.score, PAD + 56, y + 40, { size: 30, weight: 700, family: NUMBERS });
+        // A real score has a third decimal, so it starts a little sooner.
+        if (e.score) text(e.score, PAD + (e.score.length > 5 ? 50 : 56), y + 40, { size: 30, weight: 700, family: NUMBERS });
         if (e.rank) medal(e.rank, PAD + 176, y + 40 - PILL.h / 2);
         const perLine = Math.min(PER_LINE, e.gymnasts.length);
         const w = (W - PAD - namesX - (perLine - 1) * 4) / perLine;

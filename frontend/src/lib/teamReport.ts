@@ -8,7 +8,7 @@ import type { SeasonStats } from './poolStats';
 
 const hundredths = (v: number) => Math.round(v * 100 + 1e-6) / 100;
 /** The stripe of an empty spot. */
-const EMPTY = '#35354F';
+export const EMPTY = '#35354F';
 const best = <T,>(items: T[], score: (x: T) => number): T | undefined => items.reduce<T | undefined>((top, x) => (top === undefined || score(x) > score(top) ? x : top), undefined);
 
 export interface Place {

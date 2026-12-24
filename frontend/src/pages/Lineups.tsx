@@ -61,6 +61,7 @@ import { DotsMenu } from '../components/DotsMenu';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { ShareRosterButton } from '../components/ShareRosterButton';
+import { ShareWeekButton } from '../components/ShareWeekButton';
 import { ShareRosterDialog } from '../components/ShareRosterDialog';
 import { LineupIcon } from '../components/LineupIcons';
 import { Sparkline } from '../components/Sparkline';
@@ -737,7 +738,17 @@ export function Lineups() {
                         {!results && allLastSeason && metric !== 'nqs' && <span className="lu-toolbar__note">Last season</span>}
                         <div className="lu-toolbar__end">
                             {/* Open weeks have it in the menu. */}
-                            {results && isOwnTeam && <ShareRosterButton membership={viewing} />}
+                            {results && isOwnTeam &&
+                                // Before any score counts there's nothing to show off, so it's the team's potential.
+                                (results.total > 0 ? (
+                                    <ShareWeekButton
+                                        membership={viewing}
+                                        season={season.season}
+                                        played={{ week: viewedWeek, live: status === 'live', countScore, roster: roster.map((r) => r.gymnast), results, pending: (g, e) => Boolean(selections.get(g.id)?.has(e)) && notInYet(g, e) }}
+                                    />
+                                ) : (
+                                    <ShareRosterButton membership={viewing} />
+                                ))}
                             {!results && (
                                 <DotsMenu
                                     label="Lineup options"
