@@ -1,4 +1,4 @@
-import { addPlayer } from '../lib/world.mjs';
+import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
@@ -37,4 +37,13 @@ test('searching the FAQ narrows the questions, and clearing brings them back', a
     await expect(page.getByText('Nothing here matches that.')).toBeVisible();
     await page.getByRole('button', { name: 'Clear search' }).click();
     await expect(questions).toHaveCount(all);
+});
+
+test('someone in a league who only has a code can enter it from the FAQ', async ({ visit, db }) => {
+    const player = await addPlayer(db, 'Coder');
+    await addTeam(db, await addLeague(db, await addPlayer(db, 'Host')), player);
+    const page = await visit('/faq', player);
+    await page.getByText('How do I join a league?').click();
+    await page.getByRole('link', { name: 'enter it here' }).click();
+    await expect(page.getByLabel('Invite link or code')).toBeVisible();
 });

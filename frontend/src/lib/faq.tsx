@@ -54,7 +54,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                 {
                     q: 'How do I join a league?',
                     also: 'sign up signup register',
-                    a: <p>Ask the league host for the invite link or code. Open the link, or choose <strong>Join a league</strong> and paste the code. Then pick a team name and colors. If the league is posted in the Fantasy channel on Discord, you can tap <strong>Join league</strong> on the post instead.</p>
+                    a: <p>Ask the league host for the invite link and open it. If you only have a code, <Link to="/join">enter it here</Link>. If the league is posted in the Fantasy channel on Discord, you can also tap <strong>Join league</strong> on the post. Then pick a team name and colors.</p>
                 },
                 {
                     q: 'Can I be in more than one league?',

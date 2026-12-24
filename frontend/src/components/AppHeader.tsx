@@ -7,7 +7,6 @@ import {
     LoadingIndicator,
     LoggedOutHeader,
     LeagueSwitcher,
-    LinkSimpleIcon,
     PlusIcon,
     DotsSixIcon,
     type AppHeaderTab,
@@ -144,10 +143,10 @@ export function AppHeader() {
         if (draftIsOver(mem, season.phase === 'preseason')) navigate(`/leagues/${m[1]}/lineups`, { replace: true });
     }, [location.pathname, myLeagues, season.phase, navigate]);
 
-    // Real leagues, plus synthetic entries so "Join a league", "Create
-    // a league" and "Edit order" stay reachable from the same top-corner switcher now that
-    // Home (where they used to live front-and-center) isn't the default
-    // landing page anymore. The switcher has no other extension point.
+    // Real leagues, plus synthetic entries so "Create a league" and "Edit order" stay
+    // reachable from the same top-corner switcher now that Home isn't the default landing
+    // page anymore. Joining isn't here: players open the link their host gives them.
+    // The switcher has no other extension point.
     const leagueOptions: LeagueOption[] = useMemo(
         () => [
             ...myLeagues.map((m) => ({
@@ -156,7 +155,6 @@ export function AppHeader() {
                 leagueName: m.league.name,
                 icon: <LeagueBadge icon={m.league.leagueIcon} color1={m.teamColor1} color2={m.teamColor2} size="sm" />
             })),
-            { id: '__join__', teamName: 'Join a league', leagueName: 'Use an invite link or code', icon: <LinkSimpleIcon size={16} /> },
             { id: '__create__', teamName: 'Create a league', leagueName: 'Host your own', icon: <PlusIcon size={16} /> },
             ...(myLeagues.length > 1 ? [{ id: '__order__', teamName: 'Edit order', leagueName: 'Put your leagues in any order', icon: <DotsSixIcon size={18} /> }] : [])
         ],
@@ -171,8 +169,7 @@ export function AppHeader() {
     );
 
     function handleLeagueChange(id: string) {
-        if (id === '__join__') navigate('/join');
-        else if (id === '__create__') openCreateLeague();
+        if (id === '__create__') openCreateLeague();
         else if (id === '__order__') setOrdering({ needsYou: false });
         else navigate(`/leagues/${id}`);
     }
@@ -221,7 +218,6 @@ export function AppHeader() {
                 activeLeagueId={activeLeagueId}
                 newLeagueIds={newLeagues.map((n) => n.id)}
                 onPick={(id, path) => close(() => (path ? navigate(path) : id !== activeLeagueId && handleLeagueChange(id)))()}
-                onJoin={close(() => handleLeagueChange('__join__'))}
                 onCreate={close(() => handleLeagueChange('__create__'))}
                 onClose={close()}
                 onEditOrder={myLeagues.length > 1 ? (needsYou) => setOrdering({ needsYou }) : undefined}
