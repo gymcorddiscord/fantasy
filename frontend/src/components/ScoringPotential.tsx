@@ -1,54 +1,169 @@
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { CheckIcon, Dropdown } from 'gymcord-design-system';
 import { AVERAGES_SEASON, Gymnast } from '../lib/api';
-import { Event, EVENTS, EVENT_SHORT } from '../lib/lineups';
-import { teamPotential } from '../lib/potential';
+import { Event, EVENTS, EVENT_LONG, EVENT_SHORT } from '../lib/lineups';
+import type { DraftTeam } from '../lib/liveDraft';
+import { eventScores, POTENTIAL_SCORES, sidePotential, teamPotential, type EventScores, type PotentialScore } from '../lib/potential';
+import { rowStats, useSeasonStats, type RowStats, type SeasonStats } from '../lib/poolStats';
+import { hasScores } from '../pages/Trades';
+import { SCORE_CHOICES } from './scoreChoices';
+import { TeamBadge } from './TeamBadge';
+import { useToast } from './Toast';
 
-/** What a team could score in a week if everyone hit their average: the best averages on each event, as many as the league counts. */
-export function ScoringPotential({ gymnasts, upCount, countScore }: { gymnasts: Gymnast[]; /** How many go up on each event. */ upCount: number; /** How many scores count on each event. */ countScore: number }) {
-    const { events, total } = teamPotential(gymnasts, countScore);
+export interface PotentialChoice {
+    picked: PotentialScore;
+    pick: (by: PotentialScore) => void;
+    /** What the numbers on screen are from. Behind `picked` while season highs load. */
+    by: PotentialScore;
+    scores: EventScores;
+    /** Last season's stats, once highs are picked. */
+    season: SeasonStats | null;
+    /** The same scores for a gymnast's row. Undefined leaves the row on averages. */
+    row: (g: Gymnast) => RowStats | undefined;
+}
+
+/** Which scores scoring potential goes by. One for a whole page, so its numbers always agree. */
+export function usePotentialChoice(): PotentialChoice {
+    const toast = useToast();
+    const [picked, pick] = useState<PotentialScore>('average');
+    const season = useSeasonStats(picked === 'high', () => {
+        pick('average');
+        toast('Season highs didn’t load. Check your connection and try again.', 'warning');
+    });
+    const shown = useRef<PotentialScore>('average');
+    if (picked !== 'high' || season) shown.current = picked;
+    const by = shown.current;
+    return useMemo(() => ({ picked, pick, by, scores: eventScores(by, season), season, row: (g) => (by === 'average' ? undefined : rowStats(g, by, 'all', season, undefined, hasScores(g))) }), [picked, by, season]);
+}
+
+const OPTIONS = SCORE_CHOICES.flatMap(({ value, icon }) => (value in POTENTIAL_SCORES ? { value: value as PotentialScore, label: POTENTIAL_SCORES[value as PotentialScore].label, icon } : []));
+
+/** Average, NQS or season high. */
+export const PotentialPicker = ({ choice }: { choice: PotentialChoice }) => (
+    <div className="sp__by" role="group" aria-label="Scores to use for scoring potential">
+        <Dropdown options={OPTIONS} value={choice.picked} onChange={choice.pick} />
+    </div>
+);
+
+export const points = (v: number) => (v > 0 ? v.toFixed(2) : '–');
+
+const note = (by: PotentialScore, countScore: number, side: boolean) => {
+    const { one, many } = POTENTIAL_SCORES[by];
+    const which = countScore === 1 ? `best ${AVERAGES_SEASON} ${one}` : `best ${countScore} ${many} from ${AVERAGES_SEASON}`;
+    return `In a week, ${side ? 'adding up every team’s' : 'using the'} ${which} on each event.`;
+};
+
+interface Props {
+    /** How many scores count on each event. */
+    countScore: number;
+    choice: PotentialChoice;
+}
+
+/** What a team could score in a week: the best scores on each event, as many as the league counts. */
+export function ScoringPotential({ gymnasts, upCount, countScore, choice }: Props & { gymnasts: Gymnast[]; /** How many go up on each event. */ upCount: number }) {
+    const { events, total } = teamPotential(gymnasts, countScore, choice.scores);
+    return <PotentialBox total={total} events={events} upCount={upCount} choice={choice} note={note(choice.by, countScore, false)} />;
+}
+
+export interface SideTeam {
+    team: DraftTeam;
+    roster: Gymnast[];
+    /** What to call it: "You" or its name. */
+    name: string;
+}
+
+/** The same for a whole side, then each of its teams and what they're still missing. Gymnasts only count for their own team, so gaps are never added up. */
+export function SidePotential({ name, teams, countScore, choice, onTeam }: Props & { name: string; teams: SideTeam[]; onTeam?: (id: number) => void }) {
+    const side = sidePotential(teams.map((t) => t.roster), countScore, choice.scores);
+    const rows = teams.map((t, i) => ({ ...t, potential: side.teams[i] })).sort((a, b) => b.potential.total - a.potential.total);
+    const gaps = rows.some((r) => EVENTS.some((e) => r.potential.events[e].short > 0));
     return (
-        <PotentialBox
-            total={total}
-            events={EVENTS.map((e) => ({ e, ...events[e] }))}
-            upCount={upCount}
-            note={countScore === 1 ? `In a week, using the best ${AVERAGES_SEASON} average on each event.` : `In a week, using the best ${countScore} averages from ${AVERAGES_SEASON} on each event.`}
-        />
+        <PotentialBox total={side.total} events={side.events} choice={choice} note={note(choice.by, countScore, true)}>
+            <table className="st">
+                <caption className={gaps ? undefined : 'sr-only'}>{gaps ? `Gymnasts still needed for ${countScore} ${countScore === 1 ? 'score' : 'scores'} an event` : name}</caption>
+                <thead className={gaps ? undefined : 'sr-only'}>
+                    <tr>
+                        <th scope="col">
+                            <span className="sr-only">Team</span>
+                        </th>
+                        {gaps &&
+                            EVENTS.map((e) => (
+                                <th key={e} scope="col" abbr={EVENT_LONG[e]}>
+                                    {EVENT_SHORT[e]}
+                                </th>
+                            ))}
+                        <th scope="col">Potential</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map(({ team, name, potential }) => {
+                        const who = (
+                            <>
+                                <TeamBadge color1={team.color1} color2={team.color2} size="sm" />
+                                <span>{name}</span>
+                            </>
+                        );
+                        return (
+                            <tr key={team.id}>
+                                <th scope="row">
+                                    {onTeam ? (
+                                        <button type="button" className="st__team" onClick={() => onTeam(team.id)}>
+                                            {who}
+                                        </button>
+                                    ) : (
+                                        <span className="st__team">{who}</span>
+                                    )}
+                                </th>
+                                {gaps &&
+                                    EVENTS.map((e) => {
+                                        const { short } = potential.events[e];
+                                        return <td key={e}>{short > 0 ? <strong>{short}</strong> : <span className="st__ok"><CheckIcon size={14} /><span className="sr-only">None</span></span>}</td>;
+                                    })}
+                                <td className="st__score">{points(potential.total)}</td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+            {gaps && <p className="tr-fine sp__note">Each team scores only its own gymnasts. Leave one for a teammate if she helps them more, and they pick before the other side does.</p>}
+        </PotentialBox>
     );
 }
 
-/** The same for a whole side: its teams' scoring potentials added up, the way a side's score is its teams' scores added up. */
-export function SidePotential({ rosters, upCount, countScore }: { /** Each team's gymnasts. */ rosters: Gymnast[][]; upCount: number; countScore: number }) {
-    const teams = rosters.map((r) => teamPotential(r, countScore));
-    const sum = (of: (t: (typeof teams)[number]) => number) => teams.reduce((n, t) => n + of(t), 0);
-    return (
-        <PotentialBox
-            total={sum((t) => t.total)}
-            events={EVENTS.map((e) => ({ e, up: sum((t) => Math.min(t.events[e].up, upCount)), score: sum((t) => t.events[e].score), short: sum((t) => t.events[e].short) }))}
-            upCount={upCount * rosters.length}
-            note={countScore === 1 ? `In a week, adding up every team’s best ${AVERAGES_SEASON} average on each event.` : `In a week, adding up every team’s best ${countScore} averages from ${AVERAGES_SEASON} on each event.`}
-        />
-    );
+interface BoxEvent {
+    score: number;
+    up?: number;
+    short?: number;
+    unscored: number;
 }
 
-function PotentialBox({ total, events, upCount, note }: { total: number; events: { e: Event; up: number; score: number; short: number }[]; upCount: number; note: string }) {
+function PotentialBox({ total, events, upCount, choice, note, children }: { total: number; events: Record<Event, BoxEvent>; upCount?: number; choice: PotentialChoice; note: string; /** Goes between the total and the events. */ children?: ReactNode }) {
     return (
         <div className="ea sp">
-            <p className="ea__label sp__head">
-                Scoring potential
-                <strong>{total > 0 ? total.toFixed(2) : '–'}</strong>
-            </p>
+            <div className="ea__label sp__head">
+                <span className="sp__title">Scoring potential</span>
+                <strong>{points(total)}</strong>
+                <PotentialPicker choice={choice} />
+            </div>
+            {children}
             <ul className="ea__events" aria-label="Scoring potential by event">
-                {events.map(({ e, up, score, short }) => (
-                    <li key={e}>
-                        <span className="ea__event">
-                            {EVENT_SHORT[e]} <strong>{`${up}/${upCount}`}</strong>
-                        </span>
-                        <span className="sp__score">{score > 0 ? score.toFixed(2) : '–'}</span>
-                        {short > 0 && <span className="sp__short">Needs {short} more</span>}
-                    </li>
-                ))}
+                {EVENTS.map((e) => {
+                    const { up, score, short, unscored } = events[e];
+                    return (
+                        <li key={e}>
+                            <span className="ea__event">
+                                {EVENT_SHORT[e]} {upCount && <strong>{`${up}/${upCount}`}</strong>}
+                            </span>
+                            <span className="sp__score">{points(score)}</span>
+                            {Boolean(short) && <span className="sp__short">Needs {short} more</span>}
+                            {unscored > 0 && <span className="sp__short">Missing {unscored} NQS</span>}
+                        </li>
+                    );
+                })}
             </ul>
             <p className="tr-fine sp__note">
                 {note}
+                {EVENTS.some((e) => events[e].unscored > 0) && ' It takes six scores to get an NQS, so not everyone has one.'}
             </p>
         </div>
     );

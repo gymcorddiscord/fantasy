@@ -833,7 +833,7 @@ export function FreeAgentPicker({
     });
     const loadingStats = needsSeason && !seasonStats;
     /** Sorted by something other than averages or name. While scores load, the list stays as it is. */
-    const stat = sort === 'scores' || sort === 'name' || loadingStats ? null : sort;
+    const stat = sort === 'scores' || sort === 'name' || sort === 'order' || loadingStats ? null : sort;
     const statsFor = (g: Gymnast) => (stat ? rowStats(g, stat, event, seasonStats, clubHighs.get(g.id), hasScores(g)) : undefined);
     // Someone just added stays in place, marked Added, so a quick second tap can't add whoever moves up.
     const [justAdded, setJustAdded] = useState<ReadonlySet<number>>(new Set());

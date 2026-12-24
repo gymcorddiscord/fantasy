@@ -13,7 +13,7 @@
 .rp__share:hover { background: var(--border-default); }
 .rp__body { margin-top: 8px; }
 /* The line you tap already has the total. */
-.rp__body .sp__head { display: none; }
+.rp__body .sp__head :is(.sp__title, strong) { display: none; }
 .roster-side .ea { margin: 0; }
 .roster-side .ea__events li { background: var(--bg-2); }
 .roster-side .sp__short { white-space: normal; text-align: center; }

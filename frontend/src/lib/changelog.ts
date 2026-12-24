@@ -111,6 +111,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.150', date: '2026-12-24', changes: [
         'Sharing from a locked week on Lineups now makes a picture of how your team did: your score and place that week, your best routine and event, and every score that counted.'
     ] },
+    { version: 'v0.3.149', date: '2026-12-24', changes: [
+        'Scoring potential can go by average, NQS or season high: in a live draft, on the finished draft page and beside your roster.',
+        'In a Versus league\u2019s live draft, both sides\u2019 scoring potential shows while you pick. Tap them to see which events each teammate still needs gymnasts for.',
+        'The finished draft page shows your side\u2019s scoring potential along with yours.',
+        'You can sort and filter your draft list. The draft still goes by your own order.'
+    ] },
     { version: 'v0.3.148', date: '2026-12-24', changes: [
         'In Versus and Duel leagues, a missed lineup no longer sinks your partner or your side. When the week locks, the site fills any event a player left empty with their top healthy gymnasts. Lineups shows which events it filled.',
         'Versus and Duel leagues no longer remove a team for missing 3 lineups in a row.'

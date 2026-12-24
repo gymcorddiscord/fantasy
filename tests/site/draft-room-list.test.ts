@@ -86,9 +86,9 @@ test('a Versus side shows its teams’ scoring potential added up', async ({ vis
     await page.getByRole('tab', { name: 'Team', exact: true }).click();
     await page.getByRole('tab', { name: 'Sun Team' }).click();
     await expect(page.locator('.ld-teampick button').first()).toHaveText(/Sun Team \(your side\)/);
-    const rows = page.locator('.ld-sideteams li');
+    const rows = page.locator('.st tbody tr');
     await expect(rows).toHaveCount(2);
-    const each = (await page.locator('.ld-sideteams__score').allTextContents()).map((t) => Number(t) || 0);
+    const each = (await page.locator('.st__score').allTextContents()).map((t) => Number(t) || 0);
     expect(Number(await page.locator('.sp__head strong').textContent())).toBeCloseTo(each[0] + each[1], 1);
     expect(each[0]).toBeGreaterThan(0);
     await fitsAcross(page);
@@ -137,4 +137,140 @@ test('clearing the list on the Draft tab', async ({ visit, db }) => {
     await expect.poll(() => listed(db, league.host.id)).toBe(0);
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(() => listed(db, league.host.id)).toBe(2);
+});
+
+/** Nobody on event e for some gymnasts, and an NQS for only some. */
+async function mixed(page: any) {
+    await page.route('**/rest/v1/gymnasts?*', async (route: any) => {
+        const response = await route.fetch();
+        const rows = await response.json();
+        if (!Array.isArray(rows)) return route.fulfill({ response });
+        for (const g of rows) {
+            if (g.id % 2 === 0) Object.assign(g, { beam_avg: null, competes_beam: false, is_all_around: false });
+            for (const e of ['vault', 'bars', 'beam', 'floor']) g[`${e}_nqs`] = g.id % 3 === 0 && g[`${e}_avg`] != null ? 9.5 + g.id / 1000 : null;
+        }
+        await route.fulfill({ response, json: rows });
+    });
+}
+
+test('both sides show while you pick, with what each teammate still needs', async ({ visit, db }) => {
+    const { league, teams, page } = await underWay(db, visit, { format: 'versus', side_names: ['Sun', 'Moon'], up_count: 3, count_score: 2 });
+    await db.query(`select set_config('gymcord.groups', 'on', false)`);
+    for (const [i, t] of teams.entries()) await db.query('update league_members set group_no = $2 where id = $1', [t.id, 1 + (i % 2)]);
+    await db.query(`select set_config('gymcord.groups', '', false)`);
+    await mixed(page);
+    await page.reload();
+    for (let i = 0; i < 3; i++) await db.query('select live_draft_autopick($1)', [league.id]);
+    const line = page.getByRole('button', { name: /^(Potential|By NQS|By high)/ });
+    await expect(line).toContainText(/Sun Team .*Moon Team /);
+    await fitsAcross(page);
+    await line.click();
+    const table = page.getByRole('table', { name: 'Gymnasts still needed for 2 scores an event' });
+    await expect(table.locator('tbody tr')).toHaveCount(2);
+    // Each team has its own gaps. Nothing adds them up.
+    await expect(table.locator('tbody td strong').first()).toBeVisible();
+    await expect(page.locator('.sp .ea__event strong')).toHaveCount(0);
+
+    const total = page.locator('.sp__head strong');
+    const average = await total.innerText();
+    await page.locator('.sp__by button').first().click();
+    await page.getByRole('option', { name: 'NQS' }).click();
+    await expect(total).not.toHaveText(average);
+    // The line up top and the total always agree.
+    await expect(line).toContainText(await total.innerText());
+    await page.locator('.sp__by button').first().click();
+    await page.getByRole('option', { name: 'Season high' }).click();
+    await expect(page.getByText(/season highs from 2026/)).toBeVisible();
+    await fitsAcross(page);
+    expect(await problems(page)).toEqual([]);
+});
+
+test('sorting and filtering your draft list leaves its order alone', async ({ visit, db }) => {
+    const { league, page } = await underWay(db, visit);
+    await mixed(page);
+    await page.reload();
+    const saved = async () => (await db.query('select gymnast_id from draft_list_entries where league_member_id = $1 order by rank', [league.host.id])).rows.map((r: any) => r.gymnast_id);
+    const before = await saved();
+    await page.getByRole('tab', { name: /^Draft list/ }).click();
+    const rows = page.locator('.ld-mylist li');
+    await expect(rows).toHaveCount(15);
+    const bar = page.locator('.dl-search');
+    await bar.getByRole('button', { name: /^Sort and filters/ }).click();
+    await page.getByRole('button', { name: /^Sort by:/ }).click();
+    await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'NQS' }).click();
+    await bar.getByRole('button', { name: /^Show 15/ }).click();
+    // 75 has the best NQS and is 15th on the list.
+    await expect(rows.first().locator('.dl-rank')).toHaveText('15');
+    await expect(page.locator('.ld-mylist .dls__grip')).toHaveCount(0);
+    await expect(bar.getByText('The draft still goes by the numbers.')).toBeVisible();
+    expect(await saved()).toEqual(before);
+
+    await bar.getByRole('button', { name: /^Sort and filters/ }).click();
+    await page.getByRole('button', { name: 'Beam', exact: true }).click();
+    await bar.getByRole('button', { name: /^Show 8/ }).click();
+    await expect(rows).toHaveCount(8);
+    await fitsAcross(page);
+
+    // A typed number still moves her on the whole list.
+    await page.getByRole('button', { name: /^Number 15,/ }).click();
+    await page.keyboard.type('1');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await saved())[0]).toBe(before[14]);
+    await bar.getByRole('button', { name: 'Remove filter: Beam' }).click();
+    await bar.getByRole('button', { name: 'Stop sorting by NQS' }).click();
+    await expect(rows).toHaveCount(15);
+    await expect(rows.first().locator('.dl-rank')).toHaveText('1');
+    await expect(page.locator('.ld-mylist .dls__grip')).toHaveCount(15);
+});
+
+test('hard mode shows no side scores, and the list only sorts by name', async ({ visit, db }) => {
+    const { page, league } = await underWay(db, visit, { hard_mode: true });
+    for (let i = 0; i < 3; i++) await db.query('select live_draft_autopick($1)', [league.id]);
+    await page.getByRole('tab', { name: /^Draft list/ }).click();
+    await expect(page.locator('.ld-sides')).toHaveCount(0);
+    await page.locator('.dl-search').getByRole('button', { name: /^Sort and filters/ }).click();
+    await expect(page.getByRole('group', { name: 'Event' })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Sort by:/ }).click();
+    await expect(page.getByRole('group', { name: 'Sort by' }).getByRole('button')).toHaveText(['Your order', 'Last name, A to Z']);
+    await page.getByRole('tab', { name: 'Team', exact: true }).click();
+    await expect(page.locator('.sp, .sp__by')).toHaveCount(0);
+});
+
+/** How far each event's letters are from the scores under them, in px. */
+const drift = (page: any, list: string) =>
+    page.evaluate((list: string) => {
+        const heads = [...document.querySelectorAll('.ev-heads span')].filter((x) => x.getClientRects().length > 0);
+        const right = (x: Element) => x.getBoundingClientRect().right;
+        return ['vault', 'bars', 'beam', 'floor'].map((e, i) => Math.round(right(heads[i]) - right(document.querySelector(`${list} .tr-g__ev--${e}`)!)));
+    }, list);
+
+test('event letters sit over their scores, with the drag dots or without', async ({ visit, db }, info) => {
+    const { page, league } = await underWay(db, visit);
+    const sortByName = async () => {
+        const bar = page.locator('.dl-search');
+        await bar.getByRole('button', { name: /^Sort and filters/ }).click();
+        await page.getByRole('button', { name: /^Sort by:/ }).click();
+        await page.getByRole('button', { name: 'Last name, A to Z' }).click();
+        await bar.getByRole('button', { name: /^Show/ }).click();
+    };
+    const near = async (list: string) => { const d = await drift(page, list); console.log(info.project.name, list, d); expect.soft(Math.max(...d.map(Math.abs))).toBeLessThanOrEqual(3); };
+    // Beside the pool on a computer, rows show one total instead.
+    if (info.project.name === 'phone') {
+        await page.getByRole('tab', { name: /^Draft list/ }).click();
+        await near('.ld-mylist');
+        await sortByName();
+        await near('.ld-mylist');
+        await db.query('select live_draft_autopick($1)', [league.id]);
+        await page.getByRole('tab', { name: 'Team', exact: true }).click();
+        await page.locator('.ld-teampick button').first().click();
+        await page.getByRole('option').filter({ hasNotText: '(you)' }).first().click();
+        await page.waitForTimeout(500);
+    }
+    const auto = await addLeague(db, league.host.player, { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g - 60 from generate_series(61, 80) g', [auto.host.id]);
+    await page.goto(`/fantasy/#/leagues/${auto.host.id}/draft`);
+    await expect(page.locator('.dls__list li').first()).toBeVisible();
+    await near('.dls__list');
+    await sortByName();
+    await near('.dls__list');
 });
