@@ -13,7 +13,7 @@ import { Landing } from './pages/Landing';
 import { MembersOnly } from './pages/MembersOnly';
 import { IS_TEST_SITE } from './lib/season';
 import { LIVE_DRAFTS } from './lib/liveDraft';
-import { createLink, takePendingCreate, takePendingJoinCode, takePendingLeague } from './lib/pendingJoin';
+import { createLink, takePendingCreate, takePendingJoinCode, takePendingLeague, takePendingStats } from './lib/pendingJoin';
 import { api } from './lib/api';
 import { leagueStartPage } from './lib/predraft';
 import { ReactElement, Suspense, useEffect, useState } from 'react';
@@ -33,6 +33,7 @@ const CreateLeague = lazyPage(() => import('./pages/CreateLeague'), 'CreateLeagu
 const JoinLeague = lazyPage(() => import('./pages/JoinLeague'), 'JoinLeague');
 const LeagueLink = lazyPage(() => import('./pages/LeagueLink'), 'LeagueLink');
 const CreateLink = lazyPage(() => import('./pages/CreateLink'), 'CreateLink');
+const StatsLogin = lazyPage(() => import('./pages/StatsLogin'), 'StatsLogin');
 const ViewLeague = lazyPage(() => import('./pages/ViewLeague'), 'ViewLeague');
 const AddGymnasts = lazyPage(() => import('./pages/AddGymnasts'), 'AddGymnasts');
 const Lineups = lazyPage(() => import('./pages/Lineups'), 'Lineups');
@@ -76,12 +77,13 @@ function PageLoader() {
     );
 }
 
-function RequireAuth({ children }: { children: ReactElement }) {
+/** `login` is what people see who aren't logged in. Without it they go to the front page. */
+function RequireAuth({ children, login = <Navigate to="/" replace /> }: { children: ReactElement; login?: ReactElement }) {
     const { user, outsider, loading } = useAuth();
     if (DEV_BYPASS_AUTH) return children;
     if (loading) return <PageLoader />;
     if (outsider) return <MembersOnly />;
-    if (!user) return <Navigate to="/" replace />;
+    if (!user) return login;
     return children;
 }
 
@@ -128,6 +130,10 @@ function useDefaultLeagueTarget(): string | null | undefined {
             const pendingCreate = takePendingCreate();
             if (pendingCreate !== null) {
                 if (!cancelled) setTarget(createLink(pendingCreate));
+                return;
+            }
+            if (takePendingStats()) {
+                if (!cancelled) setTarget('/gymnasts');
                 return;
             }
             // Signed-in people never see the Home dashboard. League members
@@ -298,14 +304,13 @@ function Shell() {
                             <Route
                                 path="/gymnasts"
                                 element={
-                                    <RequireAuth>
+                                    <RequireAuth login={<StatsLogin />}>
                                         <Gymnasts />
                                     </RequireAuth>
                                 }
                             />
-                            {/* Same gymnast pool, readable without signing in: the
-                                gymnasts, ncaa_teams and score tables are public. */}
-                            <Route path="/public/gymnasts" element={<Gymnasts />} />
+                            {/* Gymnast stats used to be open to everyone here. Old links go to the page members see. */}
+                            <Route path="/public/gymnasts" element={<Navigate to="/gymnasts" replace />} />
                             <Route
                                 path="/admin"
                                 element={

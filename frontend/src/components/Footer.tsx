@@ -47,7 +47,7 @@ export function Footer() {
     const { user } = useAuth();
     const { pathname } = useLocation();
     const resources: FooterLink[] = [
-        { label: 'Gymnast stats', href: user ? '#/gymnasts' : '#/public/gymnasts', icon: AnalyticsIcon },
+        ...(user ? [{ label: 'Gymnast stats', href: '#/gymnasts', icon: AnalyticsIcon }] : []),
         ...(isInstalled() ? [] : [{ label: 'Add to your phone', href: '#/add-to-phone', icon: DownloadSimpleIcon }])
     ];
     const about: FooterLink[] = [

@@ -5,7 +5,7 @@ import { expect, test, type Moment } from './fixtures';
 test('pages anyone can open', async ({ visit }) => {
     const page = await visit('/');
     const found: string[] = [];
-    for (const path of ['/', '/why', '/faq', '/public/gymnasts', '/feedback', '/credits', '/updates', '/add-to-phone']) {
+    for (const path of ['/', '/why', '/faq', '/gymnasts', '/feedback', '/credits', '/updates', '/add-to-phone']) {
         await page.goto(`/fantasy/#${path}`);
         found.push(...(await problems(page, path)));
     }
@@ -43,8 +43,14 @@ test('screen readers hear which league and page is open', async ({ visit, db }) 
     await expect(nav.locator('[aria-current="page"]')).toHaveText('Trades');
 });
 
-test('the keyboard opens a gymnast from the stats table', async ({ visit }) => {
-    const page = await visit('/public/gymnasts');
+test('the stats page', async ({ visit, db }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await expect(page.getByRole('button', { name: /^View performance detail/ }).first()).toBeVisible();
+    expect(await problems(page, '/gymnasts')).toEqual([]);
+});
+
+test('the keyboard opens a gymnast from the stats table', async ({ visit, db }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     const name = page.getByRole('button', { name: /^View performance detail/ }).first();
     await name.focus();
     await page.keyboard.press('Enter');

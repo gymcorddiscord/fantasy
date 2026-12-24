@@ -131,7 +131,7 @@ describe('scores', () => {
 
     it('never include sample scores on the live site', async () => {
         await t.db.query(`insert into sample_scores (id, gymnast_id, event, season_year, week_number, score, meet_date) values (1, 1, 'vault', 2027, 0, 9.999, '2027-01-03')`);
-        const look = (testSite: boolean) => t.as(null, `select 1 from gymnast_event_week_scores where score = 9.999`, [], { testSite });
+        const look = (testSite: boolean) => t.as(host, `select 1 from gymnast_event_week_scores where score = 9.999`, [], { testSite });
         expect(await look(false)).toEqual([]);
         expect(await look(true)).toHaveLength(1);
     });
