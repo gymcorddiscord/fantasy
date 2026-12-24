@@ -3,8 +3,8 @@
 .roster-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .roster-side:empty { display: none; }
 .rp__top { display: flex; align-items: center; gap: 12px; }
-.rp__toggle { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 0 10px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 0.875rem; font-weight: 700; text-align: left; cursor: pointer; }
-.rp__toggle strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.rp__toggle { display: flex; flex: 1; align-items: center; flex-wrap: wrap; gap: 0 10px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; text-align: left; cursor: pointer; }
+.rp__toggle strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 16px; font-variant-numeric: tabular-nums; }
 .rp__toggle strong::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 4px 4px 12px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .rp__toggle[aria-expanded='true'] strong::after { margin-bottom: 0; transform: rotate(225deg); }
 .rp__share { flex: none; display: grid; place-items: center; position: relative; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--bg-3); color: var(--text-primary); cursor: pointer; }
@@ -33,7 +33,7 @@
 .rl-find:hover, .rl-find[aria-expanded='true'] { color: var(--text-primary); }
 /* Room between the events, so four scores don't read as one long number. */
 :is(.roster-page--ready, .draft-page) .dls { --ev-gap: 24px; }
-.rl-reset { padding: 0; min-height: 32px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 0.85rem; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.rl-reset { padding: 0; min-height: 32px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; text-decoration: underline; cursor: pointer; }
 .rl-placeholders li { min-height: 44px; padding-left: 8px; color: var(--text-secondary); }
 /* What comes after the scores is the X, or nothing once rosters lock. The draft list has drag dots there too. */
 .roster-page--ready .dls { --ev-end: 48px; }
@@ -50,11 +50,11 @@
     .draft-page .dls { --ev-gap: clamp(4px, calc((100vw - 180px - 4 * var(--ev)) / 3), 38px); }
     .roster-page--ready .dls { --ev-end: 36px; padding: 16px 12px 16px 16px; }
     .roster-page--ready .tr-g:has(.tr-g__evs) { grid-template-columns: auto minmax(0, 1fr); }
-    .roster-page--ready .tr-g:has(.tr-g__evs) > :first-child { align-self: start; margin-top: 4px; }
+    .roster-page--ready .tr-g:has(.tr-g__evs) > :first-child { align-self: center; }
     .roster-page--ready .tr-g:has(.tr-g__evs) :is(.tr-g__school, .tr-g__aa) { display: inline; }
     /* The scores have the line to themselves, so they can start under the logo. */
     :is(.roster-page--ready, .draft-page) .dls .tr-g:has(.tr-g__evs) .tr-g__evs { grid-column: 1 / -1; justify-content: end; }
-    :is(.roster-page--ready, .draft-page) .dls .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1; }
+    :is(.roster-page--ready, .draft-page) .dls .tr-g:has(.tr-g__evs) > :first-child { grid-area: 1 / 1 / 3 / 2; }
     /* No room beside the events, so it goes under them. */
     .rl-heads:has(.rl-reset) { flex-wrap: wrap; row-gap: 0; }
     .rl-heads .rl-reset { order: 1; }
@@ -69,7 +69,7 @@
 .si { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .si__image { display: block; max-width: 100%; max-height: calc(100dvh - var(--test-banner-h, 0px) - 270px); border-radius: var(--radius-md); }
 .si__wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 320px; }
-.si__done { min-height: 1.4em; margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
+.si__done { min-height: 1.4em; margin: 0; font-size: 14px; color: var(--text-secondary); }
 @media (max-width: 760px) { .gds-dialog:has(.si) .gds-dialog__actions .gds-button { flex: 1; } }
 @media (max-width: 360px) { .gds-dialog:has(.si) .gds-dialog__actions .gds-button { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; } }
 /* The smallest phones: the scores reach under the number, so it sits up beside the name. */

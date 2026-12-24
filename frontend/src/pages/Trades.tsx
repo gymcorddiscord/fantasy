@@ -91,7 +91,7 @@ function averageLabel(g: Gymnast, event: EventPick): string | null {
     return avg == null ? null : `${(Math.round(avg * 100 + 1e-6) / 100).toFixed(2)} AVG`;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, stats }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Shown in place of her averages. */ stats?: RowStats; }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, logoOnly, stats }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** Shown in place of her averages. */ stats?: RowStats; }) {
     const contrib = useContext(ContribContext);
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
     const scores = stats?.events ?? g.eventAverages;
@@ -99,6 +99,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
     const avg = !stats ? averageLabel(g, event) : statScore != null && !stats.single ? `${fmtScore(statScore)} ${stats.unit}` : null;
     const clubHigh = stats ? stats.single?.score : oneScore && avg == null && club ? clubHighLabel(club, event) : null;
     const events = EVENTS.filter((e) => g.events[e]).map((e) => EVENT_SHORT[e]);
+    const about = [!logoOnly && g.team.shortName, year && g.classYear].filter(Boolean);
     const injured = Boolean(g.injuryStatus && g.injuryStatus !== 'healthy');
     const total = !aaTotal || stats?.single ? null : stats ? stats.aa : EVENTS.every((e) => g.eventAverages[e] != null) ? eventTotal(g) : null;
     // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
@@ -132,14 +133,11 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                     )}
                 </span>
                 <span className="tr-g__sub">
-                    <span className="tr-g__school">
-                        {g.team.shortName}
-                        {year && g.classYear && ` · ${g.classYear}`}
-                    </span>
+                    {about.length > 0 && <span className="tr-g__school">{about.join(' · ')}</span>}
                     {event !== 'all' && events.length > 0 && ` · ${events.length === 4 ? 'AA' : events.join(' ')}`}
                     {event === 'all' && (total != null || (g.events.allAround && !stats)) && (
                         <span className="tr-g__aa">
-                            <span className="tr-g__dot"> · </span>AA{total != null && ` ${(Math.round(total * 100 + 1e-6) / 100).toFixed(2)}`}
+                            {about.length > 0 && <span className="tr-g__dot"> · </span>}AA{total != null && ` ${(Math.round(total * 100 + 1e-6) / 100).toFixed(2)}`}
                         </span>
                     )}
                     {injured && !injuryIcon && <span className="tr-inj"> · injured</span>}

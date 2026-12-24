@@ -1,9 +1,9 @@
 /* Posting a league on Discord: the invitation, the preview and the form. */
 .ac { position: relative; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; text-align: left; background: var(--bg-1); border: 1px solid var(--border-default); border-radius: var(--radius-lg); }
 .ac h2, .ac p { margin: 0; }
-.ac h2 { font-size: 1.05rem; font-weight: 800; }
-.ac p { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; }
-.ac .ls-fine { font-size: 0.8rem; }
+.ac h2 { font-size: 16px; font-weight: 700; }
+.ac p { color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+.ac .ls-fine { font-size: 12px; }
 .ac__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ac__close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
 .ac__close svg { width: var(--x-close); height: var(--x-close); }
@@ -13,28 +13,28 @@
 .li .ac, .roster-page > .ac { margin-top: 12px; }
 
 /* Looks like Discord in both themes, because that's what it's a picture of. */
-.dp { display: flex; gap: 12px; padding: 14px; border-radius: var(--radius-md); background: #313338; color: #dbdee1; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 0.88rem; line-height: 1.4; text-align: left; }
+.dp { display: flex; gap: 12px; padding: 14px; border-radius: var(--radius-md); background: #313338; color: #dbdee1; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.4; text-align: left; }
 .dp p, .ac .dp p { margin: 0; white-space: pre-line; color: inherit; font-size: inherit; line-height: inherit; overflow-wrap: anywhere; }
 .dp strong, .dp__name, .ac .dp .dp__name, .dp__title, .ac .dp .dp__title { color: #f2f3f5; font-weight: 700; }
 .dp__avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; }
 .dp__main { min-width: 0; flex: 1; }
-.dp__app { margin-left: 3px; padding: 1px 5px; border-radius: 4px; background: #5865f2; color: #fff; font-size: 0.65rem; font-weight: 600; vertical-align: 1px; }
+.dp__app { margin-left: 3px; padding: 1px 5px; border-radius: 4px; background: #5865f2; color: #fff; font-size: 12px; font-weight: 400; vertical-align: 1px; }
 .dp__embed { margin: 6px 0 8px; padding: 12px 14px; border-left: 4px solid #1e1f22; border-radius: 4px; background: #2b2d31; display: flex; flex-direction: column; gap: 10px; }
 .dp--short .dp__embed { gap: 4px; padding: 10px 12px; }
-.dp__title { font-size: 1rem; }
+.dp__title { font-size: 16px; }
 .dp__hint, .ac .dp .dp__hint { color: #949ba4; font-style: italic; }
 .dp__time { padding: 0 3px; border-radius: 3px; background: #3f4147; }
-.dp__footer { color: #b5bac1; font-size: 0.76rem; }
-.dp__button { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 8px; background: #4e5058; color: #fff; font-weight: 600; }
+.dp__footer { color: #b5bac1; font-size: 12px; }
+.dp__button { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 8px; background: #4e5058; color: #fff; font-weight: 400; }
 
 .gds-dialog:has(.af) { width: min(920px, calc(100vw - 32px)); max-width: none; }
 .gds-dialog:has(.af--one) { width: min(520px, calc(100vw - 32px)); }
 .af { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 28px; align-items: start; }
 .af--one { grid-template-columns: minmax(0, 1fr); }
-.af__intro { grid-column: 1 / -1; margin: 0; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; }
+.af__intro { grid-column: 1 / -1; margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
 .af__intro strong { color: var(--text-primary); }
 .af__preview { display: flex; flex-direction: column; gap: 10px; }
-.af__what { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); font-size: 0.86rem; line-height: 1.45; }
+.af__what { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
 .af__done { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 .af__done .af__what { text-align: left; align-self: stretch; }
 @media (max-width: 760px) {

@@ -15,6 +15,7 @@ export type Tip =
     | 'draft-list-guide' // the draft list pop-up, the first time it opens
     | 'practice-week' // the note on the Leaderboard that the practice week doesn't count
     | 'lineup-menus' // the glow on the two Lineups menus
+    | 'team-lineup-hint' // "Tap a team to see its lineup", on the Leaderboard on phones
     | `drafted:${number}` // "Your team is drafted", by membership id
     | `draft-confetti:${number}` // confetti on the finished live draft, by membership id
     | `announce-card:${number}` // "Looking for players?", by league id

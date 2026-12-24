@@ -82,7 +82,8 @@ test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) =
         and (select count(*) from gymnasts x where x.first_name = g.first_name and x.last_name = g.last_name) = 1 order by id limit 2`);
     const [one, two] = rows.map((r) => r.name);
     const page = await visit('/public/gymnasts');
-    await page.getByRole('button', { name: 'Hide taken gymnasts' }).click();
+    await page.getByRole('button', { name: 'More options' }).click();
+    await page.getByRole('menuitem', { name: 'Hide taken gymnasts' }).click();
     await page.getByLabel(/^Gymnast names/).fill(`1. ${one}\n2) ${two}\nZzyzx Qwertyuiop`);
     await page.getByRole('button', { name: 'Find these gymnasts' }).click();
     await expect(page.getByText('Found 2 of 3.')).toBeVisible();
@@ -100,7 +101,25 @@ test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) =
     await page.getByRole('button', { name: `Put back ${one}` }).click();
     await page.getByRole('button', { name: 'Show everyone again' }).click();
     await expect(row(page, one)).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Hide taken gymnasts' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /taken gymnasts? hidden/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Undo' }).last().click();
     await expect(page.getByRole('button', { name: '1 taken gymnast hidden' })).toBeVisible();
+});
+
+test('the top of the page is short, and nothing in it wraps or overlaps', async ({ visit, isMobile }) => {
+    const page = await visit('/public/gymnasts');
+    await expect(page.getByRole('link', { name: 'Back', exact: true })).toBeVisible();
+    for (const width of isMobile ? [320, 360, 390, 430] : [800, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const top = async (s: string) => (await page.locator(s).first().boundingBox())!;
+        const [title, search, filters, events, table] = [await top('.gt-top'), await top('.gt-search'), await top('.gt-bar .pf__button[aria-expanded]'), await top('.gt-bar .gds-segmented'), await top('.gymnast-table')];
+        expect(Math.abs(search.y - filters.y), `search and filters line up at ${width}`).toBeLessThanOrEqual(1);
+        expect(search.y).toBeGreaterThanOrEqual(title.y + title.height);
+        if (isMobile) {
+            expect(events.width, `the events fill the line at ${width}`).toBeGreaterThan(width - 40);
+            expect((await top('.results-row')).height, `the count is one line at ${width}`).toBeLessThanOrEqual(46);
+            expect(table.y - title.y, `the table starts high up at ${width}`).toBeLessThan(230);
+        }
+        await fitsAcross(page);
+    }
 });

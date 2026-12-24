@@ -2,14 +2,14 @@
 .lb { display: flex; flex-direction: column; gap: 16px; }
 .lb-num { font-family: 'Space Mono', ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
 .lb-error { color: var(--danger); }
-.lb-note { margin: 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--bg-1); border: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 0.9rem; text-wrap: pretty; }
+.lb-note { margin: 0; padding: 10px 14px; border-radius: var(--radius-md); background: var(--bg-1); border: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: 14px; text-wrap: pretty; }
 .lb-note--close { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 0; }
 .lb-note--close p { margin: 0; }
 .lb-note--close button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .lb-note--close svg { width: 14px; height: 14px; } /* the size of its text */
-.lb-champion { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-secondary); font-size: 0.9rem; }
+.lb-champion { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-secondary); font-size: 14px; }
 .lb-champion svg { flex: none; }
-.lb-foot { margin: 0; color: var(--text-tertiary); font-size: 0.8rem; }
+.lb-foot { margin: 0; color: var(--text-tertiary); font-size: 12px; }
 
 /* The two sides' score: Versus only */
 .lb-board {
@@ -20,7 +20,7 @@
 }
 
 /* rank marks: podium places get a filled medal disc, the rest a plain number */
-.lb-rank { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; font-weight: 800; font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-secondary); }
+.lb-rank { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; font-weight: 700; font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-secondary); }
 .lb-rank--1 { background: linear-gradient(135deg, #ffe08a, #f5b400); color: #3a2a00; }
 .lb-rank--2 { background: linear-gradient(135deg, #f1f4f8, #aeb7c4); color: #1d232c; }
 .lb-rank--3 { background: linear-gradient(135deg, #f3c39a, #c07a43); color: #2b1606; }
@@ -28,26 +28,26 @@
 /* desktop table */
 .lb-table-wrap { border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow-x: auto; background: var(--bg-1); }
 .lb-table { width: 100%; border-collapse: collapse; }
-.lb-table th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-tertiary); font-weight: 700; padding: 12px 12px; text-align: left; border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
+.lb-table th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-tertiary); font-weight: 400; padding: 12px 12px; text-align: left; border-bottom: 1px solid var(--border-subtle); white-space: nowrap; }
 .lb-table td { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
 .lb-table tbody tr:last-child td { border-bottom: none; }
 .lb-table tbody tr:hover { background: var(--bg-2); }
 .lb-row--you { background: var(--bg-2); box-shadow: inset 3px 0 0 var(--text-tertiary); }
 .lb-col-rank { width: 56px; text-align: center !important; }
 .lb-col-evt, .lb-col-num { text-align: right !important; white-space: nowrap; }
-.lb-col-evt { color: var(--text-secondary); font-size: 0.88rem; }
-.lb-col-total { font-weight: 700; font-size: 1.02rem; color: var(--text-primary); }
+.lb-col-evt { color: var(--text-secondary); font-size: 14px; }
+.lb-col-total { font-weight: 700; font-size: 16px; color: var(--text-primary); }
 .lb-col-move { width: 70px; }
 .lb-col-view { width: 110px; text-align: right !important; }
 .lb-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .lb-team__text { display: flex; flex-direction: column; min-width: 0; }
 .lb-team__name { font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
-.lb-team__owner { font-size: 0.8rem; color: var(--text-tertiary); }
-.lb-you { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-secondary); }
+.lb-team__owner { font-size: 12px; color: var(--text-tertiary); }
+.lb-you { font-size: 12px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--text-secondary); }
 .lb-weekwin { color: var(--text-secondary); margin-left: 6px; vertical-align: -2px; display: inline-flex; }
-.lb-view { color: var(--brand-primary); font-weight: 700; font-size: 0.85rem; text-decoration: none; white-space: nowrap; }
+.lb-view { color: var(--brand-primary); font-weight: 400; font-size: 14px; text-decoration: none; white-space: nowrap; }
 .lb-view:hover { text-decoration: underline; }
-.lb-move { font-weight: 700; font-size: 0.82rem; white-space: nowrap; }
+.lb-move { font-weight: 400; font-size: 14px; white-space: nowrap; }
 /* Mixed with the text color so small numbers stay readable in both themes. */
 .lb-move--up { color: color-mix(in srgb, var(--success) 80%, var(--text-primary)); }
 .lb-move--down { color: color-mix(in srgb, var(--error) 80%, var(--text-primary)); }
@@ -62,9 +62,9 @@
 .lb-card--you { border-color: var(--text-tertiary); background: var(--bg-2); }
 .lb-card__team { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .lb-card__name { display: flex; align-items: center; gap: 8px; font-weight: 700; min-width: 0; }
-.lb-card__sub { font-size: 0.78rem; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-card__sub { font-size: 12px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lb-card__right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.lb-card__total { font-weight: 700; font-size: 1.05rem; }
+.lb-card__total { font-weight: 700; font-size: 16px; }
 .lb-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 
@@ -72,4 +72,9 @@
     .lb-board { padding: 16px; }
 }
 
-.lb-hint { margin: 0 0 10px; font-size: 0.88rem; color: var(--text-tertiary); }
+.lb-hint { display: flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--text-tertiary); }
+.lb-hint p { margin: 0; }
+/* As big and as gray as the words beside it (Christa), with 44px to tap. */
+.lb-hint__close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.lb-hint__close:hover { color: var(--text-primary); }
+.lb-hint__close svg { width: 14px; height: 14px; }

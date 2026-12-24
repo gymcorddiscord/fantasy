@@ -153,7 +153,7 @@ export function Leaderboard() {
             )}
 
             {grouped && <ViewToggle value={view} onChange={setView} options={[['groups', g.format === 'versus' ? 'Sides' : 'Pairs'], ['all', 'Individual']]} />}
-            {isMobile && <p className="lb-hint">Tap a team to see its lineup.</p>}
+            {isMobile && <TeamHint />}
             {grouped && view === 'groups' ? (
                 <>
                     {g.format === 'versus' ? (
@@ -297,6 +297,28 @@ export function Leaderboard() {
             )}
             <p className="lb-foot">If teams tie, the one with more weekly wins ranks higher, then the one with the better score in the latest week.</p>
         </main>
+    );
+}
+
+/** Phones only: the rows on a computer have their own "View lineup" link. Its X hides it for good, on every device. */
+function TeamHint() {
+    const [open, setOpen] = useState(() => !tipSeen('team-lineup-hint'));
+    if (!open) return null;
+    return (
+        <div className="lb-hint">
+            <p>Tap a team to see its lineup.</p>
+            <button
+                type="button"
+                className="lb-hint__close"
+                aria-label="Close this tip"
+                onClick={() => {
+                    markTipSeen('team-lineup-hint');
+                    setOpen(false);
+                }}
+            >
+                <CloseIcon />
+            </button>
+        </div>
     );
 }
 

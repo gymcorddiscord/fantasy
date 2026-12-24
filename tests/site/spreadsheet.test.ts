@@ -4,9 +4,9 @@ import { addGymnasts, addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
 
 /** Taps a download button and reads the file. None of the made-up names have commas. */
-async function download(page: Page, name: string) {
+async function download(page: Page, name: string, role: 'button' | 'menuitem' = 'button') {
     const waiting = page.waitForEvent('download');
-    await page.getByRole('button', { name }).click();
+    await page.getByRole(role, { name }).click();
     const file = await waiting;
     const [head, ...rows] = (await readFile(await file.path(), 'utf8')).replace('\uFEFF', '').trimEnd().split('\r\n').map((r) => r.split(','));
     return { fileName: file.suggestedFilename(), head, rows };
@@ -15,9 +15,10 @@ async function download(page: Page, name: string) {
 test('Gymnast stats downloads the whole list, as filtered and sorted', async ({ visit }) => {
     const page = await visit('/public/gymnasts');
     const count = async () => Number((await page.locator('.results-count').innerText()).match(/^\d+/)![0]);
-    const button = 'Download this list as a spreadsheet';
-    await expect(page.getByRole('button', { name: button })).toBeVisible();
-    const all = await download(page, button);
+    const button = 'Download as a spreadsheet';
+    const menu = () => page.getByRole('button', { name: 'More options' }).click();
+    await menu();
+    const all = await download(page, button, 'menuitem');
     expect(all.fileName).toMatch(/^gymnast-stats-\d{4}-\d\d-\d\d\.csv$/);
     expect(all.head.slice(0, 2)).toEqual(['Name', 'School']);
     expect(all.head).toContain('VT NQS');
@@ -28,13 +29,15 @@ test('Gymnast stats downloads the whole list, as filtered and sorted', async ({ 
     const school = all.rows[0][1];
     await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(school);
     await expect.poll(count).toBeLessThan(all.rows.length);
-    const some = await download(page, button);
+    await menu();
+    const some = await download(page, button, 'menuitem');
     expect(some.rows).toHaveLength(await count());
     const shown = await page.locator('.gt-g__open').allInnerTexts();
     expect(some.rows.slice(0, shown.length).map((r) => r[0])).toEqual(shown.map((n) => n.trim()));
 
     await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill('zzyzx');
-    await expect(page.getByRole('button', { name: button })).toHaveCount(0);
+    await menu();
+    await expect(page.getByRole('menuitem', { name: button })).toBeDisabled();
 });
 
 test('Trades downloads the draft pool without anyone on a team', async ({ visit, db }) => {
