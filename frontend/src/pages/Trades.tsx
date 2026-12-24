@@ -44,7 +44,7 @@ export const ContribContext = createContext<Map<number, number>>(new Map());
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { DraftIcon } from '../components/DraftIcons';
 import { injuryLabel } from '../lib/injury';
-import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolSort } from '../components/PoolFilters';
+import { DRAFT_ROOM_FILTER, DRAFT_SORTS, passesPoolFilter, PoolFilters, type PoolSort } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useDialogFeedback } from '../components/DialogFeedback';
 import { PreseasonCard } from '../components/PreseasonCard';
@@ -60,6 +60,7 @@ import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
+import { compareStats, RowStats, rowStats, STAT_WORDS, useSeasonStats } from '../lib/poolStats';
 import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
@@ -91,17 +92,20 @@ function averageLabel(g: Gymnast, event: EventPick): string | null {
     return avg == null ? null : `${(Math.round(avg * 100 + 1e-6) / 100).toFixed(2)} AVG`;
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, stats }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Shown in place of her averages. */ stats?: RowStats; }) {
     const contrib = useContext(ContribContext);
     const statsHidden = useStatsHidden();
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
-    const avg = averageLabel(g, event);
-    const clubHigh = oneScore && avg == null && club ? clubHighLabel(club, event) : null;
+    const scores = stats?.events ?? g.eventAverages;
+    const statScore = stats && event !== 'all' ? scores[event] : null;
+    const avg = !stats ? averageLabel(g, event) : statScore != null && !stats.single ? `${fmtScore(statScore)} ${stats.unit}` : null;
+    const clubHigh = stats ? stats.single?.score : oneScore && avg == null && club ? clubHighLabel(club, event) : null;
     const events = EVENTS.filter((e) => g.events[e]).map((e) => EVENT_SHORT[e]);
     const injured = Boolean(g.injuryStatus && g.injuryStatus !== 'healthy');
-    const total = aaTotal && EVENTS.every((e) => g.eventAverages[e] != null) ? eventTotal(g) : null;
+    const total = !aaTotal || stats?.single ? null : stats ? stats.aa : EVENTS.every((e) => g.eventAverages[e] != null) ? eventTotal(g) : null;
     // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
-    const evScores = (g.events.allAround || total != null ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, g.eventAverages[e]] as const);
+    const evScores = (stats ? EVENTS.filter((e) => scores[e] != null || (g.events[e] && stats.unit)) : g.events.allAround || total != null ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, scores[e]] as const);
+    const columns = event === 'all' && evScores.length > 0 && (stats ? !stats.single : !oneScore);
     return (
         <span className="tr-g">
             <SchoolLogo team={g.team} size={26} />
@@ -142,7 +146,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                         {year && g.classYear && ` · ${g.classYear}`}
                     </span>
                     {event !== 'all' && events.length > 0 && ` · ${events.length === 4 ? 'AA' : events.join(' ')}`}
-                    {event === 'all' && (total != null || g.events.allAround) && (
+                    {event === 'all' && (total != null || (g.events.allAround && !stats)) && (
                         <span className="tr-g__aa">
                             <span className="tr-g__dot"> · </span>AA{total != null && ` ${(Math.round(total * 100 + 1e-6) / 100).toFixed(2)}`}
                         </span>
@@ -153,8 +157,8 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                 {pts != null && <span className="tr-g__sub tr-pts">{pts > 0 ? `${fmtScore(pts)} points for your team` : 'No points for your team yet'}</span>}
             </span>
             {tag}
-            {statsHidden ? null : event === 'all' && !oneScore && evScores.length > 0 ? (
-                <span className="tr-g__evs" aria-label="Event averages">
+            {statsHidden ? null : columns ? (
+                <span className="tr-g__evs" aria-label={stats ? (stats.unit ? `Event scores: ${stats.unit}` : 'Level 10 highs') : 'Event averages'}>
                     {evScores.map(([e, v]) => (
                         <span key={e} className={`tr-g__ev tr-g__ev--${e}`}>
                             <span className="tr-g__evk">{EVENT_SHORT[e]}</span>
@@ -168,10 +172,10 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                 ) : clubHigh ? (
                     <span className="tr-g__club">
                         <span className="tr-g__avg">{clubHigh}</span>
-                        <span>Club high</span>
+                        <span>{stats?.single?.label ?? 'Club high'}</span>
                     </span>
                 ) : (
-                    oneScore && <span className="tr-g__none">No {AVERAGES_SEASON} scores</span>
+                    (oneScore || stats) && <span className="tr-g__none">{stats?.none ?? `No ${AVERAGES_SEASON} scores`}</span>
                 )
             )}
         </span>
@@ -697,9 +701,9 @@ const byLastName = (a: Gymnast, b: Gymnast) => a.lastName.localeCompare(b.lastNa
 
 /** VT, UB, BB and FX once above a list, lined up with the scores in it. */
 /** VT, UB, BB and FX above a list, unless nobody on it has event scores (freshmen show one club high instead). */
-export function EventHeads({ gymnasts }: { gymnasts: Gymnast[] }) {
+export function EventHeads({ gymnasts, show = gymnasts.some(hasScores) }: { gymnasts: Gymnast[]; show?: boolean }) {
     const statsHidden = useStatsHidden();
-    if (statsHidden || !gymnasts.some(hasScores)) return null;
+    if (statsHidden || !show) return null;
     return (
         <div className="ev-heads" aria-hidden="true">
             {EVENTS.map((e) => (
@@ -720,6 +724,7 @@ export function PickRow({
     showPts,
     listed,
     club,
+    stats,
     onToggle,
     onOpen
 }: {
@@ -736,6 +741,8 @@ export function PickRow({
     listed?: boolean;
     /** Her club highs, shown if she has no college scores. Leave out where club scores don't belong. */
     club?: ReadonlyMap<number, ClubHighs>;
+    /** Shown in place of her averages. */
+    stats?: RowStats;
     onToggle: () => void;
     onOpen: (g: Gymnast, pick?: SheetPick) => void;
 }) {
@@ -743,7 +750,7 @@ export function PickRow({
         <li className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}${on && drop ? ' tr-pick--drop' : ''}`}>
             <button type="button" className="tr-pick__hit" aria-pressed={on} aria-label={`${verb} ${g.firstName} ${g.lastName}`} onClick={onToggle} />
             {mark !== 'draft' && <span className={`tr-pick__mark${mark === 'box' ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
-            <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
+            <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} stats={stats} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
             {mark === 'draft' && (
                 <span className="tr-pick__draft" aria-hidden="true">
                     Draft
@@ -764,6 +771,7 @@ export function FreeAgentPicker({
     listed,
     pool,
     inRoom,
+    drafts,
     takenBy,
     full,
     draftList,
@@ -787,6 +795,8 @@ export function FreeAgentPicker({
     pool?: Gymnast[];
     /** On the live draft page, where the event letters stick under the tabs by themselves. */
     inRoom?: boolean;
+    /** Choosing who to draft, so the list can be sorted by the same scores as on Lineups. */
+    drafts?: boolean;
     /** Gymnasts on other teams. They only show in a search, marked Taken. With this, a search also shows who's already added. */
     takenBy?: ReadonlyMap<number, string>;
     /** No room for more, so Add is off. */
@@ -811,6 +821,16 @@ export function FreeAgentPicker({
     const [pickedSort, setSort] = useState<PoolSort>('scores');
     // Best scores first would give the stats away.
     const sort = statsHidden ? 'name' : pickedSort;
+    const toast = useToast();
+    const needsSeason = sort !== 'scores' && sort !== 'name' && sort !== 'nqs' && sort !== 'club';
+    const seasonStats = useSeasonStats(needsSeason, () => {
+        setSort('scores');
+        toast("Those scores didn't load. Check your connection and try again.", 'warning');
+    });
+    const loadingStats = needsSeason && !seasonStats;
+    /** Sorted by something other than averages or name. While scores load, the list stays as it is. */
+    const stat = sort === 'scores' || sort === 'name' || loadingStats ? null : sort;
+    const statsFor = (g: Gymnast) => (stat ? rowStats(g, stat, event, seasonStats, clubHighs.get(g.id), hasScores(g)) : undefined);
     // Someone just added stays in place, marked Added, so a quick second tap can't add whoever moves up.
     const [justAdded, setJustAdded] = useState<ReadonlySet<number>>(new Set());
     useEffect(() => {
@@ -825,9 +845,9 @@ export function FreeAgentPicker({
         const sorted = free
             .filter((g) => (event === 'all' || g.events[event] || !hasScores(g)) && passesPoolFilter(g, more) && !hiddenHere(g))
             // Club scores aren't comparable with college ones, so they come after every college average.
-            .sort((a, b) => (sort === 'name' && byLastName(a, b)) || rating(b) - rating(a) || Number(hasScores(b)) - Number(hasScores(a)) || (hasScores(a) ? 0 : compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), event)) || gymcordRank(a) - gymcordRank(b));
+            .sort((a, b) => (sort === 'name' && byLastName(a, b)) || (stat && compareStats(a, b, stat, event, seasonStats, clubHighs)) || rating(b) - rating(a) || Number(hasScores(b)) - Number(hasScores(a)) || (hasScores(a) ? 0 : compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), event)) || gymcordRank(a) - gymcordRank(b));
         return rankBySearch(sorted, q);
-    }, [free, q, event, more, sort, clubHighs, addButtons && selected, justAdded, takenBy]);
+    }, [free, q, event, more, sort, stat, seasonStats, clubHighs, addButtons && selected, justAdded, takenBy]);
     // Injured gymnasts start out hidden here. Say so when a search is for one of them.
     const hiddenInjured = useMemo(
         () =>
@@ -839,6 +859,7 @@ export function FreeAgentPicker({
     const list = matches.slice(0, limit);
     /** Someone shown has no college scores, so club highs are in play. */
     const anyClub = list.some((g) => !hasScores(g));
+    const heads = stat === 'club' ? list.some((g) => clubHighs.get(g.id)?.level === '10') : undefined;
     const alreadyListed = list.length === 0 && q.trim() ? listed?.(q) : null;
 
     function add(g: Gymnast) {
@@ -875,7 +896,7 @@ export function FreeAgentPicker({
                             <InjuryIcon size={18} />
                             <span>Show injured</span>
                         </button>
-                    {free && <PoolFilters gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={statsHidden ? undefined : { value: sort, onChange: setSort }} />}
+                    {free && <PoolFilters gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={statsHidden ? undefined : { value: sort, onChange: setSort, options: drafts ? DRAFT_SORTS : undefined }} />}
                 </div>
                 {hiddenInjured > 0 && (
                     <p className="tr-muted">
@@ -886,7 +907,7 @@ export function FreeAgentPicker({
                     </p>
                 )}
                 {/* In here so the letters stay in view with the search on phones. */}
-                {!inRoom && event === 'all' && <EventHeads gymnasts={list} />}
+                {!inRoom && event === 'all' && <EventHeads gymnasts={list} show={heads} />}
             </div>
             {!free ? (
                 <div className="tr-fa__loading">
@@ -901,14 +922,14 @@ export function FreeAgentPicker({
                 <p className="tr-muted">{takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters. They may already be drafted.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
             ) : (
                 <>
-                {inRoom && event === 'all' && <EventHeads gymnasts={list} />}
+                {inRoom && event === 'all' && <EventHeads gymnasts={list} show={heads} />}
                 <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : onSave ? ' tr-pick-list--saving' : ''}`} role={multi ? 'group' : undefined}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
                         if (addButtons) {
                             return (
                                 <li key={g.id} className="tr-pick">
-                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} onOpen={onOpen} />
+                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} stats={statsFor(g)} onOpen={onOpen} />
                                     {on ? (
                                         <span className="tr-pick__added">Added</span>
                                     ) : takenBy?.has(g.id) ? (
@@ -930,7 +951,7 @@ export function FreeAgentPicker({
                                 <li key={g.id} className="tr-pick tr-pick--split">
                                     {/* Her name is the button for keyboards and screen readers. This makes the rest of the row work too. */}
                                     <button type="button" className="tr-pick__hit" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(g)} />
-                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} onOpen={onOpen} />
+                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} stats={statsFor(g)} onOpen={onOpen} />
                                     <button
                                         type="button"
                                         className={`tr-pick__save${saved ? ' tr-pick__save--on' : ''}`}
@@ -954,6 +975,7 @@ export function FreeAgentPicker({
                                 verb={drafting ? 'Draft' : 'Choose'}
                                 listed={draftList?.has(g.id)}
                                 club={clubHighs}
+                                stats={statsFor(g)}
                                 onToggle={() => onToggle(g)}
                                 onOpen={onOpen}
                             />
@@ -971,6 +993,12 @@ export function FreeAgentPicker({
                 {q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'}{' '}
                 {sort === 'name'
                     ? 'last name, A to Z.'
+                    : loadingStats
+                    ? 'average while the other scores load.'
+                    : stat === 'club'
+                    ? `${event !== 'all' ? EVENT_SHORT[event] : 'all-around'} Level 10 high${event === 'all' ? ', then best event' : ''}. Gymnasts without one come after, by average.`
+                    : stat
+                    ? `${event !== 'all' ? `${EVENT_SHORT[event]} ${STAT_WORDS[stat].one}` : `all-around: event ${STAT_WORDS[stat].many} added up`}.${stat === 'nqs' ? ' Gymnasts without an NQS come after, by average.' : anyClub ? ' Gymnasts without college scores come after, by club high.' : ''}`
                     : !anyClub || list.some(hasScores)
                     ? `${event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.${anyClub ? ` Gymnasts without college scores come after, by ${event !== 'all' ? `${EVENT_SHORT[event]} ` : ''}club high.` : ''}`
                     : event !== 'all'

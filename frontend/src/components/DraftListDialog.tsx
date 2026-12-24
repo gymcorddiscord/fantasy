@@ -494,6 +494,7 @@ export function DraftListDialog({
                                 onToggle={toggle}
                                 multi
                                 addButtons
+                                drafts
                                 onOpen={setSheet}
                                 listed={listedRows}
                             />

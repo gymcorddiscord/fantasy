@@ -719,6 +719,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             pool={pool}
             poolLimit={poolLimit}
             inRoom
+            drafts
             draftList={listIds}
             drafting={myTurn && !paused && !s.autopick}
             onSave={playing ? toggleList : undefined}

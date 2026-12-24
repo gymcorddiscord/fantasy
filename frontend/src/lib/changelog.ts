@@ -113,6 +113,10 @@ export const RELEASES: Release[] = [
         'Versus and Duel leaderboards no longer repeat the week, your place or a side\u2019s total above the teams.',
         'On computers, the week sits in the middle of the header, over the menu.'
     ] },
+    { version: 'v0.3.132', date: '2026-12-24', changes: [
+        'In a live draft, and when you make a draft list, you can sort gymnasts by NQS, median, season high or Level 10 high, not only by average. Open the menu beside the event letters. Each row shows the score you sorted by.',
+        'The button for sorting and filtering gymnasts is now a funnel.'
+    ] },
     { version: 'v0.3.131', date: '2026-12-24', changes: [
         'In Duel leagues, the live draft shows who your partner is from the moment it starts. The list of teams shows everyone\u2019s partner.',
         'In Versus leagues, it shows your side and everyone else\u2019s.',
