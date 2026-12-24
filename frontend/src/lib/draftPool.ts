@@ -17,6 +17,9 @@ export const conferenceLimit = (name: string): PoolLimit => CONFERENCE + name;
 /** The conference a limit is for, or null when it isn't one. */
 export const conferenceOf = (limit: PoolLimit): string | null => (limit?.startsWith(CONFERENCE) ? limit.slice(CONFERENCE.length) : null);
 
+/** Whether everyone in the pool is a freshman, whatever else the league limits. Limits can be joined by "+". */
+export const freshmenOnly = (limit: PoolLimit) => (limit ?? '').split('+').includes('freshmen');
+
 export function inPool(g: Gymnast, limit: PoolLimit): boolean {
     if (!limit || limit === ONE_PER_SCHOOL) return true;
     // Redshirts (R-FR) count with their class.

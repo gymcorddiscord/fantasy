@@ -170,7 +170,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                 ) : clubHigh ? (
                     <span className="tr-g__club">
                         <span className="tr-g__avg">{clubHigh}</span>
-                        <span>{stats?.single?.label ?? 'Club high'}</span>
+                        <span>{stats?.single?.label ?? `Level ${club!.level} high`}</span>
                     </span>
                 ) : (
                     (oneScore || stats) && <span className="tr-g__none">{stats?.none ?? `No ${AVERAGES_SEASON} scores`}</span>
@@ -1029,12 +1029,12 @@ export function FreeAgentPicker({
                         : stat === 'club'
                         ? `${event !== 'all' ? EVENT_SHORT[event] : 'all-around'} Level 10 high${event === 'all' ? ', then best event' : ''}. Gymnasts without one come after, by average.`
                         : stat
-                        ? `${event !== 'all' ? `${EVENT_SHORT[event]} ${STAT_WORDS[stat].one}` : `all-around: event ${STAT_WORDS[stat].many} added up`}.${stat === 'nqs' ? ' Gymnasts without an NQS come after, by average.' : anyClub ? ' Gymnasts without college scores come after, by club high.' : ''}`
+                        ? `${event !== 'all' ? `${EVENT_SHORT[event]} ${STAT_WORDS[stat].one}` : `all-around: event ${STAT_WORDS[stat].many} added up`}.${stat === 'nqs' ? ' Gymnasts without an NQS come after, by average.' : anyClub ? ' Gymnasts without college scores come after, by Level 10 high.' : ''}`
                         : !anyClub || list.some(hasScores)
-                        ? `${event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.${anyClub ? ` Gymnasts without college scores come after, by ${event !== 'all' ? `${EVENT_SHORT[event]} ` : ''}club high.` : ''}`
+                        ? `${event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.${anyClub ? ` Gymnasts without college scores come after, by ${event !== 'all' ? `${EVENT_SHORT[event]} ` : ''}Level 10 high.` : ''}`
                         : event !== 'all'
-                          ? `${EVENT_SHORT[event]} club high.`
-                          : 'club high: all-around first, then single events.'}
+                          ? `${EVENT_SHORT[event]} Level 10 high.`
+                          : 'Level 10 high: all-around first, then single events.'}
                 </p>
             )}
             {list.length > 0 && !gone.ahead && goneRows}

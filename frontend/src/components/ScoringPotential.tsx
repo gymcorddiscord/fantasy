@@ -3,7 +3,9 @@ import { CheckIcon, Dropdown } from 'gymcord-design-system';
 import { AVERAGES_SEASON, Gymnast } from '../lib/api';
 import { Event, EVENTS, EVENT_LONG, EVENT_SHORT } from '../lib/lineups';
 import type { DraftTeam } from '../lib/liveDraft';
-import { eventScores, POTENTIAL_SCORES, sidePotential, teamPotential, type EventScores, type PotentialScore } from '../lib/potential';
+import { useClubHighs } from '../lib/clubHighs';
+import { freshmenOnly, type PoolLimit } from '../lib/draftPool';
+import { eventScores, POTENTIAL_SCORES, potentialScores, sidePotential, teamPotential, type EventScores, type PotentialScore } from '../lib/potential';
 import { rowStats, useSeasonStats, type RowStats, type SeasonStats } from '../lib/poolStats';
 import { hasScores } from '../pages/Trades';
 import { SCORE_CHOICES } from './scoreChoices';
@@ -11,6 +13,8 @@ import { TeamBadge } from './TeamBadge';
 import { useToast } from './Toast';
 
 export interface PotentialChoice {
+    /** What there is to pick from. */
+    offered: PotentialScore[];
     picked: PotentialScore;
     pick: (by: PotentialScore) => void;
     /** What the numbers on screen are from. Behind `picked` while season highs load. */
@@ -22,33 +26,43 @@ export interface PotentialChoice {
     row: (g: Gymnast) => RowStats | undefined;
 }
 
-/** Which scores scoring potential goes by. One for a whole page, so its numbers always agree. */
-export function usePotentialChoice(): PotentialChoice {
+/** Which scores scoring potential goes by. One for a whole page, so its numbers always agree. `gymnasts` is everyone it could be about. */
+export function usePotentialChoice(limit: PoolLimit, gymnasts: Gymnast[]): PotentialChoice {
     const toast = useToast();
-    const [picked, pick] = useState<PotentialScore>('average');
+    const offered = useMemo(() => potentialScores(limit, gymnasts), [limit, gymnasts]);
+    const [chosen, pick] = useState<PotentialScore | null>(null);
+    const picked = chosen && offered.includes(chosen) ? chosen : offered[0];
+    const clubHighs = useClubHighs(freshmenOnly(limit));
     const season = useSeasonStats(picked === 'high', () => {
-        pick('average');
+        pick(null);
         toast('Season highs didn’t load. Check your connection and try again.', 'warning');
     });
-    const shown = useRef<PotentialScore>('average');
+    const shown = useRef<PotentialScore>(offered[0]);
     if (picked !== 'high' || season) shown.current = picked;
     const by = shown.current;
-    return useMemo(() => ({ picked, pick, by, scores: eventScores(by, season), season, row: (g) => (by === 'average' ? undefined : rowStats(g, by, 'all', season, undefined, hasScores(g))) }), [picked, by, season]);
+    return useMemo(() => ({ offered, picked, pick, by, scores: eventScores(by, season, clubHighs), season, row: (g) => (by === 'average' ? undefined : rowStats(g, by, 'all', season, clubHighs.get(g.id), hasScores(g))) }), [offered, picked, by, season, clubHighs]);
 }
 
-const OPTIONS = SCORE_CHOICES.flatMap(({ value, icon }) => (value in POTENTIAL_SCORES ? { value: value as PotentialScore, label: POTENTIAL_SCORES[value as PotentialScore].label, icon } : []));
+const iconOf = (s: PotentialScore) => SCORE_CHOICES.find((c) => c.value === (s === 'club' ? 'high' : s))?.icon;
 
-/** Average, NQS or season high. */
-export const PotentialPicker = ({ choice }: { choice: PotentialChoice }) => (
-    <div className="sp__by" role="group" aria-label="Scores to use for scoring potential">
-        <Dropdown options={OPTIONS} value={choice.picked} onChange={choice.pick} />
-    </div>
-);
+/** Average, NQS or season high. Among freshmen, Level 10 high, as plain words while it's the only one. */
+export const PotentialPicker = ({ choice }: { choice: PotentialChoice }) =>
+    choice.offered.length === 1 ? (
+        <span className="sp__only">{POTENTIAL_SCORES[choice.by].label}</span>
+    ) : (
+        <div className="sp__by" role="group" aria-label="Scores to use for scoring potential">
+            <Dropdown options={choice.offered.map((value) => ({ value, label: POTENTIAL_SCORES[value].label, icon: iconOf(value) }))} value={choice.picked} onChange={choice.pick} />
+        </div>
+    );
 
 export const points = (v: number) => (v > 0 ? v.toFixed(2) : '–');
 
 const note = (by: PotentialScore, countScore: number, side: boolean) => {
     const { one, many } = POTENTIAL_SCORES[by];
+    if (by === 'club') {
+        const which = countScore === 1 ? 'best Level 10 high' : `${countScore} best Level 10 highs`;
+        return `Freshmen don’t have college scores yet, so this adds up ${side ? 'every team’s' : 'the'} ${which} on each event. A Level 10 high is a gymnast’s best club score from any season.`;
+    }
     const which = countScore === 1 ? `best ${AVERAGES_SEASON} ${one}` : `best ${countScore} ${many} from ${AVERAGES_SEASON}`;
     return `In a week, ${side ? 'adding up every team’s' : 'using the'} ${which} on each event.`;
 };
@@ -156,14 +170,14 @@ function PotentialBox({ total, events, upCount, choice, note, children }: { tota
                             </span>
                             <span className="sp__score">{points(score)}</span>
                             {Boolean(short) && <span className="sp__short">Needs {short} more</span>}
-                            {unscored > 0 && <span className="sp__short">Missing {unscored} NQS</span>}
+                            {unscored > 0 && choice.by !== 'club' && <span className="sp__short">Missing {unscored} NQS</span>}
                         </li>
                     );
                 })}
             </ul>
             <p className="tr-fine sp__note">
                 {note}
-                {EVENTS.some((e) => events[e].unscored > 0) && ' It takes six scores to get an NQS, so not everyone has one.'}
+                {EVENTS.some((e) => events[e].unscored > 0) && (choice.by === 'club' ? ' Gymnasts without one don’t count yet.' : ' It takes six scores to get an NQS, so not everyone has one.')}
             </p>
         </div>
     );

@@ -47,7 +47,7 @@ export function DraftReport({ teams, roster, teamId, countScore, choice, sides, 
                 <div className="rep__top">
                     <h2 className="rep__total">
                         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-                            <span className="rep__label">Scoring potential</span> <strong className="rep-num">{total.score.toFixed(2)}</strong> <Medal rank={total.rank} />
+                            <span className="rep__label">Scoring potential</span> <strong className="rep-num">{points(total.score)}</strong> {total.score > 0 && <Medal rank={total.rank} />}
                         </button>
                     </h2>
                     <PotentialPicker choice={choice} />

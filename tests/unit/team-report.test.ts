@@ -67,4 +67,46 @@ describe('the picture of a team', () => {
         expect(r.unscored.map((g) => `${g.name} ${g.detail}`)).toEqual(['G7 39.40 AA', 'G6 38.50 AA', 'G5 –']);
         expect(teamReport(rosters, 1, 1, new Map()).unscored).toEqual([]);
     });
+
+    test('adds Level 10 highs for freshmen only when asked, on every team', () => {
+        const events = (v: number) => ({ vault: v, bars: v, beam: v, floor: v });
+        const club = new Map<number, ClubHighs>([
+            [1, { ...high(39.6), events: events(9.9) }], // Has college scores, so those count.
+            [5, { ...high(39.2), events: events(9.8) }],
+            [6, { ...high(39.6), events: events(9.9) }],
+            [7, { ...high(39.6), level: '9', events: events(9.95) }]
+        ]);
+        const league = new Map([[1, [gymnast(1, 9.7), gymnast(5, null), gymnast(7, null)]], [2, [gymnast(3, 9.6), gymnast(6, null)]]]);
+        expect(teamReport(league, 1, 2, club).total).toMatchObject({ score: 38.8, rank: 1 });
+        const r = teamReport(league, 1, 2, club, { addClubHighs: true });
+        expect(r.total).toMatchObject({ score: 78, rank: 1 });
+        expect(teamReport(league, 2, 2, club, { addClubHighs: true }).total).toMatchObject({ score: 78, rank: 1 });
+        expect([...r.fromClub].map((g) => g.id)).toEqual([5]);
+        // Four club highs added up aren't an all-around score.
+        expect(r.highlights.find((h) => h.label === 'Top all-arounder')).toMatchObject({ name: 'A G1' });
+        // A team of only freshmen gets a total from it.
+        expect(teamReport(new Map([[1, [gymnast(5, null)]]]), 1, 1, club, { addClubHighs: true })).toMatchObject({ unscored: [], total: { score: 39.2 } });
+    });
+
+    test('a freshman league goes by Level 10 highs', () => {
+        const events = (v: number) => ({ vault: v, bars: v, beam: v, floor: v });
+        const club = new Map([
+            [5, { ...high(39.1), events: events(9.8) }],
+            [6, { ...high(39.4), events: events(9.9) }],
+            [7, { ...high(39.9), level: '9', events: events(9.95) }]
+        ]);
+        const freshmen = new Map([
+            [1, [gymnast(5, null), gymnast(7, null), gymnast(8, null)]],
+            [2, [gymnast(6, null)]]
+        ]);
+        const r = teamReport(freshmen, 1, 2, club, { score: 'club' });
+        // Her highs at different meets add up for the team, but the Level 9 ones don't count.
+        expect(r.total).toMatchObject({ score: 39.2, rank: 2 });
+        expect(r.mine.events.vault).toMatchObject({ up: 1, unscored: 1, short: 0 });
+        expect(r.unscored).toEqual([]);
+        expect(r.highlights.find((h) => h.label === 'Top all-arounder')?.detail).toBe('39.10 AA');
+        expect(labels(r)).not.toContain('Top freshman');
+        // Nobody with a Level 10 high: their names, not twenty empty spots.
+        expect(teamReport(new Map([[1, [gymnast(8, null)]]]), 1, 2, club, { score: 'club' }).unscored).toHaveLength(1);
+    });
 });

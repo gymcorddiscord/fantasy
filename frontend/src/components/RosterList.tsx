@@ -6,7 +6,9 @@ import { Event, EVENTS, EVENT_LONG, EVENT_SHORT } from '../lib/lineups';
 import { rankBySearch } from '../lib/search';
 import { tradeErrorMessage } from '../lib/trades';
 import { useSeason } from '../lib/SeasonContext';
-import { GymnastLine } from '../pages/Trades';
+import { useClubHighs } from '../lib/clubHighs';
+import { rowStats } from '../lib/poolStats';
+import { GymnastLine, hasScores } from '../pages/Trades';
 import { GymnastSheet } from './GymnastSheet';
 import { RemoveIcon } from './RowIcons';
 import { useToast } from './Toast';
@@ -19,11 +21,14 @@ const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
  * Only leagues that drafted outside the site see this. They have no order to set, so nothing is dragged here (Christa, Dec 23 2026),
  * and they get asked before removing someone: the X on a draft list doesn't ask.
  */
-export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemove, onChange }: { gymnasts: Gymnast[]; leagueId: number; memberId: number; placeholders: number; canRemove: boolean; onChange: (next: Gymnast[]) => void }) {
+export function RosterList({ gymnasts, leagueId, memberId, placeholders, freshmen, canRemove, onChange }: { gymnasts: Gymnast[]; leagueId: number; memberId: number; placeholders: number; /** Everyone in this league is a freshman. */ freshmen: boolean; canRemove: boolean; onChange: (next: Gymnast[]) => void }) {
     const toast = useToast();
     const season = useSeason();
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     const [sort, setSort] = useState<Event | null>(null);
+    const clubHighs = useClubHighs(freshmen);
+    /** Freshmen have no college scores yet, so a league of them shows their Level 10 highs. */
+    const stats = (g: Gymnast) => (freshmen && !hasScores(g) ? rowStats(g, 'club', 'all', null, clubHighs.get(g.id), false) : undefined);
     /** What's typed in the search, or null while it's closed. */
     const [query, setQuery] = useState<string | null>(null);
     /** Who the X was tapped for, until they say yes or no. */
@@ -36,9 +41,12 @@ export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemo
 
     const searching = Boolean(query?.trim());
     const shown = useMemo(() => {
-        const ordered = sort ? [...gymnasts].sort((a, b) => (b.eventAverages[sort] ?? -1) - (a.eventAverages[sort] ?? -1)) : gymnasts;
+        // Level 9 is scored more easily, so it isn't ranked with Level 10.
+        const club = (g: Gymnast) => (freshmen && clubHighs.get(g.id)?.level === '10' ? clubHighs.get(g.id)!.events[sort!] : null);
+        const score = (g: Gymnast) => g.eventAverages[sort!] ?? club(g) ?? -1;
+        const ordered = sort ? [...gymnasts].sort((a, b) => score(b) - score(a)) : gymnasts;
         return searching ? rankBySearch(ordered, query!) : ordered;
-    }, [gymnasts, sort, query, searching]);
+    }, [gymnasts, sort, query, searching, freshmen, clubHighs]);
 
     function change(next: Gymnast[]) {
         latest.current = next;
@@ -127,7 +135,7 @@ export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemo
             <ol className="dls__list">
                 {shown.map((g) => (
                     <li key={g.id}>
-                        <GymnastLine g={g} onOpen={setSheet} aaTotal injuryIcon year logoOnly />
+                        <GymnastLine g={g} onOpen={setSheet} aaTotal injuryIcon year logoOnly stats={stats(g)} />
                         {canRemove && (
                             <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => setAsking(g)}>
                                 <RemoveIcon />
