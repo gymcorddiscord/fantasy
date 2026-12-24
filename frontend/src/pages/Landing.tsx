@@ -15,6 +15,7 @@ export function Landing() {
                 <div className="landing-links">
                     <Link to="/why">Why Gymcord Fantasy?</Link>
                     <Link to="/faq">FAQ</Link>
+                    <a href="https://gymcorddiscord.github.io/host/">Host a league</a>
                 </div>
             </section>
         </main>

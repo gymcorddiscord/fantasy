@@ -10,6 +10,10 @@ import { createContext, useContext, useState, useCallback, ReactNode } from 'rea
 interface ModalsState {
     createLeagueOpen: boolean;
     openCreateLeague: () => void;
+    /** Opens it with the league's name filled in. */
+    openCreateLeagueNamed: (name: string) => void;
+    /** The name to fill in, or '' for none. */
+    createLeagueName: string;
     closeCreateLeague: () => void;
     /** Which team's roster the Build Your Roster modal is open for — null when closed. */
     rosterMembershipId: number | null;
@@ -23,14 +27,20 @@ export function ModalsProvider({ children }: { children: ReactNode }) {
     const [createLeagueOpen, setCreateLeagueOpen] = useState(false);
     const [rosterMembershipId, setRosterMembershipId] = useState<number | null>(null);
 
-    const openCreateLeague = useCallback(() => setCreateLeagueOpen(true), []);
+    const [createLeagueName, setCreateLeagueName] = useState('');
+
+    const openCreateLeagueNamed = useCallback((name: string) => {
+        setCreateLeagueName(name);
+        setCreateLeagueOpen(true);
+    }, []);
+    const openCreateLeague = useCallback(() => openCreateLeagueNamed(''), [openCreateLeagueNamed]);
     const closeCreateLeague = useCallback(() => setCreateLeagueOpen(false), []);
     const openRoster = useCallback((membershipId: number) => setRosterMembershipId(membershipId), []);
     const closeRoster = useCallback(() => setRosterMembershipId(null), []);
 
     return (
         <ModalsContext.Provider
-            value={{ createLeagueOpen, openCreateLeague, closeCreateLeague, rosterMembershipId, openRoster, closeRoster }}
+            value={{ createLeagueOpen, openCreateLeague, openCreateLeagueNamed, createLeagueName, closeCreateLeague, rosterMembershipId, openRoster, closeRoster }}
         >
             {children}
         </ModalsContext.Provider>

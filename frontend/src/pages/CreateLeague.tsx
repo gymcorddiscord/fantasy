@@ -182,7 +182,7 @@ function ChoiceCard({ selected, multi, icon, title, desc, disabled, onClick }: C
 }
 
 export function CreateLeague() {
-    const { createLeagueOpen, closeCreateLeague, openRoster } = useModals();
+    const { createLeagueOpen, createLeagueName, closeCreateLeague, openRoster } = useModals();
     const { user } = useAuth();
     const season = useSeason();
     const navigate = useNavigate();
@@ -200,6 +200,10 @@ export function CreateLeague() {
     const [codeCopied, setCodeCopied] = useState(false);
 
     const [leagueName, setLeagueName] = useState('');
+    // From the host page, where people try out a name first.
+    useEffect(() => {
+        if (createLeagueOpen && createLeagueName) setLeagueName(limitName(createLeagueName, ''));
+    }, [createLeagueOpen, createLeagueName]);
     const [themeText, setThemeText] = useState('');
     const [hostPlaying, setHostPlaying] = useState<'Yes' | 'No'>('Yes');
     const [teamName, setTeamName] = useState('');

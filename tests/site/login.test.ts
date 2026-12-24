@@ -11,7 +11,7 @@ test('logged out, the front page offers one way in', async ({ visit }) => {
 test('the front page answers questions, and the footer has the other pages', async ({ visit }) => {
     const page = await visit('/');
     const main = page.getByRole('main');
-    await expect(main.getByRole('link')).toHaveText(['Why Gymcord Fantasy?', 'FAQ']);
+    await expect(main.getByRole('link')).toHaveText(['Why Gymcord Fantasy?', 'FAQ', 'Host a league']);
     const footer = page.getByRole('contentinfo');
     await expect(footer.getByRole('navigation', { name: 'Resources' }).getByRole('link')).toHaveText(['Gymnast stats', 'Add to your phone']);
     await expect(footer.getByRole('navigation', { name: 'About' }).getByRole('link')).toHaveText(['Why Gymcord Fantasy?', 'FAQ', 'Updates', 'Credits', 'Terms & Privacy']);

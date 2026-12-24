@@ -105,6 +105,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.165', date: '2026-12-24', changes: [
+        'New page for anyone thinking about hosting a league. It’s linked from the front page, the FAQ and Why Gymcord Fantasy?',
+        'The button on that page opens the Create a league form, with the name you tried out filled in.'
+    ] },
     { version: 'v0.3.157', date: '2026-12-24', changes: [
         'Copy your draft list from another of your teams. Add it after the gymnasts you already have, or replace them.',
         'When you add a gymnast to your draft list, you can change her spot right there. Tap the number and type another one. It works during a live draft too.'
