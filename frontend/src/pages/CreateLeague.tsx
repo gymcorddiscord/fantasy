@@ -20,6 +20,7 @@ import {
     Dropdown,
     Heading,
     LockIcon,
+    MagicWandIcon,
     SegmentedToggle,
     SwapIcon,
     Text,
@@ -738,7 +739,7 @@ export function CreateLeague() {
                                         )}
                                         <ChoiceCard
                                             selected={draftStyle === 'autodraft'}
-                                            icon={<SwapIcon size={22} />}
+                                            icon={<MagicWandIcon size={22} />}
                                             title="Autodraft"
                                             desc={autodraftClosed ? `Closed for this season. It had to run by ${formatLock(autodraftDeadline())}.` : 'Each player ranks the gymnasts they want. At the time you set, the site drafts every team from those lists.'}
                                             disabled={autodraftClosed}

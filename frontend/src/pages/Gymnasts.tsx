@@ -1,8 +1,9 @@
 import { DotsMenu } from '../components/DotsMenu';
+import { LineupIcon } from '../components/LineupIcons';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDownIcon, ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, InjuryIcon, LoadingIndicator, PeopleIcon, SegmentedToggle } from 'gymcord-design-system';
+import { ChevronDownIcon, ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
 import { ScoreList, meetCount } from '../components/ScoreList';
 import { TakenGymnastsDialog } from '../components/TakenGymnastsDialog';
@@ -875,7 +876,7 @@ export function Gymnasts() {
                 <DotsMenu
                     label="More options"
                     items={[
-                        { icon: <PeopleIcon size={20} />, label: 'Hide taken gymnasts', onSelect: () => setTakenOpen(true) },
+                        { icon: <LineupIcon name="hide" size={20} />, label: 'Hide taken gymnasts', onSelect: () => setTakenOpen(true) },
                         { icon: <DownloadSimpleIcon size={20} />, label: 'Download as a spreadsheet', disabled: sortedItems.length === 0, onSelect: download }
                     ]}
                 />

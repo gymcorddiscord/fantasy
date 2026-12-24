@@ -288,7 +288,7 @@
 }
 .lu-counter--over {
     background: color-mix(in srgb, var(--danger) 18%, transparent);
-    color: var(--danger);
+    color: var(--bad-text);
 }
 .lu-matrix tbody tr {
     height: var(--lu-row-h);

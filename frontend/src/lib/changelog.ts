@@ -37,6 +37,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.139', date: '2026-12-24', designFixes: [
+        'In light mode, orange buttons like Remove are darker, so the white words on them are easy to read.',
+        'Tags on Trades like Won, Declined and Waiting are easier to read, and so are injury notes. A long-term injury now stands out in red, a day-to-day one in amber.',
+        'Join a league and Copy partner link now show a link icon everywhere. Autodraft, Rename team, Hide taken gymnasts and Credits have new icons that fit them better.'
+    ] },
     { version: 'v0.3.136', date: '2026-12-24', changes: [
         'NQS is now right under Average in the list of scores to show on Lineups.'
     ] },

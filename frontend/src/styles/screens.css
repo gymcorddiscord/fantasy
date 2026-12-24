@@ -7,11 +7,12 @@
         so on phones that edge keeps 16px clear (tests/site/scrollbar.test.ts). */
 
 /* ---- Text that was too pale to read (4.5 to 1 on every surface) ---- */
-html:root { --text-tertiary: #8f8fae; --text-dim: #9099a8; --action: #1e8259; --action-hover: #1a7350; --good-text: #3fc48d; --bad-text: var(--danger); }
-html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; --text-muted: #5f6673; --good-text: #17704b; --bad-text: #b45309; }
+html:root { --text-tertiary: #8f8fae; --text-dim: #9099a8; --action: #1e8259; --action-hover: #1a7350; --good-text: #3fc48d; --bad-text: var(--danger); --warn-text: var(--warning); --injury-text: #f87171; }
+html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; --text-muted: #5f6673; --good-text: #17704b; --bad-text: #9a3412; --warn-text: #7a4f00; --injury-text: #991b1b; --danger: #c2410c; }
 .lu-counter--full, .lu-evtab__sub--full { color: var(--good-text); }
 [data-theme='light'] .gds-week-switcher__status { color: var(--good-text); }
 [data-theme='light'] :is(.app-header--locked, .week-pill) .gds-week-switcher__status:not([class*='open']) { color: var(--text-secondary); }
+[data-theme='light'] .tr-chip--pending { color: var(--warn-text); }
 [data-theme='light'] .gds-textfield__helper--error { color: var(--bad-text); }
 .school-logo--initials { color: var(--text-primary); }
 /* The scoreboard is black in both themes, so its number stays white. */
