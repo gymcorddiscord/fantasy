@@ -37,6 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.148', date: '2026-12-24', changes: [
+        'In Versus and Duel leagues, a missed lineup no longer sinks your partner or your side. When the week locks, the site fills any event a player left empty with their top healthy gymnasts. Lineups shows which events it filled.',
+        'Versus and Duel leagues no longer remove a team for missing 3 lineups in a row.'
+    ] },
     { version: 'v0.3.143', date: '2026-12-24', fixes: [
         'In a live draft on a phone, the sound for your turn works again after you switch apps or lock your screen. Before, it stayed off until you tapped the page.'
     ] },

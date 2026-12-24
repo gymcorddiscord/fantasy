@@ -121,7 +121,7 @@ function seasonText({ league }: LeagueState): string {
     const lines = league.practice_and_drop === false
         ? ['Every week counts.']
         : [`Week ${league.first_week ?? 1} is practice and doesn't count. After it, each team's lowest week is dropped.`];
-    if (league.remove_inactive !== false && league.trade_mode !== 'none') lines.push('A team with no lineup 3 weeks in a row is removed.');
+    if (league.remove_inactive !== false && league.trade_mode !== 'none' && (league.format ?? 'solo') === 'solo') lines.push('A team with no lineup 3 weeks in a row is removed.');
     return lines.join('\n');
 }
 

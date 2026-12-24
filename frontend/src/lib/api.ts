@@ -154,7 +154,7 @@ export interface League {
     autodraftCompletedAt: string | null;
     /** The host's team limit, or null for the site-wide one. */
     maxTeams: number | null;
-    /** Teams with no lineup 3 weeks in a row are removed (never in a league without trades). */
+    /** Teams with no lineup 3 weeks in a row are removed (never in a league without trades, or in Versus and Duel). */
     removeInactive: boolean;
     /** The season week this league starts in. */
     firstWeek: number;

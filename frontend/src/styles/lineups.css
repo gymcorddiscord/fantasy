@@ -924,6 +924,7 @@
 .lu-evtab .lu-dot { margin-left: 5px; vertical-align: 1px; }
 
 /* One missed week from being removed */
+.lu-filled { margin: -4px 0 16px; color: var(--text-secondary); font-size: 14px; }
 .lu-inactive { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--text-primary); font-size: 14px; border-left: 3px solid var(--warning); }
 
 /* Spots held by placeholders: shown for the count, never picked. */

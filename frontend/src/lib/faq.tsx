@@ -133,13 +133,18 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <>
                             <p>
-                                A week with no lineup scores 0, though most leagues drop your lowest week. Lineups don’t carry over by themselves, so set one early and use Copy to later weeks, behind the three dots on
+                                In a Solo league, a week with no lineup scores 0, though most leagues drop your lowest week. Lineups don’t carry over by themselves, so set one early and use Copy to later weeks, behind the three dots on
                                 Lineups. You can still change each week until it locks.
                             </p>
                             <p>
-                                After 2 weeks in a row with no lineup, Lineups shows a warning. After 3, and at least 6 days of warning, your team is removed and its
+                                In Solo leagues, Lineups shows a warning after 2 weeks in a row with no lineup. After 3, and at least 6 days of warning, your team is removed and its
                                 gymnasts go back to the draft pool. You keep the points you earned, and only the league host can bring your team back. Hosts can turn
                                 this off in League settings, and leagues with no trades don’t remove teams.
+                            </p>
+                            <p>
+                                Versus and Duel leagues work differently, so your partner or side doesn’t lose over one missed lineup. When the week locks, the site fills any
+                                event you left empty with your healthy gymnasts who have a meet, best averages first. It won’t add to an event where you picked even one
+                                gymnast, so it’s still better to set your own. Lineups shows which events the site filled, and no team is removed for missing lineups.
                             </p>
                         </>
                     )
