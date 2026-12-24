@@ -37,6 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.157', date: '2026-12-24', changes: [
+        'Copy your draft list from another of your teams. Add it after the gymnasts you already have, or replace them.',
+        'When you add a gymnast to your draft list, you can change her spot right there. Tap the number and type another one. It works during a live draft too.'
+    ] },
     { version: 'v0.3.156', date: '2026-12-24', changes: [
         'In the last 2 days before lineups lock, the Leaderboard shows everyone in your league which teams still need a lineup. Who\u2019s in a lineup stays hidden until the lock.'
     ] },

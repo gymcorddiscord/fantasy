@@ -30,7 +30,7 @@ import { usePinned } from '../lib/usePinned';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
-import { DraftRow, rankRoom, useListView, useRowActions } from '../components/DraftListDialog';
+import { AddedSpot, DraftRow, rankRoom, useListView, useRowActions } from '../components/DraftListDialog';
 import { DraftIcon } from '../components/DraftIcons';
 import { DraftPlayers, DraftRules } from '../components/DraftLobby';
 import { HelpTip } from '../components/HelpTip';
@@ -371,6 +371,15 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' } | { kind: 'clear'; go: () => void } | { kind: 'pickFor'; g: Gymnast } | null>(null);
     /** Working on your draft list before the draft starts. */
     const [prepping, setPrepping] = useState(false);
+    /** Just put on your draft list: her spot shows at the bottom for a moment, to change it. */
+    const [added, setAdded] = useState<Gymnast | null>(null);
+    const addedRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!added) return;
+        // It covers part of the list, so it goes by itself, but never while you're typing in it.
+        const timer = setInterval(() => !addedRef.current?.contains(document.activeElement) && setAdded(null), 8000);
+        return () => clearInterval(timer);
+    }, [added]);
     const prep = s.phase === 'lobby' && prepping;
     const sound = useTurnSound();
     const pinRef = useRef<HTMLDivElement>(null);
@@ -524,7 +533,9 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }
 
     function toggleList(g: Gymnast) {
-        draft.setList(s.list.includes(g.id) ? s.list.filter((id) => id !== g.id) : [...s.list, g.id]);
+        const on = s.list.includes(g.id);
+        setAdded(on ? null : g);
+        draft.setList(on ? s.list.filter((id) => id !== g.id) : [...s.list, g.id]);
     }
 
     async function pick(g: Gymnast) {
@@ -734,6 +745,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
           : s.autopick
             ? 'Autopick is on.'
             : lastLine ?? (myTurn ? 'Tap Draft beside a gymnast' : practice ? 'The other teams pick on their own.' : 'The draft is on.');
+    const myOpenList = s.list.filter((id) => byId.has(id) && !taken.has(id));
     const onList = selected ? s.list.includes(selected.id) : false;
 
     const picker = (
@@ -1007,6 +1019,26 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                 </Button>
                             )}
                         </div>
+                    </div>
+                </div>
+            )}
+            {added && !selected && !askBar && myOpenList.includes(added.id) && (
+                <div ref={addedRef} className="ld-pickbar" role="region" aria-label="Added to your draft list">
+                    <div className="dl-status ld-pickbar__in ld-added">
+                        <AddedSpot
+                            g={added}
+                            rank={myOpenList.indexOf(added.id) + 1}
+                            count={() => myOpenList.length}
+                            onMove={(to) => {
+                                const next = s.list.filter((id) => id !== added.id);
+                                const before = myOpenList.filter((id) => id !== added.id)[to - 1];
+                                next.splice(before === undefined ? next.length : next.indexOf(before), 0, added.id);
+                                draft.setList(next);
+                            }}
+                        />
+                        <button type="button" onClick={() => toggleList(added)}>
+                            Undo
+                        </button>
                     </div>
                 </div>
             )}
