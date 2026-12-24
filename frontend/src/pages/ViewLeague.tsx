@@ -17,6 +17,7 @@ import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog';
 import { GroupCard, UnevenNote } from '../components/GroupSetup';
 import { RosterList } from '../components/RosterList';
+import { freshmenOnly } from '../lib/draftPool';
 import { RosterPotential } from '../components/RosterPotential';
 import { DraftWaiting } from '../components/DraftWaiting';
 import { ShareDraftLink } from '../components/ShareDraftLink';
@@ -359,6 +360,7 @@ export function ViewLeague() {
                                 leagueId={membership.leagueId}
                                 memberId={membership.id}
                                 placeholders={placeholders}
+                                freshmen={freshmenOnly(league.poolLimit)}
                                 canRemove={canRemove}
                                 onChange={(next) => setRosterRows(next.map((gymnast) => ({ gymnastId: gymnast.id, gymnast })))}
                             />

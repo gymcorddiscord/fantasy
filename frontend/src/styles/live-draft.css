@@ -392,6 +392,8 @@ button.hl__tile { cursor: pointer; }
     .ld-done:has(.rep) .tr-title { padding-right: 112px; }
     .rep__total button { flex-wrap: wrap; gap: 2px 12px; }
     .rep__label { flex-basis: 100%; }
+    .rep__top:has(.sp__only) { flex-wrap: wrap; row-gap: 2px; }
+    .rep__top .sp__only { flex-basis: 100%; margin-left: 0; }
     .rep__event { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .rep__chip { padding: 4px 5px; }
     .rep__chip strong { font-size: 12px; }
@@ -447,7 +449,9 @@ button.hl__tile { cursor: pointer; }
 }
 /* Which scores scoring potential goes by */
 .sp__head { justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
-.sp__by { margin-left: auto; }
+.sp__by, .sp__only { margin-left: auto; }
+.sp__only { color: var(--text-secondary); font-size: 14px; white-space: nowrap; }
+.rp .sp__only { margin-left: 0; }
 .sp__by :is(.gds-dropdown, .gds-dropdown__trigger) { min-width: 0; }
 .sp__by .gds-dropdown__menu { right: 0; left: auto; width: max-content; }
 .sp__by .gds-dropdown__trigger { padding: 0 10px 0 12px; font-size: 14px; }

@@ -405,7 +405,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const beside = wide && playing;
     const tab: Tab = beside && chosenTab !== 'board' ? 'pick' : chosenTab;
     const [teamsView, setTeamsView] = useState<'team' | 'side'>('team');
-    const choice = usePotentialChoice();
+    const choice = usePotentialChoice(poolLimit, pool);
     const [viewTeam, setViewTeam] = useState(playing ? myTeamId : s.teams[0]?.id ?? 0);
 
     const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
@@ -848,6 +848,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     // On a computer the draft list and team have their own tabs above their column, and the board opens from the turn card.
     const tabs = (beside ? BESIDE_TABS : TABS).filter((t) => (prep ? t.value === 'pick' || t.value === 'list' : playing || t.value !== 'list'));
+    const teamCounts = (tab === 'teams' || (beside && tab !== 'board' && side === 'teams')) && !(sides.length > 1 && teamsView === 'side');
     const listCount = s.list.filter((id) => byId.has(id) && !taken.has(id)).length;
     const panels = (
         <>
@@ -967,11 +968,6 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             </div>
                         )}
                     </section>
-                    {myPicks.length > 0 && !statsHidden && (
-                        <div className="ld-mine">
-                            <EventAverages gymnasts={myPicks} upCount={upCount} label="Your team" />
-                        </div>
-                    )}
                     {n > 0 && !small && sides.length > 1 && (
                         <SidesLine
                             sides={sides}
@@ -997,6 +993,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             );
                         })}
                     </div>
+                    {/* Below the tabs, so they stay put. A team's own panel already has its counts. */}
+                    {myPicks.length > 0 && !statsHidden && !teamCounts && (
+                        <div className="ld-mine">
+                            <EventAverages gymnasts={myPicks} upCount={upCount} label="Your team" club={choice.by === 'club' ? choice.scores : undefined} />
+                        </div>
+                    )}
                 </div>
             </div>
             <div className={beside && tab !== 'board' ? 'ld-beside' : undefined}>

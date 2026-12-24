@@ -40,6 +40,13 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.170', date: '2026-12-24', changes: [
         'Eleven new loading messages, straight from the Discord. See if you can catch them all.'
     ] },
+    { version: 'v0.3.169', date: '2026-12-24', changes: [
+        'In freshman-only leagues, scoring potential now goes by Level 10 highs, because freshmen don\u2019t have college scores yet. It works in the live draft, on the finished draft page, on Your roster and in the Share your team picture.',
+        'Share your team can show your whole roster with school logos again. Tap Roster under the picture.',
+        'In every other league, Share your team can add your freshmen\u2019s Level 10 highs to your scoring potential. Turn on Count freshmen\u2019s Level 10 highs under the picture.'
+    ], designFixes: [
+        'In a live draft, the Team tab no longer shows how many you have on each event twice.'
+    ] },
     { version: 'v0.3.168', date: '2026-12-24', changes: [
         'League hosts can share a link to the draft from the Draft tab. New players join the league first, and everyone lands on its Draft tab.'
     ], fixes: [

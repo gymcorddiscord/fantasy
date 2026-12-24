@@ -11,7 +11,7 @@ const STACKED = '(max-width: 960px)';
 export function RosterPotential({ membership, gymnasts }: { membership: LeagueMembership; gymnasts: Gymnast[] }) {
     const { league } = membership;
     const [open, setOpen] = useState(() => !window.matchMedia(STACKED).matches);
-    const choice = usePotentialChoice();
+    const choice = usePotentialChoice(league.poolLimit, gymnasts);
     const { total } = teamPotential(gymnasts, league.countScore, choice.scores);
 
     return (

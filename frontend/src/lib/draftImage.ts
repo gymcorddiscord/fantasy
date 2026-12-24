@@ -15,6 +15,10 @@ export interface DraftImage {
     scoreName?: string;
     highlights: { label: string; name: string; detail: string; team?: NcaaTeam; stripe?: string; rank?: number }[];
     events: { name: string; score?: string; rank?: number; gymnasts: { name: string; detail: string; stripe: string }[]; /** The details are words, not scores. */ words?: boolean }[];
+    /** Everyone with her school's logo. The events are then only their totals, on one line. */
+    roster?: { name: string; team: NcaaTeam }[];
+    /** Small line under the total. */
+    note?: string;
 }
 
 // Always the dark look, whatever the page is set to, so every shared image matches.
@@ -44,8 +48,9 @@ export const imageName = (teamName: string, what: string) => `${teamName.replace
 
 /** Draws a team as a PNG in the browser. */
 export async function drawDraftImage(d: DraftImage): Promise<Blob> {
-    const [logos, mark] = await Promise.all([
+    const [logos, rosterLogos, mark] = await Promise.all([
         Promise.all(d.highlights.map((h) => (h.team ? loadLogo(h.team) : null))),
+        Promise.all((d.roster ?? []).map((g) => loadLogo(g.team))),
         loadImage(`${import.meta.env.BASE_URL}icon-192.png`),
         ...[`400 24px ${WORDS}`, `700 24px ${WORDS}`, `800 24px ${WORDS}`, `400 24px ${NUMBERS}`, `700 24px ${NUMBERS}`].map((f) => document.fonts.load(f).catch(() => []))
     ]);
@@ -55,8 +60,10 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
     const tileRows = Math.ceil(d.highlights.length / 2);
     const eventHeights = d.events.map((e) => lines(e.gymnasts.length) * 92 + 14);
     const potentialTop = top + tileRows * 172 + (tileRows ? 24 : 0);
-    const bodyHeight = eventHeights.reduce((a, b) => a + b, 0);
-    const eventsTop = potentialTop + (d.total ? 90 : 0);
+    const rosterRow = 84;
+    const totalsHeight = d.events.length > 0 ? 130 : 0;
+    const bodyHeight = d.roster ? totalsHeight + Math.ceil(d.roster.length / 2) * rosterRow : eventHeights.reduce((a, b) => a + b, 0);
+    const eventsTop = potentialTop + (d.total ? (d.note ? 118 : 90) : 0);
     const H = eventsTop + bodyHeight + 100;
 
     const canvas = document.createElement('canvas');
@@ -182,12 +189,32 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
             medal(d.total.rank, x, y - PILL.h / 2);
             x += PILL.w + 16;
         }
+        if (d.note) text(d.note, PAD, y + 50, { size: 24, color: INK.soft, max: W - 2 * PAD });
         if (d.total.note) text(d.total.note, x, y, { size: 26, min: 18, color: INK.soft, max: W - PAD - x });
     }
 
     y = eventsTop;
+    if (d.roster) {
+        const w = (W - 2 * PAD - 3 * 12) / 4;
+        d.events.forEach((e, i) => {
+            const ex = PAD + i * (w + 12);
+            box(ex, y, w, 96, 16, () => fill(INK.box, ex, y, w, 96));
+            text(e.name, ex + w / 2, y + 28, { size: 24, color: INK.soft, align: 'center' });
+            text(e.score ?? '–', ex + w / 2, y + 64, { size: 32, weight: 700, family: NUMBERS, align: 'center' });
+        });
+        y += totalsHeight;
+        const perColumn = Math.ceil(d.roster.length / 2);
+        d.roster.forEach((g, i) => {
+            const gx = PAD + Math.floor(i / perColumn) * (half + 16);
+            const gy = y + (i % perColumn) * rosterRow;
+            const img = rosterLogos[i];
+            if (img) logo(img, gx + 4, gy + 12, 48);
+            text(g.name, gx + 72, gy + 24, { size: 28, min: 22, weight: 700, max: half - 76 });
+            text(g.team.shortName, gx + 72, gy + 56, { size: 22, color: INK.soft, max: half - 76 });
+        });
+    }
     const namesX = PAD + 270;
-    d.events.forEach((e, i) => {
+    (d.roster ? [] : d.events).forEach((e, i) => {
         const h = eventHeights[i] - 14;
         text(e.name, PAD, y + 40, { size: 28, min: 22, weight: 800, max: e.score ? undefined : 250 });
         // A real score has a third decimal, so it starts a little sooner.

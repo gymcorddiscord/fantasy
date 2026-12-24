@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Gymnast } from '../../frontend/src/lib/api';
 import type { SeasonStats } from '../../frontend/src/lib/poolStats';
-import { eventScores, teamPotential } from '../../frontend/src/lib/potential';
+import { eventScores, potentialScores, teamPotential } from '../../frontend/src/lib/potential';
 
 const all = (v: number | null) => ({ vault: v, bars: v, beam: v, floor: v });
 const gymnast = (id: number, average: number | null, nqs: number | null, injuryStatus = 'healthy') =>
@@ -26,5 +26,15 @@ describe('scoring potential', () => {
     it('adds up the events', () => {
         expect(teamPotential(team, 1).total).toBeCloseTo(39.6);
         expect(teamPotential([], 3).total).toBe(0);
+    });
+});
+
+describe('the scores a league can choose from', () => {
+    const freshman = { eventAverages: { vault: null, bars: null, beam: null, floor: null } } as unknown as Gymnast;
+    const redshirt = { eventAverages: { vault: 9.8, bars: null, beam: null, floor: null } } as unknown as Gymnast;
+    it('is Level 10 only among freshmen, with any other limit too', () => {
+        for (const limit of ['freshmen', 'freshmen+conference:SEC', 'freshmen+one_per_school']) expect(potentialScores(limit, [freshman])).toEqual(['club']);
+        expect(potentialScores('freshmen', [freshman, redshirt])).toEqual(['club', 'average', 'nqs', 'high']);
+        for (const limit of [null, 'conference:SEC', 'one_per_school']) expect(potentialScores(limit, [freshman])).toEqual(['average', 'nqs', 'high']);
     });
 });
