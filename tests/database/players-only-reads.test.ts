@@ -59,6 +59,7 @@ it('can be undone', async () => {
     const fns = () => t.value(`select string_agg(pg_get_functiondef(p.oid), '') from pg_proc p where proname in ('live_draft_sync', 'waiver_base_order')`);
     expect(await fns()).toContain('may_read_leagues');
     // Gymnast stats use may_read_leagues() too, so they go first.
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270202_stats_page_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270201_stats_for_members_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270125_players_only_reads_UNDO.sql', import.meta.url), 'utf8'));
     for (const table of ['leagues', 'league_members', 'public_profiles', 'lineup_selections', 'team_week_scores']) expect(await rows(null, table), table).toBeGreaterThan(0);

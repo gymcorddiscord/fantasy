@@ -33,12 +33,22 @@ interface SchoolMeets {
 async function meets2026(gymnastId: number, teamId: number): Promise<SchoolMeets> {
     const file = (await import('./meets2026.json')).default;
     const from = (file.movedFrom as Record<string, number>)[gymnastId];
-    const meets = (file.meets as unknown as Record<string, [date: string, kind: 'h' | 'a' | 'n', name: string, individualsOnly?: 1][]>)[from ?? teamId] ?? [];
+    const meets = (file.meets as unknown as Record<string, Meet2026[]>)[from ?? teamId] ?? [];
     return {
         school: from ? (file.names as Record<string, string>)[from] : null,
-        dates: meets.filter((m) => !m[3]).map((m) => m[0]),
+        dates: teamDates(meets),
         names: new Map(meets.map(([date, kind, name]) => [date, kind === 'h' ? `vs ${name}` : kind === 'a' ? `@ ${name}` : name]))
     };
+}
+
+type Meet2026 = [date: string, kind: 'h' | 'a' | 'n', name: string, individualsOnly?: 1];
+const teamDates = (meets: Meet2026[]) => meets.filter((m) => !m[3]).map((m) => m[0]);
+
+/** The days a gymnast's school competed in 2026, for every gymnast at once. It's the school she was at then. */
+export async function schoolDates2026(): Promise<(gymnastId: number, teamId: number) => string[]> {
+    const file = (await import('./meets2026.json')).default;
+    const dates = new Map(Object.entries(file.meets as unknown as Record<string, Meet2026[]>).map(([school, meets]) => [Number(school), teamDates(meets)]));
+    return (gymnastId, teamId) => dates.get((file.movedFrom as Record<string, number>)[gymnastId] ?? teamId) ?? [];
 }
 
 async function currentMeets(gymnastId: number, teamId: number, season: number): Promise<SchoolMeets> {
@@ -112,7 +122,11 @@ export function summarize(meets: MeetScores[]): (EventSummary & { event: Event }
 }
 
 function summarizeEvent(meets: MeetScores[], event: Event): EventSummary | null {
-    const scores = meets.map((m) => m.scores[event]).filter((s): s is number => s != null).reverse();
+    return summarizeScores(meets.map((m) => m.scores[event]).filter((s): s is number => s != null).reverse());
+}
+
+/** Oldest first. Null without any. */
+export function summarizeScores(scores: number[]): EventSummary | null {
     if (scores.length === 0) return null;
     const sorted = [...scores].sort((a, b) => a - b);
     const mid = sorted.length >> 1;

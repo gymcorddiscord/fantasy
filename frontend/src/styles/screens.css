@@ -57,13 +57,6 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .lb-table td { font-size: 14px; }
 }
 
-/* ---- Gymnast stats table on tablets ---- */
-@media (min-width: 761px) and (max-width: 940px) {
-    .gymnast-table { min-width: 0; }
-    .gymnast-table th, .gymnast-table td { padding-inline: 4px; letter-spacing: 0; }
-    .th-sticky--name, .td-sticky--name { min-width: 160px; max-width: 160px; }
-}
-
 /* ---- Header on tablets and computers: the week sits in the middle, over the menu. Phones: league-sheet.css ---- */
 @media (min-width: 641px) {
     .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 14px; }
@@ -238,6 +231,7 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .page.page, .page-narrow { padding-left: 16px; padding-right: 16px; }
 }
 /* The smallest phones get that room back from inside the boxes. */
+@media (max-width: 350px) { .pf__switches--line .an-switch { width: 100%; justify-content: space-between; } }
 @media (max-width: 350px) { .roster-page.draft-page .dls { padding-inline: 12px; } }
 .tr-ellipsis { white-space: normal; overflow-wrap: anywhere; }
 /* The week's LOCKED or UPCOMING pushed the account button to the edge on bigger phones too. */
@@ -246,5 +240,5 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .app-header--authed .week-pill .gds-week-switcher__status { padding: 0 4px; letter-spacing: 0; }
 }
 /* Lists with their own scroll bar outside pop-ups, or in a box inside one. */
-.dl-paste__check, .col-filter__options, .ld-scroll { padding-right: 16px; }
+.dl-paste__check, .ld-scroll { padding-right: 16px; }
 .ld-board { padding-right: 12px; } /* the last column, once it's scrolled all the way over */

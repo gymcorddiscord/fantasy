@@ -19,9 +19,10 @@ test('Gymnast stats downloads the whole list, as filtered and sorted', async ({ 
     const menu = () => page.getByRole('button', { name: 'More options' }).click();
     await menu();
     const all = await download(page, button, 'menuitem');
-    expect(all.fileName).toMatch(/^gymnast-stats-\d{4}-\d\d-\d\d\.csv$/);
+    expect(all.fileName).toMatch(/^gymnast-stats-2026-\d{4}-\d\d-\d\d\.csv$/);
     expect(all.head.slice(0, 2)).toEqual(['Name', 'School']);
-    expect(all.head).toContain('VT NQS');
+    expect(all.head).toEqual(expect.arrayContaining(['VT NQS', 'FX Season high', 'AA Average', 'Total 9.9+ scores']));
+    expect(all.head.join()).not.toContain('training');
     expect(all.rows).toHaveLength(await count());
     await expect(page.getByText(`Saved ${all.rows.length} gymnasts as a spreadsheet`)).toBeVisible();
     await fitsAcross(page);

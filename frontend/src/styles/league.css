@@ -90,6 +90,8 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pf__choices { display: flex; gap: 4px; }
 .pf__choices button { min-width: 44px; height: 44px; padding: 0 8px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
 .pf__choices button[aria-pressed='true'] { background: var(--selected); color: var(--text-primary); }
+.pf__choices--season button small { margin-left: 6px; font-size: 12px; }
+.pf__choices--season button:disabled { padding-inline: 12px; color: var(--text-tertiary); white-space: nowrap; cursor: default; }
 .pf__sort { display: inline-flex; align-items: center; gap: 8px; }
 .pf__sort svg, .pf__sorts svg { color: var(--text-secondary); }
 .pf__sorts { padding-bottom: 8px; }
