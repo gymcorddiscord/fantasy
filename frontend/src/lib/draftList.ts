@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Gymnast, GYMNAST_SELECT, toGymnast } from './api';
 import { inPool, PoolLimit } from './draftPool';
-import { GYMCORD_LIST } from './gymcordList';
+import { GYMCORD_RANKING, gymcordList } from './gymcordList';
 import { supabase } from './supabase';
 
 // The database returns at most this many rows at a time, and a list can hold every gymnast.
@@ -65,14 +65,16 @@ export async function saveDraftList(memberId: number, list: Gymnast[], stored: S
 
 /** Everyone healthy on the Gymcord list who's in the league's draft pool and isn't on this list yet, in Gymcord order. */
 export async function gymcordAdditions(list: Gymnast[], poolLimit: PoolLimit): Promise<Gymnast[]> {
-    const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_LIST).eq('active', true).eq('injury_status', 'healthy');
+    const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', GYMCORD_RANKING).eq('active', true).eq('injury_status', 'healthy');
     if (error) throw error;
     const byId = new Map((data ?? []).map((r: any) => [r.id as number, toGymnast(r)]));
     const have = new Set(list.map((g) => g.id));
-    return GYMCORD_LIST.flatMap((id) => (have.has(id) ? [] : byId.get(id) ?? [])).filter((g) => inPool(g, poolLimit));
+    return gymcordList((id) => byId.has(id) && inPool(byId.get(id)!, poolLimit))
+        .filter((id) => !have.has(id))
+        .map((id) => byId.get(id)!);
 }
 
-/** Whether the Gymcord list has anyone healthy who isn't on this list yet. `inThisPool` is the part of the list the league can draft. False until both have loaded. */
+/** Whether the Gymcord list has anyone healthy who isn't on this list yet. `inThisPool` is the part of the ranking the league can draft. False until both have loaded. */
 export function useCanAddGymcord(offered: boolean, list: Gymnast[] | null, inThisPool: readonly number[]): boolean {
     const [ids, setIds] = useState<number[] | null>(null);
     useEffect(() => {
@@ -81,12 +83,12 @@ export function useCanAddGymcord(offered: boolean, list: Gymnast[] | null, inThi
         supabase
             .from('gymnasts')
             .select('id')
-            .in('id', GYMCORD_LIST)
+            .in('id', GYMCORD_RANKING)
             .eq('active', true)
             .eq('injury_status', 'healthy')
             .then(({ data }) => {
                 // If this didn't load, still offer the list. Adding it checks again.
-                if (!gone) setIds(data ? data.map((r) => r.id as number) : GYMCORD_LIST);
+                if (!gone) setIds(data ? data.map((r) => r.id as number) : GYMCORD_RANKING);
             });
         return () => {
             gone = true;
@@ -95,5 +97,6 @@ export function useCanAddGymcord(offered: boolean, list: Gymnast[] | null, inThi
     if (!offered || !list || !ids) return false;
     const have = new Set(list.map((g) => g.id));
     const fits = new Set(inThisPool);
-    return ids.some((id) => fits.has(id) && !have.has(id));
+    const healthy = new Set(ids);
+    return gymcordList((id) => healthy.has(id) && fits.has(id)).some((id) => !have.has(id));
 }
