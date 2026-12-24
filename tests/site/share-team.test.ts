@@ -1,4 +1,4 @@
-import { addGymnasts, addLeague, addPlayer, addTeam } from '../lib/world.mjs';
+import { addGymnasts, addLeague, addPlayer, addTeam, putUp } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'season' });
@@ -33,8 +33,32 @@ test('Lineups shares a picture of your own team, in open and locked weeks', asyn
 
     await page.goto(`/fantasy/#/leagues/${league.host.id}/lineups/3`);
     await expect(page.locator('.lu-ribbon__score')).toBeVisible();
+    // Nobody was up, so there's no week to show off.
     await expect(button).toBeVisible();
     await fitsAcross(page);
+});
+
+test('a locked week shares how the team did', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 5, up_count: 3, count_score: 2 });
+    const rival = await addTeam(db, league, await addPlayer(db, 'Rival'), 'Rival Team');
+    await addGymnasts(db, league.host, [11, 12, 13]);
+    await addGymnasts(db, rival, [14, 15, 16]);
+    for (const event of ['vault', 'bars', 'beam', 'floor']) await putUp(db, league.host, 2, event, [11, 12, 13]);
+
+    const page = await visit(`/leagues/${league.host.id}/lineups/2`, league.host.player);
+    const score = (await page.locator('.lu-ribbon__score').innerText()).match(/[\d.]+/)![0];
+    await page.getByRole('button', { name: 'Share your week' }).click();
+    const share = page.getByRole('dialog', { name: 'Share your week' });
+    await expect(share.getByRole('img', { name: `Host Team, Week 2: ${score}.` })).toBeVisible();
+    const saved = page.waitForEvent('download');
+    await share.getByRole('button', { name: 'Download' }).click();
+    expect((await saved).suggestedFilename()).toBe('host-team-week-2.png');
+    await fitsAcross(page);
+
+    // The rival's week isn't yours to share.
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/lineups/2?team=${rival.id}`);
+    await expect(page.getByText('Back to my team')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Share your/ })).toHaveCount(0);
 });
 
 test('the More menu shares your team from any league page', async ({ visit, db }) => {
