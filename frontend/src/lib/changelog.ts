@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.155', date: '2026-12-24', changes: [
+        'Griffin is on the Credits page, for help with the writing, early testing, data and easter eggs.'
+    ] },
     { version: 'v0.3.151', date: '2026-12-24', designFixes: [
         'In light mode, the time left to set your lineup is easier to read on the last day.'
     ] },

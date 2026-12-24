@@ -42,6 +42,7 @@ const MEMBERS: Member[] = [
     { names: ['Fantasy Hosts'], did: 'Host the leagues and tested the site early', icon: 'hosts' },
     { names: ['Ally'], did: 'Provided the school logos and Level 10 data', icon: 'logos' },
     { names: ['Harry Coo'], did: 'Tested the site early and gave feedback, motivation and design help', icon: 'design' },
+    { names: ['Griffin'], did: 'Helped with the writing, early testing, data and easter eggs', icon: 'feedback' },
     {
         names: ['Gymfan95'],
         did: 'Made the NCAA injuries spreadsheet and helped update the 2027 rosters',
