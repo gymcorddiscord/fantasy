@@ -115,7 +115,7 @@ export function LeagueInfo() {
     const channelUrl = discordChannelUrl(discord);
     const teamOpen = which === 'team';
     const leagueOpen = isHost && which === 'league';
-    const deleteOpen = (isHost || user?.role === 'admin') && which === 'delete';
+    const deleteOpen = isHost && which === 'delete';
     const openSettings = (w: 'team' | 'league' | 'announce' | 'delete') => setParams({ settings: w }, { replace: true });
     const closeSettings = () => setParams({}, { replace: true });
     const week1Lock = lockAt(season.season, 1);

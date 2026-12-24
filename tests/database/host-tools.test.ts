@@ -215,6 +215,7 @@ it('the undo file puts every function back as it was', async () => {
     const file = (f: string) => readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), 'utf8');
     const all = () => t.value(`select jsonb_object_agg(oid::regprocedure::text, pg_get_functiondef(oid)) from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'`) as Promise<any>;
     await t.db.query('delete from live_drafts');
+    await t.db.query(file('20270220_owner_deletes_leagues_UNDO.sql')); // changed one of them later
     const after = await all();
     await t.db.query(file('20261227_host_tools_UNDO.sql'));
     const undone = await all();

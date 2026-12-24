@@ -30,12 +30,48 @@ export async function handOverLeague(leagueId: number, memberId: number): Promis
     return result;
 }
 
-/** The bot can only take the Discord post down while the league exists, so that goes first. */
-export async function deleteLeague(leagueId: number, name: string): Promise<void> {
-    if ((await fetchLeagueDiscord(leagueId))?.isUp) await removePost(leagueId);
+/**
+ * The bot can only take the Discord post down while the league exists, so that goes first.
+ * The site owner may not be in the league, so for them it looks in the owner's list. That also catches a draft that
+ * just started, before the post is gone.
+ */
+export async function deleteLeague(leagueId: number, name: string, asOwner = false): Promise<void> {
+    let posted: boolean | undefined;
+    if (asOwner) {
+        const now = (await ownerLeagues()).find((l) => l.id === leagueId);
+        if (!now) throw new Error('That league is already gone.');
+        if (now.drafting) throw new Error('The draft is running. You can delete the league when it’s finished.');
+        posted = now.posted;
+    } else posted = (await fetchLeagueDiscord(leagueId))?.isUp;
+    if (posted) await removePost(leagueId);
     await call<void>('delete_league', { p_league: leagueId, p_name: name });
     forgetInviteCode(leagueId);
     announceLeaguesChanged();
+}
+
+export interface OwnerLeague {
+    id: number;
+    name: string;
+    hostName: string | null;
+    teams: number;
+    createdAt: string;
+    drafting: boolean;
+    posted: boolean;
+    mine: boolean;
+    /** Hosted by one of our own test accounts. */
+    testLeague: boolean;
+}
+
+/** One person, picked in the database (owner_deletes_leagues.sql). Being a site admin isn't enough. */
+export const amISiteOwner = () => call<boolean>('am_i_site_owner', {}).catch(() => false);
+
+/** Every league, newest first. The database refuses anyone but the site owner. */
+export async function ownerLeagues(): Promise<OwnerLeague[]> {
+    const rows = await call<any[]>('owner_leagues', {});
+    return rows.map((r) => ({
+        id: r.id, name: r.name, hostName: r.host_name, teams: r.teams, createdAt: r.created_at,
+        drafting: r.drafting, posted: r.posted, mine: r.mine, testLeague: r.test_league
+    }));
 }
 
 export function hostToolError(e: unknown): string {

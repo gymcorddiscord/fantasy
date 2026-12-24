@@ -3,7 +3,7 @@
 //   { action: 'post', leagueId, pitch, timeCommitment, beginners, maxTeams,
 //     channel, draftAt }                                                    league host only. channel: false means no private
 //                                                                           channel. draftAt is for drafts outside the site.
-//   { action: 'remove', leagueId }                                            league host only
+//   { action: 'remove', leagueId }                                            league host or the site owner
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
 //   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
 //   { action: 'check' }                                                       anyone: is the bot set up right?
@@ -334,7 +334,7 @@ export function makeHandler(cfg: Config) {
             if (b.action === 'post') result = await post(user, req.headers.get('x-gymcord-site') === 'test', b);
             else if (b.action === 'remove') {
                 const s = await rpc('discord_league_state', { p_league: b.leagueId });
-                if (!s || s.league.commissioner_id !== user) throw new Problem('Only the league host can take the post down', 403);
+                if (!s || (s.league.commissioner_id !== user && (await rpc('is_site_owner', { p_user: user })) !== true)) throw new Problem('Only the league host can take the post down', 403);
                 await sync(b.leagueId, true);
             } else if (b.action === 'sync') await sync(b.leagueId);
             else throw new Problem('Unknown action');
