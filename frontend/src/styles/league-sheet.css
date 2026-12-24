@@ -28,7 +28,7 @@
 .league-sheet__text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 /* Names saved before the 28 character limit end in "..." so every league keeps to two lines. */
 .league-sheet__team, .league-sheet__league { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.league-sheet__team { font-size: 16px; line-height: 20px; font-weight: 700; }
+.league-sheet__team { font-size: 16px; line-height: 20px; font-weight: 400; }
 .league-sheet__league { font-size: 14px; line-height: 18px; color: var(--text-secondary); }
 .league-sheet__head { align-items: flex-end; padding: 0 12px 4px; }
 .league-sheet__head h4 { margin: 0; font-size: 14px; line-height: 18px; font-weight: 400; color: var(--text-secondary); }
@@ -39,7 +39,7 @@
 @media (max-width: 350px) { .league-sheet .gds-dialog__actions .gds-button { padding-inline: 4px; gap: 6px; font-size: 14px; white-space: nowrap; } }
 
 /* "New" on a league just joined or created, on phones and in the computer menu. The header button shows the plain name. */
-.league-new { flex: none; font-size: 14px; line-height: 18px; font-weight: 700; color: color-mix(in srgb, var(--success) 75%, var(--text-primary)); }
+.league-new { flex: none; font-size: 14px; line-height: 18px; font-weight: 400; color: color-mix(in srgb, var(--success) 75%, var(--text-primary)); }
 [data-theme='light'] .league-new { color: color-mix(in srgb, var(--success) 50%, var(--text-primary)); }
 .gds-league-switcher .league-new { display: none; }
 .gds-league-switcher__item { position: relative; }
@@ -50,7 +50,7 @@
 .league-sheet .gds-dialog { position: relative; }
 .league-sheet__edit {
     position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 60px); height: 44px; padding: 0 12px;
-    border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+    border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
 
 /* Edit order (components/LeagueOrder.tsx): full screen on phones, a pop-up on computers. */
@@ -59,7 +59,7 @@
 .league-order:not(.league-sheet) .gds-dialog__body { margin-left: -12px; } /* rows line up with the title */
 .league-order__bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; font-size: 14px; line-height: 18px; color: var(--text-secondary); }
 .league-order__bar button {
-    flex: none; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-weight: 700;
+    flex: none; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-weight: 400;
     text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
 }
 .league-order__list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
@@ -108,12 +108,12 @@
 /* The week is as tall as the icons beside it on small phones too. */
 @media (max-width: 420px) {
     .app-header--authed .week-pill .week-pill__arrow { width: 28px; height: 32px; }
-    .app-header--authed .week-pill .gds-week-switcher__week { font-size: 15px; }
+    .app-header--authed .week-pill .gds-week-switcher__week { font-size: 16px; }
 }
 @media (min-width: 390px) and (max-width: 420px) {
     .app-header--authed .week-pill .week-pill__arrow { width: 30px; }
     .app-header--authed .week-pill .gds-week-switcher__week { font-size: 16px; }
-    .app-header--authed .week-pill .gds-week-switcher__status { font-size: 10px; }
+    .app-header--authed .week-pill .gds-week-switcher__status { font-size: 12px; }
 }
 @media (max-width: 370px) { .app-header--authed .week-pill .week-pill__arrow { width: 26px; } }
 /* Room for "Week 10 UPCOMING" on narrow phones, where it reached the league icon and moved off center.
@@ -121,4 +121,6 @@
 @media (max-width: 389px) {
     .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) { column-gap: 4px; }
     .app-header--authed:not(.app-header--week-open) .week-pill .gds-week-switcher__status { padding: 0 0 0 3px; letter-spacing: 0; }
+    /* 14px, so the longest ones still sit in the middle with their status at 12px. */
+    .app-header--authed:not(.app-header--week-open) .week-pill .gds-week-switcher__week { font-size: 14px; }
 }

@@ -14,7 +14,7 @@ import { useToast } from './Toast';
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 
 /**
- * Your gymnasts: school, year and every event's average.
+ * Your gymnasts: school logo, year and every event's average.
  * A tap on a name opens her stats. VT, UB, BB and FX sort by that event, and the search icon finds a name or school.
  * Only leagues that drafted outside the site see this. They have no order to set, so nothing is dragged here (Christa, Dec 23 2026),
  * and they get asked before removing someone: the X on a draft list doesn't ask.
@@ -127,7 +127,7 @@ export function RosterList({ gymnasts, leagueId, memberId, placeholders, canRemo
             <ol className="dls__list">
                 {shown.map((g) => (
                     <li key={g.id}>
-                        <GymnastLine g={g} onOpen={setSheet} aaTotal injuryIcon year />
+                        <GymnastLine g={g} onOpen={setSheet} aaTotal injuryIcon year logoOnly />
                         {canRemove && (
                             <button type="button" className="dl-remove" aria-label={`Remove ${fullName(g)}`} onClick={() => setAsking(g)}>
                                 <RemoveIcon />

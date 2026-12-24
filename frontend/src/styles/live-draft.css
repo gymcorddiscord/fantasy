@@ -1,7 +1,7 @@
 /* Live draft room. Cards, chips, pickers and ranked lists come from trades.css and league.css. */
 .ld { display: flex; flex-direction: column; gap: 14px; padding-top: 24px; }
 .ld [hidden] { display: none; }
-.ld-back { align-self: flex-start; font-size: 0.88rem; font-weight: 700; color: var(--text-secondary); }
+.ld-back { align-self: flex-start; font-size: 14px; font-weight: 400; color: var(--text-secondary); }
 .ld-hero .gds-button { align-self: flex-start; }
 .ld-hero .tr-meta, .ld-done .tr-meta { max-width: 62ch; line-height: 1.5; }
 .ld-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -27,8 +27,8 @@
 .ld-pin__in { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; background: var(--bg); pointer-events: auto; }
 .ld-pin--small .ld-top { padding-top: 8px; padding-bottom: 8px; box-shadow: none; }
 .ld-pin--small :is(.ld-top__round, .ld-nextup, .ld-last, .ld-turns, .ld-clock__bar) { display: none; }
-.ld-pin--small .ld-top__turn { font-size: 1.05rem; }
-.ld-pin--small .ld-clock { font-size: 1.4rem; }
+.ld-pin--small .ld-top__turn { font-size: 16px; }
+.ld-pin--small .ld-clock { font-size: 24px; }
 .ld .ld-resume { min-height: 40px; height: 40px; padding: 0 16px; margin-left: auto; }
 /* Tall enough that a short tab can still open right under the tabs. */
 .ld-panels { display: flex; flex-direction: column; min-width: 0; min-height: 100vh; }
@@ -38,20 +38,20 @@
 .ld-top__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .ld-top__who { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ld-top__round { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
-.ld-top__left { font-size: 0.85rem; color: var(--text-secondary); }
-.ld-top__turn { font-size: 1.35rem; font-weight: 800; line-height: 1.2; }
-.ld-clock { flex: none; font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 2.1rem; font-weight: 700; line-height: 1; color: var(--text-primary); text-align: right; }
+.ld-top__left { font-size: 14px; color: var(--text-secondary); }
+.ld-top__turn { font-size: 20px; font-weight: 400; line-height: 1.2; }
+.ld-clock { flex: none; font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-size: 32px; font-weight: 700; line-height: 1; color: var(--text-primary); text-align: right; }
 .ld-clock--low { color: var(--danger); }
 .ld-clock__bar { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--bg-3); overflow: hidden; }
 .ld-clock__bar > span { display: block; height: 100%; background: currentColor; }
 .ld-next { list-style: none; margin: 0; padding: 2px; display: flex; gap: 6px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
 .ld-next li { flex: none; max-width: 170px; animation: ld-slide 220ms ease-out; }
-.ld-next .ld-next--now { background: var(--bg-3); font-weight: 700; }
-.ld-next__round { font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.72rem; font-weight: 700; color: var(--text-tertiary); }
+.ld-next .ld-next--now { background: var(--bg-3); font-weight: 400; }
+.ld-next__round { font-family: 'Space Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: var(--text-tertiary); }
 @keyframes ld-slide { from { transform: translateX(14px); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ld-next li { animation: none; } }
 
-.ld-last { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: -4px; font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); min-width: 0; }
+.ld-last { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: -4px; font-size: 14px; font-weight: 400; color: var(--text-secondary); min-width: 0; }
 .ld-last .dl-link { min-height: 0; }
 .ld-news { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }
 .ld-news strong { color: var(--text-primary); }
@@ -59,8 +59,8 @@
 .ld-nextup { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: var(--radius-md); background: var(--bg-2); }
 .ld-nextup__who { display: flex; flex-direction: column; flex: 1; min-width: 0; line-height: 1.3; }
 .ld-nextup__who strong { overflow-wrap: anywhere; }
-.ld-nextup small { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
-.ld-nextup__draft { flex: none; height: 40px; padding: 0 22px; border: 1px solid var(--text-secondary); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.ld-nextup small { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.ld-nextup__draft { flex: none; height: 40px; padding: 0 22px; border: 1px solid var(--text-secondary); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
 .ld-nextup__draft:hover { background: var(--bg-3); }
 .ld-nextup + .ld-last { display: none; }
 .ld-next__auto { display: inline-flex; color: var(--text-secondary); }
@@ -69,16 +69,16 @@
 .ld .ld-tool--word { color: var(--text-primary); }
 .ld-tool svg, .ld-tabs svg { flex: none; }
 .ld-tabs { display: flex; gap: 6px; }
-.ld-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; flex: 1; min-height: 40px; min-width: 0; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg-2); color: var(--text-secondary); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.ld-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; flex: 1; min-height: 40px; min-width: 0; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg-2); color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
 .ld-tabs button.on { background: var(--selected); color: var(--text-primary); border-color: transparent; }
 
 /* VT, UB, BB and FX once above a list. The columns match the scores in the rows, and the right edge matches what comes after them. */
-.ld .ev-heads { position: sticky; top: calc(var(--test-banner-h, 0px) + var(--ld-pin-h, 0px)); z-index: 5; display: grid; grid-template-columns: repeat(4, 2.75rem); justify-content: end; gap: 10px; padding: 4px 11px 4px 0; margin: -6px 0 -8px; background: var(--bg); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; color: var(--text-secondary); text-align: right; }
+.ld .ev-heads { position: sticky; top: calc(var(--test-banner-h, 0px) + var(--ld-pin-h, 0px)); z-index: 5; display: grid; grid-template-columns: repeat(4, 2.75rem); justify-content: end; gap: 10px; padding: 4px 11px 4px 0; margin: -6px 0 -8px; background: var(--bg); font-size: 12px; font-weight: 400; letter-spacing: 0.08em; color: var(--text-secondary); text-align: right; }
 .ld .ev-heads + * .tr-g__evk { display: none; }
 .ld-roster .ev-heads { padding-right: 10px; margin: 0; }
 .ld-done ~ .ld-finish .ev-heads { background: var(--bg-1); position: static; }
 /* On your turn every row says Draft, instead of the circle. Tapping it brings up the green button that confirms. */
-.tr-pick__draft { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 60px; height: 34px; border-radius: var(--radius-pill); border: 1px solid var(--text-secondary); color: var(--text-primary); font-size: 13px; font-weight: 700; }
+.tr-pick__draft { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 60px; height: 34px; border-radius: var(--radius-pill); border: 1px solid var(--text-secondary); color: var(--text-primary); font-size: 14px; font-weight: 400; }
 .tr-pick--on .tr-pick__draft { background: var(--selected); border-color: transparent; }
 .ld .ev-heads:has(+ .tr-pick-list--drafting) { padding-right: 81px; }
 /* Blue means on your draft list. */
@@ -91,7 +91,7 @@
 @media (hover: hover) { .tr-pick__save:hover { background: var(--bg-3); } }
 .ld .ev-heads:has(+ .tr-pick-list--saving) { padding-right: 81px; }
 .ld-tabs__n { margin-left: 5px; font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-.tr-fa__injured { margin-left: auto; font-size: 0.85rem; font-weight: 700; }
+.tr-fa__injured { margin-left: auto; font-size: 14px; font-weight: 400; }
 
 /* Your team by event, on one line */
 .ld-mine .ea { margin: 0 0 10px; }
@@ -100,9 +100,9 @@
 
 /* What a team could score */
 .sp__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.sp__head strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-.sp__score { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; }
-.sp__short { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+.sp__head strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 20px; font-variant-numeric: tabular-nums; }
+.sp__score { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.sp__short { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
 .sp__note { margin: 8px 0 0; }
 
 .ld-finish { display: flex; flex-direction: column; gap: 14px; }
@@ -131,7 +131,7 @@
 /* Remove and Pick take the same room on every row, so the scores stay put when your turn starts. */
 @media (min-width: 761px) { .ld-mylist .ld-mini { margin-left: 10px; width: 60px; } .ld-listpanel .ev-heads { padding-right: 124px; } }
 .ld .ld-mini--later { color: var(--text-tertiary); border-color: var(--border-subtle); background: none; }
-.ld .ld-mini { width: auto; flex: none; height: 32px; padding: 0 12px; font-size: 13px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: var(--bg-1); color: var(--text-primary); }
+.ld .ld-mini { width: auto; flex: none; height: 32px; padding: 0 12px; font-size: 14px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: var(--bg-1); color: var(--text-primary); }
 .ld .ld-quiet { color: var(--text-secondary); }
 .ld-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ld-teampick { min-width: 0; max-width: 60%; }
@@ -143,7 +143,7 @@
 .ld-tabs--beside:not(.ld-tabs--two) button:nth-child(3) { margin-left: 8px; }
 .ld-turns { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ld-turns .ld-next { flex: 1; min-width: 0; }
-.ld-boardbtn { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; border: 1px solid var(--text-secondary); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+.ld-boardbtn { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px; border: 1px solid var(--text-secondary); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
 .ld-boardbtn:hover { background: var(--bg-3); }
 .ld-boardbtn.on { background: var(--selected); border-color: transparent; }
 .ld-pin--small .ld-boardbtn { height: 30px; margin-left: auto; }
@@ -166,11 +166,11 @@
 .ld-side .ls-order .tr-g > .tr-chip:last-child { margin-right: 0; }
 
 /* Your partner or side, in a Duel or Versus league */
-.ld-group { margin: 0; font-size: 0.9rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ld-group { margin: 0; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .ld-group strong { color: var(--text-primary); }
-.ld-done__say .ld-group { margin: -4px 0 6px; font-size: 1rem; }
+.ld-done__say .ld-group { margin: -4px 0 6px; font-size: 16px; }
 .ld-pin--small .ld-group { display: none; }
-.ld-with { display: block; font-size: 0.82rem; font-weight: 400; color: var(--text-tertiary); }
+.ld-with { display: block; font-size: 14px; font-weight: 400; color: var(--text-tertiary); }
 /* With partners or sides in it, the team picker gets the whole width, and long names wrap inside it. */
 .tr-card__head:has(.ld-teampick--with) { flex-wrap: wrap; }
 .ld .ld-teampick--with { flex: 1 0 100%; width: auto; max-width: none; }
@@ -193,13 +193,13 @@
 .lw-rules dl { display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .lw-rules dl div { display: flex; justify-content: space-between; gap: 14px; }
 .lw-rules dt { color: var(--text-secondary); }
-.lw-rules dd { margin: 0; font-weight: 700; text-align: right; }
+.lw-rules dd { margin: 0; font-weight: 400; text-align: right; }
 .ld-tabs--two { grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; }
 .ld-tabs--two button:nth-child(n) { margin: 0; }
 
 /* A question for the league host at the bottom of the screen, before something that affects everyone. */
-.ld-ask { flex: 1; margin: 0; font-size: 0.95rem; line-height: 1.45; color: var(--text-secondary); }
-.ld-ask strong { display: block; font-size: 1.1rem; color: var(--text-primary); }
+.ld-ask { flex: 1; margin: 0; font-size: 16px; line-height: 1.45; color: var(--text-secondary); }
+.ld-ask strong { display: block; font-size: 16px; color: var(--text-primary); }
 /* For a moment after it appears the confirm button ignores taps, so a double tap can't confirm by accident. */
 .ld .ld-arm, .gds-dialog .ld-arm { animation: ld-arm 400ms; }
 @keyframes ld-arm { from, to { pointer-events: none; } }
@@ -208,18 +208,18 @@
 .ld-log { display: flex; flex-direction: column; gap: 14px; }
 .ld-log h3 { margin: 0 0 6px; }
 .ld-log ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.ld-log li { box-sizing: border-box; display: grid; grid-template-columns: 1.9em auto minmax(0, 0.75fr) minmax(0, 1.25fr); align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border-radius: var(--radius-md); background: var(--bg-2); font-size: 0.86rem; }
+.ld-log li { box-sizing: border-box; display: grid; grid-template-columns: 1.9em auto minmax(0, 0.75fr) minmax(0, 1.25fr); align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border-radius: var(--radius-md); background: var(--bg-2); font-size: 14px; }
 .ld-log li.ld-log--you { background: color-mix(in srgb, var(--brand-primary) 13%, var(--bg-2)); }
 .ld-log li.ld-log--now { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
-.ld-log__n { font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.76rem; color: var(--text-secondary); }
+.ld-log__n { font-family: 'Space Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-secondary); }
 .ld-log__team { overflow-wrap: anywhere; color: var(--text-secondary); }
 .ld-log--you .ld-log__team { color: var(--text-primary); }
 .ld-log li button { display: flex; align-items: center; gap: 8px; min-height: 40px; text-align: left; }
 
 /* board */
 .ld-board { position: relative; overflow: auto; max-height: 640px; border-radius: var(--radius-md); overscroll-behavior-x: contain; }
-.ld-board table { border-collapse: separate; border-spacing: 4px; width: 100%; font-size: 0.82rem; }
-.ld-board th { font-weight: 700; text-align: left; padding: 6px; background: var(--bg-1); }
+.ld-board table { border-collapse: separate; border-spacing: 4px; width: 100%; font-size: 14px; }
+.ld-board th { font-weight: 400; text-align: left; padding: 6px; background: var(--bg-1); }
 .ld-board thead th { position: sticky; top: 0; z-index: 2; white-space: nowrap; }
 .ld-board th:first-child { position: sticky; left: 0; z-index: 1; width: 2em; text-align: center; font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-tertiary); }
 .ld-board thead th:first-child { z-index: 3; }
@@ -237,9 +237,9 @@
 /* the clock above a gymnast's stats */
 .ld-sheettop { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-1); position: sticky; top: 0; z-index: 1; }
 .ld-sheettop.ld-top--you { border-color: var(--action); background: color-mix(in srgb, var(--action) 14%, var(--bg-1)); }
-.ld-sheettop .ld-clock { font-size: 1.4rem; }
+.ld-sheettop .ld-clock { font-size: 24px; }
 .ld-sheettop .ld-clock__bar { display: none; }
-.ld-sheetnote { color: var(--text-secondary); font-size: 0.9rem; font-weight: 600; }
+.ld-sheetnote { color: var(--text-secondary); font-size: 14px; font-weight: 400; }
 
 /* chosen gymnast: confirm at the bottom of the screen */
 .ld--picking { padding-bottom: 150px; }
@@ -248,14 +248,14 @@
 .ld-pickbar__btns { display: flex; align-items: center; gap: 8px; flex: none; }
 /* The one tap that makes the pick: the biggest button on the page. */
 .ld-pickbar--you { border-top: 2px solid var(--action); }
-.ld-pickbar .ld-pickbar__draft { height: 52px; min-width: 240px; font-size: 1.05rem; font-weight: 800; }
+.ld-pickbar .ld-pickbar__draft { height: 52px; min-width: 240px; font-size: 16px; font-weight: 400; }
 .app-shell:has(.ld-pickbar) .site-footer__feedback { display: none; }
 
 @media (max-width: 760px) {
     .page.ld { padding: 12px 12px 24px; gap: 10px; }
     .page.ld--picking { padding-bottom: 190px; }
     .ld-lobby { grid-template-columns: minmax(0, 1fr); }
-    .lw-players li { gap: 7px; padding: 8px; font-size: 0.88rem; }
+    .lw-players li { gap: 7px; padding: 8px; font-size: 14px; }
     .ld-rounds__row { gap: 6px; }
     .ld-rounds ol { gap: 1px; }
     .ld-lobby > .tr-card:nth-child(n) { grid-column: 1; grid-row: auto; }
@@ -270,7 +270,7 @@
     .ld-top { padding: 10px 12px; gap: 8px; }
     .ld-tabs { gap: 5px; }
     .ld-mine .ea__avg { display: none; } /* No room. The Team tab has more. */
-    .ld-tabs button { flex-direction: column; gap: 1px; min-height: 46px; padding: 0 2px; border-radius: var(--radius-md); font-size: 0.76rem; line-height: 1.2; white-space: nowrap; }
+    .ld-tabs button { flex-direction: column; gap: 1px; min-height: 46px; padding: 0 2px; border-radius: var(--radius-md); font-size: 12px; line-height: 1.2; white-space: nowrap; }
     /* Rows are two lines: the name, then the scores beside the school. */
     .ld .ev-heads { grid-template-columns: repeat(4, 2.35rem); gap: 6px; }
     .ld li .tr-g:has(.tr-g__evs) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1px 10px; }
@@ -278,14 +278,14 @@
     .ld li .tr-g:has(.tr-g__evs) :is(.tr-g__text, .tr-g__sub) { display: contents; }
     .ld li .tr-g:has(.tr-g__evs) .tr-g__line { grid-area: 1 / 2 / 2 / 4; }
     .ld li .tr-g:has(.tr-g__aa) .tr-g__line { padding-right: 62px; }
-    .ld li .tr-g:has(.tr-g__evs) .tr-g__school { grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; color: var(--text-tertiary); }
-    .ld li .tr-g:has(.tr-g__evs) .tr-g__aa { grid-area: 1 / 3; justify-self: end; font-size: 0.78rem; color: var(--text-secondary); }
+    .ld li .tr-g:has(.tr-g__evs) .tr-g__school { grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-tertiary); }
+    .ld li .tr-g:has(.tr-g__evs) .tr-g__aa { grid-area: 1 / 3; justify-self: end; font-size: 12px; color: var(--text-secondary); }
     .ld li .tr-g__dot { display: none; }
     /* "Auto" goes where the school was, since the logo shows the school. */
     .ld li .tr-g:has(.tr-g__evs) .tr-chip { grid-area: 2 / 2; justify-self: start; }
     .ld li .tr-g:has(.tr-g__evs):has(.tr-chip) .tr-g__school { display: none; }
     .ld li .tr-g .tr-g__evs { grid-area: 2 / 3; grid-template-columns: repeat(4, 2.35rem); gap: 6px; }
-    .ld li .tr-g__evv { font-size: 0.76rem; }
+    .ld li .tr-g__evv { font-size: 12px; }
     /* Your list also has a number, a button and a handle. The logo stands in for the school. */
     .ld-mylist .tr-g:has(.tr-g__evs) :is(.tr-g__school, .tr-g__aa) { display: none; }
     .ld-mylist li .tr-g:has(.tr-g__evs) .tr-g__line { padding-right: 0; }
@@ -308,8 +308,8 @@
     .ld-mylist .ld-mini { width: 52px; padding: 0; margin: 0; }
     .ld-mylist .dl-remove { width: 52px; }
     .ld-mylist .dl-rank { width: 34px; margin-right: 0; }
-    .ld-top__turn { font-size: 1.15rem; }
-    .ld-clock { font-size: 1.7rem; }
+    .ld-top__turn { font-size: 20px; }
+    .ld-clock { font-size: 24px; }
     .ld .ls-order button:not(.tr-linkish):not(.ld-mini) { width: 40px; height: 40px; }
     .ld .ld-mini { height: 40px; }
     .ld-board td { min-width: 104px; }
@@ -317,12 +317,12 @@
     .ld-pickbar__in { flex-direction: column; align-items: stretch; gap: 10px; }
     .ld-pickbar__btns { flex-wrap: wrap; }
     .ld-pickbar__btns .gds-button { flex: 1; min-width: 0; padding: 0 12px; }
-    .ld-pickbar .ld-pickbar__draft { height: 58px; font-size: 1.15rem; }
+    .ld-pickbar .ld-pickbar__draft { height: 58px; font-size: 20px; }
     .ld-pickbar .tr-pick__save { width: 52px; height: 52px; margin: 0; }
     /* Takes the place of the news and the turn order, so nothing moves under your finger when your turn comes. */
     .ld-nextup { min-height: 56px; box-sizing: border-box; }
     .ld-nextup ~ .ld-turns { display: none; }
-    .ld-last { min-height: 22px; align-items: center; font-size: 0.84rem; }
+    .ld-last { min-height: 22px; align-items: center; font-size: 14px; }
 }
 
 /* Draft tab: way in */
@@ -337,37 +337,37 @@
 .ld-done { display: grid; }
 .ld-done:has(.rep) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 24px 40px; align-items: center; }
 .ld-done__say { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.rep-num { font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-weight: 700; }
-.rep-ev { width: 26px; font-weight: 800; font-size: 0.9rem; }
-.rep-medal { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 40px; height: 26px; padding: 0 8px; border-radius: var(--radius-pill); font-family: var(--font-body, inherit); font-size: 0.82rem; font-weight: 800; }
+.rep-num { font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-weight: 400; }
+.rep-ev { width: 26px; font-weight: 400; font-size: 14px; }
+.rep-medal { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 40px; height: 26px; padding: 0 8px; border-radius: var(--radius-pill); font-family: var(--font-body, inherit); font-size: 14px; font-weight: 400; }
 .rep-medal--n { background: var(--bg-3); color: var(--text-secondary); }
 .rep-medal--1 { background: linear-gradient(135deg, #ffe08a, #f5b400); color: #3a2a00; }
 .rep-medal--2 { background: linear-gradient(135deg, #eef1f6, #aeb6c4); color: #20242c; }
 .rep-medal--3 { background: linear-gradient(135deg, #f0b98a, #b8703a); color: #2e1600; }
 .rep { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.ld-done .rep__total { min-width: 0; margin: 0; font-size: 1rem; font-weight: 700; }
+.ld-done .rep__total { min-width: 0; margin: 0; font-size: 16px; font-weight: 700; }
 .rep__total button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rep__total button::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 0; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .rep__total button[aria-expanded='true']::after { margin-top: 4px; transform: rotate(225deg); }
 .rep__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rep__share { flex: none; }
-.rep__total .rep-num { font-size: 1.5rem; }
+.rep__total .rep-num { font-size: 24px; }
 .rep__event { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; }
 .rep__head { display: flex; align-items: center; gap: 10px; }
 .rep__names { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); gap: 3px; border-radius: var(--radius-md); overflow: hidden; }
 .rep__names li { min-width: 0; }
 .rep__chip { box-sizing: border-box; width: 100%; height: 50px; padding: 4px 10px; border: 0; border-bottom: 3px solid var(--stripe); display: flex; flex-direction: column; justify-content: center; font: inherit; text-align: left; line-height: 1.2; cursor: pointer; }
-.rep__chip strong { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rep__chip span { font-family: 'Space Mono', ui-monospace, monospace; font-size: 0.75rem; }
+.rep__chip strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep__chip span { font-family: 'Space Mono', ui-monospace, monospace; font-size: 12px; }
 .hl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
 .hl li { min-width: 0; display: grid; }
 .hl li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .hl__tile { position: relative; box-sizing: border-box; width: 100%; min-width: 0; min-height: 92px; padding: 12px 14px 12px 20px; border: 0; border-radius: var(--radius-md); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; font: inherit; text-align: left; line-height: 1.25; }
 button.hl__tile { cursor: pointer; }
 .hl__tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stripe); }
-.hl__label { font-size: 0.8rem; padding-right: 40px; }
+.hl__label { font-size: 12px; padding-right: 40px; }
 .hl__name { font-size: 1.1rem; font-weight: 800; overflow-wrap: anywhere; }
-.hl__detail { font-size: 0.85rem; }
+.hl__detail { font-size: 14px; }
 .hl__mark { position: absolute; top: 10px; right: 10px; }
 @media (max-width: 760px) {
     .ld-done:has(.rep) { grid-template-columns: minmax(0, 1fr); }
@@ -375,8 +375,8 @@ button.hl__tile { cursor: pointer; }
     .rep__label { flex-basis: 100%; }
     .rep__event { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .rep__chip { padding: 4px 5px; }
-    .rep__chip strong { font-size: 0.7rem; }
-    .rep__chip span { font-size: 0.68rem; }
+    .rep__chip strong { font-size: 12px; }
+    .rep__chip span { font-size: 12px; }
     .hl__tile { min-height: 104px; padding: 10px 10px 10px 16px; }
     .hl__name { font-size: 1rem; }
 }
@@ -386,7 +386,7 @@ button.hl__tile { cursor: pointer; }
 .ld-fold > summary { display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 60px; padding: 0 20px; list-style: none; cursor: pointer; }
 .ld-fold > summary::-webkit-details-marker { display: none; }
 .ld-fold > summary .tr-h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ld-fold > summary span { flex: none; margin-left: auto; font-size: 0.9rem; color: var(--text-secondary); }
+.ld-fold > summary span { flex: none; margin-left: auto; font-size: 14px; color: var(--text-secondary); }
 .ld-fold > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 6px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .ld-fold[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
 .ld-fold > .ld-teampick { width: 220px; max-width: none; margin: 0 20px 12px; }
@@ -414,6 +414,6 @@ button.hl__tile { cursor: pointer; }
     .ld .tr-pick-list .tr-g .tr-g__evs { grid-area: 3 / 2 / 4 / 4; justify-self: end; }
     .ld-tabs__n { display: none; }
     .lw-players { grid-template-columns: minmax(0, 1fr); }
-    .lw-players li { gap: 5px; padding: 6px; font-size: 0.8rem; }
-    .ld-log li { gap: 6px; padding: 4px 8px; font-size: 0.78rem; }
+    .lw-players li { gap: 5px; padding: 6px; font-size: 12px; }
+    .ld-log li { gap: 6px; padding: 4px 8px; font-size: 12px; }
 }

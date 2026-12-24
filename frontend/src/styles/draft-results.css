@@ -4,7 +4,7 @@
 .dr-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; }
 .dr-team { width: 240px; max-width: 100%; }
 .dr-team .gds-dropdown, .dr-team .gds-dropdown__trigger { width: 100%; }
-.dr-rule { margin: 0; max-width: 70ch; font-size: 0.92rem; line-height: 1.5; color: var(--text-secondary); }
+.dr-rule { margin: 0; max-width: 70ch; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
 .dr-round { margin-bottom: 8px; }
 .dr-picks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .dr-pick { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 4px 12px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--bg-1); border: 1px solid var(--border-subtle); }
@@ -12,15 +12,15 @@
 .dr-pick .ls-order__n { width: auto; }
 .dr-pick__who { min-width: 0; }
 .dr-pick__who .tr-g__evs { display: none; }
-.dr-pick__team { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.9rem; }
+.dr-pick__team { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
 .dr-pick__team .team-badge, .dr-pick__team .tr-you { flex: none; }
 .dr-pick__name { min-width: 0; overflow-wrap: anywhere; }
-.dr-why { margin: 4px 0 0 36px; font-size: 0.84rem; line-height: 1.4; color: var(--text-secondary); }
+.dr-why { margin: 4px 0 0 36px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
 
 @media (max-width: 760px) {
     .dr-team { width: 100%; }
     .dr-pick { grid-template-columns: 1.9em minmax(0, 1fr); padding: 10px 12px; gap: 6px 8px; }
-    .dr-pick__team { grid-column: 2; padding-left: 33px; font-size: 0.84rem; }
+    .dr-pick__team { grid-column: 2; padding-left: 33px; font-size: 14px; }
     .dr-why { margin-left: 33px; }
     .dr-pick .tr-g__name { white-space: normal; overflow-wrap: anywhere; }
 }

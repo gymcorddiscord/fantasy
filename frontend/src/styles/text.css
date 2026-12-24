@@ -1,0 +1,42 @@
+/* Text sizes and boldness (v0.3.125): 12, 14, 16, 20, 24 and 32px, weights 400 and 700.
+   Names of gymnasts, teams and leagues keep their own sizes and stay bold (Christa).
+   These bring the design system's parts in line; it is shared with other sites, so it stays as it is. */
+.gds-dropdown__trigger { font-weight: 400; }
+.gds-dropdown__item { font-weight: 400; }
+.gds-segmented__item { font-weight: 400; }
+.gds-segmented--lg .gds-segmented__item { font-size: 16px; }
+.gds-segmented--sm .gds-segmented__item { font-size: 14px; }
+.gds-m3-tab__label { font-size: 14px; font-weight: 400; }
+.gds-logo__wordmark { font-size: 20px; }
+.gds-league-switcher__league { font-size: 12px; }
+.gds-league-switcher__item-team { font-weight: 400; }
+.gds-week-switcher__week { font-weight: 400; font-size: 16px; }
+.gds-week-switcher__status { font-size: 12px; font-weight: 400; }
+.gds-week-switcher__item-week { font-weight: 400; }
+.gds-week-switcher__item-status { font-size: 12px; font-weight: 400; }
+.gds-athlete-table__name-header, .gds-athlete-table__col-header { font-weight: 400; }
+.gds-athlete-table__col-key { font-size: 14px; }
+.gds-athlete-table__col-caption { font-weight: 400; font-size: 12px; }
+.gds-athlete-table__team { font-size: 12px; }
+.gds-score-cell__value { font-size: 16px; }
+.gds-badge--double-week { font-size: 12px; font-weight: 400; }
+.gds-rank-tier { font-weight: 400; }
+.gds-discipline-tag { font-size: 12px; font-weight: 400; }
+.gds-footer { font-size: 12px; }
+.gds-feedback-modal__note { font-size: 14px; }
+.gds-feedback-modal__error { font-size: 14px; }
+.gds-loading { font-weight: 400; }
+.gds-loading--lg .gds-loading__text { font-size: 16px; }
+.gds-checkbox__label { font-weight: 400; }
+.gds-textfield__box--multiline .gds-textfield__label { font-size: 12px; }
+.gds-textfield__label { font-weight: 400; }
+.gds-textfield__label--floated { font-size: 12px; }
+.gds-tooltip { font-weight: 400; }
+.gds-datetimepicker__label { font-weight: 400; }
+.gds-datetimepicker__trigger { font-weight: 400; }
+.gds-datetimepicker__monthlabel { font-weight: 400; }
+.gds-datetimepicker__weekdays span { font-size: 12px; font-weight: 400; }
+.gds-datetimepicker__day { font-size: 14px; font-weight: 400; }
+.gds-datetimepicker__stepper span { font-size: 20px; font-weight: 400; }
+.gds-datetimepicker__colon { font-size: 20px; font-weight: 400; }
+.gds-dialog__title { font-size: 20px; }

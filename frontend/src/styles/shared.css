@@ -34,8 +34,8 @@ img.school-logo {
     background: var(--bg-3);
     padding: 0;
     color: #fff;
-    font-size: 0.62rem;
-    font-weight: 800;
+    font-size: 12px;
+    font-weight: 400;
     letter-spacing: 0.02em;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
 }
@@ -61,8 +61,8 @@ img.school-logo {
     border-left: 4px solid var(--text-tertiary);
     border-radius: var(--radius-md);
     padding: 10px 14px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 400;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     animation: toast-in 180ms ease-out;
 }
@@ -88,19 +88,19 @@ img.school-logo {
     color: var(--brand-primary);
 }
 .sparkline svg { display: block; overflow: visible; }
-.sparkline__label { font-size: 0.75rem; color: var(--text-tertiary); }
+.sparkline__label { font-size: 12px; color: var(--text-tertiary); }
 
 /* ---------- Gymnast sheet ---------- */
 .gsheet { display: flex; flex-direction: column; gap: 18px; }
 .gsheet__head { display: flex; align-items: center; gap: 14px; }
 .gsheet__name { font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
-.gsheet__meta { color: var(--text-secondary); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.gsheet__meta { color: var(--text-secondary); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .gsheet__injury {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-weight: 700;
-    font-size: 0.78rem;
+    font-weight: 400;
+    font-size: 12px;
     padding: 2px 8px;
     border-radius: var(--radius-pill);
     background: color-mix(in srgb, var(--danger) 16%, transparent);
@@ -110,18 +110,18 @@ img.school-logo {
 .gsheet__injury--season_ending { color: var(--injury-long-term, var(--danger)); }
 .gsheet__section { display: flex; flex-direction: column; gap: 8px; }
 .gsheet__label {
-    font-size: 0.72rem;
+    font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--text-tertiary);
-    font-weight: 700;
+    font-weight: 400;
 }
 .gsheet__meets { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.gsheet__meets li { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; }
+.gsheet__meets li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .gsheet__when { color: var(--text-tertiary); font-variant-numeric: tabular-nums; min-width: 6.5em; }
 .gsheet__venue {
-    font-size: 0.7rem;
-    font-weight: 800;
+    font-size: 12px;
+    font-weight: 400;
     padding: 1px 6px;
     border-radius: var(--radius-sm);
     background: var(--bg-3);
@@ -130,11 +130,11 @@ img.school-logo {
 .gsheet__venue--home { background: var(--bg-3); color: var(--text-secondary); }
 .gsheet__venue--away { background: var(--bg-3); color: var(--text-secondary); }
 .gsheet__table-wrap { overflow-x: auto; margin: 0 -4px; }
-.gsheet__table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.gsheet__table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .gsheet__table th {
     text-align: right;
-    font-size: 0.72rem;
-    font-weight: 700;
+    font-size: 12px;
+    font-weight: 400;
     color: var(--text-tertiary);
     padding: 6px 8px;
     border-bottom: 1px solid var(--border-subtle);
@@ -149,15 +149,15 @@ img.school-logo {
     font-family: 'Space Mono', ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
 }
-.gsheet__table td:first-child { font-family: inherit; font-weight: 700; }
+.gsheet__table td:first-child { font-family: inherit; font-weight: 400; }
 .gsheet__table--club { table-layout: fixed; }
 .gsheet__table--club th:first-child { text-align: right; }
 .gsheet__table--club td:first-child { text-align: right; font-family: 'Space Mono', ui-monospace, monospace; font-weight: 400; }
 .gsheet__trend-col { width: 90px; }
 .gsheet__muted { color: var(--text-tertiary); }
-.gsheet__note { font-size: 0.82rem; color: var(--text-tertiary); margin: 0; }
+.gsheet__note { font-size: 14px; color: var(--text-tertiary); margin: 0; }
 .gsheet__table .gsheet__count { font-family: inherit; white-space: nowrap; }
-.gsheet__table--scores tbody th { white-space: normal; font-size: 0.85rem; line-height: 1.35; padding-block: 6px; }
+.gsheet__table--scores tbody th { white-space: normal; font-size: 14px; line-height: 1.35; padding-block: 6px; }
 .gsheet__date { display: inline-block; min-width: 6.4em; color: var(--text-primary); white-space: nowrap; }
 .gsheet__meet { font-weight: 400; color: var(--text-secondary); }
 .gsheet__table--scores td { width: 4.6em; }
@@ -275,16 +275,16 @@ img.school-logo {
 /* Draft list: one-tap Gymcord list. */
 .dl-gcl { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .dl-gcl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.dl-gcl strong { font-size: 0.95rem; }
-.dl-gcl span { font-size: 0.8rem; color: var(--text-secondary); }
-.dl-gcl .gds-button { flex: none; height: 38px; padding: 0 14px; font-size: 13px; }
+.dl-gcl strong { font-size: 16px; }
+.dl-gcl span { font-size: 12px; color: var(--text-secondary); }
+.dl-gcl .gds-button { flex: none; height: 38px; padding: 0 14px; font-size: 14px; }
 
 /* "?" beside a control, with a short explanation on hover, focus or tap. */
 .help-tip { position: relative; display: inline-flex; }
 .help-tip > button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-secondary); cursor: help; }
-.help-tip > button > span { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 700; line-height: 1; }
+.help-tip > button > span { display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 1px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 400; line-height: 1; }
 .help-tip > button:hover, .help-tip > button[aria-expanded='true'] { color: var(--text-primary); }
-.help-tip__text { position: absolute; top: 100%; right: 0; z-index: 30; box-sizing: border-box; width: min(300px, calc(100vw - 48px)); padding: 12px 14px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-1); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); color: var(--text-primary); font-size: 0.88rem; font-weight: 400; line-height: 1.45; text-align: left; }
+.help-tip__text { position: absolute; top: 100%; right: 0; z-index: 30; box-sizing: border-box; width: min(300px, calc(100vw - 48px)); padding: 12px 14px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-1); box-shadow: 0 12px 32px rgb(0 0 0 / 0.35); color: var(--text-primary); font-size: 14px; font-weight: 400; line-height: 1.45; text-align: left; }
 
 /* ---------- Outage notice ---------- */
 .outage {
@@ -308,6 +308,6 @@ img.school-logo {
     border: 1px solid var(--border);
     border-radius: 12px;
 }
-.app-shell:has(.full-page-loader, [data-load-failed]) .outage strong { display: block; margin-bottom: 4px; font-size: 18px; }
+.app-shell:has(.full-page-loader, [data-load-failed]) .outage strong { display: block; margin-bottom: 4px; font-size: 20px; }
 /* The live draft room has its own "Connection lost" line. */
 .app-shell:has(.ld-top) .outage { display: none; }

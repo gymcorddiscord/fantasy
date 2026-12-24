@@ -3,7 +3,7 @@ import { expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
-test('your roster shows schools, scores and what the team could score', async ({ visit, db, isMobile }) => {
+test('your roster shows school logos, scores and what the team could score', async ({ visit, db, isMobile }) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'previously_drafted', roster_size: 6, up_count: 3, count_score: 2 });
     // Averages go down with the number: 11 is 9.920, 13 is 9.914, 12 is 9.917.
     await addGymnasts(db, league.host, [13, 11, 12]);
@@ -16,7 +16,9 @@ test('your roster shows schools, scores and what the team could score', async ({
     const of = (id: number) => people.find((p: { id: string }) => Number(p.id) === id);
     await expect(rows.nth(0)).toContainText(of(13).name);
     await expect(rows.nth(0).locator('.school-logo')).toBeVisible();
-    await expect(rows.nth(0).locator('.tr-g__school')).toContainText(of(13).school);
+    // The logo says which school, so its name isn't written out. Screen readers still hear it.
+    await expect(rows.nth(0).locator('.school-logo')).toHaveAccessibleName(of(13).school);
+    await expect(rows.nth(0)).not.toContainText(of(13).school);
     const potential = page.getByRole('button', { name: /^Scoring potential \d+\.\d\d$/ });
     // The X is really drawn: an icon missing from the design system comes out empty.
     expect(await rows.nth(0).locator('.dl-remove svg').evaluate((svg: SVGSVGElement) => svg.getBBox().width)).toBeGreaterThan(50);

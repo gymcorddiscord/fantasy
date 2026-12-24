@@ -142,6 +142,13 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.126', date: '2026-12-24', changes: [
         'Tips and pop-ups you\u2019ve already seen stay away on all your devices, not just the one you saw them on.'
     ] },
+    { version: 'v0.3.125', date: '2026-12-24', changes: [
+        'Text is calmer on every page: fewer sizes, and less of it is bold. Names look the same as before.',
+        'Gymnast stats has a tidier top. Hiding taken gymnasts and downloading a spreadsheet are in the three dots.',
+        'On the Draft tab and Gymnast stats, the logo shows the school, without the name beside it.'
+    ], designFixes: [
+        'School logos now sit in the middle of each row on the Draft tab.'
+    ] },
     { version: 'v0.3.124', date: '2026-12-23', changes: [
         'If you leave a league after Week 1 locks, you can only rejoin if your league host lets you. Before that, you can come back with the invite code.',
         'League hosts: players who left are listed on the Host tab in Trades, with a button to let them rejoin.'

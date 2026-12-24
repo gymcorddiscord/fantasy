@@ -26,6 +26,7 @@ import '@fontsource/m-plus-1p/latin-ext-700.css';
 import '@fontsource/space-mono/latin-400.css';
 import '@fontsource/space-mono/latin-700.css';
 import 'gymcord-design-system/styles.css';
+import './styles/text.css';
 import './index.css';
 import './styles/shared.css';
 import './styles/league-sheet.css';

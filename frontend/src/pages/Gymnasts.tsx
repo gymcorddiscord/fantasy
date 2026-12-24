@@ -1,7 +1,8 @@
+import { DotsMenu } from '../components/DotsMenu';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { ChevronDownIcon, ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, InjuryIcon, LoadingIndicator, PeopleIcon, SegmentedToggle } from 'gymcord-design-system';
 import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
 import { ScoreList, meetCount } from '../components/ScoreList';
 import { TakenGymnastsDialog } from '../components/TakenGymnastsDialog';
@@ -546,17 +547,16 @@ const GymnastRow = memo(function GymnastRow({
                 <span className="gt-g">
                     <SchoolLogo team={g.team} size={24} />
                     <span className="gt-g__text">
-                        <button type="button" className="gt-g__name gt-g__open" aria-label={`View performance detail for ${g.firstName} ${g.lastName}`}>
-                            {g.firstName} {g.lastName}
-                        </button>
-                        <span className="gt-g__sub">
+                        <span>
+                            <button type="button" className="gt-g__name gt-g__open" aria-label={`View performance detail for ${g.firstName} ${g.lastName}`}>
+                                {g.firstName} {g.lastName}
+                            </button>
                             {g.injuryStatus && g.injuryStatus !== 'healthy' && (
                                 <span className="gt-g__injured" title={injuryLabel(g.injuryStatus, g.injuryNote)}>
                                     <InjuryIcon size={14} />
-                                    <span className="sr-only">Injured, </span>
+                                    <span className="sr-only">Injured</span>
                                 </span>
                             )}
-                            {g.team.shortName}
                         </span>
                         {club && (
                             <span className="gt-g__sub gt-g__sub--club">
@@ -747,10 +747,10 @@ export function Gymnasts() {
     const resultsLabel = useMemo(() => {
         if (error) return null;
         if (sortedItems.length === 0) return 'No matches. Try a different name or clear the filters.';
-        const count = `${sortedItems.length} gymnast${sortedItems.length === 1 ? '' : 's'}`;
+        const count = `${sortedItems.length.toLocaleString()} gymnast${sortedItems.length === 1 ? '' : 's'}`;
         // Phones hide the all-around column at first, so say what the order is.
         const hiddenOrder = sort?.key === 'aa4' && sort.dir === 'desc' && hiddenCols.has('aa4') && !bestMatchFirst;
-        return hiddenOrder ? `${count}, best all-around first` : count;
+        return hiddenOrder ? `${count} by all-around` : count;
     }, [error, sortedItems.length, sort, hiddenCols, bestMatchFirst]);
     useEffect(() => setShown(PAGE_SIZE), [sortedItems]);
 
@@ -822,8 +822,6 @@ export function Gymnasts() {
         return new Set(hiddenCols.has('division') ? starts.slice(1) : starts);
     }, [hiddenCols, visibleMetricsByEvent, visibleComposite]);
 
-    const hiddenCount = hiddenCols.size;
-
     /** Everyone in the list, in this order, with the score columns that are on. */
     async function download() {
         const events = EVENT_ROW.flatMap(({ key, label }) => visibleMetricsByEvent[key].map((m) => ({ id: columnId(key, m), label: `${label} ${METRICS.find((x) => x.key === m)!.label}` })));
@@ -868,11 +866,20 @@ export function Gymnasts() {
 
     return (
         <main className="page page--wide gt-page">
-            <Link to={pageBeforeStats()} className="page-back"><ChevronLeftIcon size={16} /> Back</Link>
-            <h1 className="page-title">Gymnast stats</h1>
-            <p className="page-subtitle">
-                Scores from last season. Freshmen show their club scores. Tap a gymnast for more.
-            </p>
+            <div className="gt-top">
+                <Link to={pageBeforeStats()} className="gt-back" aria-label="Back" title="Back"><ChevronLeftIcon size={20} /></Link>
+                <div className="gt-top__title">
+                    <h1 className="page-title">Gymnast stats</h1>
+                    <span className="gt-season">{LAST_SEASON} season</span>
+                </div>
+                <DotsMenu
+                    label="More options"
+                    items={[
+                        { icon: <PeopleIcon size={20} />, label: 'Hide taken gymnasts', onSelect: () => setTakenOpen(true) },
+                        { icon: <DownloadSimpleIcon size={20} />, label: 'Download as a spreadsheet', disabled: sortedItems.length === 0, onSelect: download }
+                    ]}
+                />
+            </div>
 
             <div className="gt-bar">
                 <div className="gt-search">
@@ -920,23 +927,20 @@ export function Gymnasts() {
                 <div className="results-row">
                     <div className="results-count">
                         {resultsLabel}
-                        <button type="button" className={`dl-link gt-taken${takenCount > 0 ? ' gt-taken--on' : ''}`} onClick={() => setTakenOpen(true)}>
-                            {takenCount > 0 ? `${takenCount} taken ${takenCount === 1 ? 'gymnast' : 'gymnasts'} hidden` : 'Hide taken gymnasts'}
-                        </button>
+                        {takenCount > 0 && (
+                            <button type="button" className="dl-link gt-taken" onClick={() => setTakenOpen(true)}>
+                                {takenCount} taken {takenCount === 1 ? 'gymnast' : 'gymnasts'} hidden
+                            </button>
+                        )}
                     </div>
-                    {sortedItems.length > 0 && (
-                        <button type="button" className="pf__button gt-download" aria-label="Download this list as a spreadsheet" title="Download this list as a spreadsheet" onClick={download}>
-                            <DownloadSimpleIcon size={20} />
-                        </button>
-                    )}
                     <div className="columns-menu" ref={columnsMenuRef}>
                         <button
                             type="button"
-                            className="gds-button gds-button--secondary columns-menu__trigger"
+                            className="columns-menu__trigger"
                             onClick={() => setColumnsMenuOpen(o => !o)}
                             aria-expanded={columnsMenuOpen}
                         >
-                            {isPhone ? 'More stats' : `Columns${hiddenCount > 0 ? ` (${hiddenCount} hidden)` : ''}`}
+                            {isPhone ? 'More stats' : 'Columns'} <ChevronDownIcon size={16} />
                         </button>
                         {columnsMenuOpen && (
                             <div className="columns-menu__panel card">

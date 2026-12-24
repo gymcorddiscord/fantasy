@@ -46,16 +46,16 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 }
 @media (max-width: 960px) {
     .lb-table th { letter-spacing: 0.02em; }
-    .lb-table td { font-size: 0.88rem; }
-    .lb-table .lb-col-evt { font-size: 0.8rem; }
+    .lb-table td { font-size: 14px; }
+    .lb-table .lb-col-evt { font-size: 12px; }
     .lb-table th, .lb-table td { padding-inline: 5px; }
     .lb-view { display: inline-block; white-space: normal; text-align: right; }
 }
 
 @media (max-width: 820px) {
     .lb-table th, .lb-table td { padding-inline: 3px; }
-    .lb-table .lb-col-evt { font-size: 0.74rem; }
-    .lb-table td { font-size: 0.84rem; }
+    .lb-table .lb-col-evt { font-size: 12px; }
+    .lb-table td { font-size: 14px; }
 }
 
 /* ---- Gymnast stats table on tablets ---- */
@@ -147,7 +147,7 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 /* ---- Gymnast pop-up table: fits the smallest phones ---- */
 .gsheet__table-wrap { margin: 0; }
 @media (max-width: 480px) {
-    .gsheet__table { font-size: 0.82rem; }
+    .gsheet__table { font-size: 14px; }
     .gsheet__table :is(th, td) { padding-inline: 4px; }
     .gsheet__trend-col { width: 56px; }
     .gsheet__table .sparkline svg { width: 48px; }
@@ -164,7 +164,7 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .gds-dialog .tr-swap .tr-g__evs { grid-template-columns: repeat(4, auto); width: 100%; padding-left: 36px; justify-content: start; }
     .tr-claim { gap: 8px; }
     .tr-claim .tr-g__evs { width: 100%; }
-    .tr-claim .tr-g__evv { font-size: 0.76rem; }
+    .tr-claim .tr-g__evv { font-size: 12px; }
 }
 
 /* ---- Pickers in a narrow space: the school gets a line of its own above the scores ---- */
@@ -188,7 +188,7 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .gsheet__table :is(th, td) { padding-inline: 2px; }
     /* How many meets matters more than the line, and every score is listed below. */
     .gsheet__table .gsheet__trend-col { display: none; }
-    .ea__avg { font-size: 0.74rem; letter-spacing: -0.02em; }
+    .ea__avg { font-size: 12px; letter-spacing: -0.02em; }
     .gds-dialog .pf__body { padding-inline: 10px 16px; }
     .pf__row { gap: 6px; }
     .pf__choices { gap: 2px; }
