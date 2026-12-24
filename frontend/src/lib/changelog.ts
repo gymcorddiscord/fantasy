@@ -40,6 +40,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.143', date: '2026-12-24', fixes: [
         'In a live draft on a phone, the sound for your turn works again after you switch apps or lock your screen. Before, it stayed off until you tapped the page.'
     ] },
+    { version: 'v0.3.141', date: '2026-12-24', designFixes: [
+        'On phones, Lineups no longer repeats your team and league name at the top, so more of your team fits on the screen.'
+    ] },
     { version: 'v0.3.140', date: '2026-12-24', changes: [
         'The Leaderboard tab has a trophy icon.'
     ] },
