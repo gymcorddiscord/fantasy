@@ -130,22 +130,23 @@ export function JoinLeague() {
                 setCodeError(BAD_CODE);
                 return;
             }
-            // A league with a small draft pool has room for fewer teams.
-            const [count, most] = await Promise.all([api.leagueMemberCount(found.id), mostTeams(found)]);
-            if (found.poolLimit) found.maxTeams = Math.min(found.maxTeams ?? most, most);
-            if (count >= (found.maxTeams ?? most)) {
-                setCodeError(`${found.name} is full. Ask the league host if a spot opens up.`);
-                return;
-            }
+            // First, so the link brings players back to a league that's full.
             const existing = await api.getMembership(found.id);
             if (existing) {
                 // Someone who's in the league already can still say yes to a partner's link.
                 if (found.partner && found.partner !== existing.id) {
                     const problem = await openPartnerLink(parsed).then(() => null, tradeErrorMessage);
                     toast(problem ?? 'You have a partner', problem ? 'warning' : 'success');
-                } else toast(`You're already in ${found.name}`);
+                } else if (!isPreDraft(found)) toast(`You're already in ${found.name}`);
                 announceLeaguesChanged(existing);
                 navigate(`/leagues/${existing.id}`);
+                return;
+            }
+            // A league with a small draft pool has room for fewer teams.
+            const [count, most] = await Promise.all([api.leagueMemberCount(found.id), mostTeams(found)]);
+            if (found.poolLimit) found.maxTeams = Math.min(found.maxTeams ?? most, most);
+            if (count >= (found.maxTeams ?? most)) {
+                setCodeError(`${found.name} is full. Ask the league host if a spot opens up.`);
                 return;
             }
             setLeagueTeams(found.format !== 'solo' ? await fetchLeagueTeams(found.id) : []);

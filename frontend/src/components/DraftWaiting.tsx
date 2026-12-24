@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, ClockIcon, Dialog } from 'gymcord-design-system';
-import type { LeagueMembership } from '../lib/api';
+import type { League, LeagueMembership } from '../lib/api';
 import { groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { formatCountdownClock, formatLock } from '../lib/season';
@@ -11,6 +11,7 @@ import type { LeagueTeam } from '../lib/standings';
 import { DraftControls, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { DraftIcon } from './DraftIcons';
 import { DraftPlayers, DraftRules } from './DraftLobby';
+import { ShareDraftLink } from './ShareDraftLink';
 import { useToast } from './Toast';
 import '../styles/league.css';
 import '../styles/trades.css';
@@ -83,7 +84,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const total = draft?.s.teams.length ?? teams.length;
     return (
         <>
-            <DraftHero startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} />
+            <DraftHero league={league} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} />
             {group}
             <div className="dw">
                 {membership.isPlaying && (
@@ -143,7 +144,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
 }
 
 /** Time left and who's here, first thing on the page. The league host starts the draft from here. */
-function DraftHero({ startAt, here, total, draft, isHost, reveal }: { startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null }) {
+function DraftHero({ league, startAt, here, total, draft, isHost, reveal }: { league: League; startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null }) {
     const season = useSeason();
     const [sure, setSure] = useState(false);
     const opened = useRef(Date.now());
@@ -174,18 +175,26 @@ function DraftHero({ startAt, here, total, draft, isHost, reveal }: { startAt: n
             </div>
             <p className="tr-meta">
                 {startAt !== null && !due && `${formatLock(new Date(startAt))}. `}
-                {!isHost ? (due ? 'Keep this page open. The draft opens automatically as soon as your league host starts it.' : 'Keep this page open, and the draft opens automatically when your league host starts it.') : !sure && "You can start the draft whenever you're ready."}
-                {reveal && !sure && ` That's when you'll see ${reveal}.`}
+                {!isHost ? (due ? 'Keep this page open. The draft opens automatically as soon as your league host starts it.' : 'Keep this page open, and the draft opens automatically when your league host starts it.') : !sure && total > 1 && "You can start the draft whenever you're ready."}
+                {reveal && !sure && !(isHost && total < 2) && ` That's when you'll see ${reveal}.`}
             </p>
-            {isHost && draft && <StartDraft draft={draft} here={here ?? 0} early={left !== null && left > 0} sure={sure} setSure={setSure} />}
+            {isHost && draft && <StartDraft league={league} draft={draft} here={here ?? 0} early={left !== null && left > 0} sure={sure} setSure={setSure} />}
         </section>
     );
 }
 
-function StartDraft({ draft, here, early, sure, setSure }: { draft: DraftControls; here: number; early: boolean; sure: boolean; setSure: (on: boolean) => void }) {
+function StartDraft({ league, draft, here, early, sure, setSure }: { league: League; draft: DraftControls; here: number; early: boolean; sure: boolean; setSure: (on: boolean) => void }) {
     const { s, busy } = draft;
     const away = s.teams.length - here;
-    if (s.teams.length < 2) return <p className="tr-meta">You need at least two teams to draft. Invite your players first.</p>;
+    if (s.teams.length < 2)
+        return (
+            <>
+                <p className="tr-meta">You need at least two teams to draft. Invite your players first.</p>
+                <div className="ld-actions">
+                    <ShareDraftLink league={league} primary />
+                </div>
+            </>
+        );
     if (sure && (away > 0 || early))
         return (
             <>
@@ -205,9 +214,12 @@ function StartDraft({ draft, here, early, sure, setSure }: { draft: DraftControl
             </>
         );
     return (
-        <Button variant={early && away > 0 ? 'secondary' : 'primary'} disabled={busy} onClick={() => (away > 0 || early ? setSure(true) : draft.start())}>
-            Start the draft
-        </Button>
+        <div className="ld-actions">
+            <Button variant={early && away > 0 ? 'secondary' : 'primary'} disabled={busy} onClick={() => (away > 0 || early ? setSure(true) : draft.start())}>
+                Start the draft
+            </Button>
+            <ShareDraftLink league={league} />
+        </div>
     );
 }
 

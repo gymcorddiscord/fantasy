@@ -40,6 +40,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.170', date: '2026-12-24', changes: [
         'Eleven new loading messages, straight from the Discord. See if you can catch them all.'
     ] },
+    { version: 'v0.3.168', date: '2026-12-24', changes: [
+        'League hosts can share a link to the draft from the Draft tab. New players join the league first, and everyone lands on its Draft tab.'
+    ], fixes: [
+        'The invite link works for players already in a league that\u2019s full.',
+        'Joining a league while it\u2019s drafting now tells you to try again after the draft.'
+    ] },
     { version: 'v0.3.167', date: '2026-12-24', changes: [
         'The league menu no longer has a Join a league button. To join another league, open the invite link from its host. If you only have a code, enter it from the FAQ.'
     ] },

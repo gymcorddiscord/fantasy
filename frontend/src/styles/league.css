@@ -247,10 +247,10 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
     /* Easy to grab: as tall as the row, and into the empty space beside it. The dots themselves don't move. */
     .dls__grip.dls__grip { align-self: stretch; width: 56px; height: auto; min-height: 44px; margin: -6px -12px -6px 0; padding-right: 12px; border-radius: 0; }
 }
-.draft-side__actions { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.draft-side__actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 @media (max-width: 960px) {
     .draft-side__kind { display: none; }
-    .draft-side__actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+    .draft-side__actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
     .draft-side__link { min-height: 44px; display: inline-flex; align-items: center; }
 }
 @media (max-width: 600px) {

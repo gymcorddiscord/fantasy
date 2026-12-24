@@ -103,3 +103,55 @@ test('the countdown comes before everything else, also for the host', async ({ v
         if (i) expect(Math.round(c.box.top - cards[i - 1].box.bottom)).toBe(14);
     }
 });
+
+test('the league host shares the link to the draft, and it brings back players of a full league', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, max_teams: 2, autodraft_start_at: await from(db, 600) });
+    const jo = await addTeam(db, league, await addPlayer(db, 'Jo'));
+    const host = await visit(`/leagues/${league.host.id}`, league.host.player);
+    // The menu phones open, and the clipboard computers copy to.
+    await host.evaluate(() => {
+        const w = window as any;
+        Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: ShareData) => void (w.sent = d.url) });
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void (w.copied = t) } });
+    });
+    await host.getByRole('button', { name: 'Share link' }).click();
+    const phone = info.project.name === 'phone';
+    if (!phone) await expect(host.getByText('Draft link copied')).toBeVisible();
+    const link: string = await host.evaluate((k) => (window as any)[k], phone ? 'sent' : 'copied');
+    expect(link).toContain(`#/join/${league.join_code}`);
+
+    const page = await visit(link.split('#')[1], jo.player);
+    await expect(page.getByRole('region', { name: 'Live draft' })).toBeVisible();
+    // Only the league host has the button.
+    await expect(page.getByRole('button', { name: 'Share link' })).toHaveCount(0);
+
+    const late = await visit(link.split('#')[1], await addPlayer(db, 'Lee'));
+    await expect(late.getByText(/is full/)).toBeVisible();
+});
+
+test('during the draft, the link opens the draft room for players and tells anyone new to wait', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, autodraft_start_at: await from(db, 600) });
+    const jo = await addTeam(db, league, await addPlayer(db, 'Jo'));
+    const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Lee'));
+    await late.getByLabel('Team name').fill('Late Landers');
+    const host = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await host.getByRole('button', { name: 'Start the draft' }).click();
+    await host.getByRole('button', { name: 'Start now' }).click();
+    await expect(host.getByRole('region', { name: 'On the clock' })).toBeVisible();
+
+    const page = await visit(`/join/${league.join_code}`, jo.player);
+    await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
+    await late.getByRole('button', { name: 'Join league' }).click();
+    await expect(late.getByText('This league is drafting right now. Try again when the draft is finished.')).toBeVisible();
+});
+
+test('a league host who only hosts sees the countdown first, with the link', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, autodraft_start_at: await from(db, 600) });
+    await addTeam(db, league, await addPlayer(db, 'Jo'));
+    await db.query(`set session_replication_role = replica; update league_members set is_playing = false where id = ${league.host.id}; set session_replication_role = origin`);
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    const top = page.getByRole('region', { name: 'Live draft' });
+    await expect(top.getByRole('button', { name: 'Share link' })).toBeVisible();
+    await expect(page.getByText("You're hosting, not playing")).toHaveCount(0);
+    await fitsAcross(page);
+});
