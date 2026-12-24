@@ -21,7 +21,7 @@ import {
     teamForPick,
     totalPicks
 } from '../lib/liveDraft';
-import { teamPotential } from '../lib/potential';
+import { POTENTIAL_SCORES, sidePotential } from '../lib/potential';
 import { formatLock } from '../lib/season';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
@@ -31,7 +31,7 @@ import { usePinned } from '../lib/usePinned';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
-import { DraftRow, rankRoom, useListSearch, useRowActions } from '../components/DraftListDialog';
+import { DraftRow, rankRoom, useListView, useRowActions } from '../components/DraftListDialog';
 import { DraftIcon } from '../components/DraftIcons';
 import { HelpTip } from '../components/HelpTip';
 import { formatTimeLeft, useDraftTimeLeft } from '../lib/useDraftTimeLeft';
@@ -41,7 +41,7 @@ import { launchConfetti } from '../lib/confetti';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { TeamWall } from '../components/DraftTeamArt';
 import { DraftReport } from '../components/DraftReport';
-import { ScoringPotential, SidePotential } from '../components/ScoringPotential';
+import { points, PotentialChoice, ScoringPotential, SidePotential, SideTeam, usePotentialChoice } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
@@ -383,6 +383,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const beside = wide && playing;
     const tab: Tab = beside && chosenTab !== 'board' ? 'pick' : chosenTab;
     const [teamsView, setTeamsView] = useState<'team' | 'side'>('team');
+    const choice = usePotentialChoice();
     const [viewTeam, setViewTeam] = useState(playing ? myTeamId : s.teams[0]?.id ?? 0);
 
     const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
@@ -402,7 +403,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const isHost = !membership || withHostOverride(membership.id, membership.league.commissionerId === user?.id || user?.role === 'admin');
 
     /** The two sides of a Versus league, yours first. */
-    const sides = useMemo(() => {
+    const sideTeams = useMemo(() => {
         const g = leagueGroups(membership?.league, s.teams.map((t) => ({ memberId: t.id, ownerName: t.name, group: t.group ?? null })));
         if (g.format !== 'versus') return [];
         return g.groups
@@ -477,6 +478,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }, [myTurn, paused, s.autopick, sound.play]);
 
     const rosterOf = useCallback((id: number) => s.picks.flatMap((p) => (p.teamId === id ? byId.get(p.gymnastId) ?? [] : [])), [s.picks, byId]);
+
+    /** The sides with everyone on them. */
+    const sides = useMemo<Side[]>(
+        () => sideTeams.map((x) => ({ ...x, teams: x.teams.map((team) => ({ team, roster: rosterOf(team.id), name: team.id === myTeamId ? 'You' : team.name })) })),
+        [sideTeams, rosterOf, myTeamId]
+    );
 
     const myPicks = useMemo(() => rosterOf(myTeamId), [rosterOf, myTeamId]);
 
@@ -584,8 +591,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     const BoardView = phone ? PickLog : Board;
     const boardView = <BoardView s={s} byId={byId} myTeamId={myTeamId} onOpen={setSheet} />;
-    const teams = (top?: ReactNode) => <TeamPanel top={top} s={s} byId={byId} teamId={viewTeam} upCount={upCount} countScore={countScore} options={teamOptions} withWhom={hasGroups} onTeam={setViewTeam} onOpen={setSheet} />;
-    const teamView = <TeamView sides={sides} view={teamsView} onView={setTeamsView} rosterOf={rosterOf} myTeamId={myTeamId} playing={playing} teamId={viewTeam} rounds={s.rounds} upCount={upCount} countScore={countScore} onTeam={setViewTeam} team={teams} />;
+    const teams = (top?: ReactNode) => <TeamPanel top={top} s={s} byId={byId} teamId={viewTeam} upCount={upCount} countScore={countScore} choice={choice} options={teamOptions} withWhom={hasGroups} onTeam={setViewTeam} onOpen={setSheet} />;
+    const teamView = <TeamView sides={sides} view={teamsView} onView={setTeamsView} myTeamId={myTeamId} playing={playing} teamId={viewTeam} rounds={s.rounds} countScore={countScore} choice={choice} onTeam={setViewTeam} team={teams} />;
 
     if (s.phase === 'done') {
         const sheetEl = sheet && <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />;
@@ -599,7 +606,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         <p className="tr-meta">
                             All {totalPicks(s)} picks are in. {practice ? 'This was practice, so no real rosters changed.' : playing ? 'Your team is ready.' : 'Every team is set.'}
                         </p>
-                        {groupLine && <p className="ld-group">{groupLine}</p>}
+                        {groupLine && !(playing && sides.length > 1) && <p className="ld-group">{groupLine}</p>}
                         <div className="ld-actions">
                             {practice && <Button onClick={startOver}>Draft again</Button>}
                             {!practice && membership && playing && (
@@ -614,7 +621,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             )}
                         </div>
                     </div>
-                    {playing && s.teams.length > 1 && <DraftReport onOpen={setSheet} names={{ kicker: practice && membership ? 'Practice draft' : undefined, league: membership?.league.name ?? 'Practice draft', team: membership?.teamName ?? 'My team' }} teams={s.teams} roster={rosterOf} teamId={myTeamId} countScore={countScore} />}
+                    {playing && s.teams.length > 1 && <DraftReport onOpen={setSheet} names={{ kicker: practice && membership ? 'Practice draft' : undefined, league: membership?.league.name ?? 'Practice draft', team: membership?.teamName ?? 'My team' }} teams={s.teams} roster={rosterOf} teamId={myTeamId} countScore={countScore} choice={choice} sides={sides} />}
                 </section>
                 {/* The key keeps this from reusing the pinned card's element, which has a set height. */}
                 <div key="finish" className="ld-finish">
@@ -937,6 +944,17 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         <div className="ld-mine">
                             <EventAverages gymnasts={myPicks} upCount={upCount} label="Your team" />
                         </div>
+                    )}
+                    {n > 0 && !small && sides.length > 1 && (
+                        <SidesLine
+                            sides={sides}
+                            countScore={countScore}
+                            choice={choice}
+                            onOpen={() => {
+                                setTeamsView('side');
+                                openTab('teams');
+                            }}
+                        />
                     )}
                     <div className={`dl-tabs ld-tabs${beside ? ' ld-tabs--beside' : ''}${beside && prep ? ' ld-tabs--two' : ''}`} role="tablist">
                         {tabs.map(({ value, label, short, icon }) => {
@@ -1406,8 +1424,8 @@ function MyList({
     latest.current = list;
     const ids = held ?? list;
     const gymnasts = useMemo(() => ids.flatMap((id) => byId.get(id) ?? []), [ids, byId]);
-    const search = useListSearch(gymnasts);
-    const shown = search.rows.slice(0, limit);
+    const view = useListView(gymnasts);
+    const shown = view.rows.slice(0, limit);
     const name = (id: number) => `${byId.get(id)?.firstName} ${byId.get(id)?.lastName}`;
 
     function moveTo(from: number, to: number) {
@@ -1439,7 +1457,7 @@ function MyList({
         },
         pick: (g) => onPick?.(g)
     });
-    useDragToReorder(olRef, !pasting && gymnasts.length > 0 && !search.searching, moveTo, (on) => setHeld(on ? list : null));
+    useDragToReorder(olRef, !pasting && gymnasts.length > 0 && !view.arranged, moveTo, (on) => setHeld(on ? list : null));
 
     // Moving a row by keyboard drops focus; put it back.
     useLayoutEffect(() => {
@@ -1525,20 +1543,20 @@ function MyList({
                 </div>
             ) : (
                 <>
-                    {(!compact || gymnasts.length > 12) && search.box}
+                    {(!compact || gymnasts.length > 12) && view.box}
                     {bar}
-                    {search.none}
-                    <EventHeads gymnasts={shown.map((r) => r.g)} />
+                    {view.none}
+                    {view.event === 'all' && <EventHeads gymnasts={shown.map((r) => r.g)} />}
                     <ol className="dls__list ld-mylist" ref={olRef} style={rankRoom(gymnasts.length)}>
-                        {shown.map(({ g, index }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} canPick={schoolmate(poolLimit, g, team) ? 'school' : onPick ? 'now' : 'later'} actions={actions} />
+                        {shown.map(({ g, index, stats }, at) => (
+                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} canPick={schoolmate(poolLimit, g, team) ? 'school' : onPick ? 'now' : 'later'} actions={actions} />
                         ))}
                     </ol>
                 </>
             )}
-            {!pasting && search.rows.length > limit && (
+            {!pasting && view.rows.length > limit && (
                 <button type="button" className="dls__more" onClick={() => setLimit((x) => x + 60)}>
-                    Show more ({search.rows.length - limit} left)
+                    Show more ({view.rows.length - limit} left)
                 </button>
             )}
         </div>
@@ -1550,7 +1568,21 @@ interface Side {
     name: string;
     /** The side you're on. */
     mine: boolean;
-    teams: DraftTeam[];
+    teams: SideTeam[];
+}
+
+/** Both sides' scoring potential, to watch while you pick. Opens your whole side. */
+function SidesLine({ sides, countScore, choice, onOpen }: { sides: Side[]; countScore: number; choice: PotentialChoice; onOpen: () => void }) {
+    return (
+        <button type="button" className="ld-sides" title="See both sides" onClick={onOpen}>
+            <span className="ld-sides__label">{POTENTIAL_SCORES[choice.by].sides}</span>
+            {sides.map((x) => (
+                <span key={x.id} className="ld-sides__side">
+                    <span>{sideTeam(x.name)}</span> <strong>{points(sidePotential(x.teams.map((t) => t.roster), countScore, choice.scores).total)}</strong>
+                </span>
+            ))}
+        </button>
+    );
 }
 
 /** The Team tab. In a Versus league you can switch from one team to a whole side. */
@@ -1558,13 +1590,12 @@ function TeamView({
     sides,
     view,
     onView: setView,
-    rosterOf,
     myTeamId,
     playing,
     teamId,
     rounds,
-    upCount,
     countScore,
+    choice,
     onTeam,
     team
 }: {
@@ -1572,15 +1603,14 @@ function TeamView({
     sides: Side[];
     view: 'team' | 'side';
     onView: (v: 'team' | 'side') => void;
-    rosterOf: (id: number) => Gymnast[];
     myTeamId: number;
     /** False for a host who only runs the draft. */
     playing: boolean;
     /** The team that's open. */
     teamId: number;
     rounds: number;
-    upCount: number;
     countScore: number;
+    choice: PotentialChoice;
     onTeam: (id: number) => void;
     /** What to show for one team, with the switch on top if there is one. */
     team: (top?: ReactNode) => ReactNode;
@@ -1588,10 +1618,6 @@ function TeamView({
     const [sideId, setSideId] = useState<number | null>(null);
     const side = sides.find((x) => x.id === sideId) ?? sides[0];
     if (!side) return <>{team()}</>;
-    const teams = side.teams
-        .map((t) => ({ t, roster: rosterOf(t.id) }))
-        .map((x) => ({ ...x, potential: teamPotential(x.roster, countScore).total }))
-        .sort((a, b) => b.potential - a.potential);
     const top = (
         <SegmentedToggle
             size="sm"
@@ -1617,31 +1643,23 @@ function TeamView({
                 {top}
                 <h2 className="tr-h2">
                     <span className="ld-count">
-                        {teams.reduce((n, x) => n + x.roster.length, 0)}/{rounds * teams.length} picked
+                        {side.teams.reduce((n, x) => n + x.roster.length, 0)}/{rounds * side.teams.length} picked
                     </span>
                 </h2>
                 <div className="ld-teampick ld-teampick--with">
                     <Dropdown options={sides.map((x) => ({ value: String(x.id), label: x.mine ? `${sideTeam(x.name)} (your side)` : sideTeam(x.name) }))} value={String(side.id)} onChange={(v) => setSideId(Number(v))} />
                 </div>
             </div>
-            <SidePotential rosters={teams.map((x) => x.roster)} upCount={upCount} countScore={countScore} />
-            <ol className="ld-sideteams" aria-label={`${sideTeam(side.name)}, best scoring potential first`}>
-                {teams.map(({ t, potential }) => (
-                    <li key={t.id}>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                onTeam(t.id);
-                                setView('team');
-                            }}
-                        >
-                            <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
-                            <span className="ld-sideteams__name">{t.id === myTeamId ? 'You' : t.name}</span>
-                            <span className="ld-sideteams__score">{potential > 0 ? potential.toFixed(2) : '–'}</span>
-                        </button>
-                    </li>
-                ))}
-            </ol>
+            <SidePotential
+                name={sideTeam(side.name)}
+                teams={side.teams}
+                countScore={countScore}
+                choice={choice}
+                onTeam={(id) => {
+                    onTeam(id);
+                    setView('team');
+                }}
+            />
         </div>
     );
 }
@@ -1653,6 +1671,7 @@ function TeamPanel({
     teamId,
     upCount,
     countScore,
+    choice,
     options,
     withWhom,
     onTeam,
@@ -1663,6 +1682,7 @@ function TeamPanel({
     teamId: number;
     upCount: number;
     countScore: number;
+    choice: PotentialChoice;
     options: { value: string; label: string }[];
     /** The options say who each team is with, so they need more room. */
     withWhom: boolean;
@@ -1691,7 +1711,7 @@ function TeamPanel({
                     />
                 </div>
             </div>
-            <ScoringPotential gymnasts={mine.map((p) => p.g)} upCount={upCount} countScore={countScore} />
+            <ScoringPotential gymnasts={mine.map((p) => p.g)} upCount={upCount} countScore={countScore} choice={choice} />
             {mine.length === 0 ? (
                 <p className="tr-muted">No picks yet.</p>
             ) : (
@@ -1703,7 +1723,7 @@ function TeamPanel({
                                 <span className="ls-order__n" title={`Round ${p.round}`}>
                                     {p.round}
                                 </span>
-                                <GymnastLine g={p.g} onOpen={onOpen} aaTotal injuryIcon tag={p.auto && <span className="tr-chip">Auto</span>} />
+                                <GymnastLine g={p.g} stats={choice.row(p.g)} onOpen={onOpen} aaTotal injuryIcon tag={p.auto && <span className="tr-chip">Auto</span>} />
                             </li>
                         ))}
                     </ol>

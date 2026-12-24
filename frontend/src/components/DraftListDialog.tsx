@@ -4,7 +4,10 @@ import { api, Gymnast } from '../lib/api';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { EventAverages } from './EventAverages';
-import { EventHeads, FreeAgentPicker, GymnastLine } from '../pages/Trades';
+import { EventHeads, FreeAgentPicker, GymnastLine, hasScores } from '../pages/Trades';
+import { useClubHighs } from '../lib/clubHighs';
+import { Event, EVENTS } from '../lib/lineups';
+import { compareStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { inPool, PoolLimit, poolWords, siteChoice, useDraftPool } from '../lib/draftPool';
@@ -17,6 +20,7 @@ import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
+import { LIST_SORTS, NO_POOL_FILTER, passesPoolFilter, PoolFilters, PoolSort } from './PoolFilters';
 import { useToast } from './Toast';
 import { DragIcon, RemoveIcon } from './RowIcons';
 
@@ -152,8 +156,8 @@ export function useRowActions(actions: RowActions): RowActions {
     return stable;
 }
 
-/** One gymnast on the list. `at` is the row's place on screen, which differs from `index` while searching. */
-export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; canDrag: boolean; canPick?: /** On your turn, shown but off until then, or off because your team has someone from her school. */ 'now' | 'later' | 'school'; actions: RowActions }) {
+/** One gymnast on the list. `at` is the row's place on screen, which differs from `index` in a search, filter or sort. */
+export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; /** Show only this event's score. */ event?: 'all' | Event; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; canPick?: /** On your turn, shown but off until then, or off because your team has someone from her school. */ 'now' | 'later' | 'school'; actions: RowActions }) {
     return (
         <li>
             {canDrag && (
@@ -178,7 +182,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick,
                 name={fullName(g)}
                 onMove={(to, byKeyboard) => actions.move(index, to - 1, byKeyboard ? `li:nth-child(${at + 1}) .dl-rank` : undefined)}
             />
-            <GymnastLine g={g} onOpen={actions.open} aaTotal injuryIcon />
+            <GymnastLine g={g} event={event} stats={stats} onOpen={actions.open} aaTotal injuryIcon />
             {canPick && (
                 <Button className={`ld-mini${canPick === 'now' ? '' : canPick === 'school' ? ' ld-mini--later ld-mini--school' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : canPick === 'school' ? 'Your team already has someone from her school' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft
@@ -193,23 +197,60 @@ export const DraftRow = memo(function DraftRow({ g, index, at, canDrag, canPick,
     );
 });
 
-/** The list, or just the gymnasts matching a search, each with their place on the full list. */
-export function useListSearch(list: Gymnast[] | null) {
+/** The list, or part of it found, filtered or sorted, each with their place on the full list. Only what's on screen changes, never the list. */
+export function useListView(list: Gymnast[] | null) {
+    const toast = useToast();
     const [query, setQuery] = useState('');
+    const [filter, setFilter] = useState(NO_POOL_FILTER);
+    const [sort, setSort] = useState<PoolSort>('order');
+    const [event, setEvent] = useState<'all' | Event>('all');
+    const needsSeason = sort === 'median' || sort === 'high';
+    const season = useSeasonStats(needsSeason, () => {
+        setSort('order');
+        toast("Those scores didn't load. Check your connection and try again.", 'warning');
+    });
+    const clubHighs = useClubHighs(sort === 'club');
+    /** Sorted by a score other than averages. While it loads, the list stays as it is. */
+    const stat = sort === 'order' || sort === 'name' || sort === 'scores' || (needsSeason && !season) ? null : sort;
+
+    const all = list ?? [];
     const searching = Boolean(query.trim());
+    const filtered = event !== 'all' || JSON.stringify(filter) !== JSON.stringify(NO_POOL_FILTER);
+    const arranged = searching || filtered || sort !== 'order';
     const rows = useMemo(() => {
-        const all = list ?? [];
-        if (!searching) return all.map((g, index) => ({ g, index }));
         const places = new Map(all.map((g, index) => [g.id, index]));
-        return rankBySearch(all, query).map((g) => ({ g, index: places.get(g.id)! }));
-    }, [list, query, searching]);
-    const box = (searching || (list?.length ?? 0) > SEARCH_FROM) && (
+        const average = (g: Gymnast) => (event === 'all' ? EVENTS.reduce((sum, e) => sum + (g.eventAverages[e] ?? 0), 0) : g.eventAverages[event] ?? 0);
+        const kept = filtered ? all.filter((g) => (event === 'all' || g.events[event]) && passesPoolFilter(g, filter)) : all;
+        // Ties stay in the list's order.
+        const sorted =
+            sort === 'name'
+                ? [...kept].sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
+                : sort === 'scores' || stat
+                ? [...kept].sort((a, b) => (stat && compareStats(a, b, stat, event, season, clubHighs)) || average(b) - average(a))
+                : kept;
+        return (searching ? rankBySearch(sorted, query) : sorted).map((g) => ({
+            g,
+            index: places.get(g.id)!,
+            stats: stat ? rowStats(g, stat, event, season, clubHighs.get(g.id), hasScores(g)) : undefined
+        }));
+    }, [list, query, searching, filtered, filter, event, sort, stat, season, clubHighs]);
+
+    const box = (arranged || all.length > SEARCH_FROM) && (
         <div className="dl-search">
             <SearchBar value={query} onChange={setQuery} placeholder="Search your list" />
+            <PoolFilters
+                gymnasts={all}
+                value={filter}
+                onChange={setFilter}
+                total={rows.length}
+                sort={{ value: sort, onChange: setSort, options: LIST_SORTS }}
+                event={{ value: event, onChange: setEvent }}
+            />
+            {(filtered || sort !== 'order') && <p className="tr-fine">Only your view changed. The draft still goes by the numbers.</p>}
         </div>
     );
-    const none = searching && rows.length === 0 && <p className="dl-hint">No one on your list matches.</p>;
-    return { rows, searching, box, none };
+    const none = arranged && all.length > 0 && rows.length === 0 && <p className="dl-hint">No one on your list matches.</p>;
+    return { rows, event, /** Rows can't be dragged: the ones on screen aren't next to each other on the list. */ arranged, box, none };
 }
 
 /**
@@ -326,7 +367,7 @@ export function DraftListDialog({
     }
 
     const hasList = Boolean(list && list.length > 0);
-    const search = useListSearch(list);
+    const view = useListView(list);
     const rowActions = useRowActions({
         count: () => listRef.current.length,
         move: (from, to, focus) => {
@@ -337,7 +378,7 @@ export function DraftListDialog({
         open: setSheet,
         remove: toggle
     });
-    useDragToReorder(rowsRef, hasList && !search.searching, (from, to) => {
+    useDragToReorder(rowsRef, hasList && !view.arranged, (from, to) => {
         droppedAtRef.current = Date.now();
         moveTo(from, to);
     });
@@ -459,12 +500,12 @@ export function DraftListDialog({
                             </>
                         ) : (
                             <>
-                                {search.box}
-                                {search.none}
-                                <EventHeads gymnasts={search.rows.map((r) => r.g)} />
+                                {view.box}
+                                {view.none}
+                                {view.event === 'all' && <EventHeads gymnasts={view.rows.map((r) => r.g)} />}
                                 <ol className="dl-rows" ref={rowsRef} style={rankRoom(list.length)}>
-                                    {search.rows.map(({ g, index }, at) => (
-                                        <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
+                                    {view.rows.map(({ g, index, stats }, at) => (
+                                        <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} actions={rowActions} />
                                     ))}
                                 </ol>
                             </>
@@ -628,7 +669,7 @@ export function DraftListSummary({
     }
 
     const hasList = Boolean(list && list.length > 0);
-    const search = useListSearch(list);
+    const view = useListView(list);
     const rowActions = useRowActions({
         count: () => listRef.current.length,
         move: (from, to, focus) => {
@@ -644,7 +685,7 @@ export function DraftListSummary({
             apply(cur.filter((x) => x.id !== g.id), { text: `Removed ${fullName(g)}`, undo: cur });
         }
     });
-    useDragToReorder(olRef, hasList && !search.searching, moveTo);
+    useDragToReorder(olRef, hasList && !view.arranged, moveTo);
 
     // Moving a row by keyboard drops focus; put it back.
     useLayoutEffect(() => {
@@ -678,7 +719,7 @@ export function DraftListSummary({
     }
 
     const canAddGymcord = useCanAddGymcord(offerGymcordList, list, gymcordList);
-    const shown = search.rows.slice(0, limit);
+    const shown = view.rows.slice(0, limit);
     const bar = (
         <div className="dls__bar" role="status">
             {note && (
@@ -691,7 +732,7 @@ export function DraftListSummary({
             )}
         </div>
     );
-    const left = search.rows.length - shown.length;
+    const left = view.rows.length - shown.length;
     return (
         <section className="dls">
             <div className="dls__head">
@@ -733,12 +774,12 @@ export function DraftListSummary({
             ) : (
                 <>
                     {bar}
-                    {search.box}
-                    {search.none}
-                    <EventHeads gymnasts={shown.map((r) => r.g)} />
+                    {view.box}
+                    {view.none}
+                    {view.event === 'all' && <EventHeads gymnasts={shown.map((r) => r.g)} />}
                     <ol className="dls__list" ref={olRef} style={rankRoom(list.length)}>
-                        {shown.map(({ g, index }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
+                        {shown.map(({ g, index, stats }, at) => (
+                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} actions={rowActions} />
                         ))}
                     </ol>
                     <div className="dls__foot">
@@ -747,17 +788,17 @@ export function DraftListSummary({
                                 Show {Math.min(SHOW_STEP, left)} more
                             </button>
                         )}
-                        {canAddGymcord && !search.searching && (
+                        {canAddGymcord && !view.arranged && (
                             <button type="button" className="dl-link" disabled={adding} onClick={addGymcordList}>
                                 {adding ? 'Adding' : 'Add the Gymcord list'}
                             </button>
                         )}
-                        {!search.searching && (
+                        {!view.arranged && (
                             <button type="button" className="dl-link" onClick={download}>
                                 Download as a spreadsheet
                             </button>
                         )}
-                        {!search.searching && (
+                        {!view.arranged && (
                             <button type="button" className="dl-link" onClick={() => setClearing(true)}>
                                 Clear list
                             </button>

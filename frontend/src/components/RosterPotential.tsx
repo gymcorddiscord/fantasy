@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import type { Gymnast, LeagueMembership } from '../lib/api';
 import { teamPotential } from '../lib/potential';
-import { ScoringPotential } from './ScoringPotential';
+import { points, ScoringPotential, usePotentialChoice } from './ScoringPotential';
 import { ShareRosterButton } from './ShareRosterButton';
 
 /** Above the roster on phones and tablets, beside it on computers. */
 const STACKED = '(max-width: 960px)';
-const points = (v: number) => (v > 0 ? v.toFixed(2) : '–');
 
 /** What your roster could score in a week, and Share for a picture of the team. Where it sits above the roster, it starts closed. */
 export function RosterPotential({ membership, gymnasts }: { membership: LeagueMembership; gymnasts: Gymnast[] }) {
     const { league } = membership;
     const [open, setOpen] = useState(() => !window.matchMedia(STACKED).matches);
-    const { total } = teamPotential(gymnasts, league.countScore);
+    const choice = usePotentialChoice();
+    const { total } = teamPotential(gymnasts, league.countScore, choice.scores);
 
     return (
         <div className="rp">
@@ -24,7 +24,7 @@ export function RosterPotential({ membership, gymnasts }: { membership: LeagueMe
             </div>
             {open && (
                 <div className="rp__body">
-                    <ScoringPotential gymnasts={gymnasts} upCount={league.upCount} countScore={league.countScore} />
+                    <ScoringPotential gymnasts={gymnasts} upCount={league.upCount} countScore={league.countScore} choice={choice} />
                 </div>
             )}
         </div>

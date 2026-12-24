@@ -266,7 +266,9 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dls__starts { display: flex; flex-wrap: wrap; gap: 10px; }
 /* Only there after a change, so the list starts right under its title. */
 .dls__bar:empty { display: none; }
-.dl-search { margin-bottom: 8px; }
+.dl-search { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-bottom: 8px; }
+.dl-search > :first-child { flex: 1; min-width: 0; }
+.dl-search > p { flex-basis: 100%; margin: 6px 0 0; }
 /* Long lists: rows off screen aren't drawn until they scroll in. */
 .dl-rows li { content-visibility: auto; contain-intrinsic-size: auto 52px; }
 
@@ -332,3 +334,7 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pool-limit > div { scroll-margin-bottom: 96px; }
 .pool-limit .gds-dropdown__menu { position: static; margin-top: 6px; max-height: 264px; overflow-y: auto; }
 .pool-limit__ask { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Sorted or searched, a draft list has no dots to drag, so the scores sit further right. */
+@media (pointer: coarse) { .dls:has(.dls__list):not(:has(.dls__grip)) { --ev-end: 52px; } }
+@media (max-width: 760px) { .dls:has(.dls__list):not(:has(.dls__grip)) { --ev-end: 36px; } }

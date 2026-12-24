@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 import type { StatSort } from '../lib/poolStats';
+import { EVENTS, EVENT_LONG, EVENT_SHORT, type Event } from '../lib/lineups';
+import { DraftIcon } from './DraftIcons';
 import { LineupIcon } from './LineupIcons';
 import { SCORE_CHOICES } from './scoreChoices';
 
@@ -15,8 +17,8 @@ export interface PoolFilter {
     schools: string[];
     hideInjured: boolean;
 }
-/** Best averages first, by last name, or by another score where the page offers it. */
-export type PoolSort = 'scores' | 'name' | StatSort;
+/** Best averages first, by last name, your own order on a draft list, or by another score where the page offers it. */
+export type PoolSort = 'scores' | 'name' | 'order' | StatSort;
 
 interface SortOption {
     value: PoolSort;
@@ -33,6 +35,13 @@ export const DRAFT_SORTS: SortOption[] = SCORE_CHOICES.flatMap(({ value, label, 
     if (value === 'median' || value === 'high') return [{ value, label, icon }];
     return [];
 }).concat({ value: 'club', label: 'Level 10 high', note: 'FR only', icon: <GraduationCapIcon size={18} /> });
+
+/** On your own draft list. */
+export const LIST_SORTS: SortOption[] = [
+    { value: 'order', label: 'Your order', icon: <DraftIcon name="bookmark" size={18} /> },
+    ...DRAFT_SORTS,
+    { value: 'name', label: 'Last name, A to Z', icon: <LineupIcon name="name" /> }
+];
 
 export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conferences: [], schools: [], hideInjured: false };
 /** In the live draft room, injured gymnasts are hidden until you ask for them. */
@@ -136,7 +145,8 @@ export function PoolFilters({
     start = NO_POOL_FILTER,
     onChange,
     total,
-    sort
+    sort,
+    event
 }: {
     gymnasts: Gymnast[];
     value: PoolFilter;
@@ -147,6 +157,8 @@ export function PoolFilters({
     total: number;
     /** Also offer the list's order, where nothing else on the page does. */
     sort?: { value: PoolSort; onChange: (s: PoolSort) => void; /** More to sort by than averages and name. */ options?: SortOption[] };
+    /** Also offer an event, where nothing else on the page does. */
+    event?: { value: 'all' | Event; onChange: (e: 'all' | Event) => void };
 }) {
     const [open, setOpen] = useState(false);
     /** The list of checkboxes that's open, if one is. */
@@ -234,11 +246,14 @@ export function PoolFilters({
     const setConferences = (v: string) => narrow(value.divisions, flip(value.conferences, v));
     const setSchools = (v: string) => onChange({ ...value, schools: flip(value.schools, v) });
 
-    const byName = sort?.value === 'name';
-    const statSort = sort && !byName && sort.value !== 'scores' ? sort.options?.find((o) => o.value === sort.value) : undefined;
+    /** What the list goes back to. */
+    const firstSort = sort?.options?.[0].value ?? 'scores';
+    const byName = sort?.value === 'name' && !sort.options;
+    const statSort = sort && !byName && sort.value !== firstSort ? sort.options?.find((o) => o.value === sort.value) : undefined;
     const statTag = statSort && `Sorted by ${sentence(statSort.label)}`;
     const label = sort ? 'Sort and filters' : 'More filters';
     const tags = [
+        ...(event && event.value !== 'all' ? [{ name: EVENT_LONG[event.value], off: () => event.onChange('all') }] : []),
         ...CLASSES.filter((c) => value.classYears.includes(c.value)).map((c) => ({ name: c.name, off: () => setClasses(c.value) })),
         ...DIVISIONS.filter((d) => value.divisions.includes(d.value)).map((d) => ({ name: d.name, off: () => setDivisions(d.value) })),
         ...(value.conferences.length > MOST_TAGS
@@ -250,8 +265,8 @@ export function PoolFilters({
         ...(value.hideInjured && !start.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : []),
         // On computers the Show injured button already says so.
         ...(!value.hideInjured && start.hideInjured ? [{ name: 'Injured shown', off: () => onChange({ ...value, hideInjured: true }), phoneOnly: true }] : []),
-        ...(sort && byName ? [{ name: 'A to Z', says: 'Stop sorting A to Z', off: () => sort.onChange('scores') }] : []),
-        ...(sort && statTag ? [{ name: statTag, says: `Stop sorting by ${statTag.slice(10)}`, off: () => sort.onChange('scores') }] : [])
+        ...(sort && byName ? [{ name: 'A to Z', says: 'Stop sorting A to Z', off: () => sort.onChange(firstSort) }] : []),
+        ...(sort && statTag ? [{ name: statTag, says: `Stop sorting by ${statTag.slice(10)}`, off: () => sort.onChange(firstSort) }] : [])
     ];
 
     const choices = (label: string, options: typeof CLASSES, on: string[], pick: (v: string) => void) => (
@@ -309,6 +324,18 @@ export function PoolFilters({
                                     </span>
                                 </div>
                             )}
+                            {!picking && event && (
+                                <div className="pf__row" role="group" aria-label="Event">
+                                    <span>Event</span>
+                                    <span className="pf__choices">
+                                        {EVENTS.map((e) => (
+                                            <button key={e} type="button" aria-label={EVENT_LONG[e]} aria-pressed={event.value === e} onClick={() => event.onChange(event.value === e ? 'all' : e)}>
+                                                {EVENT_SHORT[e]}
+                                            </button>
+                                        ))}
+                                    </span>
+                                </div>
+                            )}
                             {!picking && choices('Class', CLASSES, value.classYears, setClasses)}
                             {!picking && choices('Division', DIVISIONS, value.divisions, setDivisions)}
                             {(!picking || picking === 'Conference') && (
@@ -347,7 +374,8 @@ export function PoolFilters({
                                     className="dl-link"
                                     onClick={() => {
                                         onChange(start);
-                                        sort?.onChange('scores');
+                                        sort?.onChange(firstSort);
+                                        event?.onChange('all');
                                     }}
                                 >
                                     Clear
