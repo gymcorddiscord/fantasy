@@ -19,6 +19,7 @@ import { GroupCard, UnevenNote } from '../components/GroupSetup';
 import { RosterList } from '../components/RosterList';
 import { RosterPotential } from '../components/RosterPotential';
 import { DraftWaiting } from '../components/DraftWaiting';
+import { ShareDraftLink } from '../components/ShareDraftLink';
 import { hidesStats, StatsHiddenProvider } from '../lib/hardMode';
 import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
@@ -289,7 +290,7 @@ export function ViewLeague() {
     return (
         <main className="page">
             {!(liveDraft && draftPending) && groupCards}
-            <div className={`roster-page${draftPending && membership.isPlaying ? (liveDraft ? ' draft-page draft-page--live' : ' draft-page') : ''}${rosterReady ? ' roster-page--ready' : ''}`}>
+            <div className={`roster-page${draftPending && liveDraft ? ' draft-page draft-page--live' : draftPending && membership.isPlaying ? ' draft-page' : ''}${rosterReady ? ' roster-page--ready' : ''}`}>
                 {!membership.isPlaying && (
                     <>
                         {draftPending && !liveDraft && league.autodraftStartAt && (
@@ -297,7 +298,8 @@ export function ViewLeague() {
                                 <DraftCountdown at={new Date(league.autodraftStartAt)} />
                             </div>
                         )}
-                        <HostOnlyNotice membership={membership} invite={season.phase === 'preseason'} />
+                        {/* Before a live draft, the countdown and the link come first, and the players are listed below. */}
+                        {!(liveDraft && draftPending) && <HostOnlyNotice membership={membership} invite={season.phase === 'preseason'} />}
                     </>
                 )}
                 {rosterReady && (
@@ -327,6 +329,7 @@ export function ViewLeague() {
                                     Run draft now
                                 </Button>
                             )}
+                            {isCommish && <ShareDraftLink league={league} />}
                         </div>
                     </aside>
                 )}

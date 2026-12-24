@@ -710,6 +710,7 @@ export const api = {
             // A partner's link works once.
             if (error.message.includes('No league has that code')) throw new JoinLeagueError('full', 'Someone already used that link. Ask for a new one.');
             if (error.message.includes('is full. Pick the other side')) throw new JoinLeagueError('side_full', error.message);
+            if (error.message.includes('is drafting right now')) throw new JoinLeagueError('full', error.message);
             if (error.message.includes('Your team was removed') || error.message.includes('You left this league')) throw new JoinLeagueError('removed', error.message);
             throw error;
         }
