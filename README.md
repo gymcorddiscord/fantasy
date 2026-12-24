@@ -36,7 +36,7 @@ npm run install-all
 ### 2. Set up Supabase
 
 1. Create a project at supabase.com.
-2. In the Supabase SQL Editor, run `db/schema.sql`, then `db/seed-gymnasts.sql`.
+2. In the Supabase SQL Editor, run `db/schema.sql`. Gymnasts and their scores aren't in this repo.
 3. Go to Authentication → Providers → Discord, enable it, and copy the Redirect URL Supabase shows you.
 4. In your Discord application (developer portal) → OAuth2 → Redirects, paste that URL.
 5. Copy your Discord app's Client ID and Client Secret into Supabase's Discord provider settings.
