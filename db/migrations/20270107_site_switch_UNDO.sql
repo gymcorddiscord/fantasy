@@ -1,3 +1,4 @@
+-- lineup_reminder_due() (20270327) and the timed jobs ask site_is_closed(). Change them before dropping it, or they stop.
 -- Takes the "under construction" switch out. Open the site first, or players' drafts stay paused until someone taps Resume.
 set local lock_timeout = '3s';
 select cron.schedule('gymcord-waivers', '*/5 * * * *', 'select public.process_due_waivers()');

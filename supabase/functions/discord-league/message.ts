@@ -263,6 +263,25 @@ export function draftReminder(r: DraftReminder, leagueUrl: string, emoji: string
     };
 }
 
+export interface LineupReminder {
+    season: number;
+    week: number;
+    lock_at: string;
+    test: boolean;
+    channel_id: string | null;
+}
+
+/** Thursday evenings in the fantasy channel. The site opens each person's own team. A try says Test on top. */
+export function lineupReminder(r: LineupReminder, siteUrl: string, roleId: string | null) {
+    return {
+        content: `${r.test ? '**Test**\n' : ''}${roleId ? `<@&${roleId}> ` : ''}Don't forget to set your lineups! In Gymcord Fantasy, they lock ${timeText(r.lock_at)}.`,
+        components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Set your lineups', url: siteUrl }] }],
+        allowed_mentions: { parse: [], roles: roleId ? [roleId] : [] },
+        // If a try got through but its answer was lost, Discord drops the repeat.
+        ...(r.test ? {} : { nonce: `lineups-${r.season}-${r.week}`, enforce_nonce: true })
+    };
+}
+
 export function channelName(name: string, id: number): string {
     const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
     return slug || `league-${id}`;

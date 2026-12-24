@@ -555,6 +555,9 @@ export const RELEASES: Release[] = [
         'Some FAQ answers were out of date or missing details, so we fixed the ones on changing your team, waivers, missing a live draft, and getting a side or a partner.',
         'Pages download a little less: the font for accented letters only loads when a page shows one.'
     ] },
+    { version: 'v0.3.137', date: '2026-12-24', changes: [
+        'The bot now reminds everyone to set their lineups. It posts in #fantasy on Discord every Thursday at 6 PM ET during the season, starting January 7.'
+    ] },
     { version: 'v0.3.136', date: '2026-12-24', changes: [
         'NQS is now right under Average in the list of scores to show on Lineups.'
     ] },
