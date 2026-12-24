@@ -67,7 +67,7 @@ export function Footer() {
                     {pathname !== '/feedback' && (
                         <div className="site-footer__feedback">
                             <h2>Feedback</h2>
-                            <p>Something wrong or missing? Tell us.</p>
+                            <p>Something wrong or missing? Tell us and we'll fix it!</p>
                             <FeedbackButton />
                         </div>
                     )}
