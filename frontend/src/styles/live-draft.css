@@ -109,6 +109,9 @@
 .ld-scroll { max-height: 640px; overflow-y: auto; overscroll-behavior: contain; }
 .ld-finish .ld-scroll, .ld-finish .ld-board { max-height: none; }
 .ld .ls-order .tr-g { flex-wrap: nowrap; }
+/* "No Level 10 high" stays beside the name on phones. */
+.ld .tr-pick-list .tr-g:has(> .tr-g__none) { flex-wrap: nowrap; }
+.ld .tr-pick-list .tr-g:has(> .tr-g__none) .tr-g__text { min-width: 0; }
 .ld .ls-order .tr-g__text { min-width: 0; }
 /* One fixed column per event, left blank when a gymnast doesn't compete it, so scores line up down the list. */
 /* These match .ev-heads. */

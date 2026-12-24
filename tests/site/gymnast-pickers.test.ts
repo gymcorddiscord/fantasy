@@ -5,15 +5,23 @@ import { expect, fitsAcross, test } from './fixtures';
 const SHOTS = process.env.SHOTS;
 const lastNames = async (list: Locator) => (await list.locator('.tr-pick .tr-g__name').allTextContents()).map((n) => n.trim().split(' ').slice(1).join(' '));
 
-/** Picks two schools and A to Z in the filter menu, then checks the list, the tags and Clear. */
+/** Picks two schools and a sort in the filter menu (season high for drafts, A to Z elsewhere), then checks the list, the tags and Clear. */
 async function pickAndSort(page: Page, picker: Locator, shot: (name: string) => unknown) {
     const phone = (page.viewportSize()?.width ?? 0) <= 760;
     const button = picker.getByRole('button', { name: /^Sort and filters/ });
     await expect(picker.locator('.tr-g__name').first()).toBeVisible();
     await button.click();
     const menu = picker.getByRole('group', { name: 'Sort and filters' });
-    await expect(menu.getByRole('button', { name: 'Scores' })).toHaveAttribute('aria-pressed', 'true');
-    await menu.getByRole('button', { name: 'Last name, A to Z' }).click();
+    // Drafting offers every score, in a list. The rest offer averages or names.
+    const drafting = await menu.getByRole('button', { name: 'Sort by: Average' }).isVisible();
+    if (drafting) {
+        await menu.getByRole('button', { name: 'Sort by: Average' }).click();
+        await shot('sorts');
+        await menu.getByRole('button', { name: 'Season high' }).click();
+    } else {
+        await expect(menu.getByRole('button', { name: 'Scores' })).toHaveAttribute('aria-pressed', 'true');
+        await menu.getByRole('button', { name: 'Last name, A to Z' }).click();
+    }
     await menu.getByRole('button', { name: 'School: Any' }).click();
     const schools = menu.getByRole('group', { name: 'School' });
     await schools.getByLabel('Cedarville').check();
@@ -34,11 +42,11 @@ async function pickAndSort(page: Page, picker: Locator, shot: (name: string) => 
     await show.click();
 
     await expect(button).toHaveAccessibleName('Sort and filters, 4 on');
-    await expect(picker.getByText('Sorted by last name, A to Z.')).toBeVisible();
+    await expect(picker.getByText(drafting ? 'Sorted by all-around: event season highs added up.' : 'Sorted by last name, A to Z.')).toBeVisible();
     expect(new Set((await picker.locator('.tr-pick .tr-g__school').allTextContents()).map((s) => s.split(' · ')[0]))).toEqual(new Set(['Cedarville', 'Fernhill']));
     const names = await lastNames(picker);
     expect(names.length).toBeGreaterThan(5);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    if (!drafting) expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     await shot('list');
     await fitsAcross(page);
 
@@ -46,11 +54,11 @@ async function pickAndSort(page: Page, picker: Locator, shot: (name: string) => 
     await picker.getByPlaceholder('Search by name or school').fill('Fernhill');
     await expect.poll(async () => new Set(await picker.locator('.tr-pick .tr-g__school').allTextContents()).size).toBe(1);
     const found = await lastNames(picker);
-    expect(found).toEqual([...found].sort((a, b) => a.localeCompare(b)));
+    if (!drafting) expect(found).toEqual([...found].sort((a, b) => a.localeCompare(b)));
     await picker.getByPlaceholder('Search by name or school').fill('');
 
-    await picker.getByRole('button', { name: 'Stop sorting A to Z' }).click();
-    await expect(picker.getByText('Sorted by last name, A to Z.')).toHaveCount(0);
+    await picker.getByRole('button', { name: drafting ? 'Stop sorting by season high' : 'Stop sorting A to Z' }).click();
+    await expect(picker.getByText(drafting ? /season highs/ : 'Sorted by last name, A to Z.')).toHaveCount(0);
     await button.click();
     await menu.getByRole('button', { name: 'Clear' }).click();
     await menu.getByRole('button', { name: /^Show \d+ gymnasts/ }).click();

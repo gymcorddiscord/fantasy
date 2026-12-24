@@ -1,6 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CloseIcon, InjuryIcon } from 'gymcord-design-system';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
+import type { StatSort } from '../lib/poolStats';
+import { LineupIcon } from './LineupIcons';
+import { SCORE_CHOICES } from './scoreChoices';
 
 export interface PoolFilter {
     /** Any of these. Empty means everyone. */
@@ -12,8 +15,24 @@ export interface PoolFilter {
     schools: string[];
     hideInjured: boolean;
 }
-/** Best scores first, or by last name. */
-export type PoolSort = 'scores' | 'name';
+/** Best averages first, by last name, or by another score where the page offers it. */
+export type PoolSort = 'scores' | 'name' | StatSort;
+
+interface SortOption {
+    value: PoolSort;
+    label: string;
+    /** After the label, in the open list only. */
+    note?: string;
+    icon: ReactNode;
+}
+/** For drafting: the scores on Lineups that sum up a season, in the same order, and freshmen's Level 10 highs. */
+export const DRAFT_SORTS: SortOption[] = SCORE_CHOICES.flatMap(({ value, label, icon }): SortOption[] => {
+    if (value === 'average') return [{ value: 'scores', label, icon }];
+    // Every score here is from last season, so NQS doesn't need to say so.
+    if (value === 'nqs') return [{ value, label: 'NQS', icon }];
+    if (value === 'median' || value === 'high') return [{ value, label, icon }];
+    return [];
+}).concat({ value: 'club', label: 'Level 10 high', note: 'FR only', icon: <GraduationCapIcon size={18} /> });
 
 export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conferences: [], schools: [], hideInjured: false };
 /** In the live draft room, injured gymnasts are hidden until you ask for them. */
@@ -40,6 +59,9 @@ export function passesPoolFilter(g: Gymnast, f: PoolFilter): boolean {
     if (f.hideInjured && g.injuryStatus && g.injuryStatus !== 'healthy') return false;
     return f.conferences.length === 0 || f.conferences.includes(g.team.conference ?? '');
 }
+
+/** "Season high" inside a sentence. NQS and Level 10 keep their capitals. */
+const sentence = (label: string) => (/^(NQS|Level)/.test(label) ? label : label[0].toLowerCase() + label.slice(1));
 
 /** More schools or conferences than this share one tag, so the tags don't push the list down. */
 const MOST_TAGS = 3;
@@ -72,6 +94,41 @@ function PickSeveral({ label, options, on, pick, open, setOpen }: { label: strin
     );
 }
 
+/** A row that opens a list to pick one sort from, the way the lists of checkboxes do. */
+function PickSort({ options, value, pick, open, setOpen }: { options: SortOption[]; value: PoolSort; pick: (v: PoolSort) => void; open: boolean; setOpen: (open: boolean) => void }) {
+    const on = options.find((o) => o.value === value) ?? options[0];
+    return (
+        <>
+            <div className={`pf__row${open ? ' pf__row--open' : ''}`}>
+                <span>Sort by</span>
+                <button type="button" className="pf__several" aria-expanded={open} aria-label={`Sort by: ${on.label}`} onClick={() => setOpen(!open)}>
+                    <span className="pf__sort">
+                        {on.icon}
+                        {on.label}
+                    </span>
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d={open ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} />
+                    </svg>
+                </button>
+            </div>
+            {open && (
+                <div className="pf__sorts" role="group" aria-label="Sort by">
+                    {options.map((o) => (
+                        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => pick(o.value)}>
+                            {o.icon}
+                            <span>
+                                {o.label}
+                                {o.note && <span className="pf__note"> {o.note}</span>}
+                            </span>
+                            {o.value === value && <CheckIcon size={16} />}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </>
+    );
+}
+
 /** The filters people need less often, in a menu that opens over the list. Closed, each one that's on shows as a tag to tap off. */
 export function PoolFilters({
     gymnasts,
@@ -89,11 +146,11 @@ export function PoolFilters({
     /** How many gymnasts match right now. */
     total: number;
     /** Also offer the list's order, where nothing else on the page does. */
-    sort?: { value: PoolSort; onChange: (s: PoolSort) => void };
+    sort?: { value: PoolSort; onChange: (s: PoolSort) => void; /** More to sort by than averages and name. */ options?: SortOption[] };
 }) {
     const [open, setOpen] = useState(false);
     /** The list of checkboxes that's open, if one is. */
-    const [picking, setPicking] = useState<'Conference' | 'School' | null>(null);
+    const [picking, setPicking] = useState<'Sort' | 'Conference' | 'School' | null>(null);
     const wrapRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -178,6 +235,8 @@ export function PoolFilters({
     const setSchools = (v: string) => onChange({ ...value, schools: flip(value.schools, v) });
 
     const byName = sort?.value === 'name';
+    const statSort = sort && !byName && sort.value !== 'scores' ? sort.options?.find((o) => o.value === sort.value) : undefined;
+    const statTag = statSort && `Sorted by ${sentence(statSort.label)}`;
     const label = sort ? 'Sort and filters' : 'More filters';
     const tags = [
         ...CLASSES.filter((c) => value.classYears.includes(c.value)).map((c) => ({ name: c.name, off: () => setClasses(c.value) })),
@@ -191,7 +250,8 @@ export function PoolFilters({
         ...(value.hideInjured && !start.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : []),
         // On computers the Show injured button already says so.
         ...(!value.hideInjured && start.hideInjured ? [{ name: 'Injured shown', off: () => onChange({ ...value, hideInjured: true }), phoneOnly: true }] : []),
-        ...(sort && byName ? [{ name: 'A to Z', says: 'Stop sorting A to Z', off: () => sort.onChange('scores') }] : [])
+        ...(sort && byName ? [{ name: 'A to Z', says: 'Stop sorting A to Z', off: () => sort.onChange('scores') }] : []),
+        ...(sort && statTag ? [{ name: statTag, says: `Stop sorting by ${statTag.slice(10)}`, off: () => sort.onChange('scores') }] : [])
     ];
 
     const choices = (label: string, options: typeof CLASSES, on: string[], pick: (v: string) => void) => (
@@ -219,14 +279,24 @@ export function PoolFilters({
                     aria-expanded={open}
                     onClick={() => setOpen(!open)}
                 >
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-                        <path d="M3 6h14M6 10h8M8.5 14h3" />
-                    </svg>
+                    <LineupIcon name="filter" size={20} />
                 </button>
                 {open && (
                     <div className="pf__panel" ref={panelRef} role="group" aria-label={label}>
                         <div className="pf__body">
-                            {sort && !picking && (
+                            {sort?.options && (!picking || picking === 'Sort') && (
+                                <PickSort
+                                    options={sort.options}
+                                    value={sort.value}
+                                    pick={(v) => {
+                                        sort.onChange(v);
+                                        setPicking(null);
+                                    }}
+                                    open={picking === 'Sort'}
+                                    setOpen={(o) => setPicking(o ? 'Sort' : null)}
+                                />
+                            )}
+                            {sort && !sort.options && !picking && (
                                 <div className="pf__row" role="group" aria-label="Sort by">
                                     <span>Sort by</span>
                                     <span className="pf__choices">
@@ -241,7 +311,7 @@ export function PoolFilters({
                             )}
                             {!picking && choices('Class', CLASSES, value.classYears, setClasses)}
                             {!picking && choices('Division', DIVISIONS, value.divisions, setDivisions)}
-                            {picking !== 'School' && (
+                            {(!picking || picking === 'Conference') && (
                                 <PickSeveral
                                     label="Conference"
                                     options={conferences.map((c) => ({ value: c, name: c }))}
@@ -251,7 +321,7 @@ export function PoolFilters({
                                     setOpen={(o) => setPicking(o ? 'Conference' : null)}
                                 />
                             )}
-                            {picking !== 'Conference' && (
+                            {(!picking || picking === 'School') && (
                                 <PickSeveral
                                     label="School"
                                     options={schoolsThatFit.map((s) => ({ value: s.slug, name: s.shortName }))}
