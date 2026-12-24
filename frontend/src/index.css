@@ -831,50 +831,6 @@ a.nav-tile:hover {
     font-size: 14px;
 }
 
-.columns-menu {
-    position: relative;
-}
-.columns-menu__trigger {
-    padding: 6px 14px;
-    font-size: 14px;
-}
-.columns-menu__panel {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 20;
-    display: flex;
-    gap: 18px;
-    padding: 16px;
-    width: max-content;
-}
-.columns-menu__group {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 60px;
-}
-.columns-menu__group-label {
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 2px;
-}
-.columns-menu__option {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--text);
-    cursor: pointer;
-}
-.columns-menu__option input {
-    cursor: pointer;
-}
-
 .filter-bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 180px;
@@ -905,209 +861,12 @@ a.nav-tile:hover {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-/* ---------- Gymnast table ---------- */
-
 .table-scroll {
     overflow-x: auto;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface);
 }
-
-.gymnast-table {
-    border-collapse: collapse;
-    width: 100%;
-    min-width: 760px;
-    font-size: 14px;
-}
-.gymnast-table th,
-.gymnast-table td {
-    padding: 8px 12px;
-    text-align: right;
-    border-bottom: 1px solid var(--border-soft);
-    white-space: nowrap;
-}
-.gymnast-table thead th {
-    background: var(--surface-2);
-    border-bottom: 1px solid var(--border);
-    font-size: 12px;
-    color: var(--text-muted);
-    font-weight: 400;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-.gymnast-table th.th-group {
-    text-align: center;
-}
-
-.gymnast-table th.th-sortable {
-    cursor: pointer;
-    user-select: none;
-    transition: color 0.12s ease;
-}
-.gymnast-table th.th-sortable:hover {
-    color: var(--text);
-}
-.th-sort-arrow {
-    display: inline-block;
-    margin-left: 4px;
-    color: var(--accent);
-    font-size: 8px;
-}
-
-.gymnast-table th.th-sticky,
-.gymnast-table td.td-sticky {
-    position: sticky;
-    text-align: left;
-    background: var(--surface);
-    z-index: 1;
-}
-.gymnast-table thead th.th-sticky {
-    background: var(--surface-2);
-    z-index: 2;
-}
-.th-sticky--name, .td-sticky--name { left: 0; min-width: 180px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; box-shadow: 1px 0 0 var(--border); }
-.th-sticky--team, .td-sticky--team { left: 180px; min-width: 96px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; box-shadow: 2px 0 0 var(--border); }
-
-.th-division, .td-division { text-align: left; min-width: 62px; }
-
-/* ---------- Column header filter popover (University / Division) ---------- */
-
-.col-filter {
-    position: relative;
-    display: inline-block;
-    margin-left: 4px;
-}
-.col-filter__trigger {
-    border: none;
-    background: transparent;
-    color: var(--text-dim);
-    font-size: 12px;
-    padding: 2px 3px;
-    border-radius: 4px;
-    line-height: 1;
-    position: relative;
-    top: -1px;
-}
-.col-filter__trigger:hover {
-    color: var(--text);
-    background: var(--surface-2);
-}
-.col-filter__badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 14px;
-    height: 14px;
-    padding: 0 3px;
-    margin-left: 3px;
-    border-radius: var(--radius-pill);
-    background: var(--accent);
-    color: var(--accent-fg);
-    font-size: 12px;
-    font-weight: 400;
-}
-.col-filter__panel {
-    z-index: 25;
-    width: 200px;
-    padding: 10px;
-    text-transform: none;
-    letter-spacing: normal;
-    font-weight: 400;
-    cursor: default;
-}
-.col-filter__search {
-    width: 100%;
-    background: var(--surface-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 6px 8px;
-    font-size: 14px;
-    margin-bottom: 8px;
-}
-.col-filter__options {
-    max-height: 220px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-.col-filter__option {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--text);
-    cursor: pointer;
-    padding: 2px 0;
-}
-.col-filter__option input {
-    cursor: pointer;
-    flex-shrink: 0;
-}
-.col-filter__empty {
-    font-size: 12px;
-    color: var(--text-dim);
-    padding: 4px 0;
-}
-.col-filter__clear {
-    margin-top: 8px;
-    font-size: 12px;
-}
-
-.gymnast-table tbody tr {
-    cursor: pointer;
-    transition: background 0.1s ease;
-}
-.gymnast-table tbody tr:hover,
-.gymnast-table tbody tr:hover td.td-sticky {
-    background: var(--surface-2);
-}
-.gymnast-table tbody tr:has(:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-}
-.gymnast-table td {
-    color: var(--text);
-    font-size: 13px;
-}
-.gymnast-table td.td-name {
-    font-weight: 400;
-}
-.gymnast-table td.td-muted { color: var(--text-dim); }
-/* A freshman's club scores: quieter than college ones, still easy to read. */
-.gymnast-table td.td-club,
-.gymnast-table td.td-last.td-club { color: var(--text-muted); }
-
-/* A quiet affordance that a row opens detail — invisible until hover so it
-   doesn't compete with the dense numeric columns at rest. */
-.gymnast-table td.td-name::after {
-    content: "›";
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translate(-4px, -50%);
-    color: var(--accent);
-    font-weight: 400;
-    opacity: 0;
-    transition: opacity 0.12s ease, transform 0.12s ease;
-}
-.gymnast-table tbody tr:hover td.td-name::after,
-.gymnast-table tbody tr:has(:focus-visible) td.td-name::after {
-    opacity: 1;
-    transform: translate(0, -50%);
-}
-
-/* "Last" (most recent) score — a light echo of the scoreboard signature
-   below: the number that would be live on the board right now, so it
-   reads slightly warmer and heavier than the season Avg beside it. */
-.gymnast-table td.td-last {
-    font-weight: 400;
-    color: var(--scoreboard-dim);
-}
-.gymnast-table td.td-last.td-muted { color: var(--text-dim); }
 
 /* ---------- Trend lines ---------- */
 
@@ -2546,9 +2305,7 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
 .gt-top .lu-menu { margin-left: auto; z-index: 22; }
 .gt-back { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -14px 0 -12px; color: var(--text-secondary); }
 .gt-back:hover { color: var(--text-primary); }
-.gt-season { color: var(--text-tertiary); font-size: 14px; }
 .gt-taken { margin-left: 12px; }
-.gt-page .columns-menu__trigger { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .gt-page .results-count { font-size: 14px; }
 .tg { display: flex; flex-direction: column; gap: 16px; }
 .tg__intro { margin: 0; color: var(--text-secondary); }
@@ -2558,25 +2315,6 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
 .tg__hidden li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--border); }
 .tg__hidden li > span { min-width: 0; overflow-wrap: anywhere; }
 .gt-injured-note { margin: 0 0 12px; font-size: 14px; color: var(--text-secondary); }
-@media (max-width: 480px) {
-  /* Only as wide as the names need, so the rest of the width goes to the scores. */
-  .th-sticky--name, .td-sticky--name { width: 148px; min-width: 148px; max-width: 148px; }
-  .th-sticky--team, .td-sticky--team { left: 148px; }
-  .gymnast-table .td-name { padding-right: 6px; }
-  .gt-g { gap: 6px; padding-right: 0; }
-  .gymnast-table td.td-name::after { content: none; } /* The arrow only shows with a mouse. */
-}
-/* A quiet line before each event and the totals */
-.gymnast-table .col-line { border-left: 1px solid var(--border); }
-/* Phones: tight enough that all four events show beside the name */
-@media (max-width: 760px) {
-  .gymnast-table { min-width: 0; }
-  .gymnast-table th:not(.th-sticky), .gymnast-table td:not(.td-sticky) { padding-left: 5px; padding-right: 5px; }
-  .gymnast-table td:not(.td-name) { font-size: 12px; }
-}
-@media (max-width: 350px) {
-  .th-sticky--name, .td-sticky--name { min-width: 118px; max-width: 118px; }
-}
 
 .gt-search { position: relative; display: flex; align-items: center; max-width: 420px; margin: 0 0 12px; }
 .gt-search > svg { position: absolute; left: 12px; width: 16px; height: 16px; color: var(--text-tertiary); pointer-events: none; }
@@ -2585,7 +2323,7 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
 .gt-search__input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .gt-search__clear { position: absolute; right: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
 .gt-search__clear svg { width: 20px; height: 20px; }
-/* The menu opens over the table and its pinned column */
+/* The menu opens over the table */
 .gt-filters { z-index: 21; margin: 0 0 12px; }
 /* Phones, one thing per line: search and its filters, the events, then what the table shows. */
 @media (max-width: 760px) {
@@ -2600,8 +2338,8 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
   .gt-bar .pf__tags { grid-column: 1 / -1; padding: 0; }
   .gt-bar > .results-row { grid-column: 1 / -1; margin: -6px 0 0; }
 }
-@media (max-width: 350px) { .gt-page .results-row { gap: 8px; } .gt-page :is(.results-count, .columns-menu__trigger) { font-size: 14px; letter-spacing: -0.01em; } }
-/* With room, search, filters, the count and Columns share one row. Tags for the filters in use go under it. */
+@media (max-width: 350px) { .gt-page .results-row { gap: 8px; } .gt-page .results-count { font-size: 14px; letter-spacing: -0.01em; } }
+/* With room, search, filters and the count share one row. Tags for the filters in use go under it. */
 @media (min-width: 761px) {
   .gt-page { padding-top: 20px; }
   .gt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
@@ -2622,23 +2360,11 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
 .landing-discord { display: inline-flex; }
 @media (max-width: 640px) { .landing-discord { width: 100%; justify-content: center; } }
 
-/* Phones: only the name column sticks, so scores keep their room */
-@media (max-width: 480px) {
-  .gymnast-table th.th-sticky--team,
-  .gymnast-table td.td-sticky--team { position: static; left: auto; min-width: 0; max-width: none; overflow: visible; box-shadow: none; white-space: nowrap; }
-}
-
 /* Pop-ups: page behind stays still, and the pop-up always fits the screen */
 html:has(.gds-dialog-backdrop),
 html:has(.gds-dialog-backdrop) body { overflow: hidden; }
 .gds-dialog { max-height: min(85vh, calc(100dvh - 32px)); }
 .gds-dialog-backdrop { overscroll-behavior: contain; }
-
-/* Columns menu: wrap into rows so it fits a phone screen */
-@media (max-width: 600px) {
-  .columns-menu__panel { width: calc(100vw - 64px); max-width: 420px; flex-wrap: wrap; gap: 14px 18px; max-height: 70vh; overflow-y: auto; }
-  .columns-menu__group { flex: 1 1 72px; }
-}
 
 /* Phones: every pop-up is a full screen page with one scroll area */
 @media (max-width: 600px) {

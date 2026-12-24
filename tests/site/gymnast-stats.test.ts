@@ -3,33 +3,119 @@ import { expect, fitsAcross, test } from './fixtures';
 
 const row = (page: any, name: string) => page.getByRole('row').filter({ has: page.getByRole('button', { name: `View performance detail for ${name}`, exact: true }) });
 
-test('High shows the best score on each event, and is remembered', async ({ visit, db, isMobile }) => {
-    const { rows: [best] } = await db.query(`select g.first_name || ' ' || g.last_name as name, m.high_score::float as high
+const pick = async (page: any, stat: string, isMobile: boolean) => {
+    const menu = page.getByRole('group', { name: isMobile ? 'Stat' : 'First stat', exact: true });
+    await menu.getByRole('button').first().click();
+    await menu.getByRole('option', { name: stat, exact: true }).click();
+};
+const nameOf = async (db: any, id: number) => (await db.query(`select first_name || ' ' || last_name as name from gymnasts where id = $1`, [id])).rows[0].name;
+const heading = (page: any, name: string) => page.getByRole('columnheader', { name });
+
+test('picking a stat shows it on every event, sorts by it, and is remembered', async ({ visit, db, isMobile }) => {
+    const { rows: [best] } = await db.query(`select m.high_score::float as high
         from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
-        where m.season_year = 2026 and m.event = 'beam' and g.active and g.injury_status = 'healthy' order by m.high_score desc, g.id limit 1`);
+        where m.season_year = 2026 and m.event = 'beam' and g.active and g.injury_status is distinct from 'long_term' order by m.high_score desc limit 1`);
     const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
-    const columns = page.getByRole('button', { name: isMobile ? 'More stats' : /^Columns/ });
-    await expect(columns).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'High' })).toHaveCount(0);
-    await columns.click();
-    await page.locator('.columns-menu__group', { hasText: 'BB' }).getByLabel('High').check();
-    await page.keyboard.press('Escape');
-    const header = page.getByRole('columnheader', { name: 'High' });
-    await header.click();
-    await expect(page.locator('tbody tr').first()).toContainText(best.high.toFixed(2));
-    await expect(row(page, best.name).first()).toContainText(best.high.toFixed(2));
+    await pick(page, 'Season high', isMobile);
+    await heading(page, 'Beam').first().getByRole('button').click();
+    const beam = page.locator('tbody tr').first().locator('td').nth(isMobile ? 4 : 5);
+    await expect(beam).toHaveText(best.high.toFixed(isMobile ? 2 : 3));
+    await expect(heading(page, 'Beam').first()).toHaveAttribute('aria-sort', 'descending');
+    await expect(page.locator('tbody tr').first().locator('td').first()).toHaveText('1');
     await fitsAcross(page);
+    // The same heading again turns the order around.
+    await heading(page, 'Beam').first().getByRole('button').click();
+    await expect(heading(page, 'Beam').first()).toHaveAttribute('aria-sort', 'ascending');
+    await expect(page.locator('tbody tr').first().locator('td').first()).not.toHaveText('1');
     await page.reload();
-    await expect(header).toHaveCount(1);
+    await expect(page.getByRole('group', { name: isMobile ? 'Stat' : 'First stat', exact: true })).toContainText('Season high');
 });
 
-test('columns saved before High existed keep High and School off', async ({ visit, db }) => {
-    const page = await visit('/credits', await addPlayer(db, 'Member'));
-    await page.evaluate(() => ['gymcordGymnastsColumns', 'gymcordGymnastsColumnsPhone'].forEach((k) => localStorage.setItem(k, '["division"]')));
-    await page.goto('/fantasy/#/gymnasts');
-    await expect(page.getByRole('columnheader', { name: 'NQS' })).toHaveCount(4);
-    await expect(page.getByRole('columnheader', { name: 'High' })).toHaveCount(0);
-    await expect(page.getByRole('columnheader', { name: /^School/ })).toHaveCount(0);
+test('one event shows its stats side by side, and only gymnasts who do it', async ({ visit, db, isMobile }) => {
+    const { rows: [n] } = await db.query(`select count(*)::int as all from gymnasts where active and injury_status is distinct from 'long_term'`);
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await page.locator('.gt-bar .gds-segmented').getByRole('tab', { name: 'BB' }).or(page.locator('.gt-bar .gds-segmented').getByRole('button', { name: 'BB' })).or(page.locator('.gt-bar .gds-segmented').getByRole('radio', { name: 'BB' })).first().click();
+    for (const name of [isMobile ? 'Avg' : 'Average', 'NQS', 'High']) await expect(heading(page, name)).toBeVisible();
+    await expect.poll(async () => Number((await page.locator('.results-count').innerText()).replace(',', '').match(/^\d+/)![0])).toBeLessThanOrEqual(n.all);
+    const { rows: [top] } = await db.query(`select m.average_score::float as average, (select count(*) from gymnast_event_scores_all s where s.gymnast_id = m.gymnast_id and s.event = 'beam' and s.season_year = 2026 and s.score >= 9.9)::int as best
+        from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
+        where m.season_year = 2026 and m.event = 'beam' and g.active and g.injury_status is distinct from 'long_term' order by 1 desc limit 1`);
+    const first = page.locator('tbody tr').first();
+    await expect(first).toContainText(top.average.toFixed(3));
+    if (isMobile) await expect(first.locator('td').last()).toHaveText(String(top.best));
+    else await expect(first.getByRole('img', { name: /scores, / })).toBeVisible();
+    await fitsAcross(page);
+});
+
+test('the i says where the data comes from, and training stays out until there is some', async ({ visit, db, isMobile }) => {
+    const me = await addPlayer(db, 'Member');
+    let page = await visit('/gymnasts', me);
+    const sources = async () => {
+        await page.getByRole('button', { name: 'Where the data comes from' }).click();
+        await expect(page.getByRole('dialog')).toContainText('Road to Nationals');
+    };
+    await sources();
+    await expect(page.getByRole('dialog')).not.toContainText('Fall training');
+    await fitsAcross(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('group', { name: isMobile ? 'Stat' : 'First stat', exact: true }).getByRole('button').first().click();
+    await expect(page.getByRole('option', { name: 'Median' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Spotted training' })).toHaveCount(0);
+
+    await db.query('insert into gymnast_training (gymnast_id, season_year, vault, beam) values (7, 2027, 10, 12)');
+    try {
+        page = await visit('/gymnasts', me);
+        await pick(page, 'Spotted training', isMobile);
+        await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(await nameOf(db, 7));
+        await expect(row(page, await nameOf(db, 7)).locator('.st-n').first()).toHaveText('Oct');
+        await expect(row(page, await nameOf(db, 7)).locator('.st-n').nth(4)).toHaveText('2');
+        await expect(page.getByText(/A dash means not spotted yet/)).toBeVisible();
+        await fitsAcross(page);
+        await sources();
+        await expect(page.getByRole('dialog')).toContainText('Fall training');
+    } finally {
+        await db.query('delete from gymnast_training');
+    }
+});
+
+const seasonRow = async (page: any) => {
+    await page.getByRole('button', { name: /^More filters/ }).click();
+    return page.getByRole('group', { name: 'Season' });
+};
+
+test('once 2027 has scores, the filters switch to them', async ({ visit, db }) => {
+    const { rows: [her] } = await db.query(`select average_score::float as average from gymnast_event_season_metrics where gymnast_id = 7 and event = 'beam' and season_year = 2027`);
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(await nameOf(db, 7));
+    const season = await seasonRow(page);
+    await season.getByRole('button', { name: '2027' }).click();
+    await expect(season.getByRole('button', { name: '2027' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(row(page, await nameOf(db, 7))).toContainText(her.average.toFixed(2));
+    await fitsAcross(page);
+});
+
+test('if 2027 doesn’t load, 2026 stays and nothing is mixed up', async ({ visit, db }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    const first = page.locator('tbody tr').first();
+    await expect(first).toBeVisible();
+    const before = await first.innerText();
+    await page.route('**/rpc/gymnast_season_scores', (route) => route.abort());
+    const season = await seasonRow(page);
+    await season.getByRole('button', { name: '2027' }).click();
+    await expect(page.getByText("Couldn't load 2027. Check your connection and try again.")).toBeVisible();
+    await expect(season.getByRole('button', { name: '2026' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await first.innerText()).toBe(before);
+});
+
+test.describe('before the season', () => {
+    test.use({ moment: 'preseason' });
+    test('2027 says it’s coming soon', async ({ visit, db }) => {
+        const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+        const season = await seasonRow(page);
+        await expect(season.getByRole('button', { name: /2027.*Coming soon/ })).toBeDisabled();
+        await expect(season.getByRole('button', { name: '2026' })).toHaveAttribute('aria-pressed', 'true');
+        await fitsAcross(page);
+    });
 });
 
 test('injured gymnasts are hidden until asked for', async ({ visit, db, isMobile }) => {
@@ -111,13 +197,13 @@ test('the top of the page is short, and nothing in it wraps or overlaps', async 
     for (const width of isMobile ? [320, 360, 390, 430] : [800, 1024, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         const top = async (s: string) => (await page.locator(s).first().boundingBox())!;
-        const [title, search, filters, events, table] = [await top('.gt-top'), await top('.gt-search'), await top('.gt-bar .pf .pf__button'), await top('.gt-bar .gds-segmented'), await top('.gymnast-table')];
+        const [title, search, filters, events, table] = [await top('.gt-top'), await top('.gt-search'), await top('.gt-bar .pf .pf__button'), await top('.gt-bar .gds-segmented'), await top('.st-table')];
         expect(Math.abs(search.y - filters.y), `search and filters line up at ${width}`).toBeLessThanOrEqual(1);
         expect(search.y).toBeGreaterThanOrEqual(title.y + title.height);
         if (isMobile) {
             expect(events.width, `the events fill the line at ${width}`).toBeGreaterThan(width - 40);
-            expect((await top('.results-row')).height, `the count is one line at ${width}`).toBeLessThanOrEqual(46);
-            expect(table.y - title.y, `the table starts high up at ${width}`).toBeLessThan(230);
+            expect((await top('.results-row')).height, `the count is one line at ${width}`).toBeLessThanOrEqual(50);
+            expect(table.y - title.y, `the table starts high up at ${width}`).toBeLessThan(240);
         }
         await fitsAcross(page);
     }

@@ -55,11 +55,11 @@ export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], confe
 /** Where people pick gymnasts, long term injuries are hidden until you ask for them. */
 export const DRAFT_ROOM_FILTER: PoolFilter = { ...NO_POOL_FILTER, hiddenInjuries: ['long_term'] };
 
-const CLASSES = [
-    { value: 'FR', short: 'Fr', name: 'Freshman' },
-    { value: 'SO', short: 'So', name: 'Sophomore' },
-    { value: 'JR', short: 'Jr', name: 'Junior' },
-    { value: 'SR', short: 'Sr', name: 'Senior' },
+export const CLASSES = [
+    { value: 'FR', short: 'FR', name: 'Freshman' },
+    { value: 'SO', short: 'SO', name: 'Sophomore' },
+    { value: 'JR', short: 'JR', name: 'Junior' },
+    { value: 'SR', short: 'SR', name: 'Senior' },
     { value: '5TH', short: '5th', name: 'Fifth year' }
 ];
 const DIVISIONS = [
@@ -252,7 +252,8 @@ export function PoolFilters({
     total,
     sort,
     event,
-    injuredButton
+    injuredButton,
+    season
 }: {
     gymnasts: Gymnast[];
     value: PoolFilter;
@@ -267,6 +268,8 @@ export function PoolFilters({
     /** InjuredButton is beside this one on computers, so only phones need its switches in here. */
     injuredButton?: boolean;
     event?: { value: 'all' | Event; onChange: (e: 'all' | Event) => void };
+    /** Also offer the season the scores come from. A season without scores yet can't be picked. */
+    season?: { value: number; options: { year: number; soon?: boolean }[]; onChange: (year: number) => void };
 }) {
     const [open, setOpen] = useState(false);
     /** The list of checkboxes that's open, if one is. */
@@ -418,6 +421,19 @@ export function PoolFilters({
                                         <button type="button" aria-label="Last name, A to Z" aria-pressed={byName} onClick={() => sort.onChange('name')}>
                                             A to Z
                                         </button>
+                                    </span>
+                                </div>
+                            )}
+                            {!picking && season && (
+                                <div className="pf__row" role="group" aria-label="Season">
+                                    <span>Season</span>
+                                    <span className="pf__choices pf__choices--season">
+                                        {season.options.map((o) => (
+                                            <button key={o.year} type="button" disabled={o.soon} aria-pressed={season.value === o.year} onClick={() => season.onChange(o.year)}>
+                                                {o.year}
+                                                {o.soon && <small>Coming soon</small>}
+                                            </button>
+                                        ))}
                                     </span>
                                 </div>
                             )}

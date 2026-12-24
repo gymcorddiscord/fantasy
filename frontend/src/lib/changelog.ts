@@ -82,6 +82,15 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.164', date: '2026-12-24', changes: [
         'Gymnast stats are now only for members of the Gymcord Discord. Log in to see them.'
     ] },
+    { version: 'v0.3.163', date: '2026-12-24', changes: [
+        'Gymnast stats has a new look. Pick a stat from the menu to see it on every event, or pick an event to compare its stats side by side.',
+        'New stats: 9.9+ and 9.95+ scores, rank, the percentage of meets she competed in, and her median. On a computer, one event also shows her season as a line.',
+        'The best scores have a hint of green.',
+        'Tap the i next to the title to see where the data comes from. A lot of it is put together by Gymcord members.',
+        'The filters have the season, ready for when 2027 scores come in.',
+        'Classes are written FR, SO, JR, SR and 5th.',
+        'The spreadsheet has every score stat, for every event.'
+    ] },
     { version: 'v0.3.157', date: '2026-12-24', changes: [
         'Copy your draft list from another of your teams. Add it after the gymnasts you already have, or replace them.',
         'When you add a gymnast to your draft list, you can change her spot right there. Tap the number and type another one. It works during a live draft too.'

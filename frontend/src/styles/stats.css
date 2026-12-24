@@ -1,0 +1,97 @@
+/* Gymnast stats (pages/Gymnasts.tsx). The top of the page (.gt-) is in index.css. */
+.st-page .gt-top__title { flex: 0 1 auto; flex-wrap: nowrap; }
+.st-page .results-count { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.st-page .gt-taken { margin-left: 0; }
+.st-note { margin: 0; font-size: 12px; color: var(--text-tertiary); }
+
+/* The i that says where the data comes from sits right after the title. */
+.st-info { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -17px; padding: 0; border: 0; background: none; color: var(--text-tertiary); cursor: pointer; transform: translateY(3px); }
+.st-info:hover { color: var(--text-primary); }
+.st-sources { margin: 0; }
+.st-sources div { padding: 12px 0; border-bottom: 1px solid var(--border-default); }
+.st-sources div:first-child { padding-top: 0; }
+.st-sources dt { font-size: 14px; color: var(--text-secondary); }
+.st-sources dd { margin: 2px 0 0; font-size: 16px; line-height: 1.4; }
+.st-sources__all { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- The table ---- */
+.st-table { width: 100%; border-collapse: collapse; }
+.st-table th, .st-table td { height: 44px; padding: 0 2px; border-bottom: 1px solid var(--border-soft); font-weight: 400; text-align: right; white-space: nowrap; }
+.st-table thead th { font-size: 14px; color: var(--text-tertiary); border-bottom-color: var(--border); }
+.st-table .st-blocks > * { border: 0; }
+.st-table .st-blocks th { text-align: left; }
+.st-table .st-place { width: 28px; padding: 0 8px 0 0; font-size: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.st-table .st-who { text-align: left; white-space: normal; }
+.st-table .st-class { width: 60px; padding-right: 0; text-align: left; font-size: 14px; color: var(--text-tertiary); }
+.st-table .st-trend { width: 150px; padding-right: 0; }
+.st-table--one thead th { white-space: normal; line-height: 1.2; }
+.st-table .st-narrow { width: 104px; }
+.st-table tbody tr { cursor: pointer; }
+.st-table tbody tr:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.st-table .gt-g { gap: 10px; padding-right: 0; }
+.st-table .gt-g__name { font-size: 14px; font-weight: 400; color: var(--text-primary); }
+
+.st-th { width: 100%; min-height: 44px; padding: 0 8px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
+.st-who .st-th { padding: 0; text-align: left; }
+.st-th--on { color: var(--text-primary); font-weight: 700; }
+.st-arrow { margin-right: 4px; font-style: normal; font-size: 10px; font-weight: 400; color: var(--text-tertiary); }
+
+.st-n { display: inline-block; min-width: 44px; padding: 5px 8px; font-family: 'Space Mono', monospace; font-size: 13px; line-height: 1.2; text-align: right; color: var(--text-secondary); }
+.st-n--by { color: var(--text-primary); }
+.st-n--none, .st-club .st-n { color: var(--text-tertiary); }
+/* The best scores get a hint of green. */
+.st-page { --st-green: #9ccfb8; --st-green-soft: #7fb8a0; }
+[data-theme=light] .st-page { --st-green: #1f6b4c; --st-green-soft: #1f6b4c; }
+.st-n--good { color: color-mix(in srgb, var(--st-green-soft) 62%, var(--text-secondary)); }
+.st-n--top { color: var(--st-green); }
+.st-line { display: block; margin-left: auto; fill: none; stroke: var(--text-tertiary); stroke-width: 1.5; overflow: visible; }
+
+/* ---- Picking a stat: plain text with an arrow, in the table's own heading ---- */
+.st-pick { display: inline-flex; }
+.st-pick .gds-dropdown { min-width: 0; }
+.st-page .gds-dropdown__icon { color: var(--text-tertiary); }
+.st-page .gds-dropdown__label { white-space: nowrap; }
+.st-page .gds-dropdown__menu { width: max-content; z-index: 30; }
+.st-page .gds-dropdown__menu .gds-dropdown__item { width: 100%; padding: 0 12px; gap: 10px; color: var(--text-primary); }
+.st-page .gds-dropdown__menu .gds-dropdown__item--selected { background: var(--selected); border-radius: var(--radius-sm); }
+.st-table .st-pick .gds-dropdown__trigger { width: auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+
+@media (min-width: 761px) {
+  .st-page .gt-top { margin-bottom: 12px; }
+  .st-table--all .st-first { padding-left: 32px; }
+  .st-table tbody tr:hover { background: var(--surface); }
+}
+
+@media (max-width: 760px) {
+  .st-page .gt-top { margin-bottom: 14px; }
+  .st-info { margin: 0 -14px 0 -18px; }
+  .st-page .gt-bar > .results-row { margin: 0 0 4px; }
+  .st-page .gds-dropdown__menu { left: auto; right: 0; }
+  .st-table th, .st-table td { padding: 0 1px; }
+  .st-table .st-place { width: 22px; padding-right: 5px; }
+  .st-table .gt-g { gap: 6px; padding-right: 4px; }
+  .st-n { min-width: 34px; padding: 5px 3px; font-size: 12px; letter-spacing: -0.02em; }
+  .st-th { padding-right: 3px; }
+  .st-arrow { margin-right: 1px; }
+  .st-table--all :is(th, td):last-child { padding-left: 6px; }
+  .st-table--one .st-n { min-width: 40px; }
+  .st-table--one :is(th, td):last-child { padding-left: 8px; }
+  /* The fourth column's heading is the drop-down, with a word short enough for a column. */
+  .st-table .st-pick--col { display: table-cell; white-space: nowrap; color: var(--text-primary); }
+  .st-table .st-pick--col .gds-dropdown__trigger { gap: 2px; padding: 0 0 0 4px; font-size: 14px; }
+  .st-table .st-pick--col .gds-dropdown__trigger .gds-dropdown__icon { display: none; }
+  .st-table .st-pick--col .gds-dropdown__trigger .gds-dropdown__label { font-size: 0; }
+  .st-table .st-pick--col .gds-dropdown__trigger .gds-dropdown__label::after { content: var(--short); font-size: 14px; }
+}
+
+@media (max-width: 350px) {
+  .st-page .gt-top { gap: 6px; }
+  .st-page .gt-top .page-title { font-size: 20px; white-space: nowrap; }
+  .st-info { margin: 0 -12px 0 -13px; }
+  .st-table .st-place { display: none; }
+  .st-table .gt-g { gap: 4px; }
+  .st-table .gt-g__name { letter-spacing: -0.02em; }
+  .st-n { min-width: 30px; padding-inline: 1px; letter-spacing: -0.05em; }
+  .st-table--all :is(th, td):last-child { padding-left: 5px; }
+  .st-th { padding-right: 1px; }
+}
