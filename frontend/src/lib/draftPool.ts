@@ -53,8 +53,8 @@ export function schoolClash(limit: PoolLimit, staying: Gymnast[], adding: Gymnas
     return null;
 }
 
-/** Who the site picks when nobody is left on a team's list. Freshmen have no averages to compare, so it draws one. */
-export const siteChoice = (limit: PoolLimit) => (limit === FRESHMEN ? 'the healthy freshman with the best club all-around score left' : 'the best healthy gymnast left');
+/** Who the site picks when nobody is left on a team's list. In hard mode it draws one, so an empty list isn't a way around the hidden stats. */
+export const siteChoice = (limit: PoolLimit, hardMode = false) => (hardMode ? `a random healthy ${limit === FRESHMEN ? 'freshman' : 'gymnast'}` : limit === FRESHMEN ? 'the healthy freshman with the best club all-around score left' : 'the best healthy gymnast left');
 
 /** Conferences to choose from, by name. Schools without one aren't a group anyone would draft from. */
 export function conferencesOf(gymnasts: Gymnast[]): string[] {

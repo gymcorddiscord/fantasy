@@ -10,6 +10,7 @@ import { GYMCORD_LIST } from '../lib/gymcordList';
 import { inPool, PoolLimit, poolWords, siteChoice, useDraftPool } from '../lib/draftPool';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
+import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
@@ -20,20 +21,20 @@ import { SpotlightTour, TourStep } from './SpotlightTour';
 import { useToast } from './Toast';
 import { DragIcon, RemoveIcon } from './RowIcons';
 
-const GUIDE_ADD: TourStep[] = [
+const guideAdd = (statsHidden: boolean): TourStep[] => [
     {
         targets: ['.dl-find .tr-pick__add'],
         title: 'Add gymnasts',
-        body: 'Tap Add to put a gymnast at the end of your list, or tap their name for stats. Already have a list? Tap Paste a list.'
+        body: `Tap Add to put a gymnast at the end of your list${statsHidden ? '' : ', or tap their name for stats'}. Already have a list? Tap Paste a list.`
     },
     {
         targets: ['.dl-find .tr-fa__filters'],
         title: 'Find who you want',
-        body: 'Search by name or school, or pick an event. Injured gymnasts are hidden at first. The filter button can show them, or narrow by class, division or conference.'
+        body: `Search by name or school${statsHidden ? '' : ', or pick an event'}. Injured gymnasts are hidden at first. The filter button can show them, or narrow by class, division or conference.`
     }
 ];
-const GUIDE: TourStep[] = [
-    ...GUIDE_ADD,
+const guideSteps = (statsHidden: boolean): TourStep[] => [
+    ...guideAdd(statsHidden),
     {
         // With an empty list there's no row to point at yet.
         targets: ['.dl-rows li', '.dl-head strong'],
@@ -42,8 +43,8 @@ const GUIDE: TourStep[] = [
     }
 ];
 /** On phones the list itself is on the Draft tab, behind this pop-up. */
-const PHONE_GUIDE: TourStep[] = [
-    ...GUIDE_ADD,
+const phoneGuideSteps = (statsHidden: boolean): TourStep[] => [
+    ...guideAdd(statsHidden),
     {
         targets: ['.gds-dialog__actions .gds-button'],
         title: 'Put them in order',
@@ -237,7 +238,9 @@ export function DraftListDialog({
 }) {
     const season = useSeason();
     const gymcordList = useGymcordList(poolLimit);
-    const offerGymcordList = mayOfferGymcord && gymcordList.length > 0;
+    // The community's ranking is a hint too.
+    const statsHidden = useStatsHidden();
+    const offerGymcordList = mayOfferGymcord && !statsHidden && gymcordList.length > 0;
     const [outside, setOutside] = useState(0);
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [rostered, setRostered] = useState<Map<number, number>>(new Map());
@@ -498,7 +501,7 @@ export function DraftListDialog({
                     </div>
                     {guide && (
                         <SpotlightTour
-                            steps={phone ? PHONE_GUIDE : GUIDE}
+                            steps={(phone ? phoneGuideSteps : guideSteps)(statsHidden)}
                             canSkip
                             onDone={() => {
                                 markTipSeen('draft-list-guide');
@@ -545,7 +548,9 @@ export function DraftListSummary({
     const season = useSeason();
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     const gymcordList = useGymcordList(poolLimit);
-    const offerGymcordList = mayOfferGymcord && gymcordList.length > 0;
+    // The community's ranking is a hint too.
+    const statsHidden = useStatsHidden();
+    const offerGymcordList = mayOfferGymcord && !statsHidden && gymcordList.length > 0;
     const [outside, setOutside] = useState(0);
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [limit, setLimit] = useState(() => (window.matchMedia(MOBILE_QUERY).matches ? 10 : SHOW_STEP));
@@ -700,6 +705,7 @@ export function DraftListSummary({
                     </Button>
                 )}
             </div>
+            {statsHidden && <p className="dls__sub">{HARD_MODE_NOTE}</p>}
             <OutsidePool count={outside} poolLimit={poolLimit} />
             {!list ? (
                 loadFailed ? <p className="dls__sub">Your list didn't load. Refresh the page to try again.</p> : <LoadingIndicator />
@@ -723,7 +729,7 @@ export function DraftListSummary({
                             Paste a list
                         </Button>
                     </div>
-                    <p className="dls__sub">No list by draft time? Each turn you'll get {siteChoice(poolLimit)}.</p>
+                    <p className="dls__sub">No list by draft time? Each turn you'll get {siteChoice(poolLimit, statsHidden)}.</p>
                 </div>
             ) : (
                 <>

@@ -160,6 +160,8 @@ export interface League {
     firstWeek: number;
     /** The league's first week is practice and each team's lowest week after it is dropped. On unless the host turns it off. */
     practiceAndDrop: boolean;
+    /** Stats are hidden on the draft pages until the draft ends (lib/hardMode.ts). */
+    hardMode: boolean;
     /** Who can be drafted: null is everyone, 'freshmen', or 'conference:SEC' (lib/draftPool.ts). */
     poolLimit: string | null;
     /** For drafts held elsewhere: open roster spots show as "Placeholder", and nobody can add or drop gymnasts themselves. */
@@ -255,6 +257,7 @@ function toLeague(row: any, joinCode: string | null = null): League {
         firstWeek: row.first_week ?? 1,
         practiceAndDrop: row.practice_and_drop ?? true,
         poolLimit: row.pool_limit ?? null,
+        hardMode: row.hard_mode === true,
         placeholders: row.placeholders === true,
         format: row.format ?? 'solo',
         sideNames: row.side_names ?? null,
@@ -347,7 +350,7 @@ const LEAGUE_COLUMNS = `
     late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
-    first_week, practice_and_drop, pool_limit, placeholders, format, side_names, placed_by
+    first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS})`;
@@ -564,6 +567,7 @@ export const api = {
         waiverPriority: WaiverPriority | null;
         leagueIcon: LeagueIcon;
         poolLimit: string | null;
+        hardMode: boolean;
         format: LeagueFormat;
         sideNames: string[] | null;
         placedBy: PlacedBy;
@@ -617,6 +621,7 @@ export const api = {
                     waiver_priority: isWaiver ? params.waiverPriority : null,
                     league_icon: params.leagueIcon,
                     pool_limit: params.poolLimit,
+                    hard_mode: params.draftStyle !== 'previously_drafted' && params.hardMode,
                     format: params.format,
                     side_names: params.sideNames,
                     placed_by: params.placedBy,

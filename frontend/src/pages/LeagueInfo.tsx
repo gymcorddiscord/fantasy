@@ -247,6 +247,9 @@ export function LeagueInfo() {
                         {league.draftStyle !== 'previously_drafted' && league.randomDraftOrder && (
                             <Rule label="Team order">{drafted ? `Drawn at random when the draft ${league.draftStyle === 'live' ? 'started' : 'ran'}.` : `Drawn at random when the draft ${league.draftStyle === 'live' ? 'starts' : 'runs'}.`}</Rule>
                         )}
+                        {league.hardMode && (
+                            <Rule label="Hard mode">{drafted ? 'Gymnasts’ stats were hidden until the draft ended.' : 'Gymnasts’ stats are hidden from everyone until the draft ends.'}</Rule>
+                        )}
                         <Rule label="Size">Each team has up to {league.rosterSize} gymnasts. No two teams in the league can have the same gymnast.</Rule>
                         {league.placeholders && (
                             <Rule label="Placeholders">If someone you drafted isn’t on a college roster, a placeholder takes her spot. Placeholders can’t go in lineups. Rosters are locked.</Rule>

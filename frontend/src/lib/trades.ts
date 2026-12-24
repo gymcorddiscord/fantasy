@@ -257,6 +257,8 @@ function changeText({ what, from, to }: LeagueChange): string {
             return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
+        case 'hard_mode':
+            return `turned ${to ? 'on' : 'off'} hard mode for the draft`;
         case 'format':
             return `changed the format ${fromTo((v) => formatName(v as LeagueFormat))}`;
         case 'side_names':

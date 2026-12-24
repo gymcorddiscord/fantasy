@@ -19,6 +19,7 @@ import { GroupCard, UnevenNote } from '../components/GroupSetup';
 import { RosterList } from '../components/RosterList';
 import { RosterPotential } from '../components/RosterPotential';
 import { LiveDraftCard } from '../components/LiveDraftCard';
+import { hidesStats, StatsHiddenProvider } from '../lib/hardMode';
 import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { announceLeaguesChanged } from '../lib/firstRun';
@@ -312,6 +313,7 @@ export function ViewLeague() {
                 )}
                 {liveDraft && draftPending && !membership.isPlaying && <LiveDraftCard membership={membership} onDone={reloadMembership} />}
                 {!membership.isPlaying ? null : draftPending ? (
+                    <StatsHiddenProvider value={hidesStats(league)}>
                     <DraftListSummary
                         key={draftListVersion}
                         memberId={membership.id}
@@ -319,6 +321,7 @@ export function ViewLeague() {
                         offerGymcordList={league.draftStyle === 'autodraft'}
                         onEdit={(paste) => setDraftListOpen(paste ? 'paste' : 'pick')}
                     />
+                    </StatsHiddenProvider>
                 ) : (
                     <section className={`dls${canRemove ? '' : ' dls--no-x'}`} aria-label="Your roster">
                         <div className="dls__head">
@@ -439,6 +442,7 @@ export function ViewLeague() {
                 />
             )}
             {draftListOpen && (
+                <StatsHiddenProvider value={hidesStats(league)}>
                 <DraftListDialog
                     memberId={membership.id}
                     leagueId={membership.leagueId}
@@ -451,6 +455,7 @@ export function ViewLeague() {
                         setDraftListVersion((v) => v + 1);
                     }}
                 />
+                </StatsHiddenProvider>
             )}
             <Dialog
                 open={draftConfirm}

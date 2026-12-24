@@ -6,12 +6,15 @@ import { EVENTS, EVENT_LONG, EVENT_SHORT, MeetScheduleEntry, fmtScore } from '..
 import { SeasonScores, loadSeasonScores, summarize } from '../lib/gymnastScores';
 import { meetWhenLocal } from '../lib/season';
 import { useClubHighs } from '../lib/clubHighs';
+import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { useSeason } from '../lib/SeasonContext';
 import { SchoolLogo } from './SchoolLogo';
 import { ScoreList, meetCount } from './ScoreList';
 import { Sparkline } from './Sparkline';
 
 const CLASS_LABEL: Record<string, string> = { FR: 'Freshman', SO: 'Sophomore', JR: 'Junior', SR: 'Senior', GR: 'Graduate', '5TH': '5th year' };
+
+export const classLabel = (g: Gymnast) => (g.classYear ? CLASS_LABEL[g.classYear.toUpperCase()] ?? g.classYear : '');
 
 function trendNote(scores: number[]): string | null {
     if (scores.length < 3) return null;
@@ -50,10 +53,11 @@ export function GymnastSheet({
     const [stats, setStats] = useState<SeasonScores | null | undefined>();
     const [failed, setFailed] = useState(false);
 
-    const clubHighs = useClubHighs(gymnast != null);
+    const statsHidden = useStatsHidden();
+    const clubHighs = useClubHighs(gymnast != null && !statsHidden);
 
     useEffect(() => {
-        if (!gymnast) return;
+        if (!gymnast || statsHidden) return;
         let cancelled = false;
         setStats(undefined);
         setFailed(false);
@@ -64,10 +68,10 @@ export function GymnastSheet({
         return () => {
             cancelled = true;
         };
-    }, [gymnast?.id, season]);
+    }, [gymnast?.id, season, statsHidden]);
 
     if (!gymnast) return null;
-    const events = EVENTS.filter((e) => gymnast.events[e]);
+    const events = statsHidden ? [] : EVENTS.filter((e) => gymnast.events[e]);
     const club = clubHighs.get(gymnast.id);
     const summaries = stats ? summarize(stats.meets) : [];
 
@@ -83,7 +87,7 @@ export function GymnastSheet({
                         </div>
                         <div className="gsheet__meta">
                             {gymnast.team.name}
-                            {gymnast.classYear ? ` · ${CLASS_LABEL[gymnast.classYear.toUpperCase()] ?? gymnast.classYear}` : ''}
+                            {gymnast.classYear ? ` · ${classLabel(gymnast)}` : ''}
                             {events.length > 0 ? ` · ${events.length === 4 ? 'All-around' : events.map((e) => EVENT_SHORT[e]).join(' ')}` : ''}
                         </div>
                     </div>
@@ -126,6 +130,9 @@ export function GymnastSheet({
                     </section>
                 )}
 
+                {statsHidden ? (
+                    <p className="gsheet__note">{HARD_MODE_NOTE}</p>
+                ) : (
                 <section className="gsheet__section">
                     <h4 className="gsheet__label">
                         {stats && stats.season !== season ? `Last season (${stats.season})` : `${season} season`}
@@ -180,8 +187,9 @@ export function GymnastSheet({
                         </p>
                     )}
                 </section>
+                )}
 
-                {stats && <ScoreList stats={stats} summaries={summaries} />}
+                {!statsHidden && stats && <ScoreList stats={stats} summaries={summaries} />}
 
                 {club && (
                     <section className="gsheet__section">

@@ -1,8 +1,10 @@
 import { AVERAGES_SEASON, Gymnast } from '../lib/api';
+import { useStatsHidden } from '../lib/hardMode';
 import { Event, EVENTS, EVENT_SHORT } from '../lib/lineups';
 
 /** How many of these gymnasts compete each event, and their average on it. Gymnasts with no scores count as neither, never as zero. */
 export function EventAverages({ gymnasts, upCount, label }: { gymnasts: Gymnast[]; /** How many go up on each event, to show the count out of. */ upCount?: number; label: string }) {
+    if (useStatsHidden()) return null;
     const on = (e: Event) => gymnasts.filter((g) => g.events[e]);
     const average = (e: Event) => {
         const scores = on(e).flatMap((g) => g.eventAverages[e] ?? []);

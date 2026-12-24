@@ -93,6 +93,16 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                         </p>
                     )
                 },
+                {
+                    q: 'What is hard mode?',
+                    a: (
+                        <p>
+                            A league host can turn it on for {LIVE_DRAFTS ? 'a live draft or an autodraft' : 'an autodraft'}. Gymnasts’ stats are hidden on the draft pages from everyone in the league,
+                            the host too, so you draft from your own knowledge and notes. There’s no Gymcord list, and without a draft list you get a random healthy gymnast each time the site picks for you.
+                            Stats come back when the draft ends. The Gymnast stats page stays open to everyone, so it works on the honor system.
+                        </p>
+                    )
+                },
                 ...(LIVE_DRAFTS
                     ? [
                           {

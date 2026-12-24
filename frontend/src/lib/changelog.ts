@@ -108,6 +108,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.129', date: '2026-12-24', changes: [
         'The Leaderboard tab has a medal icon. In the Lineups drop-down for scores, NQS now has a checked seal and Last 3 meets has a calendar with three dots.'
     ] },
+    { version: 'v0.3.128', date: '2026-12-24', changes: [
+        'League hosts can turn on hard mode for a live draft or an autodraft. It hides gymnasts\u2019 stats on the draft pages from everyone in the league until the draft ends, so you draft from your own knowledge and notes.',
+        'In hard mode, a player with no draft list gets a random healthy gymnast each time the site picks for them.'
+    ] },
     { version: 'v0.3.126', date: '2026-12-24', changes: [
         'Tips and pop-ups you\u2019ve already seen stay away on all your devices, not just the one you saw them on.'
     ] },

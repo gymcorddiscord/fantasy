@@ -24,6 +24,7 @@ export function previewPost(league: League, teams: number, hostName: string, pos
             draft_order: league.draftOrder,
             random_draft_order: league.randomDraftOrder,
             pool_limit: league.poolLimit,
+            hard_mode: league.hardMode,
             autodraft_start_at: league.autodraftStartAt,
             roster_size: league.rosterSize,
             up_count: league.upCount,

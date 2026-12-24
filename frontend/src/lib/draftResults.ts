@@ -73,7 +73,7 @@ export async function fetchDraftResults(leagueId: number): Promise<DraftResults 
 export const fetchDraftListIds = loadDraftListIds;
 
 /** Why each of a team's picks was made, in words, keyed by gymnast id. */
-export function explainPicks(picks: DraftResultPick[], memberId: number, list: number[], poolLimit: PoolLimit = null): Map<number, string> {
+export function explainPicks(picks: DraftResultPick[], memberId: number, list: number[], poolLimit: PoolLimit = null, hardMode = false): Map<number, string> {
     const out = new Map<number, string>();
     const takenBy = new Map<number, DraftResultPick>();
     // Listed gymnasts another team got first, already mentioned on an earlier pick.
@@ -104,8 +104,8 @@ export function explainPicks(picks: DraftResultPick[], memberId: number, list: n
                 out.set(
                     p.gymnast.id,
                     list.length === 0
-                        ? `You didn't have a draft list, so you got ${siteChoice(poolLimit)}.`
-                        : `${poolLimit === ONE_PER_SCHOOL ? 'No one on your list was left from a school you didn’t have' : 'No one was left on your list'}, so you got ${siteChoice(poolLimit)}.`
+                        ? `You didn't have a draft list, so you got ${siteChoice(poolLimit, hardMode)}.`
+                        : `${poolLimit === ONE_PER_SCHOOL ? 'No one on your list was left from a school you didn’t have' : 'No one was left on your list'}, so you got ${siteChoice(poolLimit, hardMode)}.`
                 );
             }
         }

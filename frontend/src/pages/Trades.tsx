@@ -50,7 +50,7 @@ import { SchoolLogo } from '../components/SchoolLogo';
 import { useDialogFeedback } from '../components/DialogFeedback';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
-import { GymnastSheet, SheetPick, useGymnastSheet } from '../components/GymnastSheet';
+import { classLabel, GymnastSheet, SheetPick, useGymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { syncDiscord } from '../lib/discord';
@@ -59,6 +59,7 @@ import { inPool, ONE_PER_SCHOOL, PoolLimit, poolRule, schoolClash, schoolmate } 
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { rankBySearch } from '../lib/search';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
+import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
 
 type Tab = 'waivers' | 'requests' | 'history' | 'commish';
@@ -92,6 +93,7 @@ function averageLabel(g: Gymnast, event: EventPick): string | null {
 
 export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; }) {
     const contrib = useContext(ContribContext);
+    const statsHidden = useStatsHidden();
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
     const avg = averageLabel(g, event);
     const clubHigh = oneScore && avg == null && club ? clubHighLabel(club, event) : null;
@@ -127,6 +129,13 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                         </span>
                     )}
                 </span>
+                {statsHidden ? (
+                    <span className="tr-g__sub tr-g__sub--who">
+                        <span className="tr-g__hidden-school">{g.team.shortName}{classLabel(g) && ' · '}</span>
+                        {classLabel(g)}
+                        {injured && !injuryIcon && <span className="tr-inj"> · injured</span>}
+                    </span>
+                ) : (
                 <span className="tr-g__sub">
                     <span className="tr-g__school">
                         {g.team.shortName}
@@ -140,10 +149,11 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                     )}
                     {injured && !injuryIcon && <span className="tr-inj"> · injured</span>}
                 </span>
+                )}
                 {pts != null && <span className="tr-g__sub tr-pts">{pts > 0 ? `${fmtScore(pts)} points for your team` : 'No points for your team yet'}</span>}
             </span>
             {tag}
-            {event === 'all' && !oneScore && evScores.length > 0 ? (
+            {statsHidden ? null : event === 'all' && !oneScore && evScores.length > 0 ? (
                 <span className="tr-g__evs" aria-label="Event averages">
                     {evScores.map(([e, v]) => (
                         <span key={e} className={`tr-g__ev tr-g__ev--${e}`}>
@@ -713,7 +723,8 @@ const byLastName = (a: Gymnast, b: Gymnast) => a.lastName.localeCompare(b.lastNa
 /** VT, UB, BB and FX once above a list, lined up with the scores in it. */
 /** VT, UB, BB and FX above a list, unless nobody on it has event scores (freshmen show one club high instead). */
 export function EventHeads({ gymnasts }: { gymnasts: Gymnast[] }) {
-    if (!gymnasts.some(hasScores)) return null;
+    const statsHidden = useStatsHidden();
+    if (statsHidden || !gymnasts.some(hasScores)) return null;
     return (
         <div className="ev-heads" aria-hidden="true">
             {EVENTS.map((e) => (
@@ -816,12 +827,15 @@ export function FreeAgentPicker({
 }) {
     const everyoneFree = useFreeAgents(rostered, poolLimit, pool);
     const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? [])) ?? null, [everyoneFree, poolLimit, myTeam]);
-    const clubHighs = useClubHighs();
+    const statsHidden = useStatsHidden();
+    const clubHighs = useClubHighs(!statsHidden);
     const [q, setQ] = useState('');
     const [event, setEvent] = useState<EventPick>('all');
     const [limit, setLimit] = useState(60);
     const [more, setMore] = useState(DRAFT_ROOM_FILTER);
-    const [sort, setSort] = useState<PoolSort>('scores');
+    const [pickedSort, setSort] = useState<PoolSort>('scores');
+    // Best scores first would give the stats away.
+    const sort = statsHidden ? 'name' : pickedSort;
     // Someone just added stays in place, marked Added, so a quick second tap can't add whoever moves up.
     const [justAdded, setJustAdded] = useState<ReadonlySet<number>>(new Set());
     useEffect(() => {
@@ -859,21 +873,22 @@ export function FreeAgentPicker({
 
     return (
         <div className="tr-fa">
+            {statsHidden && <p className="tr-fine">{HARD_MODE_NOTE}</p>}
             {poolLimit && (
                 <p className="tr-fine">
                     {poolRule(poolLimit)}
                     {poolLimit === ONE_PER_SCHOOL && myTeam && myTeam.length > 0 ? ', so schools you already have are hidden' : ''}.
                 </p>
             )}
-            <div className="tr-fa__filters">
+            <div className={`tr-fa__filters${statsHidden ? ' tr-fa__filters--row' : ''}`}>
                 <SearchBar value={q} onChange={setQ} placeholder="Search by name or school" />
                 <div className="tr-fa__row">
-                    <SegmentedToggle
+                    {!statsHidden && <SegmentedToggle
                         size="sm"
                         value={event}
                         onChange={setEvent}
                         options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
-                    />
+                    />}
                     <button
                             type="button"
                             className={`pf__button tr-fa__injured${more.hideInjured ? '' : ' pf__button--on'}`}
@@ -885,7 +900,7 @@ export function FreeAgentPicker({
                             <InjuryIcon size={18} />
                             <span>Show injured</span>
                         </button>
-                    {free && <PoolFilters gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={{ value: sort, onChange: setSort }} />}
+                    {free && <PoolFilters gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={statsHidden ? undefined : { value: sort, onChange: setSort }} />}
                 </div>
                 {hiddenInjured > 0 && (
                     <p className="tr-muted">
