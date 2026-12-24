@@ -49,7 +49,8 @@ export function useSeasonStats(wanted: boolean, onError: () => void): SeasonStat
     return stats;
 }
 
-function collegeEvents(g: Gymnast, sort: CollegeSort, season: SeasonStats | null): Record<Event, number | null> {
+/** Her score on each event. */
+export function collegeEvents(g: Gymnast, sort: CollegeSort, season: SeasonStats | null): Record<Event, number | null> {
     if (sort === 'nqs') return g.eventNqs;
     const s = season?.[g.id];
     return { vault: s?.vault?.[sort] ?? null, bars: s?.bars?.[sort] ?? null, beam: s?.beam?.[sort] ?? null, floor: s?.floor?.[sort] ?? null };

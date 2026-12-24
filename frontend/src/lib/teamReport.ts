@@ -3,7 +3,7 @@ import { clubHighLabel, compareClubHighs, type ClubHighs } from './clubHighs';
 import { drawDraftImage, type DraftImage } from './draftImage';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, fmtScore } from './lineups';
 import { schoolStripe } from '../components/DraftTeamArt';
-import { teamPotential } from '../components/ScoringPotential';
+import { teamPotential } from './potential';
 
 const hundredths = (v: number) => Math.round(v * 100 + 1e-6) / 100;
 const best = <T,>(items: T[], score: (x: T) => number): T | undefined => items.reduce<T | undefined>((top, x) => (top === undefined || score(x) > score(top) ? x : top), undefined);
