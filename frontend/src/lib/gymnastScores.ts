@@ -11,6 +11,8 @@ export interface MeetScores {
 
 export interface SeasonScores {
     season: number;
+    /** The seasons she has scores from, newest first. */
+    seasons: number[];
     /** The school she competed for, if it isn't the one she's at now. */
     school: string | null;
     /** Newest first. */
@@ -52,8 +54,8 @@ async function currentMeets(gymnastId: number, teamId: number, season: number): 
     return { school: null, dates: scoresIn.data.map((r) => r.meet_date), names };
 }
 
-/** Every score from this season, or from last season if she has none yet. Null if she has none from either. */
-export async function loadSeasonScores(gymnastId: number, teamId: number, season: number): Promise<SeasonScores | null> {
+/** Every score from this season, or from last season if she has none yet or it's the one picked. Null if she has none from either. */
+export async function loadSeasonScores(gymnastId: number, teamId: number, season: number, pick: number | null = null): Promise<SeasonScores | null> {
     const { data, error } = await supabase
         .from('gymnast_event_scores_all')
         .select('season_year, week_number, event, score, meet_date')
@@ -64,7 +66,8 @@ export async function loadSeasonScores(gymnastId: number, teamId: number, season
         .order('week_number');
     if (error) throw error;
     if (data.length === 0) return null;
-    const used = data.some((r) => r.season_year === season) ? season : season - 1;
+    const seasons = [season, season - 1].filter((y) => data.some((r) => r.season_year === y));
+    const used = pick != null && seasons.includes(pick) ? pick : seasons[0];
 
     const byMeet = new Map<string, MeetScores>();
     for (const r of data) {
@@ -84,6 +87,7 @@ export async function loadSeasonScores(gymnastId: number, teamId: number, season
     for (const m of meets) m.meet = (m.date && school?.names.get(m.date)) || null;
     return {
         season: used,
+        seasons,
         school: school?.school ?? null,
         meets,
         teamMeets: school ? new Set([...school.dates, ...meets.map((m) => m.date).filter(Boolean)]).size : null
@@ -122,4 +126,58 @@ function summarizeEvent(meets: MeetScores[], event: Event): EventSummary | null 
         last: scores[scores.length - 1],
         scores
     };
+}
+
+/**
+ * Her average in the second half of her season's meets against the first half (a middle meet counts in the first).
+ * A change under 0.03 is steady. Says nothing when she's getting worse (Christa's rule), or without two scores in each half.
+ */
+export function trendWord(meets: MeetScores[], event: Event): 'Improving' | 'Steady' | null {
+    // Newest first.
+    const middle = Math.floor(meets.length / 2);
+    const [second, first] = [meets.slice(0, middle), meets.slice(middle)].map((half) => half.map((m) => m.scores[event]).filter((s): s is number => s != null));
+    if (first.length < 2 || second.length < 2) return null;
+    const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+    const change = Math.round((average(second) - average(first)) * 10000) / 10000;
+    return change >= 0.03 ? 'Improving' : change <= -0.03 ? null : 'Steady';
+}
+
+/** Where her average on one event places on her team. */
+export interface TeamRank {
+    place: number;
+    of: number;
+}
+
+/**
+ * Her place on each event among the gymnasts on her team now, by their averages that season.
+ * Worked out from our own scores: it isn't anyone's real lineup order.
+ */
+export async function loadTeamRanks(gymnastId: number, teamId: number, season: number): Promise<Partial<Record<Event, TeamRank>>> {
+    const team = await supabase.from('gymnasts').select('id').eq('ncaa_team_id', teamId).eq('active', true);
+    if (team.error) throw team.error;
+    const { data, error } = await supabase
+        .from('gymnast_event_season_metrics')
+        .select('gymnast_id, event, average_score')
+        .eq('season_year', season)
+        .in('gymnast_id', team.data.map((g) => g.id));
+    if (error) throw error;
+    return teamRanks(gymnastId, data.map((r) => ({ gymnastId: r.gymnast_id, event: r.event, average: Number(r.average_score) })));
+}
+
+/** Equal averages share a place. */
+export function teamRanks(gymnastId: number, averages: { gymnastId: number; event: string; average: number }[]): Partial<Record<Event, TeamRank>> {
+    return Object.fromEntries(
+        EVENTS.flatMap((event) => {
+            const all = averages.filter((a) => a.event === event);
+            const hers = all.find((a) => a.gymnastId === gymnastId);
+            return hers ? [[event, { place: all.filter((a) => a.average > hers.average).length + 1, of: all.length }]] : [];
+        })
+    );
+}
+
+/** Her NQS this season on each event. Null until she has three home and three away scores there. */
+export async function loadSeasonNqs(gymnastId: number, season: number): Promise<Partial<Record<Event, number | null>>> {
+    const { data, error } = await supabase.from('gymnast_event_season_metrics').select('event, nqs').eq('season_year', season).eq('gymnast_id', gymnastId);
+    if (error) throw error;
+    return Object.fromEntries(data.map((r) => [r.event, r.nqs == null ? null : Number(r.nqs)]));
 }

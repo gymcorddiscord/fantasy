@@ -15,7 +15,7 @@ const SETTLE_MS = 1200;
 /** How often it looks again while their league is drafting. */
 const DRAFT_CHECK_MS = 60_000;
 /** Another pop-up, a guide, or a draft that's on comes first. */
-const BUSY = '.gds-dialog, .gymnast-modal, .tour, [data-draft-on]';
+const BUSY = '.gds-dialog, .tour, [data-draft-on]';
 
 const hex = (label: string) => TEAM_COLOR_SWATCHES.find((s) => s.label === label)!.hex;
 const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(NEWS.date));

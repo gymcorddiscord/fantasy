@@ -1,29 +1,36 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { injuryLabel } from '../lib/injury';
-import { Button, Dialog, LoadingIndicator } from 'gymcord-design-system';
+import { Button, Dialog, Dropdown, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
-import { EVENTS, EVENT_LONG, EVENT_SHORT, MeetScheduleEntry, fmtScore } from '../lib/lineups';
-import { SeasonScores, loadSeasonScores, summarize } from '../lib/gymnastScores';
+import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore, ordinal } from '../lib/lineups';
+import { EventSummary, SeasonScores, TeamRank, loadSeasonNqs, loadSeasonScores, loadTeamRanks, summarize } from '../lib/gymnastScores';
 import { meetWhenLocal } from '../lib/season';
-import { useClubHighs } from '../lib/clubHighs';
+import { ClubHighs, useClubHighs } from '../lib/clubHighs';
+import { ClubSeason, useClubSeasons } from '../lib/clubSeason';
 import { useSeason } from '../lib/SeasonContext';
 import { SchoolLogo } from './SchoolLogo';
-import { ScoreList, meetCount } from './ScoreList';
-import { Sparkline } from './Sparkline';
+import { Score, ScoreList } from './ScoreList';
 
 const CLASS_LABEL: Record<string, string> = { FR: 'Freshman', SO: 'Sophomore', JR: 'Junior', SR: 'Senior', GR: 'Graduate', '5TH': '5th year' };
 
-function trendNote(scores: number[]): string | null {
-    if (scores.length < 3) return null;
-    const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
-    const change = average(scores.slice(-3)) - average(scores);
-    return change > 0.03 ? 'Trending up' : change < -0.03 ? 'Trending down' : 'Steady';
-}
+export const classLabel = (g: Gymnast) => (g.classYear ? CLASS_LABEL[g.classYear.toUpperCase()] ?? g.classYear : '');
+
+/** What the last column can show. The three numbers people compare most always stay. */
+const EXTRAS = [
+    { value: '9.9', label: '9.9+ scores' },
+    { value: '9.95', label: '9.95+ scores' },
+    { value: 'meets', label: 'Meets competed %' },
+    { value: 'rank', label: 'Team rank' }
+] as const;
+type Extra = (typeof EXTRAS)[number]['value'];
+// Kept while the site is open, so looking at one gymnast after another shows the same thing.
+let lastExtra: Extra = '9.9';
 
 /**
  * Everything worth knowing about one gymnast before you put her up: this
  * week's meet(s), each event's numbers, and every score behind them, from this
- * season (or last season, before she's competed). Opens from a tap on her name anywhere.
+ * season (or last season, before she's competed). Freshmen show their club scores
+ * until then. Opens from a tap on her name anywhere, Gymnast stats included.
  */
 export function GymnastSheet({
     gymnast,
@@ -49,26 +56,37 @@ export function GymnastSheet({
     // Undefined while loading, null if she has no scores.
     const [stats, setStats] = useState<SeasonScores | null | undefined>();
     const [failed, setFailed] = useState(false);
+    /** The season someone switched to, or 'club'. */
+    const [picked, setPicked] = useState<number | 'club' | null>(null);
 
     const clubHighs = useClubHighs(gymnast != null);
+    const hasClub = gymnast != null && clubHighs.has(gymnast.id);
+    const clubSeasons = useClubSeasons(hasClub);
 
+    useEffect(() => {
+        setStats(undefined);
+        setPicked(null);
+    }, [gymnast?.id]);
+
+    const pickedSeason = picked === 'club' ? null : picked;
     useEffect(() => {
         if (!gymnast) return;
         let cancelled = false;
-        setStats(undefined);
         setFailed(false);
-        loadSeasonScores(gymnast.id, gymnast.team.id, season).then(
+        loadSeasonScores(gymnast.id, gymnast.team.id, season, pickedSeason).then(
             (s) => !cancelled && setStats(s),
             () => !cancelled && setFailed(true)
         );
         return () => {
             cancelled = true;
         };
-    }, [gymnast?.id, season]);
+    }, [gymnast?.id, season, pickedSeason]);
 
     if (!gymnast) return null;
     const events = EVENTS.filter((e) => gymnast.events[e]);
     const club = clubHighs.get(gymnast.id);
+    const showClub = club != null && (picked === 'club' || stats === null);
+    const views = stats ? [...stats.seasons.map(String), ...(club ? ['club'] : [])] : [];
     const summaries = stats ? summarize(stats.meets) : [];
 
     return (
@@ -83,7 +101,7 @@ export function GymnastSheet({
                         </div>
                         <div className="gsheet__meta">
                             {gymnast.team.name}
-                            {gymnast.classYear ? ` · ${CLASS_LABEL[gymnast.classYear.toUpperCase()] ?? gymnast.classYear}` : ''}
+                            {gymnast.classYear ? ` · ${classLabel(gymnast)}` : ''}
                             {events.length > 0 ? ` · ${events.length === 4 ? 'All-around' : events.map((e) => EVENT_SHORT[e]).join(' ')}` : ''}
                         </div>
                     </div>
@@ -127,96 +145,166 @@ export function GymnastSheet({
                 )}
 
                 <section className="gsheet__section">
-                    <h4 className="gsheet__label">
-                        {stats && stats.season !== season ? `Last season (${stats.season})` : `${season} season`}
-                        {stats?.school && ` at ${stats.school}`}
-                    </h4>
+                    <div className="gsheet__bar">
+                        <h4 className="gsheet__label">
+                            {/* The switch beside it says which season. */}
+                            {showClub ? clubHeading(club, clubSeasons.get(gymnast.id)) : `${views.length > 1 ? 'Season' : `${stats ? stats.season : season} season`}${stats?.school ? ` at ${stats.school}` : ''}`}
+                        </h4>
+                        {views.length > 1 && (
+                            <SegmentedToggle
+                                size="sm"
+                                value={showClub ? 'club' : String(stats?.season)}
+                                onChange={(v) => setPicked(v === 'club' ? v : Number(v))}
+                                options={views.map((v) => ({ value: v, label: v === 'club' ? 'Club' : v }))}
+                            />
+                        )}
+                    </div>
                     {failed ? (
                         <p className="gsheet__note">Couldn't load her scores. Check your connection and try again.</p>
                     ) : stats === undefined ? (
                         <LoadingIndicator />
+                    ) : showClub ? (
+                        <ClubScores club={club} season={clubSeasons.get(gymnast.id)} />
                     ) : stats === null ? (
-                        <p className="gsheet__note">{club ? 'No college scores yet.' : `We don't have any scores for her from ${season - 1} or ${season}.`}</p>
+                        <p className="gsheet__note">We don't have any scores for her from {season - 1} or {season}.</p>
                     ) : (
-                        <div className="gsheet__table-wrap">
-                            <table className="gsheet__table">
-                                <thead>
-                                    <tr>
-                                        <th />
-                                        <th>Average</th>
-                                        <th>Median</th>
-                                        <th>High</th>
-                                        <th>Last</th>
-                                        <th>Meets</th>
-                                        <th className="gsheet__trend-col">Trend</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {summaries.map((s) => (
-                                        <tr key={s.event}>
-                                            <th scope="row" title={EVENT_LONG[s.event]}>
-                                                {EVENT_SHORT[s.event]}
-                                            </th>
-                                            <td>{fmtScore(s.average)}</td>
-                                            <td>{fmtScore(s.median)}</td>
-                                            <td>{fmtScore(s.high)}</td>
-                                            <td>{fmtScore(s.last)}</td>
-                                            <td className="gsheet__count">{meetCount(stats, s)}</td>
-                                            <td className="gsheet__trend-col">
-                                                {s.scores.length >= 2 ? <Sparkline values={s.scores} label={trendNote(s.scores) ?? undefined} /> : <span className="gsheet__muted">—</span>}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                    {stats && stats.season === season && EVENTS.some((e) => gymnast.eventNqs[e] != null) && (
-                        <p className="gsheet__note">
-                            {season - 1} National Qualifying Score (NQS):{' '}
-                            {EVENTS.filter((e) => gymnast.eventNqs[e] != null)
-                                .map((e) => `${EVENT_SHORT[e]} ${fmtScore(gymnast.eventNqs[e])}`)
-                                .join(' · ')}
-                        </p>
+                        <EventNumbers gymnast={gymnast} stats={stats} summaries={summaries} isThisSeason={stats.season === season} />
                     )}
                 </section>
-
-                {stats && <ScoreList stats={stats} summaries={summaries} />}
-
-                {club && (
-                    <section className="gsheet__section">
-                        <h4 className="gsheet__label">Club highs (Level {club.level})</h4>
-                        <table className="gsheet__table gsheet__table--club">
-                            <thead>
-                                <tr>
-                                    {EVENTS.map((e) => (
-                                        <th key={e} title={EVENT_LONG[e]}>
-                                            {EVENT_SHORT[e]}
-                                        </th>
-                                    ))}
-                                    <th title="All-around">AA</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    {EVENTS.map((e) => (
-                                        <td key={e}>{fmtScore(club.events[e])}</td>
-                                    ))}
-                                    <td>{fmtScore(club.aa)}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <p className="gsheet__note">
-                            Her best scores before college, from{' '}
-                            <a href={club.sourceUrl} target="_blank" rel="noopener noreferrer">
-                                Meet Scorebook
-                            </a>
-                            .
-                        </p>
-                    </section>
-                )}
+                {!failed && stats && !showClub && <ScoreList stats={stats} summaries={summaries} />}
             </div>
         </Dialog>
+    );
+}
+
+/** NQS, average, high and one more number of your choice for each event. */
+function EventNumbers({ gymnast, stats, summaries, isThisSeason }: { gymnast: Gymnast; stats: SeasonScores; summaries: (EventSummary & { event: Event })[]; isThisSeason: boolean }) {
+    const [extra, setExtra] = useState(lastExtra);
+    // Undefined while loading, null if they didn't load.
+    const [ranks, setRanks] = useState<Partial<Record<Event, TeamRank>> | null | undefined>();
+    const [nqsNow, setNqsNow] = useState<Partial<Record<Event, number | null>>>({});
+
+    useEffect(() => {
+        if (extra !== 'rank') return;
+        let cancelled = false;
+        setRanks(undefined);
+        loadTeamRanks(gymnast.id, gymnast.team.id, stats.season).then(
+            (r) => !cancelled && setRanks(r),
+            () => !cancelled && setRanks(null)
+        );
+        return () => {
+            cancelled = true;
+        };
+    }, [extra === 'rank', gymnast.id, stats.season]);
+
+    // The numbers on the gymnast herself are last season's.
+    useEffect(() => {
+        if (!isThisSeason) return;
+        let cancelled = false;
+        loadSeasonNqs(gymnast.id, stats.season).then(
+            (n) => !cancelled && setNqsNow(n),
+            () => {}
+        );
+        return () => {
+            cancelled = true;
+        };
+    }, [isThisSeason, gymnast.id, stats.season]);
+
+    const extraFor = (s: EventSummary & { event: Event }): ReactNode => {
+        if (extra === 'meets') return stats.teamMeets ? `${Math.round((s.scores.length / stats.teamMeets) * 100)}%` : '—';
+        if (extra === 'rank') {
+            const r = ranks?.[s.event];
+            return r ? <>{ordinal(r.place)} <span className="gsheet__muted">of {r.of}</span></> : <span className="gsheet__muted">{ranks === undefined ? '…' : '—'}</span>;
+        }
+        const count = s.scores.filter((v) => v >= Number(extra)).length;
+        return count || <span className="gsheet__muted">0</span>;
+    };
+
+    return (
+        <>
+        <table className="gsheet__table">
+            <thead>
+                <tr>
+                    <td />
+                    <th scope="col">NQS</th>
+                    <th scope="col">Average</th>
+                    <th scope="col">High</th>
+                    <th scope="col" className="gsheet__pick">
+                        <Dropdown<Extra> options={[...EXTRAS]} value={extra} onChange={(v) => setExtra((lastExtra = v))} />
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {summaries.map((s) => (
+                    <tr key={s.event}>
+                        <th scope="row" title={EVENT_LONG[s.event]}>
+                            {EVENT_SHORT[s.event]}
+                        </th>
+                        <td>
+                            <Score value={isThisSeason ? nqsNow[s.event] : gymnast.eventNqs[s.event]} />
+                        </td>
+                        <td>{fmtScore(s.average)}</td>
+                        <td>{fmtScore(s.high)}</td>
+                        <td className="gsheet__count">{extraFor(s)}</td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+        {extra === 'rank' && stats.school && <p className="gsheet__note">Team rank compares her with {gymnast.team.shortName}'s gymnasts.</p>}
+        </>
+    );
+}
+
+const clubHeading = (club: ClubHighs, season: ClubSeason | undefined) => `${season ? `${season.season} club season` : 'Club highs'}, Level ${club.level}`;
+
+/** A freshman's scores from before college. Her season is missing if she'd gone elite, and then only her highs show. */
+function ClubScores({ club, season }: { club: ClubHighs; season: ClubSeason | undefined }) {
+    const events = EVENTS.filter((e) => club.events[e] != null || season?.events[e].meets);
+    return (
+        <>
+            <table className="gsheet__table">
+                <thead>
+                    <tr>
+                        <td />
+                        {season && <th scope="col">Club NQS</th>}
+                        {season && <th scope="col">Average</th>}
+                        <th scope="col">Best ever</th>
+                        {season && <th scope="col">Meets</th>}
+                    </tr>
+                </thead>
+                <tbody>
+                    {events.map((e) => (
+                        <tr key={e}>
+                            <th scope="row" title={EVENT_LONG[e]}>
+                                {EVENT_SHORT[e]}
+                            </th>
+                            {season && (
+                                <td>
+                                    <Score value={season.events[e].nqs} />
+                                </td>
+                            )}
+                            {season && (
+                                <td>
+                                    <Score value={season.events[e].average} />
+                                </td>
+                            )}
+                            <td>
+                                <Score value={club.events[e]} />
+                            </td>
+                            {season && <td className="gsheet__count">{season.events[e].meets}</td>}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+            <p className="gsheet__note">
+                {club.aa != null && `Her best all-around score in club was ${fmtScore(club.aa)}. `}
+                These scores come from{' '}
+                <a href={club.sourceUrl} target="_blank" rel="noopener noreferrer">
+                    Meet Scorebook
+                </a>
+                .
+            </p>
+        </>
     );
 }
 

@@ -1,42 +1,83 @@
+import { useState } from 'react';
+import { SegmentedToggle } from 'gymcord-design-system';
 import type { EventSummary, SeasonScores } from '../lib/gymnastScores';
 import { EVENT_LONG, EVENT_SHORT, Event, fmtScore } from '../lib/lineups';
 import { formatShortDate } from '../lib/season';
+import { ScoreTrend } from './ScoreTrend';
 
-/** Every score from one season, newest meet first. */
+type View = 'trend' | 'list';
+// Kept while the site is open, so looking at one gymnast after another shows the same thing.
+let lastView: View = 'trend';
+
+/** Her scores meet by meet, as lines or as a list. */
 export function ScoreList({ stats, summaries }: { stats: SeasonScores; summaries: (EventSummary & { event: Event })[] }) {
+    const [picked, setPicked] = useState(lastView);
+    const [all, setAll] = useState(false);
+    // Two meets don't make a trend.
+    const view = stats.meets.length > 2 ? picked : 'list';
+    // At least five, and far enough back for the latest score on every event.
+    const least = Math.max(5, ...summaries.map(({ event }) => stats.meets.findIndex((m) => m.scores[event] != null) + 1));
+    const more = stats.meets.length > least + 1;
+    const shown = all || !more ? stats.meets : stats.meets.slice(0, least);
     return (
         <section className="gsheet__section">
-            <h4 className="gsheet__label">Every {stats.season} score</h4>
-            <table className="gsheet__table gsheet__table--scores">
-                <thead>
-                    <tr>
-                        <th scope="col">Meet</th>
-                        {summaries.map(({ event }) => (
-                            <th key={event} scope="col" title={EVENT_LONG[event]}>
-                                {EVENT_SHORT[event]}
-                            </th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody>
-                    {stats.meets.map((m, i) => (
-                        <tr key={i}>
-                            <th scope="row">
-                                <span className="gsheet__date">{m.date ? formatShortDate(m.date) : 'No date'}</span>{' '}
-                                {m.meet && <span className="gsheet__meet">{m.meet}</span>}
-                            </th>
-                            {summaries.map(({ event }) => (
-                                <td key={event}>{m.scores[event] == null ? <span className="gsheet__muted">—</span> : fmtScore(m.scores[event])}</td>
+            <div className="gsheet__bar">
+                <h4 className="gsheet__label">Scores</h4>
+                {stats.meets.length > 2 && (
+                    <SegmentedToggle<View>
+                        size="sm"
+                        value={view}
+                        onChange={(v) => setPicked((lastView = v))}
+                        options={[
+                            { value: 'trend', label: 'Trend' },
+                            { value: 'list', label: 'List' }
+                        ]}
+                    />
+                )}
+            </div>
+            {view === 'trend' ? (
+                <ScoreTrend key={stats.season} stats={stats} summaries={summaries} />
+            ) : (
+                <>
+                    <table className="gsheet__table gsheet__table--scores">
+                        <thead>
+                            <tr>
+                                <th scope="col">Meet</th>
+                                {summaries.map(({ event }) => (
+                                    <th key={event} scope="col" title={EVENT_LONG[event]}>
+                                        {EVENT_SHORT[event]}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {shown.map((m, i) => (
+                                <tr key={i}>
+                                    <th scope="row">
+                                        <span className="gsheet__date">{m.date ? formatShortDate(m.date) : 'No date'}</span>{' '}
+                                        {m.meet && <span className="gsheet__meet">{m.meet}</span>}
+                                    </th>
+                                    {summaries.map(({ event }) => (
+                                        <td key={event}>
+                                            <Score value={m.scores[event]} />
+                                        </td>
+                                    ))}
+                                </tr>
                             ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+                        </tbody>
+                    </table>
+                    {more && (
+                        <button type="button" className="gsheet__more" onClick={() => setAll(!all)}>
+                            {all ? 'Show fewer' : `Show all ${stats.meets.length} meets`}
+                        </button>
+                    )}
+                </>
+            )}
         </section>
     );
 }
 
-/** "5 of 6", or "5" if we don't know how many meets her school had. */
-export function meetCount(stats: SeasonScores, summary: EventSummary): string {
-    return stats.teamMeets == null ? String(summary.scores.length) : `${summary.scores.length} of ${stats.teamMeets}`;
+/** A score, or a dash centered where one would be. */
+export function Score({ value }: { value: number | null | undefined }) {
+    return value == null ? <span className="gsheet__dash">—</span> : <>{fmtScore(value)}</>;
 }

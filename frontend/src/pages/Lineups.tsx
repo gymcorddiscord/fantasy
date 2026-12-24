@@ -129,7 +129,7 @@ function useFirstLookGlow(userId: string | undefined, onScreen: boolean) {
     useEffect(() => {
         if (!userId || !onScreen || tipSeen('lineup-menus')) return;
         const id = window.setInterval(() => {
-            if (document.querySelector('.tour, .gds-dialog, .gymnast-modal')) return;
+            if (document.querySelector('.tour, .gds-dialog')) return;
             window.clearInterval(id);
             markTipSeen('lineup-menus');
             setGlow({ scores: true, options: true });

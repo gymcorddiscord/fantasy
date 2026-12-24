@@ -69,9 +69,10 @@ function loadClubSeasons(): Promise<ReadonlyMap<number, ClubSeason>> {
 }
 
 /** Last club seasons by gymnast id. Empty until loaded, and if they can't be loaded. */
-export function useClubSeasons(): ReadonlyMap<number, ClubSeason> {
+export function useClubSeasons(enabled = true): ReadonlyMap<number, ClubSeason> {
     const [seasons, setSeasons] = useState(EMPTY);
     useEffect(() => {
+        if (!enabled) return;
         let cancelled = false;
         loadClubSeasons().then(
             (s) => !cancelled && setSeasons(s),
@@ -80,6 +81,6 @@ export function useClubSeasons(): ReadonlyMap<number, ClubSeason> {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [enabled]);
     return seasons;
 }

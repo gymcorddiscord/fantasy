@@ -9,10 +9,16 @@ const league = async (db: any, ids: number[]) => {
 };
 const nameOf = async (db: any, id: number) => (await db.query(`select first_name || ' ' || last_name as name from gymnasts where id = $1`, [id])).rows[0].name;
 const row = (page: Page, event: string) => page.getByRole('dialog').getByRole('row').filter({ has: page.getByRole('rowheader', { name: event, exact: true }) });
+const showList = (page: Page) => page.getByRole('dialog').getByRole('tab', { name: 'List' }).click();
+/** Changes the last column. */
+const pickColumn = async (page: Page, from: string, to: string) => {
+    await page.getByRole('dialog').getByRole('button', { name: from }).click();
+    await page.getByRole('option', { name: to }).click();
+};
 /** Nothing in the pop-up is cut off or scrolls sideways. */
 const fitsInPopUp = async (page: Page) => {
     await fitsAcross(page);
-    expect(await page.getByRole('dialog').evaluate((d) => Math.max(...[d, ...d.querySelectorAll('.gsheet__table-wrap, .gds-dialog__body')].map((e) => e.scrollWidth - e.clientWidth)))).toBeLessThanOrEqual(1);
+    expect(await page.getByRole('dialog').evaluate((d) => Math.max(...[d, ...d.querySelectorAll('.gsheet__table, .gds-dialog__body')].map((e) => e.scrollWidth - e.clientWidth)))).toBeLessThanOrEqual(1);
 };
 
 test('stats list every score this season, and how many of the school’s meets each average rests on', async ({ visit, db, isMobile }) => {
@@ -26,13 +32,16 @@ test('stats list every score this season, and how many of the school’s meets e
         await page.getByRole('button', { name: await nameOf(db, id) }).first().click();
         const sheet = page.getByRole('dialog');
         await expect(sheet.getByRole('heading', { name: '2027 season' })).toBeVisible();
-        await expect(sheet.getByRole('heading', { name: 'Every 2027 score' })).toBeVisible();
-        await expect(row(page, 'VT')).toContainText('1 of 3');
+        await expect(sheet.getByRole('columnheader', { name: 'NQS' })).toBeVisible();
+        await fitsInPopUp(page);
+        await pickColumn(page, '9.9+ scores', 'Meets competed %');
+        await expect(row(page, 'VT')).toContainText('33%');
         for (const [event, short] of [['bars', 'UB'], ['beam', 'BB'], ['floor', 'FX']]) {
             const n = numbers.find((x: any) => x.event === event);
-            await expect(row(page, short)).toContainText([n.a, n.m, n.h, n.l].map((v) => v.toFixed(3)).join(''));
-            await expect(row(page, short).getByText('3 of 3')).toBeVisible();
+            await expect(row(page, short)).toContainText([n.a, n.h].map((v) => v.toFixed(3)).join('') + '100%');
         }
+        await fitsInPopUp(page);
+        await showList(page);
         const meets = sheet.locator('.gsheet__table--scores tbody tr');
         await expect(meets).toHaveCount(3);
         await expect(meets.nth(0)).toContainText('Sat, Jan 23');
@@ -45,15 +54,44 @@ test('stats list every score this season, and how many of the school’s meets e
     }
 });
 
-test('Gymnast stats lists last season’s scores too', async ({ visit, db }) => {
+test('the trend opens first, and shows what she scored at the meet you pick', async ({ visit, db }) => {
+    const { rows } = await db.query(`select event, score::float, meet_date::text from scores where gymnast_id = 7 and season_year = 2027 order by meet_date`);
     const page = await visit('/public/gymnasts');
     await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(await nameOf(db, 7));
     await page.getByRole('button', { name: /^View performance detail/ }).first().click();
     const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('heading', { name: 'Every 2026 score' })).toBeVisible();
+    const valuesOn = (date: string) => ['vault', 'bars', 'beam', 'floor'].map((e) => rows.find((r: any) => r.event === e && r.meet_date === date).score.toFixed(3));
+    const dates = [...new Set(rows.map((r: any) => r.meet_date))] as string[];
+    await expect(sheet.locator('.strend__values > div > span')).toHaveText(valuesOn(dates.at(-1)!));
+    await expect(sheet.getByRole('button', { name: 'Later meet' })).toBeDisabled();
+    await sheet.getByRole('button', { name: 'Earlier meet' }).click();
+    await expect(sheet.locator('.strend__values > div > span')).toHaveText(valuesOn(dates.at(-2)!));
+    await sheet.getByRole('slider', { name: 'Meet' }).press('ArrowRight');
+    await expect(sheet.locator('.strend__values > div > span')).toHaveText(valuesOn(dates.at(-1)!));
+    // A tap at the left end picks the first meet.
+    await sheet.getByRole('slider', { name: 'Meet' }).click({ position: { x: 40, y: 30 } });
+    await expect(sheet.locator('.strend__values > div > span')).toHaveText(valuesOn(dates[0]));
+    await fitsInPopUp(page);
+});
+
+test('Gymnast stats has last season one tap away, and her place on her team', async ({ visit, db }) => {
+    const page = await visit('/public/gymnasts');
+    await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(await nameOf(db, 7));
+    await page.getByRole('button', { name: /^View performance detail/ }).first().click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('tab', { name: '2026' }).click();
+    await expect(sheet.getByRole('tab', { name: '2026' })).toHaveAttribute('aria-selected', 'true');
+    await showList(page);
     await expect(sheet.locator('.gsheet__table--scores tbody tr')).toHaveCount(6);
-    await expect(sheet.getByText('6 of 6 meets')).toHaveCount(4);
-    await fitsAcross(page);
+    const { rows } = await db.query(`
+        select place::int, of::int from (
+            select gymnast_id, rank() over (order by average_score desc) place, count(*) over () of
+            from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
+            where m.event = 'vault' and m.season_year = 2026 and g.active and g.ncaa_team_id = (select ncaa_team_id from gymnasts where id = 7)) t
+        where gymnast_id = 7`);
+    await pickColumn(page, '9.9+ scores', 'Team rank');
+    await expect(row(page, 'VT')).toContainText(new RegExp(`${rows[0].place}(st|nd|rd|th) of ${rows[0].of}`));
+    await fitsInPopUp(page);
 });
 
 test.describe('before the season', () => {
@@ -67,9 +105,9 @@ test.describe('before the season', () => {
             const page = await visit(`/leagues/${made.host.id}`, made.host.player);
             await page.getByRole('button', { name: await nameOf(db, scored), exact: true }).click();
             const sheet = page.getByRole('dialog');
-            await expect(sheet.getByRole('heading', { name: 'Last season (2026)' })).toBeVisible();
-            await expect(sheet.getByRole('heading', { name: 'Every 2026 score' })).toBeVisible();
-            await expect(row(page, 'VT')).toContainText('6 of 6');
+            await expect(sheet.getByRole('heading', { name: '2026 season' })).toBeVisible();
+            await pickColumn(page, '9.9+ scores', 'Meets competed %');
+            await expect(row(page, 'VT')).toContainText('100%');
             await fitsInPopUp(page);
             await page.keyboard.press('Escape');
             await page.getByRole('button', { name: await nameOf(db, none), exact: true }).click();

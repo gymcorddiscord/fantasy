@@ -59,6 +59,15 @@ export const RELEASES: Release[] = [
     ], designFixes: [
         'In light mode, toggles are a softer gray.'
     ] },
+    { version: 'v0.3.152', date: '2026-12-24', changes: [
+        'Tapping a gymnast now opens the same stats everywhere, including her NQS.',
+        'You can change the last column to show her 9.9+ scores, her 9.95+ scores, the percentage of meets she competed in, or her team rank.',
+        'Her scores open as trend lines. Tap a meet to see what she scored there, or switch to the list.',
+        'Next to each score, it says when she\u2019s improving or steady.',
+        'Your leagues show a freshman\u2019s last club season too.'
+    ], fixes: [
+        'Last season\u2019s scores no longer disappear after a gymnast\u2019s first score of 2027.'
+    ] },
     { version: 'v0.3.151', date: '2026-12-24', designFixes: [
         'In light mode, the time left to set your lineup is easier to read on the last day.'
     ] },

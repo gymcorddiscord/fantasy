@@ -905,38 +905,6 @@ a.nav-tile:hover {
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
-/* Still used by the modal header, which reuses this team-info block and
-   the class-year pill from the old card layout. */
-.gymnast-card__team {
-    flex: 1;
-    min-width: 0;
-    line-height: 1.2;
-}
-.gymnast-card__team-name {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.gymnast-card__team-conf {
-    font-size: 12px;
-    color: var(--text-dim);
-}
-
-.class-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 8px;
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-    font-size: 12px;
-    font-weight: 400;
-    letter-spacing: 0.04em;
-}
-
 /* ---------- Gymnast table ---------- */
 
 .table-scroll {
@@ -1141,236 +1109,12 @@ a.nav-tile:hover {
 }
 .gymnast-table td.td-last.td-muted { color: var(--text-dim); }
 
-/* ---------- Gymnast detail modal ---------- */
-
-.gymnast-modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 200;
-    background: rgba(0, 0, 0, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-}
-
-.gymnast-modal {
-    width: 100%;
-    max-width: 440px;
-    position: relative;
-}
-
-.gymnast-modal__close {
-    position: absolute;
-    top: 10px;
-    right: 16px; /* clear of the scroll bar */
-    width: 44px;
-    height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--text);
-    cursor: pointer;
-}
-.gymnast-modal__close svg { width: var(--x-close); height: var(--x-close); }
-.gymnast-modal__close:hover {
-    border-color: var(--accent);
-}
-
-.gymnast-modal__head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-right: 32px;
-}
-
-.gymnast-modal__name-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin: 12px 0 20px;
-}
-.gymnast-modal__name {
-    font-size: 22px;
-    margin: 0;
-}
-
-/* The signature moment: the season average rendered as it would actually
-   look lit up on an arena scoreboard — near-black housing, glowing amber
-   digits, a faint scanline texture standing in for the LED grid, and an
-   inset bezel edge. Used exactly once per gymnast (the headline number),
-   not repeated elsewhere, so it stays a moment rather than a motif. */
-.gymnast-modal__season {
-    position: relative;
-    text-align: center;
-    padding: 18px 16px 16px;
-    margin-bottom: 20px;
-    background:
-        repeating-linear-gradient(
-            0deg,
-            rgba(255, 255, 255, 0.025) 0px,
-            rgba(255, 255, 255, 0.025) 1px,
-            transparent 1px,
-            transparent 3px
-        ),
-        radial-gradient(120% 140% at 50% 0%, #0a0f0c 0%, var(--scoreboard-bg) 70%);
-    border-radius: var(--radius);
-    box-shadow:
-        inset 0 0 0 1px rgba(255, 176, 32, 0.16),
-        inset 0 1px 10px rgba(0, 0, 0, 0.6),
-        0 8px 20px rgba(0, 0, 0, 0.35);
-    overflow: hidden;
-}
-.gymnast-modal__season-value {
-    font-family: "Space Mono", ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 32px;
-    font-weight: 400;
-    color: var(--text-primary);
-    text-shadow:
-        0 0 6px rgba(255, 176, 32, 0.6),
-        0 0 22px rgba(255, 176, 32, 0.3);
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
-    letter-spacing: 0.02em;
-}
-.gymnast-modal__season-label {
-    font-size: 12px;
-    color: rgba(255, 176, 32, 0.55);
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-    margin-top: 6px;
-}
-
-.gymnast-modal__events {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.event-bar-row {
-    display: grid;
-    grid-template-columns: 92px 1fr 74px;
-    align-items: center;
-    gap: 10px;
-}
-.event-bar-row__label {
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--text);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-.event-bar-row__best {
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--accent);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-.event-bar-row__meets { display: block; font-size: 12px; font-weight: 400; color: var(--text-tertiary); white-space: nowrap; }
-.event-bar-row__track {
-    height: 32px;
-    border-radius: var(--radius);
-    background: var(--surface-2);
-    border: 1px solid var(--border-soft);
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-}
-.event-bar-row__no-data {
-    width: 100%;
-    text-align: center;
-    font-size: 12px;
-    color: var(--text-dim);
-}
-.event-bar-row__value {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 5px;
-    font-family: "Space Mono", ui-monospace, "SF Mono", Menlo, monospace;
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-}
-.event-bar-row__trend {
-    font-size: 12px;
-    font-weight: 400;
-}
-.event-bar-row__trend--up { color: var(--text-secondary); }
-.event-bar-row__trend--down { color: var(--error); }
-.event-bar-row__trend--flat { color: var(--text-dim); }
+/* ---------- Trend lines ---------- */
 
 .sparkline {
     width: 100%;
     height: 100%;
     display: block;
-}
-.sparkline__area {
-    fill: var(--accent);
-    opacity: 0.12;
-}
-.sparkline__line {
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.75;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-.sparkline__dot {
-    fill: var(--accent);
-}
-
-.club-season__title {
-    font-size: 16px;
-    margin: 0 0 10px;
-}
-.club-season__table {
-    width: 100%;
-    border-collapse: collapse;
-    font-variant-numeric: tabular-nums;
-}
-.club-season__table th,
-.club-season__table td {
-    padding: 9px 0;
-    text-align: right;
-    font-size: 14px;
-    border-bottom: 1px solid var(--border-soft);
-}
-.club-season__table thead th {
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--text-muted);
-}
-.club-season__table th:first-child { text-align: left; }
-.club-season__note {
-    margin: 12px 0 0;
-    font-size: 14px;
-    color: var(--text-muted);
-}
-
-.gymnast-modal__note {
-    margin: 16px 0 0;
-    font-size: 12px;
-    color: var(--text-dim);
-    text-align: center;
-    font-style: italic;
-}
-
-.gymnast-modal .gsheet__section { margin-top: 16px; }
-.gymnast-modal__aa-note {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border-soft);
-    font-size: 12px;
-    color: var(--text-muted);
-    text-align: center;
 }
 
 /* ---------- Scores Import (admin) ---------- */
@@ -2878,10 +2622,8 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
 }
 
 /* Pop-ups: page behind stays still, and the pop-up always fits the screen */
-html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop),
-html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden; }
-.gymnast-modal-backdrop { overscroll-behavior: contain; }
-.gymnast-modal { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; }
+html:has(.gds-dialog-backdrop),
+html:has(.gds-dialog-backdrop) body { overflow: hidden; }
 .gds-dialog { max-height: min(85vh, calc(100dvh - 32px)); }
 .gds-dialog-backdrop { overscroll-behavior: contain; }
 
@@ -2893,15 +2635,13 @@ html:has(.gds-dialog-backdrop, .gymnast-modal-backdrop) body { overflow: hidden;
 
 /* Phones: every pop-up is a full screen page with one scroll area */
 @media (max-width: 600px) {
-  .gds-dialog-backdrop,
-  .gymnast-modal-backdrop { padding: 0; align-items: stretch; top: var(--test-banner-h, 0px); }
+  .gds-dialog-backdrop { padding: 0; align-items: stretch; top: var(--test-banner-h, 0px); }
   .gds-dialog,
   .gds-dialog--lg {
     max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0;
     padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   }
   .gds-dialog__body { flex: 1; }
-  .gymnast-modal { max-width: none; max-height: none; height: calc(100dvh - var(--test-banner-h, 0px)); border: 0; border-radius: 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
 }
 
 /* Touch screens: hover tooltips get stuck and cover things, so they're off */
