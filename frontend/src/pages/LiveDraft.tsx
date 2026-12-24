@@ -22,7 +22,7 @@ import {
     teamForPick,
     totalPicks
 } from '../lib/liveDraft';
-import { POTENTIAL_SCORES, sidePotential } from '../lib/potential';
+import { POTENTIAL_SCORES, sidePotential, teamTotals, type TeamTotal } from '../lib/potential';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
@@ -41,6 +41,7 @@ import { GymnastSheet } from '../components/GymnastSheet';
 import { launchConfetti } from '../lib/confetti';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { TeamWall } from '../components/DraftTeamArt';
+import { DraftBoard, TeamTotals, TotalsBar } from '../components/DraftBoard';
 import { DraftReport } from '../components/DraftReport';
 import { points, PotentialChoice, ScoringPotential, SidePotential, SideTeam, usePotentialChoice } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
@@ -615,8 +616,19 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         );
     }
 
-    const BoardView = phone ? PickLog : Board;
-    const boardView = <BoardView s={s} byId={byId} myTeamId={myTeamId} onOpen={setSheet} />;
+    const totals = statsHidden ? null : teamTotals(s.teams.map((t) => t.id), rosterOf, countScore, choice.scores, s.phase === 'done');
+    const totalsBar = totals && <TotalsBar choice={choice} countScore={countScore} />;
+    const boardView = phone ? (
+        <>
+            {totals && <TeamTotals teams={s.teams} totals={totals} myTeamId={myTeamId}>{totalsBar}</TeamTotals>}
+            <PickLog s={s} byId={byId} myTeamId={myTeamId} onOpen={setSheet} />
+        </>
+    ) : (
+        <>
+            {totalsBar}
+            <Board s={s} byId={byId} myTeamId={myTeamId} totals={totals} onOpen={setSheet} />
+        </>
+    );
     const teams = (top?: ReactNode) => <TeamPanel top={top} s={s} byId={byId} teamId={viewTeam} upCount={upCount} countScore={countScore} choice={choice} options={teamOptions} withWhom={hasGroups} onTeam={setViewTeam} onOpen={setSheet} />;
     const teamView = <TeamView sides={sides} view={teamsView} onView={setTeamsView} myTeamId={myTeamId} playing={playing} teamId={viewTeam} rounds={s.rounds} countScore={countScore} choice={choice} onTeam={setViewTeam} team={teams} />;
 
@@ -1613,71 +1625,22 @@ function TeamPanel({
     );
 }
 
-/** Every pick: a row for each round, a column for each team. */
-function Board({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Map<number, Gymnast>; myTeamId: number; onOpen: (g: Gymnast) => void }) {
+/** The draft board on computers. */
+function Board({ s, byId, myTeamId, totals, onOpen }: { s: DraftState; byId: Map<number, Gymnast>; myTeamId: number; totals: Map<number, TeamTotal> | null; onOpen: (g: Gymnast) => void }) {
     const n = s.picks.length;
     const T = s.teams.length;
-    const nowRef = useRef<HTMLTableCellElement>(null);
-    useEffect(() => {
-        // Scroll the board itself, never the page.
-        const cell = nowRef.current;
-        const box = cell?.closest<HTMLElement>('.ld-board');
-        if (!cell || !box) return;
-        // The middle of the part that's on screen, below the names.
-        const head = box.querySelector('thead')?.offsetHeight ?? 0;
-        const seen = Math.min(box.clientHeight, window.innerHeight - box.getBoundingClientRect().top);
-        box.scrollTo({ left: cell.offsetLeft - box.clientWidth / 2, top: cell.offsetTop - head - Math.max(0, (seen - head - cell.offsetHeight) / 2) });
-    }, [n]);
     const cells = useMemo(() => {
         const m = new Map<string, number>();
         for (let i = 0; i < totalPicks(s); i++) m.set(`${Math.floor(i / T)}:${teamForPick(s, i).id}`, i);
         return m;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [s.teams, s.order, s.rounds]);
-    return (
-        <div className="ld-board" tabIndex={0} aria-label="Draft board">
-            <table>
-                <thead>
-                    <tr>
-                        <th scope="col">
-                            <span className="sr-only">Round</span>
-                        </th>
-                        {s.teams.map((t) => (
-                            <th key={t.id} scope="col" className={t.id === myTeamId ? 'ld-board--you' : ''}>
-                                <TeamBadge color1={t.color1} color2={t.color2} teamName={t.id === myTeamId ? 'You' : t.name} size="sm" />
-                            </th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody>
-                    {Array.from({ length: s.rounds }, (_, r) => (
-                        <tr key={r}>
-                            <th scope="row">{r + 1}</th>
-                            {s.teams.map((t) => {
-                                const i = cells.get(`${r}:${t.id}`)!;
-                                const g = i < n ? byId.get(s.picks[i].gymnastId) : undefined;
-                                const now = i === n && s.phase === 'live';
-                                return (
-                                    <td key={t.id} ref={now ? nowRef : undefined} className={`${t.id === myTeamId ? 'ld-board--you' : ''}${now ? ' ld-board--now' : ''}`}>
-                                        {g ? (
-                                            <button type="button" className="tr-linkish" onClick={() => onOpen(g)}>
-                                                <SchoolLogo team={g.team} size={20} />
-                                                <span>
-                                                    {g.firstName} <strong>{g.lastName}</strong>
-                                                </span>
-                                            </button>
-                                        ) : (
-                                            <span className="ld-board__n">{now ? 'Picking' : i < n ? 'Skipped' : i + 1}</span>
-                                        )}
-                                    </td>
-                                );
-                            })}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
+    const cell = (r: number, id: number) => {
+        const i = cells.get(`${r}:${id}`)!;
+        const now = i === n && s.phase === 'live';
+        return { n: i + 1, gymnast: i < n ? byId.get(s.picks[i].gymnastId) : undefined, now, label: now ? 'Picking' : i < n ? 'Skipped' : undefined };
+    };
+    return <DraftBoard teams={s.teams} rounds={s.rounds} cell={cell} totals={totals} myTeamId={myTeamId} at={n} onOpen={onOpen} />;
 }
 
 /** The draft board on phones: every pick in one list, newest first, so nothing scrolls sideways. */

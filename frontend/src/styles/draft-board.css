@@ -1,0 +1,43 @@
+/* The draft board, in the live draft and on Draft results */
+.db table { table-layout: fixed; }
+.db thead th { vertical-align: top; padding: 8px 6px; border-radius: var(--radius-sm); }
+.db thead th.ld-board--you { background: color-mix(in srgb, var(--brand-primary) 13%, var(--bg-2)); }
+.db-team { display: flex; align-items: flex-start; gap: 6px; font-size: 14px; line-height: 20px; white-space: normal; overflow-wrap: anywhere; }
+.db-team .team-badge { flex: none; margin-top: 3px; }
+.db-team .team-badge__swatch { width: 14px !important; height: 14px !important; }
+.db-total { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; font-size: 14px; color: var(--text-secondary); }
+.db-total strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 16px; font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.db thead th:first-child { width: 32px; padding: 0; }
+.db td { min-width: 0; padding: 6px; }
+.db td :is(button, .db-empty) { display: grid; grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: 20px auto; gap: 0 6px; align-items: center; width: 100%; min-height: 38px; text-align: left; line-height: 18px; }
+/* The logo with the pick number under it, then the name on two lines. */
+.db td button > :first-child { justify-self: center; }
+.db td button > span:not(.db-n, .school-logo) { grid-area: 1 / 2; min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); }
+.db td strong { grid-area: 2 / 2; align-self: start; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.db td .db-tight { font-size: 12px; }
+.db-n { grid-area: 2 / 1; align-self: start; justify-self: center; font-family: 'Space Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: -0.03em; color: var(--text-secondary); }
+.db-empty { color: var(--text-secondary); }
+.db-empty > span:last-child:not(.db-n) { grid-area: 1 / 2 / 3; }
+.db-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; font-size: 14px; }
+.db-bar p { margin: 0; }
+.db-bar p strong { font-size: 16px; font-weight: 700; margin-right: 8px; }
+.db-bar p span { color: var(--text-secondary); }
+.dr .ld-board { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); } /* team names stay in view in long drafts */
+.db-teams ol { list-style: none; margin: 0 0 20px; padding: 0; }
+.db-teams li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; border-top: 1px solid var(--border-subtle); font-size: 14px; }
+.db-teams li:first-child { border-top: 0; }
+.db-teams--you { background: color-mix(in srgb, var(--brand-primary) 13%, var(--bg-2)); border-radius: var(--radius-md); }
+.db-teams li > .db-place:first-child { width: 2.4em; }
+.db-place { color: var(--text-secondary); }
+.db-teams__name { flex: 1; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.db-teams__total { font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+    .db-bar p span { display: block; margin-top: 2px; }
+    .db-bar { align-items: flex-start; }
+}
+.dr-tools { display: flex; align-items: center; gap: 12px; }
+.ld-board.db { margin: 0 -4px; padding-right: 0; }
+.db tbody th, .db thead th { box-shadow: 0 0 0 4px var(--bg); }
+/* Touch screens draw the scroll bar over the last column. */
+@media (hover: none) { .ld-board.db { padding-right: 12px; } }
+.dr-rule--after { margin-top: 12px; }

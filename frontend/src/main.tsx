@@ -13,6 +13,7 @@ import './styles/info.css';
 import './styles/announce.css';
 import './styles/live-draft.css';
 import './styles/draft-results.css';
+import './styles/draft-board.css';
 import './styles/admin.css';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
