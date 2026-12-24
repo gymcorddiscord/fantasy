@@ -3,9 +3,12 @@ import { clubHighLabel, compareClubHighs, type ClubHighs } from './clubHighs';
 import { drawDraftImage, type DraftImage } from './draftImage';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, fmtScore } from './lineups';
 import { schoolStripe } from '../components/DraftTeamArt';
-import { teamPotential } from './potential';
+import { POTENTIAL_SCORES, eventScores, teamPotential, type EventScores, type Potential, type PotentialScore } from './potential';
+import type { SeasonStats } from './poolStats';
 
 const hundredths = (v: number) => Math.round(v * 100 + 1e-6) / 100;
+/** The stripe of an empty spot. */
+const EMPTY = '#35354F';
 const best = <T,>(items: T[], score: (x: T) => number): T | undefined => items.reduce<T | undefined>((top, x) => (top === undefined || score(x) > score(top) ? x : top), undefined);
 
 export interface Place {
@@ -25,35 +28,40 @@ export interface Highlight {
 }
 
 export interface TeamReport {
-    mine: ReturnType<typeof teamPotential>;
+    mine: Potential;
+    /** Which scores it's all worked out from. */
+    score: PotentialScore;
+    scores: EventScores;
     total: Place;
     by: Record<Event, Place>;
     highlights: Highlight[];
-    /** False when no other team has gymnasts yet: being first of one means nothing. */
+    /** False when ranks are left out, or no other team has gymnasts yet: being first of one means nothing. */
     ranked: boolean;
     /** A team nobody has a college score on, like all freshmen: its gymnasts, best club high first, to show instead of four empty events. */
-    unscored: { name: string; score: string; stripe: string }[];
+    unscored: { name: string; detail: string; stripe: string }[];
 }
 
 /** A team's scoring potential, where that ranks in its league, and a few things worth noticing. The finished draft and Share your team both use it. */
-export function teamReport(rosters: ReadonlyMap<number, Gymnast[]>, teamId: number, countScore: number, clubHighs: ReadonlyMap<number, ClubHighs>, drafted = false): TeamReport {
+export function teamReport(rosters: ReadonlyMap<number, Gymnast[]>, teamId: number, countScore: number, clubHighs: ReadonlyMap<number, ClubHighs>, { drafted = false, ranks = true, score = 'average', season = null }: { /** Right after a draft, gymnasts are picks. */ drafted?: boolean; ranks?: boolean; score?: PotentialScore; /** Needed for season highs. */ season?: SeasonStats | null } = {}): TeamReport {
     const gymnasts = rosters.get(teamId) ?? [];
-    const mine = teamPotential(gymnasts, countScore);
-    const all = [...rosters].map(([id, team]) => (id === teamId ? mine : teamPotential(team, countScore)));
-    const place = (score: (p: typeof mine) => number): Place => {
-        const scores = all.map((p) => hundredths(score(p)));
-        const you = hundredths(score(mine));
-        return { score: you, rank: scores.filter((v) => v > you).length + 1, lead: you - scores.reduce((a, b) => a + b, 0) / scores.length };
+    const scores = eventScores(score, season);
+    const mine = teamPotential(gymnasts, countScore, scores);
+    const all = [...rosters].map(([id, team]) => (id === teamId ? mine : teamPotential(team, countScore, scores)));
+    const place = (of: (p: Potential) => number): Place => {
+        const league = all.map((p) => hundredths(of(p)));
+        const you = hundredths(of(mine));
+        return { score: you, rank: league.filter((v) => v > you).length + 1, lead: you - league.reduce((a, b) => a + b, 0) / league.length };
     };
     const by = Object.fromEntries(EVENTS.map((e) => [e, place((p) => p.events[e].score)])) as Record<Event, Place>;
-    const ranked = rosters.size > 1;
+    const ranked = ranks && rosters.size > 1;
+    // Averages, highs and NQS are all college scores, so spots without this kind still count as having some.
     const unscored =
-        mine.total > 0
+        EVENTS.some((e) => mine.events[e].best.length + mine.events[e].unscored > 0)
             ? []
             : [...gymnasts]
                   .sort((a, b) => compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), 'all'))
-                  .map((g) => ({ name: g.lastName, score: (clubHighs.has(g.id) && clubHighLabel(clubHighs.get(g.id)!, 'all')) || '–', stripe: schoolStripe(g.team).onDark }));
-    return { mine, total: place((p) => p.total), by, highlights: highlightsOf(gymnasts, by, clubHighs, drafted, ranked), ranked, unscored };
+                  .map((g) => ({ name: g.lastName, detail: (clubHighs.has(g.id) && clubHighLabel(clubHighs.get(g.id)!, 'all')) || '–', stripe: schoolStripe(g.team).onDark }));
+    return { mine, total: place((p) => p.total), by, highlights: highlightsOf(gymnasts, by, scores, clubHighs, drafted, ranked), ranked, unscored, score, scores };
 }
 
 /** The school with the most gymnasts. Null when no school has two. */
@@ -65,12 +73,12 @@ function topSchool(gymnasts: Gymnast[]) {
 }
 
 /** Each one is left out when there's nothing to show. */
-function highlightsOf(gymnasts: Gymnast[], by: Record<Event, Place>, clubHighs: ReadonlyMap<number, ClubHighs>, drafted: boolean, ranked: boolean): Highlight[] {
+function highlightsOf(gymnasts: Gymnast[], by: Record<Event, Place>, scores: EventScores, clubHighs: ReadonlyMap<number, ClubHighs>, drafted: boolean, ranked: boolean): Highlight[] {
     const school = topSchool(gymnasts);
-    const event = best(EVENTS.filter((e) => by[e].score > 0), (e) => -by[e].rank * 1000 + by[e].lead);
+    const event = best(EVENTS.filter((e) => by[e].score > 0), (e) => (ranked ? -by[e].rank * 1000 + by[e].lead : by[e].score));
 
-    const allAround = (g: Gymnast) => EVENTS.reduce((sum, e) => sum + g.eventAverages[e]!, 0);
-    const aa = best(gymnasts.filter((g) => g.injuryStatus !== 'long_term' && EVENTS.every((e) => g.eventAverages[e] != null)), allAround);
+    const allAround = (g: Gymnast) => EVENTS.reduce((sum, e) => sum + scores(g)[e]!, 0);
+    const aa = best(gymnasts.filter((g) => g.injuryStatus !== 'long_term' && EVENTS.every((e) => scores(g)[e] != null)), allAround);
 
     // Club highs are only compared like with like: all-around if any freshman has one, otherwise a single event.
     const freshmen = gymnasts.flatMap((g) => {
@@ -83,24 +91,42 @@ function highlightsOf(gymnasts: Gymnast[], by: Record<Event, Place>, clubHighs: 
     const one = (label: string, g: Gymnast, detail: string): Highlight => ({ label, name: `${g.firstName} ${g.lastName}`, detail, team: g.team, gymnast: g });
     const items: Highlight[] = [];
     if (school) items.push({ label: drafted ? 'Most drafted school' : 'Most gymnasts from', name: school.team.shortName, detail: `${school.n} ${drafted ? 'picks' : 'gymnasts'}${school.tied ? ' (tied)' : ''}`, team: school.team });
-    // With nobody to compare to, every event is as good as the next.
-    if (event && ranked) items.push({ label: 'Best event', name: EVENT_LONG[event], detail: by[event].score.toFixed(2), rank: by[event].rank });
+    if (event) items.push({ label: 'Best event', name: EVENT_LONG[event], detail: by[event].score.toFixed(2), rank: ranked ? by[event].rank : undefined });
     if (aa) items.push(one('Top all-arounder', aa, `${hundredths(allAround(aa)).toFixed(2)} AA`));
     if (freshman) items.push(one('Top freshman', freshman.g, `${clubHighLabel(freshman.high, 'all')}, Level 10 high`));
     return items;
 }
 
-/** The picture of a team: its highlights, its scoring potential, and whose averages count on each event. */
-export function drawTeamReport({ mine, total, by, highlights, ranked, unscored }: TeamReport, names: Pick<DraftImage, 'kicker' | 'leagueName' | 'teamName' | 'colors'>) {
+export interface PictureOptions {
+    /** Says which scores it uses, for a picture where people can choose. */
+    named?: boolean;
+    highlights?: boolean;
+    /** The team's gymnasts, to also show the ones that don't count on any event. */
+    roster?: Gymnast[];
+}
+
+/** The picture of a team: its highlights, its scoring potential, and whose scores count on each event. */
+export function drawTeamReport({ mine, total, by, highlights, ranked, unscored, score, scores }: TeamReport, names: Pick<DraftImage, 'kicker' | 'leagueName' | 'teamName' | 'colors'>, { named = false, highlights: withHighlights = true, roster = [] }: PictureOptions = {}) {
     const shown = ({ score, rank }: Place) => (score > 0 ? { score: score.toFixed(2), rank: ranked ? rank : undefined } : { score: '–' });
+    const stripe = (g: Gymnast) => schoolStripe(g.team).onDark;
+    const events: DraftImage['events'] = EVENTS.map((e) => ({
+        name: EVENT_SHORT[e],
+        ...shown(by[e]),
+        // A spot nobody has this kind of score for shows as one, so a low total explains itself.
+        gymnasts: [
+            ...mine.events[e].best.map((g) => ({ name: g.lastName, detail: fmtScore(scores(g)[e]), stripe: stripe(g) })),
+            ...Array.from({ length: mine.events[e].unscored }, () => ({ name: '–', detail: `No ${POTENTIAL_SCORES[score].one}`, stripe: EMPTY }))
+        ]
+    }));
+    const counted = new Set(EVENTS.flatMap((e) => mine.events[e].best));
+    const rest = roster.filter((g) => !counted.has(g));
+    if (rest.length > 0) events.push({ name: 'Also on the team', gymnasts: rest.map((g) => ({ name: g.lastName, detail: g.team.shortName, stripe: stripe(g) })), words: true });
+    const scored = unscored.length === 0;
     return drawDraftImage({
         ...names,
-        total: unscored.length > 0 ? undefined : shown(total),
-        highlights: highlights.map((h) => ({ ...h, stripe: h.team && schoolStripe(h.team).onDark })),
-        events: unscored.length > 0 ? [{ name: 'Team', score: '', gymnasts: unscored }] : EVENTS.map((e) => ({
-            name: EVENT_SHORT[e],
-            ...shown(by[e]),
-            gymnasts: mine.events[e].best.map((g) => ({ name: g.lastName, score: fmtScore(g.eventAverages[e]), stripe: schoolStripe(g.team).onDark }))
-        }))
+        scoreName: named ? POTENTIAL_SCORES[score].by : undefined,
+        total: scored ? shown(total) : undefined,
+        highlights: withHighlights ? highlights.map((h) => ({ ...h, stripe: h.team && schoolStripe(h.team).onDark })) : [],
+        events: scored ? events : [{ name: 'Team', gymnasts: unscored }]
     });
 }

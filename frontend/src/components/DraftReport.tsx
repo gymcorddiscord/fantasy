@@ -15,7 +15,7 @@ const Medal = ({ rank }: { rank: number }) => <span className={`rep-medal rep-me
 /** What a team could score on each event, with the gymnasts whose averages count, in their school colors. */
 export function DraftReport({ teams, roster, teamId, countScore, names, onOpen }: { /** What the shared image says at the top. */ names: { kicker?: string; league: string; team: string }; teams: DraftTeam[]; roster: (teamId: number) => Gymnast[]; teamId: number; countScore: number; onOpen: (g: Gymnast) => void }) {
     const clubHighs = useClubHighs();
-    const report = useMemo(() => teamReport(new Map(teams.map((t) => [t.id, roster(t.id)])), teamId, countScore, clubHighs, true), [teams, roster, teamId, countScore, clubHighs]);
+    const report = useMemo(() => teamReport(new Map(teams.map((t) => [t.id, roster(t.id)])), teamId, countScore, clubHighs, { drafted: true }), [teams, roster, teamId, countScore, clubHighs]);
     const { mine, total, by, highlights } = report;
     const toast = useToast();
     const [busy, setBusy] = useState(false);

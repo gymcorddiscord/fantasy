@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, CopyIcon, Dialog, DownloadSimpleIcon, LoadingIndicator, ShareFatIcon } from 'gymcord-design-system';
 import { canCopyImage, canShareImage, copyImage, shareImage } from '../lib/draftImage';
@@ -8,7 +8,7 @@ import { downloadFile } from '../lib/spreadsheet';
  * Shows a picture before it goes anywhere. Phones share it or save it with their own share menu, straight from a tap,
  * which iPhones insist on. Computers copy it, to paste into a chat, or download it.
  */
-export function ShareImageDialog({ title, alt, fileName, draw, onClose }: { title: string; /** What the picture shows, for screen readers. */ alt: string; fileName: string; draw: () => Promise<Blob>; onClose: () => void }) {
+export function ShareImageDialog({ title, alt, fileName, draw, drawKey, options, onClose }: { title: string; /** Draws again when this changes, keeping the last picture up meanwhile. */ drawKey?: string; /** Choices under the picture. */ options?: ReactNode; /** What the picture shows, for screen readers. */ alt: string; fileName: string; draw: () => Promise<Blob>; onClose: () => void }) {
     const [image, setImage] = useState<Blob | 'failed' | null>(null);
     const [tries, setTries] = useState(0);
     const [done, setDone] = useState<string | null>(null);
@@ -16,7 +16,8 @@ export function ShareImageDialog({ title, alt, fileName, draw, onClose }: { titl
 
     useEffect(() => {
         let gone = false;
-        setImage(null);
+        setImage((i) => (i instanceof Blob ? i : null));
+        setDone(null);
         draw().then(
             (b) => !gone && setImage(b),
             () => !gone && setImage('failed')
@@ -26,7 +27,7 @@ export function ShareImageDialog({ title, alt, fileName, draw, onClose }: { titl
         };
         // Draws what was on the page when Share was tapped.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [tries]);
+    }, [tries, drawKey]);
 
     const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob]);
     useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
@@ -65,7 +66,7 @@ export function ShareImageDialog({ title, alt, fileName, draw, onClose }: { titl
         >
             <div className="si">
                 {url ? (
-                    <img className="si__image" src={url} alt={alt} />
+                    <div className="si__stage"><img className="si__image" src={url} alt={alt} /></div>
                 ) : image === 'failed' ? (
                     <div className="si__wait">
                         <p>The picture didn’t load.</p>
@@ -78,6 +79,7 @@ export function ShareImageDialog({ title, alt, fileName, draw, onClose }: { titl
                         <LoadingIndicator />
                     </div>
                 )}
+                {url && options}
                 <p className="si__done" role="status">
                     {done}
                 </p>

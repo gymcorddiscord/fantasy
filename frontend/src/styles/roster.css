@@ -74,3 +74,13 @@
 @media (max-width: 360px) { .gds-dialog:has(.si) .gds-dialog__actions .gds-button { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; } }
 /* The smallest phones: the scores reach under the number, so it sits up beside the name. */
 @media (max-width: 384px) { .draft-page .dls__list .dl-rank { align-self: start; } }
+
+/* What the team picture shows */
+.so { width: 100%; max-width: 440px; }
+.so__label { margin: 8px 0; font-size: 14px; color: var(--text-secondary); }
+.so__score { display: flex; margin-bottom: 8px; }
+.so__score button { flex: 1; padding: 9px 0; }
+.so .an-switch { width: 100%; justify-content: space-between; }
+/* The picture's space stays the same size, so the choices don't move under a thumb. */
+.si:has(.so) .si__stage { --stage: clamp(260px, calc(100dvh - var(--test-banner-h, 0px) - 480px), 420px); width: 100%; height: var(--stage); display: flex; align-items: center; justify-content: center; }
+.si:has(.so) .si__image { max-height: 100%; }
