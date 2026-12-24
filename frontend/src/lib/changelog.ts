@@ -140,7 +140,8 @@ export const RELEASES: Release[] = [
     ] },
     { version: 'v0.3.138', date: '2026-12-24', changes: [
         'You can search the FAQ.',
-        'The FAQ now says how a draft works when your league isn\u2019t full.'
+        'The FAQ now says how a draft works when your league isn\u2019t full.',
+        'Updates has a clearer megaphone icon at the bottom of the page.'
     ], designFixes: [
         'On narrow phones, the week stays in the middle of the header.',
         'iPhones no longer zoom in when you tap a search box.'
