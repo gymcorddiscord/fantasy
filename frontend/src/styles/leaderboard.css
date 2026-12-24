@@ -78,3 +78,12 @@
 .lb-hint__close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -6px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .lb-hint__close:hover { color: var(--text-primary); }
 .lb-hint__close svg { width: 14px; height: 14px; }
+
+/* Who still needs a lineup, in the last 2 days before the lock */
+.lb-missing { display: flex; align-items: flex-start; line-height: 20px; gap: 8px; margin: 0; color: var(--text-secondary); font-size: 14px; }
+.lb-missing svg { flex: none; margin-top: 2px; color: var(--text-tertiary); }
+.lb-missing a { position: relative; white-space: nowrap; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.lb-nolineup { white-space: nowrap; padding-left: 8px; color: var(--text-tertiary); }
+.lb-nolineup svg { vertical-align: -2px; }
+.lb-missing a::after { content: ''; position: absolute; inset: -12px; } /* 44px to tap */
+.lb-nolineup .gds-tooltip { max-width: none; } /* one line, all inside its box */

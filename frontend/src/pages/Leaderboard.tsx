@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CloseIcon, LoadingIndicator, TrophyIcon } from 'gymcord-design-system';
 import { api, LeagueMembership } from '../lib/api';
@@ -16,6 +16,8 @@ import '../styles/leaderboard.css';
 import { BoardView, PairsChampion, PairsList, SidesList, VersusScore, ViewToggle } from '../components/GroupBoard';
 import { groupLabel, groupStandings, leagueGroups, weeksWon } from '../lib/groups';
 import { useInactiveTeams } from '../lib/inactiveTeams';
+import { useLineupsMissing } from '../lib/lineupsMissing';
+import { LineupsMissingNote, NoLineupMark } from '../components/LineupsMissing';
 
 /** Every whole number from a to b. Empty when b is smaller. */
 const range = (a: number, b: number) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
@@ -36,6 +38,9 @@ export function Leaderboard() {
     const [view, setView] = useState<BoardView>('groups');
     const inactive = useInactiveTeams(membership);
     const removed = (memberId: number) => Boolean(inactive.of(memberId)?.removed);
+
+    const missing = useLineupsMissing(season.phase === 'postseason' ? undefined : membership?.leagueId, season.week);
+    const missingNote = membership && <LineupsMissingNote count={missing.size} mine={missing.has(membership.id)} week={season.week} lock={season.lockAt} me={membership.id} />;
 
     // Newest week that has locked: standings only exist for locked weeks.
     const latestLocked = season.phase === 'preseason' ? 0 : season.phase === 'postseason' ? season.lastWeek : season.week - 1;
@@ -105,6 +110,8 @@ export function Leaderboard() {
                 membership={membership}
                 teams={teams}
                 practice={practiceAndDrop}
+                missing={missing}
+                note={missingNote}
             />
         );
     }
@@ -153,11 +160,12 @@ export function Leaderboard() {
             )}
 
             {grouped && <ViewToggle value={view} onChange={setView} options={[['groups', g.format === 'versus' ? 'Sides' : 'Pairs'], ['all', 'Individual']]} />}
+            {missingNote}
             {isMobile && <TeamHint />}
             {grouped && view === 'groups' ? (
                 <>
                     {g.format === 'versus' ? (
-                        <SidesList rows={gRows} me={membership.id} week={week} practice={practice} href={viewTeamHref} removed={removed} />
+                        <SidesList rows={gRows} me={membership.id} week={week} practice={practice} href={viewTeamHref} removed={removed} missing={missing} />
                     ) : (
                         <PairsList
                             rows={gRows}
@@ -165,6 +173,7 @@ export function Leaderboard() {
                             week={week}
                             href={viewTeamHref}
                             removed={removed}
+                            missing={missing}
                             mark={(rank) => <RankMark rank={rank} />}
                             move={(r) => <Movement by={r.movement} />}
                         />
@@ -185,7 +194,7 @@ export function Leaderboard() {
                                 <span className="lb-card__team">
                                     <span className="lb-card__name">
                                         <TeamBadge color1={row.team.color1} color2={row.team.color2} size="sm" />
-                                        <span className="lb-ellipsis">{row.team.teamName}</span>
+                                        <span className="lb-ellipsis">{row.team.teamName}<NoLineupMark show={missing.has(row.team.memberId)} you={row.team.memberId === membership.id} /></span>
                                         {removed(row.team.memberId) && <span className="lb-you">Removed</span>}
                                     </span>
                                     {grouped && <span className="lb-card__sub">{row.team.ownerName} · {groupName(row.team.memberId)}</span>}
@@ -240,7 +249,7 @@ export function Leaderboard() {
                                                 <TeamBadge color1={row.team.color1} color2={row.team.color2} size="sm" />
                                                 <span className="lb-team__text">
                                                     <span className="lb-team__name">
-                                                        {row.team.teamName}
+                                                        <span>{row.team.teamName}<NoLineupMark show={missing.has(row.team.memberId)} you={row.team.memberId === membership.id} /></span>
                                                         {mine && <span className="lb-you">You</span>}
                                                         {removed(row.team.memberId) && <span className="lb-you">Removed</span>}
                                                     </span>
@@ -370,11 +379,15 @@ function PracticeNote({ week }: { week: number }) {
 function PreseasonBoard({
     membership,
     teams,
-    practice
+    practice,
+    missing,
+    note
 }: {
     membership: LeagueMembership;
     teams: LeagueTeam[];
     practice: boolean;
+    missing: Set<number>;
+    note: ReactNode;
 }) {
     const g = leagueGroups(membership.league, teams);
     const drafted = !isPreDraft(membership.league);
@@ -384,22 +397,23 @@ function PreseasonBoard({
             <PreseasonCard membership={membership} title="Standings start when meet data comes in">
                 {practice && 'Week 1 is practice. You’ll see its standings here, but they don’t count toward the season total.'}
             </PreseasonCard>
+            {note}
             {g.format === 'versus' ? (
                 <div className="pre-sides">
                     {g.groups.map((side) => (
-                        <TeamsBefore key={side.id} name={side.name} teams={teams.filter((t) => g.of[t.memberId] === side.id)} me={membership.id} linked={drafted} />
+                        <TeamsBefore key={side.id} name={side.name} teams={teams.filter((t) => g.of[t.memberId] === side.id)} me={membership.id} missing={missing} linked={drafted} />
                     ))}
-                    {g.alone.length > 0 && <TeamsBefore name="No side yet" teams={g.alone} me={membership.id} linked={drafted} />}
+                    {g.alone.length > 0 && <TeamsBefore name="No side yet" teams={g.alone} me={membership.id} missing={missing} linked={drafted} />}
                 </div>
             ) : (
-                teams.length > 0 && <TeamsBefore teams={teams} me={membership.id} linked={drafted} sub={(t) => groupLabel(g, teams, t.memberId)} />
+                teams.length > 0 && <TeamsBefore teams={teams} me={membership.id} missing={missing} linked={drafted} sub={(t) => groupLabel(g, teams, t.memberId)} />
             )}
         </main>
     );
 }
 
 /** Teams before there are standings: the whole league, or one side of it under its name. */
-function TeamsBefore({ name, teams, me, linked, sub }: { name?: string; teams: LeagueTeam[]; me: number; linked: boolean; sub?: (t: LeagueTeam) => string | null }) {
+function TeamsBefore({ name, teams, me, missing, linked, sub }: { name?: string; teams: LeagueTeam[]; me: number; missing: Set<number>; linked: boolean; sub?: (t: LeagueTeam) => string | null }) {
     const list = (
         <ul className={`pre-teams${name ? '' : ' pre-teams--wide'}`}>
             {teams.map((t) => {
@@ -408,7 +422,7 @@ function TeamsBefore({ name, teams, me, linked, sub }: { name?: string; teams: L
                         <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
                         <span className="lb-team__text">
                             <span className="lb-team__name">
-                                {t.teamName}
+                                <span>{t.teamName}<NoLineupMark show={missing.has(t.memberId)} you={t.memberId === me} /></span>
                             </span>
                             <span className="lb-team__owner">{[t.ownerName, sub?.(t)].filter(Boolean).join(' · ')}</span>
                         </span>
