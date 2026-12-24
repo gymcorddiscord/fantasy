@@ -112,7 +112,7 @@
     color: var(--text-primary);
 }
 .lu-ribbon--urgent .lu-ribbon__state strong {
-    color: var(--warning);
+    color: var(--warn-text);
 }
 .lu-ribbon__aside {
     text-align: right;
