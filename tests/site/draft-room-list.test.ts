@@ -1,0 +1,140 @@
+import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
+import { problems } from './axe';
+import { expect, fitsAcross, test } from './fixtures';
+
+test.use({ moment: 'preseason' });
+
+/** A live draft under way with four teams: two on each side in a Versus league. The host picks last. */
+async function underWay(db: any, visit: any, settings: object = {}) {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), {
+        format: 'versus', side_names: ['Sun', 'Moon'], draft_style: 'live', draft_order: 'snake', random_draft_order: false,
+        autodraft_start_at: '2026-12-28T17:00:00Z', up_count: 2, count_score: 1, ...settings
+    });
+    const teams = [league.host];
+    for (const name of ['Jo', 'Kim', 'Lee']) teams.push(await addTeam(db, league, await addPlayer(db, name)));
+    if (!('format' in settings)) {
+        await db.query(`select set_config('gymcord.groups', 'on', false)`);
+        for (const [i, t] of teams.entries()) await db.query('update league_members set group_no = $2 where id = $1', [t.id, 1 + (i % 2)]);
+        await db.query(`select set_config('gymcord.groups', '', false)`);
+    }
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g - 60 from generate_series(61, 75) g', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start now' }).click();
+    await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
+    return { league, teams, page };
+}
+const listed = async (db: any, id: number) => (await db.query('select gymnast_id from draft_list_entries where league_member_id = $1', [id])).rows.length;
+
+test('clearing the draft list asks first and can be undone', async ({ visit, db }) => {
+    const { league, page } = await underWay(db, visit);
+    await page.getByRole('tab', { name: /^Draft list/ }).click();
+    const clear = page.getByRole('button', { name: 'Clear list' });
+    await clear.click();
+    const ask = page.getByRole('region', { name: 'Clear your draft list?' });
+    await ask.getByRole('button', { name: 'Keep my list' }).click();
+    await expect(page.locator('.ld-mylist li')).toHaveCount(15);
+    await clear.click();
+    await page.waitForTimeout(500);
+    await ask.getByRole('button', { name: 'Clear list' }).click();
+    await expect(page.getByText('Cleared your list')).toBeVisible();
+    await expect.poll(() => listed(db, league.host.id)).toBe(0);
+    await expect(clear).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(() => listed(db, league.host.id)).toBe(15);
+    await expect(page.locator('.ld-mylist li').first()).toContainText('Ada Dale');
+});
+
+test('the box for a new number is no bigger than the number', async ({ visit, db }) => {
+    const { page } = await underWay(db, visit);
+    await page.getByRole('tab', { name: /^Draft list/ }).click();
+    const row = page.locator('.ld-mylist li').nth(2);
+    const name = (await row.locator('.tr-g__name').boundingBox())!;
+    await row.getByRole('button', { name: /^Number 3,/ }).click();
+    const box = page.getByRole('textbox', { name: /^New spot for/ });
+    expect((await box.boundingBox())!.width).toBeLessThan(60);
+    // Nothing beside it moves.
+    expect(Math.abs((await row.locator('.tr-g__name').boundingBox())!.x - name.x)).toBeLessThan(1);
+    await box.fill('1');
+    await box.press('Enter');
+    await expect(page.locator('.ld-mylist li').first()).toContainText('Cleo Dale');
+});
+
+test('the autopick explanation is on top of everything, all of it on screen', async ({ visit, db }, info) => {
+    const { page } = await underWay(db, visit);
+    await page.getByRole('tab', { name: /^Draft list/ }).click();
+    const help = page.getByRole('button', { name: 'What is autopick?' });
+    await (info.project.name === 'phone' ? help.click() : help.hover());
+    const tip = page.getByRole('tooltip');
+    await expect(tip).toBeVisible();
+    expect(
+        await tip.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            const corners = [[r.left + 8, r.top + 8], [r.right - 8, r.top + 8], [r.left + 8, r.bottom - 8], [r.right - 8, r.bottom - 8]];
+            return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && corners.every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+        })
+    ).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(tip).toHaveCount(0);
+});
+
+test('a Versus side shows its teams’ scoring potential added up', async ({ visit, db }) => {
+    const { league, teams, page } = await underWay(db, visit);
+    await page.locator('.tr-fa').getByRole('button', { name: /^Draft [A-Z]/ }).first().click();
+    await page.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
+    await expect.poll(async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n)).toBe(1);
+    await page.getByRole('tab', { name: 'Team', exact: true }).click();
+    await page.getByRole('tab', { name: 'Sun Team' }).click();
+    await expect(page.locator('.ld-teampick button').first()).toHaveText(/Sun Team \(your side\)/);
+    const rows = page.locator('.ld-sideteams li');
+    await expect(rows).toHaveCount(2);
+    const each = (await page.locator('.ld-sideteams__score').allTextContents()).map((t) => Number(t) || 0);
+    expect(Number(await page.locator('.sp__head strong').textContent())).toBeCloseTo(each[0] + each[1], 1);
+    expect(each[0]).toBeGreaterThan(0);
+    await fitsAcross(page);
+    expect(await problems(page, 'side')).toEqual([]);
+    await rows.filter({ hasText: teams[2].player.name }).getByRole('button').click();
+    await expect(page.locator('.ld-teampick button').first()).toContainText(teams[2].player.name);
+    // On a teammate's team neither is on. My Team goes back to yours.
+    const mine = page.getByRole('tab', { name: 'My Team' });
+    await expect(mine).toHaveAttribute('aria-selected', 'false');
+    await mine.click();
+    await expect(mine).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.ld-teampick button').first()).toContainText('(you)');
+});
+
+test('no sides to look at in a Solo league', async ({ visit, db }) => {
+    for (const settings of [{ format: 'solo' }]) {
+        const { page } = await underWay(db, visit, settings);
+        await page.getByRole('tab', { name: 'Team', exact: true }).click();
+        await expect(page.locator('.ld-teampick')).toBeVisible();
+        await expect(page.getByRole('tab', { name: 'My Team' })).toHaveCount(0);
+    }
+});
+
+test('a search says who drafted someone who’s gone', async ({ visit, db }) => {
+    const { league, page } = await underWay(db, visit);
+    const draft = page.locator('.tr-fa').getByRole('button', { name: /^Draft [A-Z]/ }).first();
+    const name = (await draft.getAttribute('aria-label'))!.replace('Draft ', '');
+    await draft.click();
+    await page.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
+    await expect.poll(async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n)).toBe(1);
+    await page.getByPlaceholder('Search by name or school').fill(name);
+    const gone = page.getByRole('list', { name: 'Already drafted' }).getByRole('listitem');
+    await expect(gone).toHaveCount(1);
+    await expect(gone).toContainText('Drafted by you');
+    await expect(gone.getByText('Yours')).toBeVisible();
+    expect(await gone.getByRole('button').evaluate((x) => getComputedStyle(x).textDecorationLine)).toBe('line-through');
+    await fitsAcross(page);
+});
+
+test('clearing the list on the Draft tab', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 1, 1), ($1, 4, 2)', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await page.getByRole('button', { name: 'Clear list' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Clear list' }).click();
+    await expect.poll(() => listed(db, league.host.id)).toBe(0);
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(() => listed(db, league.host.id)).toBe(2);
+});

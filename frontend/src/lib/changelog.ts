@@ -41,6 +41,16 @@ export const RELEASES: Release[] = [
         'In Versus and Duel leagues, a missed lineup no longer sinks your partner or your side. When the week locks, the site fills any event a player left empty with their top healthy gymnasts. Lineups shows which events it filled.',
         'Versus and Duel leagues no longer remove a team for missing 3 lineups in a row.'
     ] },
+    { version: 'v0.3.145', date: '2026-12-24', changes: [
+        'You can clear your whole draft list at once, during a live draft or on the Draft tab. It asks first, and you can undo it.',
+        'In a Versus league\u2019s live draft, the Team tab can show your whole side, by its name: its scoring potential, and what each team adds to it.',
+        'In a live draft, searching the draft pool for someone who\u2019s gone now shows her crossed out, with who drafted her.',
+        'Draft pool has a new icon, and your team\u2019s events sit above the tabs.'
+    ], designFixes: [
+        'When you tap a number in your draft list to change it, the box is the size of the number instead of the whole row.',
+        'The dots and numbers in your draft list line up, with less space between them.',
+        'The question mark beside Autopick for me has a clearer icon, and its explanation isn\u2019t cut off on computers anymore.'
+    ] },
     { version: 'v0.3.143', date: '2026-12-24', fixes: [
         'In a live draft on a phone, the sound for your turn works again after you switch apps or lock your screen. Before, it stayed off until you tapped the page.'
     ] },

@@ -47,7 +47,7 @@
     /* As wide as it can be with vault starting right under the name. */
     .roster-page--ready .dls { --ev-gap: clamp(8px, calc((100vw - 126px - 4 * var(--ev)) / 3), 38px); }
     /* The draft list also has a number on each row, so there vault starts under the logo. */
-    .draft-page .dls { --ev-gap: clamp(4px, calc((100vw - 180px - 4 * var(--ev)) / 3), 38px); }
+    .draft-page .dls { --ev-gap: clamp(4px, calc((100vw - 210px - 4 * var(--ev)) / 3), 38px); }
     .roster-page--ready .dls { --ev-end: 36px; padding: 16px 12px 16px 16px; }
     .roster-page--ready .tr-g:has(.tr-g__evs) { grid-template-columns: auto minmax(0, 1fr); }
     .roster-page--ready .tr-g:has(.tr-g__evs) > :first-child { align-self: center; }
