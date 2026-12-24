@@ -41,6 +41,12 @@ export async function findEmoji(discord: Discord, guildId: string, name: string)
     return e ? `<${e.animated ? 'a' : ''}:${e.name}:${e.id}>` : null;
 }
 
+/** The role the weekly lineup reminder mentions. Null if there isn't exactly one by that name. */
+export async function findLineupRole(discord: Discord, guildId: string): Promise<{ id: string; mentionable: boolean } | null> {
+    const found = ((await discord('GET', `/guilds/${guildId}/roles`)) as any[]).filter((r) => r.id !== guildId && words(r.name) === 'lineup reminders');
+    return found.length === 1 ? found[0] : null;
+}
+
 const NEEDED: [string, bigint][] = [
     ['View Channels', 1n << 10n],
     ['Send Messages', 1n << 11n],
@@ -51,6 +57,7 @@ const NEEDED: [string, bigint][] = [
     ['Pin Messages', 1n << 51n]
 ];
 const ADMIN = 1n << 3n;
+const MENTION_ANY_ROLE = 1n << 17n;
 
 /** A yes/no health check. Gives away no names or ids. */
 export async function checkSetup(discord: Discord, testChannelId: string | null = null, liveChannelId: string | null = null) {
@@ -73,12 +80,15 @@ export async function checkSetup(discord: Discord, testChannelId: string | null 
         apply(over.filter((o) => o.id === me.id));
         return p;
     };
+    const lineupRole = await findLineupRole(discord, place.guildId);
     const missing = (p: bigint, need = NEEDED) => (p & ADMIN ? [] : need.filter(([, bit]) => !(p & bit)).map(([name]) => name));
     return {
         categoryFound: place.categoryId !== null,
         reminderEmojiFound: (await findEmoji(discord, place.guildId, REMINDER_EMOJI).catch(() => null)) !== null,
         missingInServer: missing(server),
         missingInTestChannel: missing(await inside(place.testChannelId).catch(() => 0n), NEEDED.slice(0, 4)),
+        lineupRoleFound: lineupRole !== null,
+        canMentionLineupRole: lineupRole !== null && (lineupRole.mentionable || (liveChannelId !== null && ((await inside(liveChannelId).catch(() => 0n)) & (ADMIN | MENTION_ANY_ROLE)) !== 0n)),
         // Null: the live site has no channel set.
         missingInLiveChannel: liveChannelId ? missing(await inside(liveChannelId).catch(() => 0n), NEEDED.slice(0, 4)) : null,
         missingInCategory: place.categoryId ? missing(await inside(place.categoryId).catch(() => 0n)) : null

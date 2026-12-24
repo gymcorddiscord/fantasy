@@ -193,6 +193,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <p>
                             Every {lock.day} at {lock.time}. Week 1 locks {formatLock(week1)}. Once a week locks, you can’t change it, and you can see everyone else’s lineup.
+                            The bot also posts a reminder in #fantasy on Discord every Thursday at 6 PM ET during the season.
                         </p>
                     )
                 },

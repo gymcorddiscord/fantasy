@@ -10,12 +10,13 @@
 //   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
 //   { action: 'remind_drafts' }                                               on a schedule: drafts about to start. The database says which ones, and when
 //   { action: 'spots_left' }                                                  on a schedule: leagues with open spots minutes before their draft
+//   { action: 'remind_lineups' }                                              on Thursday evenings: remind everyone to set lineups. The database says if it's time
 //   { action: 'check' }                                                       anyone: is the bot set up right?
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, draftReminder, fullMessage, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type LeagueState, type TurnState } from './message.ts';
-import { checkSetup, findEmoji, findPlace, REMINDER_EMOJI, type Place } from './server.ts';
+import { announcement, channelName, draftReminder, fullMessage, lineupReminder, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type LeagueState, type LineupReminder, type TurnState } from './message.ts';
+import { checkSetup, findEmoji, findLineupRole, findPlace, REMINDER_EMOJI, type Place } from './server.ts';
 
 export interface Config {
     supabaseUrl: string;
@@ -399,6 +400,28 @@ export function makeHandler(cfg: Config) {
         for (const id of (await rpc('spots_left_claim', {})) ?? []) await sync(id).catch((e) => console.warn(`League ${id}: couldn't update its posts.`, String(e)));
     }
 
+    /** The weekly reminder in the fantasy channel. The database hands each week out once, so extra calls do nothing. */
+    async function remindLineups(): Promise<void> {
+        const r: LineupReminder | null = await rpc('lineup_reminder_claim', {});
+        if (!r) return;
+        try {
+            const channel = r.test ? (await where()).testChannelId : r.channel_id;
+            // A missing role or a slow answer never holds up the reminder: it goes out without the mention.
+            const role = await Promise.race([
+                where().then((p) => findLineupRole(discord, p.guildId)).catch((e) => (console.warn("Couldn't look up the reminder's role.", String(e)), null)),
+                new Promise<null>((ok) => setTimeout(ok, 5000, null))
+            ]);
+            await discord('POST', `/channels/${channel}/messages`, lineupReminder(r, `${cfg.siteUrl}${r.test ? 'beta/' : ''}`, role?.id ?? null));
+        } catch (e) {
+            console.error(`Couldn't post the Week ${r.week} lineup reminder.`, String(e));
+            if (!r.test) await rpc('lineup_reminder_not_sent', { p_season: r.season, p_week: r.week });
+            throw e;
+        }
+        // Tried again if it fails, because a week that isn't marked as sent goes out a second time.
+        const sent = () => rpc('lineup_reminder_sent', { p_season: r.season, p_week: r.week });
+        if (!r.test) await sent().catch(sent).catch(sent);
+    }
+
     async function clearOverdue(): Promise<void> {
         for (const id of (await rpc('discord_overdue', {})) ?? []) await sync(id);
     }
@@ -444,6 +467,10 @@ export function makeHandler(cfg: Config) {
             }
             if (b.action === 'turns') {
                 await tellTurns();
+                return answer({ ok: true });
+            }
+            if (b.action === 'remind_lineups') {
+                await remindLineups();
                 return answer({ ok: true });
             }
             const user = await signedIn(req);
