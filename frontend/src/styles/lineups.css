@@ -682,11 +682,6 @@
 .lu-key li { display: inline-flex; align-items: center; gap: 6px; }
 .lu-key b { font-family: 'Space Mono', monospace; font-weight: 400; color: var(--text-secondary); }
 .lu-key__corner { border-top: 8px solid var(--text-tertiary); border-left: 8px solid transparent; }
-.lu-team { margin: 0 0 4px; font-size: 14px; color: var(--text-secondary); }
-.lu-team { display: flex; align-items: baseline; gap: 6px; }
-.lu-team strong { font-size: 18px; color: var(--text-primary); }
-.lu-team .lu-save { margin-left: auto; padding-left: 6px; flex: none; }
-
 .lu-empty {
     text-align: center;
     padding: 56px 16px;
@@ -899,6 +894,10 @@
 .lu-marks .lu-legend { margin: 4px 0 0; }
 
 .lu-ribbon__state { flex-wrap: nowrap; }
+/* The countdown and "Saved" share one spot, so nothing below moves when they swap. */
+.lu-left { display: inline-grid; white-space: nowrap; }
+.lu-left > * { grid-area: 1 / 1; }
+.lu-left .is-hidden { visibility: hidden; }
 .lu-ribbon__state svg { flex: none; }
 
 /* Once, after the draft */

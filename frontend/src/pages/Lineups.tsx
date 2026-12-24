@@ -666,6 +666,7 @@ export function Lineups() {
 
     return (
         <main className={`page page--wide lu${isMobile ? ' lu--mobile' : ''}`}>
+            <h1 className="sr-only">Lineups, {viewing.teamName}</h1>
             {!isOwnTeam && (
                 <div className="lu-viewing">
                     <TeamBadge color1={viewing.teamColor1} color2={viewing.teamColor2} teamName={viewing.teamName} size="sm" />
@@ -689,13 +690,6 @@ export function Lineups() {
             )}
 
             {!(isPreDraft(league) && roster.length === 0) && (
-                <>
-                {isMobile && isOwnTeam && (
-                    <p className="lu-team">
-                        <strong>{viewing.teamName}</strong> <span>{league.name}</span>
-                        {editable && <SaveState saving={saving} savedAt={savedAt} />}
-                    </p>
-                )}
                 <WeekRibbon
                     season={season.season}
                     week={viewedWeek}
@@ -703,11 +697,11 @@ export function Lineups() {
                     results={results}
                     upCount={upCount}
                     counts={counts}
-                    showSave={editable && !isMobile}
+                    showSave={editable}
+                    isMobile={isMobile}
                     saving={saving}
                     savedAt={savedAt}
                 />
-                </>
             )}
 
             {roster.length === 0 && inactive.of(viewing.id)?.removed ? (
@@ -1082,12 +1076,20 @@ function WeekRibbon(props: {
     results: WeekBreakdown | null;
     upCount: number;
     counts: Record<Event, number>;
-    /** Phones show it beside the team name, where there's room. */
     showSave: boolean;
+    /** Phones have no room beside the lock time, so "Saved" takes the countdown's place for a moment. */
+    isMobile: boolean;
     saving: boolean;
     savedAt: Date | null;
 }) {
-    const { season, week, status, results, showSave, saving, savedAt } = props;
+    const { season, week, status, results, showSave, isMobile, saving, savedAt } = props;
+    const [justSaved, setJustSaved] = useState(false);
+    useEffect(() => {
+        setJustSaved(savedAt !== null);
+        const timer = setTimeout(() => setJustSaved(false), 3000);
+        return () => clearTimeout(timer);
+    }, [savedAt]);
+    const saveNote = showSave && isMobile ? (saving ? 'Saving' : justSaved ? 'Saved' : null) : null;
     const lock = lockAt(season, week);
     const msLeft = lock.getTime() - now().getTime();
     const urgent = status === 'open' && msLeft < 24 * 3600 * 1000;
@@ -1097,7 +1099,11 @@ function WeekRibbon(props: {
             <div className="lu-ribbon__state">
                 {status === 'open' ? (
                     <span>
-                        Locks {formatLock(lock)} · <strong>{formatCountdown(msLeft)}</strong> left
+                        Locks {formatLock(lock)} ·{' '}
+                        <span className="lu-left">
+                            <span className={saveNote ? 'is-hidden' : undefined}><strong>{formatCountdown(msLeft)}</strong> left</span>
+                            {saveNote && <span aria-hidden="true">{saveNote}</span>}
+                        </span>
                     </span>
                 ) : (
                     <>
@@ -1106,7 +1112,7 @@ function WeekRibbon(props: {
                     </>
                 )}
             </div>
-            <div className="lu-ribbon__aside">
+            <div className={`lu-ribbon__aside${showSave && isMobile ? ' sr-only' : ''}`}>
                 {results ? (
                     <span className="lu-ribbon__score">
                         {fmtScore(results.total)}

@@ -22,6 +22,22 @@ test('Changing event on a phone starts at the top of the list, and rows leave ou
     expect(await gap()).toBeLessThan(30);
 });
 
+test('Your own lineup leaves out the names the header has, and still says when it saves', async ({ visit, db, isMobile }) => {
+    const { host } = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 6, up_count: 3, count_score: 2 });
+    await addGymnasts(db, host, TWENTY.slice(0, 6));
+    const page = await visit(`/leagues/${host.id}/lineups`, host.player);
+    await expect(page.getByRole('heading', { level: 1 }), 'only screen readers get the title').toHaveText(/^Lineups, /);
+    const lock = page.locator('.lu-ribbon__state');
+    await expect(lock).toHaveText(/^Locks .+ left$/);
+    await expect(page.locator('main').getByText(host.name, { exact: true })).toHaveCount(0);
+    if (!isMobile) return;
+    await page.locator('.lu-mrow .lu-pick').first().click();
+    await expect(lock.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(lock.getByText(/ left$/).last()).toBeHidden();
+    await expect(lock.getByText('Saved', { exact: true }), 'the countdown comes back').toHaveCount(0, { timeout: 6000 });
+    await expect(lock.getByText(/ left$/).last()).toBeVisible();
+});
+
 test.describe('before the season', () => {
     test.use({ moment: 'preseason' });
     test('Last season is said once instead of marked on every score', async ({ visit, db }) => {
