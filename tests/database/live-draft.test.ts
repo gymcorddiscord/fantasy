@@ -106,3 +106,15 @@ describe('during a live draft', () => {
         await expect(t.as(late, `insert into league_members (league_id, user_id, team_name) values ($1, $2, 'Late')`, [league.id, late.id])).rejects.toThrow(/draft/);
     });
 });
+
+it('starts without a full league, and someone can join with an empty roster once it’s over', async () => {
+    await t.db.query('update leagues set max_teams = 10 where id = $1', [league.id]);
+    await call(host, 'live_draft_start', league.id);
+    for (let n = 0; n < 15; n++) await call(teams[seatForPick(n, 3, 'snake')].player, 'live_draft_pick', league.id, n, 200 + n);
+    const late = await addPlayer(t.db, 'Late');
+    await t.as(late, `select join_league($1, 'Late', '#dc2626', '#f5f5fa')`, [league.join_code]);
+    const team = await t.value('select id from league_members where league_id = $1 and user_id = $2', [league.id, late.id]);
+    expect(await t.value('select count(*)::int from roster_gymnasts where league_member_id = $1', [team])).toBe(0);
+    await t.as(late, 'insert into roster_gymnasts (league_id, league_member_id, gymnast_id) values ($1, $2, 99)', [league.id, team]);
+    expect(await t.value('select count(*)::int from roster_gymnasts where league_member_id = $1', [team])).toBe(1);
+});

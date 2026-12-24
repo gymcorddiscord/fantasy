@@ -26,6 +26,7 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 .gds-dialog__close svg { width: var(--x-close); height: var(--x-close); }
 /* The circle stays small enough for the search box. The area around it takes taps too. */
 .gds-searchbar { padding-right: 6px; }
+@media (max-width: 760px) { .gds-searchbar__input { font-size: 16px; } } /* iPhones zoom in on anything smaller */
 .gds-searchbar__clear { position: relative; width: 32px; height: 32px; color: var(--text-primary); }
 .gds-searchbar__clear::after { content: ''; position: absolute; inset: -6px; }
 .gds-searchbar__clear svg { width: 20px; height: 20px; }

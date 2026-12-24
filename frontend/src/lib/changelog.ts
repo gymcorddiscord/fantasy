@@ -70,6 +70,16 @@ export const RELEASES: Release[] = [
         'Tags on Trades like Won, Declined and Waiting are easier to read, and so are injury notes. A long-term injury now stands out in red, a day-to-day one in amber.',
         'Join a league and Copy partner link now show a link icon everywhere. Autodraft, Rename team, Hide taken gymnasts and Credits have new icons that fit them better.'
     ] },
+    { version: 'v0.3.138', date: '2026-12-24', changes: [
+        'You can search the FAQ.',
+        'The FAQ now says how a draft works when your league isn\u2019t full.'
+    ], designFixes: [
+        'On narrow phones, the week stays in the middle of the header.',
+        'iPhones no longer zoom in when you tap a search box.'
+    ], fixes: [
+        'Some FAQ answers were out of date or missing details, so we fixed the ones on changing your team, waivers, missing a live draft, and getting a side or a partner.',
+        'Pages download a little less: the font for accented letters only loads when a page shows one.'
+    ] },
     { version: 'v0.3.136', date: '2026-12-24', changes: [
         'NQS is now right under Average in the list of scores to show on Lineups.'
     ] },

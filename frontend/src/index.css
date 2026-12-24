@@ -3106,7 +3106,7 @@ html { overscroll-behavior-y: none; }
 
 /* ---------- FAQ (uses the .cl-more fold) ---------- */
 
-.faq { display: flex; flex-direction: column; gap: 32px; max-width: 680px; }
+.faq { display: flex; flex-direction: column; gap: 32px; margin-top: 16px; max-width: 680px; }
 .faq__group { margin: 0 0 8px; font-size: 16px; }
 .faq__item:last-child { border-bottom: 1px solid var(--border-subtle); }
 .faq__item > summary { padding: 8px 0; box-sizing: border-box; font-size: 16px; font-weight: 400; line-height: 1.4; }
@@ -3115,6 +3115,7 @@ html { overscroll-behavior-y: none; }
 .faq__answer p + p { margin-top: 8px; }
 .faq__answer ul { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding-left: 20px; }
 .faq__answer strong { color: var(--text-primary); }
+.faq__none { margin: 0; color: var(--text-secondary); }
 
 /* ---------- Why Gymcord Fantasy? ---------- */
 
