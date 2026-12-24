@@ -934,3 +934,16 @@
 .lu-mrow .lu-placeholder { width: 32px; height: 32px; }
 .lu-matrix tbody .lu-row--placeholder { border-top: 1px solid var(--border-subtle); }
 .lu-row--placeholder small { display: block; font-size: 12px; color: var(--text-tertiary); }
+
+/* ---- projected total ---- */
+.lu-proj { position: relative; display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.lu-proj .help-tip { margin: -8px 0 -8px -8px; }
+.lu-proj__num { margin-left: 2px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.lu-proj__change { position: absolute; left: 100%; margin-left: 6px; color: var(--text-secondary); opacity: 0; transition: opacity 0.2s; }
+.lu-proj__change.is-on { opacity: 1; }
+/* Its tabs sit in .lu-evtabs' own columns. */
+.lu-evtabs__events { display: contents; }
+.lu-evtabs .lu-proj { grid-column: 1 / -1; justify-self: center; height: 32px; }
+.lu-head-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* Room for the change, so it isn't cut off at the edge of the column. */
+.lu-head-name .lu-proj { margin-right: 56px; }

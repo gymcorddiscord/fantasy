@@ -6,8 +6,9 @@ import { DraftIcon } from './DraftIcons';
 const EDGE = 16;
 
 /** A small "?" that explains the control beside it: on hover or keyboard focus, or with a tap on phones. The
- * explanation is drawn on top of the whole page, so a scrolling panel can't cut it off. */
-export function HelpTip({ label, children }: { label: string; children: ReactNode }) {
+ * explanation is drawn on top of the whole page, so a scrolling panel can't cut it off. `quiet` draws a thin,
+ * soft "i" in its place. */
+export function HelpTip({ label, quiet = false, children }: { label: string; quiet?: boolean; children: ReactNode }) {
     const [open, setOpen] = useState(false);
     const id = useId();
     const wrapRef = useRef<HTMLSpanElement>(null);
@@ -51,7 +52,7 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
 
     return (
         <span
-            className="help-tip"
+            className={`help-tip${quiet ? ' help-tip--quiet' : ''}`}
             ref={wrapRef}
             onPointerEnter={(e) => e.pointerType === 'mouse' && setOpen(true)}
             onPointerLeave={(e) => e.pointerType === 'mouse' && setOpen(false)}
@@ -67,7 +68,7 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
                 // Hovering already opened it for a mouse, so a click shouldn't close it.
                 onClick={() => setOpen(byMouse.current || !open)}
             >
-                <DraftIcon name="question" size={18} />
+                <DraftIcon name={quiet ? 'info' : 'question'} size={18} />
             </button>
             {open &&
                 createPortal(

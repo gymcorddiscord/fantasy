@@ -63,6 +63,7 @@ import { GymnastSheet } from '../components/GymnastSheet';
 import { ShareRosterButton } from '../components/ShareRosterButton';
 import { ShareWeekButton } from '../components/ShareWeekButton';
 import { ShareRosterDialog } from '../components/ShareRosterDialog';
+import { ProjectedTotal } from '../components/ProjectedTotal';
 import { LineupIcon } from '../components/LineupIcons';
 import { Sparkline } from '../components/Sparkline';
 import { TeamBadge } from '../components/TeamBadge';
@@ -73,6 +74,9 @@ import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useInactiveTeams } from '../lib/inactiveTeams';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { SCORE_CHOICES, type ViewMetric } from '../components/scoreChoices';
+import { useClubHighs } from '../lib/clubHighs';
+import { freshmenOnly } from '../lib/draftPool';
+import { projectTotal } from '../lib/projected';
 import { fetchLockedRoster } from '../lib/bestPossible';
 import '../styles/lineups.css';
 
@@ -599,6 +603,21 @@ export function Lineups() {
         [allLastSeason, valueOf]
     );
 
+    // Only a league of freshmen needs these, until their first college scores.
+    const freshmenLeague = freshmenOnly(league?.poolLimit ?? null);
+    const clubHighs = useClubHighs(freshmenLeague && editable);
+    const projection = useMemo(
+        () =>
+            projectTotal({
+                able: roster.filter(({ gymnast: g }) => g.injuryStatus !== 'long_term' && !statusFor(g).bye).map((r) => r.gymnastId),
+                selections,
+                metrics,
+                countScore,
+                clubHighs: freshmenLeague ? clubHighs : undefined
+            }),
+        [roster, statusFor, selections, metrics, countScore, freshmenLeague, clubHighs]
+    );
+
     const hasTrends = useMemo(() => [...recent.values()].some((s) => s.length >= 2), [recent]);
 
     function toggleTrends() {
@@ -666,6 +685,8 @@ export function Lineups() {
     const hasAny = [...selections.values()].some((s) => s.size > 0);
     const totalUp = EVENTS.reduce((a, e) => a + counts[e], 0);
     const hiddenPicks = !isOwnTeam && !locked;
+    // A new one for each lineup, and once Level 10 highs load, so only the player's own changes show as a change.
+    const projected = editable ? <ProjectedTotal key={`${viewing.id}:${viewedWeek}:${clubHighs.size}`} projection={projection} countScore={countScore} /> : null;
     // A second tap on a heading goes back to the team's own order.
     const sortBy = (key: SortKey) => setSortKey((cur) => (cur === key ? 'custom' : key));
 
@@ -807,6 +828,7 @@ export function Lineups() {
                             flaggedEvents={flaggedEvents}
                             onToggle={toggle}
                             onOpen={setSheetGymnast}
+                            projected={projected}
                         />
                     ) : (
                         <div className={`lu-matrix-card${highlight ? ` lu-matrix-card--hl lu-matrix-card--hl-${highlight}` : ''}`}>
@@ -814,7 +836,14 @@ export function Lineups() {
                                 <thead>
                                     <tr>
                                         <th className="lu-matrix__name-col" aria-sort={sortKey === 'name' ? 'ascending' : undefined}>
-                                            {results ? 'Gymnast' : <SortHeading label="Gymnast" on={sortKey === 'name'} onClick={() => sortBy('name')} />}
+                                            {results ? (
+                                                'Gymnast'
+                                            ) : (
+                                                <span className="lu-head-name">
+                                                    <SortHeading label="Gymnast" on={sortKey === 'name'} onClick={() => sortBy('name')} />
+                                                    {projected}
+                                                </span>
+                                            )}
                                         </th>
                                         {EVENTS.map((e) => (
                                             <th key={e} className="lu-matrix__event-col" aria-sort={sortKey === e ? 'descending' : undefined}>
@@ -1358,8 +1387,9 @@ function MobileList(props: {
     flaggedEvents: Set<Event>;
     onToggle: (g: Gymnast, e: Event) => void;
     onOpen: (g: Gymnast) => void;
+    projected: ReactNode;
 }) {
-    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
+    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen, projected } = props;
     // Every event starts from its first gymnast, not from wherever the last one was scrolled to.
     const listRef = useRef<HTMLDivElement>(null);
     const openEvent = (e: Event) => {
@@ -1418,25 +1448,28 @@ function MobileList(props: {
 
     return (
         <div className="lu-mobile" ref={listRef}>
-            <div className="lu-evtabs" role="tablist" aria-label="Event">
-                {EVENTS.map((e) => (
-                    <button key={e} type="button" role="tab" aria-selected={e === event} className={`lu-evtab${e === event ? ' lu-evtab--on' : ''}`} onClick={() => openEvent(e)}>
-                        <span className="lu-evtab__label">{EVENT_LONG[e]}</span>
-                        {results ? (
-                            <span className="lu-evtab__sub">{fmtScore(results.events[e].total)}</span>
-                        ) : hidePicks ? null : (
-                            <span className={`lu-evtab__sub lu-evtab__sub--${counts[e] === upCount ? 'full' : 'open'}`}>
-                                {counts[e]}/{upCount}
-                                {flaggedEvents.has(e) && (
-                                    <>
-                                        <i className="lu-dot" aria-hidden="true" />
-                                        <span className="sr-only">, someone up is injured or on a bye week</span>
-                                    </>
-                                )}
-                            </span>
-                        )}
-                    </button>
-                ))}
+            <div className="lu-evtabs">
+                <div className="lu-evtabs__events" role="tablist" aria-label="Event">
+                    {EVENTS.map((e) => (
+                        <button key={e} type="button" role="tab" aria-selected={e === event} className={`lu-evtab${e === event ? ' lu-evtab--on' : ''}`} onClick={() => openEvent(e)}>
+                            <span className="lu-evtab__label">{EVENT_LONG[e]}</span>
+                            {results ? (
+                                <span className="lu-evtab__sub">{fmtScore(results.events[e].total)}</span>
+                            ) : hidePicks ? null : (
+                                <span className={`lu-evtab__sub lu-evtab__sub--${counts[e] === upCount ? 'full' : 'open'}`}>
+                                    {counts[e]}/{upCount}
+                                    {flaggedEvents.has(e) && (
+                                        <>
+                                            <i className="lu-dot" aria-hidden="true" />
+                                            <span className="sr-only">, someone up is injured or on a bye week</span>
+                                        </>
+                                    )}
+                                </span>
+                            )}
+                        </button>
+                    ))}
+                </div>
+                {projected}
             </div>
             {groups.map((g) =>
                 g.title === null ? (

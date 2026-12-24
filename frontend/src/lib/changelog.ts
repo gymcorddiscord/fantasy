@@ -111,6 +111,9 @@ export const RELEASES: Release[] = [
         'A list you pasted was lost if you tapped Done before adding it. Done is gone from that step, and closing it asks first.',
         'In a live draft, names you pasted stay in the box when you switch tabs.'
     ] },
+    { version: 'v0.3.173', date: '2026-12-24', changes: [
+        'While you set a lineup, you see its projected total, and how much each change adds or takes away. It\u2019s a guess from averages, and the information symbol beside it says how it\u2019s worked out.'
+    ] },
     { version: 'v0.3.172', date: '2026-12-24', changes: [
         'The draft board shows every team\u2019s scoring potential, during a live draft and after it. In hard mode it stays hidden until the draft ends.',
         'Draft results has the draft board too, also for autodrafts. On phones you get every team\u2019s scoring potential above the picks.'
