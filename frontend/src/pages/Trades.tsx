@@ -44,7 +44,7 @@ export const ContribContext = createContext<Map<number, number>>(new Map());
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { DraftIcon } from '../components/DraftIcons';
 import { injuryLabel } from '../lib/injury';
-import { DRAFT_ROOM_FILTER, DRAFT_SORTS, passesPoolFilter, PoolFilters, type PoolSort } from '../components/PoolFilters';
+import { DRAFT_ROOM_FILTER, DRAFT_SORTS, hiddenByInjury, InjuredButton, InjuredMatches, passesPoolFilter, PoolFilters, type PoolSort } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useDialogFeedback } from '../components/DialogFeedback';
 import { PreseasonCard } from '../components/PreseasonCard';
@@ -852,12 +852,12 @@ export function FreeAgentPicker({
             .sort((a, b) => (sort === 'name' && byLastName(a, b)) || (stat && compareStats(a, b, stat, event, seasonStats, clubHighs)) || rating(b) - rating(a) || Number(hasScores(b)) - Number(hasScores(a)) || (hasScores(a) ? 0 : compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), event)) || gymcordRank(a) - gymcordRank(b));
         return rankBySearch(sorted, q);
     }, [free, q, event, more, sort, stat, seasonStats, clubHighs, addButtons && selected, justAdded, takenBy]);
-    // Injured gymnasts start out hidden here. Say so when a search is for one of them.
+    // Gymnasts can be hidden for an injury. Say so when a search is for one of them.
     const hiddenInjured = useMemo(
         () =>
-            free && q.trim() && more.hideInjured
-                ? rankBySearch(free.filter((g) => !passesPoolFilter(g, more) && passesPoolFilter(g, { ...more, hideInjured: false }) && !(addButtons && selected.has(g.id))), q).length
-                : 0,
+            free && q.trim()
+                ? rankBySearch(free.filter((g) => hiddenByInjury(g, more) && !(addButtons && selected.has(g.id))), q)
+                : [],
         [free, q, more, addButtons && selected]
     );
     const taken = useMemo(() => (pool ?? []).filter((g) => draftedBy?.has(g.id)).sort(byLastName), [pool, draftedBy]);
@@ -918,27 +918,10 @@ export function FreeAgentPicker({
                         onChange={setEvent}
                         options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
                     />}
-                    <button
-                            type="button"
-                            className={`pf__button tr-fa__injured${more.hideInjured ? '' : ' pf__button--on'}`}
-                            aria-pressed={!more.hideInjured}
-                            aria-label="Show injured gymnasts"
-                            title={more.hideInjured ? 'Injured gymnasts are hidden. Show them.' : 'Hide injured gymnasts'}
-                            onClick={() => setMore({ ...more, hideInjured: !more.hideInjured })}
-                        >
-                            <InjuryIcon size={18} />
-                            <span>Show injured</span>
-                        </button>
-                    {free && <PoolFilters gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={statsHidden ? undefined : { value: sort, onChange: setSort, options: drafts ? DRAFT_SORTS : undefined }} />}
+                    <InjuredButton value={more} onChange={setMore} />
+                    {free && <PoolFilters injuredButton gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={statsHidden ? undefined : { value: sort, onChange: setSort, options: drafts ? DRAFT_SORTS : undefined }} />}
                 </div>
-                {hiddenInjured > 0 && (
-                    <p className="tr-muted">
-                        {hiddenInjured === 1 ? '1 injured gymnast matches too.' : `${hiddenInjured} injured gymnasts match too.`}{' '}
-                        <button type="button" className="dl-link" onClick={() => setMore({ ...more, hideInjured: false })}>
-                            Show {hiddenInjured === 1 ? 'her' : 'them'}
-                        </button>
-                    </p>
-                )}
+                <InjuredMatches matches={hiddenInjured} value={more} onChange={setMore} className="tr-muted" />
                 {/* In here so the letters stay in view with the search on phones. */}
                 {!inRoom && event === 'all' && <EventHeads gymnasts={list} show={heads} />}
             </div>

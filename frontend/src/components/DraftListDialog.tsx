@@ -36,7 +36,7 @@ const guideAdd = (statsHidden: boolean): TourStep[] => [
     {
         targets: ['.dl-find .tr-fa__filters'],
         title: 'Find who you want',
-        body: `Search by name or school${statsHidden ? '' : ', or pick an event'}. Injured gymnasts are hidden at first. The filter button can show them, or narrow by class, division or conference.`
+        body: `Search by name or school${statsHidden ? '' : ', or pick an event'}. Gymnasts out long term are hidden at first. The filter button can show them, or narrow by class, division or conference.`
     }
 ];
 const guideSteps = (statsHidden: boolean): TourStep[] => [

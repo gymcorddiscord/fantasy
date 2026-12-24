@@ -277,9 +277,17 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dl-rows li { content-visibility: auto; contain-intrinsic-size: auto 52px; }
 
 .pf__injured { display: inline-flex; align-items: center; gap: 8px; }
-/* Show injured is its own button on computers. On phones it's only in the filter menu. */
-@media (max-width: 760px) { .pf__button.tr-fa__injured { display: none; } }
-@media (min-width: 761px) { .pf__tags .pf__tag--phone { display: none; } .pf__tags:not(:has(button:not(.pf__tag--phone))) { display: none; } }
+/* Hide injured is its own button on computers. On phones it's only in the filter menu. */
+@media (max-width: 760px) { .tr-fa__injured { display: none; } }
+@media (min-width: 761px) { .pf__hide--phone { display: none; } }
+.pf__panel--injured { width: max-content; max-width: none; padding: 4px 16px; }
+.pf__panel--injured p { display: none; margin: 8px 0 0; color: var(--text-secondary); font-size: 14px; }
+.pf__hide { padding-top: 10px; font-size: 14px; }
+.pf__panel { scroll-margin-bottom: 12px; }
+.pf__switches { display: grid; }
+.pf__switches .an-switch { width: 100%; justify-content: space-between; gap: 20px; }
+.pf__switches--line { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; }
+.pf__switches--line .an-switch { width: auto; gap: 10px; }
 
 /* Every event's score on your draft list, one fixed column each, under VT, UB, BB and FX. --ev-end is what comes after the scores. */
 :is(.dls, .dl-list) { --ev: 2.75rem; --ev-gap: 10px; --ev-end: 48px; }
