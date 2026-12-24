@@ -115,7 +115,10 @@
     .app-header--authed .week-pill .gds-week-switcher__week { font-size: 16px; }
     .app-header--authed .week-pill .gds-week-switcher__status { font-size: 12px; }
 }
-@media (max-width: 370px) { .app-header--authed .week-pill .week-pill__arrow { width: 26px; } }
+@media (max-width: 370px) {
+    .app-header--authed .week-pill .week-pill__arrow { width: 26px; }
+    .app-header--authed .week-pill .gds-week-switcher { padding-inline: 0; } /* room for phones that draw text a little wider */
+}
 /* Room for "Week 10 UPCOMING" on narrow phones, where it reached the league icon and moved off center.
    Only OPEN has a background, so the others don't need space around the word. */
 @media (max-width: 389px) {
