@@ -19,7 +19,7 @@ export interface ClubHighs {
 const EMPTY: ReadonlyMap<number, ClubHighs> = new Map();
 let cached: Promise<ReadonlyMap<number, ClubHighs>> | null = null;
 
-function loadClubHighs(): Promise<ReadonlyMap<number, ClubHighs>> {
+export function loadClubHighs(): Promise<ReadonlyMap<number, ClubHighs>> {
     cached ??= (async () => {
         const { data, error } = await supabase
             .from('gymnast_club_highs')

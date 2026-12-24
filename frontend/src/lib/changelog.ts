@@ -54,6 +54,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.143', date: '2026-12-24', fixes: [
         'In a live draft on a phone, the sound for your turn works again after you switch apps or lock your screen. Before, it stayed off until you tapped the page.'
     ] },
+    { version: 'v0.3.142', date: '2026-12-24', changes: [
+        'The picture you get from Share your team now looks like the one from a live draft. It shows how your scoring potential ranks in your league, and whose averages count on each event.'
+    ], designFixes: [
+        'When a live draft ends, Share is in the top right corner and easier to see.'
+    ] },
     { version: 'v0.3.141', date: '2026-12-24', designFixes: [
         'On phones, Lineups no longer repeats your team and league name at the top, so more of your team fits on the screen.'
     ] },

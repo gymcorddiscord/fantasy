@@ -347,7 +347,9 @@
 
 /* finished draft: what stands out, and what your team could score */
 .ld-done { display: grid; }
-.ld-done:has(.rep) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 24px 40px; align-items: center; }
+.ld-done:has(.rep) { position: relative; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+/* Share sits in the corner, beside the title. */
+.ld-done:has(.rep) .tr-title { padding-right: 120px; }
 .ld-done__say { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .rep-num { font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; font-weight: 400; }
 .rep-ev { width: 26px; font-weight: 400; font-size: 14px; }
@@ -356,13 +358,14 @@
 .rep-medal--1 { background: linear-gradient(135deg, #ffe08a, #f5b400); color: #3a2a00; }
 .rep-medal--2 { background: linear-gradient(135deg, #eef1f6, #aeb6c4); color: #20242c; }
 .rep-medal--3 { background: linear-gradient(135deg, #f0b98a, #b8703a); color: #2e1600; }
-.rep { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rep { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .ld-done .rep__total { min-width: 0; margin: 0; font-size: 16px; font-weight: 700; }
 .rep__total button { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rep__total button::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 0; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .rep__total button[aria-expanded='true']::after { margin-top: 4px; transform: rotate(225deg); }
-.rep__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.rep__share { flex: none; }
+.gds-button.rep__share { position: absolute; top: 20px; right: 20px; --fill: #62628a; border-color: transparent; background: var(--fill); color: #fff; }
+[data-theme='light'] .gds-button.rep__share { --fill: #5c6473; }
+.gds-button.rep__share:hover:not(:disabled) { background: color-mix(in srgb, var(--fill) 88%, #000); }
 .rep__total .rep-num { font-size: 24px; }
 .rep__event { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; }
 .rep__head { display: flex; align-items: center; gap: 10px; }
@@ -372,9 +375,15 @@
 .rep__chip strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rep__chip span { font-family: 'Space Mono', ui-monospace, monospace; font-size: 12px; }
 .hl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
-.hl li { min-width: 0; display: grid; }
+/* Labels, names and scores line up across boxes, however many lines each takes. */
+.hl li, .hl__tile { grid-row: span 3; display: grid; grid-template-rows: subgrid; row-gap: 4px; }
+.hl li { min-width: 0; }
 .hl li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.hl__tile { position: relative; box-sizing: border-box; width: 100%; min-width: 0; min-height: 92px; padding: 12px 14px 12px 20px; border: 0; border-radius: var(--radius-md); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; font: inherit; text-align: left; line-height: 1.25; }
+@media (min-width: 1001px) {
+    .hl { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .hl li:last-child:nth-child(odd) { grid-column: auto; }
+}
+.hl__tile { position: relative; box-sizing: border-box; width: 100%; min-width: 0; align-content: center; padding: 12px 14px 12px 20px; border: 0; border-radius: var(--radius-md); overflow: hidden; font: inherit; text-align: left; line-height: 1.25; }
 button.hl__tile { cursor: pointer; }
 .hl__tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--stripe); }
 .hl__label { font-size: 12px; padding-right: 40px; }
@@ -382,14 +391,15 @@ button.hl__tile { cursor: pointer; }
 .hl__detail { font-size: 14px; }
 .hl__mark { position: absolute; top: 10px; right: 10px; }
 @media (max-width: 760px) {
-    .ld-done:has(.rep) { grid-template-columns: minmax(0, 1fr); }
+    .gds-button.rep__share { top: 14px; right: 14px; }
+    .ld-done:has(.rep) .tr-title { padding-right: 112px; }
     .rep__total button { flex-wrap: wrap; gap: 2px 12px; }
     .rep__label { flex-basis: 100%; }
     .rep__event { grid-template-columns: minmax(0, 1fr); gap: 6px; }
     .rep__chip { padding: 4px 5px; }
     .rep__chip strong { font-size: 12px; }
     .rep__chip span { font-size: 12px; }
-    .hl__tile { min-height: 104px; padding: 10px 10px 10px 16px; }
+    .hl__tile { padding: 10px 10px 10px 16px; }
     .hl__name { font-size: 1rem; }
 }
 
@@ -434,3 +444,7 @@ button.hl__tile { cursor: pointer; }
 .ld-panel .gds-segmented { max-width: 100%; box-sizing: border-box; }
 .ld-panel .gds-segmented__item { display: block; flex: 0 1 auto; min-width: 72px; overflow: hidden; text-overflow: ellipsis; }
 .ld-panel .gds-segmented__item:first-child { flex-shrink: 0; }
+@media (max-width: 360px) {
+    .gds-button.rep__share { padding-inline: 12px; }
+    .ld-done:has(.rep) .tr-title { padding-right: 96px; }
+}

@@ -737,7 +737,7 @@ export function Lineups() {
                         {!results && allLastSeason && metric !== 'nqs' && <span className="lu-toolbar__note">Last season</span>}
                         <div className="lu-toolbar__end">
                             {/* Open weeks have it in the menu. */}
-                            {results && isOwnTeam && <ShareRosterButton membership={viewing} gymnasts={roster.map((r) => r.gymnast)} />}
+                            {results && isOwnTeam && <ShareRosterButton membership={viewing} />}
                             {!results && (
                                 <DotsMenu
                                     label="Lineup options"
@@ -976,7 +976,7 @@ export function Lineups() {
                 onClose={() => setSheetGymnast(null)}
             />
 
-            {sharing && viewing && <ShareRosterDialog membership={viewing} gymnasts={roster.map((r) => r.gymnast)} onClose={() => setSharing(false)} />}
+            {sharing && viewing && <ShareRosterDialog membership={viewing} onClose={() => setSharing(false)} />}
 
             <Dialog
                 open={confirm === 'clear'}
