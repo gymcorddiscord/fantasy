@@ -7,7 +7,7 @@ import { ShareRosterButton } from './ShareRosterButton';
 const STACKED = '(max-width: 960px)';
 const points = (v: number) => (v > 0 ? v.toFixed(2) : '–');
 
-/** What your roster could score in a week, and Share for a picture of the whole team. Where it sits above the roster, it starts closed. */
+/** What your roster could score in a week, and Share for a picture of the team. Where it sits above the roster, it starts closed. */
 export function RosterPotential({ membership, gymnasts }: { membership: LeagueMembership; gymnasts: Gymnast[] }) {
     const { league } = membership;
     const [open, setOpen] = useState(() => !window.matchMedia(STACKED).matches);
@@ -19,7 +19,7 @@ export function RosterPotential({ membership, gymnasts }: { membership: LeagueMe
                 <button type="button" className="rp__toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
                     <span>Scoring potential</span> <strong>{points(total)}</strong>
                 </button>
-                <ShareRosterButton membership={membership} gymnasts={gymnasts} />
+                <ShareRosterButton membership={membership} />
             </div>
             {open && (
                 <div className="rp__body">

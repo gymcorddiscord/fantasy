@@ -17,7 +17,7 @@ test('Lineups shares a picture of your own team, in open and locked weeks', asyn
     await expect(button).toHaveCount(0);
     await page.getByRole('menuitem', { name: 'Share your team' }).click();
     const share = page.getByRole('dialog', { name: 'Share your team' });
-    await expect(share.getByRole('img', { name: /^Host Team: 3 gymnasts/ })).toBeVisible();
+    await expect(share.getByRole('img', { name: /^Host Team: scoring potential [\d.]+/ })).toBeVisible();
     const saved = page.waitForEvent('download');
     await share.getByRole('button', { name: 'Download' }).click();
     expect((await saved).suggestedFilename()).toBe('host-team-roster.png');
@@ -50,7 +50,7 @@ test('the More menu shares your team from any league page', async ({ visit, db }
     };
     const page = await open(league.host);
     const share = page.getByRole('dialog', { name: 'Share your team' });
-    await expect(share.getByRole('img', { name: /^Host Team: 3 gymnasts/ })).toBeVisible();
+    await expect(share.getByRole('img', { name: /^Host Team: scoring potential [\d.]+/ })).toBeVisible();
     await expect(share.getByRole('button', { name: 'Download' }).locator('svg')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(share).toHaveCount(0);

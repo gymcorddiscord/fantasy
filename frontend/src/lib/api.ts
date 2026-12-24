@@ -822,6 +822,17 @@ export const api = {
         }));
     },
 
+    /** Every team's gymnasts, by team. */
+    rostersInLeague: async (leagueId: number): Promise<Map<number, Gymnast[]>> => {
+        const rows = await fetchAllPages(
+            (from, to) => supabase.from('roster_gymnasts').select(`league_member_id, gymnasts ( ${GYMNAST_SELECT} )`).eq('league_id', leagueId).order('id').range(from, to),
+            1
+        );
+        const rosters = new Map<number, Gymnast[]>();
+        for (const r of rows) rosters.set(r.league_member_id, [...(rosters.get(r.league_member_id) ?? []), toGymnast(r.gymnasts)]);
+        return rosters;
+    },
+
     addToRoster: async (leagueId: number, leagueMemberId: number, gymnastId: number): Promise<void> => {
         const { error } = await supabase
             .from('roster_gymnasts')
