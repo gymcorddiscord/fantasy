@@ -96,6 +96,20 @@ export async function fetchSelections(leagueMemberId: number, seasonYear: number
     return map;
 }
 
+/** Events the site filled in after the lock, because the team left them empty. Only Versus and Duel leagues do that. */
+export async function fetchFilledEvents(leagueMemberId: number, seasonYear: number, weekNumber: number): Promise<Event[]> {
+    const { data, error } = await supabase
+        .from('lineup_selections')
+        .select('event')
+        .eq('league_member_id', leagueMemberId)
+        .eq('season_year', seasonYear)
+        .eq('week_number', weekNumber)
+        .eq('filled', true);
+    // Only a note on the page, so the lineup still shows without it.
+    if (error) return [];
+    return EVENTS.filter((e) => data.some((r) => r.event === e));
+}
+
 /** Turns a Postgres/PostgREST error from a lineup write into a sentence a player can act on. */
 export function lineupWriteErrorMessage(err: unknown): string {
     const e = err as { code?: string; message?: string };

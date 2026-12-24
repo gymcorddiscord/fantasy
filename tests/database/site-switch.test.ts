@@ -83,9 +83,9 @@ it('leaves a draft the host paused exactly as it was', async () => {
     expect(before.auto_paused).toBe(false);
 });
 
-it('makes the timed waivers, drafts and team removals wait, and nothing else', async () => {
+it('makes the timed waivers, drafts, team removals and missed lineups wait, and nothing else', async () => {
     const { rows } = await t.db.query(`select jobname, command from cron.job where command like '%site_is_closed%' order by 1`);
-    expect(rows.map((r) => r.jobname)).toEqual(['gymcord-autodraft', 'gymcord-inactive-teams', 'gymcord-live-drafts', 'gymcord-waivers']);
+    expect(rows.map((r) => r.jobname)).toEqual(['gymcord-autodraft', 'gymcord-inactive-teams', 'gymcord-live-drafts', 'gymcord-missed-lineups', 'gymcord-waivers']);
     await flip(boss, true);
     for (const { command } of rows) expect((await t.db.query(command)).rows).toEqual([]);
     await flip(boss, false);

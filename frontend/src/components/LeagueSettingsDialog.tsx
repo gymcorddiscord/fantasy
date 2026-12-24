@@ -338,7 +338,7 @@ export function LeagueSettingsDialog({
                         {!takesRequests && tradeRequestsOpen(league) && (
                             <p className="ls-warn">Trade requests you haven't answered are canceled.</p>
                         )}
-                        {tradeMode !== 'none' && (
+                        {tradeMode !== 'none' && format.format === 'solo' && (
                             <label className="ls-check">
                                 <input type="checkbox" checked={removeInactive} onChange={(e) => setRemoveInactive(e.target.checked)} />
                                 Remove a team with no lineup 3 weeks in a row, so its gymnasts go back to the draft pool. You can bring it back.

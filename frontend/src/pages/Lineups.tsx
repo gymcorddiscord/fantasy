@@ -39,6 +39,7 @@ import {
     computeWeekBreakdown,
     fetchMeetSchedule,
     fetchScheduledTeamIds,
+    fetchFilledEvents,
     fetchSelections,
     fetchScoresBetween,
     fetchScoresIn,
@@ -167,6 +168,7 @@ export function Lineups() {
     const [scheduledTeams, setScheduledTeams] = useState<Set<number>>(new Set());
     const [selections, setSelections] = useState<SelectionMap>(new Map());
     const [results, setResults] = useState<WeekBreakdown | null>(null);
+    const [filledEvents, setFilledEvents] = useState<Event[]>([]);
     const [weekCountScore, setWeekCountScore] = useState<number | null>(null);
     // Which schools' scores have loaded this week, so a missing score isn't mistaken for not competing.
     const [scoresIn, setScoresIn] = useState<ScoresIn | null>(null);
@@ -263,7 +265,7 @@ export function Lineups() {
             const ids = rosterRows.map((r) => r.gymnastId);
             const prevWeek = viewedWeek - 1;
             const showPrev = prevWeek >= 1 && isWeekLocked(season.season, prevWeek) && !locked;
-            const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores] = await Promise.all([
+            const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores, filled] = await Promise.all([
                 loadSeasonMetrics(ids, season.season),
                 fetchMeetSchedule(ids, season.season, viewedWeek),
                 fetchScheduledTeamIds(season.season),
@@ -271,7 +273,8 @@ export function Lineups() {
                 locked ? fetchWeekScores(ids, season.season, viewedWeek) : Promise.resolve([]),
                 showPrev ? fetchSelections(target.id, season.season, prevWeek) : Promise.resolve(new Map() as SelectionMap),
                 locked ? Promise.resolve([]) : fetchScoresBetween(ids, season.season, Math.max(1, season.week - TREND_WEEKS), prevWeek),
-                locked ? fetchScoresIn(rosterRows.map((r) => r.gymnast.team.id), season.season, viewedWeek) : Promise.resolve(null)
+                locked ? fetchScoresIn(rosterRows.map((r) => r.gymnast.team.id), season.season, viewedWeek) : Promise.resolve(null),
+                locked && target.league.format !== 'solo' ? fetchFilledEvents(target.id, season.season, viewedWeek) : Promise.resolve([])
             ]);
             if (run.stale) return;
             const keepEdits = run.refresh && (saving || edits.current !== editsBefore);
@@ -282,6 +285,7 @@ export function Lineups() {
             setScheduledTeams(teamsWithSchedule);
             if (!keepEdits) setSelections(sel);
             setScoresIn(loadedScores);
+            setFilledEvents(filled);
             setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, lockedCount) : null);
             const prevScores = recentScores.filter((s) => s.week === prevWeek);
             setLastWeekResults(showPrev ? computeWeekBreakdown(ids, prevSel, prevScores, target.league.countScore) : null);
@@ -703,6 +707,7 @@ export function Lineups() {
                     savedAt={savedAt}
                 />
             )}
+            {filledEvents.length > 0 && <p className="lu-filled">{filledNote(filledEvents)}</p>}
 
             {roster.length === 0 && inactive.of(viewing.id)?.removed ? (
                 <RemovedTeam byHost={inactive.of(viewing.id)!.removed!.byHost} own={isOwnTeam} isHost={league.commissionerId === user?.id} membershipId={membership.id} />
@@ -1124,6 +1129,13 @@ function WeekRibbon(props: {
             </div>
         </section>
     );
+}
+
+/** Says which picks were the site's, on a locked week in a Versus or Duel league. */
+function filledNote(events: Event[]): string {
+    if (events.length === EVENTS.length) return 'The site picked this lineup because none was set before the week locked.';
+    const names = new Intl.ListFormat('en-GB').format(events.map((e) => EVENT_LONG[e].toLowerCase()));
+    return `The site picked the gymnasts on ${names} because nobody was up there when the week locked.`;
 }
 
 /** `logoOnly` leaves out the school's name unless there's nothing else to show, so the line fits a phone. Screen readers still get it from the logo. */
