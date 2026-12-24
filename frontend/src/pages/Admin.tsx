@@ -11,13 +11,19 @@ import { useToast } from '../components/Toast';
 import { ClosedCard, DEFAULT_CLOSED_MESSAGE } from '../components/SiteClosed';
 import { checkSiteSwitch, setSiteSwitch, useSiteSwitch } from '../lib/siteSwitch';
 import { tradeErrorMessage } from '../lib/trades';
+import { amISiteOwner, OwnerLeague, ownerLeagues } from '../lib/hostTools';
+import { DeleteLeagueDialog } from '../components/DeleteLeague';
 import '../styles/admin.css';
 
-type Tab = 'meets' | 'injuries' | 'feedback' | 'site';
+type Tab = 'meets' | 'injuries' | 'feedback' | 'site' | 'leagues';
 
 export function Admin() {
     const [params, setParams] = useSearchParams();
     const [tab, setTab] = useState<Tab>('meets');
+    const [owner, setOwner] = useState(false);
+    useEffect(() => {
+        void amISiteOwner().then(setOwner);
+    }, []);
     // The "Open it" link shown while the site is closed comes here.
     useEffect(() => {
         if (params.get('tab') !== 'site') return;
@@ -38,10 +44,11 @@ export function Admin() {
                     value={tab}
                     onChange={setTab}
                     options={[
-                        { value: 'meets' as Tab, label: 'Meet schedule' },
+                        { value: 'meets' as Tab, label: 'Meets' },
                         { value: 'injuries' as Tab, label: 'Injuries' },
                         { value: 'feedback' as Tab, label: 'Feedback' },
-                        { value: 'site' as Tab, label: 'Site' }
+                        { value: 'site' as Tab, label: 'Site' },
+                        ...(owner ? [{ value: 'leagues' as Tab, label: 'Leagues' }] : [])
                     ]}
                 />
             </header>
@@ -49,6 +56,7 @@ export function Admin() {
             {tab === 'injuries' && <InjuriesAdmin />}
             {tab === 'feedback' && <FeedbackAdmin />}
             {tab === 'site' && <SiteAdmin />}
+            {tab === 'leagues' && <LeaguesAdmin />}
         </main>
     );
 }
@@ -134,6 +142,101 @@ function SiteAdmin() {
             </Dialog>
         </div>
     );
+}
+
+// ---------------------------------------------------------------- leagues
+
+/** Every league, for the site owner to delete one. */
+function LeaguesAdmin() {
+    const toast = useToast();
+    const [leagues, setLeagues] = useState<OwnerLeague[] | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [q, setQ] = useState('');
+    const [deleting, setDeleting] = useState<OwnerLeague | null>(null);
+
+    async function load() {
+        try {
+            setLeagues(await ownerLeagues());
+            setFailed(false);
+        } catch {
+            setFailed(true);
+        }
+    }
+    useEffect(() => {
+        load();
+    }, []);
+    useRefresh(load);
+
+    const words = q.trim().toLowerCase();
+    const found = (leagues ?? []).filter((l) => !words || l.name.toLowerCase().includes(words) || l.hostName?.toLowerCase().includes(words));
+    const real = found.filter((l) => !l.testLeague);
+    const tests = found.filter((l) => l.testLeague);
+    const row = (l: OwnerLeague) => (
+        <li key={l.id} className="ad-league">
+            <span className="ad-league__text">
+                <span className="ad-league__name">{l.name}</span>
+                <span className="ad-muted">
+                    {l.hostName ?? 'No host'} <span>· {l.teams} team{l.teams === 1 ? '' : 's'}</span> <span className="ad-league__made">{madeOn(l, leagues ?? [])}</span>
+                </span>
+            </span>
+            {l.drafting ? (
+                <span className="ad-muted">Drafting now</span>
+            ) : (
+                <button type="button" aria-label={`Delete ${l.name}, hosted by ${l.hostName ?? 'nobody'}, made ${madeOn(l, leagues ?? [])}`} onClick={() => setDeleting(l)}>
+                    Delete
+                </button>
+            )}
+        </li>
+    );
+
+    return (
+        <section className="ad-card ad-card--list">
+            <h2 className="sr-only">Leagues</h2>
+            <SearchBar value={q} onChange={setQ} placeholder="League or host" />
+            {failed ? (
+                <p className="ad-muted">Couldn&rsquo;t load the leagues. Refresh the page to try again.</p>
+            ) : leagues === null ? (
+                <LoadingIndicator />
+            ) : found.length === 0 ? (
+                <p className="ad-muted">No leagues found.</p>
+            ) : (
+                <>
+                    <ul className="ad-list">{real.map(row)}</ul>
+                    {tests.length > 0 && (
+                        <details className="ad-tests" open={words ? true : undefined}>
+                            <summary>Test leagues ({tests.length})</summary>
+                            <ul className="ad-list">{tests.map(row)}</ul>
+                        </details>
+                    )}
+                </>
+            )}
+            {deleting && (
+                <DeleteLeagueDialog
+                    league={deleting}
+                    teamCount={deleting.teams}
+                    owner={{ ...deleting, made: madeOn(deleting, leagues ?? []) }}
+                    onClose={() => setDeleting(null)}
+                    onDeleted={() => {
+                        toast(`${deleting.name} was deleted`, 'success');
+                        setDeleting(null);
+                        load();
+                    }}
+                />
+            )}
+        </section>
+    );
+}
+
+const day = (l: OwnerLeague) => new Date(l.createdAt).toDateString();
+
+/** The year only when it isn't this one, and the time when the same person made two with the same name that day. */
+function madeOn(l: OwnerLeague, all: OwnerLeague[]): string {
+    const at = new Date(l.createdAt);
+    const thisYear = at.getFullYear() === new Date().getFullYear();
+    const twin = all.some((x) => x.id !== l.id && x.name.trim().toLowerCase() === l.name.trim().toLowerCase() && x.hostName === l.hostName && day(x) === day(l));
+    return new Intl.DateTimeFormat('en-US', {
+        month: 'short', day: 'numeric', ...(!thisYear && { year: 'numeric' }), ...(twin && { hour: 'numeric', minute: '2-digit' })
+    }).format(at);
 }
 
 // ---------------------------------------------------------------- meets

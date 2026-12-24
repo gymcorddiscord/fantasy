@@ -1,10 +1,16 @@
 import { useState } from 'react';
 import { Button, Dialog, TextField } from 'gymcord-design-system';
-import { League } from '../lib/api';
-import { deleteLeague, hostToolError } from '../lib/hostTools';
+import { deleteLeague, hostToolError, OwnerLeague } from '../lib/hostTools';
 
 /** Asks for the league's name before deleting it, so it can't happen by accident. */
-export function DeleteLeagueDialog({ league, teamCount, onClose, onDeleted }: { league: League; teamCount: number; onClose: () => void; onDeleted: () => void }) {
+export function DeleteLeagueDialog({ league, teamCount, owner, onClose, onDeleted }: {
+    league: { id: number; name: string };
+    teamCount: number;
+    /** Set when the site owner deletes it from the Admin page, which may be someone else's league. */
+    owner?: OwnerLeague & { made: string };
+    onClose: () => void;
+    onDeleted: () => void;
+}) {
     const [typed, setTyped] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -14,7 +20,7 @@ export function DeleteLeagueDialog({ league, teamCount, onClose, onDeleted }: { 
         setBusy(true);
         setError(null);
         try {
-            await deleteLeague(league.id, typed);
+            await deleteLeague(league.id, typed, Boolean(owner));
             onDeleted();
         } catch (e) {
             setError(hostToolError(e));
@@ -39,10 +45,24 @@ export function DeleteLeagueDialog({ league, teamCount, onClose, onDeleted }: { 
             }
         >
             <div className="mt">
-                <p>
-                    This deletes {teamCount === 1 ? 'the 1 team' : `all ${teamCount} teams`}, every roster and lineup, the standings and History, for everyone. You can’t undo it.
-                </p>
-                <p>Only want to stop hosting? Make another player the host instead: on League info, tap Manage beside their team.</p>
+                {owner ? (
+                    <>
+                        <p>
+                            {owner.mine ? 'You host this league' : owner.hostName ? `${owner.hostName} hosts this league` : 'This league has no host'}. It was made {owner.made}. Deleting it removes {teamCount === 1 ? 'the 1 team' : `all ${teamCount} teams`} for everyone
+                            {owner.posted && ', and takes down its Discord post'}.
+                        </p>
+                        <p>
+                            Nobody gets a message about it{!owner.mine && owner.hostName && ', so tell the host yourself'}. A copy is kept, but you can’t bring the league back from this page.
+                        </p>
+                    </>
+                ) : (
+                    <>
+                        <p>
+                            This deletes {teamCount === 1 ? 'the 1 team' : `all ${teamCount} teams`}, every roster and lineup, the standings and History, for everyone. You can’t undo it.
+                        </p>
+                        <p>Only want to stop hosting? Make another player the host instead: on League info, tap Manage beside their team.</p>
+                    </>
+                )}
                 <TextField label="Type the league name to delete it" value={typed} onChange={setTyped} error={error ?? undefined} helperText={league.name} disabled={busy} />
             </div>
         </Dialog>
