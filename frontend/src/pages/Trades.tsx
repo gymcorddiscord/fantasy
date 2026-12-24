@@ -255,7 +255,8 @@ export function Trades() {
             }
             setMembership(m);
             if (m.league.tradeMode !== 'waiver' && tradeRequestsOpen(m.league)) setTab('requests');
-            if (!m.isPlaying || (params.get('tab') === 'host' && m.league.commissionerId === m.userId)) setTab('commish');
+            if (params.get('tab') === 'history') setTab('history');
+            else if (!m.isPlaying || (params.get('tab') === 'host' && m.league.commissionerId === m.userId)) setTab('commish');
             try {
                 await reload(m, withHostOverride(m.id, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin'))));
             } catch (e) {
@@ -1252,7 +1253,8 @@ const KIND_LABEL: Record<TxKind, string> = {
     commissioner: 'League host',
     autodraft: 'Autodraft',
     rules: 'Rules',
-    left: 'Team left'
+    left: 'Team left',
+    draft_canceled: 'Canceled draft'
 };
 
 type HistoryFilter = 'all' | 'waiver' | 'trade' | 'moves';
@@ -1303,7 +1305,7 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                                 <div className="tr-tx__head">
                                     <span className={`tr-chip tr-chip--${t.kind}`}>{t.kind === 'autodraft' && t.note ? t.note : KIND_LABEL[t.kind]}</span>
                                     <time className="tr-muted">{formatWhen(t.createdAt)}</time>
-                                    {(t.items.length > 0 || t.changes.some((c) => c.what === 'up_count' || c.what === 'count_score')) && (
+                                    {t.kind !== 'draft_canceled' && (t.items.length > 0 || t.changes.some((c) => c.what === 'up_count' || c.what === 'count_score')) && (
                                         <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
                                     )}
                                 </div>

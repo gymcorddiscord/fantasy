@@ -111,7 +111,8 @@ test('during a live draft too, and the bar goes away by itself', async ({ visit,
     await bar.locator('.dl-rank').click();
     await bar.locator('.dl-rank').fill('1');
     await bar.locator('.dl-rank').press('Enter');
-    await expect.poll(async () => (await ids(db, to.host.id))[0]).toBeLessThan(61);
+    // 61 went to the autopick and keeps her place in the saved list, so the first one still free is the one just moved up.
+    await expect.poll(async () => (await ids(db, to.host.id)).find((g) => g !== 61)).toBeLessThan(61);
     await page.locator('body').click({ position: { x: 2, y: 2 } });
     await expect(bar).toHaveCount(0, { timeout: 20000 });
     expect((await ids(db, to.host.id)).length).toBeGreaterThan(14);

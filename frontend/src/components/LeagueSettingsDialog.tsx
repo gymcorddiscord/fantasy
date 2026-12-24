@@ -107,10 +107,12 @@ export function LeagueSettingsDialog({
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
     const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
     const draftDeadline = autodraftDeadline();
-    const draftTimeChangedRaw = () => draftAt.getTime() !== (league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : NaN);
+    // Without a time, the picker shows the deadline. That isn't a choice until it's touched.
+    const [firstDraftAt] = useState(() => draftAt.getTime());
+    const draftTimeChangedRaw = () => draftAt.getTime() !== firstDraftAt;
     const draftTooLate = canSetDraftTime && draftTimeChangedRaw() && draftAt.getTime() > draftDeadline.getTime();
     const draftInPast = canSetDraftTime && draftTimeChangedRaw() && draftAt.getTime() <= season.now.getTime();
-    const draftTimeChanged = canSetDraftTime && draftAt.getTime() !== (league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : NaN);
+    const draftTimeChanged = canSetDraftTime && draftTimeChangedRaw();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 

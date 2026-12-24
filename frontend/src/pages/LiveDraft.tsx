@@ -28,6 +28,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
 import { DraftControls, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { usePinned } from '../lib/usePinned';
+import { syncDiscord } from '../lib/discord';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
@@ -382,7 +383,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     /** Something that affects everyone, waiting for a second tap at the bottom of the screen. */
-    const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' } | { kind: 'clear' | 'dropPaste'; go: () => void } | { kind: 'pickFor'; g: Gymnast } | null>(null);
+    const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' | 'cancel' } | { kind: 'clear' | 'dropPaste'; go: () => void } | { kind: 'pickFor'; g: Gymnast } | null>(null);
     /** Working on your draft list before the draft starts. */
     const [prepping, setPrepping] = useState(false);
     /** Just put on your draft list: her spot shows at the bottom for a moment, to change it. */
@@ -726,6 +727,13 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             go: draft.undo
         },
         pause: { title: 'Pause the draft?', text: 'It stops for everyone until you tap Resume.', no: 'Keep going', yes: 'Pause', go: draft.pause },
+        cancel: {
+            title: 'Cancel this draft?',
+            text: `${n === 0 ? 'Everyone goes back to waiting for the start.' : `${n === 1 ? 'The 1 pick gets' : `All ${n} picks get`} thrown out, and you can’t undo this.`} Draft lists and the draft order stay the same. The whole league will see that you canceled.`,
+            no: 'Keep the draft',
+            yes: n === 0 ? 'Cancel the draft' : `Throw out ${n} pick${n === 1 ? '' : 's'}`,
+            go: () => void draft.cancel?.().then((ok) => ok && membership && syncDiscord(membership.leagueId))
+        },
         pickFor: {
             title: `Pick for ${onClock?.name}?`,
             text: ask.kind === 'pickFor' ? `${onClock?.name} gets ${ask.g.firstName} ${ask.g.lastName}.` : '',
@@ -940,7 +948,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                 <strong className="ld-top__turn">{turnLine}</strong>
                                 {groupLine && !prep && <span className="ld-group">{groupLine}</span>}
                             </div>
-                            {paused && (isHost || practice || (s.autoPaused && playing)) && (
+                            {paused && !(draft.cancel && isHost) && (isHost || practice || (s.autoPaused && playing)) && (
                                 <Button className="ld-resume" disabled={busy} onClick={draft.resume}>
                                     Resume
                                 </Button>
@@ -985,6 +993,16 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                 </button>
                             )}
                         </div>
+                        {paused && draft.cancel && isHost && (
+                            <div className="ld-pausedbtns">
+                                <Button disabled={busy} onClick={draft.resume}>
+                                    Resume
+                                </Button>
+                                <Button variant="secondary" disabled={busy} onClick={() => askFirst({ kind: 'cancel' })}>
+                                    Cancel draft
+                                </Button>
+                            </div>
+                        )}
                         {!prep && (
                             <div className="ld-turns">
                                 <UpNext s={s} myTeamId={myTeamId} autopickers={draft.autopickers} />
@@ -1088,12 +1106,13 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             <strong>{askBar.title}</strong>
                             {askBar.text}
                         </p>
-                        <div className="ld-pickbar__btns">
-                            <Button variant="secondary" onClick={() => setAsk(null)}>
+                        <div className={`ld-pickbar__btns${ask?.kind === 'cancel' ? ' ld-keepfirst' : ''}`}>
+                            <Button variant={ask?.kind === 'cancel' ? 'primary' : 'secondary'} onClick={() => setAsk(null)}>
                                 {askBar.no}
                             </Button>
                             <Button
-                                className={`ld-arm${ask?.kind === 'clear' || ask?.kind === 'dropPaste' ? ' btn-danger' : ''}`}
+                                variant={ask?.kind === 'cancel' ? 'secondary' : 'primary'}
+                                className={`ld-arm${ask?.kind === 'clear' || ask?.kind === 'dropPaste' ? ' btn-danger' : ask?.kind === 'cancel' ? ' ld-throw' : ''}`}
                                 disabled={busy}
                                 onClick={() => {
                                     setAsk(null);

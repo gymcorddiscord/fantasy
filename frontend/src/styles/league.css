@@ -379,3 +379,16 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dl-status .spot input[type='text'].dl-rank.dl-rank--edit { width: calc(var(--digits, 2) * 1ch + 18px); height: 44px; min-height: 0; margin: 0; padding: 0; text-align: center; border: 1px solid var(--text-primary); border-radius: var(--radius-sm); background: var(--bg-1); color: var(--text-primary); outline: none; box-shadow: none; }
 .ld-pickbar .ld-added { flex-direction: row; align-items: center; gap: 16px; }
 .spot > span { overflow-wrap: anywhere; }
+
+/* ---------- canceling a live draft ---------- */
+.dw-off { display: flex; flex-direction: column; gap: 8px; }
+.dw-off h2 { margin: 0; }
+.dw-off p { margin: 0; }
+.dw-off { padding: 20px 24px; }
+@media (max-width: 760px) { .tr-card.dw-off { padding: 16px; } }
+.ld-pausedbtns { display: flex; gap: 10px; margin: 4px 0; }
+@media (max-width: 760px) { .ld-pausedbtns .gds-button { flex: 1; } }
+.ld-keepfirst { flex-direction: row-reverse; }
+.gds-button.ld-throw { color: var(--injury-text); }
+.tr-card.dw-off { background: color-mix(in srgb, var(--error) 12%, var(--bg-1)); border-color: color-mix(in srgb, var(--error) 55%, transparent); }
+.dw-off .tr-h2 { color: var(--injury-text); }

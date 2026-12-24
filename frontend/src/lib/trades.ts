@@ -138,7 +138,7 @@ export async function commissionerMove(leagueId: number, moves: RosterMove[], no
 
 // ---- history ---------------------------------------------------------------
 
-export type TxKind = 'add' | 'drop' | 'waiver' | 'trade' | 'commissioner' | 'autodraft' | 'rules' | 'left';
+export type TxKind = 'add' | 'drop' | 'waiver' | 'trade' | 'commissioner' | 'autodraft' | 'rules' | 'left' | 'draft_canceled';
 
 export interface TxItem {
     memberId: number | null;
@@ -156,6 +156,8 @@ export interface LeagueChange {
     gymnasts?: number;
     /** The league host removed the team; the player didn't quit. */
     by_host?: boolean;
+    /** For a canceled draft: how many picks were thrown out. */
+    picks?: number;
     /** For a new league host: the user id of the one before. */
     was?: string;
 }
@@ -212,7 +214,7 @@ const WAIVER_ORDER_LABEL: Record<string, string> = { reverse_snake: 'Snake', rev
 /** One change in plain words, to follow "The league host ". */
 const PLACED_BY_LABEL: Record<PlacedBy, string> = { players: 'the players', random: 'the site, at random', host: 'the league host' };
 
-function changeText({ what, from, to }: LeagueChange): string {
+function changeText({ what, from, to, picks }: LeagueChange): string {
     const fromTo = (show: (v: any) => string = String) => (from == null ? `to ${show(to)}` : `from ${show(from)} to ${show(to)}`);
     switch (what) {
         case 'name':
@@ -257,6 +259,8 @@ function changeText({ what, from, to }: LeagueChange): string {
             return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
+        case 'draft_canceled':
+            return `canceled the live draft${picks ? ` and threw out ${picks === 1 ? 'its 1 pick' : `its ${picks} picks`}` : ' before anyone picked'}`;
         case 'hard_mode':
             return `turned ${to ? 'on' : 'off'} hard mode for the draft`;
         case 'format':
