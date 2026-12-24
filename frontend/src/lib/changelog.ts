@@ -52,6 +52,13 @@ export const RELEASES: Release[] = [
         'In a live draft, the top bar turns a soft green when you\u2019re up next.',
         'When you pick twice in a row in a live draft, the sound plays for each pick.'
     ] },
+    { version: 'v0.3.153', date: '2026-12-24', changes: [
+        'Gymnasts with short term injuries now show in the list when you pick gymnasts, with their injury icon. Only long term injuries are hidden at first.',
+        'Hide injured has a switch for each, so you can change that. It\u2019s the same in live drafts, draft lists, trades and Gymnast stats.',
+        'Most injuries come with no timeline. Those count as short term or unknown, so tap a gymnast\u2019s name to see what\u2019s known before you draft her.'
+    ], designFixes: [
+        'In light mode, toggles are a softer gray.'
+    ] },
     { version: 'v0.3.151', date: '2026-12-24', designFixes: [
         'In light mode, the time left to set your lineup is easier to read on the last day.'
     ] },

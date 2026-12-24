@@ -4,7 +4,7 @@ import { SchoolLogo } from '../components/SchoolLogo';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDownIcon, ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, InjuryIcon, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
-import { DRAFT_ROOM_FILTER, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
+import { DRAFT_ROOM_FILTER, hiddenByInjury, InjuredButton, InjuredMatches, passesPoolFilter, PoolFilters, type PoolFilter } from '../components/PoolFilters';
 import { ScoreList, meetCount } from '../components/ScoreList';
 import { TakenGymnastsDialog } from '../components/TakenGymnastsDialog';
 import { useToast } from '../components/Toast';
@@ -698,12 +698,12 @@ export function Gymnasts() {
         [all, filter, event, metrics, clubOnly]
     );
 
-    // Injured gymnasts start out hidden here. Say so when a search is for one of them.
+    // Gymnasts can be hidden for an injury. Say so when a search is for one of them.
     const hiddenInjured = useMemo(
         () =>
-            search.trim() && filter.hideInjured
-                ? rankBySearch(all.filter((g) => !passesPoolFilter(g, filter) && passesPoolFilter(g, { ...filter, hideInjured: false }) && (event === 'all' || hasScoresOn(g, metrics[g.id], clubOnly.get(g.id), event))), search).length
-                : 0,
+            search.trim()
+                ? rankBySearch(all.filter((g) => hiddenByInjury(g, filter) && (event === 'all' || hasScoresOn(g, metrics[g.id], clubOnly.get(g.id), event))), search)
+                : [],
         [all, filter, event, metrics, clubOnly, search]
     );
 
@@ -911,18 +911,8 @@ export function Gymnasts() {
                         onChange={pickEvent}
                         options={[{ value: 'all' as 'all' | ApparatusKey, label: 'All' }, ...EVENT_ROW.map((e) => ({ value: e.key, label: e.label }))]}
                     />
-                    <button
-                        type="button"
-                        className={`pf__button tr-fa__injured${filter.hideInjured ? '' : ' pf__button--on'}`}
-                        aria-pressed={!filter.hideInjured}
-                        aria-label="Show injured gymnasts"
-                        title={filter.hideInjured ? 'Injured gymnasts are hidden. Show them.' : 'Hide injured gymnasts'}
-                        onClick={() => setFilter({ ...filter, hideInjured: !filter.hideInjured })}
-                    >
-                        <InjuryIcon size={18} />
-                        <span>Show injured</span>
-                    </button>
-                    <PoolFilters gymnasts={all} value={filter} start={DRAFT_ROOM_FILTER} onChange={setFilter} total={sortedItems.length} />
+                    <InjuredButton value={filter} onChange={setFilter} />
+                    <PoolFilters injuredButton gymnasts={all} value={filter} start={DRAFT_ROOM_FILTER} onChange={setFilter} total={sortedItems.length} />
                 </div>
 
                 <div className="results-row">
@@ -996,14 +986,7 @@ export function Gymnasts() {
 
             </div>
 
-            {hiddenInjured > 0 && (
-                <p className="gt-injured-note">
-                    {hiddenInjured === 1 ? '1 injured gymnast matches too.' : `${hiddenInjured} injured gymnasts match too.`}{' '}
-                    <button type="button" className="dl-link" onClick={() => setFilter({ ...filter, hideInjured: false })}>
-                        Show {hiddenInjured === 1 ? 'her' : 'them'}
-                    </button>
-                </p>
-            )}
+            <InjuredMatches matches={hiddenInjured} value={filter} onChange={setFilter} className="gt-injured-note" />
 
             {searchedTaken > 0 && (
                 <p className="gt-injured-note">

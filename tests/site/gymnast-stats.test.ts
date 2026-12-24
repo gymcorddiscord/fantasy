@@ -33,7 +33,7 @@ test('columns saved before High existed keep High and School off', async ({ visi
 
 test('injured gymnasts are hidden until asked for', async ({ visit, db, isMobile }) => {
     const id = isMobile ? 251 : 252;
-    const { rows: [her] } = await db.query(`update gymnasts set injury_status = 'short_term' where id = $1 returning first_name || ' ' || last_name as name`, [id]);
+    const { rows: [her] } = await db.query(`update gymnasts set injury_status = 'long_term' where id = $1 returning first_name || ' ' || last_name as name`, [id]);
     try {
         const page = await visit('/public/gymnasts');
         const search = page.getByRole('searchbox', { name: 'Search gymnasts or schools' });
@@ -43,8 +43,7 @@ test('injured gymnasts are hidden until asked for', async ({ visit, db, isMobile
         await page.getByRole('button', { name: /^Show (her|them)$/ }).click();
         await expect(row(page, her.name)).toContainText('Injured');
         await fitsAcross(page);
-        if (isMobile) await page.getByRole('button', { name: 'Remove filter: Injured shown' }).click();
-        else await page.getByRole('button', { name: 'Show injured gymnasts' }).click();
+        await page.getByRole('button', { name: 'Remove filter: Long term injuries shown' }).click();
         await expect(row(page, her.name)).toHaveCount(0);
     } finally {
         await db.query(`update gymnasts set injury_status = 'healthy' where id = $1`, [id]);
@@ -112,7 +111,7 @@ test('the top of the page is short, and nothing in it wraps or overlaps', async 
     for (const width of isMobile ? [320, 360, 390, 430] : [800, 1024, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         const top = async (s: string) => (await page.locator(s).first().boundingBox())!;
-        const [title, search, filters, events, table] = [await top('.gt-top'), await top('.gt-search'), await top('.gt-bar .pf__button[aria-expanded]'), await top('.gt-bar .gds-segmented'), await top('.gymnast-table')];
+        const [title, search, filters, events, table] = [await top('.gt-top'), await top('.gt-search'), await top('.gt-bar .pf .pf__button'), await top('.gt-bar .gds-segmented'), await top('.gymnast-table')];
         expect(Math.abs(search.y - filters.y), `search and filters line up at ${width}`).toBeLessThanOrEqual(1);
         expect(search.y).toBeGreaterThanOrEqual(title.y + title.height);
         if (isMobile) {

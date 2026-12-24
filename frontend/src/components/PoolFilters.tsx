@@ -1,11 +1,18 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon } from 'gymcord-design-system';
-import type { Gymnast } from '../lib/api';
+import type { Gymnast, InjuryStatus } from '../lib/api';
 import type { StatSort } from '../lib/poolStats';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, type Event } from '../lib/lineups';
 import { DraftIcon } from './DraftIcons';
 import { LineupIcon } from './LineupIcons';
 import { SCORE_CHOICES } from './scoreChoices';
+
+type Injury = Exclude<InjuryStatus, 'healthy'>;
+/** Most injuries come with no timeline and are saved as short term, so the choice says so. */
+const INJURIES: { value: Injury; choice: string; short: string; name: string }[] = [
+    { value: 'short_term', choice: 'Short term or unknown', short: 'Short or unknown', name: 'Short term or unknown injuries' },
+    { value: 'long_term', choice: 'Long term', short: 'Long', name: 'Long term injuries' }
+];
 
 export interface PoolFilter {
     /** Any of these. Empty means everyone. */
@@ -15,7 +22,8 @@ export interface PoolFilter {
     conferences: string[];
     /** School slugs. Any of these. Empty means everyone. */
     schools: string[];
-    hideInjured: boolean;
+    /** Injuries that keep a gymnast out of the list. */
+    hiddenInjuries: Injury[];
 }
 /** Best averages first, by last name, your own order on a draft list, or by another score where the page offers it. */
 export type PoolSort = 'scores' | 'name' | 'order' | StatSort;
@@ -43,9 +51,9 @@ export const LIST_SORTS: SortOption[] = [
     { value: 'name', label: 'Last name, A to Z', icon: <LineupIcon name="name" /> }
 ];
 
-export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conferences: [], schools: [], hideInjured: false };
-/** In the live draft room, injured gymnasts are hidden until you ask for them. */
-export const DRAFT_ROOM_FILTER: PoolFilter = { ...NO_POOL_FILTER, hideInjured: true };
+export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conferences: [], schools: [], hiddenInjuries: [] };
+/** Where people pick gymnasts, long term injuries are hidden until you ask for them. */
+export const DRAFT_ROOM_FILTER: PoolFilter = { ...NO_POOL_FILTER, hiddenInjuries: ['long_term'] };
 
 const CLASSES = [
     { value: 'FR', short: 'Fr', name: 'Freshman' },
@@ -65,15 +73,112 @@ export function passesPoolFilter(g: Gymnast, f: PoolFilter): boolean {
     if (f.classYears.length > 0 && !f.classYears.includes(g.classYear?.toUpperCase().replace(/^R-/, '') ?? '')) return false;
     if (f.divisions.length > 0 && !f.divisions.includes(g.team.division ?? '')) return false;
     if (f.schools.length > 0 && !f.schools.includes(g.team.slug)) return false;
-    if (f.hideInjured && g.injuryStatus && g.injuryStatus !== 'healthy') return false;
+    if (f.hiddenInjuries.some((i) => i === g.injuryStatus)) return false;
     return f.conferences.length === 0 || f.conferences.includes(g.team.conference ?? '');
 }
+
+/** Left out only because of an injury, so a search can offer to show them. */
+export const hiddenByInjury = (g: Gymnast, f: PoolFilter) => !passesPoolFilter(g, f) && passesPoolFilter(g, { ...f, hiddenInjuries: [] });
+
+/** What a set of injuries is called: one kind by its name, both together as "Injured". */
+const injuriesName = (list: Injury[]) => (list.length === INJURIES.length ? 'Injured' : INJURIES.find((i) => list.includes(i.value))!.name);
 
 /** "Season high" inside a sentence. NQS and Level 10 keep their capitals. */
 const sentence = (label: string) => (/^(NQS|Level)/.test(label) ? label : label[0].toLowerCase() + label.slice(1));
 
 /** More schools or conferences than this share one tag, so the tags don't push the list down. */
 const MOST_TAGS = 3;
+
+/** Closes an open menu on a tap outside it or Escape. */
+function useCloseMenu(open: boolean, wrapRef: RefObject<HTMLElement | null>, buttonRef: RefObject<HTMLElement | null>, setOpen: (open: boolean) => void) {
+    useEffect(() => {
+        if (!open) return;
+        // On click, not mousedown: closing brings the tags back, and rows moving mid-tap would lose the tap.
+        const onClick = (e: MouseEvent) => {
+            if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape') return;
+            // Close this menu only, not the pop-up it's in.
+            e.stopPropagation();
+            setOpen(false);
+            buttonRef.current?.focus();
+        };
+        document.addEventListener('click', onClick, true);
+        window.addEventListener('keydown', onKey, true);
+        return () => {
+            document.removeEventListener('click', onClick, true);
+            window.removeEventListener('keydown', onKey, true);
+        };
+    }, [open]);
+}
+
+/** Hides a kind of injury, or shows it again. */
+const flipInjury = (f: PoolFilter, i: Injury): PoolFilter => ({ ...f, hiddenInjuries: f.hiddenInjuries.includes(i) ? f.hiddenInjuries.filter((x) => x !== i) : [...f.hiddenInjuries, i] });
+
+/** A switch for each kind of injury. On hides them. */
+function InjurySwitches({ value, onChange, short }: { value: PoolFilter; onChange: (f: PoolFilter) => void; /** Shorter names, so both fit on one line of a phone. */ short?: boolean }) {
+    return (
+        <div className={`pf__switches${short ? ' pf__switches--line' : ''}`} role="group" aria-label="Hide injured">
+            {INJURIES.map((i) => (
+                <button key={i.value} type="button" role="switch" aria-checked={value.hiddenInjuries.includes(i.value)} className="an-switch" onClick={() => onChange(flipInjury(value, i.value))}>
+                    <span>{short ? i.short : i.choice}</span>
+                    <span className="an-switch__track" aria-hidden="true" />
+                </button>
+            ))}
+        </div>
+    );
+}
+
+/** On computers, beside the filter button. Phones have the same choices in the filter menu. */
+export function InjuredButton({ value, onChange }: { value: PoolFilter; onChange: (f: PoolFilter) => void }) {
+    const [open, setOpen] = useState(false);
+    const wrapRef = useRef<HTMLDivElement>(null);
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    useCloseMenu(open, wrapRef, buttonRef, setOpen);
+    const hidden = INJURIES.filter((i) => value.hiddenInjuries.includes(i.value)).map((i) => i.choice.toLowerCase());
+    const says = `Hide injured: ${hidden.join(', ') || 'none'}`;
+    return (
+        <div className="tr-fa__injured" ref={wrapRef}>
+            <button
+                ref={buttonRef}
+                type="button"
+                className={`pf__button${open ? ' pf__button--on' : ''}`}
+                aria-expanded={open}
+                aria-label={says}
+                title={says}
+                onClick={() => setOpen(!open)}
+            >
+                <InjuryIcon size={18} />
+                <span>Hide injured</span>
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={open ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} />
+                </svg>
+            </button>
+            {open && (
+                <div className="pf__panel pf__panel--injured">
+                    {/* Only where there's no room for the button's own words. */}
+                    <p aria-hidden="true">Hide injured</p>
+                    <InjurySwitches value={value} onChange={onChange} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** Under a search that only an injured gymnast matches: says so, and shows the kinds of injury the matches have. */
+export function InjuredMatches({ matches, value, onChange, className }: { matches: Gymnast[]; value: PoolFilter; onChange: (f: PoolFilter) => void; className: string }) {
+    if (matches.length === 0) return null;
+    const one = matches.length === 1;
+    return (
+        <p className={className}>
+            {one ? '1 injured gymnast matches too.' : `${matches.length} injured gymnasts match too.`}{' '}
+            <button type="button" className="dl-link" onClick={() => onChange({ ...value, hiddenInjuries: value.hiddenInjuries.filter((i) => !matches.some((g) => g.injuryStatus === i)) })}>
+                Show {one ? 'her' : 'them'}
+            </button>
+        </p>
+    );
+}
 
 /** A row that opens a list of checkboxes. The list takes the menu's place, so there's only one thing to scroll. */
 function PickSeveral({ label, options, on, pick, open, setOpen }: { label: string; options: { value: string; name: string }[]; on: string[]; pick: (v: string) => void; open: boolean; setOpen: (open: boolean) => void }) {
@@ -146,7 +251,8 @@ export function PoolFilters({
     onChange,
     total,
     sort,
-    event
+    event,
+    injuredButton
 }: {
     gymnasts: Gymnast[];
     value: PoolFilter;
@@ -158,6 +264,8 @@ export function PoolFilters({
     /** Also offer the list's order, where nothing else on the page does. */
     sort?: { value: PoolSort; onChange: (s: PoolSort) => void; /** More to sort by than averages and name. */ options?: SortOption[] };
     /** Also offer an event, where nothing else on the page does. */
+    /** InjuredButton is beside this one on computers, so only phones need its switches in here. */
+    injuredButton?: boolean;
     event?: { value: 'all' | Event; onChange: (e: 'all' | Event) => void };
 }) {
     const [open, setOpen] = useState(false);
@@ -196,32 +304,19 @@ export function PoolFilters({
             if (!panel) return;
             const popUp = panel.closest('.gds-dialog__body');
             const bottom = popUp ? popUp.getBoundingClientRect().bottom : window.innerHeight;
-            panel.style.maxHeight = `${Math.min(Math.max(bottom - panel.getBoundingClientRect().top - 12, popUp ? 200 : 400), 520)}px`;
+            panel.style.maxHeight = `${Math.min(Math.max(bottom - panel.getBoundingClientRect().top - 12, popUp ? 200 : 430), 520)}px`;
         };
         fit();
+        // On a page the menu can reach past the bottom of a phone. Bring all of it into view.
+        if (!panelRef.current?.closest('.gds-dialog__body')) panelRef.current?.scrollIntoView({ block: 'nearest' });
         window.addEventListener('resize', fit);
         return () => window.removeEventListener('resize', fit);
     }, [open]);
 
     useEffect(() => {
-        if (!open) return setPicking(null);
-        // On click, not mousedown: closing brings the tags back, and rows moving mid-tap would lose the tap.
-        const onClick = (e: MouseEvent) => {
-            if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-        };
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
-            // Close this menu only, not the pop-up it's in.
-            e.stopPropagation();
-            close();
-        };
-        document.addEventListener('click', onClick, true);
-        window.addEventListener('keydown', onKey, true);
-        return () => {
-            document.removeEventListener('click', onClick, true);
-            window.removeEventListener('keydown', onKey, true);
-        };
+        if (!open) setPicking(null);
     }, [open]);
+    useCloseMenu(open, wrapRef, buttonRef, setOpen);
 
     function close() {
         setOpen(false);
@@ -252,6 +347,8 @@ export function PoolFilters({
     const statSort = sort && !byName && sort.value !== firstSort ? sort.options?.find((o) => o.value === sort.value) : undefined;
     const statTag = statSort && `Sorted by ${sentence(statSort.label)}`;
     const label = sort ? 'Sort and filters' : 'More filters';
+    const nowShown = start.hiddenInjuries.filter((i) => !value.hiddenInjuries.includes(i));
+    const nowHidden = value.hiddenInjuries.filter((i) => !start.hiddenInjuries.includes(i));
     const tags = [
         ...(event && event.value !== 'all' ? [{ name: EVENT_LONG[event.value], off: () => event.onChange('all') }] : []),
         ...CLASSES.filter((c) => value.classYears.includes(c.value)).map((c) => ({ name: c.name, off: () => setClasses(c.value) })),
@@ -262,9 +359,9 @@ export function PoolFilters({
         ...(value.schools.length > MOST_TAGS
             ? [{ name: `${value.schools.length} schools`, off: () => onChange({ ...value, schools: [] }) }]
             : value.schools.map((slug) => ({ name: schoolName(slug), off: () => setSchools(slug) }))),
-        ...(value.hideInjured && !start.hideInjured ? [{ name: 'Injured hidden', off: () => onChange({ ...value, hideInjured: false }) }] : []),
-        // On computers the Show injured button already says so.
-        ...(!value.hideInjured && start.hideInjured ? [{ name: 'Injured shown', off: () => onChange({ ...value, hideInjured: true }), phoneOnly: true }] : []),
+        // Only what's different from how the list starts.
+        ...(nowShown.length > 0 ? [{ name: `${injuriesName(nowShown)} shown`, off: () => onChange({ ...value, hiddenInjuries: [...value.hiddenInjuries, ...nowShown] }) }] : []),
+        ...(nowHidden.length > 0 ? [{ name: `${injuriesName(nowHidden)} hidden`, off: () => onChange({ ...value, hiddenInjuries: value.hiddenInjuries.filter((i) => !nowHidden.includes(i)) }) }] : []),
         ...(sort && byName ? [{ name: 'A to Z', says: 'Stop sorting A to Z', off: () => sort.onChange(firstSort) }] : []),
         ...(sort && statTag ? [{ name: statTag, says: `Stop sorting by ${statTag.slice(10)}`, off: () => sort.onChange(firstSort) }] : [])
     ];
@@ -359,12 +456,12 @@ export function PoolFilters({
                                 />
                             )}
                             {!picking && (
-                                <label className="pf__row">
+                                <div className={`pf__hide${injuredButton ? ' pf__hide--phone' : ''}`}>
                                     <span className="pf__injured">
                                         <InjuryIcon size={18} /> Hide injured
                                     </span>
-                                    <input type="checkbox" checked={value.hideInjured} onChange={(e) => onChange({ ...value, hideInjured: e.target.checked })} />
-                                </label>
+                                    <InjurySwitches value={value} onChange={onChange} short />
+                                </div>
                             )}
                         </div>
                         <div className="pf__foot">
@@ -392,7 +489,7 @@ export function PoolFilters({
             {!open && tags.length > 0 && (
                 <div className="pf__tags">
                     {tags.map((t) => (
-                        <button key={t.name} type="button" className={'phoneOnly' in t ? 'pf__tag--phone' : undefined} aria-label={'says' in t ? t.says : `Remove filter: ${t.name}`} onClick={t.off}>
+                        <button key={t.name} type="button" aria-label={'says' in t ? t.says : `Remove filter: ${t.name}`} onClick={t.off}>
                             {t.name}
                             <CloseIcon />
                         </button>

@@ -96,6 +96,10 @@
 .an-switch__track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-tertiary); transition: transform 0.15s ease, background 0.15s ease; }
 .an-switch[aria-checked='true'] .an-switch__track { background: var(--brand-primary); border-color: var(--brand-primary); }
 .an-switch[aria-checked='true'] .an-switch__track::after { transform: translateX(16px); background: var(--on-brand-fg); }
+/* Softer on white: the plain grays looked too dark there. */
+html[data-theme='light'] .an-switch__track::after { background: #7d8490; }
+html[data-theme='light'] .an-switch[aria-checked='true'] .an-switch__track { background: #687080; border-color: #687080; }
+html[data-theme='light'] .an-switch[aria-checked='true'] .an-switch__track::after { background: #fff; }
 .an-switch:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 6px; }
 .wlc-s3 { --wlc-c: color-mix(in srgb, var(--an-s1) 62%, var(--an-surface)); }
 .wlc-s3 .wlc__line { stroke-width: 1.5; }

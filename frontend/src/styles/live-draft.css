@@ -92,7 +92,7 @@
 @media (hover: hover) { .tr-pick__save:hover { background: var(--bg-3); } }
 .ld .ev-heads:has(+ .tr-pick-list--saving) { padding-right: 81px; }
 .ld-tabs__n { margin-left: 5px; font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-.tr-fa__injured { margin-left: auto; font-size: 14px; font-weight: 400; }
+.tr-fa__injured { position: relative; margin-left: auto; }
 
 /* Your team by event, on one line */
 .ld-mine .ea { margin: 0; }
@@ -272,7 +272,7 @@
     /* The icon says it, and there's no room for the words. */
     .ld-tools { gap: 0; margin-right: -8px; }
     .ld-tool { min-width: 42px; }
-    .ld-tool:not(.ld-tool--word) span, .tr-fa__injured span { display: none; }
+    .ld-tool:not(.ld-tool--word) span { display: none; }
     .ld-tool:not(.ld-tool--word) svg { width: 20px; height: 20px; }
     .ld-top { padding: 10px 12px; gap: 8px; }
     .ld-tabs { gap: 5px; }
