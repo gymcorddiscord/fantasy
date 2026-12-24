@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.143', date: '2026-12-24', fixes: [
+        'In a live draft on a phone, the sound for your turn works again after you switch apps or lock your screen. Before, it stayed off until you tapped the page.'
+    ] },
     { version: 'v0.3.140', date: '2026-12-24', changes: [
         'The Leaderboard tab has a trophy icon.'
     ] },
