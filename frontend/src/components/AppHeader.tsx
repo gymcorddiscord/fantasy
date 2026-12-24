@@ -115,7 +115,7 @@ export function AppHeader() {
         const onChanged = (e: Event) => {
             const added = (e as CustomEvent<LeagueMembership | null>).detail;
             if (added && !listed.current.some((m) => m.id === added.id)) setNewLeagues((was) => [...was.filter((n) => n.id !== String(added.id)), { id: String(added.id), seen: false }]);
-            if (added) setMyLeagues((was) => (was.some((m) => m.id === added.id) ? was.map((m) => (m.id === added.id ? added : m)) : [...was, added]));
+            if (added) setMyLeagues((was) => (was.some((m) => m.id === added.id) ? was.map((m) => (m.id === added.id ? added : m)) : [added, ...was]));
             load();
         };
         const onVisible = () => {
@@ -190,8 +190,8 @@ export function AppHeader() {
 
     async function saveOrder(ids: string[]) {
         await api.setLeagueOrder(ids.map(Number));
-        // Leagues that aren't on the saved list, such as one joined meanwhile, go last.
-        const at = (m: LeagueMembership) => (ids.includes(String(m.id)) ? ids.indexOf(String(m.id)) : ids.length);
+        // Leagues that aren't on the saved list, such as one joined meanwhile, go on top.
+        const at = (m: LeagueMembership) => ids.indexOf(String(m.id));
         setMyLeagues((was) => [...was].sort((a, b) => at(a) - at(b)));
         announceLeaguesChanged();
         toast(ordering?.needsYou ? 'Order saved. Leagues that need you still come first.' : 'Order saved', 'success');

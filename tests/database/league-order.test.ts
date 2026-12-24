@@ -5,7 +5,7 @@ import { useDatabase, type Person } from './db';
 const t = useDatabase();
 let me: Person, host: Person, mine: number[], hosts: number;
 const save = (who: Person | null, ids: number[] | null) => t.as(who, 'select set_league_order($1)', [ids]);
-const order = async (who: Person) => (await t.db.query('select id from league_members where user_id = $1 order by my_order nulls last, id', [who.id])).rows.map((r) => Number(r.id));
+const order = async (who: Person) => (await t.db.query('select id from league_members where user_id = $1 order by my_order nulls first, id desc', [who.id])).rows.map((r) => Number(r.id));
 
 beforeAll(async () => {
     me = await addPlayer(t.db, 'Me');
@@ -18,13 +18,13 @@ beforeAll(async () => {
     }
 });
 
-it('keeps your order, and a league joined later goes last', async () => {
+it('keeps your order, and a league joined later goes on top', async () => {
     const [a, b, c] = mine;
-    expect(await order(me)).toEqual([a, b, c]);
+    expect(await order(me)).toEqual([c, b, a]);
     await save(me, [c, a, b]);
     expect(await order(me)).toEqual([c, a, b]);
     const later = await addTeam(t.db, await addLeague(t.db, host), me);
-    expect(await order(me)).toEqual([c, a, b, later.id]);
+    expect(await order(me)).toEqual([later.id, c, a, b]);
     await save(me, [later.id, b, c, a]);
     expect(await order(me)).toEqual([later.id, b, c, a]);
 });
@@ -32,7 +32,8 @@ it('keeps your order, and a league joined later goes last', async () => {
 it('never touches anyone else’s leagues', async () => {
     await save(me, [hosts, mine[0], 999999, mine[1], mine[2]]);
     expect(await t.value('select my_order from league_members where id = $1', [hosts])).toBeNull();
-    expect((await order(me)).slice(0, 3)).toEqual(mine);
+    // The league left off the list counts as new, so it goes on top.
+    expect((await order(me)).slice(1)).toEqual(mine);
     await expect(save(null, mine)).rejects.toThrow(/permission denied/);
     // The column can't be written directly, not even on your own team.
     await expect(t.as(me, 'update league_members set my_order = 1 where id = $1', [mine[0]])).rejects.toThrow(/permission denied/);

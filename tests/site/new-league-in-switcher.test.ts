@@ -8,6 +8,8 @@ const switcher = (page: Page) => page.locator('.gds-league-switcher');
 /** The open list: a full screen on phones, a menu on computers. */
 const list = (page: Page) => page.locator('.league-sheet, .gds-league-switcher__menu');
 
+const teams = (page: Page) => list(page).locator('.league-sheet__team, .gds-league-switcher__item-team');
+
 /** Requests for my list of leagues never answer after this, as on a very slow connection. */
 const holdMyLeagues = (page: Page) => page.route(/\/league_members\?.*user_id=eq\./, (route) => (route.request().method() === 'GET' && !route.request().url().includes('league_id=eq.') ? undefined : route.fallback()));
 
@@ -41,6 +43,7 @@ test('a league just created is in the switcher without waiting for the list to l
     await switcher(page).click();
     await expect(list(page).getByText('Brand New League')).toBeVisible();
     await expect(list(page).getByText('First League')).toBeVisible();
+    await expect(teams(page).first()).toHaveText(/^Brand New Team/);
 
     // It says New in the list, never in the header, and only the first time the list opens.
     const isNew = list(page).getByText('New', { exact: true });
@@ -77,6 +80,8 @@ test('so is a league just joined', async ({ visit, db }) => {
     const { rows: [team] } = await db.query('select id from league_members where league_id = $1 and user_id = $2', [league.id, me.id]);
     await page.evaluate((id) => { window.location.hash = `#/leagues/${id}`; }, team.id);
     await expect(switcher(page)).toContainText('Joined League');
+    await switcher(page).click();
+    await expect(teams(page).first()).toHaveText(/^Joining Team/);
 });
 
 test('a league joined on another device shows up on coming back to the tab', async ({ visit, db }) => {
@@ -88,4 +93,5 @@ test('a league joined on another device shows up on coming back to the tab', asy
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await switcher(page).click();
     await expect(list(page).getByText('Elsewhere League')).toBeVisible();
+    await expect(teams(page).first()).toHaveText('Elsewhere Team');
 });

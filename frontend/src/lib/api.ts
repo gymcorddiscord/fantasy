@@ -776,7 +776,7 @@ export const api = {
         if (error) throw error;
     },
 
-    /** Your leagues in your own order. Ones you never placed go last, oldest first. */
+    /** Your leagues in your own order. Ones you haven't placed since joining go on top, newest first. */
     myLeagues: async (): Promise<LeagueMembership[]> => {
         const user = await sessionUser();
         if (!user) return [];
@@ -785,8 +785,8 @@ export const api = {
             .from('league_members')
             .select(MEMBERSHIP_SELECT)
             .eq('user_id', user.id)
-            .order('my_order', { nullsFirst: false })
-            .order('id');
+            .order('my_order', { nullsFirst: true })
+            .order('id', { ascending: false });
         if (error) throw error;
 
         // Leagues made before hosts who don't play got a membership: add one now so the
@@ -798,7 +798,7 @@ export const api = {
             await supabase
                 .from('league_members')
                 .insert(missing.map((l) => ({ league_id: l.id, user_id: user.id, team_name: HOST_ONLY_TEAM_NAME, is_playing: false })));
-            const again = await supabase.from('league_members').select(MEMBERSHIP_SELECT).eq('user_id', user.id).order('my_order', { nullsFirst: false }).order('id');
+            const again = await supabase.from('league_members').select(MEMBERSHIP_SELECT).eq('user_id', user.id).order('my_order', { nullsFirst: true }).order('id', { ascending: false });
             if (!again.error) return withInviteCodes(again.data || []);
         }
 
