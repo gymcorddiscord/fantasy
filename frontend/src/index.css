@@ -3146,3 +3146,14 @@ html { overscroll-behavior-y: none; }
     .fb__kind .gds-segmented__item { flex: 1; justify-content: center; }
 }
 
+
+/* Joining on one screen: the draft and who's in first, the finer rules folded away. */
+.join-team .league-preview { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.join-head { display: flex; align-items: center; gap: 12px; }
+.join-head__icon { flex: none; width: 44px; height: 44px; display: grid; border-radius: var(--radius-md); overflow: hidden; }
+.join-head__icon > * { width: 44px; height: 44px; }
+.join-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.join-rules summary::-webkit-details-marker { display: none; }
+.join-rules summary { list-style: none; width: fit-content; min-height: 24px; font-size: 14px; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
+.join-rules .league-preview { margin-top: 12px; }
+.join-go:only-child { flex: 1; }

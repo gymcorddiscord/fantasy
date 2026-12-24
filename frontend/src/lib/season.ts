@@ -180,6 +180,23 @@ export function formatCountdown(ms: number): string {
     return `${Math.max(m, 1)}m`;
 }
 
+/** Like formatCountdown, but with seconds in the last hour: "24:12". */
+export function formatCountdownClock(ms: number): string {
+    if (ms >= 3600_000) return formatCountdown(ms);
+    const secs = Math.max(0, Math.ceil(ms / 1000));
+    return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+}
+
+/** Time left in words: "in 10 minutes", "in 3 hours", "in 2 days". Empty once it has passed. */
+export function formatIn(ms: number): string {
+    if (ms <= 0) return '';
+    const say = (n: number, unit: string) => `in ${n} ${unit}${n === 1 ? '' : 's'}`;
+    const mins = Math.max(1, Math.round(ms / 60000));
+    if (mins < 60) return say(mins, 'minute');
+    const hours = Math.round(mins / 60);
+    return hours < 24 ? say(hours, 'hour') : say(Math.round(hours / 24), 'day');
+}
+
 /** Week window as dates, for "Jan 8 – Jan 14". */
 export function weekRangeLabel(season: number, week: number): string {
     const start = lockAt(season, week);

@@ -27,6 +27,7 @@ test.describe('before the season', () => {
         await settings.getByRole('button', { name: 'Save changes' }).click();
         await expect(page.getByText('One gymnast per school on each team. Waivers and trades follow this too.')).toBeVisible();
         const joiner = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Second'));
+        await joiner.getByText('Scoring and rules').click();
         await expect(joiner.getByText('One gymnast per school on each team')).toBeVisible();
     });
 

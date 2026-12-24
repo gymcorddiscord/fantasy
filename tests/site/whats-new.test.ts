@@ -99,7 +99,6 @@ test('never opens during a live draft, on any page', async ({ visit, db }) => {
             await visit('/gymnasts', on.host.player),
             await visit('/', on.host.player),
             await visit(`/leagues/${soon.host.id}/info`, soon.host.player),
-            await visit(`/leagues/${later.host.id}/draft`, later.host.player),
             await visit(`/leagues/${later.host.id}/draft/practice`, later.host.player)
         ].map(quiet)
     );

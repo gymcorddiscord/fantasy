@@ -1,5 +1,5 @@
 import { addLeague, addPlayer } from '../lib/world.mjs';
-import { expect, test } from './fixtures';
+import { expect, pickColors, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -37,16 +37,9 @@ test('someone joining sees the icon in their colors and can swap them', async ({
     await addLeague(db, host, { league_icon: 'beam' });
     const { rows } = await db.query('select join_code from leagues where commissioner_id = $1', [host.id]);
     const page = await visit(`/join/${rows[0].join_code}`, await addPlayer(db, 'Friend'));
-    await page.getByRole('button', { name: /set up your team/ }).click();
-    await expect(page.getByText('Join a league, step 2 of 2')).toBeVisible();
-    const preview = page.locator('.team-identity__preview');
-    await expect(preview).toContainText('Your team');
     await page.getByLabel('Team name').fill('Friend Flyers');
-    await expect(preview).toContainText('Friend Flyers');
-    await page.getByRole('button', { name: 'Navy' }).click();
-    await page.getByRole('button', { name: /^More colors/ }).click();
-    await page.getByRole('button', { name: 'Tan' }).click();
-    const badge = preview.locator('.league-badge');
+    await pickColors(page, 'Navy', 'Tan');
+    const badge = page.locator('.join-head .league-badge');
     await expect(badge).toHaveCSS('color', 'rgb(1, 31, 91)');
     await page.getByRole('button', { name: 'Swap colors' }).click();
     await expect(badge).toHaveCSS('background-color', 'rgb(1, 31, 91)');

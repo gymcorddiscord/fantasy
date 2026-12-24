@@ -46,9 +46,7 @@ test.describe('before the season', () => {
         const join = await visit(`/join/${l.join_code}`, player);
         await expect(join.getByText('Versus: Sun against Moon, up to 6 players each. You pick your side when you join.')).toBeVisible();
         await shot(join, 'join-preview', info);
-        await join.getByRole('button', { name: /^Next/ }).click();
         await join.getByLabel('Team name').fill('Sunny Side');
-        await colors(join);
         await join.getByRole('button', { name: 'Next: pick a side →' }).click();
         await expect(join.getByRole('button', { name: 'Join league' })).toBeDisabled();
         await join.getByRole('radio', { name: /Sun/ }).click();
@@ -106,9 +104,7 @@ test.describe('before the season', () => {
         const code = (await db.query('select code from partner_links where league_member_id = $1', [a.id])).rows[0].code;
         const friend = await visit(`/join/${code}`, await addPlayer(db, 'Friend'));
         await expect(friend.getByText(`You’ll be partners with ${a.player.name}`)).toBeVisible();
-        await friend.getByRole('button', { name: /^Next/ }).click();
         await friend.getByLabel('Team name').fill('Best Friends');
-        await colors(friend);
         await friend.getByRole('button', { name: 'Join league' }).click();
         await expect(friend.getByText(`You and ${a.player.name} are partners`)).toBeVisible();
         await shot(friend, 'joined-as-partner', info);
@@ -118,9 +114,7 @@ test.describe('before the season', () => {
     test('joining a Duel league and asking someone', async ({ visit, db }, info) => {
         const l = await addLeague(db, await addPlayer(db, 'Host'), { format: 'duel', ...AUTO });
         const page = await visit(`/join/${l.join_code}`, await addPlayer(db, 'Cat'));
-        await page.getByRole('button', { name: /^Next/ }).click();
         await page.getByLabel('Team name').fill('Cat Leaps');
-        await colors(page);
         await page.getByRole('button', { name: 'Next: find a partner →' }).click();
         await page.getByRole('radio', { name: /Host Team/ }).click();
         await shot(page, 'join-partner', info);

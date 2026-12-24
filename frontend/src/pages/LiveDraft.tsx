@@ -2,7 +2,7 @@ import { ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button, Dropdown, FastForwardIcon, LoadingIndicator, MagicWandIcon, PauseIcon, SegmentedToggle } from 'gymcord-design-system';
 import { useToast } from '../components/Toast';
-import { api, DraftOrder, Gymnast, LeagueMembership } from '../lib/api';
+import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { announceLeaguesChanged } from '../lib/firstRun';
@@ -23,17 +23,17 @@ import {
     totalPicks
 } from '../lib/liveDraft';
 import { POTENTIAL_SCORES, sidePotential } from '../lib/potential';
-import { formatLock } from '../lib/season';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
-import { DraftControls, SettingsPatch, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
+import { DraftControls, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { usePinned } from '../lib/usePinned';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
 import { DraftRow, rankRoom, useListView, useRowActions } from '../components/DraftListDialog';
 import { DraftIcon } from '../components/DraftIcons';
+import { DraftPlayers, DraftRules } from '../components/DraftLobby';
 import { HelpTip } from '../components/HelpTip';
 import { formatTimeLeft, useDraftTimeLeft } from '../lib/useDraftTimeLeft';
 import { useDragToReorder } from '../lib/useDragToReorder';
@@ -45,7 +45,6 @@ import { DraftReport } from '../components/DraftReport';
 import { points, PotentialChoice, ScoringPotential, SidePotential, SideTeam, usePotentialChoice } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
-import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
 import { EventAverages } from '../components/EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine } from './Trades';
 import '../styles/league.css';
@@ -64,7 +63,6 @@ const FILLERS: Omit<DraftTeam, 'id'>[] = [
     { name: 'floorfox', color1: '#8a8aa0', color2: '#fb923c', filler: true }
 ];
 
-type Clock = '30' | '60' | '90' | '120';
 type Tab = 'pick' | 'board' | 'list' | 'teams';
 const TABS: { value: Tab; label: string; short?: string; icon: ReactNode }[] = [
     { value: 'pick', label: 'Draft pool', icon: <DraftIcon name="pool" /> },
@@ -248,6 +246,8 @@ function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMe
         before.current = phase;
     }, [phase]);
     if (!draft) return <Loading />;
+    // Everyone waits for the start on the Draft tab, which opens this page when the draft is on.
+    if (phase === 'lobby') return <Navigate to={`/leagues/${membership.id}`} replace />;
     return (
         <StatsHiddenProvider value={membership.league.hardMode && phase !== 'done'}>
             <DraftRoom setup={setup} draft={draft} />
@@ -585,7 +585,6 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     playing={playing}
                     withWhom={withWhom}
                     drawn={practice || !membership || membership.league.format === 'solo' ? null : membership.league.format === 'versus' ? 'a side' : 'a partner'}
-                    startAt={practice ? null : membership?.league.autodraftStartAt ?? null}
                     onUseGymcord={() => draft.setList(gymcordRanked)}
                     onEditList={() => {
                         setTab('pick');
@@ -1053,12 +1052,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
 // ---------------------------------------------------------------------------
 
+/** Before a practice draft. A real one is waited for on the Draft tab (components/DraftWaiting.tsx). */
 function Lobby({
     draft,
     playing,
     withWhom,
     drawn,
-    startAt,
     myTeamId,
     isHost,
     byId,
@@ -1073,8 +1072,6 @@ function Lobby({
     withWhom: Map<number, string | null>;
     /** What a team without one gets at the start: "a partner" or "a side". Null when there is nothing to get. */
     drawn: string | null;
-    /** When the league planned to draft. Null in practice. */
-    startAt: string | null;
     myTeamId: number;
     isHost: boolean;
     byId: Map<number, Gymnast>;
@@ -1084,33 +1081,19 @@ function Lobby({
     onEditList: () => void;
     onStart: () => void;
 }) {
-    const { s, practice, here } = draft;
+    const { s } = draft;
     const statsHidden = useStatsHidden();
-    const onSettings = (patch: SettingsPatch) => draft.settings(patch);
-    function move(i: number, dir: -1 | 1) {
-        const next = [...s.teams];
-        [next[i], next[i + dir]] = [next[i + dir], next[i]];
-        onSettings({ teams: next });
-    }
-    const isHere = (id: number) => id === myTeamId || Boolean(here?.has(id));
-    const missing = drawn && s.teams.some((t) => !withWhom.get(t.id));
     const top = s.list.slice(0, 3).map((id) => byId.get(id)).filter((g): g is Gymnast => Boolean(g));
 
     return (
         <>
             <section className="tr-card ld-hero">
-                {practice && <span className="tr-kicker">Practice draft</span>}
+                <span className="tr-kicker">Practice draft</span>
                 <h1 className="tr-title">Live draft</h1>
-                {practice ? (
-                    <>
-                        <p className="tr-meta">
-                            Teams take turns picking until everyone has {s.rounds} gymnasts. Here the other teams pick on their own, and nothing changes your real roster.
-                        </p>
-                        <Button onClick={onStart}>Start practice draft</Button>
-                    </>
-                ) : (
-                    <StartPanel draft={draft} startAt={startAt} isHost={isHost} onStart={onStart} />
-                )}
+                <p className="tr-meta">
+                    Teams take turns picking until everyone has {s.rounds} gymnasts. Here the other teams pick on their own, and nothing changes your real roster.
+                </p>
+                <Button onClick={onStart}>Start practice draft</Button>
                 {statsHidden && <p className="tr-fine">{HARD_MODE_NOTE}</p>}
             </section>
             <div className="ld-lobby">
@@ -1150,196 +1133,12 @@ function Lobby({
                                 <p className="tr-fine">Without a list, you get {siteChoice(poolLimit, statsHidden)} when your time runs out.</p>
                             </>
                         )}
-                        {!practice && (
-                            <label className="ls-check">
-                                <input type="checkbox" checked={s.autopick} disabled={draft.busy} onChange={(e) => draft.setAutopick(e.target.checked)} />
-                                Can't make it? Autopick from my list.
-                            </label>
-                        )}
                     </section>
                 )}
-                <section className="tr-card lw-who">
-                    <div className="tr-card__head">
-                        <h2>
-                            {practice ? 'Teams' : 'Players'}{' '}
-                            {!practice && (
-                                <span className="tr-muted">
-                                    {s.teams.filter((t) => isHere(t.id)).length} of {s.teams.length} here
-                                </span>
-                            )}
-                        </h2>
-                        {isHost && !s.random && (
-                            <button type="button" className="tr-text-btn ld-quiet" onClick={() => onSettings({ teams: shuffled(s.teams) })}>
-                                Shuffle
-                            </button>
-                        )}
-                    </div>
-                    {/* In order once there is one. Until then, whoever is here comes first. */}
-                    <ol className={s.random ? 'lw-players' : 'ls-order'}>
-                        {(s.random ? [...s.teams].sort((x, y) => Number(isHere(y.id)) - Number(isHere(x.id))) : s.teams).map((t, i) => (
-                            <li key={t.id} className={practice || isHere(t.id) ? undefined : 'lw-away'}>
-                                {!s.random && <span className="ls-order__n">{i + 1}</span>}
-                                <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
-                                <span className="ls-order__name">
-                                    {t.id === myTeamId ? 'You' : t.name}
-                                    {withWhom.get(t.id) && <small className="ld-with">{withWhom.get(t.id)}</small>}
-                                </span>
-                                {!practice && isHere(t.id) && (
-                                    <span className="lw-here" title="Here">
-                                        <DraftIcon name="check" />
-                                        <span className="sr-only">Here</span>
-                                    </span>
-                                )}
-                                {isHost && !s.random && (
-                                    <>
-                                        <button type="button" aria-label={`Move ${t.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-                                            ↑
-                                        </button>
-                                        <button type="button" aria-label={`Move ${t.name} down`} disabled={i === s.teams.length - 1} onClick={() => move(i, 1)}>
-                                            ↓
-                                        </button>
-                                    </>
-                                )}
-                            </li>
-                        ))}
-                    </ol>
-                    {missing && <p className="tr-fine">Anyone without {drawn} gets one at random when the draft starts.</p>}
-                </section>
-                <section className="tr-card lw-rules">
-                    <h2>Draft rules</h2>
-                    {isHost ? (
-                        <>
-                            <div className="ls-field">
-                                <span className="ls-label">Team order</span>
-                                <SegmentedToggle
-                                    size="sm"
-                                    value={s.random ? 'random' : 'set'}
-                                    onChange={(v: 'random' | 'set') => onSettings(v === 'random' ? { random: true } : { random: false, teams: s.teams })}
-                                    options={[
-                                        { value: 'random', label: 'Random' },
-                                        { value: 'set', label: 'Set it myself' }
-                                    ]}
-                                />
-                                {s.random && <p className="tr-fine">Drawn when you start the draft.</p>}
-                            </div>
-                            <div className="ls-field">
-                                <span className="ls-label">Turn order</span>
-                                <Dropdown options={DRAFT_ORDER_OPTIONS} value={s.order} onChange={(v) => onSettings({ order: v as DraftOrder })} />
-                            </div>
-                            {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
-                            <div className="ls-field">
-                                <span className="ls-label">Time for each pick</span>
-                                <SegmentedToggle
-                                    size="sm"
-                                    value={String(s.seconds) as Clock}
-                                    onChange={(v: Clock) => onSettings({ seconds: Number(v) })}
-                                    options={[
-                                        { value: '30', label: '30 sec' },
-                                        { value: '60', label: '1 min' },
-                                        { value: '90', label: '90 sec' },
-                                        { value: '120', label: '2 min' }
-                                    ]}
-                                />
-                            </div>
-                        </>
-                    ) : (
-                        <>
-                            <dl>
-                                <div>
-                                    <dt>Team order</dt>
-                                    <dd>{s.random ? 'Random, drawn at the start' : 'Set by your league host'}</dd>
-                                </div>
-                                <div>
-                                    <dt>Turn order</dt>
-                                    <dd>{DRAFT_ORDER_OPTIONS.find((o) => o.value === s.order)?.label}</dd>
-                                </div>
-                                <div>
-                                    <dt>Time for each pick</dt>
-                                    <dd>{s.seconds} seconds</dd>
-                                </div>
-                                <div>
-                                    <dt>Rounds</dt>
-                                    <dd>{s.rounds}</dd>
-                                </div>
-                            </dl>
-                            {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
-                        </>
-                    )}
-                </section>
+                <DraftPlayers draft={draft} myTeamId={myTeamId} isHost={isHost} withWhom={withWhom} drawn={drawn} />
+                <DraftRules draft={draft} myTeamId={myTeamId} isHost={isHost} />
             </div>
         </>
-    );
-}
-
-/** Before a real draft: when it is, who's here, and for the host a way to start it. */
-function StartPanel({ draft, startAt, isHost, onStart }: { draft: DraftControls; startAt: string | null; isHost: boolean; onStart: () => void }) {
-    const { s, here, busy } = draft;
-    const [sure, setSure] = useState(false);
-    const season = useSeason();
-    const total = s.teams.length;
-    const count = s.teams.filter((t) => here?.has(t.id)).length;
-    const early = Boolean(startAt && season.now.getTime() < new Date(startAt).getTime());
-    let action: ReactNode;
-    if (!isHost) action = null;
-    else if (total < 2) action = <p className="tr-meta">You need at least two teams to draft. Invite your players first.</p>;
-    else if (sure && (count < total || early)) {
-        action = (
-            <>
-                <p className="tr-meta">
-                    {count < total
-                        ? `${total - count === 1 ? "1 player isn't" : `${total - count} players aren't`} here yet. When their time runs out, the site picks for them.`
-                        : "It's earlier than planned, but everyone is here."}{' '}
-                    No one can join the league once you start.
-                </p>
-                <div className="ld-actions">
-                    <Button disabled={busy} onClick={onStart}>
-                        Start now
-                    </Button>
-                    <Button variant="tertiary" onClick={() => setSure(false)}>
-                        Wait
-                    </Button>
-                </div>
-            </>
-        );
-    } else {
-        action = (
-            <Button disabled={busy} onClick={() => (count < total || early ? setSure(true) : onStart())}>
-                Start the draft
-            </Button>
-        );
-    }
-    return (
-        <>
-            <p className="tr-meta">
-                {startAt && <strong>{formatLock(new Date(startAt))}. </strong>}
-                {isHost ? `${count} of ${total} ${total === 1 ? 'player is' : 'players are'} here. Everyone drafts ${s.rounds} gymnasts.` : 'It opens here when your league host starts it.'}
-            </p>
-            {action}
-        </>
-    );
-}
-
-/** The first three rounds as team colors, so the turn order can be seen instead of explained. */
-function Rounds({ s, myTeamId }: { s: DraftState; myTeamId: number }) {
-    return (
-        <div className="ld-rounds">
-            {[0, 1, 2].filter((r) => r < s.rounds).map((r) => (
-                <div key={r} className="ld-rounds__row">
-                    <span className="ls-label">Round {r + 1}</span>
-                    <ol>
-                        {s.teams.map((_, i) => {
-                            const t = teamForPick(s, r * s.teams.length + i);
-                            return (
-                                <li key={t.id} className={t.id === myTeamId ? 'ld-rounds--you' : ''} title={t.name}>
-                                    <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
-                                    <span className="sr-only">{t.name}</span>
-                                </li>
-                            );
-                        })}
-                    </ol>
-                </div>
-            ))}
-        </div>
     );
 }
 

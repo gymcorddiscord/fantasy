@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, test } from './fixtures';
+import { expect, fitsAcross, seeTips, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -10,7 +10,7 @@ test('two people draft together, start to finish', async ({ visit, db }) => {
     const hana = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
     const jo = await visit(`/leagues/${other.id}/draft`, other.player);
     await expect(jo.getByRole('button', { name: 'Start the draft' })).toHaveCount(0);
-    await expect(hana.getByText('2 of 2 players are here')).toBeVisible();
+    await expect(hana.getByRole('region', { name: 'Live draft' }).getByText('2 of 2')).toBeVisible();
     await hana.getByRole('button', { name: 'Start the draft' }).click();
 
     const picked = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);
@@ -34,21 +34,25 @@ test('your draft list works from the waiting page to your pick', async ({ visit,
     const jo = await visit(`/leagues/${other.id}/draft`, other.player);
     const listed = async () => (await db.query('select gymnast_id from draft_list_entries where league_member_id = $1', [league.host.id])).rows.length;
 
-    // Before the draft: add someone with the bookmark, and take her off again.
-    await page.getByRole('button', { name: 'Add gymnasts' }).click();
-    const marks = page.locator('.tr-fa').getByRole('button', { name: /on your draft list$/ });
-    await marks.nth(1).click();
+    // Before the draft: add someone, take her off again on the Draft tab, and add her back.
+    await seeTips(db, league.host.player, ['draft-list-guide', 'live-draft-guide']);
+    await page.reload();
+    const add = page.locator('.tr-fa').getByRole('button', { name: /^Add [A-Z]/ });
+    await page.getByRole('button', { name: 'Pick my own' }).click();
+    const name = (await add.nth(1).getAttribute('aria-label'))!.replace('Add ', '');
+    await add.nth(1).click();
     await expect.poll(listed).toBe(1);
-    await marks.nth(1).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: `Remove ${name}` }).click();
     await expect.poll(listed).toBe(0);
-    await marks.nth(1).click();
+    await page.getByRole('button', { name: 'Pick my own' }).click();
+    await page.locator('.tr-fa').getByRole('button', { name: `Add ${name}` }).click();
     await expect.poll(listed).toBe(1);
-    const name = (await marks.nth(1).getAttribute('aria-label'))!.replace(' on your draft list', '');
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByText(name)).toBeVisible();
 
     // Until everyone is here, starting asks first.
-    await expect(page.getByText('2 of 2 players are here')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Live draft' }).getByText('2 of 2')).toBeVisible();
     await page.getByRole('button', { name: 'Start the draft' }).click();
     const picks = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);
     const next = info.project.name === 'phone' ? page.getByRole('button', { name: `Draft ${name}, next on your list` }) : page.locator('.ld-side').getByRole('button', { name: `Draft ${name}` });
@@ -82,8 +86,7 @@ test('in a Duel league, everyone sees their partner from the first pick on', asy
     const jo = await visit(`/leagues/${others[0].id}/draft`, others[0].player);
     // The league page is open too, from before the draft.
     const waiting = await visit(`/leagues/${others[1].id}`, others[1].player);
-    await expect(waiting.getByRole('heading', { name: 'You’ll have a partner' })).toBeVisible();
-    await expect(jo.getByText('Anyone without a partner gets one at random when the draft starts.')).toBeVisible();
+    for (const page of [waiting, jo]) await expect(page.getByText("That's when you'll see who your partner is.")).toBeVisible();
     await shot(jo, 'lobby');
     await hana.getByRole('button', { name: 'Start the draft' }).click();
     await hana.getByRole('button', { name: 'Start now' }).click();
@@ -104,7 +107,8 @@ test('in a Duel league, everyone sees their partner from the first pick on', asy
         await shot(page, `teams-${team === league.host ? 'host' : 'player'}`);
         await page.keyboard.press('Escape');
     }
-    await expect(waiting.getByRole('heading', { name: `You and ${mate(others[1].id)} are partners` })).toBeVisible({ timeout: 15_000 });
+    // The draft opened by itself on the league page too.
+    await expect(waiting.getByText(`Your partner is ${mate(others[1].id)}`)).toBeVisible({ timeout: 15_000 });
     expect(await problems(jo, 'Duel draft')).toEqual([]);
 
     // Someone who opens the room late, and everyone once it's over.
@@ -132,8 +136,8 @@ test('in a Versus league, the draft shows your side', async ({ visit, db }) => {
     const jo = await addTeam(db, league, await addPlayer(db, 'Jo'));
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
     await visit(`/leagues/${jo.id}/draft`, jo.player);
-    await expect(page.getByText('Anyone without a side gets one at random when the draft starts.')).toBeVisible();
-    await expect(page.getByText('2 of 2 players are here')).toBeVisible();
+    await expect(page.getByText("That's when you'll see which side you're on.")).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Live draft' }).getByText('2 of 2')).toBeVisible();
     await page.getByRole('button', { name: 'Start the draft' }).click();
     await expect(page.getByText(/^You’re on (Sun|Moon)$/)).toBeVisible();
 });

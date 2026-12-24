@@ -86,7 +86,7 @@ test('a live draft hides stats until the last pick', async ({ visit, db }, info)
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, id, id from generate_series(21, 26) id', [league.host.id]);
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
     const jo = await visit(`/leagues/${other.id}/draft`, other.player);
-    await expect(page.getByText('2 of 2 players are here')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Live draft' }).getByText('2 of 2')).toBeVisible();
     await expect(page.getByText(NOTE)).toBeVisible();
     await noScores(page);
     await noScores(jo);
@@ -129,6 +129,7 @@ test('a practice draft in a hard mode league never shows stats', async ({ visit,
 test('League info, joining and League settings say it’s on', async ({ visit, db }, info) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z', hard_mode: true });
     const joiner = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Joiner'));
+    await joiner.getByText('Scoring and rules').click();
     await expect(joiner.getByText('Gymnasts’ stats are hidden until the draft ends', { exact: true })).toBeVisible();
     const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
     const settings = page.getByRole('dialog');

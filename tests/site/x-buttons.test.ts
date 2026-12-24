@@ -68,7 +68,7 @@ test('X buttons are easy to see in a live draft', async ({ visit, db }, info) =>
     // Your own pick swaps the X for a Draft button, so look while the host picks first.
     const host = await visit(`/leagues/${live.host.id}/draft`, live.host.player);
     const page = await visit(`/leagues/${other.id}/draft`, other.player);
-    await expect(host.getByText('2 of 2 players are here')).toBeVisible();
+    await expect(host.getByRole('region', { name: 'Live draft' }).getByText('2 of 2')).toBeVisible();
     await host.getByRole('button', { name: 'Start the draft' }).click();
     await page.getByRole('tab', { name: /^Draft list/ }).click();
     const remove = page.locator('.ld-mylist').getByRole('button', { name: /^Remove [A-Z]/ });
