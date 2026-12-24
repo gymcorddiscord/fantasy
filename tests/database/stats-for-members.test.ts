@@ -29,11 +29,8 @@ it('logged out, or not in the Discord, nobody gets gymnasts or scores on either 
             expect(await count(null, from, testSite), `${from}, logged out`).toBe(0);
             expect(await count(stranger, from, testSite), `${from}, not a member`).toBe(0);
         }
-    for (const pool of [null, 'freshmen']) {
-        const ask = async (who: Person | null) => (await t.as(who, 'select count(*)::int as n from pool_gymnasts($1)', [pool]))[0].n;
-        expect(await ask(member), `pool ${pool}`).toBeGreaterThan(0);
-        expect([await ask(null), await ask(stranger)], `pool ${pool}`).toEqual([0, 0]);
-    }
+    // Only the database's own functions ask who's in a draft pool.
+    for (const who of [member, stranger, null]) await expect(t.as(who, "select pool_gymnasts('freshmen')")).rejects.toThrow('permission denied');
 });
 
 it('members get every one of them, also before Discord has answered', async () => {

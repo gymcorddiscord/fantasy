@@ -1,14 +1,18 @@
 import { expect, it } from 'vitest';
 import type { Gymnast } from '../../frontend/src/lib/api';
-import { checkPool, conferenceLimit, FRESHMEN, inPool, ONE_PER_SCHOOL, schoolClash } from '../../frontend/src/lib/draftPool';
+import { checkPool, inPool, joinParts, partsOf, poolLabel, poolLimitReason, poolRule, poolWords, schoolClash, siteChoice } from '../../frontend/src/lib/draftPool';
+
+const FRESHMEN = 'freshmen';
+const ONE_PER_SCHOOL = 'one_per_school';
+const ALL = 'freshmen+division:II+conference:SEC+one_per_school';
 
 let id = 0;
 const g = (school: number, classYear = 'SO') =>
-    ({ id: ++id, firstName: 'Gymnast', lastName: String(id), classYear, events: {}, team: { id: school, shortName: `School ${school}`, conference: school < 3 ? 'SEC' : null } }) as unknown as Gymnast;
+    ({ id: ++id, firstName: 'Gymnast', lastName: String(id), classYear, events: {}, team: { id: school, shortName: `School ${school}`, conference: school < 3 ? 'SEC' : null, division: school === 9 ? 'Div II' : 'Div I' } }) as unknown as Gymnast;
 
 it('knows who is in each kind of draft pool', () => {
     expect([g(1, 'FR'), g(1, 'R-FR'), g(1, 'JR')].map((x) => inPool(x, FRESHMEN))).toEqual([true, true, false]);
-    expect([g(1), g(9)].map((x) => inPool(x, conferenceLimit('SEC')))).toEqual([true, false]);
+    expect([g(1), g(9)].map((x) => inPool(x, 'conference:SEC'))).toEqual([true, false]);
     expect([g(1, 'FR'), g(9)].every((x) => inPool(x, ONE_PER_SCHOOL) && inPool(x, null))).toBe(true);
 });
 
@@ -28,4 +32,34 @@ it('one per school: room for as many teams as the smallest school they’d need 
     expect(check(3, 4).ok).toBe(false);
     expect(check(4).ok).toBe(false);
     expect(check(5).ok).toBe(false);
+});
+
+it('parts narrow by class and add up by school', () => {
+    expect([g(1, 'FR'), g(9, 'FR'), g(5, 'FR'), g(1)].map((x) => inPool(x, ALL))).toEqual([true, true, false, false]);
+    expect([g(1), g(9), g(5)].map((x) => inPool(x, 'conference:SEC+division:II'))).toEqual([true, true, false]);
+    expect([null, FRESHMEN, 'conference:Big Ten', ALL].map((l) => joinParts(partsOf(l)))).toEqual([null, FRESHMEN, 'conference:Big Ten', ALL]);
+});
+
+it('says every kind of limit in plain words', () => {
+    expect([null, FRESHMEN, 'conference:SEC', ONE_PER_SCHOOL, 'freshmen+conference:Big Ten+conference:SEC', ALL].map(poolLabel)).toEqual([
+        'Everyone',
+        'Freshmen only',
+        'SEC only',
+        'One gymnast per school',
+        'Big Ten and SEC freshmen only',
+        'Division II and SEC freshmen only, with one gymnast per school'
+    ]);
+    expect(poolWords('freshmen+conference:SEC')).toBe('SEC freshmen only');
+    expect(poolRule('division:I+one_per_school')).toBe('This league’s draft pool is Division I only, and each team can have one gymnast per school');
+    expect(poolRule(ONE_PER_SCHOOL)).toBe('Each team can have one gymnast per school');
+    expect(poolLimitReason('division:I+one_per_school')).toBe('the draft pool is Division I only, and each team can have one gymnast per school');
+    expect(siteChoice(ALL)).toBe(siteChoice(FRESHMEN));
+});
+
+it('a pool that is too small says what would fit', () => {
+    const everyone = Array.from({ length: 21 }, () => g(1, 'FR'));
+    const check = checkPool('freshmen+conference:SEC', everyone, { rosterSize: 20, countScore: 5, teams: 3 });
+    expect(check).toMatchObject({ ok: false, fits: 7, count: '21 freshmen, you need 60', text: 'There are only 21 SEC freshmen, and 3 teams of 20 need 60.' });
+    expect(checkPool('freshmen', everyone, { rosterSize: 7, countScore: 5, teams: 3 }).warning).toBe('That leaves nobody to pick up on waivers.');
+    expect(checkPool('freshmen', everyone, { rosterSize: 7, countScore: 5, teams: 0 }).warning).toBeNull();
 });

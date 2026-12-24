@@ -103,7 +103,8 @@ export function LeagueSettingsDialog({
     const shortTeams = teams.map((t) => ({ name: t.teamName, has: rosterCounts.get(t.memberId) ?? 0 })).filter((t) => t.has < rosterSize);
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
     const [hardMode, setHardMode] = useState(league.hardMode);
-    const everyone = useDraftPool(null, poolLimit !== null);
+    const [limiting, setLimiting] = useState(false);
+    const everyone = useDraftPool(null, limiting || poolLimit !== null);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
     const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
     const draftDeadline = autodraftDeadline();
@@ -391,7 +392,7 @@ export function LeagueSettingsDialog({
                         )}
                         {canSetDraftTime && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canLimitPool ? (
-                            <PoolLimitField value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} />
+                            <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} />
                         ) : (
                             league.poolLimit && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}

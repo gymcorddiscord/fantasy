@@ -240,7 +240,8 @@ export function CreateLeague() {
     // Off (null) until the host limits who can be drafted.
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(null);
     const [hardMode, setHardMode] = useState(false);
-    const everyone = useDraftPool(null, poolLimit !== null);
+    const [limiting, setLimiting] = useState(false);
+    const everyone = useDraftPool(null, limiting || poolLimit !== null);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: format === 'versus' ? perSide * 2 : 0 });
 
     const [tradeMode, setTradeMode] = useState<TradeChoice>('waiver');
@@ -817,7 +818,7 @@ export function CreateLeague() {
                                         </>
                                     )}
                                     {draftsOnSite && <HardModeField value={hardMode} onChange={setHardMode} />}
-                                    <PoolLimitField value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} />
+                                    <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} />
                                 </div>
                             </>
                         )}

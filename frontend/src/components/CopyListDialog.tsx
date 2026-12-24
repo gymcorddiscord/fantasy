@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Dialog, SegmentedToggle } from 'gymcord-design-system';
 import { Gymnast } from '../lib/api';
-import { inPool, PoolLimit, poolWords } from '../lib/draftPool';
+import { inPool, PoolLimit, poolWho } from '../lib/draftPool';
 import { OtherList } from '../lib/otherLists';
 import { LeagueBadge } from './LeagueBadge';
 
@@ -63,7 +63,7 @@ export function CopyListDialog({ others, list, poolLimit, onCopy, onClose }: { o
                 {(outside > 0 || already > 0) && (
                     <p className="tr-fine">
                         {already > 0 && `${already} ${already === 1 ? 'is' : 'are'} already on your list. `}
-                        {outside > 0 && `${outside} can’t be drafted here, because this league is ${poolWords(poolLimit)}.`}
+                        {outside > 0 && `${outside} can’t be drafted here, because this league is ${poolWho(poolLimit)}.`}
                     </p>
                 )}
             </div>

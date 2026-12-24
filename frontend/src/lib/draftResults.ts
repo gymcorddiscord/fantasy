@@ -5,7 +5,7 @@
  */
 import { GYMNAST_SELECT, toGymnast, type Gymnast } from './api';
 import { loadDraftListIds } from './draftList';
-import { ONE_PER_SCHOOL, PoolLimit, siteChoice } from './draftPool';
+import { oneEach, PoolLimit, siteChoice } from './draftPool';
 import type { DraftTeam } from './liveDraft';
 import { supabase } from './supabase';
 
@@ -138,7 +138,7 @@ export function explainPicks(picks: DraftResultPick[], memberId: number, list: n
                     p.gymnast.id,
                     list.length === 0
                         ? `You didn't have a draft list, so you got ${siteChoice(poolLimit, hardMode)}.`
-                        : `${poolLimit === ONE_PER_SCHOOL ? 'No one on your list was left from a school you didn’t have' : 'No one was left on your list'}, so you got ${siteChoice(poolLimit, hardMode)}.`
+                        : `${oneEach(poolLimit) ? 'No one on your list was left from a school you didn’t have' : 'No one was left on your list'}, so you got ${siteChoice(poolLimit, hardMode)}.`
                 );
             }
         }

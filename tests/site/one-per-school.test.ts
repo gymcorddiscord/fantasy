@@ -17,7 +17,7 @@ test.describe('before the season', () => {
         const settings = page.getByRole('dialog');
         await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
         await settings.getByLabel('Limit who can be drafted').check();
-        await settings.getByRole('tab', { name: 'One per school' }).click();
+        await settings.getByLabel('Only one gymnast per school').check();
         await expect(settings.getByText('Enough schools for 30 teams of 5.')).toBeVisible();
         await settings.getByRole('link', { name: 'Request it in feedback' }).scrollIntoViewIfNeeded();
         await fitsAcross(page);

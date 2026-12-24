@@ -55,7 +55,7 @@ import '../styles/trades.css';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
-import { inPool, ONE_PER_SCHOOL, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
+import { inPool, oneEach, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_LIST } from '../lib/gymcordList';
 import { isSchoolSearch, rankBySearch, searchGone } from '../lib/search';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
@@ -907,7 +907,7 @@ export function FreeAgentPicker({
             {poolLimit && (
                 <p className="tr-fine">
                     {poolRule(poolLimit)}
-                    {poolLimit === ONE_PER_SCHOOL && myTeam && myTeam.length > 0 ? ', so schools you already have are hidden' : ''}.
+                    {oneEach(poolLimit) && myTeam && myTeam.length > 0 ? ', so schools you already have are hidden' : ''}.
                 </p>
             )}
             <div className={`tr-fa__filters${statsHidden ? ' tr-fa__filters--row' : ''}`}>
