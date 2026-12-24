@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, CheckIcon, CopyIcon } from 'gymcord-design-system';
+import { Button, CheckIcon, LinkSimpleIcon } from 'gymcord-design-system';
 import { League } from '../lib/api';
 import { answerPartner, askPartner, GroupInfo, leagueGroups, leavePartner, partnerLink, pickSide, sideLabels, unevenText } from '../lib/groups';
 import { LeagueTeam } from '../lib/standings';
@@ -228,7 +228,7 @@ function PartnerCard({ teams, me, mine, league, canChange, settledBy, busy, run 
     }
     const linkButton = (
         <button type="button" className="copy-btn" disabled={busy} onClick={copyLink}>
-            {link?.copied ? 'Link copied' : 'Copy partner link'} <CopyIcon size={16} />
+            {link?.copied ? 'Link copied' : 'Copy partner link'} {link?.copied ? <CheckIcon size={16} /> : <LinkSimpleIcon size={16} />}
         </button>
     );
     const linkNote = link && (

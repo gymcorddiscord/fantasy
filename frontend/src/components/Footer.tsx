@@ -1,12 +1,15 @@
 import { ComponentType } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AnalyticsIcon, DownloadSimpleIcon, InfoIcon, LockIcon, PeopleIcon, TrophyIcon } from 'gymcord-design-system';
+import { AnalyticsIcon, DownloadSimpleIcon, InfoIcon, LockIcon, TrophyIcon } from 'gymcord-design-system';
 import { CURRENT_VERSION } from '../lib/changelog';
 import { isInstalled } from '../lib/homeScreen';
 import { useAuth } from '../lib/AuthContext';
 import { FeedbackButton } from './FeedbackButton';
+import { LineupIcon } from './LineupIcons';
 
 type FooterLink = { label: string; href: string; icon: ComponentType<{ size?: number }>; newTab?: boolean };
+
+const HeartIcon = ({ size }: { size?: number }) => <LineupIcon name="heart" size={size} />;
 
 /** Phosphor's MegaphoneSimple (bold, like the rest). The design system doesn't have one. */
 function MegaphoneIcon({ size = 18 }: { size?: number }) {
@@ -51,7 +54,7 @@ export function Footer() {
         { label: 'Why Gymcord Fantasy?', href: '#/why', icon: TrophyIcon },
         { label: 'FAQ', href: '#/faq', icon: InfoIcon },
         { label: 'Updates', href: '#/updates', icon: MegaphoneIcon },
-        { label: 'Credits', href: '#/credits', icon: PeopleIcon },
+        { label: 'Credits', href: '#/credits', icon: HeartIcon },
         { label: 'Terms & Privacy', href: 'https://gymcorddiscord.github.io/gymcord-home/terms.html', icon: LockIcon, newTab: true }
     ];
     return (

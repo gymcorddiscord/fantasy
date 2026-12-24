@@ -103,11 +103,11 @@ img.school-logo {
     font-size: 12px;
     padding: 2px 8px;
     border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--danger) 16%, transparent);
-    color: var(--danger);
+    background: color-mix(in srgb, var(--warning) 16%, transparent);
+    color: var(--warn-text);
 }
 .gsheet__injury--long_term,
-.gsheet__injury--season_ending { color: var(--injury-long-term, var(--danger)); }
+.gsheet__injury--season_ending { background: color-mix(in srgb, var(--injury-long-term) 16%, transparent); color: var(--injury-text); }
 .gsheet__section { display: flex; flex-direction: column; gap: 8px; }
 .gsheet__label {
     font-size: 12px;

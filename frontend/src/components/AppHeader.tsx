@@ -7,6 +7,7 @@ import {
     LoadingIndicator,
     LoggedOutHeader,
     LeagueSwitcher,
+    LinkSimpleIcon,
     PlusIcon,
     DotsSixIcon,
     type AppHeaderTab,
@@ -155,7 +156,7 @@ export function AppHeader() {
                 leagueName: m.league.name,
                 icon: <LeagueBadge icon={m.league.leagueIcon} color1={m.teamColor1} color2={m.teamColor2} size="sm" />
             })),
-            { id: '__join__', teamName: 'Join a league', leagueName: 'Use an invite link or code', icon: <PlusIcon size={16} /> },
+            { id: '__join__', teamName: 'Join a league', leagueName: 'Use an invite link or code', icon: <LinkSimpleIcon size={16} /> },
             { id: '__create__', teamName: 'Create a league', leagueName: 'Host your own', icon: <PlusIcon size={16} /> },
             ...(myLeagues.length > 1 ? [{ id: '__order__', teamName: 'Edit order', leagueName: 'Put your leagues in any order', icon: <DotsSixIcon size={18} /> }] : [])
         ],

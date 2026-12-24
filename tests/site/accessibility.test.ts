@@ -50,3 +50,50 @@ test('the keyboard opens a gymnast from the stats table', async ({ visit }) => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(1);
 });
+
+// Words on a colored button or tag are the easiest to get wrong, light mode first.
+test.describe('buttons and tags', () => {
+    test.use({ moment: 'season' });
+    for (const settings of [{ trade_mode: 'waiver' }, { trade_mode: 'no_trades' }]) {
+        test(`answers on Trades, ${settings.trade_mode}`, async ({ visit, db }) => {
+            const league = await addLeague(db, await addPlayer(db, 'Host'), settings);
+            await addGymnasts(db, league.host, [11, 12, 13]);
+            await db.query('set session_replication_role = replica'); // answers normally come from the site, not from a player
+            for (const [i, status] of ['pending', 'won', 'lost', 'invalid'].entries())
+                await db.query('insert into waiver_claims (league_id, league_member_id, add_gymnast_id, drop_gymnast_id, status) values ($1, $2, $3, 11, $4)', [league.id, league.host.id, 41 + i, status]);
+            for (const [i, status] of ['pending', 'approved', 'declined', 'failed'].entries())
+                await db.query(`insert into trade_requests (league_id, league_member_id, drop_ids, add_ids, reason, status) values ($1, $2, '{11}', $3, 'She is hurt', $4)`, [league.id, league.host.id, [51 + i], status]);
+            await db.query('set session_replication_role = origin');
+            const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
+            for (const tag of settings.trade_mode === 'waiver' ? ['Won', 'Lost', 'Not possible'] : ['Waiting on league host', 'Approved', 'Declined']) await expect(page.locator('.tr-chip', { hasText: tag }).first()).toBeVisible();
+            expect(await problems(page, 'Trades')).toEqual([]);
+        });
+    }
+
+    test('removing a team', async ({ visit, db }) => {
+        const league = await addLeague(db, await addPlayer(db, 'Host'));
+        const rival = await addTeam(db, league, await addPlayer(db, 'Rival'));
+        const page = await visit(`/leagues/${league.host.id}/info`, league.host.player);
+        await page.getByRole('button', { name: `Manage ${rival.name}` }).click();
+        await page.getByRole('button', { name: /Remove team/ }).click();
+        await expect(page.getByRole('button', { name: 'Remove team' })).toBeVisible();
+        expect(await problems(page, 'Remove team')).toEqual([]);
+    });
+
+    test('an injured gymnast', async ({ visit, db }) => {
+        const league = await addLeague(db, await addPlayer(db, 'Host'));
+        const { rows } = await db.query('select id, first_name, last_name from gymnasts order by id desc limit 2');
+        await addGymnasts(db, league.host, rows.map((g) => Number(g.id)));
+        const page = await visit('/', league.host.player);
+        for (const [i, status] of ['short_term', 'long_term'].entries()) {
+            const g = rows[i];
+            await db.query('update gymnasts set injury_status = $2 where id = $1', [g.id, status]);
+            await page.goto(`/fantasy/#/leagues/${league.host.id}/lineups`);
+            await page.reload();
+            await page.getByRole('button', { name: new RegExp(`${g.first_name} ${g.last_name}`) }).first().click();
+            await expect(page.locator(`.gsheet__injury--${status}`)).toBeVisible();
+            expect(await problems(page, status)).toEqual([]);
+            await db.query(`update gymnasts set injury_status = 'healthy' where id = $1`, [g.id]);
+        }
+    });
+});

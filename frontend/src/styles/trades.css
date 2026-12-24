@@ -74,8 +74,8 @@
 .tr-results__why { flex-basis: 100%; padding-left: 4px; font-size: 12px; }
 
 .tr-chip { font-size: 12px; font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--bg-3); color: var(--text-secondary); }
-.tr-chip--won { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
-.tr-chip--invalid { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.tr-chip--won { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--good-text); }
+.tr-chip--invalid { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--bad-text); }
 
 /* pickers */
 .tr-fa { display: flex; flex-direction: column; gap: 10px; }
@@ -185,8 +185,8 @@
 .tq-meter--over { background: color-mix(in srgb, var(--warning, #f59e0b) 16%, var(--bg-2)); }
 .tq-meter__n { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 400; font-size: 20px; }
 .tr-chip--pending { background: color-mix(in srgb, var(--scoreboard-glow) 18%, transparent); color: var(--scoreboard-glow); }
-.tr-chip--approved { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
-.tr-chip--declined, .tr-chip--failed { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.tr-chip--approved { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--good-text); }
+.tr-chip--declined, .tr-chip--failed { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--bad-text); }
 @media (max-width: 760px) {
     .tq-ticket { grid-template-columns: minmax(0, 1fr); }
     .tq-arrow { transform: rotate(90deg); }
