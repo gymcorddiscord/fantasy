@@ -40,6 +40,7 @@ import { ChoiceList } from '../components/ChoiceList';
 import '../styles/groups.css';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, PoolLimit, useDraftPool } from '../lib/draftPool';
+import { HardModeField } from '../components/HardModeField';
 import { PoolLimitField } from '../components/PoolLimitField';
 import { limitName, nameCount } from '../lib/names';
 
@@ -238,6 +239,7 @@ export function CreateLeague() {
 
     // Off (null) until the host limits who can be drafted.
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(null);
+    const [hardMode, setHardMode] = useState(false);
     const everyone = useDraftPool(null, poolLimit !== null);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: format === 'versus' ? perSide * 2 : 0 });
 
@@ -330,6 +332,7 @@ export function CreateLeague() {
                 waiverPriority: isWaiver ? waiverPriority : null,
                 leagueIcon,
                 poolLimit,
+                hardMode,
                 format,
                 sideNames: format === 'versus' ? sides : null,
                 placedBy,
@@ -419,6 +422,7 @@ export function CreateLeague() {
         setFirstPick('random');
         setPickedDraftStart(null);
         setPoolLimit(null);
+        setHardMode(false);
         setTradeMode('waiver');
         setManualInjuryTrades('No');
         setSeasonEndingOnly('No');
@@ -812,6 +816,7 @@ export function CreateLeague() {
                                             </MoreOptions>
                                         </>
                                     )}
+                                    {draftsOnSite && <HardModeField value={hardMode} onChange={setHardMode} />}
                                     <PoolLimitField value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} />
                                 </div>
                             </>

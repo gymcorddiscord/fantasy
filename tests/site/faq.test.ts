@@ -3,12 +3,10 @@ import { expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
-test('every FAQ answer opens and fits the screen', async ({ visit, db }, info) => {
+test('every FAQ answer opens and fits the screen', async ({ visit, db }) => {
     const page = await visit('/faq', await addPlayer(db, 'Reader'));
     await page.getByText('Can we draft before the league is full?').click();
     await expect(page.getByText('Only the teams that have joined get picks')).toBeVisible();
-    // Hard mode is only on beta for now, so live's FAQ can't mention it.
-    if (info.project.name === 'live') await expect(page.getByText(/hard mode/i)).toHaveCount(0);
 
     const questions = page.locator('.faq__item');
     for (const q of await questions.all()) if ((await q.getAttribute('open')) === null) await q.locator('summary').click();

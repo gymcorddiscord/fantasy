@@ -10,6 +10,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
 import { WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
 import { checkPool, PoolLimit, poolLabel, useDraftPool } from '../lib/draftPool';
+import { HardModeField } from './HardModeField';
 import { PoolLimitField } from './PoolLimitField';
 import { TeamBadge } from './TeamBadge';
 import { formatChanged, formatDraft, formatProblem, FormatSettings, movedTeams } from './FormatSettings';
@@ -101,6 +102,7 @@ export function LeagueSettingsDialog({
     const [placeholders, setPlaceholders] = useState(league.placeholders);
     const shortTeams = teams.map((t) => ({ name: t.teamName, has: rosterCounts.get(t.memberId) ?? 0 })).filter((t) => t.has < rosterSize);
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
+    const [hardMode, setHardMode] = useState(league.hardMode);
     const everyone = useDraftPool(null, poolLimit !== null);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
     const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
@@ -147,9 +149,10 @@ export function LeagueSettingsDialog({
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
         // An empty value turns the limit off.
         if (poolLimit !== league.poolLimit) p.pool_limit = poolLimit ?? '';
+        if (hardMode !== league.hardMode) p.hard_mode = hardMode;
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
-    }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, draftTimeChanged, draftAt]);
+    }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, draftTimeChanged, draftAt]);
 
     const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders;
 
@@ -384,6 +387,7 @@ export function LeagueSettingsDialog({
                                 )}
                             </div>
                         )}
+                        {canSetDraftTime && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canLimitPool ? (
                             <PoolLimitField value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} />
                         ) : (

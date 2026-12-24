@@ -44,10 +44,10 @@ export const DRAFT_SORTS: SortOption[] = SCORE_CHOICES.flatMap(({ value, label, 
     return [];
 }).concat({ value: 'club', label: 'Level 10 high', note: 'FR only', icon: <GraduationCapIcon size={18} /> });
 
-/** On your own draft list. */
-export const LIST_SORTS: SortOption[] = [
+/** On your own draft list. Without stats, only the ones that don't give any away. */
+export const listSorts = (statsHidden: boolean): SortOption[] => [
     { value: 'order', label: 'Your order', icon: <DraftIcon name="bookmark" size={18} /> },
-    ...DRAFT_SORTS,
+    ...(statsHidden ? [] : DRAFT_SORTS),
     { value: 'name', label: 'Last name, A to Z', icon: <LineupIcon name="name" /> }
 ];
 

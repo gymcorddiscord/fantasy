@@ -66,10 +66,10 @@ test('the countdown changes color for the last two minutes, in light mode too', 
     expect(await problems(page, 'Draft tab, last two minutes, light')).toEqual([]);
 });
 
-for (const kind of ['solo', 'versus', 'duel'])
+for (const kind of ['solo', 'versus', 'duel', 'hard'])
     test(`joining and waiting fit every screen: ${kind}`, async ({ visit, db }, info) => {
         test.skip(info.project.name !== 'computer', 'sets its own sizes');
-        const extra = { solo: {}, versus: { format: 'versus', side_names: ['Sun', 'Moon'], placed_by: 'players' }, duel: { format: 'duel', placed_by: 'random' } }[kind];
+        const extra = { solo: {}, versus: { format: 'versus', side_names: ['Sun', 'Moon'], placed_by: 'players' }, duel: { format: 'duel', placed_by: 'random' }, hard: { hard_mode: true, random_draft_order: false } }[kind];
         const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, name: 'The Wednesday Night Tumbling Club', autodraft_start_at: await from(db, 3 * 24 * 3600), ...extra });
         const teams = [league.host];
         for (const n of ['Jo', 'Kim', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW']) teams.push(await addTeam(db, league, await addPlayer(db, n)));
@@ -77,7 +77,7 @@ for (const kind of ['solo', 'versus', 'duel'])
         await expect(join.getByRole('heading', { name: /^Join The/ })).toBeVisible();
         await join.getByText('Scoring and rules').click();
         for (const p of [wait, host]) await expect(p.getByRole('region', { name: 'Live draft' }).getByText('2 of 4')).toBeVisible({ timeout: 15_000 }); // days ahead, it looks every 10 seconds
-        await expect(wait.getByRole('button', { name: 'Gymcord list' })).toHaveCount(1);
+        await expect(wait.getByRole('button', { name: 'Gymcord list' })).toHaveCount(kind === 'hard' ? 0 : 1);
         for (const [w, h] of [[320, 568], [360, 740], [390, 844], [768, 1024], [1024, 768], [1440, 900]])
             for (const [name, p] of [['join', join], ['wait', wait], ['host', host]] as const) {
                 await p.setViewportSize({ width: w, height: h });

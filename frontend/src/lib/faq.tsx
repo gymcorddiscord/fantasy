@@ -112,6 +112,16 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                         </p>
                     )
                 },
+                {
+                    q: 'What is hard mode?',
+                    a: (
+                        <p>
+                            A league host can turn it on for {LIVE_DRAFTS ? 'a live draft or an autodraft' : 'an autodraft'}. Gymnasts’ stats are hidden on the draft pages from everyone in the league,
+                            the host too, so you draft from your own knowledge and notes. There’s no Gymcord list, and without a draft list you get a random healthy gymnast each time the site picks for you.
+                            Stats come back when the draft ends. The Gymnast stats page stays open to everyone, so you’re on the honor system. No peeking.
+                        </p>
+                    )
+                },
                 ...(LIVE_DRAFTS
                     ? [
                           {
@@ -416,7 +426,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>Most of them, in League settings. These have a cutoff:</p>
                             <ul>
                                 <li>The kind of draft is set when you create the league.</li>
-                                <li>Draft limits, like freshmen only, are set once the draft starts.</li>
+                                <li>Hard mode and draft limits, like freshmen only, are set once the draft starts.</li>
                                 <li>The format (Solo, Versus or Duel) is set once Week 1 locks.</li>
                             </ul>
                             <p>

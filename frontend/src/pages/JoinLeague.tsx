@@ -14,6 +14,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { useSeason } from '../lib/SeasonContext';
 import { formatIn, formatLock } from '../lib/season';
+import { hidesStats } from '../lib/hardMode';
 import { isPreDraft } from '../lib/predraft';
 import { mostTeams, ONE_PER_SCHOOL, poolLabel } from '../lib/draftPool';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
@@ -283,6 +284,12 @@ export function JoinLeague() {
                                     Put up to {league.upCount} gymnasts on each event every week. The best {league.countScore} scores count.
                                 </dd>
                             </div>
+                            {hidesStats(league) && (
+                                <div>
+                                    <dt>Hard mode</dt>
+                                    <dd>Gymnasts’ stats are hidden until the draft ends</dd>
+                                </div>
+                            )}
                             {league.poolLimit && (
                                 <div>
                                     <dt>Draft pool</dt>

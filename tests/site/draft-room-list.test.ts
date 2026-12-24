@@ -103,8 +103,8 @@ test('a Versus side shows its teams’ scoring potential added up', async ({ vis
     await expect(page.locator('.ld-teampick button').first()).toContainText('(you)');
 });
 
-test('no sides to look at in a Solo league', async ({ visit, db }) => {
-    for (const settings of [{ format: 'solo' }]) {
+test('no sides to look at in hard mode or a Solo league', async ({ visit, db }) => {
+    for (const settings of [{ hard_mode: true, format: 'versus' }, { format: 'solo' }]) {
         const { page } = await underWay(db, visit, settings);
         await page.getByRole('tab', { name: 'Team', exact: true }).click();
         await expect(page.locator('.ld-teampick')).toBeVisible();
@@ -272,6 +272,19 @@ test('sorting and filtering your draft list leaves its order alone', async ({ vi
     await expect(rows).toHaveCount(15);
     await expect(rows.first().locator('.dl-rank')).toHaveText('1');
     await expect(page.locator('.ld-mylist .dls__grip')).toHaveCount(15);
+});
+
+test('hard mode shows no side scores, and the list only sorts by name', async ({ visit, db }) => {
+    const { page, league } = await underWay(db, visit, { hard_mode: true });
+    for (let i = 0; i < 3; i++) await db.query('select live_draft_autopick($1)', [league.id]);
+    await page.getByRole('tab', { name: /^Draft list/ }).click();
+    await expect(page.locator('.ld-sides')).toHaveCount(0);
+    await page.locator('.dl-search').getByRole('button', { name: /^Sort and filters/ }).click();
+    await expect(page.getByRole('group', { name: 'Event' })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Sort by:/ }).click();
+    await expect(page.getByRole('group', { name: 'Sort by' }).getByRole('button')).toHaveText(['Your order', 'Last name, A to Z']);
+    await page.getByRole('tab', { name: 'Team', exact: true }).click();
+    await expect(page.locator('.sp, .sp__by')).toHaveCount(0);
 });
 
 /** How far each event's letters are from the scores under them, in px. */

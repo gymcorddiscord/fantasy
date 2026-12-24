@@ -65,7 +65,7 @@ export function DraftResults() {
     }, [membershipId, user?.id, attempt]);
 
     const why = useMemo(
-        () => (data?.results && data.myList && data.membership.league.draftStyle !== 'live' ? explainPicks(data.results.picks, data.membership.id, data.myList, data.membership.league.poolLimit) : new Map<number, string>()),
+        () => (data?.results && data.myList && data.membership.league.draftStyle !== 'live' ? explainPicks(data.results.picks, data.membership.id, data.myList, data.membership.league.poolLimit, data.membership.league.hardMode) : new Map<number, string>()),
         [data]
     );
     const rounds = useMemo(() => {
@@ -138,7 +138,7 @@ export function DraftResults() {
             <p className="dr-rule">
                 {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']}
                 {!live &&
-                    ` Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit)}.`}
+                    ` Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit, membership.league.hardMode)}.`}
             </p>
             {rounds.length === 0 && <p className="tr-muted">This team didn't get any gymnasts in the draft.</p>}
             {rounds.map(([round, picks]) => (

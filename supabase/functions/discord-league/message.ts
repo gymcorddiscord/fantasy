@@ -25,6 +25,8 @@ export interface LeagueState {
         other_trade_rules: string | null;
         /** Who can be drafted: null is everyone, 'freshmen', or 'conference:SEC'. */
         pool_limit?: string | null;
+        /** Stats are hidden on the site until the draft ends. */
+        hard_mode?: boolean | null;
         /** 'solo' is every team for itself, 'versus' two sides, 'duel' teams of two. */
         format?: string | null;
         side_names?: string[] | null;
@@ -81,9 +83,10 @@ function timeText(iso: string): string {
 
 function draftText(s: LeagueState): string {
     const limit = s.league.pool_limit;
-    if (limit === 'one_per_school') return `${howDrafted(s)}\n**Draft pool:** One gymnast per school on each team.`;
+    const how = howDrafted(s) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
+    if (limit === 'one_per_school') return `${how}\n**Draft pool:** One gymnast per school on each team.`;
     const pool = limit === 'freshmen' ? 'Freshmen' : plain(limit?.replace('conference:', ''), 60);
-    return howDrafted(s) + (pool ? `\n**Draft pool:** ${pool} only.` : '');
+    return how + (pool ? `\n**Draft pool:** ${pool} only.` : '');
 }
 
 function howDrafted({ league, seconds, discord }: LeagueState): string {

@@ -8,6 +8,7 @@ import { GYMCORD_LIST } from '../lib/gymcordList';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
+import { HARD_MODE_NOTE, hidesStats, StatsHiddenProvider, useStatsHidden } from '../lib/hardMode';
 import { groupLabel, leagueGroups, sideTeam } from '../lib/groups';
 import { inPool, PoolLimit, schoolClash, schoolmate, siteChoice } from '../lib/draftPool';
 import {
@@ -247,7 +248,11 @@ function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMe
     if (!draft) return <Loading />;
     // Everyone waits for the start on the Draft tab, which opens this page when the draft is on.
     if (phase === 'lobby') return <Navigate to={`/leagues/${membership.id}`} replace />;
-    return <DraftRoom setup={setup} draft={draft} />;
+    return (
+        <StatsHiddenProvider value={membership.league.hardMode && phase !== 'done'}>
+            <DraftRoom setup={setup} draft={draft} />
+        </StatsHiddenProvider>
+    );
 }
 
 interface PracticeControls extends DraftControls {
@@ -267,10 +272,13 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
         localStorage.setItem(saveKey, JSON.stringify(s));
     }, [s, saveKey]);
 
-    // Same rule as the autodraft: healthy gymnasts first, then season average.
+    // The real draft is still ahead, so practice doesn't show stats either, even at the end.
+    const statsHidden = hidesStats(setup.membership?.league);
+    // Same rule as the autodraft: healthy gymnasts first, then season average, or any order in hard mode.
     const byAverage = useMemo(() => {
-        return [...pool].sort((a, b) => Number(isHurt(a)) - Number(isHurt(b)) || (b.seasonAverage ?? 0) - (a.seasonAverage ?? 0)).map((g) => g.id);
-    }, [pool]);
+        const best = (g: Gymnast) => (statsHidden ? 0 : g.seasonAverage ?? 0);
+        return (statsHidden ? shuffled(pool) : [...pool]).sort((a, b) => Number(isHurt(a)) - Number(isHurt(b)) || best(b) - best(a)).map((g) => g.id);
+    }, [pool, statsHidden]);
     const gymcordRanked = useMemo(() => {
         const ids = new Set(pool.filter((g) => !isHurt(g)).map((g) => g.id));
         return GYMCORD_LIST.filter((id) => ids.has(id));
@@ -297,10 +305,10 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
     const autoChoice = useCallback(
         (teamId: number, gone: Set<number>, list: number[]): number | null => {
             if (teamId === myTeamId) return bestAvailable(list, byAverage, gone);
-            const top = gymcordRanked.filter((id) => !gone.has(id)).slice(0, 5);
+            const top = statsHidden ? [] : gymcordRanked.filter((id) => !gone.has(id)).slice(0, 5);
             return top.length > 0 ? top[Math.floor(Math.random() * top.length)] : bestAvailable([], byAverage, gone);
         },
-        [byAverage, gymcordRanked, myTeamId]
+        [byAverage, gymcordRanked, myTeamId, statsHidden]
     );
 
     // Whoever is on the clock: practice teams pick after a moment, you get the full clock.
@@ -349,7 +357,11 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
         skipAhead,
         startOver: () => dispatch({ type: 'reset', state: { ...fresh, order: s.order, random: s.random, seconds: s.seconds, teams: s.teams } })
     };
-    return <DraftRoom setup={setup} draft={draft} />;
+    return (
+        <StatsHiddenProvider value={statsHidden}>
+            <DraftRoom setup={setup} draft={draft} />
+        </StatsHiddenProvider>
+    );
 }
 
 function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | PracticeControls }) {
@@ -357,6 +369,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const { s, practice, busy } = draft;
     const { user } = useAuth();
     const toast = useToast();
+    const statsHidden = useStatsHidden();
     const poolLimit = membership?.league.poolLimit ?? null;
     const season = useSeason();
     const phone = useMediaQuery(MOBILE_QUERY);
@@ -489,10 +502,10 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     const rosterOf = useCallback((id: number) => s.picks.flatMap((p) => (p.teamId === id ? byId.get(p.gymnastId) ?? [] : [])), [s.picks, byId]);
 
-    /** The sides with everyone on them. */
+    /** The sides with everyone on them. None while stats are hidden. */
     const sides = useMemo<Side[]>(
-        () => sideTeams.map((x) => ({ ...x, teams: x.teams.map((team) => ({ team, roster: rosterOf(team.id), name: team.id === myTeamId ? 'You' : team.name })) })),
-        [sideTeams, rosterOf, myTeamId]
+        () => (statsHidden ? [] : sideTeams.map((x) => ({ ...x, teams: x.teams.map((team) => ({ team, roster: rosterOf(team.id), name: team.id === myTeamId ? 'You' : team.name })) }))),
+        [sideTeams, statsHidden, rosterOf, myTeamId]
     );
 
     const myPicks = useMemo(() => rosterOf(myTeamId), [rosterOf, myTeamId]);
@@ -632,7 +645,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             )}
                         </div>
                     </div>
-                    {playing && s.teams.length > 1 && <DraftReport onOpen={setSheet} names={{ kicker: practice && membership ? 'Practice draft' : undefined, league: membership?.league.name ?? 'Practice draft', team: membership?.teamName ?? 'My team' }} teams={s.teams} roster={rosterOf} teamId={myTeamId} countScore={countScore} choice={choice} sides={sides} />}
+                    {playing && !statsHidden && s.teams.length > 1 && <DraftReport onOpen={setSheet} names={{ kicker: practice && membership ? 'Practice draft' : undefined, league: membership?.league.name ?? 'Practice draft', team: membership?.teamName ?? 'My team' }} teams={s.teams} roster={rosterOf} teamId={myTeamId} countScore={countScore} choice={choice} sides={sides} />}
                 </section>
                 {/* The key keeps this from reusing the pinned card's element, which has a set height. */}
                 <div key="finish" className="ld-finish">
@@ -708,7 +721,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         },
         clear: {
             title: 'Clear your draft list?',
-            text: `This takes everyone off your list. With an empty list, ${s.autopick ? 'autopick gives you' : 'if your time runs out you get'} ${siteChoice(poolLimit)}.`,
+            text: `This takes everyone off your list. With an empty list, ${s.autopick ? 'autopick gives you' : 'if your time runs out you get'} ${siteChoice(poolLimit, statsHidden)}.`,
             no: 'Keep my list',
             yes: 'Clear list',
             go: () => ask.kind === 'clear' && ask.go()
@@ -954,7 +967,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             </div>
                         )}
                     </section>
-                    {myPicks.length > 0 && (
+                    {myPicks.length > 0 && !statsHidden && (
                         <div className="ld-mine">
                             <EventAverages gymnasts={myPicks} upCount={upCount} label="Your team" />
                         </div>
@@ -1104,6 +1117,7 @@ function Lobby({
     onStart: () => void;
 }) {
     const { s } = draft;
+    const statsHidden = useStatsHidden();
     const top = s.list.slice(0, 3).map((id) => byId.get(id)).filter((g): g is Gymnast => Boolean(g));
 
     return (
@@ -1115,6 +1129,7 @@ function Lobby({
                     Teams take turns picking until everyone has {s.rounds} gymnasts. Here the other teams pick on their own, and nothing changes your real roster.
                 </p>
                 <Button onClick={onStart}>Start practice draft</Button>
+                {statsHidden && <p className="tr-fine">{HARD_MODE_NOTE}</p>}
             </section>
             <div className="ld-lobby">
                 {playing && (
@@ -1141,7 +1156,7 @@ function Lobby({
                             </ol>
                         ) : (
                             <>
-                                <div className="dl-gcl">
+                                {!statsHidden && <div className="dl-gcl">
                                     <div>
                                         <strong>Gymcord list</strong>
                                         <span>Healthy gymnasts ranked by the Gymcord community</span>
@@ -1149,8 +1164,8 @@ function Lobby({
                                     <Button variant="secondary" onClick={onUseGymcord}>
                                         Use this list
                                     </Button>
-                                </div>
-                                <p className="tr-fine">Without a list, you get {siteChoice(poolLimit)} when your time runs out.</p>
+                                </div>}
+                                <p className="tr-fine">Without a list, you get {siteChoice(poolLimit, statsHidden)} when your time runs out.</p>
                             </>
                         )}
                     </section>
@@ -1246,6 +1261,7 @@ function MyList({
     onPick?: (g: Gymnast) => void;
     onOpen: (g: Gymnast) => void;
 }) {
+    const statsHidden = useStatsHidden();
     const [limit, setLimit] = useState(LIST_SHOWN);
     const [pasting, setPasting] = useState(false);
     const [note, setNote] = useState<{ text: string; undo: number[] } | null>(null);
@@ -1351,7 +1367,7 @@ function MyList({
                         Autopick for me
                     </label>
                     <HelpTip label="What is autopick?">
-                        On your turn, the site picks the top gymnast left on your draft list. If your list is empty, you get {siteChoice(poolLimit)}.
+                        On your turn, the site picks the top gymnast left on your draft list. If your list is empty, you get {siteChoice(poolLimit, statsHidden)}.
                         {!practice && ' It also turns on if you miss two turns in a row.'}
                     </HelpTip>
                 </span>
@@ -1371,9 +1387,11 @@ function MyList({
                 <div className="ld-empty">
                     {bar}
                     <p className="tr-fine">Add gymnasts you want next from the Draft pool tab. If your time runs out, you get the top one still free.</p>
-                    <Button variant="secondary" onClick={onUseGymcord}>
-                        Use the Gymcord list
-                    </Button>
+                    {!statsHidden && (
+                        <Button variant="secondary" onClick={onUseGymcord}>
+                            Use the Gymcord list
+                        </Button>
+                    )}
                 </div>
             ) : (
                 <>
@@ -1525,6 +1543,7 @@ function TeamPanel({
     /** Takes the place of the heading. */
     top?: ReactNode;
 }) {
+    const statsHidden = useStatsHidden();
     const mine = s.picks
         .map((p, i) => ({ ...p, round: Math.floor(i / s.teams.length) + 1 }))
         .filter((p) => p.teamId === teamId)
@@ -1545,7 +1564,7 @@ function TeamPanel({
                     />
                 </div>
             </div>
-            <ScoringPotential gymnasts={mine.map((p) => p.g)} upCount={upCount} countScore={countScore} choice={choice} />
+            {!statsHidden && <ScoringPotential gymnasts={mine.map((p) => p.g)} upCount={upCount} countScore={countScore} choice={choice} />}
             {mine.length === 0 ? (
                 <p className="tr-muted">No picks yet.</p>
             ) : (
@@ -1557,7 +1576,7 @@ function TeamPanel({
                                 <span className="ls-order__n" title={`Round ${p.round}`}>
                                     {p.round}
                                 </span>
-                                <GymnastLine g={p.g} stats={choice.row(p.g)} onOpen={onOpen} aaTotal injuryIcon tag={p.auto && <span className="tr-chip">Auto</span>} />
+                                <GymnastLine g={p.g} stats={statsHidden ? undefined : choice.row(p.g)} onOpen={onOpen} aaTotal injuryIcon tag={p.auto && <span className="tr-chip">Auto</span>} />
                             </li>
                         ))}
                     </ol>

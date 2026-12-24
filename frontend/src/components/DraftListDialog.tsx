@@ -13,6 +13,7 @@ import { GYMCORD_LIST } from '../lib/gymcordList';
 import { inPool, PoolLimit, poolWords, siteChoice, useDraftPool } from '../lib/draftPool';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
+import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { OtherList, useOtherLists } from '../lib/otherLists';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
@@ -22,24 +23,24 @@ import { CopyListDialog } from './CopyListDialog';
 import { DraftListPaste } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
-import { LIST_SORTS, NO_POOL_FILTER, passesPoolFilter, PoolFilters, PoolSort } from './PoolFilters';
+import { listSorts, NO_POOL_FILTER, passesPoolFilter, PoolFilters, PoolSort } from './PoolFilters';
 import { useToast } from './Toast';
 import { DragIcon, RemoveIcon } from './RowIcons';
 
-const GUIDE_ADD: TourStep[] = [
+const guideAdd = (statsHidden: boolean): TourStep[] => [
     {
         targets: ['.dl-find .tr-pick__add'],
         title: 'Add gymnasts',
-        body: 'Tap Add to put a gymnast at the end of your list, or tap their name for stats. Already have a list? Tap Paste a list.'
+        body: `Tap Add to put a gymnast at the end of your list${statsHidden ? '' : ', or tap their name for stats'}. Already have a list? Tap Paste a list.`
     },
     {
         targets: ['.dl-find .tr-fa__filters'],
         title: 'Find who you want',
-        body: 'Search by name or school, or pick an event. Gymnasts out long term are hidden at first. The filter button can show them, or narrow by class, division or conference.'
+        body: `Search by name or school${statsHidden ? '' : ', or pick an event'}. Gymnasts out long term are hidden at first. The filter button can show them, or narrow by class, division or conference.`
     }
 ];
-const GUIDE: TourStep[] = [
-    ...GUIDE_ADD,
+const guideSteps = (statsHidden: boolean): TourStep[] => [
+    ...guideAdd(statsHidden),
     {
         // With an empty list there's no row to point at yet.
         targets: ['.dl-rows li', '.dl-head strong'],
@@ -48,8 +49,8 @@ const GUIDE: TourStep[] = [
     }
 ];
 /** On phones the list itself is on the Draft tab, behind this pop-up. */
-const PHONE_GUIDE: TourStep[] = [
-    ...GUIDE_ADD,
+const phoneGuideSteps = (statsHidden: boolean): TourStep[] => [
+    ...guideAdd(statsHidden),
     {
         targets: ['.gds-dialog__actions .gds-button'],
         title: 'Put them in order',
@@ -215,10 +216,14 @@ export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, can
 /** The list, or part of it found, filtered or sorted, each with their place on the full list. Only what's on screen changes, never the list. */
 export function useListView(list: Gymnast[] | null) {
     const toast = useToast();
+    const statsHidden = useStatsHidden();
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState(NO_POOL_FILTER);
-    const [sort, setSort] = useState<PoolSort>('order');
-    const [event, setEvent] = useState<'all' | Event>('all');
+    const [pickedSort, setSort] = useState<PoolSort>('order');
+    const [pickedEvent, setEvent] = useState<'all' | Event>('all');
+    // Neither can stay on once stats are hidden.
+    const sort = statsHidden && pickedSort !== 'name' ? 'order' : pickedSort;
+    const event = statsHidden ? 'all' : pickedEvent;
     const needsSeason = sort === 'median' || sort === 'high';
     const season = useSeasonStats(needsSeason, () => {
         setSort('order');
@@ -258,8 +263,8 @@ export function useListView(list: Gymnast[] | null) {
                 value={filter}
                 onChange={setFilter}
                 total={rows.length}
-                sort={{ value: sort, onChange: setSort, options: LIST_SORTS }}
-                event={{ value: event, onChange: setEvent }}
+                sort={{ value: sort, onChange: setSort, options: listSorts(statsHidden) }}
+                event={statsHidden ? undefined : { value: event, onChange: setEvent }}
             />
             {(filtered || sort !== 'order') && <p className="tr-fine">Only your view changed. The draft still goes by the numbers.</p>}
         </div>
@@ -296,7 +301,9 @@ export function DraftListDialog({
 }) {
     const season = useSeason();
     const gymcordList = useGymcordList(poolLimit);
-    const offerGymcordList = mayOfferGymcord && gymcordList.length > 0;
+    // The community's ranking is a hint too.
+    const statsHidden = useStatsHidden();
+    const offerGymcordList = mayOfferGymcord && !statsHidden && gymcordList.length > 0;
     const [outside, setOutside] = useState(0);
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [rostered, setRostered] = useState<Map<number, number>>(new Map());
@@ -574,7 +581,7 @@ export function DraftListDialog({
                     </div>
                     {guide && (
                         <SpotlightTour
-                            steps={phone ? PHONE_GUIDE : GUIDE}
+                            steps={(phone ? phoneGuideSteps : guideSteps)(statsHidden)}
                             canSkip
                             onDone={() => {
                                 markTipSeen('draft-list-guide');
@@ -627,7 +634,9 @@ export function DraftListSummary({
     const season = useSeason();
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     const gymcordList = useGymcordList(poolLimit);
-    const offerGymcordList = mayOfferGymcord && gymcordList.length > 0;
+    // The community's ranking is a hint too.
+    const statsHidden = useStatsHidden();
+    const offerGymcordList = mayOfferGymcord && !statsHidden && gymcordList.length > 0;
     const [outside, setOutside] = useState(0);
     const [list, setList] = useState<Gymnast[] | null>(null);
     const [limit, setLimit] = useState(() => (window.matchMedia(MOBILE_QUERY).matches ? 10 : SHOW_STEP));
@@ -799,6 +808,7 @@ export function DraftListSummary({
                     </Button>
                 )}
             </div>
+            {statsHidden && <p className="dls__sub">{HARD_MODE_NOTE}</p>}
             <OutsidePool count={outside} poolLimit={poolLimit} />
             {!list ? (
                 loadFailed ? <p className="dls__sub">Your list didn't load. Refresh the page to try again.</p> : <LoadingIndicator />
@@ -824,7 +834,7 @@ export function DraftListSummary({
                             {openingCopy ? 'Loading your lists' : 'Copy a list from another team'}
                         </button>
                     )}
-                    <p className="dls__sub">{live ? "If you run out of time without a list, you'll get" : "No list by draft time? Each turn you'll get"} {siteChoice(poolLimit)}.</p>
+                    <p className="dls__sub">{live ? "If you run out of time without a list, you'll get" : "No list by draft time? Each turn you'll get"} {siteChoice(poolLimit, statsHidden)}.</p>
                 </div>
             ) : (
                 <>
@@ -900,7 +910,7 @@ export function DraftListSummary({
                     </>
                 }
             >
-                <Text>This takes everyone off your list. With an empty list, the draft gives you {siteChoice(poolLimit)} each turn.</Text>
+                <Text>This takes everyone off your list. With an empty list, the draft gives you {siteChoice(poolLimit, statsHidden)} each turn.</Text>
             </Dialog>
             <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
         </section>

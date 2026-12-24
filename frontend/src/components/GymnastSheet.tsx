@@ -7,6 +7,7 @@ import { EventSummary, SeasonScores, TeamRank, loadSeasonNqs, loadSeasonScores, 
 import { meetWhenLocal } from '../lib/season';
 import { ClubHighs, useClubHighs } from '../lib/clubHighs';
 import { ClubSeason, useClubSeasons } from '../lib/clubSeason';
+import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { useSeason } from '../lib/SeasonContext';
 import { SchoolLogo } from './SchoolLogo';
 import { Score, ScoreList } from './ScoreList';
@@ -59,7 +60,8 @@ export function GymnastSheet({
     /** The season someone switched to, or 'club'. */
     const [picked, setPicked] = useState<number | 'club' | null>(null);
 
-    const clubHighs = useClubHighs(gymnast != null);
+    const statsHidden = useStatsHidden();
+    const clubHighs = useClubHighs(gymnast != null && !statsHidden);
     const hasClub = gymnast != null && clubHighs.has(gymnast.id);
     const clubSeasons = useClubSeasons(hasClub);
 
@@ -70,7 +72,7 @@ export function GymnastSheet({
 
     const pickedSeason = picked === 'club' ? null : picked;
     useEffect(() => {
-        if (!gymnast) return;
+        if (!gymnast || statsHidden) return;
         let cancelled = false;
         setFailed(false);
         loadSeasonScores(gymnast.id, gymnast.team.id, season, pickedSeason).then(
@@ -80,10 +82,10 @@ export function GymnastSheet({
         return () => {
             cancelled = true;
         };
-    }, [gymnast?.id, season, pickedSeason]);
+    }, [gymnast?.id, season, statsHidden, pickedSeason]);
 
     if (!gymnast) return null;
-    const events = EVENTS.filter((e) => gymnast.events[e]);
+    const events = statsHidden ? [] : EVENTS.filter((e) => gymnast.events[e]);
     const club = clubHighs.get(gymnast.id);
     const showClub = club != null && (picked === 'club' || stats === null);
     const views = stats ? [...stats.seasons.map(String), ...(club ? ['club'] : [])] : [];
@@ -144,34 +146,40 @@ export function GymnastSheet({
                     </section>
                 )}
 
-                <section className="gsheet__section">
-                    <div className="gsheet__bar">
-                        <h4 className="gsheet__label">
-                            {/* The switch beside it says which season. */}
-                            {showClub ? clubHeading(club, clubSeasons.get(gymnast.id)) : `${views.length > 1 ? 'Season' : `${stats ? stats.season : season} season`}${stats?.school ? ` at ${stats.school}` : ''}`}
-                        </h4>
-                        {views.length > 1 && (
-                            <SegmentedToggle
-                                size="sm"
-                                value={showClub ? 'club' : String(stats?.season)}
-                                onChange={(v) => setPicked(v === 'club' ? v : Number(v))}
-                                options={views.map((v) => ({ value: v, label: v === 'club' ? 'Club' : v }))}
-                            />
-                        )}
-                    </div>
-                    {failed ? (
-                        <p className="gsheet__note">Couldn't load her scores. Check your connection and try again.</p>
-                    ) : stats === undefined ? (
-                        <LoadingIndicator />
-                    ) : showClub ? (
-                        <ClubScores club={club} season={clubSeasons.get(gymnast.id)} />
-                    ) : stats === null ? (
-                        <p className="gsheet__note">We don't have any scores for her from {season - 1} or {season}.</p>
-                    ) : (
-                        <EventNumbers gymnast={gymnast} stats={stats} summaries={summaries} isThisSeason={stats.season === season} />
-                    )}
-                </section>
-                {!failed && stats && !showClub && <ScoreList stats={stats} summaries={summaries} />}
+                {statsHidden ? (
+                    <p className="gsheet__note">{HARD_MODE_NOTE}</p>
+                ) : (
+                    <>
+                        <section className="gsheet__section">
+                            <div className="gsheet__bar">
+                                <h4 className="gsheet__label">
+                                    {/* The switch beside it says which season. */}
+                                    {showClub ? clubHeading(club, clubSeasons.get(gymnast.id)) : `${views.length > 1 ? 'Season' : `${stats ? stats.season : season} season`}${stats?.school ? ` at ${stats.school}` : ''}`}
+                                </h4>
+                                {views.length > 1 && (
+                                    <SegmentedToggle
+                                        size="sm"
+                                        value={showClub ? 'club' : String(stats?.season)}
+                                        onChange={(v) => setPicked(v === 'club' ? v : Number(v))}
+                                        options={views.map((v) => ({ value: v, label: v === 'club' ? 'Club' : v }))}
+                                    />
+                                )}
+                            </div>
+                            {failed ? (
+                                <p className="gsheet__note">Couldn't load her scores. Check your connection and try again.</p>
+                            ) : stats === undefined ? (
+                                <LoadingIndicator />
+                            ) : showClub ? (
+                                <ClubScores club={club} season={clubSeasons.get(gymnast.id)} />
+                            ) : stats === null ? (
+                                <p className="gsheet__note">We don't have any scores for her from {season - 1} or {season}.</p>
+                            ) : (
+                                <EventNumbers gymnast={gymnast} stats={stats} summaries={summaries} isThisSeason={stats.season === season} />
+                            )}
+                        </section>
+                        {!failed && stats && !showClub && <ScoreList stats={stats} summaries={summaries} />}
+                    </>
+                )}
             </div>
         </Dialog>
     );

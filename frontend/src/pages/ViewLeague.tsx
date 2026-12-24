@@ -19,6 +19,7 @@ import { GroupCard, UnevenNote } from '../components/GroupSetup';
 import { RosterList } from '../components/RosterList';
 import { RosterPotential } from '../components/RosterPotential';
 import { DraftWaiting } from '../components/DraftWaiting';
+import { hidesStats, StatsHiddenProvider } from '../lib/hardMode';
 import { isPreDraft } from '../lib/predraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { announceLeaguesChanged } from '../lib/firstRun';
@@ -261,15 +262,17 @@ export function ViewLeague() {
     const rosterReady = membership.isPlaying && !draftPending;
 
     const draftList = (foot?: ReactNode) => (
-        <DraftListSummary
-            key={draftListVersion}
-            memberId={membership.id}
-            poolLimit={league.poolLimit}
-            offerGymcordList
-            onEdit={(paste) => setDraftListOpen(paste ? 'paste' : 'pick')}
-            live={liveDraft}
-            foot={foot}
-        />
+        <StatsHiddenProvider value={hidesStats(league)}>
+            <DraftListSummary
+                key={draftListVersion}
+                memberId={membership.id}
+                poolLimit={league.poolLimit}
+                offerGymcordList
+                onEdit={(paste) => setDraftListOpen(paste ? 'paste' : 'pick')}
+                live={liveDraft}
+                foot={foot}
+            />
+        </StatsHiddenProvider>
     );
 
     // Your side or partner. A live draft page puts its countdown above this.
@@ -452,6 +455,7 @@ export function ViewLeague() {
                 />
             )}
             {draftListOpen && (
+                <StatsHiddenProvider value={hidesStats(league)}>
                 <DraftListDialog
                     memberId={membership.id}
                     leagueId={membership.leagueId}
@@ -464,6 +468,7 @@ export function ViewLeague() {
                         setDraftListVersion((v) => v + 1);
                     }}
                 />
+                </StatsHiddenProvider>
             )}
             <Dialog
                 open={draftConfirm}
