@@ -171,7 +171,7 @@ function norm(s: string): string {
 }
 
 /** Ignores case, accents and punctuation: "obrien" finds O'Brien, "texas womans" finds Texas Woman's. */
-function normalize(s: string) {
+export function normalize(s: string) {
     return s
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')

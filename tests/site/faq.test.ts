@@ -1,0 +1,40 @@
+import { addPlayer } from '../lib/world.mjs';
+import { expect, fitsAcross, test } from './fixtures';
+
+test.use({ moment: 'preseason' });
+
+test('every FAQ answer opens and fits the screen', async ({ visit, db }, info) => {
+    const page = await visit('/faq', await addPlayer(db, 'Reader'));
+    await page.getByText('Can we draft before the league is full?').click();
+    await expect(page.getByText('Only the teams that have joined get picks')).toBeVisible();
+    // Hard mode is only on beta for now, so live's FAQ can't mention it.
+    if (info.project.name === 'live') await expect(page.getByText(/hard mode/i)).toHaveCount(0);
+
+    const questions = page.locator('.faq__item');
+    for (const q of await questions.all()) if ((await q.getAttribute('open')) === null) await q.locator('summary').click();
+    await expect(page.locator('.faq__item:not([open])')).toHaveCount(0);
+    await fitsAcross(page);
+});
+
+test('searching the FAQ narrows the questions, and clearing brings them back', async ({ visit, db }) => {
+    const page = await visit('/faq', await addPlayer(db, 'Reader'));
+    const questions = page.locator('.faq__item');
+    const box = page.getByPlaceholder('Search the FAQ');
+    await expect(box).toBeVisible();
+    const all = await questions.count();
+
+    await box.fill('draft');
+    await expect(page.getByRole('heading', { name: 'Getting started' })).toHaveCount(0);
+    expect(await questions.count()).toBeLessThan(all);
+    await fitsAcross(page);
+
+    // One match opens by itself.
+    await box.fill('teams tie');
+    await expect(questions).toHaveCount(1);
+    await expect(page.getByText('The team with more weekly wins ranks higher')).toBeVisible();
+
+    await box.fill('zzz');
+    await expect(page.getByText('Nothing here matches that.')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await expect(questions).toHaveCount(all);
+});
