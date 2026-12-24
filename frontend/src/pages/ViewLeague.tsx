@@ -73,7 +73,7 @@ export function ViewLeague() {
     const [teamsTried, setTeamsTried] = useState(false);
     const [rosterCounts, setRosterCounts] = useState<Map<number, number>>(new Map());
     const [leagueSettingsOpen, setLeagueSettingsOpen] = useState(false);
-    const [draftListOpen, setDraftListOpen] = useState<false | 'pick' | 'paste'>(false);
+    const [draftListOpen, setDraftListOpen] = useState(false);
     const [draftListVersion, setDraftListVersion] = useState(0);
     const [draftConfirm, setDraftConfirm] = useState(false);
     const [drafting, setDrafting] = useState(false);
@@ -270,7 +270,7 @@ export function ViewLeague() {
                 memberId={membership.id}
                 poolLimit={league.poolLimit}
                 offerGymcordList
-                onEdit={(paste) => setDraftListOpen(paste ? 'paste' : 'pick')}
+                onEdit={() => setDraftListOpen(true)}
                 live={liveDraft}
                 foot={foot}
             />
@@ -335,7 +335,7 @@ export function ViewLeague() {
                     </aside>
                 )}
                 {liveDraft && draftPending && teamsTried && (
-                    <DraftWaiting key={membership.id} membership={membership} teams={teams} isHost={isCommish} joined={joined} onMakeList={() => setDraftListOpen('pick')} onDone={reloadMembership} list={draftList} group={<><AnnounceReminder membership={membership} />{groupCards}</>} />
+                    <DraftWaiting key={membership.id} membership={membership} teams={teams} isHost={isCommish} joined={joined} onMakeList={() => setDraftListOpen(true)} onDone={reloadMembership} list={draftList} group={<><AnnounceReminder membership={membership} />{groupCards}</>} />
                 )}
                 {!membership.isPlaying ? null : draftPending ? (
                     !liveDraft && draftList()
@@ -467,7 +467,6 @@ export function ViewLeague() {
                     rosterSize={league.rosterSize}
                     poolLimit={league.poolLimit}
                     offerGymcordList
-                    startPasting={draftListOpen === 'paste'}
                     onClose={() => {
                         setDraftListOpen(false);
                         setDraftListVersion((v) => v + 1);

@@ -381,11 +381,13 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     /** Something that affects everyone, waiting for a second tap at the bottom of the screen. */
-    const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' } | { kind: 'clear'; go: () => void } | { kind: 'pickFor'; g: Gymnast } | null>(null);
+    const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' } | { kind: 'clear' | 'dropPaste'; go: () => void } | { kind: 'pickFor'; g: Gymnast } | null>(null);
     /** Working on your draft list before the draft starts. */
     const [prepping, setPrepping] = useState(false);
     /** Just put on your draft list: her spot shows at the bottom for a moment, to change it. */
     const [added, setAdded] = useState<Gymnast | null>(null);
+    /** Names pasted but not added yet, kept while you look at another tab or pick on your turn. */
+    const [pasteText, setPasteText] = useState('');
     const addedRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (!added) return;
@@ -468,7 +470,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }, [selected, taken]);
 
     // What you were asked about may be out of date once someone picks or the draft pauses.
-    useEffect(() => setAsk((a) => (a?.kind === 'clear' ? a : null)), [n, paused]);
+    useEffect(() => setAsk((a) => (a?.kind === 'clear' || a?.kind === 'dropPaste' ? a : null)), [n, paused]);
 
     // Only one thing at a time fits at the bottom of the screen.
     useEffect(() => {
@@ -725,6 +727,13 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             no: 'Keep my list',
             yes: 'Clear list',
             go: () => ask.kind === 'clear' && ask.go()
+        },
+        dropPaste: {
+            title: 'Remove the names you pasted?',
+            text: 'They aren’t on your draft list yet.',
+            no: 'Keep them',
+            yes: 'Remove',
+            go: () => ask.kind === 'dropPaste' && ask.go()
         }
     }[ask.kind];
     // Your top choice who's still free, ready to draft without looking for her.
@@ -782,6 +791,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const listPanel = (
         <MyList
             compact={beside}
+            pasteText={pasteText}
+            onPasteText={setPasteText}
             list={s.list}
             taken={taken}
             team={myPicks}
@@ -792,6 +803,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             onAutopick={draft.setAutopick}
             onChange={draft.setList}
             onClear={(go) => askFirst({ kind: 'clear', go })}
+            onDropPaste={(go) => askFirst({ kind: 'dropPaste', go })}
             onUseGymcord={() => {
                 const have = new Set(s.list);
                 draft.setList([...s.list, ...gymcordRanked.filter((id) => !have.has(id) && !taken.has(id))]);
@@ -1069,7 +1081,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                 {askBar.no}
                             </Button>
                             <Button
-                                className={`ld-arm${ask?.kind === 'clear' ? ' btn-danger' : ''}`}
+                                className={`ld-arm${ask?.kind === 'clear' || ask?.kind === 'dropPaste' ? ' btn-danger' : ''}`}
                                 disabled={busy}
                                 onClick={() => {
                                     setAsk(null);
@@ -1230,6 +1242,8 @@ const LIST_SHOWN = 30;
 /** Your ranked list, reordered the same way as on the Draft tab. Drafted gymnasts drop off it as the draft goes on. */
 function MyList({
     compact,
+    pasteText,
+    onPasteText,
     list,
     taken,
     team,
@@ -1240,12 +1254,15 @@ function MyList({
     onAutopick,
     onChange,
     onClear,
+    onDropPaste,
     onUseGymcord,
     onPick,
     onOpen
 }: {
     /** In the narrow column beside the draft pool. */
     compact: boolean;
+    pasteText: string;
+    onPasteText: (text: string) => void;
     list: number[];
     taken: { has: (id: number) => boolean };
     /** Who you've drafted so far. */
@@ -1258,6 +1275,8 @@ function MyList({
     onChange: (list: number[]) => void;
     /** Asks first, then runs what it was given. */
     onClear: (go: () => void) => void;
+    /** The same, before pasted names that weren't added are thrown away. */
+    onDropPaste: (go: () => void) => void;
     onUseGymcord: () => void;
     /** Set on your turn: choose a gymnast, then confirm in the bar at the bottom. */
     onPick?: (g: Gymnast) => void;
@@ -1265,7 +1284,7 @@ function MyList({
 }) {
     const statsHidden = useStatsHidden();
     const [limit, setLimit] = useState(LIST_SHOWN);
-    const [pasting, setPasting] = useState(false);
+    const [pasting, setPasting] = useState(Boolean(pasteText));
     const [note, setNote] = useState<{ text: string; undo: number[] } | null>(null);
     /** The list as it was when a drag began. Someone being drafted mid-drag mustn't shift the rows under your finger. */
     const [held, setHeld] = useState<number[] | null>(null);
@@ -1342,26 +1361,28 @@ function MyList({
     return (
         <div className={`ld-panel ld-listpanel${onPick ? ' ld-listpanel--pick' : ''}`}>
             <div className="tr-card__head">
-                <h2 className="tr-h2">Draft list ({gymnasts.length})</h2>
-                <span className="ld-listlinks">
-                    <button type="button" className="dl-link" onClick={() => setPasting(!pasting)}>
-                        {pasting ? 'Back to my list' : 'Paste a list'}
-                    </button>
-                    {!pasting && gymnasts.length > 0 && (
-                        <button
-                            type="button"
-                            className="dl-link"
-                            onClick={() =>
-                                onClear(() => {
-                                    setNote({ text: 'Cleared your list', undo: latest.current });
-                                    onChange([]);
-                                })
-                            }
-                        >
-                            Clear list
+                <h2 className="tr-h2">{pasting ? 'Paste a list' : `Draft list (${gymnasts.length})`}</h2>
+                {!pasting && (
+                    <span className="ld-listlinks">
+                        <button type="button" className="dl-link" onClick={() => setPasting(true)}>
+                            Paste a list
                         </button>
-                    )}
-                </span>
+                        {gymnasts.length > 0 && (
+                            <button
+                                type="button"
+                                className="dl-link"
+                                onClick={() =>
+                                    onClear(() => {
+                                        setNote({ text: 'Cleared your list', undo: latest.current });
+                                        onChange([]);
+                                    })
+                                }
+                            >
+                                Clear list
+                            </button>
+                        )}
+                    </span>
+                )}
                 <span className="ld-autopick">
                     <label className="tr-toggle">
                         <input type="checkbox" checked={autopick} onChange={(e) => onAutopick(e.target.checked)} />
@@ -1376,12 +1397,16 @@ function MyList({
             </div>
             {pasting ? (
                 <DraftListPaste
+                    text={pasteText}
+                    setText={onPasteText}
+                    askLeave={onDropPaste}
+                    onLeave={() => setPasting(false)}
                     poolLimit={poolLimit}
                     onList={new Set(list)}
                     taken={taken}
-                    onAdd={(gs) => {
+                    onAdd={(gs, text) => {
                         onChange([...list, ...gs.map((g) => g.id)]);
-                        setNote({ text: `Added ${gs.length} from your pasted list`, undo: list });
+                        setNote({ text, undo: list });
                         setPasting(false);
                     }}
                 />

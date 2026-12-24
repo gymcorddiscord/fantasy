@@ -20,7 +20,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { CopyListDialog } from './CopyListDialog';
-import { DraftListPaste } from './DraftListPaste';
+import { PasteListDialog } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
 import { listSorts, NO_POOL_FILTER, passesPoolFilter, PoolFilters, PoolSort } from './PoolFilters';
@@ -285,7 +285,6 @@ export function DraftListDialog({
     rosterSize,
     poolLimit,
     offerGymcordList: mayOfferGymcord,
-    startPasting = false,
     onClose
 }: {
     memberId: number;
@@ -295,8 +294,6 @@ export function DraftListDialog({
     poolLimit: PoolLimit;
     /** Offer the community's ranking to start from. For leagues that draft on the site. */
     offerGymcordList: boolean;
-    /** Open straight to Paste a list. */
-    startPasting?: boolean;
     onClose: () => void;
 }) {
     const season = useSeason();
@@ -310,7 +307,8 @@ export function DraftListDialog({
     const [loadFailed, setLoadFailed] = useState(false);
     const phone = useMediaQuery(MOBILE_QUERY);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
-    const [pasting, setPasting] = useState(startPasting);
+    const [pasting, setPasting] = useState(false);
+    const [pasteText, setPasteText] = useState('');
     const [adding, setAdding] = useState(false);
     const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
     const [closing, setClosing] = useState(false);
@@ -412,7 +410,7 @@ export function DraftListDialog({
         open: setSheet,
         remove: toggle
     });
-    useDragToReorder(rowsRef, hasList && !view.arranged, (from, to) => {
+    useDragToReorder(rowsRef, hasList && !pasting && !view.arranged, (from, to) => {
         droppedAtRef.current = Date.now();
         moveTo(from, to);
     });
@@ -491,6 +489,22 @@ export function DraftListDialog({
     const averages = hasList && <EventAverages gymnasts={list!.slice(0, rosterSize)} label={list!.length > rosterSize ? `Your top ${rosterSize}` : 'Your list'} />;
     const canAddGymcord = useCanAddGymcord(offerGymcordList, list, gymcordList);
 
+    if (pasting && list) {
+        return (
+            <PasteListDialog
+                text={pasteText}
+                setText={setPasteText}
+                onList={selected}
+                poolLimit={poolLimit}
+                onAdd={(gs, text) => {
+                    change([...listRef.current, ...gs], text);
+                    setPasting(false);
+                }}
+                onLeave={() => setPasting(false)}
+            />
+        );
+    }
+
     return (
         <>
         <Dialog
@@ -551,33 +565,22 @@ export function DraftListDialog({
                     </div>}
                     <div className="dl-find">
                         <div className="dl-head">
-                            <strong>{pasting ? 'Paste a list' : 'Add gymnasts'}</strong>
-                            <button type="button" className="dl-link" onClick={() => setPasting(!pasting)}>
-                                {pasting ? 'Back to search' : 'Paste a list'}
+                            <strong>Add gymnasts</strong>
+                            <button type="button" className="dl-link" onClick={() => setPasting(true)}>
+                                Paste a list
                             </button>
                         </div>
-                        {pasting ? (
-                            <DraftListPaste
-                                onList={selected}
-                                poolLimit={poolLimit}
-                                onAdd={(gs) => {
-                                    change([...listRef.current, ...gs], `Added ${gs.length} from your pasted list`);
-                                    setPasting(false);
-                                }}
-                            />
-                        ) : (
-                            <FreeAgentPicker
-                                rostered={rostered}
-                                poolLimit={poolLimit}
-                                selected={selected}
-                                onToggle={toggle}
-                                multi
-                                addButtons
-                                drafts
-                                onOpen={setSheet}
-                                listed={listedRows}
-                            />
-                        )}
+                        <FreeAgentPicker
+                            rostered={rostered}
+                            poolLimit={poolLimit}
+                            selected={selected}
+                            onToggle={toggle}
+                            multi
+                            addButtons
+                            drafts
+                            onOpen={setSheet}
+                            listed={listedRows}
+                        />
                     </div>
                     {guide && (
                         <SpotlightTour
@@ -624,7 +627,7 @@ export function DraftListSummary({
     poolLimit: PoolLimit;
     /** Offer the community's ranking to start from. For leagues that draft on the site. */
     offerGymcordList: boolean;
-    onEdit: (paste?: boolean) => void;
+    onEdit: () => void;
     /** A live draft, where you pick for yourself. */
     live?: boolean;
     /** Something more at the bottom of the card. */
@@ -653,6 +656,11 @@ export function DraftListSummary({
     const otherLists = useOtherLists(memberId);
     const [openingCopy, setOpeningCopy] = useState(false);
     const [copyFrom, setCopyFrom] = useState<OtherList[] | null>(null);
+    const [pasting, setPasting] = useState(false);
+    const [pasteText, setPasteText] = useState('');
+    /** The names last added, until they're saved. */
+    const unsavedPasteRef = useRef('');
+    const sectionRef = useRef<HTMLElement>(null);
     const focusRef = useRef<string | null>(null);
 
     useLoad(async (run) => {
@@ -692,10 +700,15 @@ export function DraftListSummary({
                 setStatus('idle');
                 setNote(null);
                 toast("Your last change didn't save. Check your connection and try again.", 'warning');
+                if (unsavedPasteRef.current) {
+                    setPasteText(unsavedPasteRef.current);
+                    setPasting(true);
+                }
                 return;
             }
             savedRef.current = next;
         }
+        unsavedPasteRef.current = '';
         setStatus('saved');
     }
 
@@ -774,10 +787,10 @@ export function DraftListSummary({
         if (saved) toast(saved, 'success');
     }
 
-    async function edit(paste = false) {
+    async function edit() {
         // The editor loads the list from the database, so let a save in progress finish first.
         await savingRef.current;
-        onEdit(paste);
+        onEdit();
     }
 
     const canAddGymcord = useCanAddGymcord(offerGymcordList, list, gymcordList);
@@ -796,7 +809,7 @@ export function DraftListSummary({
     );
     const left = view.rows.length - shown.length;
     return (
-        <section className="dls">
+        <section className="dls" ref={sectionRef}>
             <div className="dls__head">
                 <h3 className="dls__title">
                     Your draft list
@@ -820,7 +833,7 @@ export function DraftListSummary({
                         <Button onClick={() => edit()}>
                             Pick my own
                         </Button>
-                        <Button variant="secondary" onClick={() => edit(true)}>
+                        <Button variant="secondary" onClick={() => setPasting(true)}>
                             Paste a list
                         </Button>
                         {offerGymcordList && (
@@ -887,6 +900,22 @@ export function DraftListSummary({
                         apply(next, { text, undo: listRef.current });
                         setCopyFrom(null);
                     }}
+                />
+            )}
+            {pasting && (
+                <PasteListDialog
+                    text={pasteText}
+                    setText={setPasteText}
+                    onList={new Set((list ?? []).map((g) => g.id))}
+                    poolLimit={poolLimit}
+                    onAdd={(gs, text) => {
+                        unsavedPasteRef.current = pasteText;
+                        apply([...listRef.current, ...gs], { text, undo: listRef.current });
+                        setPasting(false);
+                        // On phones the list can be below the screen. Show that it worked.
+                        requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ block: 'start' }));
+                    }}
+                    onLeave={() => setPasting(false)}
                 />
             )}
             <Dialog

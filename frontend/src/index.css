@@ -1702,11 +1702,18 @@ a.credits-item:hover {
 }
 .paste-result-row__retry {
     display: flex;
-    align-items: flex-end;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
+}
+.paste-result-row__retry > :first-child {
+    flex-basis: 100%;
 }
 .paste-result-row__retry .gds-textfield {
     flex: 1;
+}
+.paste-result-row__wrote {
+    color: var(--text-secondary);
 }
 .paste-result-row__overflow {
     color: var(--warning);

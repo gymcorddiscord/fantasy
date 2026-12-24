@@ -57,7 +57,7 @@ test('a player pastes the team they drafted', async ({ visit, db }) => {
     const dialog = page.getByRole('dialog');
     await dialog.getByText(/paste/i).first().click();
     await dialog.getByRole('textbox').fill('1. Ada Archer\n2. Bea Archer\n3. Nobody Known');
-    await dialog.getByRole('button', { name: 'Find these gymnasts' }).click();
+    await dialog.getByRole('button', { name: 'Add to my roster' }).click();
     await dialog.getByRole('button', { name: /add 2/i }).click();
     await expect.poll(() => roster(db, league.host)).toEqual([1, 2]);
 });

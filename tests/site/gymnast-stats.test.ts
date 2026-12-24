@@ -85,8 +85,7 @@ test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) =
     await page.getByRole('button', { name: 'More options' }).click();
     await page.getByRole('menuitem', { name: 'Hide taken gymnasts' }).click();
     await page.getByLabel(/^Gymnast names/).fill(`1. ${one}\n2) ${two}\nZzyzx Qwertyuiop`);
-    await page.getByRole('button', { name: 'Find these gymnasts' }).click();
-    await expect(page.getByText('Found 2 of 3.')).toBeVisible();
+    await page.getByRole('button', { name: 'Hide these gymnasts' }).click();
     await expect(page.getByText('No match for "Zzyzx Qwertyuiop"')).toBeVisible();
     await fitsAcross(page);
     await page.getByRole('button', { name: 'Hide 2 gymnasts' }).click();
