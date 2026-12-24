@@ -1,20 +1,24 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { injuryLabel } from '../lib/injury';
-import { Button, Dialog, Dropdown, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { Button, Dialog, Dropdown, LoadingIndicator } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore, ordinal } from '../lib/lineups';
 import { EventSummary, SeasonScores, TeamRank, loadSeasonNqs, loadSeasonScores, loadTeamRanks, summarize } from '../lib/gymnastScores';
-import { meetWhenLocal } from '../lib/season';
+import { meetWhenLocal, weekOneScored } from '../lib/season';
 import { ClubHighs, useClubHighs } from '../lib/clubHighs';
 import { ClubSeason, useClubSeasons } from '../lib/clubSeason';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { useSeason } from '../lib/SeasonContext';
+import { useGymnastFacts } from '../lib/gymnastFacts';
+import { GymnastFactIcons } from './GymnastFactIcons';
 import { SchoolLogo } from './SchoolLogo';
 import { Score, ScoreList } from './ScoreList';
+import { SeasonOption, SeasonPick } from './SeasonPick';
 
-const CLASS_LABEL: Record<string, string> = { FR: 'Freshman', SO: 'Sophomore', JR: 'Junior', SR: 'Senior', GR: 'Graduate', '5TH': '5th year' };
+/** Everything else shows as it's saved: FR, SO, JR, SR. */
+const CLASS_LABEL: Record<string, string> = { '5TH': '5th' };
 
-export const classLabel = (g: Gymnast) => (g.classYear ? CLASS_LABEL[g.classYear.toUpperCase()] ?? g.classYear : '');
+export const classLabel = (g: Gymnast) => (g.classYear ? CLASS_LABEL[g.classYear.toUpperCase()] ?? g.classYear.toUpperCase() : '');
 
 /** What the last column can show. The three numbers people compare most always stay. */
 const EXTRAS = [
@@ -64,6 +68,7 @@ export function GymnastSheet({
     const clubHighs = useClubHighs(gymnast != null && !statsHidden);
     const hasClub = gymnast != null && clubHighs.has(gymnast.id);
     const clubSeasons = useClubSeasons(hasClub);
+    const facts = useGymnastFacts(gymnast?.id);
 
     useEffect(() => {
         setStats(undefined);
@@ -88,7 +93,14 @@ export function GymnastSheet({
     const events = statsHidden ? [] : EVENTS.filter((e) => gymnast.events[e]);
     const club = clubHighs.get(gymnast.id);
     const showClub = club != null && (picked === 'club' || stats === null);
-    const views = stats ? [...stats.seasons.map(String), ...(club ? ['club'] : [])] : [];
+    // Oldest first, like the filters on Gymnast stats. This season is there before its first scores, so people know it's on its way.
+    const years = stats ? [...stats.seasons].reverse() : showClub ? [] : [season];
+    const soon = stats !== undefined && !years.includes(season) && !weekOneScored(season);
+    const seasons: SeasonOption[] = [
+        ...(club && stats !== undefined ? [{ value: 'club', label: clubHeading(club, clubSeasons.get(gymnast.id)) }] : []),
+        ...years.map((y) => ({ value: String(y), label: `${y} season` })),
+        ...(soon ? [{ value: String(season), label: `${season} season`, soon }] : [])
+    ];
     const summaries = stats ? summarize(stats.meets) : [];
 
     return (
@@ -99,7 +111,12 @@ export function GymnastSheet({
                     <SchoolLogo team={gymnast.team} size={48} />
                     <div>
                         <div className="gsheet__name">
-                            {gymnast.firstName} {gymnast.lastName}
+                            {gymnast.firstName}{' '}
+                            {/* The icons stay beside her last name, also when a long name takes two lines. */}
+                            <span className="gsheet__last">
+                                {gymnast.lastName}
+                                <GymnastFactIcons gymnastId={gymnast.id} facts={facts} statsHidden={statsHidden} />
+                            </span>
                         </div>
                         <div className="gsheet__meta">
                             {gymnast.team.name}
@@ -151,20 +168,13 @@ export function GymnastSheet({
                 ) : (
                     <>
                         <section className="gsheet__section">
-                            <div className="gsheet__bar">
-                                <h4 className="gsheet__label">
-                                    {/* The switch beside it says which season. */}
-                                    {showClub ? clubHeading(club, clubSeasons.get(gymnast.id)) : `${views.length > 1 ? 'Season' : `${stats ? stats.season : season} season`}${stats?.school ? ` at ${stats.school}` : ''}`}
-                                </h4>
-                                {views.length > 1 && (
-                                    <SegmentedToggle
-                                        size="sm"
-                                        value={showClub ? 'club' : String(stats?.season)}
-                                        onChange={(v) => setPicked(v === 'club' ? v : Number(v))}
-                                        options={views.map((v) => ({ value: v, label: v === 'club' ? 'Club' : v }))}
-                                    />
-                                )}
-                            </div>
+                            {stats !== undefined && (
+                                <SeasonPick
+                                    options={seasons}
+                                    value={showClub ? 'club' : String(stats?.season ?? season)}
+                                    onChange={(v) => setPicked(v === 'club' ? v : Number(v))}
+                                />
+                            )}
                             {failed ? (
                                 <p className="gsheet__note">Couldn't load her scores. Check your connection and try again.</p>
                             ) : stats === undefined ? (

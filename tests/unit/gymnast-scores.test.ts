@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import type { MeetScores } from '../../frontend/src/lib/gymnastScores';
 
@@ -54,4 +55,24 @@ it('says improving or steady from the two halves of the season, and nothing when
     expect(word(9.7, 9.7, 9.85, 9.8, 9.8)).toBe('Improving');
     expect(word(9.7, null, null, null, 9.9, 9.9)).toBeNull();
     expect(word(null, null, null, 9.7, 9.8, 9.9)).toBeNull();
+});
+
+it('has where each transfer came from, newest first, and it matches her 2026 school', async () => {
+    const { transfersOf } = await import('../../frontend/src/lib/transfers');
+    const file = (await import('../../frontend/src/lib/transfers.json')).default;
+    for (const id of Object.keys(file.from)) {
+        const transfers = transfersOf(Number(id));
+        const seasons = transfers.map((t) => t.season);
+        expect(seasons, id).toEqual([...new Set(seasons)].sort((a, b) => b - a));
+        for (const { school } of transfers) {
+            expect(school.shortName, id).toBeTruthy();
+            expect(existsSync(new URL(`../../frontend/public/${school.logoUrl}`, import.meta.url)), school.logoUrl!).toBe(true);
+        }
+    }
+    // The pop-up doesn't name the school beside her 2026 scores, so this line has to.
+    for (const [id, school] of Object.entries(meets2026.movedFrom)) {
+        const names = meets2026.names as Record<string, string>;
+        expect(transfersOf(Number(id)).find((t) => t.season === 2027)?.school.shortName, id).toBe(names[school]);
+    }
+    expect(transfersOf(-1)).toEqual([]);
 });

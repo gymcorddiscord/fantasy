@@ -11,8 +11,9 @@ const list = 'insert into draft_list_entries (league_member_id, gymnast_id, rank
 async function easyToSee(x: Locator, { close = false, tap = 44 } = {}) {
     await expect(x).toBeVisible();
     const phone = (x.page().viewportSize()?.width ?? 0) <= 760;
-    const icon = (await x.locator('svg').boundingBox())!;
-    expect(icon.width, 'the X itself').toBeGreaterThanOrEqual(close && phone ? 24 : 20);
+    // A gymnast's pop-up draws its own thin X with ::before, in place of the design system's.
+    const width = await x.evaluate((b) => b.querySelector('svg')!.getBoundingClientRect().width || parseFloat(getComputedStyle(b, '::before').width));
+    expect(width, 'the X itself').toBeGreaterThanOrEqual(close && phone ? 24 : 20);
     const box = (await x.boundingBox())!;
     expect(Math.min(box.width, box.height), 'the room to tap it').toBeGreaterThanOrEqual(tap);
 }

@@ -108,6 +108,15 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.176', date: '2026-12-24', changes: [
         'The site\u2019s owner can now delete any league, like a leftover test league. Hosts can still delete their own.'
     ] },
+    { version: 'v0.3.175', date: '2026-12-24', changes: [
+        'The pop-up about a gymnast has icons beside her name for her transfers, her home state or country, her major, and if she\u2019s competed elite. Point at one, or tap it on your phone, to read it.',
+        'Class years there are short: FR, SO, JR, SR and 5th.',
+        'The season over her numbers is a drop-down, with 2027 ready for when scores come in.'
+    ], designFixes: [
+        'The name of the final month under a gymnast\u2019s trend chart is no longer cut off.',
+        'The injury tag comes right under her name, and is only as wide as its words.',
+        'The X in that pop-up has a thinner line, like its icons.'
+    ] },
     { version: 'v0.3.174', date: '2026-12-24', changes: [
         'Paste a list now opens a box that\u2019s only for pasting, with one button that adds everyone. You only see a second step if a name needs a closer look.'
     ], fixes: [
