@@ -115,6 +115,15 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.123', date: '2026-12-23', changes: [
         'If Gymcord Fantasy ever has to close for an update, you\u2019ll see a message that says so, and live drafts pause so nobody misses a pick.'
     ] },
+    { version: 'v0.3.122', date: '2026-12-23', changes: [
+        'In leagues where your whole roster can be up, like 30 on a roster and 30 up, the three dots on Lineups have a new choice: Put everyone up. It fills all four events at once, freshmen included.',
+        'On phones, more gymnasts fit on the Lineups screen, and the checks are now to the right of the scores.',
+        'Lineups is calmer to look at: softer green checks, lighter scores, and a hint of color on the home and away icons.',
+        'Before the season, Lineups says once that the scores are from last season instead of marking every score.',
+        'Share your team is now last in the three dots menu on Lineups.'
+    ], fixes: [
+        'On phones, switching to another event on Lineups now starts at the top of the list. It could open partway down.'
+    ] },
     { version: 'v0.3.121', date: '2026-12-23', changes: [
         'If your league drafted outside the site, the dots for changing the order are gone from your team on the Draft tab. There was no draft order to set.'
     ], designFixes: [
