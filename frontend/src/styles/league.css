@@ -226,7 +226,7 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .draft-side .ad-countdown { align-self: auto; }
 .draft-side__link { color: var(--text-secondary); text-decoration: underline; font-size: 14px; }
 @media (min-width: 961px) {
-    .roster-page.draft-page { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 40px; align-items: start; }
+    .roster-page.draft-page:not(.draft-page--live) { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 40px; align-items: start; }
     .draft-page .dls { grid-column: 1; grid-row: 1; }
     .draft-side { grid-column: 2; grid-row: 1; position: sticky; top: 190px; padding-top: 24px; }
     .draft-side .ad-countdown { font-size: 0; }
@@ -264,6 +264,10 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .draft-side .lg-panel .tr-h2 { display: none; }
 .draft-side .lg-panel .tr-meta { margin: 0; }
 .dls__starts { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 480px) {
+    .dls__starts { width: 100%; gap: 6px; }
+    .dls__starts .gds-button { flex: 1 1 auto; padding-inline: 6px; white-space: nowrap; }
+}
 /* Only there after a change, so the list starts right under its title. */
 .dls__bar:empty { display: none; }
 .dl-search { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-bottom: 8px; }

@@ -480,3 +480,47 @@ button.st__team { cursor: pointer; }
 .rep__side { padding-top: 14px; border-top: 1px solid var(--border-subtle); }
 .rep__side .sp__head { display: none; }
 .rep__side > p { margin: 0 0 8px; font-size: 14px; }
+
+/* Waiting for a live draft, on the Draft tab: time left and who's here first. */
+.dw-hero { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 20px 24px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-1); }
+.dw-hero__stats { display: flex; gap: 16px 56px; width: 100%; }
+.dw-hero :is(h1, h2) { margin: 0; font-size: 14px; font-weight: 400; line-height: 1.4; color: var(--text-secondary); }
+.dw-hero__stats strong { display: block; font-size: 32px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dw-hero__stats .dw-hero--soon { color: var(--warning); }
+:root[data-theme='light'] .dw-hero__stats .dw-hero--soon { color: #b45309; }
+.dw-hero .tr-meta { margin: 0; line-height: 1.5; }
+.dw { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.dw:not(:has(.dw__list)) { grid-template-columns: minmax(0, 1fr); }
+.dw__list, .dw__side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.dw .tr-card { padding: 24px; }
+.dw :is(.tr-card h2, .dls__title) { font-size: 16px; }
+.dw__list .dls { gap: 8px; padding: 24px; }
+.dw__auto { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border-subtle); }
+.dw__links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+.dw__links .dl-link { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0; }
+.dw .lw-players { grid-template-columns: minmax(0, 1fr); }
+.dw .ld-rounds__row { gap: 8px; }
+.dw .ld-rounds__row > .ls-label { width: 4.2em; }
+.dw .ld-rounds ol { gap: 2px; }
+.roster-page.draft-page--live { gap: 14px; }
+/* Every card on the page: same space between, same space inside, same size of title. */
+.draft-page--live :is(.gs-note, .gs-card, .ac) { margin: 0; padding-inline: 24px; }
+.draft-page--live :is(.gs-card, .ac) { padding-block: 24px; }
+.draft-page--live :is(.gs-card, .ac) h2 { font-size: 16px; }
+.dw-guide { list-style: none; display: flex; flex-direction: column; gap: 20px; margin: 0; padding: 8px 0; }
+.dw-guide li { display: flex; gap: 14px; }
+.dw-guide svg { flex: none; color: var(--text-secondary); }
+.dw-guide p { margin: 2px 0 0; line-height: 1.5; color: var(--text-secondary); }
+@media (max-width: 960px) { .dw { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+    .dw-hero { padding: 16px; }
+    .dw-hero__stats { gap: 16px; }
+    .dw-hero__stats > * { flex: 1 1 auto; }
+    .dw-hero > .gds-button { width: 100%; }
+    .dw-hero .ld-actions { flex-wrap: nowrap; }
+    .dw-hero .ld-actions .gds-button { width: auto; }
+    .dw__list .dls, .dw .tr-card { padding: 16px; }
+    .draft-page--live :is(.gs-note, .gs-card, .ac) { padding-inline: 16px; }
+    .draft-page--live :is(.gs-card, .ac) { padding-block: 16px; }
+    .dw .lw-players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

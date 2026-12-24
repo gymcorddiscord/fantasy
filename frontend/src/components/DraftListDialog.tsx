@@ -273,7 +273,7 @@ export function DraftListDialog({
     rosterSize: number;
     /** The league's limit on who can be drafted, if it has one. */
     poolLimit: PoolLimit;
-    /** Offer the community's ranking to start from. Only for autodraft leagues. */
+    /** Offer the community's ranking to start from. For leagues that draft on the site. */
     offerGymcordList: boolean;
     /** Open straight to Paste a list. */
     startPasting?: boolean;
@@ -577,14 +577,20 @@ export function DraftListSummary({
     memberId,
     poolLimit,
     offerGymcordList: mayOfferGymcord,
-    onEdit
+    onEdit,
+    live = false,
+    foot
 }: {
     memberId: number;
     /** The league's limit on who can be drafted, if it has one. */
     poolLimit: PoolLimit;
-    /** Offer the community's ranking to start from. Only for autodraft leagues. */
+    /** Offer the community's ranking to start from. For leagues that draft on the site. */
     offerGymcordList: boolean;
     onEdit: (paste?: boolean) => void;
+    /** A live draft, where you pick for yourself. */
+    live?: boolean;
+    /** Something more at the bottom of the card. */
+    foot?: ReactNode;
 }) {
     const toast = useToast();
     const season = useSeason();
@@ -752,24 +758,21 @@ export function DraftListSummary({
             ) : list.length === 0 ? (
                 <div className="dls__empty">
                     {bar}
-                    <p className="dls__sub">Rank the gymnasts you want. The draft gives you the highest one who isn't taken yet.</p>
-                    {offerGymcordList && (
-                        <>
-                            <Button disabled={adding} onClick={addGymcordList}>
-                                {adding ? 'Adding' : 'Start with the Gymcord list'}
-                            </Button>
-                            <p className="dls__sub">Healthy gymnasts ranked by the Gymcord community. Reorder it however you like.</p>
-                        </>
-                    )}
+                    <p className="dls__sub">{live ? "Rank the gymnasts you want, so they're easy to find when it's your turn." : "Rank the gymnasts you want. The draft gives you the highest one who isn't taken yet."}</p>
                     <div className="dls__starts">
-                        <Button variant={offerGymcordList ? 'secondary' : 'primary'} onClick={() => edit()}>
+                        <Button onClick={() => edit()}>
                             Pick my own
                         </Button>
                         <Button variant="secondary" onClick={() => edit(true)}>
                             Paste a list
                         </Button>
+                        {offerGymcordList && (
+                            <Button variant="secondary" disabled={adding} onClick={addGymcordList}>
+                                {adding ? 'Adding' : 'Gymcord list'}
+                            </Button>
+                        )}
                     </div>
-                    <p className="dls__sub">No list by draft time? Each turn you'll get {siteChoice(poolLimit)}.</p>
+                    <p className="dls__sub">{live ? "If you run out of time without a list, you'll get" : "No list by draft time? Each turn you'll get"} {siteChoice(poolLimit)}.</p>
                 </div>
             ) : (
                 <>
@@ -806,6 +809,7 @@ export function DraftListSummary({
                     </div>
                 </>
             )}
+            {foot}
             <Dialog
                 open={clearing}
                 onClose={() => setClearing(false)}

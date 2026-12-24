@@ -35,7 +35,7 @@ export const test = base.extend<Fixtures>({
             // First-time tips stay out of the way. Their own tests bring them back.
             if (who && !met.has(who.id)) {
                 met.add(who.id);
-                turn = turn.then(() => seeTips(db, who, ['switcher-tour', 'league-list-lineups', 'league-list-place']));
+                turn = turn.then(() => seeTips(db, who, ['switcher-tour', 'league-list-lineups', 'league-list-place', 'live-draft-guide']));
             }
             await turn;
             await context.addInitScript(
@@ -70,6 +70,19 @@ export const test = base.extend<Fixtures>({
 });
 
 /** Puts these on the list of tips someone has seen, in place of what was there. */
+/** Joining starts with two colors picked. Take those off and pick these. */
+export async function pickColors(at: Locator | Page, ...names: string[]) {
+    const picked = at.locator('.team-identity__swatch--selected');
+    await expect(picked).toHaveCount(2);
+    for (let n = 2; n > 0; n--) await picked.first().click(), await expect(picked).toHaveCount(n - 1);
+    const more = at.getByRole('button', { name: /^More colors/ });
+    for (const name of names) {
+        const swatch = at.getByRole('button', { name, exact: true });
+        if (!(await swatch.isVisible())) await more.click();
+        await swatch.click();
+    }
+}
+
 export const seeTips = (db: pg.Client, who: { id: string }, tips: string[]) => db.query('update profiles set seen_tips = $2 where id = $1', [who.id, tips]);
 
 /** The same, for someone with the site open. The site is closed first, or it would put back what it still remembers. */

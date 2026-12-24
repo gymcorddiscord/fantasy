@@ -97,7 +97,7 @@ test('the Draft page reminds the host until they close it, on every page', async
     await card.getByRole('button', { name: 'Close Looking for players?' }).click();
     await expect(card).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole('link', { name: 'Open the draft room' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Live draft' })).toBeVisible();
     await expect(card).toHaveCount(0);
     // Closed there too, and the host can still post.
     await page.goto(`/fantasy/#/leagues/${league.host.id}/info`);

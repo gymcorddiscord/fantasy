@@ -13,6 +13,7 @@ export type Tip =
     | 'league-list-lineups' // the lineups symbol in the league list on phones
     | 'league-list-place' // your place in the league list on phones
     | 'draft-list-guide' // the draft list pop-up, the first time it opens
+    | 'live-draft-guide' // how a live draft works, the first time someone opens a Draft tab with one ahead
     | 'practice-week' // the note on the Leaderboard that the practice week doesn't count
     | 'lineup-menus' // the glow on the two Lineups menus
     | 'team-lineup-hint' // "Tap a team to see its lineup", on the Leaderboard on phones

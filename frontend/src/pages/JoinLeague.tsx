@@ -9,20 +9,22 @@ import { setPendingJoinCode } from '../lib/pendingJoin';
 import { useModals } from '../lib/ModalsContext';
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
+import { LeagueBadge } from '../components/LeagueBadge';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { useSeason } from '../lib/SeasonContext';
-import { formatLock } from '../lib/season';
+import { formatIn, formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
 import { mostTeams, ONE_PER_SCHOOL, poolLabel } from '../lib/draftPool';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { formatSummary, openPartnerLink, sideLabels } from '../lib/groups';
 import { PartnerPicker, SidePicker } from '../components/GroupSetup';
+import { firstSwatches, markOn } from '../lib/teamColors';
 import { tradeErrorMessage, tradeRulesSummary } from '../lib/trades';
 
 const BAD_CODE = "We can't find a league with that code. Check it with your league host.";
 
-type Step = 'code' | 'preview' | 'identity' | 'group' | 'welcome';
+type Step = 'code' | 'team' | 'group' | 'welcome';
 
 // Accepts either a bare code or a full ".../join/:code" link (including the
 // app's own hash-routed URLs) — pulls just the code segment out either way.
@@ -34,6 +36,14 @@ function parseJoinCode(input: string): string {
     return trimmed.slice(idx + marker.length).split(/[/?#]/)[0];
 }
 
+/** Two colors to start with, one light and one dark, so joining takes a name and one tap. They can still change them. */
+function startingColors(): string[] {
+    const all = firstSwatches([]).map((s) => s.hex);
+    const light = all.filter((hex) => markOn(hex) === '#14141f');
+    const dark = all.filter((hex) => !light.includes(hex));
+    const any = (from: string[]) => from[Math.floor(Math.random() * from.length)];
+    return [any(light), any(dark)];
+}
 
 export function JoinLeague() {
     const { code: codeParam } = useParams<{ code: string }>();
@@ -65,11 +75,18 @@ export function JoinLeague() {
     const free = leagueTeams.filter((t) => t.group === null);
     const invitedBy = free.find((t) => t.memberId === league?.partner);
     const picksGroup = league?.placedBy === 'players' && (versus || (league.format === 'duel' && !invitedBy && free.length > 0));
-    const stepCount = picksGroup ? 3 : 2;
     const [side, setSide] = useState<number | null>(null);
     const [partner, setPartner] = useState<number | null>(null);
     const asked = free.find((t) => t.memberId === partner);
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
+    // Keeps up while someone thinks of a team name.
+    const opened = useRef(Date.now());
+    const [, tick] = useState(0);
+    useEffect(() => {
+        const id = window.setInterval(() => tick((n) => n + 1), 30_000);
+        return () => window.clearInterval(id);
+    }, []);
+    const startsIn = league?.autodraftStartAt ? formatIn(new Date(league.autodraftStartAt).getTime() - season.now.getTime() - (Date.now() - opened.current)) : '';
     const draftName = league?.draftStyle === 'live' ? 'Live draft' : 'Autodraft';
 
     // Someone who opens an invite link has already given us the code. Signed
@@ -133,7 +150,8 @@ export function JoinLeague() {
             setLeagueTeams(found.format !== 'solo' ? await fetchLeagueTeams(found.id) : []);
             setLeague(found);
             setMemberCount(count);
-            setStep('preview');
+            setColors((c) => (c.length === 2 ? c : startingColors()));
+            setStep('team');
         } catch {
             setCodeError("Couldn't check that code. Try again.");
         } finally {
@@ -153,6 +171,11 @@ export function JoinLeague() {
             const result = await api.joinLeague(parseJoinCode(code), trimmedName, colors[0], colors[1], { side, ask: partner });
             announceLeaguesChanged(result);
             syncDiscord(league.id);
+            // The Draft tab greets them, and shows how it works if they're new.
+            if (league.draftStyle === 'live' && isPreDraft(league)) {
+                navigate(`/leagues/${result.id}`, { replace: true, state: { joined: true } });
+                return;
+            }
             setMembership(result);
             setStep('welcome');
         } catch (err) {
@@ -163,7 +186,7 @@ export function JoinLeague() {
                 return;
             }
             // The other problems are about the team, and show beside its name.
-            setStep('identity');
+            setStep('team');
             if (err instanceof JoinLeagueError) {
                 setTeamNameError(err.message);
             } else {
@@ -212,30 +235,20 @@ export function JoinLeague() {
         );
     }
 
-    if (step === 'preview' && league) {
+    if (step === 'team' && league) {
         return (
             <main className="page-narrow">
                 <Card elevation="raised">
-                    <div className="wizard-panel">
-                        <StepIndicator label="Join a league" step={1} count={stepCount} />
-                        <Heading level={3}>{league.name}</Heading>
+                    <div className="wizard-panel join-team">
+                        {picksGroup && <StepIndicator label="Join a league" step={1} count={2} />}
+                        <div className="join-head">
+                            {/* In the colors they pick below. */}
+                            <span className="join-head__icon">
+                                <LeagueBadge icon={league.leagueIcon} color1={colors[0] ?? null} color2={colors[1] ?? null} size="md" />
+                            </span>
+                            <Heading level={2}>Join {league.name}</Heading>
+                        </div>
                         <dl className="league-preview">
-                            <div>
-                                <dt>Teams</dt>
-                                <dd>{league.maxTeams ? `${memberCount} of ${league.maxTeams}` : memberCount}</dd>
-                            </div>
-                            {league.format !== 'solo' && (
-                                <div>
-                                    <dt>Format</dt>
-                                    <dd>{invitedBy ? `Duel: teams of two. You’ll be partners with ${invitedBy.ownerName}, and your scores add up.` : formatSummary(league)}</dd>
-                                </div>
-                            )}
-                            <div>
-                                <dt>Scoring</dt>
-                                <dd>
-                                    Put up to {league.upCount} gymnasts on each event every week. The best {league.countScore} scores count.
-                                </dd>
-                            </div>
                             <div>
                                 <dt>Draft</dt>
                                 <dd>
@@ -246,8 +259,28 @@ export function JoinLeague() {
                                         : league.autodraftCompletedAt
                                           ? 'The draft is already done.'
                                           : league.autodraftStartAt
-                                            ? `${draftName}, ${formatLock(new Date(league.autodraftStartAt))}`
+                                            ? `${draftName}, ${formatLock(new Date(league.autodraftStartAt))}${startsIn && ` (${startsIn.replaceAll(' ', '\u00a0')})`}`
                                             : `${draftName}, time not set yet`}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>Teams</dt>
+                                <dd>{league.maxTeams ? `${memberCount} of ${league.maxTeams}` : memberCount}</dd>
+                            </div>
+                            {league.format !== 'solo' && (
+                                <div>
+                                    <dt>Format</dt>
+                                    <dd>{invitedBy ? `Duel: teams of two. You’ll be partners with ${invitedBy.ownerName}, and your scores add up.` : formatSummary(league)}</dd>
+                                </div>
+                            )}
+                        </dl>
+                        <details className="join-rules">
+                            <summary>Scoring and rules</summary>
+                            <dl className="league-preview">
+                            <div>
+                                <dt>Scoring</dt>
+                                <dd>
+                                    Put up to {league.upCount} gymnasts on each event every week. The best {league.countScore} scores count.
                                 </dd>
                             </div>
                             {league.poolLimit && (
@@ -260,27 +293,8 @@ export function JoinLeague() {
                                 <dt>Roster changes</dt>
                                 <dd>{tradeRulesSummary(league)}</dd>
                             </div>
-                        </dl>
-                        <div className="wizard-footer wizard-footer--anchored">
-                            <Button variant="tertiary" onClick={() => setStep('code')} disabled={submitting}>
-                                ← Back
-                            </Button>
-                            <Button onClick={() => setStep('identity')} disabled={submitting}>
-                                Next: set up your team →
-                            </Button>
-                        </div>
-                    </div>
-                </Card>
-            </main>
-        );
-    }
-
-    if (step === 'identity' && league) {
-        return (
-            <main className="page-narrow">
-                <Card elevation="raised">
-                    <div className="wizard-panel">
-                        <StepIndicator label="Join a league" step={2} count={stepCount} />
+                            </dl>
+                        </details>
                         <TeamIdentityStep
                             teamName={teamName}
                             onTeamNameChange={(v) => {
@@ -292,12 +306,16 @@ export function JoinLeague() {
                             leagueIcon={league.leagueIcon}
                             teamNameError={teamNameError}
                             disabled={submitting}
+                            hideHeading
+                            compact
                         />
                         <div className="wizard-footer wizard-footer--anchored">
-                            <Button variant="tertiary" onClick={() => setStep('preview')} disabled={submitting}>
-                                ← Back
-                            </Button>
-                            <Button onClick={picksGroup ? () => setStep('group') : handleConfirmAndJoin} disabled={!teamName.trim() || colors.length !== 2 || submitting}>
+                            {!codeParam && (
+                                <Button variant="tertiary" onClick={() => setStep('code')} disabled={submitting}>
+                                    ← Back
+                                </Button>
+                            )}
+                            <Button className="join-go" onClick={picksGroup ? () => setStep('group') : handleConfirmAndJoin} disabled={!teamName.trim() || colors.length !== 2 || submitting}>
                                 {picksGroup ? (versus ? 'Next: pick a side →' : 'Next: find a partner →') : submitting ? 'Joining' : 'Join league'}
                             </Button>
                         </div>
@@ -312,7 +330,7 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator label="Join a league" step={3} count={stepCount} />
+                        <StepIndicator label="Join a league" step={2} count={2} />
                         <Heading level={2}>{versus ? 'Pick your side' : 'Find a partner'}</Heading>
                         <Text tone="secondary">{versus ? 'Your score adds to your side’s all season.' : 'Your scores add up all season. We’ll ask them to say yes.'}</Text>
                         {versus ? (
@@ -326,7 +344,7 @@ export function JoinLeague() {
                             </p>
                         )}
                         <div className="wizard-footer wizard-footer--anchored">
-                            <Button variant="tertiary" onClick={() => setStep('identity')} disabled={submitting}>
+                            <Button variant="tertiary" onClick={() => setStep('team')} disabled={submitting}>
                                 ← Back
                             </Button>
                             <Button onClick={handleConfirmAndJoin} disabled={submitting || (versus && side === null)}>
@@ -341,7 +359,7 @@ export function JoinLeague() {
 
     if (step === 'welcome' && league && membership) {
         const next = isPreDraft(league)
-            ? { text: league.draftStyle === 'live' ? 'Next, rank the gymnasts you want before the live draft.' : 'Next, rank the gymnasts you want so the autodraft can pick for you.', button: 'Go to my draft list', addsRoster: false }
+            ? { text: 'Next, rank the gymnasts you want so the autodraft can pick for you.', button: 'Go to my draft list', addsRoster: false }
             : league.placeholders
               ? { text: 'Rosters are locked. Ask the league host to add your gymnasts.', button: 'Go to my league', addsRoster: false }
               : league.draftStyle === 'previously_drafted' && season.phase === 'preseason'

@@ -70,10 +70,7 @@ test('so is a league just joined', async ({ visit, db }) => {
     const me = await addPlayer(db, 'Me');
     await addLeague(db, me, { name: 'First League' });
     const page = await visit(`/join/${rows[0].join_code}`, me);
-    await page.getByRole('button', { name: /^(Join|Continue|Next)/ }).first().click();
     await page.getByLabel('Team name').fill('Joining Team');
-    await page.getByRole('button', { name: 'Blue' }).click();
-    await page.getByRole('button', { name: 'White' }).click();
     await holdMyLeagues(page);
     await page.getByRole('button', { name: /^Join/ }).click();
     await expect.poll(async () => (await db.query('select id from league_members where league_id = $1 and user_id = $2', [league.id, me.id])).rows.length).toBe(1);

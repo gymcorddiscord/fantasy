@@ -1,0 +1,170 @@
+import type { ReactNode } from 'react';
+import { Dropdown, SegmentedToggle } from 'gymcord-design-system';
+import type { DraftOrder } from '../lib/api';
+import { DraftState, shuffled, teamForPick } from '../lib/liveDraft';
+import type { DraftControls, SettingsPatch } from '../lib/useSharedDraft';
+import { DRAFT_ORDER_OPTIONS } from '../pages/CreateLeague';
+import { DraftIcon } from './DraftIcons';
+import { TeamBadge } from './TeamBadge';
+
+/** The two cards shown before a live draft starts, on the Draft tab and in practice: who's here, and the rules. */
+
+type Clock = '30' | '60' | '90' | '120';
+
+export function DraftPlayers({ draft, myTeamId, isHost, withWhom, drawn, open = 0 }: {
+    draft: DraftControls;
+    myTeamId: number;
+    isHost: boolean;
+    /** Each team's partner or side, once it has one. */
+    withWhom: Map<number, string | null>;
+    /** What a team without one gets at the start: "a partner" or "a side". Null when there is nothing to get. */
+    drawn: string | null;
+    /** Spots nobody has taken yet. */
+    open?: number;
+}) {
+    const { s, practice, here } = draft;
+    const onSettings = (patch: SettingsPatch) => draft.settings(patch);
+    function move(i: number, dir: -1 | 1) {
+        const next = [...s.teams];
+        [next[i], next[i + dir]] = [next[i + dir], next[i]];
+        onSettings({ teams: next });
+    }
+    const isHere = (id: number) => id === myTeamId || Boolean(here?.has(id));
+    const missing = drawn && s.teams.some((t) => !withWhom.get(t.id));
+    return (
+        <section className="tr-card lw-who">
+            <div className="tr-card__head">
+                <h2>
+                    {practice ? 'Teams' : 'Players'}
+                </h2>
+                {isHost && !s.random && (
+                    <button type="button" className="tr-text-btn ld-quiet" onClick={() => onSettings({ teams: shuffled(s.teams) })}>
+                        Shuffle
+                    </button>
+                )}
+            </div>
+            {/* In order once there is one. Until then, whoever is here comes first. */}
+            <ol className={s.random ? 'lw-players' : 'ls-order'}>
+                {(s.random ? [...s.teams].sort((x, y) => Number(isHere(y.id)) - Number(isHere(x.id))) : s.teams).map((t, i) => (
+                    <li key={t.id} className={practice || isHere(t.id) ? undefined : 'lw-away'}>
+                        {!s.random && <span className="ls-order__n">{i + 1}</span>}
+                        <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
+                        <span className="ls-order__name">
+                            {t.id === myTeamId ? 'You' : t.name}
+                            {withWhom.get(t.id) && <small className="ld-with">{withWhom.get(t.id)}</small>}
+                        </span>
+                        {!practice && isHere(t.id) && (
+                            <span className="lw-here" title="Here">
+                                <DraftIcon name="check" />
+                                <span className="sr-only">Here</span>
+                            </span>
+                        )}
+                        {isHost && !s.random && (
+                            <>
+                                <button type="button" aria-label={`Move ${t.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                                    ↑
+                                </button>
+                                <button type="button" aria-label={`Move ${t.name} down`} disabled={i === s.teams.length - 1} onClick={() => move(i, 1)}>
+                                    ↓
+                                </button>
+                            </>
+                        )}
+                    </li>
+                ))}
+            </ol>
+            {open > 0 && <p className="tr-fine">{open === 1 ? '1 spot is' : `${open} spots are`} still open.</p>}
+            {missing && (!myTeamId || withWhom.get(myTeamId)) && <p className="tr-fine">Anyone without {drawn} gets one at random when the draft starts.</p>}
+        </section>    );
+}
+
+export function DraftRules({ draft, myTeamId, isHost, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; children?: ReactNode }) {
+    const { s } = draft;
+    const onSettings = (patch: SettingsPatch) => draft.settings(patch);
+    return (
+        <section className="tr-card lw-rules">
+            <h2>Draft rules</h2>
+            {isHost ? (
+                <>
+                    <div className="ls-field">
+                        <span className="ls-label">Team order</span>
+                        <SegmentedToggle
+                            size="sm"
+                            value={s.random ? 'random' : 'set'}
+                            onChange={(v: 'random' | 'set') => onSettings(v === 'random' ? { random: true } : { random: false, teams: s.teams })}
+                            options={[
+                                { value: 'random', label: 'Random' },
+                                { value: 'set', label: 'Set it myself' }
+                            ]}
+                        />
+                        {s.random && <p className="tr-fine">Drawn when you start the draft.</p>}
+                    </div>
+                    <div className="ls-field">
+                        <span className="ls-label">Turn order</span>
+                        <Dropdown options={DRAFT_ORDER_OPTIONS} value={s.order} onChange={(v) => onSettings({ order: v as DraftOrder })} />
+                    </div>
+                    {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
+                    <div className="ls-field">
+                        <span className="ls-label">Time for each pick</span>
+                        <SegmentedToggle
+                            size="sm"
+                            value={String(s.seconds) as Clock}
+                            onChange={(v: Clock) => onSettings({ seconds: Number(v) })}
+                            options={[
+                                { value: '30', label: '30 sec' },
+                                { value: '60', label: '1 min' },
+                                { value: '90', label: '90 sec' },
+                                { value: '120', label: '2 min' }
+                            ]}
+                        />
+                    </div>
+                </>
+            ) : (
+                <>
+                    <dl>
+                        <div>
+                            <dt>Team order</dt>
+                            <dd>{s.random ? 'Random' : 'Set by your league host'}</dd>
+                        </div>
+                        <div>
+                            <dt>Turn order</dt>
+                            <dd>{DRAFT_ORDER_OPTIONS.find((o) => o.value === s.order)?.label}</dd>
+                        </div>
+                        <div>
+                            <dt>Time for each pick</dt>
+                            <dd>{s.seconds} seconds</dd>
+                        </div>
+                        <div>
+                            <dt>Rounds</dt>
+                            <dd>{s.rounds}</dd>
+                        </div>
+                    </dl>
+                    {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
+                </>
+            )}
+            {children}
+        </section>    );
+}
+
+/** The first three rounds as team colors, so the turn order can be seen instead of explained. */
+function Rounds({ s, myTeamId }: { s: DraftState; myTeamId: number }) {
+    return (
+        <div className="ld-rounds">
+            {[0, 1, 2].filter((r) => r < s.rounds).map((r) => (
+                <div key={r} className="ld-rounds__row">
+                    <span className="ls-label">Round {r + 1}</span>
+                    <ol>
+                        {s.teams.map((_, i) => {
+                            const t = teamForPick(s, r * s.teams.length + i);
+                            return (
+                                <li key={t.id} className={t.id === myTeamId ? 'ld-rounds--you' : ''} title={t.name}>
+                                    <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
+                                    <span className="sr-only">{t.name}</span>
+                                </li>
+                            );
+                        })}
+                    </ol>
+                </div>
+            ))}
+        </div>
+    );
+}

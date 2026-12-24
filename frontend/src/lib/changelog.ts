@@ -56,6 +56,14 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.147', date: '2026-12-24', changes: [
         'You can choose what the Share your team picture shows. Work out scoring potential by average, NQS or season high, turn the highlights and league ranks off, or add your whole roster.'
     ] },
+    { version: 'v0.3.146', date: '2026-12-24', changes: [
+        'Joining a league takes one screen now. You see when the draft is, name your team and join. Your colors are already picked, and you can change them.',
+        'Before a live draft, the top of the Draft tab shows how much time is left and how many players are here. Keep it open, and the draft opens by itself when your league host starts it.',
+        'The first time you\u2019re in a league with a live draft, a short guide explains how it works.',
+        'With an empty draft list, Pick my own, Paste a list and the Gymcord list sit side by side.'
+    ], designFixes: [
+        'On phones, scores in your draft list don\u2019t run into the school logo anymore.'
+    ] },
     { version: 'v0.3.145', date: '2026-12-24', changes: [
         'You can clear your whole draft list at once, during a live draft or on the Draft tab. It asks first, and you can undo it.',
         'In a Versus league\u2019s live draft, the Team tab can show your whole side, by its name: its scoring potential, and what each team adds to it.',

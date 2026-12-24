@@ -120,7 +120,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                   <>
                                       <p>
                                           Make a draft list before it starts. When your time runs out, the site picks the top gymnast left on your list. If you know you can’t be
-                                          there, turn on autopick in the draft room, before the draft or during it. If you miss two turns in a row, autopick turns on for you and stays on until you turn it off.
+                                          there, turn on autopick on your league’s Draft tab, or during the draft. If you miss two turns in a row, autopick turns on for you and stays on until you turn it off.
                                       </p>
                                       <p>If nobody is in the room, the draft pauses until a player comes back and resumes it.</p>
                                   </>

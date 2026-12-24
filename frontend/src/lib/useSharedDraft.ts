@@ -81,6 +81,7 @@ export function useSharedDraft({
     initialTeams,
     initialList,
     grouped,
+    startAt,
     onError
 }: {
     leagueId: number;
@@ -89,6 +90,8 @@ export function useSharedDraft({
     initialList: number[];
     /** A Versus or Duel league, so teams have sides or partners. */
     grouped: boolean;
+    /** Planned start (ms), so waiting for it days ahead asks less often. */
+    startAt?: number | null;
     onError: (message: string) => void;
 }): DraftControls | null {
     const [view, setView] = useState<DraftView | null>(null);
@@ -141,7 +144,7 @@ export function useSharedDraft({
             if (stopped) return;
             const v = latest.current;
             if (v?.phase === 'done') return;
-            const wait = pollWait(v, myTeamId, document.hidden, Date.now() + skew.current.ms);
+            const wait = pollWait(v, myTeamId, document.hidden, Date.now() + skew.current.ms, startAt);
             timer = window.setTimeout(sync, wait);
         }
         const onVisible = () => {
@@ -156,7 +159,7 @@ export function useSharedDraft({
             document.removeEventListener('visibilitychange', onVisible);
             window.removeEventListener('online', sync);
         };
-    }, [call, myTeamId]);
+    }, [call, myTeamId, startAt]);
 
     const loadTeams = useCallback(async () => setTeams((await fetchLeagueTeams(leagueId)).map(toDraftTeam)), [leagueId]);
     useRefresh(() => Promise.all([call('live_draft_sync'), grouped ? loadTeams().catch(() => {}) : null]));

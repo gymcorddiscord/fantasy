@@ -29,7 +29,7 @@ test('a host starts a live draft league from Create League', async ({ visit, db 
     await page.getByRole('link', { name: 'Try a practice draft' }).click();
     await expect(page.getByRole('main')).toContainText(/practice/i);
     await page.goto(`/fantasy/#/leagues/${rows[0].id}/draft`);
-    await expect(page.getByRole('heading', { name: 'Live draft' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Live draft' })).toBeVisible();
 });
 
 test('a host runs the autodraft', async ({ visit, db }) => {
@@ -57,7 +57,7 @@ test('phones and laptops in one draft: a pause, an undo, a reload and a no-show'
         pages.push(page);
     }
     const [host] = pages;
-    await expect(host.getByText('3 of 4 players are here')).toBeVisible();
+    await expect(host.getByRole('region', { name: 'Live draft' }).getByText('3 of 4')).toBeVisible();
     await host.getByRole('button', { name: 'Start the draft' }).click();
     await host.getByRole('button', { name: 'Start now' }).click();
     // Shorter turns than the site offers, so nobody waits long for the no-show.

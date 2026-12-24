@@ -1,5 +1,5 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
-import { expect, test } from './fixtures';
+import { expect, pickColors, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -21,17 +21,16 @@ test('a host starts a league and a friend joins from the invite link', async ({ 
     await expect(page.getByRole('button', { name: /share the code/ })).toContainText(rows[0].join_code);
 
     const theirs = await visit(`/join/${rows[0].join_code}`, friend);
-    await expect(theirs.getByRole('heading', { name: 'Chalk Club' })).toBeVisible();
-    await theirs.getByRole('button', { name: /set up your team/ }).click();
+    await expect(theirs.getByRole('heading', { name: 'Join Chalk Club' })).toBeVisible();
     await theirs.getByLabel('Team name').fill('Host Hawks');
-    await theirs.getByRole('button', { name: 'Navy' }).click();
-    await theirs.getByRole('button', { name: /^More colors/ }).click();
-    await theirs.getByRole('button', { name: 'Maroon' }).click();
+    await pickColors(theirs, 'Navy', 'Maroon');
     await theirs.getByRole('button', { name: 'Join league' }).click();
     await expect(theirs.getByText('That team name is already taken in this league.')).toBeVisible();
     await theirs.getByLabel('Team name').fill('Friendly Flips');
     await theirs.getByRole('button', { name: 'Join league' }).click();
-    await expect(theirs.getByRole('heading', { name: /You're in Chalk Club/ })).toBeVisible();
+    // Straight to the page they wait for the live draft on.
+    await expect(theirs.getByText("You're in Chalk Club")).toBeVisible();
+    await expect(theirs.getByRole('region', { name: 'Live draft' }).getByText('of 2')).toBeVisible();
     const teams = await db.query('select team_name, team_color_1, team_color_2 from league_members where league_id = $1 order by id', [rows[0].id]);
     expect(teams.rows.map((r) => r.team_name)).toEqual(['Host Hawks', 'Friendly Flips']);
     expect([teams.rows[1].team_color_1, teams.rows[1].team_color_2]).toEqual(['#011f5b', '#7a0019']);
