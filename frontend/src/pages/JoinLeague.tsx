@@ -16,7 +16,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { formatIn, formatLock } from '../lib/season';
 import { hidesStats } from '../lib/hardMode';
 import { isPreDraft } from '../lib/predraft';
-import { mostTeams, ONE_PER_SCHOOL, poolLabel } from '../lib/draftPool';
+import { mostTeams, oneEach, poolLabel } from '../lib/draftPool';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { formatSummary, openPartnerLink, sideLabels } from '../lib/groups';
 import { PartnerPicker, SidePicker } from '../components/GroupSetup';
@@ -294,7 +294,7 @@ export function JoinLeague() {
                             {league.poolLimit && (
                                 <div>
                                     <dt>Draft pool</dt>
-                                    <dd>{poolLabel(league.poolLimit)}{league.poolLimit === ONE_PER_SCHOOL ? ' on each team' : ''}</dd>
+                                    <dd>{poolLabel(league.poolLimit)}{oneEach(league.poolLimit) ? ' on each team' : ''}</dd>
                                 </div>
                             )}
                             <div>

@@ -30,16 +30,30 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
     await box.scrollIntoViewIfNeeded();
     await shot('1-off');
     await box.check();
-    await expect(wizard.getByText('75 gymnasts, enough for 2 teams of 30.')).toBeVisible();
+    // Nothing is limited until something is picked.
+    await expect(wizard.getByText(/enough for/)).toHaveCount(0);
+    await wizard.getByRole('tab', { name: 'Freshmen only' }).click();
+    await expect(wizard.getByText('75 freshmen, enough for 2 teams of 30.')).toBeVisible();
     await expect(wizard.getByRole('link', { name: 'Request it in feedback' })).toHaveAttribute('href', '#/feedback');
     await wizard.getByRole('link', { name: 'Request it in feedback' }).scrollIntoViewIfNeeded();
     await shot('2-freshmen');
 
-    await wizard.getByRole('tab', { name: 'One conference' }).click();
-    await expect(next).toBeDisabled();
-    await wizard.getByRole('button', { name: 'Pick a conference' }).click();
+    // Freshmen from one conference: too few, and it says how many are missing while the list is still open.
+    await wizard.getByRole('button', { name: 'Every school' }).click();
+    const schools = wizard.locator('.pl__opts');
+    await schools.getByLabel('Conference 1').check();
+    await expect(schools.getByRole('status')).toHaveText(/^\d+ freshmen, you need 60$/);
     await shot('3-choose');
-    await wizard.getByRole('option', { name: 'Conference 1' }).click();
+    await fitsAcross(page);
+    await expect(next).toBeDisabled();
+    // A division has all of a conference's schools, so that box is ticked too and can't be taken off on its own.
+    await schools.getByLabel('Division II', { exact: true }).check();
+    await expect(schools.getByLabel('Conference 2')).toBeChecked();
+    await expect(schools.getByLabel('Conference 2')).toBeDisabled();
+    await schools.getByLabel('Division II', { exact: true }).uncheck();
+    await schools.getByRole('button', { name: 'Done' }).click();
+    await expect(schools).toHaveCount(0);
+    await wizard.getByRole('tab', { name: 'Every class' }).click();
     await expect(wizard.getByText('90 gymnasts, enough for 3 teams of 30.')).toBeVisible();
     await shot('4-conference');
     await fitsAcross(page);
@@ -49,7 +63,7 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
     await wizard.getByText('Set your own numbers').click();
     await wizard.getByLabel('Gymnasts per team', { exact: true }).fill('50');
     await next.click();
-    await expect(wizard.getByText('Too small: 90 gymnasts can’t fill 2 teams of 50.')).toBeVisible();
+    await expect(wizard.getByText('There are only 90 Conference 1 gymnasts, and 2 teams of 50 need 100. Let more gymnasts in, or make teams 45 or smaller.')).toBeVisible();
     await expect(next).toBeDisabled();
     await wizard.getByRole('button', { name: /Back/ }).click();
     await wizard.getByRole('button', { name: /^Standard/ }).click();
@@ -77,6 +91,7 @@ test('the host turns it on in League settings, and a player’s list follows', a
     const settings = page.getByRole('dialog');
     await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
     await settings.getByLabel('Limit who can be drafted').check();
+    await settings.getByRole('tab', { name: 'Freshmen only' }).click();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-5-settings.png` });
     await settings.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Freshmen only. Waivers and trades follow this too.')).toBeVisible();
@@ -125,4 +140,33 @@ test('an invite to a league its pool can’t grow says it’s full', async ({ vi
     await addTeam(db, league, await addPlayer(db, 'Quick'));
     const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Late'));
     await expect(late.getByText(`${league.name} is full.`)).toBeVisible();
+});
+
+test('combined limits read well everywhere, and turning them off clears them', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2027-01-05T01:00:00Z', roster_size: 5, up_count: 3, count_score: 2 });
+    await addTeam(db, league, await addPlayer(db, 'Player'));
+    const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
+    const settings = page.getByRole('dialog');
+    await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
+    await settings.getByLabel('Limit who can be drafted').check();
+    await settings.getByRole('button', { name: 'Every school' }).click();
+    await settings.getByLabel('Conference 2').check();
+    await settings.getByLabel('Division I', { exact: true }).check();
+    await settings.getByRole('button', { name: 'Done' }).click();
+    await settings.getByLabel('Only one gymnast per school').check();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-9-combined.png` });
+    await fitsAcross(page);
+    await settings.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Division I and Conference 2 only, with one gymnast per school on each team.')).toBeVisible();
+    expect((await db.query('select pool_limit from leagues where id = $1', [league.id])).rows[0].pool_limit).toBe('division:I+conference:Conference 2+one_per_school');
+
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/trades?tab=history`);
+    await expect(page.getByText('from everyone to Division I and Conference 2 only, with one gymnast per school')).toBeVisible();
+
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/info?settings=league`);
+    await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
+    await expect(settings.getByRole('button', { name: 'Division I and Conference 2' })).toBeVisible();
+    await settings.getByLabel('Limit who can be drafted').uncheck();
+    await settings.getByRole('button', { name: 'Save changes' }).click();
+    await expect.poll(async () => (await db.query('select pool_limit from leagues where id = $1', [league.id])).rows[0].pool_limit).toBeNull();
 });

@@ -10,7 +10,7 @@ import { Event, EVENTS } from '../lib/lineups';
 import { compareStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_LIST } from '../lib/gymcordList';
-import { inPool, PoolLimit, poolWords, siteChoice, useDraftPool } from '../lib/draftPool';
+import { inPool, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
@@ -73,7 +73,7 @@ function OutsidePool({ count, poolLimit }: { count: number; poolLimit: PoolLimit
     if (count === 0) return null;
     return (
         <p className="dls__sub">
-            This league’s draft pool is {poolWords(poolLimit)}, so {count === 1 ? '1 gymnast from your list isn’t' : `${count} gymnasts from your list aren’t`} shown. The draft skips {count === 1 ? 'her' : 'them'}.
+            This league’s draft pool is {poolWho(poolLimit)}, so {count === 1 ? '1 gymnast from your list isn’t' : `${count} gymnasts from your list aren’t`} shown. The draft skips {count === 1 ? 'her' : 'them'}.
         </p>
     );
 }

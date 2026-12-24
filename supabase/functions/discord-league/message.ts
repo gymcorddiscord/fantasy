@@ -84,9 +84,13 @@ function timeText(iso: string): string {
 function draftText(s: LeagueState): string {
     const limit = s.league.pool_limit;
     const how = howDrafted(s) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
-    if (limit === 'one_per_school') return `${how}\n**Draft pool:** One gymnast per school on each team.`;
-    const pool = limit === 'freshmen' ? 'Freshmen' : plain(limit?.replace('conference:', ''), 60);
-    return how + (pool ? `\n**Draft pool:** ${pool} only.` : '');
+    // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
+    const parts = (limit ?? '').split('+');
+    const schools = parts.flatMap((x) => (x.startsWith('division:') ? `Division ${x.slice(9)}` : x.startsWith('conference:') ? x.slice(11) : [])).map((x) => plain(x, 60));
+    const names = schools.length < 2 ? schools.join('') : `${schools.slice(0, -1).join(', ')} and ${schools[schools.length - 1]}`;
+    const who = [names, parts.includes('freshmen') && 'freshmen'].filter(Boolean).join(' ');
+    const pool = [who && `${who[0].toUpperCase()}${who.slice(1)} only.`, parts.includes('one_per_school') && 'One gymnast per school on each team.'].filter(Boolean).join(' ');
+    return how + (pool ? `\n**Draft pool:** ${pool}` : '');
 }
 
 function howDrafted({ league, seconds, discord }: LeagueState): string {

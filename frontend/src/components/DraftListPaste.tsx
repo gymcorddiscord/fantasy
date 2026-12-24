@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Button, Dialog, TextField } from 'gymcord-design-system';
 import { api, Gymnast } from '../lib/api';
-import { inPool, ONE_PER_SCHOOL, PoolLimit, poolWords } from '../lib/draftPool';
+import { inPool, leavesOut, PoolLimit, poolWho } from '../lib/draftPool';
 import { matchPaste, PastedName } from '../lib/pasteList';
 
 const label = (g: Gymnast) => `${g.firstName} ${g.lastName} · ${g.team.shortName}`;
@@ -157,7 +157,7 @@ export function usePasteList(options: PasteOptions) {
     if (!names) {
         body = (
             <>
-                {poolLimit && poolLimit !== ONE_PER_SCHOOL && <p>This league’s draft pool is {poolWords(poolLimit)}, so other names won’t match.</p>}
+                {leavesOut(poolLimit) && <p>This league’s draft pool is {poolWho(poolLimit)}, so other names won’t match.</p>}
                 <PasteBox text={text} onChange={setText} placeholder={words.placeholder} />
                 {failed && <p className="tr-error" role="alert">The gymnasts didn’t load. Try again.</p>}
             </>

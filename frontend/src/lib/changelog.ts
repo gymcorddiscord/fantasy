@@ -100,6 +100,10 @@ export const RELEASES: Release[] = [
         'Classes are written FR, SO, JR, SR and 5th.',
         'The spreadsheet has every score stat, for every event.'
     ] },
+    { version: 'v0.3.159', date: '2026-12-24', changes: [
+        'League hosts can limit the draft to divisions, like Division I only, and pick as many divisions and conferences as they want.',
+        'Draft limits can be combined, like SEC and Big Ten freshmen with one gymnast per school. It tells you right away if there are enough gymnasts for your teams.'
+    ] },
     { version: 'v0.3.158', date: '2026-12-24', changes: [
         'League hosts can cancel a live draft that has started. Pause it first, then tap Cancel draft. All the picks are thrown out, draft lists and the draft order stay, and everyone sees who canceled.',
         'Old picks from a canceled draft are in League History on the Trades tab.'

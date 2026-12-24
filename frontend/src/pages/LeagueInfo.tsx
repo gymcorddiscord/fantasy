@@ -21,7 +21,7 @@ import { AnnounceDialog } from '../components/AnnounceDialog';
 import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord, useDiscordPosting } from '../lib/discord';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
-import { ONE_PER_SCHOOL, poolLabel } from '../lib/draftPool';
+import { oneEach, poolLabel } from '../lib/draftPool';
 import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 
@@ -262,7 +262,7 @@ export function LeagueInfo() {
                         )}
                         <Rule label="Draft pool">
                             {league.poolLimit
-                                ? `${poolLabel(league.poolLimit)}${league.poolLimit === ONE_PER_SCHOOL ? ' on each team' : ''}. Waivers and trades follow this too.`
+                                ? `${poolLabel(league.poolLimit)}${oneEach(league.poolLimit) ? ' on each team' : ''}. Waivers and trades follow this too.`
                                 : "Any active gymnast who isn't on a team in this league is in the draft pool."}
                         </Rule>
                     </dl>

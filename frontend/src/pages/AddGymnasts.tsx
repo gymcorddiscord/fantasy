@@ -20,7 +20,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useModals } from '../lib/ModalsContext';
 import { useToast } from '../components/Toast';
 import { tradeErrorMessage } from '../lib/trades';
-import { inPool, ONE_PER_SCHOOL, poolRule, schoolmate } from '../lib/draftPool';
+import { inPool, leavesOut, oneEach, poolRule, schoolmate } from '../lib/draftPool';
 import { FreeAgentPicker } from './Trades';
 
 type Method = 'search' | 'paste';
@@ -296,7 +296,7 @@ export function AddGymnasts() {
                         <div className="wizard-panel">
                             {membership.league.poolLimit && (
                                 <Text size="caption" tone="secondary">
-                                    {poolRule(membership.league.poolLimit)}, so {membership.league.poolLimit === ONE_PER_SCHOOL ? 'only the first from each gets added' : 'other names won’t match'}.
+                                    {poolRule(membership.league.poolLimit)}, so {[leavesOut(membership.league.poolLimit) && 'other names won’t match', oneEach(membership.league.poolLimit) && 'only the first from each school gets added'].filter(Boolean).join(' and ')}.
                                 </Text>
                             )}
                             <PasteBox text={pasteText} onChange={setPasteText} placeholder="Paste or type names here" />

@@ -1,0 +1,27 @@
+import { expect, it } from 'vitest';
+import { announcement, type LeagueState } from '../../supabase/functions/discord-league/message';
+
+const post = (pool_limit: string | null) =>
+    JSON.stringify(
+        announcement({
+            league: { id: 1, name: 'Test', pool_limit, draft_style: 'live', draft_order: 'snake', random_draft_order: true, hard_mode: false, autodraft_start_at: '2027-01-01T17:00:00Z', roster_size: 20, up_count: 6, count_score: 5, trade_mode: 'waiver', format: 'solo', max_teams: 8 },
+            host_name: 'Host',
+            host_discord_id: null,
+            seconds: 60,
+            teams: 2,
+            people: [],
+            draft_over: false,
+            discord: { status: 'open', test: false, pitch: 'Hi', time_commitment: 'low', beginners: true }
+        } as unknown as LeagueState)
+    );
+const line = (limit: string | null) => /\*\*Draft pool:\*\* (.*?)(\\n|")/.exec(post(limit))?.[1] ?? null;
+
+it('the Discord post says every kind of draft limit', () => {
+    expect([null, 'freshmen', 'conference:SEC', 'one_per_school', 'freshmen+division:I+conference:Big Ten+one_per_school'].map(line)).toEqual([
+        null,
+        'Freshmen only.',
+        'SEC only.',
+        'One gymnast per school on each team.',
+        'Division I and Big Ten freshmen only. One gymnast per school on each team.'
+    ]);
+});
