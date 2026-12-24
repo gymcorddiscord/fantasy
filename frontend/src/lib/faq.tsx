@@ -324,6 +324,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                         <p>
                             Choose <strong>Create a league</strong> from the menu at the top. You pick the scoring, the draft and how teams can change, then send your players the invite link. You can
                             host without playing. Looking for players? Tap <strong>Preview my Discord post</strong> on League info. You see the post first, then our bot puts it in the Gymcord Discord. Any league host can do this.
+                            Never hosted before? See <a href="https://gymcorddiscord.github.io/host/" target="_blank" rel="noopener noreferrer">what hosts do</a>.
                         </p>
                     )
                 },

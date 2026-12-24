@@ -3,27 +3,44 @@
  * AuthContext.signInWithDiscord), so if someone clicks a league invite
  * link while logged out, we'd otherwise lose their destination. Stash the
  * code here before sending them to sign in, and resume it afterward.
- * The same goes for the link to a league in its Discord channel.
+ * The same goes for the link to a league in its Discord channel, and the
+ * host page's link to the Create a league form.
  */
 const KEY = 'gymcord_pending_join_code';
 const LEAGUE_KEY = 'gymcord_pending_league';
+const CREATE_KEY = 'gymcord_pending_create';
 
-export function setPendingJoinCode(code: string) {
-    localStorage.setItem(KEY, code);
+const KEYS = [KEY, LEAGUE_KEY, CREATE_KEY];
+
+/** Only the latest is kept, so an old link nobody finished doesn't open instead. A browser that blocks storage still gets to log in. */
+function save(key: string, value: string) {
+    try {
+        KEYS.forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem(key, value);
+    } catch {
+        // They land on their usual page after the login.
+    }
 }
 
-export function takePendingJoinCode(): string | null {
-    const code = localStorage.getItem(KEY);
-    if (code) localStorage.removeItem(KEY);
-    return code;
+function take(key: string): string | null {
+    try {
+        const value = localStorage.getItem(key);
+        if (value !== null) localStorage.removeItem(key);
+        return value;
+    } catch {
+        return null;
+    }
 }
 
-export function setPendingLeague(leagueId: number) {
-    localStorage.setItem(LEAGUE_KEY, String(leagueId));
-}
+export const setPendingJoinCode = (code: string) => save(KEY, code);
+export const takePendingJoinCode = () => take(KEY);
 
-export function takePendingLeague(): string | null {
-    const id = localStorage.getItem(LEAGUE_KEY);
-    if (id) localStorage.removeItem(LEAGUE_KEY);
-    return id;
-}
+export const setPendingLeague = (leagueId: number) => save(LEAGUE_KEY, String(leagueId));
+export const takePendingLeague = () => take(LEAGUE_KEY);
+
+/** `name` is what they called their league on the host page, or ''. */
+export const setPendingCreate = (name: string) => save(CREATE_KEY, name);
+export const takePendingCreate = () => take(CREATE_KEY);
+
+/** The address that opens the Create a league form, with the name filled in if there is one. */
+export const createLink = (name: string) => (name ? `/create?${new URLSearchParams({ name })}` : '/create');

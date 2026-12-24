@@ -195,7 +195,7 @@ export function Why() {
             <div className="why__next">
                 {!loading && !user && !outsider && <SignInWithDiscordButton label="Log in with Discord" onClick={signInWithDiscord} className="landing-discord" />}
                 <p>
-                    Want the details? Read the <Link to="/faq">FAQ</Link>.
+                    Want the details? Read the <Link to="/faq">FAQ</Link>. Thinking of running a league? See <a href="https://gymcorddiscord.github.io/host/" target="_blank" rel="noopener noreferrer">what hosts do</a>.
                 </p>
             </div>
         </main>

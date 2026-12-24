@@ -13,7 +13,7 @@ import { Landing } from './pages/Landing';
 import { MembersOnly } from './pages/MembersOnly';
 import { IS_TEST_SITE } from './lib/season';
 import { LIVE_DRAFTS } from './lib/liveDraft';
-import { takePendingJoinCode, takePendingLeague } from './lib/pendingJoin';
+import { createLink, takePendingCreate, takePendingJoinCode, takePendingLeague } from './lib/pendingJoin';
 import { api } from './lib/api';
 import { leagueStartPage } from './lib/predraft';
 import { ReactElement, Suspense, useEffect, useState } from 'react';
@@ -32,6 +32,7 @@ const Gymnasts = lazyPage(() => import('./pages/Gymnasts'), 'Gymnasts');
 const CreateLeague = lazyPage(() => import('./pages/CreateLeague'), 'CreateLeague');
 const JoinLeague = lazyPage(() => import('./pages/JoinLeague'), 'JoinLeague');
 const LeagueLink = lazyPage(() => import('./pages/LeagueLink'), 'LeagueLink');
+const CreateLink = lazyPage(() => import('./pages/CreateLink'), 'CreateLink');
 const ViewLeague = lazyPage(() => import('./pages/ViewLeague'), 'ViewLeague');
 const AddGymnasts = lazyPage(() => import('./pages/AddGymnasts'), 'AddGymnasts');
 const Lineups = lazyPage(() => import('./pages/Lineups'), 'Lineups');
@@ -122,6 +123,11 @@ function useDefaultLeagueTarget(): string | null | undefined {
             const pendingLeague = takePendingLeague();
             if (pendingLeague) {
                 if (!cancelled) setTarget(`/league/${pendingLeague}`);
+                return;
+            }
+            const pendingCreate = takePendingCreate();
+            if (pendingCreate !== null) {
+                if (!cancelled) setTarget(createLink(pendingCreate));
                 return;
             }
             // Signed-in people never see the Home dashboard. League members
@@ -338,6 +344,15 @@ function Shell() {
                                 element={
                                     <MembersOrVisitors>
                                         <LeagueLink />
+                                    </MembersOrVisitors>
+                                }
+                            />
+                            {/* The host page's button: opens the Create a league form. */}
+                            <Route
+                                path="/create"
+                                element={
+                                    <MembersOrVisitors>
+                                        <CreateLink />
                                     </MembersOrVisitors>
                                 }
                             />
