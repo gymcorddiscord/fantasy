@@ -50,7 +50,7 @@ const MEMBERS: Member[] = [
     },
     {
         names: ['Bruin_Hokie'],
-        did: 'Made the Gymcord draft list, supported the fantasy sheets and helped update the 2027 rosters',
+        did: 'Made the Gymcord draft list, supported the fantasy sheets, helped update the 2027 rosters and put together the gymnast hometowns spreadsheet',
         icon: 'draftList',
     },
     {
@@ -80,7 +80,7 @@ const DATA: CreditGroup[] = [
             },
             {
                 name: 'College Gym News',
-                role: 'Injury updates, and a second check on the meet schedule',
+                role: 'Transfers, injury updates, and a second check on the meet schedule',
                 href: 'https://collegegymnews.com',
             },
             {
@@ -95,6 +95,10 @@ const DATA: CreditGroup[] = [
             {
                 name: 'Gymcord draft list',
                 role: 'The ready-made draft list, also used for rosters. By Bruin_Hokie',
+            },
+            {
+                name: 'Gymnast hometowns spreadsheet',
+                role: 'Home states, majors and who has been elite. By Bruin_Hokie',
             },
             {
                 name: 'NCAA WAG Injuries spreadsheet',
@@ -155,6 +159,18 @@ const OPEN_SOURCE: CreditGroup[] = [
                 role: 'Icon set used throughout the Gymcord design system',
                 license: 'MIT',
                 href: 'https://phosphoricons.com',
+            },
+            {
+                name: 'State Icons by Huseyn Aghayev',
+                role: 'Shapes of the US states',
+                license: 'MIT',
+                href: 'https://github.com/ahuseyn/state-icons',
+            },
+            {
+                name: 'Natural Earth',
+                role: 'Shapes of countries',
+                license: 'Public domain',
+                href: 'https://www.naturalearthdata.com',
             },
         ],
     },

@@ -32,8 +32,10 @@ export function ScoreTrend({ stats, summaries }: { stats: SeasonScores; summarie
         setAt(meets.reduce((best, _, i) => (Math.abs(x(i) - px) < Math.abs(x(best) - px) ? i : best), 0));
     };
     const m = meets[at];
+    // A month that starts near the right edge moves left to fit.
+    const monthX = (i: number) => Math.min(x(i), W - 26);
     const months = meets.flatMap((d, i) => (d.date && d.date.slice(0, 7) !== meets[i - 1]?.date?.slice(0, 7) ? [{ i, name: new Date(`${d.date}T12:00`).toLocaleDateString('en-US', { month: 'short' }) }] : []))
-        .filter((t, k, all) => !all[k + 1] || x(all[k + 1].i) - x(t.i) > 28);
+        .filter((t, k, all) => !all[k + 1] || monthX(all[k + 1].i) - monthX(t.i) > 28);
     return (
         <div className="strend">
             <div className="strend__head">
@@ -76,7 +78,7 @@ export function ScoreTrend({ stats, summaries }: { stats: SeasonScores; summarie
                                 </g>
                             );
                         })}
-                        {months.map((t) => <text key={t.i} className="strend__tick" x={x(t.i)} y={ROW * summaries.length + 14} textAnchor="start">{t.name}</text>)}
+                        {months.map((t) => <text key={t.i} className="strend__tick" x={monthX(t.i)} y={ROW * summaries.length + 14} textAnchor="start">{t.name}</text>)}
                     </svg>
                 </div>
                 <div className="strend__values">

@@ -79,8 +79,10 @@ test('Gymnast stats has last season one tap away, and her place on her team', as
     await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(await nameOf(db, 7));
     await page.getByRole('button', { name: /^View performance detail/ }).first().click();
     const sheet = page.getByRole('dialog');
-    await sheet.getByRole('tab', { name: '2026' }).click();
-    await expect(sheet.getByRole('tab', { name: '2026' })).toHaveAttribute('aria-selected', 'true');
+    await sheet.getByRole('button', { name: '2027 season' }).click();
+    await expect(sheet.getByRole('option')).toHaveText(['2026 season', '2027 season']);
+    await sheet.getByRole('option', { name: '2026 season' }).click();
+    await expect(sheet.getByRole('heading', { name: '2026 season' })).toBeVisible();
     await showList(page);
     await expect(sheet.locator('.gsheet__table--scores tbody tr')).toHaveCount(6);
     const { rows } = await db.query(`
@@ -106,14 +108,95 @@ test.describe('before the season', () => {
             await page.getByRole('button', { name: await nameOf(db, scored), exact: true }).click();
             const sheet = page.getByRole('dialog');
             await expect(sheet.getByRole('heading', { name: '2026 season' })).toBeVisible();
+            // 2027 is on its way. Escape closes the list, not the pop-up.
+            await sheet.getByRole('button', { name: '2026 season' }).click();
+            await expect(sheet.getByRole('option', { name: /2027 season.*Coming soon/ })).toBeDisabled();
+            await fitsInPopUp(page);
+            await page.keyboard.press('Escape');
+            await expect(sheet.getByRole('option')).toHaveCount(0);
+            await expect(sheet).toBeVisible();
             await pickColumn(page, '9.9+ scores', 'Meets competed %');
             await expect(row(page, 'VT')).toContainText('100%');
             await fitsInPopUp(page);
             await page.keyboard.press('Escape');
             await page.getByRole('button', { name: await nameOf(db, none), exact: true }).click();
             await expect(sheet.getByText('We don\'t have any scores for her from 2026 or 2027.')).toBeVisible();
+            // With club scores she has a season to look at, and 2027 is still on its way.
+            await db.query(`insert into gymnast_club_highs (gymnast_id, level, vault, source_url) values ($1, '10', 9.8, 'https://example.com')`, [none]);
+            const again = await visit(`/leagues/${made.host.id}`, made.host.player);
+            await again.getByRole('button', { name: await nameOf(db, none), exact: true }).click();
+            const hers = again.getByRole('dialog');
+            await hers.getByRole('button', { name: 'Club highs, Level 10' }).click();
+            await expect(hers.getByRole('option')).toHaveText(['Club highs, Level 10', '2027 seasonComing soon']);
+            await fitsInPopUp(again);
         } finally {
+            await db.query('delete from gymnast_club_highs where gymnast_id = $1', [none]);
             for (const s of removed) await db.query(`insert into scores (gymnast_id, event, season_year, week_number, score, meet_date, meet_name, location) values ($1,$2,$3,$4,$5,$6,$7,$8)`, [s.gymnast_id, s.event, s.season_year, s.week_number, s.score, s.meet_date, s.meet_name, s.location]);
         }
     });
+});
+
+/** The icon shows this when someone points at it or taps it, all on the screen. */
+const readsOut = async (page: Page, text: string, isMobile: boolean, shows = text) => {
+    const icon = page.getByRole('dialog').getByRole('button', { name: text, exact: true });
+    await (isMobile ? icon.tap() : icon.hover());
+    const tip = page.getByRole('tooltip');
+    await expect(tip).toHaveText(shows);
+    const box = (await tip.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+};
+
+test('shows every school she transferred from and when, and nothing if she never did', async ({ visit, db, isMobile }) => {
+    // 154 has two transfers in transfers.json, 155 has none.
+    const page = await visit('/gymnasts', await addPlayer(db, 'Pat'));
+    const search = page.getByRole('searchbox', { name: 'Search gymnasts or schools' });
+    const sheet = page.getByRole('dialog');
+    await search.fill(await nameOf(db, 154));
+    await page.getByRole('button', { name: /^View performance detail/ }).first().click();
+    const says = ['Transferred from UCLA for 2027 season', 'Transferred from Alabama for 2026 season'];
+    // The schools show as logos.
+    const shows = 'Transferred from  for 2027 seasonTransferred from  for 2026 season';
+    await expect(sheet.locator('.gsheet__facts button')).toHaveCount(1);
+    // The pop-up grows when her scores load, which moves the icons.
+    await expect(sheet.locator('.gsheet__table').first()).toBeVisible();
+    await readsOut(page, says.join('. '), isMobile, shows);
+    // With the keyboard too.
+    if (!isMobile) {
+        await page.mouse.move(0, 0);
+        await sheet.getByRole('button', { name: 'Close' }).focus();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('tooltip')).toHaveText(shows);
+        await expect(page.getByRole('tooltip').locator('img')).toHaveCount(2);
+    }
+    // Escape closes what's open on top first, then the pop-up.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    // Every month under the trend fits, the last one too.
+    const plot = (await sheet.locator('.strend__plot').boundingBox())!;
+    for (const month of await sheet.locator('.strend__plot svg > text').all()) {
+        const box = (await month.boundingBox())!;
+        expect(box.x + box.width).toBeLessThanOrEqual(plot.x + plot.width + 0.5);
+    }
+    await fitsInPopUp(page);
+    await page.keyboard.press('Escape');
+    await search.fill(await nameOf(db, 155));
+    await page.getByRole('button', { name: /^View performance detail/ }).first().click();
+    await expect(sheet.locator('.gsheet__table').first()).toBeVisible();
+    await expect(sheet.locator('.gsheet__facts')).toHaveCount(0);
+});
+
+test('shows a member where she is from, elite and her major', async ({ visit, db, isMobile }) => {
+    const id = isMobile ? 287 : 288;
+    await db.query(`insert into gymnast_facts (gymnast_id, home_country, elite, major) values ($1, 'Canada (British Columbia)', true, 'Made-up studies of balance beams, chalk dust management for very sleepy cats')`, [id]);
+    const made = await league(db, [id]);
+    const page = await visit(`/leagues/${made.host.id}/lineups`, made.host.player);
+    await page.getByRole('button', { name: await nameOf(db, id) }).first().click();
+    // The pop-up grows when her scores load, which moves the icons.
+    await expect(page.getByRole('dialog').locator('.gsheet__table').first()).toBeVisible();
+    for (const text of ['Home country: Canada (British Columbia)', 'Has competed elite', 'Major: Made-up studies of balance beams, chalk dust management for very sleepy cats']) await readsOut(page, text, isMobile);
+    // Canada's outline, not the map pin that stands in when there's no shape.
+    await expect(page.getByRole('button', { name: /^Home country/ }).locator('svg[stroke]')).toBeVisible();
+    await fitsInPopUp(page);
 });
