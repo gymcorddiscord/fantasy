@@ -1,25 +1,6 @@
 import { AVERAGES_SEASON, Gymnast } from '../lib/api';
 import { Event, EVENTS, EVENT_SHORT } from '../lib/lineups';
-
-/** Out for a long time, so her average won't help. */
-const isOut = (g: Gymnast) => g.injuryStatus === 'long_term';
-
-const hundredths = (v: number) => Math.round(v * 100 + 1e-6) / 100;
-
-/** The best averages on each event, as many as the league counts, added up. */
-export function teamPotential(gymnasts: Gymnast[], countScore: number) {
-    const able = gymnasts.filter((g) => !isOut(g));
-    const events = Object.fromEntries(
-        EVENTS.map((e) => {
-            const best = able
-                .filter((g) => g.eventAverages[e] != null)
-                .sort((a, b) => b.eventAverages[e]! - a.eventAverages[e]!)
-                .slice(0, countScore);
-            return [e, { up: able.filter((g) => g.events[e]).length, score: hundredths(best.reduce((sum, g) => sum + g.eventAverages[e]!, 0)), best, short: countScore - best.length }];
-        })
-    ) as Record<Event, { up: number; score: number; best: Gymnast[]; short: number }>;
-    return { events, total: EVENTS.reduce((sum, e) => sum + events[e].score, 0) };
-}
+import { teamPotential } from '../lib/potential';
 
 /** What a team could score in a week if everyone hit their average: the best averages on each event, as many as the league counts. */
 export function ScoringPotential({ gymnasts, upCount, countScore }: { gymnasts: Gymnast[]; /** How many go up on each event. */ upCount: number; /** How many scores count on each event. */ countScore: number }) {

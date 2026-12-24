@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Gymnast, LeagueMembership } from '../lib/api';
-import { ScoringPotential, teamPotential } from './ScoringPotential';
+import { teamPotential } from '../lib/potential';
+import { ScoringPotential } from './ScoringPotential';
 import { ShareRosterButton } from './ShareRosterButton';
 
 /** Above the roster on phones and tablets, beside it on computers. */

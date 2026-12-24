@@ -21,6 +21,7 @@ import {
     teamForPick,
     totalPicks
 } from '../lib/liveDraft';
+import { teamPotential } from '../lib/potential';
 import { formatLock } from '../lib/season';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
@@ -40,7 +41,7 @@ import { launchConfetti } from '../lib/confetti';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { TeamWall } from '../components/DraftTeamArt';
 import { DraftReport } from '../components/DraftReport';
-import { ScoringPotential, SidePotential, teamPotential } from '../components/ScoringPotential';
+import { ScoringPotential, SidePotential } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
