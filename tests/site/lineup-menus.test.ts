@@ -21,6 +21,7 @@ test('Every choice in the Lineups menus has an icon, and the menus fit narrow ph
 
     await page.getByRole('button', { name: 'Lineup options' }).click();
     await everyChoiceHasAnIcon(page.getByRole('menuitem'), 6);
+    await expect(page.getByRole('menuitem').last()).toHaveText('Share your team');
     await page.keyboard.press('Escape');
 
     const dropdown = page.locator('.lu-toolbar .gds-dropdown__trigger');

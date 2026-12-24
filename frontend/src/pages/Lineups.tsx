@@ -514,10 +514,15 @@ export function Lineups() {
         }
     }
 
+    // Only in leagues with a spot for every gymnast, like 30 on a roster and 30 up. There's nothing to choose, so everyone goes up on all four events.
+    const everyoneFits = Boolean(league && league.rosterSize <= upCount && roster.length <= upCount);
     // Phones show one event at a time, so it picks for that one. Computers show all four.
-    const topEvents = isMobile ? [mobileEvent] : EVENTS;
+    const topEvents = isMobile && !everyoneFits ? [mobileEvent] : EVENTS;
 
-    /** Puts up the best gymnasts by the score on screen, leaving out anyone injured, on a bye week or who doesn't compete the event. */
+    /**
+     * Puts up the best gymnasts by the score on screen, leaving out anyone injured, on a bye week or who doesn't compete the event.
+     * When everyone fits it leaves nobody out: a spot costs nothing, and a freshman without scores yet could still count.
+     */
     async function selectTop() {
         if (!viewing) return;
         if (isWeekLocked(season.season, viewedWeek, now())) {
@@ -528,7 +533,7 @@ export function Lineups() {
         const picks: Partial<Record<Event, number[]>> = {};
         const before: Partial<Record<Event, number[]>> = {};
         for (const e of topEvents) {
-            const top = topPicks(
+            const top = everyoneFits ? roster.map((r) => r.gymnastId) : topPicks(
                 ready.filter((g) => eventsOf(g)[e] !== 'no').map((g) => ({ gymnastId: g.id, value: valueOf(g, e).value })),
                 upCount
             );
@@ -544,13 +549,15 @@ export function Lineups() {
             return;
         }
         if (picked.every((e) => picks[e]!.length === before[e]!.length && picks[e]!.every((id) => before[e]!.includes(id)))) {
-            toast(`Your top gymnasts are already up on ${onEvents(picked)}.`, 'info');
+            toast(everyoneFits ? 'Everyone is already up on all four events.' : `Your top gymnasts are already up on ${onEvents(picked)}.`, 'info');
             return;
         }
 
         const by = metric === 'nqs' ? 'NQS' : METRIC_OPTIONS.find((o) => o.value === metric)!.label.toLowerCase();
         const full = picked.length === topEvents.length && picked.every((e) => picks[e]!.length === upCount);
-        const message = full
+        const message = everyoneFits
+            ? 'Everyone is up on all four events.'
+            : full
             ? `Put up your top ${upCount} on ${onEvents(picked)}, by ${by}.`
             : `Put up ${new Intl.ListFormat('en-US').format(picked.map((e) => `${picks[e]!.length} on ${EVENT_LONG[e].toLowerCase()}`))}, by ${by}. The rest are injured, on a bye week or have no score there.`;
         const lineup = shownLineup.current;
@@ -591,6 +598,16 @@ export function Lineups() {
             setBulkBusy(false);
         }
     }
+
+    // Before the season every score is last season's. Then it's said once, beside the menu, instead of marked on each score.
+    const allLastSeason = useMemo(() => {
+        const shown = roster.flatMap((r) => EVENTS.map((e) => valueOf(r.gymnast, e))).filter((v) => v.value != null);
+        return shown.length > 0 && shown.every((v) => v.fromLastSeason);
+    }, [roster, valueOf]);
+    const shownValue = useCallback(
+        (g: Gymnast, e: Event): ShownValue => (allLastSeason ? { ...valueOf(g, e), fromLastSeason: false } : valueOf(g, e)),
+        [allLastSeason, valueOf]
+    );
 
     const hasTrends = useMemo(() => [...recent.values()].some((s) => s.length >= 2), [recent]);
 
@@ -733,6 +750,7 @@ export function Lineups() {
                                 <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
                             </div>
                         )}
+                        {!results && allLastSeason && metric !== 'nqs' && <span className="lu-toolbar__note">Last season</span>}
                         <div className="lu-toolbar__end">
                             {/* Open weeks have it in the menu. */}
                             {results && isOwnTeam && <ShareRosterButton membership={viewing} gymnasts={roster.map((r) => r.gymnast)} />}
@@ -742,15 +760,15 @@ export function Lineups() {
                                     onGlowOver={() => glowOver('options')}
                                     items={[
                                         ...(editable
-                                            ? [{ icon: <LineupIcon name="selectTop" />, label: `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
+                                            ? [{ icon: <LineupIcon name="selectTop" />, label: everyoneFits ? 'Put everyone up' : `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
                                             : []),
                                         { icon: <LineupIcon name="trends" />, label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
                                         ...(editable && viewedWeek > 1 ? [{ icon: <LineupIcon name="lastLineup" />, label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
                                         ...(editable
                                             ? [
                                                   { icon: <CopyIcon size={18} />, label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
-                                              { icon: <ShareFatIcon size={18} />, label: 'Share your team', disabled: false, onSelect: () => setSharing(true) },
-                                                  { icon: <LineupIcon name="clear" />, label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
+                                                  { icon: <LineupIcon name="clear" />, label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') },
+                                                  { icon: <ShareFatIcon size={18} />, label: 'Share your team', disabled: false, onSelect: () => setSharing(true) }
                                               ]
                                             : [])
                                     ]}
@@ -784,7 +802,7 @@ export function Lineups() {
                             notInYet={notInYet}
                             lastWeek={lastWeekResults}
                             recent={showTrends ? recent : NO_TRENDS}
-                            valueOf={valueOf}
+                            valueOf={shownValue}
                             statusFor={statusFor}
                             editable={editable}
                             hidePicks={hiddenPicks}
@@ -858,7 +876,7 @@ export function Lineups() {
                                                             result={results?.cells.get(cellKey(g.id, e)) ?? null}
                                                             isResults={Boolean(results)}
                                                             notInYet={notInYet(g, e)}
-                                                            value={valueOf(g, e)}
+                                                            value={shownValue(g, e)}
                                                             recent={showTrends ? recent.get(cellKey(g.id, e)) : undefined}
                                                             lastWeekCounted={lastWeekResults?.cells.get(cellKey(g.id, e))?.state === 'counted'}
                                                             onToggle={() => toggle(g, e)}
@@ -913,7 +931,7 @@ export function Lineups() {
                             <ul className="lu-key">
                                 {metric === 'nqs' ? (
                                     <li>NQS is last season’s official National Qualifying Score.</li>
-                                ) : (
+                                ) : allLastSeason ? null : (
                                     <li>
                                         <b>9.850’</b> last season’s score, until she competes that event this year
                                     </li>
@@ -930,12 +948,12 @@ export function Lineups() {
                                 )}
                                 {rosterStatus.home && (
                                     <li>
-                                        <span className="lu-icon lu-icon--place"><HomeIcon size={14} /></span> home meet
+                                        <span className="lu-icon lu-icon--home"><HomeIcon size={14} /></span> home meet
                                     </li>
                                 )}
                                 {rosterStatus.away && (
                                     <li>
-                                        <span className="lu-icon lu-icon--place"><AwayIcon size={14} /></span> away meet
+                                        <span className="lu-icon lu-icon--away"><AwayIcon size={14} /></span> away meet
                                     </li>
                                 )}
                                 {rosterStatus.double && (
@@ -1171,15 +1189,17 @@ function WeekRibbon(props: {
     );
 }
 
-function MeetLine({ gymnast, status }: { gymnast: Gymnast; status: GymnastStatus }) {
+/** `logoOnly` leaves out the school's name unless there's nothing else to show, so the line fits a phone. Screen readers still get it from the logo. */
+function MeetLine({ gymnast, status, logoOnly = false }: { gymnast: Gymnast; status: GymnastStatus; logoOnly?: boolean }) {
     const school = gymnast.team.shortName;
-    if (status.bye) return <span className="lu-name__meet">{school} · bye week</span>;
+    if (status.bye) return <span className="lu-name__meet">{logoOnly ? 'Bye week' : `${school} · bye week`}</span>;
     if (status.meets.length === 0) return <span className="lu-name__meet">{school}</span>;
+    const before = logoOnly ? '' : `${school} · `;
     const day = (m: MeetScheduleEntry) => meetDayLocal(m.meetDate, m.meetTime);
     if (status.meets.length > 1) {
         return (
             <span className="lu-name__meet">
-                {school} · {status.meets.length} meets, {new Intl.ListFormat('en-US').format(status.meets.map(day))}
+                {before}{status.meets.length} meets, {new Intl.ListFormat('en-US').format(status.meets.map(day))}
             </span>
         );
     }
@@ -1188,7 +1208,7 @@ function MeetLine({ gymnast, status }: { gymnast: Gymnast; status: GymnastStatus
     const [first, ...others] = (m.opponent ?? 'TBA').split(', ');
     return (
         <span className="lu-name__meet">
-            {school} · {m.location === 'away' ? '@' : 'vs'} {first}
+            {before}{m.location === 'away' ? '@' : 'vs'} {first}
             {others.length > 0 && ` +${others.length}`}, {day(m)}
         </span>
     );
@@ -1225,12 +1245,12 @@ function StatusIcons({ gymnast, status }: { gymnast: Gymnast; status: GymnastSta
                 </span>
             )}
             {status.location === 'home' && (
-                <span className="lu-icon lu-icon--place" title="Home meet">
+                <span className="lu-icon lu-icon--home" title="Home meet">
                     <HomeIcon size={14} />
                 </span>
             )}
             {status.location === 'away' && (
-                <span className="lu-icon lu-icon--place" title="Away meet">
+                <span className="lu-icon lu-icon--away" title="Away meet">
                     <AwayIcon size={14} />
                 </span>
             )}
@@ -1380,6 +1400,16 @@ function MobileList(props: {
     onOpen: (g: Gymnast) => void;
 }) {
     const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen } = props;
+    // Every event starts from its first gymnast, not from wherever the last one was scrolled to.
+    const listRef = useRef<HTMLDivElement>(null);
+    const openEvent = (e: Event) => {
+        if (e === event) return;
+        onEvent(e);
+        const tabs = listRef.current?.querySelector('.lu-evtabs');
+        if (!listRef.current || !tabs) return;
+        const past = parseFloat(getComputedStyle(tabs).top) - listRef.current.getBoundingClientRect().top;
+        if (past > 0) window.scrollBy(0, -past);
+    };
     const groups = useMemo(() => {
         if (results) return [{ key: 'all', title: null, rows }];
         // Best score first, so the gymnasts to put up are at the top of every event. Anyone who doesn't usually compete it goes last.
@@ -1404,7 +1434,7 @@ function MobileList(props: {
                         </span>
                         <StatusIcons gymnast={g} status={st} />
                     </span>
-                    <MeetLine gymnast={g} status={st} />
+                    <MeetLine gymnast={g} status={st} logoOnly />
                 </button>
                 <PickCell
                     gymnast={g}
@@ -1427,10 +1457,10 @@ function MobileList(props: {
     };
 
     return (
-        <div className="lu-mobile">
+        <div className="lu-mobile" ref={listRef}>
             <div className="lu-evtabs" role="tablist" aria-label="Event">
                 {EVENTS.map((e) => (
-                    <button key={e} type="button" role="tab" aria-selected={e === event} className={`lu-evtab${e === event ? ' lu-evtab--on' : ''}`} onClick={() => onEvent(e)}>
+                    <button key={e} type="button" role="tab" aria-selected={e === event} className={`lu-evtab${e === event ? ' lu-evtab--on' : ''}`} onClick={() => openEvent(e)}>
                         <span className="lu-evtab__label">{EVENT_LONG[e]}</span>
                         {results ? (
                             <span className="lu-evtab__sub">{fmtScore(results.events[e].total)}</span>

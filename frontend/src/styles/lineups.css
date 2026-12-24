@@ -149,6 +149,7 @@
     gap: 12px;
     margin-bottom: 14px;
 }
+.lu-toolbar__note { color: var(--text-secondary); font-size: 13px; }
 .lu-toolbar__end { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
 .lu-menu { position: relative; }
 .lu-menu__button {
@@ -371,8 +372,18 @@
     align-items: center;
     color: var(--text-tertiary);
 }
-.lu-icon--place {
-    color: var(--text-tertiary);
+/* A soft color each, so home and away can be told apart at a glance. Green, amber and red already mean something else. */
+.lu-icon--home {
+    color: #8f97b7;
+}
+.lu-icon--away {
+    color: #9b93b7;
+}
+[data-theme='light'] .lu-icon--home {
+    color: #576a7f;
+}
+[data-theme='light'] .lu-icon--away {
+    color: #66617b;
 }
 .lu-icon--bye {
     color: var(--warning);
@@ -430,14 +441,15 @@
 .lu-pick:hover:not(.lu-pick--disabled) .lu-pick__box {
     border-color: var(--brand-primary);
 }
+/* Between a solid green and a faint one: a full lineup has dozens of these, but a pick still has to stand out from an empty box. */
 .lu-pick--on .lu-pick__box {
-    background: var(--action);
-    border-color: var(--action);
-    color: var(--action-fg);
-    transform: scale(1.04);
+    background: color-mix(in srgb, var(--action) 52%, var(--bg-1));
+    border-color: transparent;
+    color: color-mix(in srgb, var(--good-text) 45%, #fff);
 }
-.lu-pick--on {
-    background: color-mix(in srgb, var(--action) 9%, transparent);
+[data-theme='light'] .lu-pick--on .lu-pick__box {
+    background: color-mix(in srgb, var(--action) 34%, var(--bg-1));
+    color: #0f4f35;
 }
 .lu-pick__score {
     font-size: 14px;
@@ -458,7 +470,6 @@
 }
 .lu-pick--on .lu-pick__score {
     color: var(--text-primary);
-    font-weight: 700;
 }
 .lu-pick__score--prev {
     font-style: italic;
@@ -788,7 +799,8 @@
     grid-template-columns: auto 1fr auto;
     align-items: center;
     gap: 10px;
-    padding: 10px 8px 10px 12px;
+    min-height: 60px;
+    padding: 6px 8px 6px 12px;
     border-bottom: 1px solid var(--border-subtle);
 }
 .lu-mrow:last-child {
@@ -818,12 +830,16 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+/* The check is on the right, under the thumb, but set in from the edge so a scrolling thumb has room beside it. */
 .lu-mrow .lu-pick {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
     min-width: 0;
-    width: 112px;
-    padding: 0 8px;
-    gap: 10px;
+    width: 116px;
+    padding: 0 12px;
+    gap: 12px;
 }
+.lu-mrow .lu-pick__form { justify-items: end; }
 .lu-mrow .lu-res {
     justify-self: end;
 }
