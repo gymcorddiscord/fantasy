@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.166', date: '2026-12-24', changes: [
+        'A league you just created or joined now goes to the top of your league list. If you put your leagues in your own order, the rest stay where you put them.'
+    ] },
     { version: 'v0.3.165', date: '2026-12-24', changes: [
         'New page for anyone thinking about hosting a league. It’s linked from the front page, the FAQ and Why Gymcord Fantasy?',
         'The button on that page opens the Create a league form, with the name you tried out filled in.'

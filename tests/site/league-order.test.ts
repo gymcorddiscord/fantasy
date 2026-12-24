@@ -2,12 +2,13 @@ import type { Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
 
-/** One player in several leagues. Team and league names sort differently, and the last one can need a lineup. */
+/** One player in several leagues, listed as Team 1, Team 2 and so on. Team and league names sort differently, and the last one can need a lineup. */
 async function leagues(db: any, names: string[], needsLineup = false) {
     const me = await addPlayer(db, 'Me');
     const host = await addPlayer(db, 'Host');
-    const teams = [];
-    for (const [i, name] of names.entries()) teams.push(await addTeam(db, await addLeague(db, host, { name }), me, `Team ${i + 1}`));
+    const teams: any[] = [];
+    // The newest league is listed first, so Team 1 joins last.
+    for (const [i, name] of [...names.entries()].reverse()) teams.unshift(await addTeam(db, await addLeague(db, host, { name }), me, `Team ${i + 1}`));
     if (needsLineup) await addGymnasts(db, teams[teams.length - 1], [1, 2]);
     return { me, teams, host };
 }
@@ -48,7 +49,7 @@ test('arrows and Save put leagues in your order, on every device', async ({ visi
     await addTeam(db, await addLeague(db, host, { name: 'Aardvark' }), me, 'Team 5');
     const other = await visit(`/leagues/${teams[0].id}/leaderboard`, me);
     await openSwitcher(other);
-    await expect.poll(() => leaguesListed(other, isMobile)).toEqual(['Team 3', 'Team 1', 'Team 2', 'Team 4', 'Team 5']);
+    await expect.poll(() => leaguesListed(other, isMobile)).toEqual(['Team 5', 'Team 3', 'Team 1', 'Team 2', 'Team 4']);
 });
 
 test('the arrow keys move a league, and Cancel or Escape keeps the old order', async ({ visit, db, isMobile }) => {

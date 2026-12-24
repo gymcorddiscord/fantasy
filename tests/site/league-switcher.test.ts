@@ -53,7 +53,7 @@ test.describe('on a phone', () => {
         await expect(row(1)).toHaveAttribute('aria-current', 'true');
         // The one that needs you comes first, under its own heading.
         await expect(sheet(page).getByRole('heading', { name: 'Needs you' })).toBeVisible();
-        await expect(sheet(page).locator('.league-sheet__team')).toHaveText(['Switcher Team 2', 'Switcher Team 1', 'Switcher Team 3']);
+        await expect(sheet(page).locator('.league-sheet__team')).toHaveText(['Switcher Team 2', 'Switcher Team 3', 'Switcher Team 1']);
         await page.waitForTimeout(700); // The list stops waiting for answers after half a second. The label stays.
         await expect(row(2)).toHaveAccessibleName(/Lineups not yet set/);
         await row(2).click();
@@ -218,12 +218,12 @@ test('long names keep to themselves on small phones', async ({ visit, db, isMobi
     await expect(sheet(page).getByRole('img', { name: 'Lineups not yet set' })).toHaveCount(3);
     const lines = (cls: string, n: number) => page.locator(`.league-sheet__${cls}`).nth(n).evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
     const cutOff = (cls: string, n: number) => page.locator(`.league-sheet__${cls}`).nth(n).evaluate((el) => el.scrollWidth > el.clientWidth);
-    // Every name keeps to one line. Only names longer than the limit end in "...".
+    // The newest league is first, so the long names are on row 0. Every name keeps to one line. Only names longer than the limit end in "...".
     for (const n of [0, 1, 2]) for (const cls of ['team', 'league']) expect(await lines(cls, n)).toBe(1);
     expect(await cutOff('team', 1)).toBe(false);
     expect(await cutOff('league', 1)).toBe(false);
-    expect(await cutOff('team', 2)).toBe(true);
-    expect(await cutOff('league', 2)).toBe(true);
+    expect(await cutOff('team', 0)).toBe(true);
+    expect(await cutOff('league', 0)).toBe(true);
     const gaps = await page.locator('.league-sheet__row').evaluateAll((rows) => rows.slice(1).map((row, i) => row.querySelector('.league-sheet__text')!.getBoundingClientRect().top - rows[i].querySelector('.league-sheet__text')!.getBoundingClientRect().bottom));
     for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(18);
     await fitsAcross(page);
