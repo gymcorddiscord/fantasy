@@ -13,8 +13,9 @@ import {
 } from 'gymcord-design-system';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-import { matchGymnastName, NameMatchResult } from '../lib/nameMatch';
+import { matchGymnastName, NameMatchResult, normalizeName } from '../lib/nameMatch';
 import { useGymnastSheet } from '../components/GymnastSheet';
+import { LeavePaste, PasteBox } from '../components/DraftListPaste';
 import { TeamBadge } from '../components/TeamBadge';
 import { useModals } from '../lib/ModalsContext';
 import { useToast } from '../components/Toast';
@@ -30,13 +31,22 @@ interface RosterEntry {
 }
 
 type PasteRowState =
-    | { kind: 'matched'; pasted: string; gymnast: Gymnast; removed: boolean }
+    | { kind: 'matched'; pasted: string; gymnast: Gymnast; removed: boolean; /** Spelled differently, so it's worth a look. */ guessed?: boolean }
     | { kind: 'ambiguous'; pasted: string; candidates: Gymnast[] }
     | { kind: 'unmatched'; pasted: string; retryText: string }
     | { kind: 'rostered'; pasted: string; gymnast: Gymnast; teamName: string };
 
 /** The picker shows everyone here and marks who's taken, instead of leaving them out. */
 const NOBODY = new Map<number, number>();
+
+const ROSTER_WORDS = {
+    go: 'Add to my roster',
+    leaveTitle: 'Leave without adding these gymnasts?',
+    leaveBody: 'The names you pasted aren’t on your roster yet.',
+    leave: 'Leave'
+};
+
+const sameName = (pasted: string, g: Gymnast) => normalizeName(pasted.replace(/^\s*#?\d+\s*[.):-]?\s+/, '')) === normalizeName(`${g.firstName} ${g.lastName}`);
 
 const ADD_METHOD_OPTIONS: SegmentedToggleOption<Method>[] = [
     { value: 'paste', label: 'Paste a list' },
@@ -61,6 +71,7 @@ export function AddGymnasts() {
     const [pasteText, setPasteText] = useState('');
     const [pasteRows, setPasteRows] = useState<PasteRowState[] | null>(null);
     const [confirming, setConfirming] = useState(false);
+    const [leaving, setLeaving] = useState(false);
 
     useEffect(() => {
         // Wait for auth to resolve — user starts out null while the session
@@ -99,6 +110,8 @@ export function AddGymnasts() {
     }, [roster, membership]);
     const remainingSlots = Math.max(0, rosterSize - rosterCount);
     const full = remainingSlots === 0;
+    /** Names in the box that haven't been added. */
+    const pasted = pasteText.trim() !== '';
     const mine = useMemo(() => new Set([...roster].filter(([, r]) => r.leagueMemberId === membership?.id).map(([id]) => id)), [roster, membership]);
     const takenBy = useMemo(() => new Map([...roster].filter(([, r]) => r.leagueMemberId !== membership?.id).map(([id, r]) => [id, r.teamName])), [roster, membership]);
     const myTeam = useMemo(() => allGymnasts.filter((g) => mine.has(g.id)), [allGymnasts, mine]);
@@ -131,14 +144,19 @@ export function AddGymnasts() {
                 if (rostered) {
                     return { kind: 'rostered', pasted: token, gymnast: result.gymnast, teamName: rostered.teamName };
                 }
-                return { kind: 'matched', pasted: token, gymnast: result.gymnast, removed: false };
+                return { kind: 'matched', pasted: token, gymnast: result.gymnast, removed: false, guessed: !sameName(token, result.gymnast) };
             }
             if (result.state === 'ambiguous') {
                 return { kind: 'ambiguous', pasted: token, candidates: result.candidates };
             }
             return { kind: 'unmatched', pasted: token, retryText: token };
         });
-        setPasteRows(rows);
+        // Nothing to decide: every name is a match that fits on the team, so add them right away.
+        const sure = rows.flatMap((r) => (r.kind === 'matched' && !r.guessed ? [r.gymnast] : []));
+        const team = [...myTeam];
+        const fits = sure.every((g) => !schoolmate(membership?.league.poolLimit ?? null, g, team) && team.push(g));
+        if (rows.length > 0 && sure.length === rows.length && new Set(sure.map((g) => g.id)).size === sure.length && fits && sure.length <= remainingSlots) addPasted(sure);
+        else setPasteRows(rows);
     }
 
     function updateRow(index: number, row: PasteRowState) {
@@ -185,25 +203,25 @@ export function AddGymnasts() {
     const matchedOverflow = matchedRows.length - matchedToAdd.length;
     const includedMatchedSet = useMemo(() => new Set(matchedToAdd), [matchedToAdd]);
 
-    async function handleConfirmPaste() {
-        if (!membership || matchedToAdd.length === 0) return;
+    async function addPasted(gymnasts: Gymnast[]) {
+        if (!membership || gymnasts.length === 0) return;
         setConfirming(true);
         try {
             const inserted = await api.addManyToRoster(
                 membership.leagueId,
                 membership.id,
-                matchedToAdd.map((r) => r.gymnast.id)
+                gymnasts.map((g) => g.id)
             );
             setRoster((prev) => {
                 const next = new Map(prev);
-                for (const g of matchedToAdd) {
-                    if (inserted.includes(g.gymnast.id)) next.set(g.gymnast.id, { leagueMemberId: membership.id, teamName: membership.teamName });
+                for (const g of gymnasts) {
+                    if (inserted.includes(g.id)) next.set(g.id, { leagueMemberId: membership.id, teamName: membership.teamName });
                 }
                 return next;
             });
             setPasteText('');
             setPasteRows(null);
-            const missed = matchedToAdd.length - inserted.length;
+            const missed = gymnasts.length - inserted.length;
             if (missed > 0) toast(`${missed} couldn't be added. Another team may have taken them.`, 'warning');
             else toast(`Added ${inserted.length} gymnast${inserted.length === 1 ? '' : 's'}`, 'success');
         } catch (e) {
@@ -225,9 +243,25 @@ export function AddGymnasts() {
         );
     }
 
+    if (leaving) {
+        return (
+            <LeavePaste
+                words={ROSTER_WORDS}
+                onBack={() => setLeaving(false)}
+                onLeave={closeRoster}
+                onAdd={() => {
+                    setLeaving(false);
+                    setMethod('paste');
+                    if (!pasteRows) handleMatchNames();
+                    else addPasted(matchedToAdd.map((r) => r.gymnast));
+                }}
+            />
+        );
+    }
+
     return (
         <>
-        <Dialog open size="lg" ariaLabel="Add gymnasts" onClose={stats.under(closeRoster)}>
+        <Dialog open size="lg" ariaLabel="Add gymnasts" onClose={stats.under(() => (pasted ? setLeaving(true) : closeRoster()))}>
             <div className="roster-page">
             <div className="roster-header">
                 <div>
@@ -265,16 +299,9 @@ export function AddGymnasts() {
                                     {poolRule(membership.league.poolLimit)}, so {membership.league.poolLimit === ONE_PER_SCHOOL ? 'only the first from each gets added' : 'other names won’t match'}.
                                 </Text>
                             )}
-                            <TextField
-                                label="Gymnast names, one per line"
-                                value={pasteText}
-                                onChange={setPasteText}
-                                multiline
-                                rows={8}
-                                placeholder="Paste or type names here"
-                            />
-                            <Button onClick={handleMatchNames} disabled={!pasteText.trim()}>
-                                Find these gymnasts
+                            <PasteBox text={pasteText} onChange={setPasteText} placeholder="Paste or type names here" />
+                            <Button onClick={handleMatchNames} disabled={confirming || !pasteText.trim()}>
+                                {confirming ? 'Adding' : ROSTER_WORDS.go}
                             </Button>
                         </div>
                     ) : (
@@ -292,6 +319,7 @@ export function AddGymnasts() {
                                             {row.kind === 'matched' && !row.removed && (
                                                 <Text>
                                                     {row.gymnast.firstName} {row.gymnast.lastName} · {row.gymnast.team.shortName}
+                                                    {row.guessed && <span className="paste-result-row__wrote"> · you wrote “{row.pasted}”</span>}
                                                     {!includedMatchedSet.has(row) && (
                                                         <span className="paste-result-row__overflow"> · {allowedRows.includes(row) ? "won't fit, roster full" : 'left out, one gymnast per school'}</span>
                                                     )}
@@ -352,9 +380,9 @@ export function AddGymnasts() {
                             </div>
                             <div className="wizard-footer paste-footer">
                                 <Button variant="tertiary" onClick={() => setPasteRows(null)} disabled={confirming}>
-                                    Start over
+                                    Change the names
                                 </Button>
-                                <Button onClick={handleConfirmPaste} disabled={matchedToAdd.length === 0 || confirming}>
+                                <Button onClick={() => addPasted(matchedToAdd.map((r) => r.gymnast))} disabled={matchedToAdd.length === 0 || confirming}>
                                     {confirming
                                         ? 'Adding'
                                         : `Add ${matchedToAdd.length} gymnast${matchedToAdd.length === 1 ? '' : 's'}`}
@@ -366,11 +394,14 @@ export function AddGymnasts() {
                 </Card>
             )}
 
-            <div className="roster-done-row">
-                <Button variant="secondary" onClick={closeRoster}>
-                    Done
-                </Button>
-            </div>
+            {/* Not beside pasted names: it would look like the button that adds them. */}
+            {!pasted && (method === 'search' || rosterCount > 0) && (
+                <div className="roster-done-row">
+                    <Button variant="secondary" onClick={closeRoster}>
+                        Done
+                    </Button>
+                </div>
+            )}
             </div>
         </Dialog>
         {stats.sheet}

@@ -96,9 +96,10 @@ test('the host turns it on in League settings, and a player’s list follows', a
     await picker.getByPlaceholder('Search by name or school').fill('Ada Archer');
     await expect(picker.getByText('Ada Archer')).toHaveCount(0);
     await picker.getByRole('button', { name: 'Paste a list' }).click();
-    await picker.getByRole('textbox').fill('Ada Archer\nHope Archer');
-    await picker.getByRole('button', { name: 'Find these gymnasts' }).click();
-    await picker.getByRole('button', { name: /Add 1 / }).click();
+    const paste = theirs.getByRole('dialog', { name: 'Paste a list' });
+    await paste.getByRole('textbox').fill('Ada Archer\nHope Archer');
+    await paste.getByRole('button', { name: 'Add to my list' }).click();
+    await paste.getByRole('button', { name: /Add 1 / }).click();
     await expect.poll(async () => (await db.query('select gymnast_id from draft_list_entries where league_member_id = $1 order by rank, gymnast_id', [team.id])).rows.map((r) => Number(r.gymnast_id))).toEqual([1, 4, 8]);
 });
 

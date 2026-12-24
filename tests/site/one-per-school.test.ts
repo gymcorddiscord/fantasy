@@ -94,7 +94,7 @@ test.describe('before the season', () => {
         await page.getByRole('button', { name: /add gymnasts/i }).first().click();
         await page.getByRole('dialog').getByText(/paste/i).first().click();
         await page.getByRole('dialog').getByRole('textbox').fill([await nameOf(db, 1), await nameOf(db, 11), await nameOf(db, 2)].join('\n'));
-        await page.getByRole('button', { name: 'Find these gymnasts' }).click();
+        await page.getByRole('button', { name: 'Add to my roster' }).click();
         await expect(page.getByText('left out, one gymnast per school')).toHaveCount(1);
         await page.getByRole('button', { name: /^Add 2 gymnasts/ }).click();
         await expect.poll(() => roster(db, league.host)).toEqual([1, 2]);

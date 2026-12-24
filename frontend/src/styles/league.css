@@ -113,9 +113,10 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pf__list label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; font-size: 14px; cursor: pointer; }
 .pf__list input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--text-secondary); }
 @media (max-width: 760px) { .pf__panel { width: 100%; } }
+.dls { scroll-margin-top: 170px; }
 .dl-paste { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.dl-paste > .gds-textfield, .dl-paste__check { width: 100%; }
-.dl-paste p { margin: 0; color: var(--text-secondary); }
+.dl-paste > .dl-paste, .dl-paste__box, .dl-paste__check { width: 100%; }
+.dl-paste p, .dl-paste__ask { margin: 0; color: var(--text-secondary); }
 .dl-paste__check { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; font-size: 14px; }
 .dl-paste__check li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding: 4px 0; border-bottom: 1px solid var(--border-subtle); }
 .dl-paste__check li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -138,7 +139,6 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
     .dl-list > *, .dl-find > *, .dl-find .tr-fa > * { flex-shrink: 0; }
     .dl .dl-rows, .dl .dl-find .tr-pick-list, .dl-find > .tr-fa { flex-shrink: 1; }
     .dl .dl-rows, .dl .dl-find .tr-pick-list { min-height: 150px; max-height: none; }
-    .dl-find:has(.dl-paste) { overflow-y: auto; }
 }
 /* Gymnasts and average per event, for a team or the top of a draft list. */
 .ea { margin: 0 0 12px; }
@@ -168,6 +168,8 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
     .dl-rows { overflow: visible; }
     .dl-head strong { display: none; }
     .dl-paste__check { max-height: none; }
+    /* The buttons sit right under the box, where the keyboard doesn't cover them. */
+    .gds-dialog__body:has(> .dl-paste, > .dl-paste__ask) { flex: 0 1 auto; }
     .dl > .ea { margin: 4px 0 0; }
     .dl-find .dl-head { margin: 0; }
     .lg-panel { padding: 14px; }

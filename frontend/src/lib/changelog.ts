@@ -37,6 +37,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.174', date: '2026-12-24', changes: [
+        'Paste a list now opens a box that\u2019s only for pasting, with one button that adds everyone. You only see a second step if a name needs a closer look.'
+    ], fixes: [
+        'A list you pasted was lost if you tapped Done before adding it. Done is gone from that step, and closing it asks first.',
+        'In a live draft, names you pasted stay in the box when you switch tabs.'
+    ] },
     { version: 'v0.3.170', date: '2026-12-24', changes: [
         'Eleven new loading messages, straight from the Discord. See if you can catch them all.'
     ] },
