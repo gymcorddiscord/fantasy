@@ -107,6 +107,14 @@ export function searchScore(g: Searchable, query: string): number {
     return 0;
 }
 
+/** People who are already gone, best match first. `ahead` when one of them fits the search better than everyone still free does. */
+export function searchGone<T extends Searchable>(gone: T[], free: T[], query: string): { found: T[]; ahead: boolean } {
+    if (!normalize(query)) return { found: [], ahead: false };
+    const found = rankBySearch(gone, query);
+    const best = Math.max(0, ...free.map((g) => searchScore(g, query)));
+    return { found, ahead: found.length > 0 && searchScore(found[0], query) > best };
+}
+
 /** Matches only, best first. Equal matches keep the order they came in. */
 export function rankBySearch<T extends Searchable>(items: T[], query: string): T[] {
     return rank(items, query, searchScore);

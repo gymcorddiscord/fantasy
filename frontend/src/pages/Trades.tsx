@@ -57,7 +57,7 @@ import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
 import { inPool, ONE_PER_SCHOOL, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_LIST } from '../lib/gymcordList';
-import { rankBySearch } from '../lib/search';
+import { rankBySearch, searchGone } from '../lib/search';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { compareStats, RowStats, rowStats, STAT_WORDS, useSeasonStats } from '../lib/poolStats';
@@ -758,6 +758,9 @@ export function PickRow({
     );
 }
 
+/** Enough for a school's whole roster. */
+const GONE_SHOWN = 20;
+
 export function FreeAgentPicker({
     rostered,
     poolLimit,
@@ -775,6 +778,7 @@ export function FreeAgentPicker({
     draftList,
     drafting,
     onSave,
+    draftedBy,
     myTeam
 }: {
     rostered: Map<number, number>;
@@ -805,6 +809,8 @@ export function FreeAgentPicker({
     onSave?: (g: Gymnast) => void;
     /** It's your turn: each row says Draft. */
     drafting?: boolean;
+    /** Live draft: who has each gymnast that's gone. A search finds them too, and says so. */
+    draftedBy?: ReadonlyMap<number, string>;
     /** Who's on the team, where nobody leaves to make room. With one gymnast per school, their schools are left out. */
     myTeam?: Gymnast[];
 }) {
@@ -853,6 +859,25 @@ export function FreeAgentPicker({
                 ? rankBySearch(free.filter((g) => !passesPoolFilter(g, more) && passesPoolFilter(g, { ...more, hideInjured: false }) && !(addButtons && selected.has(g.id))), q).length
                 : 0,
         [free, q, more, addButtons && selected]
+    );
+    const gone = useMemo(() => searchGone((pool ?? []).filter((g) => draftedBy?.has(g.id)), matches, q), [pool, draftedBy, matches, q]);
+    const goneRows = gone.found.length > 0 && (
+        <ul className="tr-pick-list tr-gone" aria-label="Already drafted">
+            {gone.found.slice(0, GONE_SHOWN).map((g) => (
+                <li key={g.id} className="tr-pick">
+                    <SchoolLogo team={g.team} size={26} />
+                    <span className="tr-gone__text">
+                        <button type="button" className="tr-linkish" onClick={() => onOpen(g)}>
+                            {g.firstName} {g.lastName}
+                        </button>
+                        <span>Drafted by {draftedBy!.get(g.id)}</span>
+                    </span>
+                    <span className="tr-chip" aria-hidden="true">
+                        {draftedBy!.get(g.id) === 'you' ? 'Yours' : 'Taken'}
+                    </span>
+                </li>
+            ))}
+        </ul>
     );
     const list = matches.slice(0, limit);
     /** Someone shown has no college scores, so club highs are in play. */
@@ -916,10 +941,13 @@ export function FreeAgentPicker({
                     <p className="tr-muted">Already on your list</p>
                     {alreadyListed}
                 </>
+            ) : list.length === 0 && goneRows ? (
+                goneRows
             ) : list.length === 0 ? (
-                <p className="tr-muted">{takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters. They may already be drafted.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
+                <p className="tr-muted">{takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
             ) : (
                 <>
+                {gone.ahead && goneRows}
                 {inRoom && event === 'all' && <EventHeads gymnasts={list} show={heads} />}
                 <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : onSave ? ' tr-pick-list--saving' : ''}`} role={multi ? 'group' : undefined}>
                     {list.map((g) => {
@@ -987,22 +1015,25 @@ export function FreeAgentPicker({
                     Show more ({matches.length - list.length} left)
                 </button>
             )}
-            <p className="tr-fine">
-                {q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'}{' '}
-                {sort === 'name'
-                    ? 'last name, A to Z.'
-                    : loadingStats
-                    ? 'average while the other scores load.'
-                    : stat === 'club'
-                    ? `${event !== 'all' ? EVENT_SHORT[event] : 'all-around'} Level 10 high${event === 'all' ? ', then best event' : ''}. Gymnasts without one come after, by average.`
-                    : stat
-                    ? `${event !== 'all' ? `${EVENT_SHORT[event]} ${STAT_WORDS[stat].one}` : `all-around: event ${STAT_WORDS[stat].many} added up`}.${stat === 'nqs' ? ' Gymnasts without an NQS come after, by average.' : anyClub ? ' Gymnasts without college scores come after, by club high.' : ''}`
-                    : !anyClub || list.some(hasScores)
-                    ? `${event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.${anyClub ? ` Gymnasts without college scores come after, by ${event !== 'all' ? `${EVENT_SHORT[event]} ` : ''}club high.` : ''}`
-                    : event !== 'all'
-                      ? `${EVENT_SHORT[event]} club high.`
-                      : 'club high: all-around first, then single events.'}
-            </p>
+            {list.length > 0 && !gone.ahead && goneRows}
+            {(list.length > 0 || !goneRows) && (
+                <p className="tr-fine">
+                    {q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'}{' '}
+                    {sort === 'name'
+                        ? 'last name, A to Z.'
+                        : loadingStats
+                        ? 'average while the other scores load.'
+                        : stat === 'club'
+                        ? `${event !== 'all' ? EVENT_SHORT[event] : 'all-around'} Level 10 high${event === 'all' ? ', then best event' : ''}. Gymnasts without one come after, by average.`
+                        : stat
+                        ? `${event !== 'all' ? `${EVENT_SHORT[event]} ${STAT_WORDS[stat].one}` : `all-around: event ${STAT_WORDS[stat].many} added up`}.${stat === 'nqs' ? ' Gymnasts without an NQS come after, by average.' : anyClub ? ' Gymnasts without college scores come after, by club high.' : ''}`
+                        : !anyClub || list.some(hasScores)
+                        ? `${event !== 'all' ? `${EVENT_SHORT[event]} average` : 'all-around: event averages added up'}.${anyClub ? ` Gymnasts without college scores come after, by ${event !== 'all' ? `${EVENT_SHORT[event]} ` : ''}club high.` : ''}`
+                        : event !== 'all'
+                          ? `${EVENT_SHORT[event]} club high.`
+                          : 'club high: all-around first, then single events.'}
+                </p>
+            )}
         </div>
     );
 }

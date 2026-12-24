@@ -19,6 +19,8 @@ export const formatName = (f: LeagueFormat) => FORMATS.find((x) => x.value === f
 export const SIDE_NAME_MAX = 30;
 /** What the two sides are called, with a stand-in for a name left empty. */
 export const sideLabels = (names: string[] | null): [string, string] => [names?.[0]?.trim() || 'Side 1', names?.[1]?.trim() || 'Side 2'];
+/** A side as a group of teams: "Naughty Team", unless its name already says so. */
+export const sideTeam = (name: string) => (/\bteam\b/i.test(name) ? name : `${name} Team`);
 export function sideNameError(names: string[]): string | null {
     const [a, b] = sideLabels(names);
     if (a.toLowerCase() === b.toLowerCase()) return 'The two sides need different names.';

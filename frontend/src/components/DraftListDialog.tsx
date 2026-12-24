@@ -1,5 +1,5 @@
-import { memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dialog, LoadingIndicator, SearchBar } from 'gymcord-design-system';
+import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Button, Dialog, LoadingIndicator, SearchBar, Text } from 'gymcord-design-system';
 import { api, Gymnast } from '../lib/api';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
@@ -71,6 +71,9 @@ function OutsidePool({ count, poolLimit }: { count: number; poolLimit: PoolLimit
         </p>
     );
 }
+
+/** Room for the list's longest number (.dl-rank). */
+export const rankRoom = (count: number) => ({ '--digits': Math.max(2, String(count).length) }) as CSSProperties;
 
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 
@@ -371,7 +374,7 @@ export function DraftListDialog({
         return (
             <>
                 <EventHeads gymnasts={found} />
-                <ol className="dl-rows">
+                <ol className="dl-rows" style={rankRoom(listRef.current.length)}>
                     {found.slice(0, 20).map((g, at) => (
                         <DraftRow key={g.id} g={g} index={listRef.current.indexOf(g)} at={at} canDrag={false} actions={rowActions} />
                     ))}
@@ -462,7 +465,7 @@ export function DraftListDialog({
                                 {search.box}
                                 {search.none}
                                 <EventHeads gymnasts={search.rows.map((r) => r.g)} />
-                                <ol className="dl-rows" ref={rowsRef}>
+                                <ol className="dl-rows" ref={rowsRef} style={rankRoom(list.length)}>
                                     {search.rows.map(({ g, index }, at) => (
                                         <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
                                     ))}
@@ -564,6 +567,7 @@ export function DraftListSummary({
     const storedRef = useRef<Set<number>>(new Set());
     const savingRef = useRef<Promise<void> | null>(null);
     const [adding, setAdding] = useState(false);
+    const [clearing, setClearing] = useState(false);
     const focusRef = useRef<string | null>(null);
 
     useLoad(async (run) => {
@@ -738,7 +742,7 @@ export function DraftListSummary({
                     {search.box}
                     {search.none}
                     <EventHeads gymnasts={shown.map((r) => r.g)} />
-                    <ol className="dls__list" ref={olRef}>
+                    <ol className="dls__list" ref={olRef} style={rankRoom(list.length)}>
                         {shown.map(({ g, index }, at) => (
                             <DraftRow key={g.id} g={g} index={index} at={at} canDrag={!search.searching} actions={rowActions} />
                         ))}
@@ -759,9 +763,37 @@ export function DraftListSummary({
                                 Download as a spreadsheet
                             </button>
                         )}
+                        {!search.searching && (
+                            <button type="button" className="dl-link" onClick={() => setClearing(true)}>
+                                Clear list
+                            </button>
+                        )}
                     </div>
                 </>
             )}
+            <Dialog
+                open={clearing}
+                onClose={() => setClearing(false)}
+                title="Clear your draft list?"
+                actions={
+                    <>
+                        <Button variant="tertiary" onClick={() => setClearing(false)}>
+                            Keep my list
+                        </Button>
+                        <Button
+                            className="btn-danger"
+                            onClick={() => {
+                                setClearing(false);
+                                apply([], { text: 'Cleared your list', undo: listRef.current });
+                            }}
+                        >
+                            Clear list
+                        </Button>
+                    </>
+                }
+            >
+                <Text>This takes everyone off your list. With an empty list, the draft gives you {siteChoice(poolLimit, statsHidden)} each turn.</Text>
+            </Dialog>
             <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
         </section>
     );

@@ -59,9 +59,11 @@
 .dl-rows .tr-g__name { white-space: normal; overflow-wrap: anywhere; }
 .dl-rows .tr-g__avg { display: none; }
 .dl .tr-g__sub { color: var(--text-secondary); }
-.dl-rank { flex: none; box-sizing: border-box; width: 44px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font: 700 16px 'Space Mono', ui-monospace, monospace; text-align: center; cursor: text; }
-.dl-rank:hover { border-color: var(--border-default); }
-.dl-rows input.dl-rank.dl-rank--edit { border-color: var(--text-primary); background: var(--bg-1); color: var(--text-primary); outline: none; box-shadow: none; margin: 0; width: 44px; height: 44px; padding: 0; min-height: 0; }
+/* A gymnast's number. As wide as the list's longest one (--digits), and the digits start at the left, right after the dots.
+   The box to type in is drawn around the same spot, so nothing moves when it opens. */
+.dl-rank { flex: none; box-sizing: border-box; width: calc(var(--digits, 2) * 1ch + 18px); height: 44px; padding: 0 0 0 7px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); font: 400 16px 'Space Mono', ui-monospace, monospace; text-align: left; cursor: text; }
+@media (hover: hover) { .dl-rank:hover { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; } }
+li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; width: calc(var(--digits, 2) * 1ch + 13px); height: 36px; min-height: 0; margin-top: 0; margin-bottom: 0; margin-right: 5px; padding: 0 0 0 7px; border: 1px solid var(--text-primary); border-radius: var(--radius-sm); background: var(--bg-1); color: var(--text-primary); outline: none; box-shadow: none; text-decoration: none; }
 .dl-remove { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: pointer; }
 .dl-remove svg { width: var(--x-remove); height: var(--x-remove); }
 .dl-remove:hover { color: var(--text-primary); }
@@ -234,10 +236,12 @@
 @media (min-width: 961px) { .draft-side .ad-countdown__dot { display: none; } }
 .dls__bar span { white-space: normal; }
 .dls__list li { gap: 4px; }
-.dls__list .dl-rank { margin-right: 4px; }
 .dls__list .tr-linkish { max-width: 100%; }
 /* Grabber on the left with a mouse. On touch it stays on the right, away from the scrolling thumb. */
-@media (min-width: 761px) and (pointer: fine) { .dls__list .dls__grip, .dl-rows .dls__grip { width: 32px; margin-left: -8px; } }
+@media (min-width: 761px) and (pointer: fine) {
+    .dls__list .dls__grip, .dl-rows .dls__grip { width: 24px; margin-left: -6px; }
+    .dls__grip + .dl-rank { margin-left: -4px; }
+}
 @media (max-width: 760px), (pointer: coarse) {
     .dls__list .dls__grip, .dl-rows .dls__grip { order: 1; }
     /* Easy to grab: as tall as the row, and into the empty space beside it. The dots themselves don't move. */
@@ -301,7 +305,6 @@
 @media (max-width: 760px) {
     .dls { --ev: 2.3rem; --ev-gap: 4px; --ev-end: 80px; }
     .dls__list li { gap: 0; }
-    .dls__list .dl-rank { width: 34px; margin-right: 0; }
     .dls__list .dl-remove { margin-left: -8px; padding-left: 10px; }
     .dls .tr-g:has(.tr-g__evs) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 6px; }
     .dls .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1 / 3; }
