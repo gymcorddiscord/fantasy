@@ -9,8 +9,10 @@ export interface DraftImage {
     colors: [string | null, string | null];
     /** Left out for a team without scores. */
     total?: { score: string; rank?: number };
+    /** What the scores are: "by NQS". */
+    scoreName?: string;
     highlights: { label: string; name: string; detail: string; team?: NcaaTeam; stripe?: string; rank?: number }[];
-    events: { name: string; score: string; rank?: number; gymnasts: { name: string; score: string; stripe: string }[] }[];
+    events: { name: string; score?: string; rank?: number; gymnasts: { name: string; detail: string; stripe: string }[]; /** The details are words, not scores. */ words?: boolean }[];
 }
 
 // Always the dark look, whatever the page is set to, so every shared image matches.
@@ -172,7 +174,7 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
     // Scoring potential
     if (d.total) {
         y = potentialTop + 30;
-        let x = PAD + text('Scoring potential', PAD, y, { size: 32, weight: 700 }) + 24;
+        let x = PAD + text(`Scoring potential${d.scoreName ? ` ${d.scoreName}` : ''}`, PAD, y, { size: 32, weight: 700 }) + 24;
         x += text(d.total.score, x, y, { size: 48, weight: 700, family: NUMBERS }) + 24;
         if (d.total.rank) medal(d.total.rank, x, y - PILL.h / 2);
     }
@@ -181,8 +183,8 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
     const namesX = PAD + 270;
     d.events.forEach((e, i) => {
         const h = eventHeights[i] - 14;
-        text(e.name, PAD, y + 40, { size: 28, weight: 800 });
-        text(e.score, PAD + 56, y + 40, { size: 30, weight: 700, family: NUMBERS });
+        text(e.name, PAD, y + 40, { size: 28, min: 22, weight: 800, max: e.score ? undefined : 250 });
+        if (e.score) text(e.score, PAD + 56, y + 40, { size: 30, weight: 700, family: NUMBERS });
         if (e.rank) medal(e.rank, PAD + 176, y + 40 - PILL.h / 2);
         const perLine = Math.min(PER_LINE, e.gymnasts.length);
         const w = (W - PAD - namesX - (perLine - 1) * 4) / perLine;
@@ -193,7 +195,7 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
                 fill(INK.box, gx, gy, w, 88);
                 fill(g.stripe, gx, gy + 82, w, 6);
                 text(g.name, gx + 12, gy + 28, { size: 24, min: 17, weight: 800, max: w - 20 });
-                text(g.score, gx + 12, gy + 58, { size: 22, color: INK.soft, family: NUMBERS, max: w - 20 });
+                text(g.detail, gx + 12, gy + 58, { size: 22, color: INK.soft, family: e.words ? WORDS : NUMBERS, max: w - 20 });
             })
         );
         y += eventHeights[i];

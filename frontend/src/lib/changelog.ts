@@ -112,6 +112,9 @@ export const RELEASES: Release[] = [
         'In Versus and Duel leagues, a missed lineup no longer sinks your partner or your side. When the week locks, the site fills any event a player left empty with their top healthy gymnasts. Lineups shows which events it filled.',
         'Versus and Duel leagues no longer remove a team for missing 3 lineups in a row.'
     ] },
+    { version: 'v0.3.147', date: '2026-12-24', changes: [
+        'You can choose what the Share your team picture shows. Work out scoring potential by average, NQS or season high, turn the highlights and league ranks off, or add your whole roster.'
+    ] },
     { version: 'v0.3.145', date: '2026-12-24', changes: [
         'You can clear your whole draft list at once, during a live draft or on the Draft tab. It asks first, and you can undo it.',
         'In a Versus league\u2019s live draft, the Team tab can show your whole side, by its name: its scoring potential, and what each team adds to it.',

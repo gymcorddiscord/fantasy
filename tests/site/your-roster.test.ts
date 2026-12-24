@@ -45,7 +45,7 @@ test('your roster shows school logos, scores and what the team could score', asy
     // Share shows a picture of the team first.
     await page.getByRole('button', { name: 'Share your team' }).click();
     const share = page.getByRole('dialog', { name: 'Share your team' });
-    await expect(share.getByRole('img', { name: /^Host Team: scoring potential [\d.]+/ })).toBeVisible();
+    await expect(share.getByRole('img', { name: /^Host Team: scoring potential by average [\d.]+/ })).toBeVisible();
     const saved = page.waitForEvent('download');
     await share.getByRole('button', { name: 'Download' }).click();
     expect((await saved).suggestedFilename()).toBe('host-team-roster.png');
