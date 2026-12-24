@@ -45,7 +45,7 @@ describe('people can’t', () => {
 it('logged out, everything is read-only', async () => {
     const { rows } = await t.db.query(`select table_name, privilege_type from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' and privilege_type in ('INSERT', 'UPDATE', 'DELETE') and table_name <> 'feedback'`);
     expect(rows).toEqual([]);
-    expect((await t.as(null, 'select id from gymnasts limit 5'))).toHaveLength(5);
+    expect((await t.as(null, 'select id from ncaa_teams limit 5'))).toHaveLength(5);
 });
 
 it('every table has row rules turned on', async () => {

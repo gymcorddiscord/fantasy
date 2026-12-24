@@ -25,7 +25,7 @@ for (const [name, limit] of Object.entries(LIMITS)) {
         const seconds: number[] = [];
         let kilobytes = 0;
         for (let i = 0; i < VISITS; i++) {
-            const blank = await visit('/credits', name === 'lineups' ? league.host.player : null);
+            const blank = await visit('/credits', name === 'front page' ? null : league.host.player);
             const page: Page = await blank.context().newPage();
             await blank.close();
             const devtools = await page.context().newCDPSession(page);
@@ -36,7 +36,7 @@ for (const [name, limit] of Object.entries(LIMITS)) {
             let bytes = 0;
             devtools.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength));
             const start = Date.now();
-            await page.goto({ 'front page': '/fantasy/', 'gymnast stats': '/fantasy/#/public/gymnasts', lineups: `/fantasy/#/leagues/${league.host.id}/lineups` }[name]!);
+            await page.goto({ 'front page': '/fantasy/', 'gymnast stats': '/fantasy/#/gymnasts', lineups: `/fantasy/#/leagues/${league.host.id}/lineups` }[name]!);
             await {
                 'front page': page.getByRole('button', { name: 'Log in with Discord' }),
                 'gymnast stats': page.getByRole('button', { name: /^View performance detail/ }).first(),

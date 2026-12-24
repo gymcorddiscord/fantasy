@@ -5,7 +5,7 @@ import { isPreDraft } from './predraft';
 /**
  * Hard mode: a league that drafts on the site can hide gymnasts' stats until its draft ends, from everyone in it, the host too.
  * The draft pages put this around what they show, and whatever shows, sorts by or suggests from scores asks it.
- * It hides stats on the draft pages only. Gymnast stats stays open to everyone.
+ * It hides stats on the draft pages only. Gymnast stats stays open to every member.
  */
 const StatsHidden = createContext(false);
 export const StatsHiddenProvider = StatsHidden.Provider;

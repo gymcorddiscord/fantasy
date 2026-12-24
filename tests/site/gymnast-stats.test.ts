@@ -1,3 +1,4 @@
+import { addPlayer } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
 
 const row = (page: any, name: string) => page.getByRole('row').filter({ has: page.getByRole('button', { name: `View performance detail for ${name}`, exact: true }) });
@@ -6,7 +7,7 @@ test('High shows the best score on each event, and is remembered', async ({ visi
     const { rows: [best] } = await db.query(`select g.first_name || ' ' || g.last_name as name, m.high_score::float as high
         from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
         where m.season_year = 2026 and m.event = 'beam' and g.active and g.injury_status = 'healthy' order by m.high_score desc, g.id limit 1`);
-    const page = await visit('/public/gymnasts');
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     const columns = page.getByRole('button', { name: isMobile ? 'More stats' : /^Columns/ });
     await expect(columns).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'High' })).toHaveCount(0);
@@ -22,10 +23,10 @@ test('High shows the best score on each event, and is remembered', async ({ visi
     await expect(header).toHaveCount(1);
 });
 
-test('columns saved before High existed keep High and School off', async ({ visit }) => {
-    const page = await visit('/credits');
+test('columns saved before High existed keep High and School off', async ({ visit, db }) => {
+    const page = await visit('/credits', await addPlayer(db, 'Member'));
     await page.evaluate(() => ['gymcordGymnastsColumns', 'gymcordGymnastsColumnsPhone'].forEach((k) => localStorage.setItem(k, '["division"]')));
-    await page.goto('/fantasy/#/public/gymnasts');
+    await page.goto('/fantasy/#/gymnasts');
     await expect(page.getByRole('columnheader', { name: 'NQS' })).toHaveCount(4);
     await expect(page.getByRole('columnheader', { name: 'High' })).toHaveCount(0);
     await expect(page.getByRole('columnheader', { name: /^School/ })).toHaveCount(0);
@@ -35,7 +36,7 @@ test('injured gymnasts are hidden until asked for', async ({ visit, db, isMobile
     const id = isMobile ? 251 : 252;
     const { rows: [her] } = await db.query(`update gymnasts set injury_status = 'long_term' where id = $1 returning first_name || ' ' || last_name as name`, [id]);
     try {
-        const page = await visit('/public/gymnasts');
+        const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
         const search = page.getByRole('searchbox', { name: 'Search gymnasts or schools' });
         await search.fill(her.name);
         await expect(page.getByText(/injured gymnasts? match(es)? too/)).toBeVisible();
@@ -50,8 +51,8 @@ test('injured gymnasts are hidden until asked for', async ({ visit, db, isMobile
     }
 });
 
-test('several conferences and schools can be picked at once', async ({ visit }) => {
-    const page = await visit('/public/gymnasts');
+test('several conferences and schools can be picked at once', async ({ visit, db }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     const count = async () => Number((await page.locator('.results-count').innerText()).match(/^\d+/)![0]);
     await page.getByRole('button', { name: /^More filters/ }).click();
     const menu = page.getByRole('group', { name: 'More filters' });
@@ -80,7 +81,7 @@ test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) =
     const { rows } = await db.query(`select id, first_name || ' ' || last_name as name from gymnasts g where active and injury_status = 'healthy'
         and (select count(*) from gymnasts x where x.first_name = g.first_name and x.last_name = g.last_name) = 1 order by id limit 2`);
     const [one, two] = rows.map((r) => r.name);
-    const page = await visit('/public/gymnasts');
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     await page.getByRole('button', { name: 'More options' }).click();
     await page.getByRole('menuitem', { name: 'Hide taken gymnasts' }).click();
     await page.getByLabel(/^Gymnast names/).fill(`1. ${one}\n2) ${two}\nZzyzx Qwertyuiop`);
@@ -105,8 +106,8 @@ test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) =
     await expect(page.getByRole('button', { name: '1 taken gymnast hidden' })).toBeVisible();
 });
 
-test('the top of the page is short, and nothing in it wraps or overlaps', async ({ visit, isMobile }) => {
-    const page = await visit('/public/gymnasts');
+test('the top of the page is short, and nothing in it wraps or overlaps', async ({ visit, db, isMobile }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     await expect(page.getByRole('link', { name: 'Back', exact: true })).toBeVisible();
     for (const width of isMobile ? [320, 360, 390, 430] : [800, 1024, 1280]) {
         await page.setViewportSize({ width, height: 844 });

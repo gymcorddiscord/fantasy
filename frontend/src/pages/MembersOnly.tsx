@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { Button } from 'gymcord-design-system';
 import { useAuth } from '../lib/AuthContext';
 
@@ -17,9 +16,6 @@ export function MembersOnly() {
                 <div className="cta-row">
                     <Button onClick={logout}>Log out</Button>
                 </div>
-                <Link to="/public/gymnasts" className="landing-stats">
-                    Browse gymnast stats
-                </Link>
             </section>
         </main>
     );

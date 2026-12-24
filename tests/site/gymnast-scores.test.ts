@@ -56,7 +56,7 @@ test('stats list every score this season, and how many of the school’s meets e
 
 test('the trend opens first, and shows what she scored at the meet you pick', async ({ visit, db }) => {
     const { rows } = await db.query(`select event, score::float, meet_date::text from scores where gymnast_id = 7 and season_year = 2027 order by meet_date`);
-    const page = await visit('/public/gymnasts');
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(await nameOf(db, 7));
     await page.getByRole('button', { name: /^View performance detail/ }).first().click();
     const sheet = page.getByRole('dialog');
@@ -75,7 +75,7 @@ test('the trend opens first, and shows what she scored at the meet you pick', as
 });
 
 test('Gymnast stats has last season one tap away, and her place on her team', async ({ visit, db }) => {
-    const page = await visit('/public/gymnasts');
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(await nameOf(db, 7));
     await page.getByRole('button', { name: /^View performance detail/ }).first().click();
     const sheet = page.getByRole('dialog');

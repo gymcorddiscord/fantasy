@@ -12,8 +12,8 @@ async function download(page: Page, name: string, role: 'button' | 'menuitem' = 
     return { fileName: file.suggestedFilename(), head, rows };
 }
 
-test('Gymnast stats downloads the whole list, as filtered and sorted', async ({ visit }) => {
-    const page = await visit('/public/gymnasts');
+test('Gymnast stats downloads the whole list, as filtered and sorted', async ({ visit, db }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     const count = async () => Number((await page.locator('.results-count').innerText()).match(/^\d+/)![0]);
     const button = 'Download as a spreadsheet';
     const menu = () => page.getByRole('button', { name: 'More options' }).click();

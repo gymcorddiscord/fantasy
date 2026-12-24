@@ -47,7 +47,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <p>
                             Any member of the Gymcord Discord. Log in with the Discord account you use there. To join a league, you also need its invite link or code from the
-                            league host. Playing is free, with no ads. Anyone can look at <Link to="/public/gymnasts">gymnast stats</Link> without logging in.
+                            league host. Playing is free, with no ads. <Link to="/gymnasts">Gymnast stats</Link> are for members too.
                         </p>
                     )
                 },
@@ -118,7 +118,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                         <p>
                             A league host can turn it on for {LIVE_DRAFTS ? 'a live draft or an autodraft' : 'an autodraft'}. Gymnasts’ stats are hidden on the draft pages from everyone in the league,
                             the host too, so you draft from your own knowledge and notes. There’s no Gymcord list, and without a draft list you get a random healthy gymnast each time the site picks for you.
-                            Stats come back when the draft ends. The Gymnast stats page stays open to everyone, so you’re on the honor system. No peeking.
+                            Stats come back when the draft ends. You can still open the Gymnast stats page during the draft, so you’re on the honor system. No peeking.
                         </p>
                     )
                 },

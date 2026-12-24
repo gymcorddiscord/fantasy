@@ -15,7 +15,9 @@ test('the live site has no test banner, test dates or sample wording', async ({ 
     }
 });
 
-test('the live site opens for a member, and stats open for everyone', async ({ visit, db }) => {
-    await expect((await visit('/', await addPlayer(db, 'Member'))).getByRole('heading', { name: 'Join a league' })).toBeVisible();
-    await expect((await visit('/public/gymnasts')).getByRole('button', { name: /^View performance detail/ }).first()).toBeVisible();
+test('the live site and Gymnast stats open for a member, and stats ask everyone else to log in', async ({ visit, db }) => {
+    const member = await addPlayer(db, 'Member');
+    await expect((await visit('/', member)).getByRole('heading', { name: 'Join a league' })).toBeVisible();
+    await expect((await visit('/public/gymnasts', member)).getByRole('button', { name: /^View performance detail/ }).first()).toBeVisible();
+    await expect((await visit('/public/gymnasts')).getByRole('heading', { name: 'Log in to see gymnast stats' })).toBeVisible();
 });
