@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.136', date: '2026-12-24', changes: [
+        'NQS is now right under Average in the list of scores to show on Lineups.'
+    ] },
     { version: 'v0.3.135', date: '2026-12-24', designFixes: [
         'Analytics opens on your numbers, without the page name and team name above them.',
         'Versus and Duel leaderboards no longer repeat the week, your place or a side\u2019s total above the teams.',

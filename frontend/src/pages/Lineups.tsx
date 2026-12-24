@@ -15,11 +15,9 @@ import {
     HomeIcon,
     AwayIcon,
     InjuryIcon,
-    ClockIcon,
     CopyIcon,
     GraduationCapIcon,
-    ShareFatIcon,
-    type DropdownOption
+    ShareFatIcon
 } from 'gymcord-design-system';
 import { api, Gymnast, League, LeagueMembership } from '../lib/api';
 import { placeholderCount } from '../lib/trades';
@@ -27,7 +25,6 @@ import { draftWhen, isPreDraft } from '../lib/predraft';
 import { useAuth } from '../lib/AuthContext';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
-import { Metric } from '../lib/scoreMetrics';
 import { loadSeasonMetrics, metricFor, SeasonMetrics } from '../lib/metrics';
 import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekOneScored, weekStatus, WeekStatus, meetDayLocal } from '../lib/season';
 import {
@@ -72,21 +69,9 @@ import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useInactiveTeams } from '../lib/inactiveTeams';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
+import { SCORE_CHOICES, type ViewMetric } from '../components/scoreChoices';
 import { fetchLockedRoster } from '../lib/bestPossible';
 import '../styles/lineups.css';
-
-type ViewMetric = Metric | 'nqs';
-
-const METRIC_OPTIONS: DropdownOption<ViewMetric>[] = [
-    { value: 'average', label: 'Average', icon: <LineupIcon name="average" /> },
-    { value: 'median', label: 'Median', icon: <LineupIcon name="middle" /> },
-    { value: 'mostRecent', label: 'Most recent', icon: <ClockIcon size={18} /> },
-    { value: 'high', label: 'Season high', icon: <LineupIcon name="high" /> },
-    { value: 'rolling3', label: 'Last 3 meets', icon: <LineupIcon name="meets" /> },
-    { value: 'avgHome', label: 'Home average', icon: <HomeIcon size={18} /> },
-    { value: 'avgAway', label: 'Away average', icon: <AwayIcon size={18} /> },
-    { value: 'nqs', label: 'NQS (last season)', icon: <LineupIcon name="nqs" /> }
-];
 
 /** 'event' is the phone's "best scores first", which follows whichever event tab is open. */
 type SortKey = 'custom' | 'name' | 'school' | 'event' | Event;
@@ -120,7 +105,7 @@ const TRENDS_KEY = 'gymcord-lineup-trends';
 function readMetric(): ViewMetric | null {
     try {
         const v = window.localStorage.getItem(METRIC_KEY);
-        if (v && METRIC_OPTIONS.some((o) => o.value === v)) return v as ViewMetric;
+        if (v && SCORE_CHOICES.some((o) => o.value === v)) return v as ViewMetric;
     } catch {
         // ignore
     }
@@ -552,7 +537,7 @@ export function Lineups() {
             return;
         }
 
-        const by = metric === 'nqs' ? 'NQS' : METRIC_OPTIONS.find((o) => o.value === metric)!.label.toLowerCase();
+        const by = metric === 'nqs' ? 'NQS' : SCORE_CHOICES.find((o) => o.value === metric)!.label.toLowerCase();
         const full = picked.length === topEvents.length && picked.every((e) => picks[e]!.length === upCount);
         const message = everyoneFits
             ? 'Everyone is up on all four events.'
@@ -746,7 +731,7 @@ export function Lineups() {
                             />
                         ) : (
                             <div className={glow.scores ? 'lu-glow' : undefined} onClick={() => glowOver('scores')} onAnimationEnd={() => glowOver('scores')}>
-                                <Dropdown options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
+                                <Dropdown options={SCORE_CHOICES} value={metric} onChange={setMetric} />
                             </div>
                         )}
                         {!results && allLastSeason && metric !== 'nqs' && <span className="lu-toolbar__note">Last season</span>}
