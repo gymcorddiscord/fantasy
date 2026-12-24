@@ -6,6 +6,7 @@
 import { GYMNAST_SELECT, toGymnast, type Gymnast } from './api';
 import { loadDraftListIds } from './draftList';
 import { ONE_PER_SCHOOL, PoolLimit, siteChoice } from './draftPool';
+import type { DraftTeam } from './liveDraft';
 import { supabase } from './supabase';
 
 export interface DraftResultPick {
@@ -67,6 +68,38 @@ export async function fetchDraftResults(leagueId: number): Promise<DraftResults 
         return { overall: i + 1, round, memberId: r.league_member_id, teamName: r.team_name, gymnast: toGymnast(r.gymnasts) };
     });
     return { draftedAt: tx.created_at, picks };
+}
+
+export interface DraftTable {
+    /** In the order they first picked. */
+    teams: DraftTeam[];
+    rounds: number;
+    /** A team's pick in a round, both counted from 0. Undefined if it had none. */
+    pick: (round: number, teamId: number) => DraftResultPick | undefined;
+    roster: (teamId: number) => Gymnast[];
+}
+
+/** The picks as a table of teams and rounds. A team that has left keeps its column, under a made-up id below 0. */
+export function draftTable(picks: DraftResultPick[], now: { memberId: number; teamName: string; color1: string | null; color2: string | null }[]): DraftTable {
+    const current = new Map(now.map((t) => [t.memberId, t]));
+    const ids = new Map<string, number>();
+    const teams: DraftTeam[] = [];
+    const cells = new Map<string, DraftResultPick>();
+    const rosters = new Map<number, Gymnast[]>();
+    for (const p of picks) {
+        const key = p.memberId != null ? String(p.memberId) : `left:${p.teamName}`;
+        let id = ids.get(key);
+        if (id === undefined) {
+            id = p.memberId ?? -1 - ids.size;
+            ids.set(key, id);
+            const t = p.memberId != null ? current.get(p.memberId) : undefined;
+            teams.push({ id, name: t?.teamName ?? p.teamName, color1: t?.color1 ?? null, color2: t?.color2 ?? null });
+            rosters.set(id, []);
+        }
+        cells.set(`${p.round - 1}:${id}`, p);
+        rosters.get(id)!.push(p.gymnast);
+    }
+    return { teams, rounds: picks.at(-1)?.round ?? 0, pick: (round, id) => cells.get(`${round}:${id}`), roster: (id) => rosters.get(id) ?? [] };
 }
 
 /** Gymnast ids on a team's draft list, best first. The database only returns the signed-in player's own list. */

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Button, Dropdown, LoadingIndicator } from 'gymcord-design-system';
+import { Button, Dropdown, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useLoad } from '../lib/refresh';
@@ -8,7 +8,11 @@ import { useSeason } from '../lib/SeasonContext';
 import { formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { siteChoice } from '../lib/draftPool';
-import { DraftResultPick, DraftResults as Results, explainPicks, fetchDraftListIds, fetchDraftResults } from '../lib/draftResults';
+import { DraftResultPick, DraftResults as Results, draftTable, explainPicks, fetchDraftListIds, fetchDraftResults } from '../lib/draftResults';
+import { DraftBoard, TeamTotals, TotalsBar } from '../components/DraftBoard';
+import { usePotentialChoice } from '../components/ScoringPotential';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { teamTotals } from '../lib/potential';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { TeamBadge } from '../components/TeamBadge';
 import { GymnastLine } from './Trades';
@@ -37,6 +41,11 @@ export function DraftResults() {
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [team, setTeam] = useState('all');
+    const [view, setView] = useState<'board' | 'list'>('board');
+    const phone = useMediaQuery(MOBILE_QUERY);
+    const board = useMemo(() => draftTable(data?.results?.picks ?? [], data?.teams ?? []), [data]);
+    const drafted = useMemo(() => (data?.results?.picks ?? []).map((p) => p.gymnast), [data]);
+    const choice = usePotentialChoice(data?.membership.league.poolLimit ?? null, drafted);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
 
     useLoad(async (run) => {
@@ -124,6 +133,23 @@ export function DraftResults() {
             .map((t) => ({ value: String(t.memberId), label: t.memberId === membership.id && myList ? `${t.teamName} (you)` : t.teamName }))
     ];
 
+    const countScore = membership.league.countScore;
+    const mineId = myList ? membership.id : null;
+    const totals = teamTotals(board.teams.map((t) => t.id), board.roster, countScore, choice.scores, true);
+    const cell = (round: number, teamId: number) => {
+        const p = board.pick(round, teamId);
+        return p && { n: p.overall, gymnast: p.gymnast };
+    };
+    const bar = <TotalsBar choice={choice} countScore={countScore} />;
+    const rule = (
+            <p className="dr-rule">
+                {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']}
+                {!live &&
+                    ` Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit, membership.league.hardMode)}.`}
+            </p>
+    );
+    const asBoard = !phone && view === 'board';
+
     return (
         <main className="page page--wide dr">
             <header className="dr-head">
@@ -131,17 +157,34 @@ export function DraftResults() {
                     <h1 className="tr-title">Draft results</h1>
                     <p className="tr-meta">{live ? 'Live draft,' : 'Autodrafted'} {formatLock(new Date(results.draftedAt))}</p>
                 </div>
-                <div className="dr-team">
-                    <Dropdown options={options} value={team} onChange={(v) => setTeam(String(v))} />
+                <div className="dr-tools">
+                    {!asBoard && !phone && (
+                        <div className="dr-team">
+                            <Dropdown options={options} value={team} onChange={(v) => setTeam(String(v))} />
+                        </div>
+                    )}
+                    {!phone && <SegmentedToggle size="sm" value={view} onChange={setView} options={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'List' }]} />}
                 </div>
             </header>
-            <p className="dr-rule">
-                {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']}
-                {!live &&
-                    ` Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit, membership.league.hardMode)}.`}
-            </p>
-            {rounds.length === 0 && <p className="tr-muted">This team didn't get any gymnasts in the draft.</p>}
-            {rounds.map(([round, picks]) => (
+            {!asBoard && !phone && rule}
+            {asBoard && (
+                <div>
+                    {bar}
+                    <DraftBoard teams={board.teams} rounds={board.rounds} cell={cell} totals={totals} myTeamId={mineId} onOpen={setSheet} />
+                    <div className="dr-rule--after">{rule}</div>
+                </div>
+            )}
+            {phone && (
+                <>
+                    <TeamTotals teams={board.teams} totals={totals} myTeamId={mineId}>{bar}</TeamTotals>
+                    {rule}
+                    <div className="dr-team">
+                        <Dropdown options={options} value={team} onChange={(v) => setTeam(String(v))} />
+                    </div>
+                </>
+            )}
+            {!asBoard && rounds.length === 0 && <p className="tr-muted">This team didn't get any gymnasts in the draft.</p>}
+            {!asBoard && rounds.map(([round, picks]) => (
                 <section key={round} aria-labelledby={`dr-round-${round}`}>
                     <h2 id={`dr-round-${round}`} className="tr-h2 dr-round">
                         Round {round}

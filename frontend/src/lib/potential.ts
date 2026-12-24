@@ -91,3 +91,17 @@ export function sidePotential(rosters: Gymnast[][], countScore: number, scores?:
     const events = Object.fromEntries(EVENTS.map((e) => [e, { score: sum((t) => t.events[e].score), unscored: sum((t) => t.events[e].unscored) }])) as Record<Event, { score: number; unscored: number }>;
     return { teams, events, total: sum((t) => t.total) };
 }
+
+export interface TeamTotal {
+    total: number;
+    /** How many gymnasts it's from. */
+    picks: number;
+    /** Only once the draft is over. Before that, whoever picked last looks ahead. Null too while a team has nothing to score. */
+    place: number | null;
+}
+
+/** Every team's potential, by team id. Teams that are level share a place. */
+export function teamTotals(ids: number[], roster: (id: number) => Gymnast[], countScore: number, scores: EventScores, done: boolean): Map<number, TeamTotal> {
+    const teams = ids.map((id) => ({ id, picks: roster(id).length, total: hundredths(teamPotential(roster(id), countScore, scores).total) }));
+    return new Map(teams.map(({ id, picks, total }) => [id, { total, picks, place: done && total > 0 ? 1 + teams.filter((t) => t.total > total).length : null }]));
+}
