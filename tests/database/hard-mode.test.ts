@@ -23,8 +23,10 @@ it('autodraft: your list still counts, and without one you get healthy gymnasts 
     const { league, other } = await setUp({ draft_style: 'autodraft', hard_mode: true, roster_size: 20 });
     await call(other.player, 'save_draft_list', other.id, [20, 40, 60]);
     await call(host, 'run_autodraft_now', league.id);
-    expect((await roster(t.db, other)).slice(0, 3)).toEqual([20, 40, 60]);
     const mine = await roster(t.db, league.host);
+    // The host picks first and at random, so now and then takes one of these before the list gets to it.
+    const left = [20, 40, 60].filter((id) => !mine.includes(id));
+    expect((await roster(t.db, other)).slice(0, left.length)).toEqual(left);
     expect(mine).toHaveLength(20);
     expect(mine.slice(0, 5)).not.toEqual(BEST);
     expect(await t.value("select count(*)::int from gymnasts where id = any($1) and injury_status <> 'healthy'", [mine])).toBe(0);
