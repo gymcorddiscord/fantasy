@@ -108,6 +108,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.193', date: '2026-12-25', changes: [
         'A league\u2019s draft pool can be a list of gymnasts. Its draft list, waivers and trades show only those.'
     ] },
+    { version: 'v0.3.192', date: '2026-12-25', designFixes: [
+        'When you add gymnasts to your draft list, the button at the bottom says Done with draft list, so it\u2019s clear it closes the list and doesn\u2019t add anyone.'
+    ] },
     { version: 'v0.3.191', date: '2026-12-25', designFixes: [
         'Toggles like Random or Set it myself no longer have an empty stretch on the right. On phones the options share the full width.',
         'On phones, the filter in Trades History no longer runs off the edge, and menus in the draft rules and league settings are as wide as the toggles.'
