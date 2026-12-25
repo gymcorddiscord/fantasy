@@ -158,7 +158,6 @@
 .cv .cv__off { color: var(--text-tertiary); cursor: default; }
 .cv input { appearance: none; display: grid; place-items: center; flex: none; width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 4px; cursor: inherit; }
 .cv input:checked { border-color: var(--text-primary); background: var(--text-primary); }
-.cv input:checked::after { content: ''; width: 5px; height: 9px; margin-top: -2px; border: solid var(--bg-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .cv input:disabled { opacity: 0.45; }
 .cv__foot { display: flex; align-items: center; gap: 16px; height: 32px; white-space: nowrap; }
 .cv__foot p { margin: 0; font-size: 14px; color: var(--text-secondary); }

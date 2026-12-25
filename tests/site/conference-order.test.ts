@@ -51,8 +51,9 @@ test('conferences: the four picked most, a line, then A to Z, in draft limits an
     await next.click();
     await next.click();
     await wizard.getByRole('button', { name: /^Autodraft/ }).click();
-    await wizard.getByLabel('Limit who can be drafted').check();
-    await wizard.getByRole('button', { name: 'Every school' }).click();
+    await wizard.getByText('Who can be drafted').click();
+    await wizard.getByRole('checkbox', { name: /^Only some schools/ }).click();
+    await page.locator('.pp').getByRole('tab', { name: 'Conference' }).click();
     const limits = page.getByRole('group', { name: 'Conferences' });
     await expect.poll(() => readOut(limits)).toEqual([...top, 'line', ...rest]);
     // The button names them in the same order, whichever was ticked first.

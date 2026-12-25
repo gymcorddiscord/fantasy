@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Gymnast } from '../../frontend/src/lib/api';
-import { checkPool, inPool, joinParts, partsOf, poolLabel, poolLimitReason, poolRule, poolWords, schoolClash, siteChoice } from '../../frontend/src/lib/draftPool';
+import { checkPool, inPool, joinParts, partsOf, poolLabel, poolLimitReason, poolRule, poolShort, poolWords, schoolClash, schoolsOf, siteChoice } from '../../frontend/src/lib/draftPool';
 
 const FRESHMEN = 'freshmen';
 const ONE_PER_SCHOOL = 'one_per_school';
@@ -74,4 +74,25 @@ it('a list of gymnasts leaves in only those, with the other parts on top', () =>
     expect(poolRule(`${list}+one_per_school`)).toBe('This league’s draft pool is a list of 2 gymnasts, and each team can have one gymnast per school');
     expect(poolWords(`freshmen+conference:SEC+${list}`)).toBe('SEC freshmen only, from a list of 2 gymnasts');
     expect(checkPool(list, [a, b, c], { rosterSize: 5, countScore: 1, teams: 2 }).text).toBe('There are only 2 gymnasts, and 2 teams of 5 need 10.');
+});
+
+it('single schools add up with divisions and conferences', () => {
+    const limit = 'conference:SEC+school:School 5';
+    expect([g(1), g(5), g(6)].map((x) => inPool(x, limit))).toEqual([true, true, false]);
+    expect(joinParts(partsOf(`freshmen+${limit}+one_per_school`))).toBe(`freshmen+${limit}+one_per_school`);
+    expect(schoolsOf([g(5), g(1), g(5)]).map((t) => t.shortName)).toEqual(['School 1', 'School 5']);
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `school:S${i}`).join('+');
+    expect(['school:Utah', 'school:LSU+school:Utah', `freshmen+${limit}`, many(4), many(5), `freshmen+${many(5)}`, `conference:SEC+${many(6)}+one_per_school`].map(poolLabel)).toEqual([
+        'Utah only',
+        'LSU and Utah only',
+        'SEC and School 5 freshmen only',
+        'S0, S1, S2 and S3 only',
+        'Gymnasts from 5 schools only',
+        'Freshmen from 5 schools only',
+        'Gymnasts from SEC and 6 other schools only, with one gymnast per school'
+    ]);
+    expect([null, 'one_per_school', 'freshmen+conference:SEC+one_per_school', many(3), 'division:I+conference:SEC+school:Utah', 'only:1,2'].map(poolShort)).toEqual(['Anyone', '1 per school', 'Freshmen, SEC, 1 per school', '3 schools', 'Division I and 2 more', 'List of 2']);
+    // Longer ones are cut down to fit one line.
+    expect(['division:I+conference:SEC+one_per_school', `${many(5)}+one_per_school`].map(poolShort)).toEqual(['Division I +1, 1 per school', '5 schools, 1 per school']);
+    expect(checkPool('school:School 5', [g(5), g(6)], { rosterSize: 5, countScore: 1, teams: 2 }).text).toBe('There are only 1 School 5 gymnasts, and 2 teams of 5 need 10.');
 });

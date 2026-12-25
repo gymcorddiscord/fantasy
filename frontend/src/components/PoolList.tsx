@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, TextField } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
-import { partsOf, PoolLimit, useDraftPool } from '../lib/draftPool';
+import { partsOf, PoolLimit, schoolName, tooManyToName, useDraftPool } from '../lib/draftPool';
 import { normalize } from '../lib/search';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { Dialog } from './Dialog';
@@ -9,7 +9,7 @@ import { PasteWords, usePasteList } from './DraftListPaste';
 import { FullScreen, PickPage, useCloseMenu } from './PickPage';
 
 const WORDS: PasteWords = {
-    placeholder: 'You can paste straight from a spreadsheet',
+    placeholder: 'Or paste from a spreadsheet',
     go: 'Use these gymnasts',
     add: (n) => `Use ${n} ${n === 1 ? 'gymnast' : 'gymnasts'}`,
     already: 'on the list',
@@ -142,12 +142,46 @@ function LookThrough({ ids, everyone, open, setOpen, onChange }: { ids: Set<numb
     );
 }
 
-/** For players: opens who's on the league's list, by school. Nothing when the league has no list. */
-export function SeePoolList({ limit }: { limit: PoolLimit }) {
+/** For players: opens who or which schools can be drafted, when that's too much for a sentence. */
+export function SeePool({ limit }: { limit: PoolLimit }) {
+    const p = partsOf(limit);
+    if (p.only) return <SeePoolList limit={limit} />;
+    return tooManyToName(p.schools) ? <SeeSchools schools={p.schools} /> : null;
+}
+
+function SeeSchools({ schools }: { schools: string[] }) {
+    const [open, setOpen] = useState(false);
+    const group = (title: string, on: string[]) =>
+        on.length > 0 && (
+            <dl>
+                <dt>{title}</dt>
+                {on.map((x) => (
+                    <dd key={x}>{schoolName(x)}</dd>
+                ))}
+            </dl>
+        );
+    return (
+        <>
+            <button type="button" className="pl__see" onClick={() => setOpen(true)}>
+                See which schools
+            </button>
+            {open && (
+                <Dialog open title="Draft pool" onClose={() => setOpen(false)}>
+                    <div className="pl__who">
+                        {group('Every school in', schools.filter((x) => !x.startsWith('school:')))}
+                        {group('Schools', schools.filter((x) => x.startsWith('school:')))}
+                    </div>
+                </Dialog>
+            )}
+        </>
+    );
+}
+
+/** Opens who's on the league's list, by school. */
+function SeePoolList({ limit }: { limit: PoolLimit }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const pool = useDraftPool(limit, open);
-    if (!partsOf(limit).only) return null;
     const wanted = normalize(query);
     const schools = new Map<string, Gymnast[]>();
     for (const g of (pool ?? []).filter((x) => normalize(`${x.firstName} ${x.lastName} ${x.team.shortName}`).includes(wanted)).sort((a, b) => a.team.shortName.localeCompare(b.team.shortName) || byName(a, b))) schools.set(g.team.shortName, [...(schools.get(g.team.shortName) ?? []), g]);

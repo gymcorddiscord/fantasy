@@ -20,10 +20,16 @@ test('a host pastes a list, changes it, and players see who is on it', async ({ 
     const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
     const s = page.getByRole('dialog').first();
     await s.getByRole('tab', { name: 'Draft', exact: true }).click();
-    await s.getByLabel('Limit who can be drafted').check();
-    await s.getByRole('tab', { name: 'My own list' }).click();
+    await s.getByText('Who can be drafted').click();
+    await s.getByRole('checkbox', { name: /^Only gymnasts on my list/ }).click();
     const save = s.getByRole('button', { name: 'Save changes' });
     await expect(save).toBeDisabled();
+    // Names still in the box: the folded line says why it can't be saved.
+    const row = s.locator('summary', { hasText: 'Who can be drafted' });
+    await s.getByLabel('Gymnast names, one per line').fill('Somebody');
+    await row.click();
+    await expect(row).toContainText('Names not added yet');
+    await row.click();
     // Copied from a spreadsheet, with a school name the site doesn't know, one typo and someone who isn't here.
     const box = s.getByLabel('Gymnast names, one per line');
     await box.fill([...gs.map((g, i) => `${i === 2 ? g.name.replace(/. /, ' ') : g.name}\tWCC`), 'Simone Biles\tWCC'].join('\n'));
@@ -55,9 +61,9 @@ test('a host pastes a list, changes it, and players see who is on it', async ({ 
     await s.getByRole('button', { name: 'Cancel' }).first().click();
     await expect(save).toBeEnabled();
     // The other way of limiting and back: the list is still there.
-    await s.getByRole('tab', { name: 'Class or school' }).click();
-    await expect(s.getByText('Every school')).toBeVisible();
-    await s.getByRole('tab', { name: 'My own list' }).click();
+    await s.getByRole('checkbox', { name: /^Only gymnasts on my list/ }).click();
+    await expect(s.getByText('33 gymnasts, enough')).toHaveCount(0);
+    await s.getByRole('checkbox', { name: /^Only gymnasts on my list/ }).click();
     await expect(s.getByText('33 gymnasts, enough for 3 teams of 10.')).toBeVisible();
     await save.click();
     const kept = gs.filter((_, i) => i !== 1).map((g) => g.id);
@@ -89,6 +95,7 @@ test('taking everyone off leaves the list open, and it can’t be saved', async 
     const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
     const s = page.getByRole('dialog').first();
     await s.getByRole('tab', { name: 'Draft', exact: true }).click();
+    await s.getByText('Who can be drafted').click();
     await s.getByRole('button', { name: 'See or change the list' }).click();
     const list = page.locator('.pp');
     for (const g of gs) await list.getByRole('checkbox', { name: g.name }).uncheck();
