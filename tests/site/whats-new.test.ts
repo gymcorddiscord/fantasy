@@ -89,7 +89,7 @@ test('never opens during a live draft, on any page', async ({ visit, db }) => {
     const soon = await addLeague(db, await before(db, 'Soon'), at('2026-12-28T17:10:00Z'));
     const later = await addLeague(db, await before(db, 'Later'), at('2027-01-05T01:00:00Z'));
     const room = await visit(`/leagues/${on.host.id}/draft`, on.host.player);
-    await room.getByRole('button', { name: 'Start the draft' }).click();
+    await room.getByRole('button', { name: 'Start draft' }).click();
     await room.getByRole('button', { name: 'Start now' }).click();
     await expect.poll(async () => (await db.query('select phase from live_drafts where league_id = $1', [on.id])).rows[0]?.phase).toBe('live');
     await Promise.all(

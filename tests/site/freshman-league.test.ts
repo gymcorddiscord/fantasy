@@ -63,7 +63,7 @@ test('a freshman league’s live draft goes by Level 10 high, to the end', async
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
     await realFreshmen(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
     const other = await visit(`/leagues/${rival.id}/draft`, rival.player);
     const picked = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);

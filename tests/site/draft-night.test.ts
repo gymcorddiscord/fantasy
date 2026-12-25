@@ -58,7 +58,7 @@ test('phones and laptops in one draft: a pause, an undo, a reload and a no-show'
     }
     const [host] = pages;
     await expect(host.getByRole('region', { name: 'Live draft' }).getByText('3 of 4')).toBeVisible();
-    await host.getByRole('button', { name: 'Start the draft' }).click();
+    await host.getByRole('button', { name: 'Start draft' }).click();
     await host.getByRole('button', { name: 'Start now' }).click();
     // Shorter turns than the site offers, so nobody waits long for the no-show.
     await expect.poll(async () => (await db.query('update live_drafts set seconds = 15 where league_id = $1', [league.id])).rowCount).toBe(1);

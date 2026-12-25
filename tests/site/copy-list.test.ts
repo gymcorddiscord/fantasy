@@ -94,12 +94,37 @@ test('someone just added can go straight to another spot', async ({ visit, db })
     await expect.poll(() => ids(db, to.host.id)).toEqual(range(61, 75));
 });
 
+test('the spot and Undo stay side by side, however long the name is', async ({ visit, db }) => {
+    const { me, to } = await twoLeagues(db);
+    await fill(db, to.host.id, 61, 66);
+    const page = await visit(`/leagues/${to.host.id}`, me);
+    await expect(page.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
+    await seeTips(db, me, ['draft-list-guide', 'live-draft-guide', 'switcher-tour']);
+    await page.reload();
+    await page.getByRole('button', { name: 'Add gymnasts' }).click();
+    await page.getByRole('button', { name: /^Add [A-Z]/ }).nth(2).click();
+    const middle = (selector: string) => page.locator(selector).evaluate((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
+    for (const name of ['Oaklie Deputy', 'Maximiliana Featherstonehaugh-Montgomery']) {
+        // Only on screen: the other tests share these gymnasts.
+        await page.locator('.spot__who b').evaluate((e, n) => (e.textContent = n), name);
+        expect(Math.abs((await middle('.spot .dl-rank')) - (await middle('.dl-status > button')))).toBeLessThan(1);
+        await fitsAcross(page);
+    }
+    // Typing a spot doesn't move Undo.
+    const left = () => page.locator('.dl-status > button').evaluate((e) => Math.round(e.getBoundingClientRect().left));
+    const before = await left();
+    await page.locator('.spot .dl-rank').click();
+    await expect(page.locator('.spot input')).toBeVisible();
+    expect(await left()).toBe(before);
+    expect(await problems(page)).toEqual([]);
+});
+
 test('during a live draft too, and the bar goes away by itself', async ({ visit, db }) => {
     const { me, to } = await twoLeagues(db);
     for (const n of ['Jo', 'Kim', 'Lee']) await addTeam(db, to, await addPlayer(db, n));
     await fill(db, to.host.id, 61, 75);
     const page = await visit(`/leagues/${to.host.id}/draft`, me);
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
     // On your own turn the buttons draft instead, so pick once first.

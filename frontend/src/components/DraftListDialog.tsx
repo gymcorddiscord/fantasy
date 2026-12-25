@@ -139,10 +139,12 @@ export function AddedSpot({ g, rank, count, onMove }: { g: Gymnast; rank: number
     const [moved, setMoved] = useState(false);
     return (
         <span className="spot" style={rankRoom(count())}>
-            <span>
-                {moved ? 'Moved' : 'Added'} {fullName(g)} to spot
+            <span className="spot__who">
+                {moved ? 'Moved' : 'Added'} <b>{fullName(g)}</b>
+            </span>{' '}
+            <span className="spot__place">
+                to spot <RankNumber key={g.id} rank={rank} count={count} name={fullName(g)} onMove={(to) => (setMoved(true), onMove(to))} />
             </span>
-            <RankNumber key={g.id} rank={rank} count={count} name={fullName(g)} onMove={(to) => (setMoved(true), onMove(to))} />
         </span>
     );
 }

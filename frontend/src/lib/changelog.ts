@@ -43,6 +43,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.188', date: '2026-12-25', fixes: [
         'On phones, scrolling with your thumb on the dots moved a gymnast by accident. Now a swipe there scrolls. To move someone, rest your finger on their dots for a moment, then drag.'
     ] },
+    { version: 'v0.3.187', date: '2026-12-25', designFixes: [
+        'On phones, the bar that says where a gymnast went on your draft list is tidy: her name on top, then her spot and Undo side by side.',
+        'On the Draft tab, Start draft and Share link each fit on one line on phones.',
+        'On phones, scores on your draft list no longer run into the school logo.'
+    ] },
     { version: 'v0.3.186', date: '2026-12-25', fixes: [
         'The guide to live drafts no longer opens on top of a league you just created. It waits until you\u2019re on the Draft tab.'
     ] },

@@ -47,7 +47,7 @@ test('in the live draft room, the host can switch between random and their own o
     await expect(page.getByRole('button', { name: /^Move Player.* up/ })).toBeDisabled();
     await page.getByRole('tab', { name: 'Random' }).click();
     await expect.poll(random).toBe(true);
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
 });

@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
 import { expect, fitsAcross, seeTips, test } from './fixtures';
@@ -47,9 +48,9 @@ test('the draft opens by itself for everyone waiting, also with a pop-up open', 
     const [waiting, busy, host] = [await visit(`/leagues/${jo.id}`, jo.player), await visit(`/leagues/${kim.id}`, kim.player), await visit(`/leagues/${league.host.id}`, league.host.player)];
     await busy.getByRole('button', { name: 'Pick my own' }).click();
     await expect(busy.getByRole('dialog')).toBeVisible();
-    await expect(waiting.getByRole('button', { name: 'Start the draft' })).toHaveCount(0);
+    await expect(waiting.getByRole('button', { name: 'Start draft' })).toHaveCount(0);
     // Ahead of time, starting asks first.
-    await host.getByRole('button', { name: 'Start the draft' }).click();
+    await host.getByRole('button', { name: 'Start draft' }).click();
     await expect(host.getByText(/It's earlier than planned/)).toBeVisible();
     await host.getByRole('button', { name: 'Start now' }).click();
     for (const page of [host, waiting, busy]) await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
@@ -135,7 +136,7 @@ test('during the draft, the link opens the draft room for players and tells anyo
     const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Lee'));
     await late.getByLabel('Team name').fill('Late Landers');
     const host = await visit(`/leagues/${league.host.id}`, league.host.player);
-    await host.getByRole('button', { name: 'Start the draft' }).click();
+    await host.getByRole('button', { name: 'Start draft' }).click();
     await host.getByRole('button', { name: 'Start now' }).click();
     await expect(host.getByRole('region', { name: 'On the clock' })).toBeVisible();
 
@@ -154,4 +155,65 @@ test('a league host who only hosts sees the countdown first, with the link', asy
     await expect(top.getByRole('button', { name: 'Share link' })).toBeVisible();
     await expect(page.getByText("You're hosting, not playing")).toHaveCount(0);
     await fitsAcross(page);
+});
+
+test('the league host\u2019s buttons keep their words on one line on small phones', async ({ visit, db }, info) => {
+    test.skip(info.project.name !== 'phone');
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, autodraft_start_at: await from(db, 600) });
+    await addTeam(db, league, await addPlayer(db, 'Jo'));
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 41) g', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    const start = page.getByRole('button', { name: 'Start draft' });
+    const share = page.getByRole('button', { name: 'Share link' });
+    /** 1, or 2 if its words wrap. */
+    const lines = (l: Locator) => l.evaluate((e) => {
+        const tops: number[] = [];
+        const words = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) {
+            const range = document.createRange();
+            range.selectNodeContents(words.currentNode);
+            tops.push(...[...range.getClientRects()].map((r) => r.bottom));
+        }
+        return Math.max(...tops) - Math.min(...tops) < 10 ? 1 : 2;
+    });
+    const top = (l: Locator) => l.evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    for (const width of [412, 360, 320]) {
+        await page.setViewportSize({ width, height: 780 });
+        for (const b of [start, share]) expect(await lines(b), `${width}px`).toBe(1);
+        expect(await top(start)).toBe(await top(share));
+        await fitsAcross(page);
+    }
+    await page.setViewportSize({ width: 360, height: 780 });
+    expect(await lines(page.getByRole('heading', { name: /^Your draft list/ }))).toBe(1);
+    if (process.env.SHOTS) for (const width of [360, 320]) { await page.setViewportSize({ width, height: 780 }); await page.screenshot({ path: `${process.env.SHOTS}/tab-${width}.png` }); }
+    // Text much bigger than usual: they stack, and the words still don't wrap.
+    await page.addStyleTag({ content: '.dw-hero .gds-button { font-size: 24px !important; }' });
+    expect(await top(share)).toBeGreaterThan(await top(start));
+    for (const b of [start, share]) expect(await lines(b)).toBe(1);
+    await fitsAcross(page);
+});
+
+test('on phones, scores on the draft list never touch the school logo, and stay under their events', async ({ visit, db }, info) => {
+    test.skip(info.project.name !== 'phone');
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, autodraft_start_at: await from(db, 600) });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 115) g', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await expect(page.locator('.dls__list li').first()).toBeVisible();
+    for (const width of [412, 390, 360, 340, 320]) {
+        await page.setViewportSize({ width, height: 780 });
+        const off = await page.evaluate(() => {
+            const box = (e: Element) => e.getBoundingClientRect();
+            const heads = [...document.querySelectorAll('.dls .ev-heads span')].map((e) => box(e).right);
+            return [...document.querySelectorAll('.dls__list li')].flatMap((li) => {
+                const logo = box(li.querySelector('.school-logo')!);
+                return [...li.querySelectorAll('.tr-g__evv')].flatMap((e, i) => {
+                    const score = box(e);
+                    const touches = score.left < logo.right && score.right > logo.left && score.top < logo.bottom - 1 && score.bottom > logo.top;
+                    return touches || Math.abs(score.right - heads[i]) > 1.5 ? [`${li.textContent} ${i}`] : [];
+                });
+            });
+        });
+        expect(off, `${width}px`).toEqual([]);
+        await fitsAcross(page);
+    }
 });

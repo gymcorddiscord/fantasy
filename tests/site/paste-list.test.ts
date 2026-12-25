@@ -128,7 +128,7 @@ test('in a live draft, pasted names stay while you look at another tab', async (
     for (const n of ['Jo', 'Kim', 'Lee']) await addTeam(db, league, await addPlayer(db, n));
     const gs = (await some(db, 40)).slice(30, 34);
     const page = await visit(`/leagues/${id}/draft`, me);
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
     const tab = (name: RegExp) => page.getByRole('tab', { name }).or(page.getByRole('button', { name })).first();

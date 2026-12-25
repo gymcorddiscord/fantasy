@@ -19,7 +19,7 @@ async function underWay(db: any, visit: any, settings: object = {}) {
     }
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g - 60 from generate_series(61, 75) g', [league.host.id]);
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
     return { league, teams, page };

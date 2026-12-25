@@ -11,7 +11,7 @@ async function paused(db: any, visit: any, picks: number) {
     const team = await addTeam(db, league, jo);
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g - 60 from generate_series(61, 75) g', [league.host.id]);
     const page = await visit(`/leagues/${league.host.id}/draft`, host);
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
     for (let i = 0; i < picks; i++) await db.query('select live_draft_autopick($1)', [league.id]);
@@ -84,7 +84,7 @@ test('a canceled draft can start again right away, and settings don’t give it 
     await expect(box).toBeVisible();
     await expect(box.getByRole('button', { name: /^Save/ })).toBeDisabled();
     await page.goto(`/fantasy/#/leagues/${league.host.id}`);
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     const now = page.getByRole('button', { name: 'Start now' });
     await now.or(page.getByRole('region', { name: 'On the clock' })).first().waitFor();
     if (await now.isVisible()) await now.click();
@@ -97,7 +97,7 @@ test('on a phone, the question to pause stays when a pick comes in', async ({ vi
     const league = await addLeague(db, host, { draft_style: 'live', draft_order: 'snake', random_draft_order: false, autodraft_start_at: '2026-12-28T17:00:00Z' });
     await addTeam(db, league, await addPlayer(db, 'Jo'));
     const page = await visit(`/leagues/${league.host.id}/draft`, host);
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
     const clock = page.getByRole('region', { name: 'On the clock' });
     await expect(clock).toContainText('Your pick');

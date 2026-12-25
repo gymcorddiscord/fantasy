@@ -247,7 +247,7 @@ function StartDraft({ league, draft, here, early, sure, setSure, onSetTime }: { 
         );
     const start = (
         <Button variant={onSetTime || (early && away > 0) ? 'secondary' : 'primary'} disabled={busy} onClick={() => (away > 0 || early ? setSure(true) : draft.start())}>
-            Start the draft
+            Start draft
         </Button>
     );
     return (
