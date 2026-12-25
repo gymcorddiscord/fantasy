@@ -947,3 +947,19 @@
 .lu-head-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* Room for the change, so it isn't cut off at the edge of the column. */
 .lu-head-name .lu-proj { margin-right: 56px; }
+
+/* ---- My order ---- */
+.lu-toolbar__note { display: grid; }
+.lu-toolbar__note span { line-height: 18px; white-space: nowrap; }
+@media (max-width: 340px) { .lu-toolbar .gds-dropdown__trigger { min-width: 0; width: 140px; gap: 8px; padding-inline: 12px; } }
+.gymnast-order__hint { flex: none; margin: 0; padding: 4px 12px 12px; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.gymnast-order.league-sheet .dl-rows { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-right: 0; padding-right: 0; }
+.gymnast-order .dl-rows li { background: none; padding: 6px 0 6px 4px; }
+.gymnast-order .dl-rows .tr-g__sub { font-size: 12px; }
+.lu-toolbar .gds-dropdown__item:has(.lu-own-order) { margin-top: 8px; position: relative; }
+.lu-toolbar .gds-dropdown__item:has(.lu-own-order)::before { content: ''; position: absolute; inset: -5px 8px auto; border-top: 1px solid var(--border-default); }
+/* On computers it's a pop-up, and long lists scroll inside it. */
+.gymnast-order:not(.league-sheet) .dl-rows { min-height: 0; }
+/* The lines between rows start under the title, like the dots. */
+.gymnast-order:not(.league-sheet) .dl-rows li { position: relative; border-bottom: 0; }
+.gymnast-order:not(.league-sheet) .dl-rows li::after { content: ''; position: absolute; left: 12px; right: 0; bottom: 0; border-top: 1px solid var(--border-subtle); }

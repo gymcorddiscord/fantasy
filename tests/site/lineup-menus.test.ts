@@ -26,7 +26,8 @@ test('Every choice in the Lineups menus has an icon, and the menus fit narrow ph
 
     const dropdown = page.locator('.lu-toolbar .gds-dropdown__trigger');
     await dropdown.click();
-    await everyChoiceHasAnIcon(page.getByRole('option'), 8);
+    await everyChoiceHasAnIcon(page.getByRole('option'), 9);
+    await expect(page.getByRole('option').last()).toHaveText('My order');
     expect((await page.getByRole('option').allInnerTexts()).slice(0, 3)).toEqual(['Average', 'NQS (last season)', 'Median']);
     // The longest choice still leaves room for the buttons beside it.
     await page.getByRole('option', { name: 'NQS (last season)' }).click();
