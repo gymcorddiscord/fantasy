@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.206', date: '2026-12-25', changes: [
+        'Site admins who play in a league no longer get the Host tab in Trades there. Only the league host can move gymnasts on other teams.'
+    ] },
     { version: 'v0.3.205', date: '2026-12-25', changes: [
         'In Duel leagues, the Leaderboard shows the pairs before Week 1 too.',
         'Before Week 1, the example on Analytics matches your league: your pair in Duel, your side in Versus.'
