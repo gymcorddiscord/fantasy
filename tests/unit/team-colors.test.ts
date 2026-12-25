@@ -30,11 +30,21 @@ describe('team colors', () => {
         }
     });
 
-    it('turn the league icon black or white when the two are too close to tell apart', () => {
+    it('stay as picked on the league icon, unless the icon would vanish', () => {
+        for (const [a, b] of [['tan', 'purple'], ['gold', 'purple'], ['yellow', 'purple'], ['red', 'blue'], ['red', 'green'], ['navy', 'gold'], ['red', 'black']]) {
+            expect(iconOn(hex(a), hex(b))).toBe(hex(a));
+            expect(iconOn(hex(b), hex(a))).toBe(hex(b));
+        }
         expect(iconOn(hex('navy'), hex('black'))).toBe('#f5f5fa');
-        expect(iconOn(hex('red'), hex('blue'))).toBe('#f5f5fa');
         expect(iconOn(hex('gold'), hex('yellow'))).toBe('#14141f');
-        expect(iconOn(hex('navy'), hex('gold'))).toBe(hex('navy'));
-        expect(iconOn(hex('red'), hex('black'))).toBe(hex('red'));
+        // Every pair where the icon changes color, both ways round.
+        const names = TEAM_COLOR_SWATCHES.map((s) => s.token);
+        const changed = (a: string, b: string) => iconOn(hex(a), hex(b)) !== hex(a);
+        const pairs = names.flatMap((a, i) => names.slice(i + 1).filter((b) => changed(a, b) || changed(b, a)).map((b) => `${a} ${b}`));
+        expect(pairs).toEqual([
+            'maroon brown', 'maroon forest', 'maroon royal', 'maroon navy', 'maroon grape', 'yellow gold',
+            'brown forest', 'brown royal', 'brown navy', 'brown grape', 'brown black', 'forest royal', 'forest grape',
+            'royal navy', 'royal grape', 'navy grape', 'navy black', 'grape black'
+        ]);
     });
 });

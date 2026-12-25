@@ -43,6 +43,12 @@ test('someone joining sees the icon in their colors and can swap them', async ({
     await expect(badge).toHaveCSS('color', 'rgb(1, 31, 91)');
     await page.getByRole('button', { name: 'Swap colors' }).click();
     await expect(badge).toHaveCSS('background-color', 'rgb(1, 31, 91)');
+    // Two bright colors stay as picked, both ways round.
+    await pickColors(page, 'Tan', 'Purple');
+    await expect(badge).toHaveCSS('color', 'rgb(179, 163, 105)');
+    await expect(badge).toHaveCSS('background-color', 'rgb(139, 92, 246)');
+    await page.getByRole('button', { name: 'Swap colors' }).click();
+    await expect(badge).toHaveCSS('color', 'rgb(139, 92, 246)');
     // The button stays on the screen however short it is, and however many colors show.
     await page.setViewportSize({ width: 375, height: 560 });
     await expect(page.getByRole('button', { name: 'Join league' })).toBeInViewport({ ratio: 1 });

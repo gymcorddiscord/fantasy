@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.185', date: '2026-12-25', fixes: [
+        'League icons now keep both colors you pick, like purple and gold. The icon only turns black or white when it would disappear, like navy on black.'
+    ] },
     { version: 'v0.3.184', date: '2026-12-25', changes: [
         'Gymnast stats has Change view: tick what you want to see, and the table changes as you go. Your picks are still there next time.',
         'On a computer, up to four stats fit side by side for every event. Tap Reset view to go back to how it started.',
