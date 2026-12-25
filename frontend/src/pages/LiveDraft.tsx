@@ -383,7 +383,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     /** Something that affects everyone, waiting for a second tap at the bottom of the screen. */
-    const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' | 'cancel' } | { kind: 'clear' | 'dropPaste'; go: () => void } | { kind: 'pickFor'; g: Gymnast } | null>(null);
+    const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' | 'cancel' } | { kind: 'clear' | 'dropPaste'; go: () => void } | null>(null);
     /** Working on your draft list before the draft starts. */
     const [prepping, setPrepping] = useState(false);
     /** Just put on your draft list: her spot shows at the bottom for a moment, to change it. */
@@ -718,7 +718,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         </button>
     );
     const lastName = lastG ? `${lastG.firstName} ${lastG.lastName}` : 'The gymnast';
-    const askBar = ask && (ask.kind !== 'pickFor' || onClock) && {
+    const askBar = ask && {
         undo: {
             title: 'Undo the last pick?',
             text: `${lastName} goes back to the draft pool. The draft pauses, and ${last?.teamId === myTeamId ? 'you pick' : `${lastTeam?.name ?? 'the team'} picks`} again.`,
@@ -733,13 +733,6 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             no: 'Keep the draft',
             yes: n === 0 ? 'Cancel the draft' : `Throw out ${n} pick${n === 1 ? '' : 's'}`,
             go: () => void draft.cancel?.().then((ok) => ok && membership && syncDiscord(membership.leagueId))
-        },
-        pickFor: {
-            title: `Pick for ${onClock?.name}?`,
-            text: ask.kind === 'pickFor' ? `${onClock?.name} gets ${ask.g.firstName} ${ask.g.lastName}.` : '',
-            no: 'Cancel',
-            yes: ask.kind === 'pickFor' ? `Draft ${ask.g.lastName}` : '',
-            go: () => ask.kind === 'pickFor' && pick(ask.g)
         },
         clear: {
             title: 'Clear your draft list?',
@@ -801,8 +794,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             onSave={playing ? toggleList : undefined}
             rostered={taken}
             draftedBy={draftedBy}
-            // A host can pick for others between turns, so they see everyone then.
-            myTeam={isHost && !myTurn && !practice ? undefined : myPicks}
+            myTeam={myPicks}
             selected={new Set(selected ? [selected.id] : [])}
             onToggle={(g) => setSelected((cur) => (cur?.id === g.id ? null : g))}
             onOpen={setSheet}
@@ -855,18 +847,6 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         <Button variant={myTurn || sheetListed ? 'secondary' : 'primary'} onClick={() => toggleList(sheet)}>
                             {sheetListed ? 'Take off draft list' : 'Add to draft list'}
                         </Button>
-                        {!myTurn && isHost && onClock && (
-                            <Button
-                                variant="secondary"
-                                disabled={busy}
-                                onClick={() => {
-                                    setSheet(null);
-                                    askFirst({ kind: 'pickFor', g: sheet });
-                                }}
-                            >
-                                Pick for {onClock.name}
-                            </Button>
-                        )}
                         {myTurn && (
                             <Button className="ld-arm" disabled={paused || busy} onClick={() => pick(sheet)}>
                                 Draft {sheet.lastName}
@@ -1057,11 +1037,6 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     <div className="ld-pickbar__in">
                         <GymnastLine g={selected} onOpen={setSheet} aaTotal injuryIcon />
                         <div className="ld-pickbar__btns">
-                            {!myTurn && isHost && onClock && (
-                                <Button variant="secondary" className="ld-arm" disabled={busy} onClick={() => pick(selected)}>
-                                    Pick for {onClock.name}
-                                </Button>
-                            )}
                             {playing && (
                                 <button
                                     type="button"

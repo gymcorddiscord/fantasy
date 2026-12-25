@@ -107,6 +107,28 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
     // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
     const evScores = (stats ? EVENTS.filter((e) => scores[e] != null || (g.events[e] && stats.unit)) : g.events.allAround || total != null ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, scores[e]] as const);
     const columns = event === 'all' && evScores.length > 0 && (stats ? !stats.single : !oneScore);
+    // The icons follow the last word, also when a long name takes two lines.
+    const name = (
+        <>
+            <span className="tr-g__who">
+                {g.firstName} {g.lastName}
+            </span>
+            {((injuryIcon && injured) || listed) && (
+                <span className="tr-g__marks" aria-hidden="true">
+                    {injuryIcon && injured && (
+                        <span className="tr-g__mark tr-g__mark--injured" title={injuryLabel(g.injuryStatus, g.injuryNote)}>
+                            <InjuryIcon size={15} />
+                        </span>
+                    )}
+                    {listed && (
+                        <span className="tr-g__mark tr-g__mark--listed" title="On your draft list">
+                            <DraftIcon name="bookmark" size={14} />
+                        </span>
+                    )}
+                </span>
+            )}
+        </>
+    );
     return (
         <span className="tr-g">
             <SchoolLogo team={g.team} size={26} />
@@ -114,25 +136,13 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                 <span className="tr-g__line">
                     {onOpen ? (
                         <button type="button" className="tr-g__name tr-linkish" onClick={() => onOpen(g)}>
-                            {g.firstName} {g.lastName}
+                            {name}
                         </button>
                     ) : (
-                        <span className="tr-g__name">
-                            {g.firstName} {g.lastName}
-                        </span>
+                        <span className="tr-g__name">{name}</span>
                     )}
-                    {injuryIcon && injured && (
-                        <span className="tr-g__mark tr-g__mark--injured" title={injuryLabel(g.injuryStatus, g.injuryNote)}>
-                            <InjuryIcon size={15} />
-                            <span className="sr-only">Injured</span>
-                        </span>
-                    )}
-                    {listed && (
-                        <span className="tr-g__mark tr-g__mark--listed" title="On your draft list">
-                            <DraftIcon name="bookmark" size={14} />
-                            <span className="sr-only">On your draft list</span>
-                        </span>
-                    )}
+                    {injuryIcon && injured && <span className="sr-only">Injured</span>}
+                    {listed && <span className="sr-only">On your draft list</span>}
                 </span>
                 {statsHidden ? (
                     <span className="tr-g__sub tr-g__sub--who">
@@ -975,7 +985,8 @@ export function FreeAgentPicker({
                                 </li>
                             );
                         }
-                        if (onSave && !drafting) {
+                        // In a draft between your turns, or for a host without a team: a tap shows her stats.
+                        if ((onSave || inRoom) && !drafting) {
                             const saved = Boolean(draftList?.has(g.id));
                             const name = `${g.firstName} ${g.lastName}`;
                             return (
@@ -983,16 +994,18 @@ export function FreeAgentPicker({
                                     {/* Her name is the button for keyboards and screen readers. This makes the rest of the row work too. */}
                                     <button type="button" className="tr-pick__hit" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(g)} />
                                     <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} stats={statsFor(g)} onOpen={onOpen} />
-                                    <button
-                                        type="button"
-                                        className={`tr-pick__save${saved ? ' tr-pick__save--on' : ''}`}
-                                        aria-pressed={saved}
-                                        aria-label={`${name} on your draft list`}
-                                        title={saved ? 'Take off draft list' : 'Add to draft list'}
-                                        onClick={() => onSave(g)}
-                                    >
-                                        <DraftIcon name={saved ? 'bookmark' : 'bookmarkOutline'} size={22} />
-                                    </button>
+                                    {onSave && (
+                                        <button
+                                            type="button"
+                                            className={`tr-pick__save${saved ? ' tr-pick__save--on' : ''}`}
+                                            aria-pressed={saved}
+                                            aria-label={`${name} on your draft list`}
+                                            title={saved ? 'Take off draft list' : 'Add to draft list'}
+                                            onClick={() => onSave(g)}
+                                        >
+                                            <DraftIcon name={saved ? 'bookmark' : 'bookmarkOutline'} size={22} />
+                                        </button>
+                                    )}
                                 </li>
                             );
                         }
@@ -1331,8 +1344,10 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                                                         .map((i) => (
                                                             <li key={i.gymnast.id + i.action} className={`tr-tx__item tr-tx__item--${i.action}`}>
                                                                 <span className={`tr-sign tr-sign--${i.action}`}>{i.action === 'add' ? '+' : '−'}</span>
-                                                                {i.gymnast.name}
-                                                                <span className="tr-muted"> · {i.gymnast.school}</span>
+                                                                <span className="dotted">
+                                                                    <span>{i.gymnast.name}</span>
+                                                                    <span className="tr-muted">{i.gymnast.school}</span>
+                                                                </span>
                                                             </li>
                                                         ))}
                                                 </ul>

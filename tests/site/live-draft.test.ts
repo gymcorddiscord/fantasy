@@ -61,19 +61,37 @@ test('your draft list works from the waiting page to your pick', async ({ visit,
     await page.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
     await expect.poll(picks).toBe(1);
 
-    // Undo and picking for someone both ask first. Only the host can do them.
+    // Undo asks first, and only the host can do it.
     await expect(jo.getByRole('button', { name: 'Undo last pick' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Undo last pick' }).click();
     await page.getByRole('button', { name: 'Keep the pick' }).click();
     expect(await picks()).toBe(1);
     await page.locator('.tr-fa .tr-g__name').first().click();
-    await page.getByRole('button', { name: /^Pick for/ }).click();
+    // On someone else's turn the host can't pick for them.
+    await expect(page.getByRole('dialog').getByRole('button', { name: /draft list$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Pick for|Draft [A-Z])/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await picks()).toBe(1);
-    await page.getByRole('region', { name: /^Pick for/ }).getByRole('button', { name: /^Draft/ }).click();
-    await expect.poll(picks).toBe(2);
     await page.getByRole('button', { name: 'Undo last pick' }).click();
     await page.getByRole('button', { name: 'Undo the pick' }).click();
-    await expect.poll(picks).toBe(1);
+    await expect.poll(picks).toBe(0);
+});
+
+test('a host without a team runs the draft but picks for nobody', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2026-12-28T17:00:00Z', up_count: 2, count_score: 1 });
+    for (const name of ['Jo', 'Kim']) await addTeam(db, league, await addPlayer(db, name));
+    await db.query('delete from league_members where id = $1', [league.host.id]);
+    const { rows } = await db.query(`insert into league_members (league_id, user_id, team_name, is_playing) values ($1, $2, 'League host', false) returning id`, [league.id, league.host.player.id]);
+    const page = await visit(`/leagues/${rows[0].id}/draft`, league.host.player);
+    await page.getByRole('button', { name: 'Start draft' }).click();
+    await page.getByRole('button', { name: 'Start now' }).click();
+    await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo last pick' })).toBeVisible();
+    // A tap anywhere on a row shows her stats, and nothing there picks her.
+    await page.locator('.tr-fa .tr-pick__hit').first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Pick for|Draft [A-Z]|Choose )/ })).toHaveCount(0);
 });
 
 test('in a Duel league, everyone sees their partner from the first pick on', async ({ visit, db }, info) => {

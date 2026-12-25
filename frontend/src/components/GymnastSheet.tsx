@@ -133,10 +133,10 @@ export function GymnastSheet({
                                 <GymnastFactIcons gymnastId={gymnast.id} facts={facts} statsHidden={statsHidden} />
                             </span>
                         </div>
-                        <div className="gsheet__meta">
-                            {gymnast.team.name}
-                            {gymnast.classYear ? ` · ${classLabel(gymnast)}` : ''}
-                            {events.length > 0 ? ` · ${events.length === 4 ? 'All-around' : events.map((e) => EVENT_SHORT[e]).join(' ')}` : ''}
+                        <div className="gsheet__meta dotted">
+                            <span>{gymnast.team.name}</span>
+                            {gymnast.classYear && <span>{classLabel(gymnast)}</span>}
+                            {events.length > 0 && <span className="keep">{events.length === 4 ? 'All-around' : events.map((e) => EVENT_SHORT[e]).join(' ')}</span>}
                         </div>
                         {gymnast.injuryStatus !== 'healthy' && <Injury status={gymnast.injuryStatus} note={gymnast.injuryNote} />}
                     </div>

@@ -15,6 +15,10 @@ test('the front page answers questions, and the footer has the other pages', asy
     const footer = page.getByRole('contentinfo');
     await expect(footer.getByRole('navigation', { name: 'Resources' }).getByRole('link')).toHaveText(['Add to your phone']);
     await expect(footer.getByRole('navigation', { name: 'About' }).getByRole('link')).toHaveText(['Why Gymcord Fantasy?', 'FAQ', 'Updates', 'Credits', 'Terms & Privacy']);
+    // Every link stays on one line, also on a small phone.
+    for (const link of await footer.getByRole('listitem').getByRole('link').all()) {
+        expect(await link.evaluate((a) => { const r = document.createRange(); r.selectNodeContents(a.lastChild!); return r.getClientRects().length; }), await link.innerText()).toBe(1);
+    }
 });
 
 test('Gymnast stats are for members, and an old link to them asks for a login', async ({ visit, db }) => {

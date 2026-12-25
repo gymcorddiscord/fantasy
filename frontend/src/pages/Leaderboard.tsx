@@ -195,15 +195,15 @@ export function Leaderboard() {
                                     <span className="lb-card__name">
                                         <TeamBadge color1={row.team.color1} color2={row.team.color2} size="sm" />
                                         <span className="lb-ellipsis">{row.team.teamName}<NoLineupMark show={missing.has(row.team.memberId)} you={row.team.memberId === membership.id} /></span>
-                                        {removed(row.team.memberId) && <span className="lb-you">Removed</span>}
                                     </span>
+                                    {removed(row.team.memberId) && <span className="lb-you lb-card__gone">Removed</span>}
                                     {grouped && <span className="lb-card__sub">{row.team.ownerName} · {groupName(row.team.memberId)}</span>}
-                                    <span className="lb-card__sub">
-                                        {!grouped && row.team.ownerName}
+                                    <span className="lb-card__sub dotted">
+                                        {!grouped && <span>{row.team.ownerName}</span>}
                                         {!practice && (
-                                            <>
-                                                {!grouped && ' · '}Week {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
-                                            </>
+                                            <span className="keep">
+                                                Week {week} <span className="lb-num">{row.week ? fmtScore(row.week.total) : '0.000'}</span>
+                                            </span>
                                         )}
                                     </span>
                                     {row.droppedWeek !== null && <span className="lb-card__sub">Drops Week {row.droppedWeek}</span>}

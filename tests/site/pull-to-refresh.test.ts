@@ -171,6 +171,9 @@ test.describe('before the season', () => {
         const order = async () => (await db.query('select gymnast_id from draft_list_entries where league_member_id = $1 order by rank', [l.host.id])).rows.map((r) => Number(r.gymnast_id));
         await expect.poll(async () => (await order())[0]).not.toBe(1);
         await db.query('delete from draft_list_entries where league_member_id = $1 and gymnast_id = 4', [l.host.id]);
+        // On a short screen the drag also scrolled the page, and only the top of a page refreshes.
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(300);
         await swipe(page, 260, 250);
         await expect(rows).toHaveCount(2);
         await settled(page);

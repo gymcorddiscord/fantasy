@@ -190,7 +190,7 @@ export function LeagueInfo() {
                         <AnnounceCard title="Looking for players?" onOpen={() => openSettings('announce')} onDismiss={closeCard} />
                     ))}
                     {channelUrl && (
-                        <a className="gds-button gds-button--tertiary" href={channelUrl} target="_blank" rel="noreferrer">
+                        <a className="gds-button gds-button--secondary" href={channelUrl} target="_blank" rel="noreferrer">
                             Open league channel
                         </a>
                     )}
@@ -350,8 +350,10 @@ export function LeagueInfo() {
                             <span className="li-teams__text">
                                 <span className="li-teams__name">{t.teamName}</span>
                                 <span className="li-teams__owner">
-                                    {t.ownerName}
-                                    {groupLabel(groups, teams, t.memberId) && ` · ${groupLabel(groups, teams, t.memberId)}`}
+                                    <span className="dotted">
+                                        <span>{t.ownerName}</span>
+                                        {groupLabel(groups, teams, t.memberId) && <span>{groupLabel(groups, teams, t.memberId)}</span>}
+                                    </span>
                                     {t.userId === league.commissionerId && <span className="li-host">League host</span>}
                                     {inactive.of(t.memberId)?.removed && <span className="li-host">Removed</span>}
                                 </span>

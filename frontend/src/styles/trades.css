@@ -220,7 +220,6 @@
 .tr-swap__side .tr-g__evs { margin-left: 36px; }
 /* Narrow columns (league host move dialog, request tickets): scores always go under the name. */
 .tr-move .tr-g__evs, .tq-side .tr-g__evs { width: 100%; padding-left: 36px; justify-content: start; grid-template-columns: repeat(4, auto); }
-.tr-move .tr-g__ev, .tq-side .tr-g__ev { align-items: flex-start; }
 .tr-move .tr-g__text, .tq-side .tr-g__text { min-width: 0; }
 
 /* Tabs scroll sideways on phones instead of widening the page */

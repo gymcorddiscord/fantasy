@@ -429,9 +429,9 @@ export function LeagueSettingsDialog({
                                 <li key={t.memberId}>
                                     <span className="ls-order__n">{i + 1}</span>
                                     <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
-                                    <span className="ls-order__name">
-                                        {t.teamName}
-                                        <span className="ls-fine"> · {t.ownerName}</span>
+                                    <span className="ls-order__name dotted">
+                                        <span>{t.teamName}</span>
+                                        <span className="ls-fine">{t.ownerName}</span>
                                     </span>
                                     <button type="button" aria-label={`Move ${t.teamName} up`} disabled={i === 0} onClick={() => moveTeam(i, -1)}>
                                         ↑

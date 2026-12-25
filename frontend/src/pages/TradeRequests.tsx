@@ -4,7 +4,7 @@
  * approves or declines; an approved request is one atomic trade in History.
  */
 import { useEffect, useState } from 'react';
-import { Button, Dialog, TextField } from 'gymcord-design-system';
+import { Button, Dialog, SwapIcon, TextField } from 'gymcord-design-system';
 import { Gymnast, LeagueMembership } from '../lib/api';
 import { schoolClash, schoolmate } from '../lib/draftPool';
 import { fmtScore } from '../lib/lineups';
@@ -46,9 +46,7 @@ function RequestTicket({ req, onOpen, stack }: { req: TradeRequest; onOpen?: (g:
                 )}
             </div>
             <span className="tq-arrow" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 8h14l-4-4M20 16H6l4 4" />
-                </svg>
+                <SwapIcon size={20} />
             </span>
             <div className="tq-side tq-side--in">
                 <span className="tq-side__label">Joins from the draft pool</span>

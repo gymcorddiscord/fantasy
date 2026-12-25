@@ -98,7 +98,9 @@ test('you choose what the picture shows', async ({ visit, db }) => {
     const picture = share.locator('.si__image');
     const height = () => picture.evaluate((i: HTMLImageElement) => i.naturalHeight);
     await expect(picture).toHaveAttribute('alt', /scoring potential by average [\d.]+, 1st in the league/);
-    const [full, top] = [await height(), (await share.getByRole('button', { name: 'NQS' }).boundingBox())!.y];
+    // How far the choices are below the picture's place, also when the pop-up has scrolled.
+    const below = async () => (await share.getByRole('button', { name: 'NQS' }).boundingBox())!.y - (await share.locator('.si__stage').boundingBox())!.y;
+    const [full, top] = [await height(), await below()];
 
     await share.getByRole('button', { name: 'NQS' }).click();
     await expect(picture).toHaveAttribute('alt', 'Host Team: scoring potential by NQS 79.20, 1st in the league.');
@@ -112,7 +114,7 @@ test('you choose what the picture shows', async ({ visit, db }) => {
     await share.getByRole('switch', { name: 'Highlights' }).click();
     await expect.poll(height).toBeLessThan(full);
     // The choices stay where they are while the picture changes size.
-    expect((await share.getByRole('button', { name: 'NQS' }).boundingBox())!.y).toBeCloseTo(top, 0);
+    expect(await below()).toBeCloseTo(top, 0);
     await fitsAcross(page);
 
     // The roster picture has names, schools and event totals: nothing else to turn off.
