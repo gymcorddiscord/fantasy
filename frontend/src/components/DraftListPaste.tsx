@@ -55,12 +55,12 @@ export function LeavePaste({ words, onBack, onLeave, onAdd }: { words: Pick<Past
 }
 
 /** The box to paste in, with the cursor already there. */
-export function PasteBox({ text, onChange, placeholder }: { text: string; onChange: (text: string) => void; placeholder: string }) {
+export function PasteBox({ text, onChange, placeholder, rows = 8 }: { text: string; onChange: (text: string) => void; placeholder: string; rows?: number }) {
     const ref = useRef<HTMLDivElement>(null);
     useEffect(() => ref.current?.querySelector('textarea')?.focus(), []);
     return (
         <div ref={ref} className="dl-paste__box">
-            <TextField label="Gymnast names, one per line" value={text} onChange={onChange} multiline rows={8} placeholder={placeholder} />
+            <TextField label="Gymnast names, one per line" value={text} onChange={onChange} multiline rows={rows} placeholder={placeholder} />
         </div>
     );
 }
@@ -80,6 +80,8 @@ interface PasteOptions {
     /** Asks in its own way before the names are thrown away, then runs what it was given. */
     askLeave?: (go: () => void) => void;
     words?: PasteWords;
+    /** A lower box, where a list below it matters more. */
+    rows?: number;
 }
 
 /** Paste names to add them all at once, in the order pasted. One tap adds them, unless a name needs a decision. */
@@ -161,7 +163,7 @@ export function usePasteList(options: PasteOptions) {
         body = (
             <>
                 {leavesOut(poolLimit) && <p>This league’s draft pool is {poolWho(poolLimit)}, so other names won’t match.</p>}
-                <PasteBox text={text} onChange={setText} placeholder={words.placeholder} />
+                <PasteBox text={text} onChange={setText} placeholder={words.placeholder} rows={options.rows} />
                 {failed && <p className="tr-error" role="alert">The gymnasts didn’t load. Try again.</p>}
             </>
         );

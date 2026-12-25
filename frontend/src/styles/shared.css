@@ -368,7 +368,7 @@ img.school-logo {
 @media (min-width: 761px) { .gds-segmented { width: fit-content; } }
 /* Phones: a toggle or menu on its own line is as wide as the fields around it. */
 @media (max-width: 760px) {
-    :is(.ls, .ls-field, .toggle-block:not(.cl-inline), .tr-tabs, .tr-history__filters) .gds-segmented { display: flex; width: 100%; box-sizing: border-box; }
+    :is(.ls, .ls-field, .tg__use, .toggle-block:not(.cl-inline), .tr-tabs, .tr-history__filters) .gds-segmented { display: flex; width: 100%; box-sizing: border-box; }
     :is(.ls, .ls-field, .tr-tabs, .tr-history__filters) .gds-segmented .gds-segmented__item { padding-inline: 4px; }
     /* Tabs of very different lengths: the same space around each word, instead of equal tabs. */
     :is(.ls > .gds-segmented, .tr-tabs, .tr-history__filters) .gds-segmented__item { flex: 1 1 auto; }

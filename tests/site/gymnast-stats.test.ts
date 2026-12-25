@@ -242,7 +242,8 @@ test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) =
     const [one, two] = rows.map((r) => r.name);
     const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
     await page.getByRole('button', { name: 'More options' }).click();
-    await page.getByRole('menuitem', { name: 'Hide taken gymnasts' }).click();
+    await page.getByRole('menuitem', { name: 'Paste a list' }).click();
+    await page.getByText('Hide these', { exact: true }).click();
     await page.getByLabel(/^Gymnast names/).fill(`1. ${one}\n2) ${two}\nZzyzx Qwertyuiop`);
     await page.getByRole('button', { name: 'Hide these gymnasts' }).click();
     await expect(page.getByText('No match for "Zzyzx Qwertyuiop"')).toBeVisible();
@@ -262,6 +263,70 @@ test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) =
     await expect(page.getByRole('button', { name: /taken gymnasts? hidden/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Undo' }).last().click();
     await expect(page.getByRole('button', { name: '1 taken gymnast hidden' })).toBeVisible();
+});
+
+test('a pasted list shows only those gymnasts, injured ones too, until it is cleared', async ({ visit, db }) => {
+    const alone = `active and (select count(*) from gymnasts x where x.first_name = g.first_name and x.last_name = g.last_name) = 1`;
+    const { rows: picked } = await db.query(`select id, first_name || ' ' || last_name as name from gymnasts g where ${alone} and injury_status = 'healthy' order by id limit 4`);
+    const [one, two, three, injured] = picked.map((r) => r.name as string);
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await expect(page.locator('.st-table tbody tr').first()).toBeVisible();
+    // Changes what this page loads, not the database other tests share.
+    await page.route('**/rest/v1/gymnasts?*', async (route) => {
+        const response = await route.fetch();
+        const loaded = await response.json();
+        if (Array.isArray(loaded)) for (const g of loaded) if (g.id === Number(picked[3].id)) g.injury_status = 'long_term';
+        await route.fulfill({ response, json: loaded });
+    });
+    await page.reload();
+    await expect(page.locator('.st-table tbody tr').first()).toBeVisible();
+    await expect(row(page, injured)).toHaveCount(0);
+    const everyone = await page.locator('.st-table tbody tr').count();
+    const names = page.locator('.st-table .gt-g__name');
+    const open = async () => {
+        await page.getByRole('button', { name: 'More options' }).click();
+        await page.getByRole('menuitem', { name: 'Paste a list' }).click();
+    };
+    await open();
+    // A misspelled name asks for a look first.
+    await page.getByLabel(/^Gymnast names/).fill(`Gymnast\tVT\n${one}\t9.9\n${injured}\t9.8\nZzyzx Qwertyuiop\t9.7`);
+    await page.getByRole('button', { name: 'Show these gymnasts' }).click();
+    await expect(page.getByText('No match for "Zzyzx Qwertyuiop"')).toBeVisible();
+    await fitsAcross(page);
+    await page.getByRole('button', { name: 'Show 2 gymnasts' }).click();
+    await expect(names).toHaveCount(2);
+    await expect(row(page, one)).toHaveCount(1);
+    await expect(row(page, injured)).toHaveCount(1);
+    await expect(page.getByText('2 on your list', { exact: true })).toBeVisible();
+    await fitsAcross(page);
+
+    // A search stays inside the list.
+    const search = page.getByRole('searchbox', { name: 'Search gymnasts or schools' });
+    await search.fill(two);
+    await expect(page.getByText('No matches on your list. Try a different name.')).toBeVisible();
+    await search.fill(one);
+    await expect(page.getByText('1 of 2 on your list')).toBeVisible();
+    await search.fill('');
+
+    // It's still there after a look at another page, and more names join it.
+    await page.evaluate(() => (location.hash = '#/faq'));
+    await expect(page.locator('.st-table')).toHaveCount(0);
+    await page.evaluate(() => (location.hash = '#/gymnasts'));
+    await expect(names).toHaveCount(2);
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await page.getByLabel(/^Gymnast names/).fill(`${two}\n${three}`);
+    await page.getByRole('button', { name: 'Add to your list' }).click();
+    await expect(names).toHaveCount(4);
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await page.getByRole('button', { name: `Remove ${two}` }).click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(names).toHaveCount(3);
+
+    await page.getByRole('button', { name: 'Clear list' }).click();
+    await expect(names).toHaveCount(everyone);
+    await expect(row(page, injured)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(names).toHaveCount(3);
 });
 
 test('the top of the page is short, and nothing in it wraps or overlaps', async ({ visit, db, isMobile }) => {
