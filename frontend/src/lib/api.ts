@@ -558,6 +558,8 @@ export const api = {
         draftOrder: DraftOrder | null;
         randomDraftOrder: boolean;
         autodraftStartAt: Date | null;
+        /** Live draft: how long each pick can take. Null keeps the database's own minute. */
+        pickSeconds: number | null;
         tradeMode: TradeMode;
         manualInjuryTrades: boolean;
         seasonEndingOnly: boolean;
@@ -576,7 +578,7 @@ export const api = {
         side: number | null;
         /** Set when an earlier try saved the league but not the host's team: only the team is added. */
         savedLeague?: League | null;
-    }): Promise<{ league: League; membership: LeagueMembership | null }> => {
+    }): Promise<{ league: League; membership: LeagueMembership | null; pickSecondsSaved: boolean }> => {
         const user = await sessionUser();
         if (!user) throw new Error('Not signed in.');
 
@@ -640,6 +642,12 @@ export const api = {
 
         const league = params.savedLeague ?? toLeague(row, joinCode);
         if (league.joinCode) inviteCodes.set(league.id, league.joinCode);
+        // The clock is saved with the draft, not the league. The league is fine without it, so a failure is only passed on.
+        let pickSecondsSaved = true;
+        if (params.draftStyle === 'live' && params.pickSeconds !== null) {
+            const { error } = await supabase.rpc('live_draft_settings', { p_league: league.id, p_seconds: params.pickSeconds });
+            pickSecondsSaved = !error;
+        }
         // A host who isn't playing still gets a membership (with no team), so every
         // league page and host tool opens for them.
         const { data: memberRow, error: memberError } = await supabase
@@ -662,10 +670,10 @@ export const api = {
             // Already there: an earlier try got through and only its answer was lost.
             const existing = memberError.code === '23505' ? await api.getMembership(league.id).catch(() => null) : null;
             if (!existing) throw new LeagueTeamNotSavedError(league);
-            return { league, membership: existing };
+            return { league, membership: existing, pickSecondsSaved };
         }
 
-        return { league, membership: toMembership(memberRow) };
+        return { league, membership: toMembership(memberRow), pickSecondsSaved };
     },
 
     /** The league an invite leads to. `partner` is the team that sent it, when it's a partner link in a Duel league. */

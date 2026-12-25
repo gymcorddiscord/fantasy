@@ -5,11 +5,10 @@ import { DraftState, shuffled, teamForPick } from '../lib/liveDraft';
 import type { DraftControls, SettingsPatch } from '../lib/useSharedDraft';
 import { DRAFT_ORDER_OPTIONS } from '../pages/CreateLeague';
 import { DraftIcon } from './DraftIcons';
+import { PickTimeToggle } from './PickTimeToggle';
 import { TeamBadge } from './TeamBadge';
 
 /** The two cards shown before a live draft starts, on the Draft tab and in practice: who's here, and the rules. */
-
-type Clock = '30' | '60' | '90' | '120';
 
 export function DraftPlayers({ draft, myTeamId, isHost, withWhom, drawn, open = 0 }: {
     draft: DraftControls;
@@ -105,17 +104,7 @@ export function DraftRules({ draft, myTeamId, isHost, children }: { draft: Draft
                     {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
                     <div className="ls-field">
                         <span className="ls-label">Time for each pick</span>
-                        <SegmentedToggle
-                            size="sm"
-                            value={String(s.seconds) as Clock}
-                            onChange={(v: Clock) => onSettings({ seconds: Number(v) })}
-                            options={[
-                                { value: '30', label: '30 sec' },
-                                { value: '60', label: '1 min' },
-                                { value: '90', label: '90 sec' },
-                                { value: '120', label: '2 min' }
-                            ]}
-                        />
+                        <PickTimeToggle seconds={s.seconds} onChange={(seconds) => onSettings({ seconds })} />
                     </div>
                 </>
             ) : (

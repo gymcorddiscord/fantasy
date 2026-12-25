@@ -41,6 +41,7 @@ import '../styles/groups.css';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, PoolLimit, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
+import { DEFAULT_PICK_SECONDS, PickTimeToggle } from '../components/PickTimeToggle';
 import { PoolLimitField } from '../components/PoolLimitField';
 import { limitName, nameCount } from '../lib/names';
 
@@ -237,6 +238,9 @@ export function CreateLeague() {
     const [pickedDraftStart, setPickedDraftStart] = useState<Date | null>(null);
     const autodraftStart = pickedDraftStart ?? defaultDraftStart(draftStyle);
 
+    const [pickSeconds, setPickSeconds] = useState(DEFAULT_PICK_SECONDS);
+    const [pickSecondsSaved, setPickSecondsSaved] = useState(true);
+
     // Off (null) until the host limits who can be drafted.
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(null);
     const [hardMode, setHardMode] = useState(false);
@@ -324,6 +328,7 @@ export function CreateLeague() {
                 draftStyle,
                 draftOrder: draftsOnSite ? draftOrder : null,
                 autodraftStartAt: draftsOnSite ? autodraftStart : null,
+                pickSeconds: pickSeconds === DEFAULT_PICK_SECONDS ? null : pickSeconds,
                 randomDraftOrder: draftsOnSite && firstPick === 'random',
                 tradeMode: tradeMode === 'both' ? 'waiver' : tradeMode,
                 manualInjuryTrades: tradeMode === 'both' || manualInjuryTrades === 'Yes',
@@ -344,6 +349,7 @@ export function CreateLeague() {
             });
             setCreatedLeague(result.league);
             setCreatedMembership(result.membership);
+            setPickSecondsSaved(result.pickSecondsSaved);
             setCreated(true);
             // Land on the new league underneath the success screen, so closing
             // it (or finishing the roster) shows the league, and the header
@@ -423,6 +429,8 @@ export function CreateLeague() {
         setDraftOrder('snake');
         setFirstPick('random');
         setPickedDraftStart(null);
+        setPickSeconds(DEFAULT_PICK_SECONDS);
+        setPickSecondsSaved(true);
         setPoolLimit(null);
         setHardMode(false);
         setTradeMode('waiver');
@@ -481,6 +489,11 @@ export function CreateLeague() {
                         <CheckIcon size={28} />
                     </span>
                     <Heading level={2}>{createdLeague.name} is ready</Heading>
+                    {!pickSecondsSaved && (
+                        <p className="cl-deadline cl-deadline--error" role="alert">
+                            {"The time for each pick didn't save. It's set to 1\u00a0minute, and you can change it on the Draft\u00a0tab."}
+                        </p>
+                    )}
                     {announceFirst ? (
                         announceCard
                     ) : (
@@ -774,6 +787,17 @@ export function CreateLeague() {
                                             <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
                                                 {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(autodraftDeadline())}.
                                             </p>
+                                            {draftStyle === 'live' && (
+                                                <div className="toggle-block">
+                                                    <Text size="caption" tone="secondary">
+                                                        Time for each pick
+                                                    </Text>
+                                                    <PickTimeToggle seconds={pickSeconds} onChange={setPickSeconds} />
+                                                    <Text size="caption" tone="secondary">
+                                                        You can change it until the draft starts.
+                                                    </Text>
+                                                </div>
+                                            )}
                                             <MoreOptions title="Pick order" current={pickOrderNow}>
                                             <div className="toggle-block">
                                                 <div className="priority-list">
