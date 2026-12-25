@@ -122,7 +122,7 @@ function InjurySwitches({ value, onChange, short }: { value: PoolFilter; onChang
 }
 
 /** On computers, beside the filter button. Phones have the same choices in the filter menu. */
-export function InjuredButton({ value, onChange }: { value: PoolFilter; onChange: (f: PoolFilter) => void }) {
+export function InjuredButton({ value, onChange, label }: { /** The button's own words. */ label?: string; value: PoolFilter; onChange: (f: PoolFilter) => void }) {
     const [open, setOpen] = useState(false);
     const wrapRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -139,20 +139,19 @@ export function InjuredButton({ value, onChange }: { value: PoolFilter; onChange
                 type="button"
                 className={`pf__button${open ? ' pf__button--on' : ''}`}
                 aria-expanded={open}
-                aria-label={says}
-                title={says}
+                aria-label={label ?? says}
+                title={label ?? says}
                 onClick={() => setOpen(!open)}
             >
                 <InjuryIcon size={18} />
-                <span>Hide injured</span>
+                <span>{label ?? 'Hide injured'}</span>
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d={open ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} />
                 </svg>
             </button>
             {open && (
                 <div className="pf__panel pf__panel--injured">
-                    {/* Only where there's no room for the button's own words. */}
-                    <p aria-hidden="true">Hide injured</p>
+                    <p aria-hidden="true">Hide these injuries</p>
                     <InjurySwitches value={value} onChange={onChange} />
                 </div>
             )}
@@ -213,7 +212,7 @@ export function PoolFilters({
     injuredButton,
     season,
     extras = [],
-    more,
+    word,
     closeWhen = false
 }: {
     gymnasts: Gymnast[];
@@ -232,8 +231,8 @@ export function PoolFilters({
     /** Also offer the season the scores come from. A season without scores yet can't be picked. */
     season?: { value: number; options: { year: number; soon?: boolean }[]; onChange: (year: number) => void };
     extras?: ExtraFilter[];
-    /** Where the page's other filters can be turned on. */
-    more?: { label: string; onOpen: () => void };
+    /** Said beside the funnel, where there's room for it. */
+    word?: string;
     /** Closes the menu once this is true: it's your turn in a live draft, and on phones the menu covers the clock. */
     closeWhen?: boolean;
 }) {
@@ -494,14 +493,9 @@ export function PoolFilters({
                         </div>
                     )
                 )}
-                {more && (
-                    <button type="button" className="pf__more" onClick={() => { setOpen(false); more.onOpen(); }}>
-                        <LineupIcon name="more" size={16} /> {more.label}
-                    </button>
-                )}
                 <div className={`pf__hide${injuredButton ? ' pf__hide--phone' : ''}`}>
                     <span className="pf__injured">
-                        <InjuryIcon size={18} /> Hide injured
+                        <InjuryIcon size={18} /> Hide these injuries
                     </span>
                     <InjurySwitches value={value} onChange={onChange} short />
                 </div>
@@ -541,6 +535,14 @@ export function PoolFilters({
                     onClick={() => setOpen(!open)}
                 >
                     <LineupIcon name="filter" size={20} />
+                    {word && (
+                        <span className="pf__word">
+                            {word}
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d={open ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} />
+                            </svg>
+                        </span>
+                    )}
                 </button>
                 {open &&
                     (full ? (

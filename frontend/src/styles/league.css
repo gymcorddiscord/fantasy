@@ -282,7 +282,7 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 @media (max-width: 760px) { .tr-fa__injured { display: none; } }
 @media (min-width: 761px) { .pf__hide--phone { display: none; } }
 .pf__panel--injured { width: max-content; max-width: none; padding: 4px 16px; }
-.pf__panel--injured p { display: none; margin: 8px 0 0; color: var(--text-secondary); font-size: 14px; }
+.pf__panel--injured p { margin: 8px 0 0; color: var(--text-secondary); font-size: 14px; }
 .pf__hide { padding-top: 10px; font-size: 14px; }
 .pf__panel { scroll-margin-bottom: 12px; }
 .pf__switches { display: grid; }

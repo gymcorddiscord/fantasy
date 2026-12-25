@@ -1,8 +1,8 @@
-import { memo, useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeftIcon, CloseIcon, Dialog, DownloadSimpleIcon, Dropdown, InfoIcon, InjuryIcon, LoadingIndicator, SegmentedToggle, type DropdownOption } from 'gymcord-design-system';
 import { DotsMenu } from '../components/DotsMenu';
-import { MoreStatsDialog, type Fact, type Extra } from '../components/MoreStatsDialog';
+import { ChangeView } from '../components/ChangeView';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { LineupIcon } from '../components/LineupIcons';
 import { CLASSES, DRAFT_ROOM_FILTER, hiddenByInjury, InjuredButton, InjuredMatches, passesPoolFilter, PoolFilters, type ExtraFilter, type PoolFilter } from '../components/PoolFilters';
@@ -22,35 +22,39 @@ import { rankBySearch } from '../lib/search';
 import { useSeason } from '../lib/SeasonContext';
 import { buildRows, isCount, isPlace, isTotal, LAST_SEASON, loadSeason, refreshSeasons, seasonHasScores, sortRows, type SeasonStats, type Stat, type StatsRow, type StatsSort } from '../lib/seasonStats';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
+import { loadViews, roomFor, saveViews, VIEW_ORDER, type Fact, type View } from '../lib/statsView';
 import { loadTaken, saveTaken } from '../lib/takenList';
 import { transfersOf } from '../lib/transfers';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { useStickyOffset } from '../lib/useStickyOffset';
+import { useWindowWidth } from '../lib/useWindowWidth';
 import '../styles/stats.css';
+
+/** What becomes a filter once it's on the page. */
+type Extra = 'improving' | 'teamRank' | Fact;
 
 const icon = (value: string) => SCORE_CHOICES.find((c) => c.value === value)?.icon;
 
 /** Every stat, in the order the menus list them. `col` is its heading when one event shows. */
 const STATS: (DropdownOption<Stat> & { col: string; short?: string })[] = [
-    { value: 'average', label: 'Average', col: 'Average', icon: icon('average') },
+    { value: 'average', label: 'Average', col: 'Average', short: 'Avg', icon: icon('average') },
     { value: 'nqs', label: 'NQS', col: 'NQS', icon: icon('nqs') },
     { value: 'median', label: 'Median', col: 'Median', icon: icon('median') },
-    { value: 'mostRecent', label: 'Most recent', col: 'Most recent', icon: icon('mostRecent') },
-    { value: 'high', label: 'Season high', col: 'High', icon: icon('high') },
+    { value: 'mostRecent', label: 'Most recent', col: 'Most recent', short: 'Most\nrecent', icon: icon('mostRecent') },
+    { value: 'high', label: 'Season high', col: 'Season high', short: 'High', icon: icon('high') },
     { value: 'n99', label: '9.9+ scores', col: '9.9+', icon: <LineupIcon name="star" /> },
     { value: 'n995', label: '9.95+ scores', col: '9.95+', icon: <LineupIcon name="shootingStar" /> },
-    { value: 'rank', label: 'Rank', col: 'Rank', icon: <LineupIcon name="rank" /> },
-    { value: 'meets', label: 'Meets competed %', col: 'Meets competed\u00a0%', icon: <LineupIcon name="competed" /> },
-    { value: 'training', label: 'Spotted training', col: 'Spotted training', icon: <LineupIcon name="spotted" /> },
-    // Only on the menus once they're picked under More stats.
+    { value: 'rank', label: 'National rank', col: 'National rank', short: 'National\nrank', icon: <LineupIcon name="rank" /> },
+    { value: 'meets', label: 'Meets competed %', col: 'Meets competed\u00a0%', short: 'Meets', icon: <LineupIcon name="competed" /> },
+    { value: 'training', label: 'Spotted training', col: 'Spotted training', short: 'Seen', icon: <LineupIcon name="spotted" /> },
     { value: 'improving', label: 'Improving', col: 'Improving', icon: <LineupIcon name="improving" /> },
     { value: 'teamRank', label: 'School rank', col: 'School rank', short: 'School\nrank', icon: <LineupIcon name="teamRank" /> }
 ];
-const isExtra = (s: Stat): s is Extra & Stat => s === 'improving' || s === 'teamRank';
 const statOf = (s: Stat) => STATS.find((x) => x.value === s)!;
 const EVENT_NAMES: Record<Event, string> = { vault: 'Vault', bars: 'Bars', beam: 'Beam', floor: 'Floor' };
 /** Headings that wrap onto two lines, so their columns stay narrow. */
-const NARROW: Stat[] = ['mostRecent', 'meets', 'training', 'teamRank'];
-const lastColumn = (s: Stat) => (s === 'meets' ? 'Any' : s === 'improving' ? 'Events' : isTotal(s) ? 'Total' : 'AA');
+const NARROW: Stat[] = ['rank', 'high', 'mostRecent', 'meets', 'training', 'teamRank'];
+const lastColumn = (s: Stat) => (s === 'meets' ? 'Overall' : s === 'improving' ? 'Events' : isTotal(s) || s === 'high' || s === 'median' || s === 'mostRecent' ? 'Total' : 'AA');
 
 const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const classOf = (g: Gymnast) => CLASSES.find((c) => c.value === g.classYear?.toUpperCase().replace(/^R-/, ''))?.short ?? '';
@@ -65,49 +69,45 @@ const SOURCES: { what: string; who: string; only?: 'training' }[] = [
     { what: 'Level 10 scores', who: 'Ally and Meet Scorebook' }
 ];
 
+/** What a stat means, where its name doesn't say. */
+const MEANS: Partial<Record<Stat, string>> = {
+    nqs: 'National Qualifying Score: her six best scores, at least three of them away, without the highest one, averaged.',
+    median: 'Her middle score. Half were higher and half were lower.',
+    meets: `The share of her team\u2019s meets she competed in. Overall counts a meet on any event.`,
+    training: 'The latest month she was seen training. A dash means not spotted yet.',
+    rank: `Her place among everyone, by ${LAST_SEASON} average.`,
+    teamRank: `Her place on her school\u2019s ${LAST_SEASON + 1} roster by ${LAST_SEASON} average, from 3 scores up. Six compete on each event. Freshmen aren\u2019t ranked yet.`,
+    improving: 'How much higher her average was in the second half of her meets than in the first.'
+};
+
 const STATE_CODES: Record<string, string> = Object.fromEntries(
     'Alabama AL,Alaska AK,Arizona AZ,Arkansas AR,California CA,Colorado CO,Connecticut CT,Delaware DE,District of Columbia DC,Florida FL,Georgia GA,Hawaii HI,Idaho ID,Illinois IL,Indiana IN,Iowa IA,Kansas KS,Kentucky KY,Louisiana LA,Maine ME,Maryland MD,Massachusetts MA,Michigan MI,Minnesota MN,Mississippi MS,Missouri MO,Montana MT,Nebraska NE,Nevada NV,New Hampshire NH,New Jersey NJ,New Mexico NM,New York NY,North Carolina NC,North Dakota ND,Ohio OH,Oklahoma OK,Oregon OR,Pennsylvania PA,Puerto Rico PR,Rhode Island RI,South Carolina SC,South Dakota SD,Tennessee TN,Texas TX,Utah UT,Vermont VT,Virginia VA,Washington WA,West Virginia WV,Wisconsin WI,Wyoming WY'
         .split(',')
         .map((s) => [s.slice(0, -3), s.slice(-2)])
 );
 
+/** "Chio, Blakely" finds both, to see them side by side. A comma can also be "Chio, Kailin", so that goes first. */
+function find(gymnasts: Gymnast[], search: string): Gymnast[] {
+    const whole = rankBySearch(gymnasts, search);
+    const names = search.split(',').filter((n) => n.trim());
+    return whole.length > 0 || names.length < 2 ? whole : [...new Set(names.flatMap((n) => rankBySearch(gymnasts, n)))];
+}
+
 /** Rows drawn at a time; drawing all 1,700+ froze phones. */
 const PAGE_SIZE = 200;
 /** Rows drawn before the first paint: enough to fill a screen. The rest of the page follows right after. */
 const FIRST_ROWS = 30;
 
-const PICKS_KEY = 'gymcordStatsPicked';
-/** The stats picked last time: the one or two for all events, and phones' fourth column for one event. */
-function loadPicks(): Stat[] {
-    const start: Stat[] = ['average', 'nqs', 'n99'];
-    try {
-        const saved: unknown = JSON.parse(localStorage.getItem(PICKS_KEY) ?? 'null');
-        if (Array.isArray(saved)) return start.map((s, i) => (STATS.some((x) => x.value === saved[i]) ? (saved[i] as Stat) : s));
-    } catch {
-        // Fall through to the first choices.
-    }
-    return start;
-}
-
-const EXTRAS_KEY = 'gymcordStatsMore';
 const EXTRAS: Extra[] = ['improving', 'teamRank', 'elite', 'home', 'transfer', 'major'];
-/** What was picked under More stats last time. */
-function loadExtras(): Extra[] {
-    try {
-        const saved: unknown = JSON.parse(localStorage.getItem(EXTRAS_KEY) ?? '[]');
-        return Array.isArray(saved) ? EXTRAS.filter((e) => saved.includes(e)) : [];
-    } catch {
-        return [];
-    }
-}
 
-/** The best numbers get a hint of green, by the number itself: 9.9 and up the most, 9.85 and up a little. */
+/** The best numbers get a hint of green, by the number itself: a score from 9.9, every meet, a top 10 rank, a place in the lineup. */
 function shade(row: StatsRow, stat: Stat, value: number | null, digits: number): string {
-    if (value == null || row.club || stat === 'meets' || stat === 'training') return '';
+    if (value == null || row.club || stat === 'training') return '';
+    if (stat === 'meets') return value === 100 ? ' st-n--top' : '';
     // By the number on screen, so two 9.90s never look different.
     const seen = Number(fmtScore(value, digits));
-    const [top, good] = stat === 'rank' ? [value <= 10, value <= 25] : stat === 'teamRank' ? [value <= 6, false] : stat === 'improving' ? [Number(value.toFixed(2)) >= 0.1, false] : isCount(stat) ? [value >= 10, value >= 5] : [seen >= 9.9, seen >= 9.85];
-    return top ? ' st-n--top' : good ? ' st-n--good' : '';
+    const top = stat === 'rank' ? value <= 10 : stat === 'teamRank' ? value <= 6 : stat === 'improving' ? Number(value.toFixed(2)) >= 0.1 : isCount(stat) ? value >= 10 : stat === 'high' ? seen >= 9.95 : seen >= 9.9;
+    return top ? ' st-n--top' : '';
 }
 
 function show(value: number | null, stat: Stat, digits: number, percent: boolean): string {
@@ -135,9 +135,15 @@ function Trend({ scores, by }: { scores: number[]; by: number | null }) {
     );
 }
 
-function SortHeading({ on, dir, onClick, className, children }: { on: boolean; dir: StatsSort['dir']; onClick: () => void; className?: string; children: ReactNode }) {
+const Caret = ({ up }: { up: boolean }) => (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={up ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} />
+    </svg>
+);
+
+function SortHeading({ on, dir, onClick, className, title, children }: { title?: string; on: boolean; dir: StatsSort['dir']; onClick: () => void; className?: string; children: ReactNode }) {
     return (
-        <th scope="col" className={className} aria-sort={on ? (dir === 'desc' ? 'descending' : 'ascending') : undefined}>
+        <th scope="col" className={className} title={title} aria-sort={on ? (dir === 'desc' ? 'descending' : 'ascending') : undefined}>
             <button type="button" className={`st-th${on ? ' st-th--on' : ''}`} onClick={onClick}>
                 {on && <i className="st-arrow" aria-hidden="true">{dir === 'desc' ? '▼' : '▲'}</i>}
                 {children}
@@ -147,14 +153,14 @@ function SortHeading({ on, dir, onClick, className, children }: { on: boolean; d
 }
 
 /** One table row. Memoized so opening a menu or a gymnast doesn't redraw hundreds of rows. */
-const Row = memo(function Row({ row, place, event, stats, sort, phone, about, onOpen }: { row: StatsRow; about: ReactNode; place: number | null; event: number | 'all'; stats: Stat[]; sort: StatsSort; phone: boolean; onOpen: (g: Gymnast) => void }) {
+const Row = memo(function Row({ row, place, event, stats, sort, phone, showClass, showTrend, about, onOpen }: { showClass: boolean; showTrend: boolean; row: StatsRow; about: ReactNode; place: number | null; event: number | 'all'; stats: Stat[]; sort: StatsSort; phone: boolean; onOpen: (g: Gymnast) => void }) {
     const { g, club } = row;
     const digits = phone && event === 'all' ? 2 : 3;
     const cell = (stat: Stat, at: number | 'all', key: string, className?: string) => {
         const value = at === 'all' ? row.all[stat] : row.values[stat][at];
         const sorted = (sort.stat === stat || (stat === 'rank' && sort.stat === 'average' && !stats.includes('average'))) && sort.event === at;
         // An all-around score is out of 40, so only its rank gets a color.
-        const green = at === 'all' && !isPlace(stat) ? '' : shade(row, stat, value, digits);
+        const green = at === 'all' && !isPlace(stat) && stat !== 'meets' ? '' : shade(row, stat, value, digits);
         const seenOn = isTotal(stat) && !isCount(stat) && stat !== 'meets' && at === 'all';
         return (
             <td key={key} className={className}>
@@ -193,17 +199,19 @@ const Row = memo(function Row({ row, place, event, stats, sort, phone, about, on
                     </span>
                 </span>
             </td>
-            {!phone && <td className="st-class">{classOf(g)}</td>}
+            {!phone && showClass && <td className="st-class">{classOf(g)}</td>}
             {event === 'all'
                 ? stats.flatMap((stat, i) => [...EVENTS.map((e, at) => cell(stat, at, `${i}${e}`, at === 0 ? 'st-first' : undefined)), cell(stat, 'all', `${i}all`)])
                 : stats.map((stat) => cell(stat, event, stat))}
-            {event !== 'all' && !phone && <td className="st-trend">{(row.scores[event]?.length ?? 0) > 1 && <Trend scores={row.scores[event]!} by={row.values.improving[event]} />}</td>}
+            {event !== 'all' && !phone && showTrend && <td className="st-trend">{(row.scores[event]?.length ?? 0) > 1 && <Trend scores={row.scores[event]!} by={row.values.improving[event]} />}</td>}
         </tr>
     );
 });
 
 export function Gymnasts() {
     const phone = useMediaQuery(MOBILE_QUERY);
+    const width = useWindowWidth();
+    useStickyOffset();
     const narrow = useMediaQuery('(max-width: 1100px)');
     const tiny = useMediaQuery('(max-width: 350px)');
     const toast = useToast();
@@ -252,24 +260,41 @@ export function Gymnasts() {
     const rows = useMemo(() => buildRows(everyone, season, stats, clubs, clubHighs), [everyone, season, stats, clubs, clubHighs]);
     const hasTraining = stats.training.size > 0;
 
-    // What the table shows.
-    const [picked, setPicked] = useState(loadPicks);
-    // Picked under More stats: each one shows on the page and can be filtered by.
-    const [extras, setExtras] = useState(loadExtras);
-
-    const picks = picked.map((s, i): Stat => (s === 'training' && !hasTraining ? (['average', 'nqs', 'n99'] as const)[i] : s));
+    // What the table shows, ticked under Change view.
+    const [views, setViews] = useState(loadViews);
+    const screen = phone ? 'phone' : 'computer';
+    const view = views[screen];
+    const [viewOpen, setViewOpen] = useState(false);
+    const viewButton = useRef<HTMLButtonElement>(null);
     const [event, setEvent] = useState<number | 'all'>('all');
-    const [sort, setSort] = useState<StatsSort>(() => ({ stat: picked[0] === 'rank' ? 'average' : picked[0], event: 'all', dir: 'desc' }));
-    const columns = useMemo((): Stat[] => {
-        if (event === 'all') return phone || narrow ? [picks[0]] : [picks[0], picks[1]];
-        // The narrowest phones have room for three when the last one is wide.
-        if (phone) return tiny && isExtra(picks[2]) ? ['average', 'nqs', picks[2]] : ['average', 'nqs', 'high', picks[2]];
-        const more = (['improving', 'teamRank'] as const).filter((s) => extras.includes(s));
-        return narrow ? ['average', 'nqs', 'high', ...(more.length > 0 ? more : (['n99', 'meets'] as const))] : ['average', 'nqs', 'high', 'median', 'mostRecent', 'n99', 'n995', 'meets', ...more, ...(hasTraining ? (['training'] as const) : [])];
+    const room = roomFor(width, event, view);
+    const columnsOf = (v: View, at: number | 'all') => {
+        const on = VIEW_ORDER.filter((s) => v[at === 'all' ? 'all' : 'one'].includes(s) && (s !== 'training' || hasTraining));
+        return (on.length > 0 ? on : (['average'] as Stat[])).slice(0, roomFor(width, at, v));
+    };
+    const columns = useMemo(
+        () => columnsOf(view, event),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [event, phone, narrow, tiny, hasTraining, picks.join(), extras]);
-
-    const [moreOpen, setMoreOpen] = useState(false);
+        [view, event, room, hasTraining]
+    );
+    /** Rank and average are the same order. */
+    const orderOf = (stat: Stat) => (stat === 'rank' ? 'average' : stat);
+    const [sort, setSort] = useState<StatsSort>(() => ({ stat: orderOf(columns[0]), event: 'all', dir: 'desc' }));
+    // The list is always in the order of a column on screen, so its arrow says why.
+    useEffect(() => {
+        if (sort.stat !== 'name' && !columns.some((s) => orderOf(s) === sort.stat)) setSort({ stat: orderOf(columns[0]), event, dir: 'desc' });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [columns]);
+    // Each of these on the page can be filtered by.
+    const extras = useMemo((): Extra[] => EXTRAS.filter((e) => (e === 'improving' || e === 'teamRank' ? columns.includes(e) : view.about.includes(e))), [columns, view]);
+    function changeView(next: View) {
+        const all = { ...views, [screen]: next };
+        setViews(all);
+        saveViews(all);
+        // What leaves the page takes its filter along.
+        const stays = (e: Extra) => (e === 'improving' || e === 'teamRank' ? next.all.includes(e) || next.one.includes(e) : next.about.includes(e));
+        setMoreFilter((now) => Object.fromEntries(Object.entries(now).filter(([e]) => stays(e as Extra))));
+    }
     const wantFacts = extras.some((e) => e === 'elite' || e === 'home' || e === 'major');
     const [facts, setFacts] = useState<ReadonlyMap<number, PageFacts>>(new Map());
     useEffect(() => {
@@ -299,7 +324,7 @@ export function Gymnasts() {
         };
         return EXTRAS.filter((e) => extras.includes(e)).map((e) => ({ ...all[e], of: e, on: moreFilter[e] ?? [], set: (on: string[]) => setMoreFilter((now) => ({ ...now, [e]: on })) }));
     }, [extras, facts, moreFilter]);
-    /** Whether she fits the filters for what was picked under More stats. */
+    /** Whether she fits the filters for what's on the page. */
     const passesMore = (r: StatsRow) =>
         extraFilters.every(({ of, on }) => {
             if (on.length === 0) return true;
@@ -314,21 +339,6 @@ export function Gymnasts() {
                 case 'major': return on.includes(f?.major ?? '');
             }
         });
-    function pickExtra(extra: Extra) {
-        const next = EXTRAS.filter((e) => (e === extra ? !extras.includes(e) : extras.includes(e)));
-        setExtras(next);
-        localStorage.setItem(EXTRAS_KEY, JSON.stringify(next));
-        if (!next.includes(extra)) setMoreFilter((now) => ({ ...now, [extra]: [] }));
-        if (isExtra(extra as Stat)) {
-            // A new number shows right away: beside the first one where there's room, or in its place.
-            const start: Stat[] = ['average', 'nqs', 'n99'];
-            const at = phone || narrow ? 0 : 1;
-            const shown = next.includes(extra) ? picks.map((s, i) => (i === at || i === 2 ? (extra as Stat) : s)) : picks.map((s, i) => (s === extra ? start[i] : s));
-            setPicked(shown);
-            localStorage.setItem(PICKS_KEY, JSON.stringify(shown));
-            if (event === 'all' && shown[at] !== picks[at]) setSort({ stat: shown[at] === 'rank' ? 'average' : shown[at], event: 'all', dir: 'desc' });
-        }
-    }
     /** What was picked about her, in a line under her name. */
     const aboutHer = (g: Gymnast): ReactNode => {
         const f = facts.get(g.id);
@@ -381,7 +391,7 @@ export function Gymnasts() {
     }, [all, rows, filter, event, sort, extraFilters]);
     const list = useMemo(() => {
         if (!search.trim()) return sorted;
-        const matches = rankBySearch(sorted.map((r) => r.g), search);
+        const matches = find(sorted.map((r) => r.g), search);
         if (bestMatchFirst) return matches.map((g) => rows.get(g.id)!);
         const ids = new Set(matches.map((g) => g.id));
         return sorted.filter((r) => ids.has(r.g.id));
@@ -389,11 +399,14 @@ export function Gymnasts() {
 
     // Gymnasts can be hidden for an injury, or because they're taken. Say so when a search is for one of them.
     const hiddenInjured = useMemo(
-        () => (search.trim() ? rankBySearch(all.filter((g) => hiddenByInjury(g, filter) && doesIt(g)), search) : []),
+        () => (search.trim() ? find(all.filter((g) => hiddenByInjury(g, filter) && doesIt(g)), search) : []),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [all, rows, filter, event, search, extraFilters]
     );
-    const searchedTaken = useMemo(() => (search.trim() && taken.size > 0 ? rankBySearch(everyone.filter((g) => taken.has(g.id)), search).length : 0), [everyone, taken, search]);
+    const searchedTaken = useMemo(() => (search.trim() && taken.size > 0 ? find(everyone.filter((g) => taken.has(g.id)), search).length : 0), [everyone, taken, search]);
+
+    const injuredCount = useMemo(() => all.filter((g) => hiddenByInjury(g, filter) && doesIt(g)).length, [all, rows, filter, event, extraFilters]); // eslint-disable-line react-hooks/exhaustive-deps
+    const injuriesHidden = filter.hiddenInjuries.length > 1 ? 'Injured hidden' : filter.hiddenInjuries[0] === 'long_term' ? 'Long term injured hidden' : 'Short term injured hidden';
 
     // Paint a screenful first, then fill in the rest of the page in the background.
     const [shown, setShown] = useState(PAGE_SIZE);
@@ -415,16 +428,13 @@ export function Gymnasts() {
     }
     function pickEvent(next: number | 'all') {
         setEvent(next);
-        const first = next === 'all' ? picks[0] : 'average';
-        setSort({ stat: first === 'rank' ? 'average' : first, event: next, dir: 'desc' });
+        setSort({ stat: orderOf(columnsOf(view, next)[0]), event: next, dir: 'desc' });
     }
-    function pickStat(i: number, stat: Stat) {
-        const next = picks.map((s, j) => (j === i ? stat : s));
-        setPicked(next);
-        localStorage.setItem(PICKS_KEY, JSON.stringify(next));
-        const by = stat === 'rank' ? 'average' : stat;
+    /** Phones show one stat for every event, picked in the menu above the table. */
+    function pickStat(stat: Stat) {
         // Picking the same one again turns the order around, like tapping a heading twice.
-        setSort((now) => ({ stat: by, event, dir: stat === picks[i] && now.stat === by && now.event === event && now.dir === 'desc' ? 'asc' : 'desc' }));
+        setSort((now) => ({ stat: orderOf(stat), event, dir: stat === columns[0] && now.stat === orderOf(stat) && now.event === event && now.dir === 'desc' ? 'asc' : 'desc' }));
+        changeView({ ...view, all: [stat] });
     }
 
     /** Everyone in the list, in this order, with every score on every event. */
@@ -454,17 +464,7 @@ export function Gymnasts() {
         const same = (s: Stat) => s === sort.stat || (s === 'rank' && sort.stat === 'average');
         return same(stat) && columns.findIndex(same) === i;
     };
-    const dropdown = (options: DropdownOption<Stat>[], i: number) => (
-        <Dropdown
-            options={options}
-            value={picks[i]}
-            onChange={(s: Stat) => pickStat(i, s)}
-        />
-    );
-    const choices = STATS.filter((s) => (s.value !== 'training' || hasTraining) && (!isExtra(s.value) || extras.includes(s.value)));
     const trainingShows = columns.includes('training') && (event === 'all' || phone);
-    const extra = statOf(picks[2]);
-    const extraOn = event !== 'all' && isOn(picks[2], event, columns.length - 1);
     const filtered = event !== 'all' || extraFilters.some((f) => f.on.length > 0) || [filter.schools, filter.divisions, filter.conferences, filter.classYears].some((f) => f.length > 0);
 
     return (
@@ -474,7 +474,7 @@ export function Gymnasts() {
                 <div className="gt-top__title">
                     <h1 className="page-title">Gymnast stats</h1>
                 </div>
-                <button type="button" className="st-info" aria-label="Where the data comes from" title="Where the data comes from" onClick={() => setSourcesOpen(true)}><InfoIcon size={20} /></button>
+                <button type="button" className="st-info" aria-label="About these stats" title="About these stats" onClick={() => setSourcesOpen(true)}><InfoIcon size={20} /></button>
                 <DotsMenu
                     label="More options"
                     items={[
@@ -493,7 +493,7 @@ export function Gymnasts() {
                     <input
                         type="search"
                         className="gt-search__input"
-                        placeholder={tiny || (narrow && !phone) ? 'Search' : 'Search gymnasts or schools'}
+                        placeholder={tiny || (width < 1300 && !phone) ? 'Search' : 'Search gymnasts or schools'}
                         aria-label="Search gymnasts or schools"
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
@@ -516,11 +516,11 @@ export function Gymnasts() {
                         onChange={(e: 'all' | Event) => pickEvent(e === 'all' ? 'all' : EVENTS.indexOf(e))}
                         options={[{ value: 'all' as 'all' | Event, label: 'All' }, ...EVENTS.map((e) => ({ value: e, label: EVENT_SHORT[e] }))]}
                     />
-                    <InjuredButton value={filter} onChange={setFilter} />
+                    <InjuredButton value={filter} onChange={setFilter} label={phone || narrow ? undefined : filter.hiddenInjuries.length === 0 ? 'Injured shown' : injuriesHidden} />
                     <PoolFilters
                         injuredButton
                         extras={extraFilters}
-                        more={{ label: 'More stats', onOpen: () => setMoreOpen(true) }}
+                        word="Filters"
                         gymnasts={all}
                         value={filter}
                         start={DRAFT_ROOM_FILTER}
@@ -533,29 +533,28 @@ export function Gymnasts() {
                 <div className={`results-row${phone && event === 'all' ? ' st-row' : ''}`}>
                     <div className="results-count">
                         <span>{list.length === 0 ? search.trim() && !filtered ? 'No matches. Try a different name.' : 'No matches. Try a different name or clear the filters.' : `${list.length.toLocaleString()} gymnast${list.length === 1 ? '' : 's'}`}</span>
+                        {phone && filter.hiddenInjuries.length > 0 && !search.trim() && injuredCount > 0 && <span>{injuredCount} injured hidden</span>}
                         {takenCount > 0 && (
                             <button type="button" className="dl-link gt-taken" onClick={() => setTakenOpen(true)}>
                                 {takenCount} taken {takenCount === 1 ? 'gymnast' : 'gymnasts'} hidden
                             </button>
                         )}
                     </div>
-                    {phone && event === 'all' && <span className="st-pick" role="group" aria-label="Stat">{dropdown(choices, 0)}</span>}
-                    <button type="button" className="pf__button st-more" onClick={() => setMoreOpen(true)}>
-                        <LineupIcon name="more" size={16} /> More stats
+                    {phone && event === 'all' && <span className="st-pick" role="group" aria-label="Stat"><Dropdown options={STATS.filter((s) => s.value !== 'training' || hasTraining)} value={columns[0]} onChange={pickStat} /></span>}
+                    <button type="button" className={`pf__button st-more${viewOpen && !phone ? ' pf__button--on' : ''}`} ref={viewButton} aria-expanded={viewOpen} aria-controls={viewOpen && !phone ? 'change-view' : undefined} onClick={() => setViewOpen(!viewOpen)}>
+                        <LineupIcon name="view" size={18} /> Change view
+                        {!phone && <Caret up={viewOpen} />}
                     </button>
                 </div>
             </div>
 
-            {trainingShows && <p className="st-note">{event === 'all' && !narrow && !phone ? 'Spotted training: latest' : event === 'all' ? 'Latest' : 'Spotted: latest'} month seen. A dash means not spotted yet.</p>}
+            {viewOpen && <ChangeView view={view} shown={columns} event={event} room={room} phone={phone} training={hasTraining} onChange={changeView} onClose={() => {
+                // The menu goes away, so the keyboard goes back to its button.
+                if (document.activeElement?.closest('.cv')) viewButton.current?.focus();
+                setViewOpen(false);
+            }} />}
 
-            {event === 'all' && columns.includes('meets') && <p className="st-note">Any is the share of her team’s meets she was in.</p>}
-
-            {columns.some(isExtra) && (
-                <p className="st-note">
-                    {columns.includes('improving') && `Improving is how much her average went up from the first half of her ${season} meets to the second. ${phone && event === 'all' ? '= means steady. ' : ''}`}
-                    {columns.includes('teamRank') && `School rank is by ${season} average on her ${season + 1} roster, from 3 scores up. Six compete in each lineup, so #1 to #6 are green. Freshmen aren’t ranked yet.`}
-                </p>
-            )}
+            {trainingShows && <p className="st-note">{phone ? 'Latest' : 'Spotted training: latest'} month seen. A dash means not spotted yet.</p>}
 
             <InjuredMatches matches={hiddenInjured} value={filter} onChange={setFilter} className="gt-injured-note" />
 
@@ -570,14 +569,14 @@ export function Gymnasts() {
 
             {error && <div className="form-error" data-load-failed>{error}</div>}
 
-            {list.length > 0 && <table className={`st-table st-table--${event === 'all' ? 'all' : 'one'}${columns[0] === 'improving' ? ' st-table--count' : ''}`}>
+            {list.length > 0 && <table className={`st-table st-table--${event === 'all' ? `all${columns.length > 2 ? ' st-table--many' : ''}` : 'one'}${columns[0] === 'improving' ? ' st-table--count' : ''}`}>
                 <thead>
                     {!phone && event === 'all' && (
                         <tr className="st-blocks">
-                            <td colSpan={3} />
-                            {columns.map((_, i) => (
+                            <td colSpan={view.about.includes('class') ? 3 : 2} />
+                            {columns.map((s, i) => (
                                 <th key={i} colSpan={5} scope="colgroup" className="st-first">
-                                    <span className="st-pick" role="group" aria-label={i === 0 ? 'First stat' : 'Second stat'}>{dropdown(choices, i)}</span>
+                                    <span className="st-blockname" title={MEANS[s]}>{statOf(s).label}</span>
                                 </th>
                             ))}
                         </tr>
@@ -585,7 +584,7 @@ export function Gymnasts() {
                     <tr>
                         <th scope="col" className="st-place"><span className="sr-only">Place</span></th>
                         <SortHeading className="st-who" on={sort.stat === 'name' && !bestMatchFirst} dir={sort.dir} onClick={() => sortBy('name', 'all')}>Gymnast</SortHeading>
-                        {!phone && <th scope="col" className="st-class">Class</th>}
+                        {!phone && view.about.includes('class') && <th scope="col" className="st-class">Class</th>}
                         {event === 'all'
                             ? columns.flatMap((s, i) => [
                                   ...EVENTS.map((e, at) => (
@@ -596,22 +595,17 @@ export function Gymnasts() {
                                   )),
                                   <SortHeading key={`${i}all`} on={isOn(s, 'all', i)} dir={sort.dir} onClick={() => sortBy(s, 'all')}>{lastColumn(s)}</SortHeading>
                               ])
-                            : columns.map((s, i) =>
-                                  phone && i === columns.length - 1 ? (
-                                      <th key="extra" scope="col" className="st-pick st-pick--col" aria-sort={extraOn ? (sort.dir === 'desc' ? 'descending' : 'ascending') : undefined} style={{ '--short': JSON.stringify(extra.short ?? extra.col.split(/\s/)[0]).replace('\\n', '\\a ') } as CSSProperties}>
-                                          {extraOn && <i className="st-arrow" aria-hidden="true">{sort.dir === 'desc' ? '▼' : '▲'}</i>}
-                                          {dropdown(choices.filter((x) => !['average', 'nqs', 'high', 'rank'].includes(x.value)), 2)}
-                                      </th>
-                                  ) : (
-                                      <SortHeading key={s} className={!phone && NARROW.includes(s) ? 'st-narrow' : undefined} on={isOn(s, event, i)} dir={sort.dir} onClick={() => sortBy(s, event)}>{phone && s === 'average' ? 'Avg' : statOf(s).col}</SortHeading>
-                                  )
-                              )}
-                        {event !== 'all' && !phone && <th scope="col" className="st-trend">Trend</th>}
+                            : columns.map((s, i) => (
+                                  <SortHeading key={s} className={!phone && NARROW.includes(s) ? 'st-narrow' : undefined} title={MEANS[s]} on={isOn(s, event, i)} dir={sort.dir} onClick={() => sortBy(s, event)}>
+                                      {phone ? <><span aria-hidden="true">{statOf(s).short ?? statOf(s).col}</span><span className="sr-only">{statOf(s).label}</span></> : statOf(s).col}
+                                  </SortHeading>
+                              ))}
+                        {event !== 'all' && !phone && view.trend && <th scope="col" className="st-trend">Trend</th>}
                     </tr>
                 </thead>
                 <tbody>
                     {list.slice(0, drawn).map((r) => (
-                        <Row key={r.g.id} row={r} place={places?.get(r.g.id) ?? null} event={event} stats={columns} sort={sort} phone={phone} about={extras.length > 0 && aboutHer(r.g)} onOpen={setSelected} />
+                        <Row key={r.g.id} row={r} place={places?.get(r.g.id) ?? null} event={event} stats={columns} sort={sort} phone={phone} showClass={view.about.includes('class')} showTrend={view.trend} about={extras.length > 0 && aboutHer(r.g)} onOpen={setSelected} />
                     ))}
                 </tbody>
             </table>}
@@ -641,9 +635,25 @@ export function Gymnasts() {
                 />
             )}
 
-            {moreOpen && <MoreStatsDialog on={extras} season={season} phone={phone} onPick={pickExtra} onClose={() => setMoreOpen(false)} />}
-
-            <Dialog open={sourcesOpen} title="Where the data comes from" onClose={() => setSourcesOpen(false)}>
+            <Dialog open={sourcesOpen} title="About these stats" onClose={() => setSourcesOpen(false)}>
+                <h3 className="st-sources__title">What they mean</h3>
+                <dl className="st-sources">
+                    {VIEW_ORDER.filter((s) => MEANS[s] && (s !== 'training' || hasTraining)).map((s) => (
+                        <div key={s}>
+                            <dt>{statOf(s).label}</dt>
+                            <dd>{MEANS[s]}</dd>
+                        </div>
+                    ))}
+                    <div>
+                        <dt>AA and Total</dt>
+                        <dd>Her four events added up. Season highs can be from different meets, so it isn’t her best all-around in one meet.</dd>
+                    </div>
+                    <div>
+                        <dt>Green</dt>
+                        <dd>A score of 9.9 or higher, a season high from 9.95, 10 or more 9.9+ or 9.95+ scores, every meet, a top 10 national rank, a top 6 school rank, or an improvement of 0.10 or more.</dd>
+                    </div>
+                </dl>
+                <h3 className="st-sources__title">Where they come from</h3>
                 <dl className="st-sources">
                     {SOURCES.filter((s) => !s.only || hasTraining).map(({ what, who }) => (
                         <div key={what}>

@@ -295,7 +295,6 @@
     .gds-dialog .tr-fa .tr-g .tr-g__evs { grid-area: 2 / 3; }
     .gds-dialog .tr-fa .tr-g__evv { font-size: 12px; }
     .tr-fa__injured .pf__button span { display: none; }
-    .tr-fa__injured .pf__panel--injured p { display: block; }
 }
 @container (min-width: 520.01px) {
     .gds-dialog .tr-fa :is(.ev-heads, .tr-g__evs) { --ev: 2.75rem; --ev-gap: 10px; }
