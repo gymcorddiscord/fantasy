@@ -11,37 +11,36 @@ async function pickAndSort(page: Page, picker: Locator, shot: (name: string) => 
     const button = picker.getByRole('button', { name: /^Sort and filters/ });
     await expect(picker.locator('.tr-g__name').first()).toBeVisible();
     await button.click();
-    const menu = picker.getByRole('group', { name: 'Sort and filters' });
-    // Drafting offers every score, in a list. The rest offer averages or names.
-    const drafting = await menu.getByRole('button', { name: 'Sort by: Average' }).isVisible();
+    // On phones the menu fills the screen, over the picker.
+    const menu = page.getByRole('group', { name: 'Sort and filters' });
+    // Drafting offers every score, on a page of its own. The rest offer averages or names.
+    const drafting = await menu.getByRole('button', { name: 'Sort by Average' }).isVisible();
     if (drafting) {
-        await menu.getByRole('button', { name: 'Sort by: Average' }).click();
+        await menu.getByRole('button', { name: 'Sort by Average' }).click();
         await shot('sorts');
-        await menu.getByRole('button', { name: 'Season high' }).click();
+        await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'Season high' }).click();
     } else {
         await expect(menu.getByRole('button', { name: 'Scores' })).toHaveAttribute('aria-pressed', 'true');
         await menu.getByRole('button', { name: 'Last name, A to Z' }).click();
     }
-    await menu.getByRole('button', { name: 'School: Any' }).click();
-    const schools = menu.getByRole('group', { name: 'School' });
+    await menu.getByRole('button', { name: 'School or conference All' }).click();
+    const schools = page.getByRole('group', { name: 'School or conference' });
     await schools.getByLabel('Cedarville').check();
     await schools.getByLabel('Fernhill').check();
     await shot('menu');
     // In a pop-up the whole menu fits, however long the list is. A page can scroll.
-    const inPopUp = await page.getByRole('dialog').isVisible();
-    const show = menu.getByRole('button', { name: /^Show \d+ gymnasts/ });
+    const inPopUp = await picker.evaluate((e) => Boolean(e.closest('[role="dialog"]')));
+    const show = page.getByRole('button', { name: /^Show \d+ gymnasts/ });
     if (inPopUp) await expect(show).toBeInViewport({ ratio: 1 });
     await fitsAcross(page);
-    await menu.getByRole('button', { name: 'School: Cedarville, Fernhill' }).click();
-    // The conferences offered allow several too, and only keep schools that fit.
-    await menu.getByRole('button', { name: 'Conference: Any' }).click();
-    await menu.getByRole('group', { name: 'Conference' }).getByLabel('Conference 1').check();
-    await menu.getByRole('button', { name: 'Conference: Conference 1' }).click();
+    // Back is on the row it came from.
+    await schools.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(menu.getByRole('button', { name: 'School or conference Cedarville, Fernhill' })).toBeFocused();
     if (inPopUp) await expect(show).toBeInViewport({ ratio: 1 });
     await shot('menu-top');
     await show.click();
 
-    await expect(button).toHaveAccessibleName('Sort and filters, 4 on');
+    await expect(button).toHaveAccessibleName('Sort and filters, 3 on');
     await expect(picker.getByText(drafting ? 'Sorted by all-around: event season highs added up.' : 'Sorted by last name, A to Z.')).toBeVisible();
     expect(new Set((await picker.locator('.tr-pick .tr-g__school').allTextContents()).map((s) => s.split(' · ')[0]))).toEqual(new Set(['Cedarville', 'Fernhill']));
     const names = await lastNames(picker);
@@ -60,7 +59,7 @@ async function pickAndSort(page: Page, picker: Locator, shot: (name: string) => 
     await picker.getByRole('button', { name: drafting ? 'Stop sorting by season high' : 'Stop sorting A to Z' }).click();
     await expect(picker.getByText(drafting ? /season highs/ : 'Sorted by last name, A to Z.')).toHaveCount(0);
     await button.click();
-    await menu.getByRole('button', { name: 'Clear' }).click();
+    await menu.getByRole('button', { name: 'Clear all' }).click();
     await menu.getByRole('button', { name: /^Show \d+ gymnasts/ }).click();
     await expect(button).toHaveAccessibleName('Sort and filters');
     if (phone) await expect(picker.locator('.pf__tags')).toHaveCount(0);
@@ -81,21 +80,21 @@ test.describe('in the season', () => {
         await picker.getByRole('button', { name: /^Sort and filters/ }).click();
         for (const w of [320, width]) {
             await page.setViewportSize({ width: w, height });
-            const space = await picker.locator('.pf__body').evaluate((b) => b.getBoundingClientRect().right - Math.max(...[...b.querySelectorAll('button, input, svg')].map((e) => e.getBoundingClientRect().right)));
+            const space = await page.locator('.pf__body').evaluate((b) => b.getBoundingClientRect().right - Math.max(...[...b.querySelectorAll('button, input, svg')].map((e) => e.getBoundingClientRect().right)));
             expect(space, `room for the scroll bar at ${w}`).toBeGreaterThanOrEqual(16);
             if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-menu-${w}.png` });
         }
-        await picker.getByRole('button', { name: /^Show [\d,]+ gymnasts/ }).click();
+        await page.getByRole('button', { name: /^Show [\d,]+ gymnasts/ }).click();
 
         // More than three schools share one tag. On a short screen the menu still fits.
         await page.setViewportSize({ width: page.viewportSize()!.width, height: 600 });
         await picker.getByRole('button', { name: /^Sort and filters/ }).click();
-        await picker.getByRole('button', { name: 'School: Any' }).click();
-        const boxes = picker.getByRole('group', { name: 'School' }).getByRole('checkbox');
+        await page.getByRole('button', { name: 'School or conference All' }).click();
+        const boxes = page.getByRole('group', { name: 'Schools', exact: true }).getByRole('checkbox');
         for (const i of [0, 1, 2, 3]) await boxes.nth(i).check();
-        await expect(picker.getByRole('button', { name: /^Show \d+ gymnasts/ })).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('button', { name: /^Show \d+ gymnasts/ })).toBeInViewport({ ratio: 1 });
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-short.png` });
-        await picker.getByRole('button', { name: /^Show \d+ gymnasts/ }).click();
+        await page.getByRole('button', { name: /^Show \d+ gymnasts/ }).click();
         await expect(picker.locator('.pf__tags button')).toHaveText('4 schools');
         await picker.getByRole('button', { name: 'Remove filter: 4 schools' }).click();
         await expect(picker.locator('.pf__tags')).toHaveCount(0);

@@ -519,7 +519,6 @@ export function Gymnasts() {
                     <InjuredButton value={filter} onChange={setFilter} />
                     <PoolFilters
                         injuredButton
-                        fullScreen
                         extras={extraFilters}
                         more={{ label: 'More stats', onOpen: () => setMoreOpen(true) }}
                         gymnasts={all}

@@ -1,4 +1,5 @@
 import { addPlayer } from '../lib/world.mjs';
+import { problems } from './axe';
 import { expect, fitsAcross, test } from './fixtures';
 
 const row = (page: any, name: string) => page.getByRole('row').filter({ has: page.getByRole('button', { name: `View performance detail for ${name}`, exact: true }) });
@@ -142,30 +143,80 @@ test('injured gymnasts are hidden until asked for', async ({ visit, db, isMobile
     }
 });
 
-test('several conferences and schools can be picked at once', async ({ visit, db }) => {
+test('several conferences and schools can be picked at once, and add up', async ({ visit, db }, info) => {
     const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
-    const count = async () => Number((await page.locator('.results-count').innerText()).match(/^\d+/)![0]);
+    const total = async () => Number((await page.getByRole('button', { name: /^Show \d+ gymnasts?$/ }).innerText()).match(/\d+/)![0]);
+    // Another test may be changing an injury, which hides or shows one gymnast.
+    const shows = (n: number) => expect.poll(async () => Math.abs((await total()) - n)).toBeLessThanOrEqual(1);
     await page.getByRole('button', { name: /^More filters/ }).click();
-    const menu = page.getByRole('group', { name: 'More filters' });
-    await menu.getByRole('button', { name: 'Conference: Any' }).click();
-    const conferences = menu.getByRole('group', { name: 'Conference' }).getByRole('checkbox');
-    await conferences.nth(0).check();
-    const one = await count();
-    await conferences.nth(1).check();
-    await expect.poll(count).toBeGreaterThan(one);
-    // The open list takes the menu's place, so close it to get to the schools.
-    await menu.getByRole('button', { name: /^Conference: / }).click();
-    await menu.getByRole('button', { name: 'School: Any' }).click();
-    const schools = menu.getByRole('group', { name: 'School' }).getByRole('checkbox');
-    await schools.nth(0).check();
-    await expect.poll(count).toBeLessThanOrEqual(one);
-    const school = await count();
-    await schools.nth(1).check();
-    await expect.poll(count).toBeGreaterThan(school);
+    await page.getByRole('button', { name: 'School or conference All' }).click();
+    const pick = page.getByRole('group', { name: 'School or conference' });
+    const search = pick.getByRole('searchbox', { name: 'Search school or conference' });
+    const { rows } = await db.query(`select t.short_name as name, t.conference, count(*)::int as n from ncaa_teams t join gymnasts g on g.ncaa_team_id = t.id where g.active and g.injury_status <> 'long_term' group by t.id order by t.short_name`);
+    const [first] = rows;
+    const other = rows.find((r) => r.conference !== first.conference);
+    const sum = (list: typeof rows) => list.reduce((n, r) => n + r.n, 0);
+    const conference = rows.filter((r) => r.conference === first.conference);
+
+    // A school by itself, found by typing. What's typed is replaced by the next search.
+    await search.fill(other.name.slice(0, 4));
+    await pick.getByRole('checkbox', { name: other.name }).check();
+    await shows(other.n);
+    await page.keyboard.type(first.name);
+    await expect(search).toHaveValue(first.name);
+    await pick.getByRole('checkbox', { name: first.name }).check();
+    await shows(other.n + first.n);
+    await search.fill('nowhere state');
+    await expect(pick.getByText('No match for \u201cnowhere state\u201d')).toBeVisible();
+    await pick.getByRole('button', { name: 'Clear search' }).click();
+
+    // A whole conference adds to that. Its own schools are in it already, and a school picked before stays picked after.
+    await pick.getByRole('checkbox', { name: first.conference, exact: true }).check();
+    await shows(sum(conference) + other.n);
+    await expect(pick.getByText(`In ${first.conference}`, { exact: true })).toHaveCount(conference.length);
+    expect(await problems(page, 'schools')).toEqual([]);
     await fitsAcross(page);
-    await page.screenshot({ path: test.info().outputPath('filters.png') });
-    await menu.getByRole('button', { name: /^Show \d+ gymnasts$/ }).click();
-    await expect(page.getByRole('button', { name: /^Remove filter:/ })).toHaveCount(4);
+    await pick.getByRole('button', { name: `Remove ${first.conference}` }).click();
+    await shows(other.n + first.n);
+    await pick.getByRole('button', { name: `Remove ${first.name}` }).click();
+    await shows(other.n);
+
+    // Clear empties the page and Escape goes back one step at a time.
+    await pick.getByRole('button', { name: 'Clear picks' }).click();
+    await expect(pick.getByRole('group', { name: 'Picked' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: 'School or conference All' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: /^More filters/ })).toBeFocused();
+    expect(info.errors).toEqual([]);
+});
+
+test('on phones only the list of schools scrolls', async ({ visit, db }, info) => {
+    test.skip(info.project.name !== 'phone', 'touch only');
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await page.getByRole('button', { name: /^More filters/ }).click();
+    await page.getByRole('button', { name: 'School or conference All' }).click();
+    // Short enough that the test's few schools need scrolling.
+    await page.setViewportSize({ width: 390, height: 520 });
+    const list = page.locator('.pp__list');
+    const finger = await page.context().newCDPSession(page);
+    const swipe = async (x: number, y: number, by: number) => {
+        await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 10; i++) await finger.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (by * i) / 10 }] });
+        await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // Down the middle, then along the edge of the screen, where the page behind used to move.
+    for (const x of [120, 384]) {
+        const from = await list.evaluate((e) => e.scrollTop);
+        await swipe(x, 330, -90);
+        await expect.poll(() => list.evaluate((e) => e.scrollTop)).toBeGreaterThan(from + 20);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    }
+    // Pulling down at the top doesn't load everything again.
+    await list.evaluate((e) => (e.scrollTop = 0));
+    await swipe(120, 200, 300);
+    await expect(page.locator('.ptr__arc')).not.toBeInViewport();
+    await expect(list).toBeVisible();
 });
 
 test('pasted taken gymnasts stay hidden until put back', async ({ visit, db }) => {

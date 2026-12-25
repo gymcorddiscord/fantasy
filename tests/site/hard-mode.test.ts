@@ -64,8 +64,8 @@ test('an autodraft league hides stats from everyone until it has run', async ({ 
     await fitsAcross(page);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-3-add.png` });
     await popUp.getByRole('button', { name: 'More filters' }).click();
-    await expect(popUp.getByRole('group', { name: 'Class' })).toBeVisible();
-    await expect(popUp.getByText('Sort by')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Class' })).toBeVisible();
+    await expect(page.getByText('Sort by')).toHaveCount(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-3b-filters.png` });
     await page.keyboard.press('Escape');
     await names.first().click();

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type Gymnast } from './api';
+import { byConference } from './conferences';
 import type { LeagueFormat } from './groups';
 import { EVENTS } from './lineups';
 
@@ -86,9 +87,9 @@ export function siteChoice(limit: PoolLimit, hardMode = false): string {
     return freshmen ? 'the healthy freshman with the best club all-around score left' : 'the best healthy gymnast left';
 }
 
-/** Conferences to choose from, by name. Schools without one aren't a group anyone would draft from. */
+/** Conferences to choose from, in the order every list has them. Schools without one aren't a group anyone would draft from. */
 export function conferencesOf(gymnasts: Gymnast[]): string[] {
-    return [...new Set(gymnasts.map((g) => g.team.conference))].filter((c): c is string => Boolean(c) && c !== 'Independent').sort((a, b) => a.localeCompare(b));
+    return [...new Set(gymnasts.map((g) => g.team.conference))].filter((c): c is string => Boolean(c) && c !== 'Independent').sort(byConference);
 }
 
 /** Every active gymnast a league can draft. Null until loaded. */

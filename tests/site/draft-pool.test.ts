@@ -40,16 +40,17 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
 
     // Freshmen from one conference: too few, and it says how many are missing while the list is still open.
     await wizard.getByRole('button', { name: 'Every school' }).click();
-    const schools = wizard.locator('.pl__opts');
+    // On phones it fills the screen, over the form.
+    const schools = page.locator('.pp');
     await schools.getByLabel('Conference 1').check();
     await expect(schools.getByRole('status')).toHaveText(/^\d+ freshmen, you need 60$/);
     await shot('3-choose');
     await fitsAcross(page);
     await expect(next).toBeDisabled();
-    // A division has all of a conference's schools, so that box is ticked too and can't be taken off on its own.
+    // A division has all of a conference's schools, so it says so and there's nothing to tick.
     await schools.getByLabel('Division II', { exact: true }).check();
-    await expect(schools.getByLabel('Conference 2')).toBeChecked();
-    await expect(schools.getByLabel('Conference 2')).toBeDisabled();
+    await expect(schools.getByRole('checkbox', { name: 'Conference 2' })).toHaveCount(0);
+    await expect(schools.getByText('In Division II', { exact: true }).first()).toBeVisible();
     await schools.getByLabel('Division II', { exact: true }).uncheck();
     await schools.getByRole('button', { name: 'Done' }).click();
     await expect(schools).toHaveCount(0);
@@ -150,9 +151,10 @@ test('combined limits read well everywhere, and turning them off clears them', a
     await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
     await settings.getByLabel('Limit who can be drafted').check();
     await settings.getByRole('button', { name: 'Every school' }).click();
-    await settings.getByLabel('Conference 2').check();
-    await settings.getByLabel('Division I', { exact: true }).check();
-    await settings.getByRole('button', { name: 'Done' }).click();
+    const schools = page.locator('.pp');
+    await schools.getByLabel('Conference 2').check();
+    await schools.getByLabel('Division I', { exact: true }).check();
+    await schools.getByRole('button', { name: 'Done' }).click();
     await settings.getByLabel('Only one gymnast per school').check();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-9-combined.png` });
     await fitsAcross(page);

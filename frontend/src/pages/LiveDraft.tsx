@@ -471,8 +471,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         if (selected && taken.has(selected.id)) setSelected(null);
     }, [selected, taken]);
 
-    // What you were asked about may be out of date once someone picks or the draft pauses.
-    useEffect(() => setAsk((a) => (a?.kind === 'clear' || a?.kind === 'dropPaste' ? a : null)), [n, paused]);
+    // What you were asked about may be out of date once someone picks or the draft pauses. Pausing still makes sense after a pick.
+    useEffect(() => setAsk((a) => (a?.kind === 'clear' || a?.kind === 'dropPaste' || (a?.kind === 'pause' && !paused) ? a : null)), [n, paused]);
 
     // Only one thing at a time fits at the bottom of the screen.
     useEffect(() => {

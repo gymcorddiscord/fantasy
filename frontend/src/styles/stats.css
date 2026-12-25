@@ -115,9 +115,9 @@
 .st-extra + .st-extra { border-top: 1px solid var(--border-soft); }
 .st-extra svg { color: var(--text-secondary); }
 .st-extra small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
-:is(.st-extra, .pf__body--full .pf__list) input[type='checkbox'] { appearance: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: pointer; }
-:is(.st-extra, .pf__body--full .pf__list) input[type='checkbox']:checked { border-color: var(--text-primary); background: var(--text-primary); }
-:is(.st-extra, .pf__body--full .pf__list) input[type='checkbox']:checked::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--bg-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.st-extra input[type='checkbox'] { appearance: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: pointer; }
+.st-extra input[type='checkbox']:checked { border-color: var(--text-primary); background: var(--text-primary); }
+.st-extra input[type='checkbox']:checked::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--bg-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .pf__more { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
 .pf__more:hover { color: var(--text-primary); }
 .st-n--word { padding-left: 0; font-family: inherit; letter-spacing: 0; }
@@ -148,12 +148,6 @@
 .st-about__transfer { display: inline-flex; align-items: center; gap: 4px; }
 .st-about > span + .st-about__transfer::before { margin-right: -4px; }
 
-/* The filters, as a page of their own on phones. */
-.pf__full { display: contents; }
-.gds-dialog .pf__body--full { flex: 1 0 auto; padding: 0; overflow: visible; }
-.pf__body--full .pf__row--open { background: var(--bg-2); }
-.pf__foot--full { position: sticky; bottom: 0; padding: 12px 0 0; background: var(--bg-2); }
-.pf__find { width: 100%; min-height: 44px; margin: 8px 0 4px; padding: 0 12px; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); font: inherit; font-size: 16px; }
 .st-about .school-logo { margin-block: -2px; }
 
 /* Phones, All tab: the stat menu and More stats share a row, with the count under them. */
@@ -173,7 +167,6 @@
   .st-page .st-more { margin-right: -12px; }
 }
 @media (max-width: 760px) {
-  .pf__body--full .pf__choices button { padding: 0 14px; }
-  .pf__body--full :is([aria-label='Class'], [aria-label='Division']) button { padding: 0 4px; }
-  .pf__body--full .pf__several { flex: none; }
+  .pf-full .pf__choices button { padding: 0 14px; }
+  .pf-full :is([aria-label='Class'], [aria-label='Division']) button { padding: 0 4px; }
 }

@@ -1,12 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
-import { CheckIcon, CloseIcon, Dialog, GraduationCapIcon, InjuryIcon } from 'gymcord-design-system';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon } from 'gymcord-design-system';
 import type { Gymnast, InjuryStatus } from '../lib/api';
+import { byConference, lineAbove } from '../lib/conferences';
 import type { StatSort } from '../lib/poolStats';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, type Event } from '../lib/lineups';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftIcon } from './DraftIcons';
 import { LineupIcon } from './LineupIcons';
+import { FullScreen, PickPage, PageHead, PickRow, pickedText, useCloseMenu, type PickGroup } from './PickPage';
 import { SCORE_CHOICES } from './scoreChoices';
 
 type Injury = Exclude<InjuryStatus, 'healthy'>;
@@ -20,9 +21,9 @@ export interface PoolFilter {
     /** Any of these. Empty means everyone. */
     classYears: string[];
     divisions: string[];
-    /** Any of these. Empty means everyone. */
+    /** Everyone from any of these conferences or schools. Both empty means everyone. */
     conferences: string[];
-    /** School slugs. Any of these. Empty means everyone. */
+    /** School slugs. */
     schools: string[];
     /** Injuries that keep a gymnast out of the list. */
     hiddenInjuries: Injury[];
@@ -86,9 +87,9 @@ export function passesPoolFilter(g: Gymnast, f: PoolFilter): boolean {
     // Redshirts (R-SO, R-JR) count with their class.
     if (f.classYears.length > 0 && !f.classYears.includes(g.classYear?.toUpperCase().replace(/^R-/, '') ?? '')) return false;
     if (f.divisions.length > 0 && !f.divisions.includes(g.team.division ?? '')) return false;
-    if (f.schools.length > 0 && !f.schools.includes(g.team.slug)) return false;
     if (f.hiddenInjuries.some((i) => i === g.injuryStatus)) return false;
-    return f.conferences.length === 0 || f.conferences.includes(g.team.conference ?? '');
+    // SEC and Utah means both, not Utah if it were in the SEC.
+    return (f.conferences.length === 0 && f.schools.length === 0) || f.conferences.includes(g.team.conference ?? '') || f.schools.includes(g.team.slug);
 }
 
 /** Left out only because of an injury, so a search can offer to show them. */
@@ -102,30 +103,6 @@ const sentence = (label: string) => (/^(NQS|Level)/.test(label) ? label : label[
 
 /** More schools or conferences than this share one tag, so the tags don't push the list down. */
 const MOST_TAGS = 3;
-
-/** Closes an open menu on a tap outside it or Escape. */
-function useCloseMenu(open: boolean, wrapRef: RefObject<HTMLElement | null>, buttonRef: RefObject<HTMLElement | null>, setOpen: (open: boolean) => void) {
-    useEffect(() => {
-        if (!open) return;
-        // On click, not mousedown: closing brings the tags back, and rows moving mid-tap would lose the tap.
-        const onClick = (e: MouseEvent) => {
-            if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-        };
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape') return;
-            // Close this menu only, not the pop-up it's in.
-            e.stopPropagation();
-            setOpen(false);
-            buttonRef.current?.focus();
-        };
-        document.addEventListener('click', onClick, true);
-        window.addEventListener('keydown', onKey, true);
-        return () => {
-            document.removeEventListener('click', onClick, true);
-            window.removeEventListener('keydown', onKey, true);
-        };
-    }, [open]);
-}
 
 /** Hides a kind of injury, or shows it again. */
 const flipInjury = (f: PoolFilter, i: Injury): PoolFilter => ({ ...f, hiddenInjuries: f.hiddenInjuries.includes(i) ? f.hiddenInjuries.filter((x) => x !== i) : [...f.hiddenInjuries, i] });
@@ -149,7 +126,10 @@ export function InjuredButton({ value, onChange }: { value: PoolFilter; onChange
     const [open, setOpen] = useState(false);
     const wrapRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
-    useCloseMenu(open, wrapRef, buttonRef, setOpen);
+    useCloseMenu(open, wrapRef, () => {
+        setOpen(false);
+        buttonRef.current?.focus();
+    });
     const hidden = INJURIES.filter((i) => value.hiddenInjuries.includes(i.value)).map((i) => i.choice.toLowerCase());
     const says = `Hide injured: ${hidden.join(', ') || 'none'}`;
     return (
@@ -194,74 +174,30 @@ export function InjuredMatches({ matches, value, onChange, className }: { matche
     );
 }
 
-/** With more choices than this, the list can be searched. */
-const SEARCH_FROM = 60;
+/** Conferences and schools share a page and a search. */
+const WHERE = 'School or conference';
 
-/** A row that opens a list of checkboxes. The list takes the menu's place, so there's only one thing to scroll. */
-function PickSeveral({ label, options, on, pick, open, setOpen }: { label: string; options: { value: string; name: string }[]; on: string[]; pick: (v: string) => void; open: boolean; setOpen: (open: boolean) => void }) {
-    const names = options.filter((o) => on.includes(o.value)).map((o) => o.name);
-    const [search, setSearch] = useState('');
-    const words = search.trim().toLowerCase();
-    const listed = options.filter((o) => o.name.toLowerCase().includes(words));
-    return (
-        <>
-            <div className={`pf__row${open ? ' pf__row--open' : ''}`}>
-                <span>{label}</span>
-                <button type="button" className="pf__several" aria-expanded={open} aria-label={`${label}: ${names.length > 0 ? names.join(', ') : 'Any'}`} onClick={() => setOpen(!open)}>
-                    <span>{names.length > 2 ? `${names.length} picked` : names.join(', ') || 'Any'}</span>
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d={open ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} />
-                    </svg>
-                </button>
-            </div>
-            {open && (
-                <div className="pf__list" role="group" aria-label={label}>
-                    {options.length > SEARCH_FROM && <input type="search" className="pf__find" placeholder={`Search ${options.length}`} aria-label={`Search ${label.toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" />}
-                    {listed.length === 0 && <p>No matches.</p>}
-                    {listed.map((o) => (
-                        <label key={o.value}>
-                            <input type="checkbox" checked={on.includes(o.value)} onChange={() => pick(o.value)} />
-                            {o.name}
-                        </label>
-                    ))}
-                </div>
-            )}
-        </>
-    );
-}
-
-/** A row that opens a list to pick one sort from, the way the lists of checkboxes do. */
-function PickSort({ options, value, pick, open, setOpen }: { options: SortOption[]; value: PoolSort; pick: (v: PoolSort) => void; open: boolean; setOpen: (open: boolean) => void }) {
+/** The page to pick one sort from. */
+function SortPage({ options, value, pick, back }: { options: SortOption[]; value: PoolSort; pick: (v: PoolSort) => void; back: () => void }) {
     const on = options.find((o) => o.value === value) ?? options[0];
+    const chosen = useRef<HTMLButtonElement>(null);
+    useEffect(() => chosen.current?.focus({ preventScroll: true }), []);
     return (
-        <>
-            <div className={`pf__row${open ? ' pf__row--open' : ''}`}>
-                <span>Sort by</span>
-                <button type="button" className="pf__several" aria-expanded={open} aria-label={`Sort by: ${on.label}`} onClick={() => setOpen(!open)}>
-                    <span className="pf__sort">
-                        {on.icon}
-                        {on.label}
-                    </span>
-                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d={open ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} />
-                    </svg>
-                </button>
+        <div className="pp" role="group" aria-label="Sort by">
+            <PageHead title="Sort by" back={back} />
+            <div className="pp__list pf__sorts">
+                {options.map((o) => (
+                    <button key={o.value} type="button" ref={o === on ? chosen : undefined} aria-pressed={o === on} onClick={() => pick(o.value)}>
+                        {o.icon}
+                        <span>
+                            {o.label}
+                            {o.note && <span className="pf__note"> {o.note}</span>}
+                        </span>
+                        {o === on && <CheckIcon size={16} />}
+                    </button>
+                ))}
             </div>
-            {open && (
-                <div className="pf__sorts" role="group" aria-label="Sort by">
-                    {options.map((o) => (
-                        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => pick(o.value)}>
-                            {o.icon}
-                            <span>
-                                {o.label}
-                                {o.note && <span className="pf__note"> {o.note}</span>}
-                            </span>
-                            {o.value === value && <CheckIcon size={16} />}
-                        </button>
-                    ))}
-                </div>
-            )}
-        </>
+        </div>
     );
 }
 
@@ -278,7 +214,7 @@ export function PoolFilters({
     season,
     extras = [],
     more,
-    fullScreen
+    closeWhen = false
 }: {
     gymnasts: Gymnast[];
     value: PoolFilter;
@@ -298,13 +234,16 @@ export function PoolFilters({
     extras?: ExtraFilter[];
     /** Where the page's other filters can be turned on. */
     more?: { label: string; onOpen: () => void };
-    /** Fill the screen on phones, for a page with a lot to filter by. */
-    fullScreen?: boolean;
+    /** Closes the menu once this is true: it's your turn in a live draft, and on phones the menu covers the clock. */
+    closeWhen?: boolean;
 }) {
     const [open, setOpen] = useState(false);
-    /** The list of checkboxes that's open, if one is. */
+    /** The page of choices that's open, if one is. */
     const [picking, setPicking] = useState<string | null>(null);
-    const full = useMediaQuery(MOBILE_QUERY) && Boolean(fullScreen);
+    const full = useMediaQuery(MOBILE_QUERY);
+    /** Going back puts you on the row you came from. */
+    const rows = useRef(new Map<string, HTMLButtonElement>());
+    const cameFrom = useRef<string | null>(null);
     const wrapRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -312,7 +251,7 @@ export function PoolFilters({
     const conferencesIn = (divisions: string[]) =>
         [...new Set(gymnasts.filter((g) => divisions.length === 0 || divisions.includes(g.team.division ?? '')).map((g) => g.team.conference))]
             .filter((c): c is string => Boolean(c))
-            .sort();
+            .sort(byConference);
     const conferences = useMemo(() => conferencesIn(value.divisions), [gymnasts, value.divisions]);
 
     const schools = useMemo(() => {
@@ -323,12 +262,8 @@ export function PoolFilters({
     const names = useRef(new Map<string, string>());
     for (const s of schools) names.current.set(s.slug, s.shortName);
     const schoolName = (slug: string) => names.current.get(slug) ?? slug;
-    // Only schools that fit the division and conference, so a choice here always finds someone.
-    const schoolsThatFit = schools.filter(
-        (s) =>
-            (value.divisions.length === 0 || value.divisions.includes(s.division ?? '')) &&
-            (value.conferences.length === 0 || value.conferences.includes(s.conference ?? ''))
-    );
+    // Only schools in the division, so a choice here always finds someone.
+    const schoolsThatFit = schools.filter((s) => value.divisions.length === 0 || value.divisions.includes(s.division ?? ''));
 
     // The menu ends where its pop-up does, because on phones it stays put while the list scrolls. A page can scroll to the rest.
     useLayoutEffect(() => {
@@ -338,24 +273,30 @@ export function PoolFilters({
             if (!panel) return;
             const popUp = panel.closest('.gds-dialog__body');
             const bottom = popUp ? popUp.getBoundingClientRect().bottom : window.innerHeight;
-            panel.style.maxHeight = `${Math.min(Math.max(bottom - panel.getBoundingClientRect().top - 12, popUp ? 200 : 430), extras.length > 0 ? 640 : 520)}px`;
+            const room = `${Math.min(Math.max(bottom - panel.getBoundingClientRect().top - 12, popUp ? 200 : 430), extras.length > 0 ? 640 : 520)}px`;
+            panel.style.maxHeight = room;
+            // A page of choices keeps its size while a search makes the list shorter.
+            panel.style.height = picking && picking !== 'Sort by' ? room : '';
         };
         fit();
         // On a page the menu can reach past the bottom of a phone. Bring all of it into view.
         if (!panelRef.current?.closest('.gds-dialog__body')) panelRef.current?.scrollIntoView({ block: 'nearest' });
         window.addEventListener('resize', fit);
         return () => window.removeEventListener('resize', fit);
-    }, [open]);
+    }, [open, picking]);
 
     useEffect(() => {
         if (!open) setPicking(null);
     }, [open]);
-    useCloseMenu(open && !full, wrapRef, buttonRef, setOpen);
-    // On a page of its own, a list opens at its top, however far down its row was.
-    const fullRef = useRef<HTMLDivElement>(null);
-    useLayoutEffect(() => {
-        if (picking) fullRef.current?.closest('.gds-dialog__body')?.scrollTo(0, 0);
-    }, [picking]);
+    useEffect(() => {
+        if (closeWhen) setOpen(false);
+    }, [closeWhen]);
+    useEffect(() => {
+        if (open && !picking && cameFrom.current) rows.current.get(cameFrom.current)?.focus();
+        cameFrom.current = picking;
+    }, [open, picking]);
+    const back = () => setPicking(null);
+    useCloseMenu(open, wrapRef, close, { back: picking ? back : null, outside: !full });
 
     function close() {
         setOpen(false);
@@ -364,20 +305,19 @@ export function PoolFilters({
 
     const flip = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
     const setClasses = (v: string) => onChange({ ...value, classYears: flip(value.classYears, v) });
-    /** Schools picked earlier that no longer fit are let go, so the filters never rule each other out. */
-    function narrow(divisions: string[], conferences: string[]) {
-        const fits = (slug: string) => {
-            const s = schools.find((x) => x.slug === slug);
-            return (divisions.length === 0 || divisions.includes(s?.division ?? '')) && (conferences.length === 0 || conferences.includes(s?.conference ?? ''));
-        };
-        onChange({ ...value, divisions, conferences, schools: value.schools.filter(fits) });
-    }
+    const school = (slug: string) => schools.find((s) => s.slug === slug);
     function setDivisions(v: string) {
         const divisions = flip(value.divisions, v);
         const left = conferencesIn(divisions);
-        narrow(divisions, value.conferences.filter((c) => left.includes(c)));
+        // Ones picked earlier that aren't in the division are let go, so the filters never rule each other out.
+        onChange({
+            ...value,
+            divisions,
+            conferences: value.conferences.filter((c) => left.includes(c)),
+            schools: value.schools.filter((s) => divisions.length === 0 || divisions.includes(school(s)?.division ?? ''))
+        });
     }
-    const setConferences = (v: string) => narrow(value.divisions, flip(value.conferences, v));
+    const setConferences = (v: string) => onChange({ ...value, conferences: flip(value.conferences, v) });
     const setSchools = (v: string) => onChange({ ...value, schools: flip(value.schools, v) });
 
     /** What the list goes back to. */
@@ -393,7 +333,7 @@ export function PoolFilters({
         ...CLASSES.filter((c) => value.classYears.includes(c.value)).map((c) => ({ name: c.name, off: () => setClasses(c.value) })),
         ...DIVISIONS.filter((d) => value.divisions.includes(d.value)).map((d) => ({ name: d.name, off: () => setDivisions(d.value) })),
         ...(value.conferences.length > MOST_TAGS
-            ? [{ name: `${value.conferences.length} conferences`, off: () => narrow(value.divisions, []) }]
+            ? [{ name: `${value.conferences.length} conferences`, off: () => onChange({ ...value, conferences: [] }) }]
             : value.conferences.map((c) => ({ name: c, off: () => setConferences(c) }))),
         ...(value.schools.length > MOST_TAGS
             ? [{ name: `${value.schools.length} schools`, off: () => onChange({ ...value, schools: [] }) }]
@@ -421,24 +361,172 @@ export function PoolFilters({
         </div>
     );
 
-    /** The choices, and what's under them: in a menu, or on phones in a page of their own. */
-    const frame = (body: ReactNode, foot: ReactNode) =>
-        full ? (
-            createPortal(
-                <Dialog open title="Filters" onClose={close}>
-                    <div className="pf__full" ref={fullRef} role="group" aria-label={label}>
-                        <div className="pf__body pf__body--full">{body}</div>
-                        <div className="pf__foot pf__foot--full">{foot}</div>
+    const show = `Show ${total.toLocaleString()} ${total === 1 ? 'gymnast' : 'gymnasts'}`;
+    const row = (label: string, text: ReactNode, says?: string) => (
+        <PickRow
+            key={label}
+            label={label}
+            value={text}
+            says={says}
+            open={() => setPicking(label)}
+            buttonRef={(el) => {
+                if (el) rows.current.set(label, el);
+                else rows.current.delete(label);
+            }}
+        />
+    );
+    const listRow = (label: string, names: string[]) => row(label, pickedText(names, 'All'), names.join(', ') || 'All');
+
+    /** Schools with someone left in the other filters. The rest say so before you pick them. */
+    const others = { ...value, conferences: [], schools: [] };
+    const withSomeone = new Set(picking === WHERE ? gymnasts.filter((g) => passesPoolFilter(g, others)).map((g) => g.team.slug) : []);
+    const wherePicked = [...value.conferences.map((c) => ({ value: `conference:${c}`, name: c })), ...value.schools.map((s) => ({ value: `school:${s}`, name: schoolName(s) }))];
+    const whereGroups: PickGroup[] = [
+        { title: 'Conferences', options: conferences.map((c) => ({ value: `conference:${c}`, name: c })), line: lineAbove(conferences) && `conference:${lineAbove(conferences)}` },
+        {
+            title: 'Schools',
+            options: schoolsThatFit.map((s) => ({
+                value: `school:${s.slug}`,
+                name: s.shortName,
+                slug: s.slug,
+                fullName: s.name,
+                note: s.conference ?? undefined,
+                empty: !withSomeone.has(s.slug),
+                within: s.conference && value.conferences.includes(s.conference) ? s.conference : undefined
+            }))
+        }
+    ];
+    const extra = extras.find((f) => f.kind === 'list' && f.label === picking);
+    const sortOptions = sort?.options;
+    const sortOn = sortOptions?.find((o) => o.value === sort?.value) ?? sortOptions?.[0];
+    const pageProps = { back, done: { label: show, onClick: close }, focusSearch: !full };
+
+    const page = !picking ? null : picking === 'Sort by' && sort && sortOptions ? (
+        <SortPage
+            options={sortOptions}
+            value={sort.value}
+            pick={(v) => {
+                sort.onChange(v);
+                back();
+            }}
+            back={back}
+        />
+    ) : picking === WHERE ? (
+        <PickPage
+            {...pageProps}
+            title={WHERE}
+            hint={`Search ${schoolsThatFit.length} schools`}
+            groups={whereGroups}
+            on={wherePicked}
+            toggle={(v) => (v.startsWith('conference:') ? setConferences(v.slice(11)) : setSchools(v.slice(7)))}
+            clear={() => onChange({ ...value, conferences: [], schools: [] })}
+        />
+    ) : extra ? (
+        <PickPage
+            {...pageProps}
+            key={extra.label}
+            title={extra.label}
+            groups={[{ options: extra.options }]}
+            on={extra.options.filter((o) => extra.on.includes(o.value))}
+            toggle={(v) => extra.set(flip(extra.on, v))}
+            clear={() => extra.set([])}
+        />
+    ) : null;
+
+    const filters = (
+        <>
+            <div className="pf__body">
+                {sortOn && row('Sort by', <span className="pf__sort">{sortOn.icon}{sortOn.label}</span>, sortOn.label)}
+                {sort && !sort.options && (
+                    <div className="pf__row" role="group" aria-label="Sort by">
+                        <span>Sort by</span>
+                        <span className="pf__choices">
+                            <button type="button" aria-pressed={!byName} onClick={() => sort.onChange('scores')}>
+                                Scores
+                            </button>
+                            <button type="button" aria-label="Last name, A to Z" aria-pressed={byName} onClick={() => sort.onChange('name')}>
+                                A to Z
+                            </button>
+                        </span>
                     </div>
-                </Dialog>,
-                document.body
-            )
-        ) : (
-            <div className="pf__panel" ref={panelRef} role="group" aria-label={label}>
-                <div className="pf__body">{body}</div>
-                <div className="pf__foot">{foot}</div>
+                )}
+                {season && (
+                    <div className="pf__row" role="group" aria-label="Season">
+                        <span>Season</span>
+                        <span className="pf__choices pf__choices--season">
+                            {season.options.map((o) => (
+                                <button key={o.year} type="button" disabled={o.soon} aria-pressed={season.value === o.year} onClick={() => season.onChange(o.year)}>
+                                    {o.year}
+                                    {o.soon && <small>Coming soon</small>}
+                                </button>
+                            ))}
+                        </span>
+                    </div>
+                )}
+                {event && (
+                    <div className="pf__row" role="group" aria-label="Event">
+                        <span>Event</span>
+                        <span className="pf__choices">
+                            {EVENTS.map((e) => (
+                                <button key={e} type="button" aria-label={EVENT_LONG[e]} aria-pressed={event.value === e} onClick={() => event.onChange(event.value === e ? 'all' : e)}>
+                                    {EVENT_SHORT[e]}
+                                </button>
+                            ))}
+                        </span>
+                    </div>
+                )}
+                {choices('Class', CLASSES, value.classYears, setClasses)}
+                {choices('Division', DIVISIONS, value.divisions, setDivisions)}
+                {listRow(WHERE, wherePicked.map((o) => o.name))}
+                {extras.map((f) =>
+                    f.kind === 'list' ? (
+                        listRow(f.label, f.options.filter((o) => f.on.includes(o.value)).map((o) => o.name))
+                    ) : (
+                        <div className="pf__row" role="group" aria-label={f.label} key={f.label}>
+                            <span>{f.label}</span>
+                            <span className="pf__choices">
+                                {f.options.map((o) => (
+                                    <button key={o.value} type="button" aria-label={o.name} aria-pressed={f.on.includes(o.value)} onClick={() => f.set(f.kind === 'one' ? (f.on.includes(o.value) ? [] : [o.value]) : flip(f.on, o.value))}>
+                                        {o.short ?? o.name}
+                                    </button>
+                                ))}
+                            </span>
+                        </div>
+                    )
+                )}
+                {more && (
+                    <button type="button" className="pf__more" onClick={() => { setOpen(false); more.onOpen(); }}>
+                        <LineupIcon name="more" size={16} /> {more.label}
+                    </button>
+                )}
+                <div className={`pf__hide${injuredButton ? ' pf__hide--phone' : ''}`}>
+                    <span className="pf__injured">
+                        <InjuryIcon size={18} /> Hide injured
+                    </span>
+                    <InjurySwitches value={value} onChange={onChange} short />
+                </div>
             </div>
-        );
+            <div className="pf__foot">
+                {tags.length > 0 && (
+                    <button
+                        type="button"
+                        className="dl-link"
+                        onClick={() => {
+                            onChange(start);
+                            sort?.onChange(firstSort);
+                            event?.onChange('all');
+                            for (const f of extras) if (f.on.length > 0) f.set([]);
+                        }}
+                    >
+                        Clear all
+                    </button>
+                )}
+                <button type="button" className="pf__show" onClick={close}>
+                    {show}
+                </button>
+            </div>
+        </>
+    );
 
     return (
         <>
@@ -454,140 +542,16 @@ export function PoolFilters({
                 >
                     <LineupIcon name="filter" size={20} />
                 </button>
-                {open && frame(
-                    <>
-                            {sort?.options && (!picking || picking === 'Sort') && (
-                                <PickSort
-                                    options={sort.options}
-                                    value={sort.value}
-                                    pick={(v) => {
-                                        sort.onChange(v);
-                                        setPicking(null);
-                                    }}
-                                    open={picking === 'Sort'}
-                                    setOpen={(o) => setPicking(o ? 'Sort' : null)}
-                                />
-                            )}
-                            {sort && !sort.options && !picking && (
-                                <div className="pf__row" role="group" aria-label="Sort by">
-                                    <span>Sort by</span>
-                                    <span className="pf__choices">
-                                        <button type="button" aria-pressed={!byName} onClick={() => sort.onChange('scores')}>
-                                            Scores
-                                        </button>
-                                        <button type="button" aria-label="Last name, A to Z" aria-pressed={byName} onClick={() => sort.onChange('name')}>
-                                            A to Z
-                                        </button>
-                                    </span>
-                                </div>
-                            )}
-                            {!picking && season && (
-                                <div className="pf__row" role="group" aria-label="Season">
-                                    <span>Season</span>
-                                    <span className="pf__choices pf__choices--season">
-                                        {season.options.map((o) => (
-                                            <button key={o.year} type="button" disabled={o.soon} aria-pressed={season.value === o.year} onClick={() => season.onChange(o.year)}>
-                                                {o.year}
-                                                {o.soon && <small>Coming soon</small>}
-                                            </button>
-                                        ))}
-                                    </span>
-                                </div>
-                            )}
-                            {!picking && event && (
-                                <div className="pf__row" role="group" aria-label="Event">
-                                    <span>Event</span>
-                                    <span className="pf__choices">
-                                        {EVENTS.map((e) => (
-                                            <button key={e} type="button" aria-label={EVENT_LONG[e]} aria-pressed={event.value === e} onClick={() => event.onChange(event.value === e ? 'all' : e)}>
-                                                {EVENT_SHORT[e]}
-                                            </button>
-                                        ))}
-                                    </span>
-                                </div>
-                            )}
-                            {!picking && choices('Class', CLASSES, value.classYears, setClasses)}
-                            {!picking && choices('Division', DIVISIONS, value.divisions, setDivisions)}
-                            {(!picking || picking === 'Conference') && (
-                                <PickSeveral
-                                    label="Conference"
-                                    options={conferences.map((c) => ({ value: c, name: c }))}
-                                    on={value.conferences}
-                                    pick={setConferences}
-                                    open={picking === 'Conference'}
-                                    setOpen={(o) => setPicking(o ? 'Conference' : null)}
-                                />
-                            )}
-                            {(!picking || picking === 'School') && (
-                                <PickSeveral
-                                    label="School"
-                                    options={schoolsThatFit.map((s) => ({ value: s.slug, name: s.shortName }))}
-                                    on={value.schools}
-                                    pick={setSchools}
-                                    open={picking === 'School'}
-                                    setOpen={(o) => setPicking(o ? 'School' : null)}
-                                />
-                            )}
-                            {extras.map((f) =>
-                                f.kind === 'list'
-                                    ? (!picking || picking === f.label) && (
-                                          <PickSeveral
-                                              key={f.label}
-                                              label={f.label}
-                                              options={f.options}
-                                              on={f.on}
-                                              pick={(v) => f.set(flip(f.on, v))}
-                                              open={picking === f.label}
-                                              setOpen={(o) => setPicking(o ? f.label : null)}
-                                          />
-                                      )
-                                    : !picking && (
-                                          <div className="pf__row" role="group" aria-label={f.label} key={f.label}>
-                                              <span>{f.label}</span>
-                                              <span className="pf__choices">
-                                                  {f.options.map((o) => (
-                                                      <button key={o.value} type="button" aria-label={o.name} aria-pressed={f.on.includes(o.value)} onClick={() => f.set(f.kind === 'one' ? (f.on.includes(o.value) ? [] : [o.value]) : flip(f.on, o.value))}>
-                                                          {o.short ?? o.name}
-                                                      </button>
-                                                  ))}
-                                              </span>
-                                          </div>
-                                      )
-                            )}
-                            {!picking && more && (
-                                <button type="button" className="pf__more" onClick={() => { setOpen(false); more.onOpen(); }}>
-                                    <LineupIcon name="more" size={16} /> {more.label}
-                                </button>
-                            )}
-                            {!picking && (
-                                <div className={`pf__hide${injuredButton ? ' pf__hide--phone' : ''}`}>
-                                    <span className="pf__injured">
-                                        <InjuryIcon size={18} /> Hide injured
-                                    </span>
-                                    <InjurySwitches value={value} onChange={onChange} short />
-                                </div>
-                            )}
-                    </>,
-                    <>
-                            {tags.length > 0 && (
-                                <button
-                                    type="button"
-                                    className="dl-link"
-                                    onClick={() => {
-                                        onChange(start);
-                                        sort?.onChange(firstSort);
-                                        event?.onChange('all');
-                                        for (const f of extras) if (f.on.length > 0) f.set([]);
-                                    }}
-                                >
-                                    Clear
-                                </button>
-                            )}
-                            <button type="button" className="pf__show" onClick={close}>
-                                Show {total.toLocaleString()} {total === 1 ? 'gymnast' : 'gymnasts'}
-                            </button>
-                    </>
-                )}
+                {open &&
+                    (full ? (
+                        <FullScreen title={page ? undefined : 'Filters'} name={picking ?? label} onClose={page ? undefined : close}>
+                            {page ?? <div className="pf__fill" role="group" aria-label={label}>{filters}</div>}
+                        </FullScreen>
+                    ) : (
+                        <div className="pf__panel" ref={panelRef} role="group" aria-label={label}>
+                            {page ?? filters}
+                        </div>
+                    ))}
             </div>
             {/* The menu shows what's on while it's open. Leaving these out keeps it from moving under your finger. */}
             {!open && tags.length > 0 && (

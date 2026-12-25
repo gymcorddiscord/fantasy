@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDownIcon, SegmentedToggle } from 'gymcord-design-system';
 import { conferencesOf, inSchools, joinParts, LimitParts, partsOf, PoolCheck, PoolLimit, schoolsLabel } from '../lib/draftPool';
+import { byConference, lineAbove } from '../lib/conferences';
 import type { Gymnast } from '../lib/api';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { FullScreen, PickPage, useCloseMenu, type PickOption } from './PickPage';
 
 /** Off unless the host turns it on. Then class, schools and one per school can be combined, and it says if that's enough gymnasts. */
 export function PoolLimitField({
@@ -79,7 +82,7 @@ export function PoolLimitField({
     );
 }
 
-/** Tick any number of divisions and conferences. It stays open until you tap Done or outside it. */
+/** Tick any number of divisions and conferences, on the same page as the gymnast filters. */
 function SchoolsMenu({
     value,
     everyone,
@@ -95,14 +98,17 @@ function SchoolsMenu({
     onChange: (schools: string[]) => void;
 }) {
     const [open, setOpen] = useState(false);
+    const full = useMediaQuery(MOBILE_QUERY);
     const box = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
+    function close() {
+        setOpen(false);
+        trigger.current?.focus();
+    }
+    useCloseMenu(open, box, close, { outside: !full });
     useEffect(() => {
-        if (!open) return;
-        box.current?.scrollIntoView({ block: 'nearest' });
-        const outside = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-        document.addEventListener('mousedown', outside);
-        return () => document.removeEventListener('mousedown', outside);
-    }, [open]);
+        if (open && !full) box.current?.scrollIntoView({ block: 'nearest' });
+    }, [open, full]);
     const divisions = value.filter((x) => x.startsWith('division:'));
     /** Every school of this conference is already in one of these divisions. */
     const inDivisions = (c: string, divs: string[]) => divs.length > 0 && (everyone ?? []).filter((g) => inSchools(g, c)).every((g) => divs.some((d) => inSchools(g, d)));
@@ -110,49 +116,53 @@ function SchoolsMenu({
     function toggle(x: string) {
         const next = value.includes(x) ? value.filter((v) => v !== x) : [...value, x];
         const divs = next.filter((v) => v.startsWith('division:')).sort();
-        const confs = next.filter((v) => v.startsWith('conference:') && !inDivisions(v, divs)).sort((a, b) => a.localeCompare(b));
+        const confs = next.filter((v) => v.startsWith('conference:') && !inDivisions(v, divs)).sort((a, b) => byConference(a.slice(11), b.slice(11)));
         onChange([...divs, ...confs]);
     }
-    const row = (x: string, label: string) => {
-        const included = x.startsWith('conference:') && inDivisions(x, divisions);
-        return (
-            <label key={x} className="ls-check pl__opt">
-                <input type="checkbox" checked={included || value.includes(x)} disabled={included} onChange={() => toggle(x)} />
-                {label}
-            </label>
-        );
+    const conferences = everyone ? conferencesOf(everyone) : [];
+    const line = lineAbove(conferences);
+    const within = (x: string) => divisions.find((d) => inDivisions(x, [d])) ?? (inDivisions(x, divisions) ? divisions[0] : undefined);
+    const option = (x: string): PickOption => {
+        const d = x.startsWith('conference:') ? within(x) : undefined;
+        return { value: x, name: schoolsLabel([x]), within: d && schoolsLabel([d]) };
     };
+    const page = (
+        <PickPage
+            title="Schools"
+            groups={[
+                { title: 'Divisions', options: ['I', 'II', 'III'].map((d) => `division:${d}`).filter((d) => everyone?.some((g) => inSchools(g, d))).map(option) },
+                { title: 'Conferences', options: conferences.map((c) => option(`conference:${c}`)), line: line && `conference:${line}` }
+            ].filter((g) => g.options.length > 0)}
+            on={value.map((x) => ({ value: x, name: schoolsLabel([x]) }))}
+            toggle={toggle}
+            clear={() => onChange([])}
+            back={close}
+            bare={!full}
+            status={
+                count && (
+                    <p className={`pp__status${short ? ' pp__status--short' : ''}`} role="status">
+                        {count}
+                    </p>
+                )
+            }
+            done={{ label: 'Done', onClick: close }}
+            focusSearch={!full}
+        />
+    );
     return (
-        <div className="gds-dropdown pl__menu" ref={box} onKeyDown={(e) => e.key === 'Escape' && open && (e.stopPropagation(), setOpen(false))}>
-            <button type="button" className="gds-dropdown__trigger" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <div className="gds-dropdown pl__menu" ref={box}>
+            <button type="button" ref={trigger} className="gds-dropdown__trigger" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                 <span className="gds-dropdown__label">{value.length === 0 ? 'Every school' : value.length > 3 ? `${schoolsLabel(value.slice(0, 1))} and ${value.length - 1} more` : schoolsLabel(value)}</span>
                 <ChevronDownIcon size={16} className={`gds-dropdown__chevron${open ? ' gds-dropdown__chevron--open' : ''}`} />
             </button>
-            {open && (
-                <div className="pl__opts">
-                    <div className="pl__optlist">
-                        <fieldset>
-                            <legend>Divisions</legend>
-                            {['I', 'II', 'III'].filter((d) => everyone?.some((g) => inSchools(g, `division:${d}`))).map((d) => row(`division:${d}`, `Division ${d}`))}
-                        </fieldset>
-                        <fieldset>
-                            <legend>Conferences</legend>
-                            {(everyone ? conferencesOf(everyone) : []).map((c) => row(`conference:${c}`, c))}
-                        </fieldset>
-                    </div>
-                    <div className="pl__optfoot">
-                        <button type="button" disabled={value.length === 0} onClick={() => onChange([])}>
-                            Clear
-                        </button>
-                        <span className={short ? 'pl__short' : undefined} role="status">
-                            {count}
-                        </span>
-                        <button type="button" onClick={() => setOpen(false)}>
-                            Done
-                        </button>
-                    </div>
-                </div>
-            )}
+            {open &&
+                (full ? (
+                    <FullScreen name="Schools">
+                        {page}
+                    </FullScreen>
+                ) : (
+                    <div className="pl__opts">{page}</div>
+                ))}
         </div>
     );
 }
