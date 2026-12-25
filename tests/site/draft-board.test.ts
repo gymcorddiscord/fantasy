@@ -81,3 +81,54 @@ test('a big league scrolls inside the board, with rounds and names in view', asy
     expect((await board.locator('tbody th').last().boundingBox())!.x).toBeLessThan(edge.x + 10);
     expect((await board.locator('thead th').last().boundingBox())!.y).toBeLessThan(edge.y + 10);
 });
+
+test('the scores menu keeps every choice on one line beside the title', async ({ visit, db }, info) => {
+    const { league, teams, seat } = await draftLeague(db, 3, { draft_style: 'live', autodraft_start_at: '2026-12-28T17:00:00Z' });
+    await db.query(`insert into live_drafts (league_id, phase, team_ids, turn_order, rounds, seconds, n, turn_ends_at, auto_at, started_at) values ($1, 'live', $2, 'snake', 5, 600, 4, now() + interval '9 minutes', now() + interval '9 minutes', now())`, [league.id, teams.map((t) => t.id)]);
+    for (let n = 0; n < 4; n++) await db.query('insert into live_draft_picks (league_id, n, league_member_id, gymnast_id) values ($1, $2, $3, $4)', [league.id, n, seat(n).id, n + 1]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    const main = page.getByRole('main');
+    const phone = info.project.name === 'phone';
+    for (const tab of phone ? ['Board', 'Team'] : ['Draft board']) {
+        await main.getByText(tab, { exact: true }).first().click();
+        const menu = main.getByRole('group', { name: 'Scores to use for scoring potential' });
+        await expect(menu).toBeVisible();
+        for (const choice of ['Average', 'NQS', 'Season high']) {
+            await menu.getByRole('button').first().click();
+            await menu.getByText(choice, { exact: true }).last().click();
+            const label = menu.locator('.gds-dropdown__trigger .gds-dropdown__label');
+            await expect(label).toHaveText(choice);
+            for (const width of phone ? [360, 320] : [1280, 800]) {
+                await page.setViewportSize({ width, height: 844 });
+                expect((await label.boundingBox())!.height).toBeLessThan(26);
+                const title = (await main.getByText('Scoring potential', { exact: true }).first().boundingBox())!;
+                const box = (await menu.boundingBox())!;
+                expect(title.x + title.width).toBeLessThan(box.x);
+                expect(title.y).toBeLessThan(box.y + box.height);
+                expect(box.y).toBeLessThan(title.y + title.height);
+                await fitsAcross(page);
+            }
+        }
+    }
+});
+
+test('on a phone, a pick shows a 14-letter username and a long last name whole', async ({ visit, db }, info) => {
+    test.skip(info.project.name !== 'phone', 'Computers have the table.');
+    const { league, teams, seat } = await draftLeague(db, 3, { draft_style: 'live', autodraft_start_at: '2026-12-28T17:00:00Z' });
+    await db.query(`insert into live_drafts (league_id, phase, team_ids, turn_order, rounds, seconds, n, turn_ends_at, auto_at, started_at) values ($1, 'live', $2, 'snake', 5, 600, 2, now() + interval '9 minutes', now() + interval '9 minutes', now())`, [league.id, teams.map((t) => t.id)]);
+    for (let n = 0; n < 2; n++) await db.query('insert into live_draft_picks (league_id, n, league_member_id, gymnast_id) values ($1, $2, $3, $4)', [league.id, n, seat(n).id, n + 1]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.getByRole('main').getByText('Board', { exact: true }).click();
+    const row = page.locator('.ld-log li').nth(1);
+    const team = row.locator('.ld-log__team');
+    const name = row.locator('strong');
+    await team.evaluate((e) => (e.textContent = 'absolutevalue1'));
+    await name.evaluate((e) => (e.textContent = 'Tia Sumanasekera'));
+    expect((await team.boundingBox())!.height).toBeLessThan(26);
+    // Two lines, split between the first and last name, inside the row.
+    expect((await name.boundingBox())!.height).toBeLessThan(48);
+    const right = await name.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right; });
+    const box = (await row.boundingBox())!;
+    expect(right).toBeLessThan(box.x + box.width - 8);
+});

@@ -32,8 +32,12 @@
 .db-teams__name { flex: 1; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .db-teams__total { font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
-    .db-bar p span { display: block; margin-top: 2px; }
-    .db-bar { align-items: flex-start; }
+    /* The menu beside the title, and the explanation under both. */
+    .db-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+    .db-bar p { display: contents; }
+    .db-bar p strong { margin: 0; }
+    .db-bar p span { grid-row: 2; grid-column: 1 / -1; }
+    .db-bar > :is(.sp__by, .sp__only) { grid-area: 1 / 2; }
 }
 .dr-tools { display: flex; align-items: center; gap: 12px; }
 .ld-board.db { margin: 0 -4px; padding-right: 0; }
