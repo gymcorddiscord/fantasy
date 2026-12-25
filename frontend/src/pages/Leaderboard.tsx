@@ -405,17 +405,29 @@ function PreseasonBoard({
                     ))}
                     {g.alone.length > 0 && <TeamsBefore name="No side yet" teams={g.alone} me={membership.id} missing={missing} linked={drafted} />}
                 </div>
+            ) : g.groups.length > 0 ? (
+                <>
+                    <section className="pre-side">
+                        <h3>Pairs</h3>
+                        <div className="pre-pairs">
+                            {g.groups.map((pair) => (
+                                <TeamsBefore key={pair.id} pair teams={teams.filter((t) => g.of[t.memberId] === pair.id)} me={membership.id} missing={missing} linked={drafted} />
+                            ))}
+                        </div>
+                    </section>
+                    {g.alone.length > 0 && <TeamsBefore name="No partner yet" wide teams={g.alone} me={membership.id} missing={missing} linked={drafted} />}
+                </>
             ) : (
-                teams.length > 0 && <TeamsBefore teams={teams} me={membership.id} missing={missing} linked={drafted} sub={(t) => groupLabel(g, teams, t.memberId)} />
+                teams.length > 0 && <TeamsBefore teams={teams} me={membership.id} missing={missing} linked={drafted} />
             )}
         </main>
     );
 }
 
-/** Teams before there are standings: the whole league, or one side of it under its name. */
-function TeamsBefore({ name, teams, me, missing, linked, sub }: { name?: string; teams: LeagueTeam[]; me: number; missing: Set<number>; linked: boolean; sub?: (t: LeagueTeam) => string | null }) {
+/** Teams before there are standings: the whole league, one side of it under its name, or one pair. */
+function TeamsBefore({ name, pair, wide = !name && !pair, teams, me, missing, linked }: { name?: string; pair?: boolean; wide?: boolean; teams: LeagueTeam[]; me: number; missing: Set<number>; linked: boolean }) {
     const list = (
-        <ul className={`pre-teams${name ? '' : ' pre-teams--wide'}`}>
+        <ul className={`pre-teams${wide ? ' pre-teams--wide' : ''}${pair && teams.some((t) => t.memberId === me) ? ' pre-teams--you' : ''}`} aria-label={pair ? `Pair: ${teams.map((t) => t.ownerName).join(' and ')}` : undefined}>
             {teams.map((t) => {
                 const row = (
                     <>
@@ -424,7 +436,7 @@ function TeamsBefore({ name, teams, me, missing, linked, sub }: { name?: string;
                             <span className="lb-team__name">
                                 <span>{t.teamName}<NoLineupMark show={missing.has(t.memberId)} you={t.memberId === me} /></span>
                             </span>
-                            <span className="lb-team__owner">{[t.ownerName, sub?.(t)].filter(Boolean).join(' · ')}</span>
+                            <span className="lb-team__owner">{t.ownerName}</span>
                         </span>
                         {t.memberId === me && <span className="lb-you">You</span>}
                     </>

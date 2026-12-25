@@ -20,23 +20,26 @@ a.pre-team:hover { background: var(--bg-2); }
 .pre-side h3 { margin: 0; font-size: 16px; font-weight: 700; display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
 .pre-side h3 span { flex: none; font-weight: 400; color: var(--text-secondary); }
 .pre-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+/* Duel: each pair is one box, with room between the pairs. */
+.pre-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; align-items: start; }
+.pre-teams--you .pre-team { background: var(--bg-2); box-shadow: inset 3px 0 0 var(--text-tertiary); }
 
 @media (max-width: 760px) {
     .pre-card { padding: 16px; }
-    .pre-sides, .pre-teams--wide { grid-template-columns: 1fr; }
+    .pre-sides, .pre-pairs, .pre-teams--wide { grid-template-columns: 1fr; }
     .pre-teams--wide li:nth-child(odd) { border-right: 0; }
 }
 
 /* Analytics before the season: a picture of the real page. Every card says Example, so nobody takes the numbers for theirs. */
 .an-ex { display: flex; flex-direction: column; gap: 16px; margin-top: 8px; padding: 20px; border: 1.5px dashed color-mix(in srgb, var(--text-tertiary) 65%, transparent); border-radius: var(--radius-lg, 20px); }
-@media (max-width: 600px) { .an-ex { padding: 16px 10px 10px; } .an-ex__head { padding: 0 6px; } }
+@media (max-width: 600px) { .an-ex .gr-weeks { grid-template-columns: repeat(3, minmax(0, 1fr)); } .an-ex { padding: 16px 10px 10px; } .an-ex__head { padding: 0 6px; } }
 .an-ex__head { display: flex; flex-direction: column; gap: 2px; }
 .an-ex__head h2 { margin: 0; text-wrap: balance; font-size: 16px; font-weight: 700; }
 .an-ex__head p { margin: 0; color: var(--text-secondary); }
 .an-ex__page { display: flex; flex-direction: column; gap: 16px; user-select: none; }
 .an-ex__title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .an-ex__tag { flex: none; padding: 2px 8px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); color: var(--text-secondary); font-size: 12px; }
-.an-ex .wlc__table-btn { display: none; }
+.an-ex .wlc__table-btn, .an-ex .an-chart-opts { display: none; }
 .an-ex .an-events__row { grid-template-columns: 1fr auto auto; cursor: default; }
 .an-ex .an-events__row:hover .an-events__name { text-decoration: none; }
 .an-ex .an-contrib li { grid-template-columns: minmax(0, 1.4fr) minmax(40px, 1fr) auto; }

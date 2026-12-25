@@ -50,6 +50,47 @@ test('Analytics shows an example that says so and can’t be tapped', async ({ v
     await fitsAcross(page);
 });
 
+const place = async (db: any, teams: { id: number }[], groups: (number | null)[]) => {
+    await db.query(`select set_config('gymcord.groups', 'on', false)`);
+    for (const [i, t] of teams.entries()) await db.query('update league_members set group_no = $2 where id = $1', [t.id, groups[i]]);
+    await db.query(`select set_config('gymcord.groups', '', false)`);
+};
+
+for (const [format, mine, tiles] of [
+    ['versus', 'Your side', ['Season score', 'Weeks won']],
+    ['duel', 'Your pair', ['Pair place', 'Pair total']]
+] as [string, string, string[]][])
+    test(`the Analytics example is a ${format} league, with ${mine} first`, async ({ visit, db }) => {
+        const { rival } = await league(db, { ...DONE, format, ...(format === 'versus' ? { side_names: ['Sun', 'Moon'] } : {}) });
+        const page = await visit(`/leagues/${rival.id}/analytics`, rival.player);
+        const labels = page.locator('.an-ex .an-tile__label');
+        await expect(page.getByRole('button', { name: mine })).toHaveAttribute('aria-pressed', 'true');
+        await expect(labels).toHaveText(tiles);
+        await expect(page.locator('.an-ex .an-contrib li')).toHaveCount(6);
+        // Every card says it's an example, and nothing in them can be tapped.
+        await expect(page.locator('.an-ex .an-ex__tag')).toHaveCount(await page.locator('.an-ex .an-card').count());
+        expect(await page.locator('.an-ex__page a, .an-ex__page button:visible').count()).toBe(0);
+        await fitsAcross(page);
+        await page.getByRole('button', { name: 'You', exact: true }).click();
+        await expect(labels).toHaveText(['Place', 'Season total', 'Average week', 'Best possible score reached']);
+        await fitsAcross(page);
+    });
+
+test('a Duel league lists teams with their partner', async ({ visit, db }) => {
+    const { host, rival } = await league(db, { ...AUTO, format: 'duel' });
+    const alone = await addTeam(db, { id: host.leagueId }, await addPlayer(db, 'Alone'), 'Alone Team');
+    const page = await visit(`/leagues/${rival.id}/leaderboard`, rival.player);
+    await expect(page.getByText('Alone Team')).toBeVisible();
+    await expect(page.getByRole('list', { name: /^Pair: / })).toHaveCount(0);
+    await place(db, [host, rival, alone], [1, 1, null]);
+    await page.reload();
+    const pair = page.getByRole('list', { name: /^Pair: / });
+    await expect(pair).toHaveCount(1);
+    await expect(pair.getByRole('listitem')).toHaveText([/Host Team/, /Rival Team/]);
+    await expect(page.getByRole('heading', { name: /^No partner yet 1 team/ })).toBeVisible();
+    await fitsAcross(page);
+});
+
 test('each trade option says when it opens', async ({ visit, db }) => {
     const { host } = await league(db, { ...DONE, manual_injury_trades: true, any_reason_swaps: true, waiver_start_week: 5 });
     const page = await visit(`/leagues/${host.id}/trades`, host.player);

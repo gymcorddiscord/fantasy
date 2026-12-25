@@ -105,6 +105,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.205', date: '2026-12-25', changes: [
+        'In Duel leagues, the Leaderboard shows the pairs before Week 1 too.',
+        'Before Week 1, the example on Analytics matches your league: your pair in Duel, your side in Versus.'
+    ] },
     { version: 'v0.3.203', date: '2026-12-25', designFixes: [
         'On small phones, scores in Add gymnasts stay under their own event when a gymnast skips one.',
         'On computers, scores line up with VT, UB, BB and FX in short windows too.'

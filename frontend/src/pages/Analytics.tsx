@@ -205,7 +205,7 @@ export function Analytics() {
         return (
             <main className="page page--wide an">
                 <h1 className="sr-only">Analytics</h1>
-                <AnalyticsExample practiceAndDrop={membership.league.practiceAndDrop} />
+                <AnalyticsExample league={membership.league} />
             </main>
         );
     }
