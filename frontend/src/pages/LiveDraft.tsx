@@ -1045,7 +1045,11 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             </div>
             <div className={beside && tab !== 'board' ? 'ld-beside' : undefined}>
                 <div className="ld-panels">{panels}</div>
-                {beside && tab !== 'board' && <aside className="ld-side">{side === 'list' ? listPanel : teamView}</aside>}
+                {beside && tab !== 'board' && (
+                    <aside className="ld-side">
+                        <div className="ld-side__in">{side === 'list' ? listPanel : teamView}</div>
+                    </aside>
+                )}
             </div>
 
             {selected && (

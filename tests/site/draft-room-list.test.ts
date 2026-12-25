@@ -330,3 +330,24 @@ test('event letters sit over their scores, with the drag dots or without', async
     await sortByName();
     await near('.dls__list');
 });
+
+test('the scores menu stays beside the scoring potential at every width, also with a scroll bar', async ({ visit, db }, info) => {
+    const { page } = await underWay(db, visit, { format: 'solo' });
+    await page.getByRole('tab', { name: /^Team/ }).click();
+    // A long name without spaces, picked in the team menu, stays inside too.
+    await page.locator('.ld-teampick .gds-dropdown__label').evaluate((e) => (e.textContent = 'averyveryverylongusername_1234567'));
+    const panel = page.locator('.ld-panel').last();
+    const label = panel.getByText('Scoring potential', { exact: true });
+    for (const width of info.project.name === 'phone' ? [390, 320] : [1440, 1100]) {
+        await page.setViewportSize({ width, height: 700 });
+        // As narrow as a scroll bar that always shows makes it.
+        if (info.project.name !== 'phone') await panel.evaluate((e) => (e.style.width = '300px'));
+        const text = (await label.boundingBox())!;
+        const menu = (await panel.getByRole('group', { name: 'Scores to use for scoring potential' }).boundingBox())!;
+        const events = (await panel.getByRole('list', { name: 'Scoring potential by event' }).boundingBox())!;
+        expect(Math.abs(menu.y - text.y)).toBeLessThan(8);
+        expect(menu.x).toBeGreaterThan(text.x + 116);
+        expect(menu.y + menu.height).toBeLessThan(events.y);
+        await fitsAcross(page);
+    }
+});

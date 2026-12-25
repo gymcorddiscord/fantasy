@@ -40,6 +40,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.193', date: '2026-12-25', changes: [
         'A league\u2019s draft pool can be a list of gymnasts. Its draft list, waivers and trades show only those.'
     ] },
+    { version: 'v0.3.189', date: '2026-12-25', designFixes: [
+        'In a live draft, the menu for average, NQS or season high stays beside the scoring potential, also on narrow screens.',
+        'In a live draft on a phone, a long team name no longer pushes the team menu off the screen.',
+        'The scroll bar beside your team and draft list in a live draft is thinner and no longer covers the round corners.'
+    ] },
     { version: 'v0.3.188', date: '2026-12-25', fixes: [
         'On phones, scrolling with your thumb on the dots moved a gymnast by accident. Now a swipe there scrolls. To move someone, rest your finger on their dots for a moment, then drag.'
     ] },

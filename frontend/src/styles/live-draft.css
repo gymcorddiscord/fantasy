@@ -101,10 +101,9 @@
 .ld-mine .ea__events li { flex-direction: row; justify-content: center; gap: 8px; padding: 5px 4px; background: var(--bg-1); }
 
 /* What a team could score */
-.sp__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .sp__head strong { font-family: 'Space Mono', ui-monospace, monospace; font-size: 20px; font-variant-numeric: tabular-nums; }
 .sp__score { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
-.sp__short { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.sp__short { font-size: 12px; text-align: center; color: var(--text-secondary); }
 .sp__note { margin: 8px 0 0; }
 
 .ld-finish { display: flex; flex-direction: column; gap: 14px; }
@@ -150,19 +149,29 @@
 .ld-boardbtn:hover { background: var(--bg-3); }
 .ld-boardbtn.on { background: var(--selected); border-color: transparent; }
 .ld-pin--small .ld-boardbtn { height: 30px; margin-left: auto; }
-.ld-side { position: sticky; top: calc(var(--test-banner-h, 0px) + var(--ld-pin-h, 0px)); box-sizing: border-box; max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 12px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-1); }
+.ld-side { position: sticky; top: calc(var(--test-banner-h, 0px) + var(--ld-pin-h, 0px)); box-sizing: border-box; max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 12px); display: flex; flex-direction: column; padding: 12px 0; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-1); }
+/* Scrolls inside the panel's padding, so a scroll bar that always shows stays clear of the round corners. */
+.ld-side__in { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px; scrollbar-width: thin; scrollbar-color: var(--border-default) transparent; }
 .ld--picking .ld-side { max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 92px); }
 /* The pool has every score, so here a row is just the name, school and all-around. */
 .ld-side :is(.ev-heads, .tr-g__evs, .ld-mini--later:not(.ld-mini--school)) { display: none; }
 .ld-side .ld-panel { gap: 10px; }
 .ld-side .tr-card__head { flex-wrap: wrap; row-gap: 0; margin: 0; }
+.ld-side .tr-card__head:has(> .ld-teampick) { row-gap: 8px; }
 .ld-side .ld-listlinks { gap: 0 16px; margin: 0 0 0 auto; }
 .ld-side .ld-autopick { flex-basis: 100%; }
 .ld-side .dls__bar:empty { display: none; }
 .ld-side .ld-mylist .tr-g { gap: 8px; }
 .ld-side .ld-mylist .ld-mini { width: 54px; padding: 0; margin: 0; }
 .ld-side .ld-listpanel--pick .dl-remove { display: none; }
-.ld-side .ld-teampick { max-width: 210px; }
+.ld-side .ld-teampick { flex: 1 0 100%; max-width: none; }
+.ld-side .ld-teampick :is(.gds-dropdown, .gds-dropdown__trigger) { width: 100%; }
+.ld-side .ld-teampick .gds-dropdown__menu { left: 0; right: 0; min-width: 0; box-sizing: border-box; }
+.ld-teampick .gds-dropdown__menu { max-width: calc(100vw - 32px); box-sizing: border-box; }
+.ld-teampick .gds-dropdown__item { white-space: normal; overflow-wrap: anywhere; }
+.ld-teampick :is(.gds-dropdown, .gds-dropdown__trigger) { max-width: 100%; box-sizing: border-box; }
+.ld-teampick .gds-dropdown__trigger { height: auto; min-height: 44px; padding-block: 4px; }
+.ld-teampick .gds-dropdown__trigger .gds-dropdown__label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ld-side .ea__events { grid-template-columns: 1fr 1fr; }
 .ld-side .ea__events li { background: var(--bg-2); }
 .ld-side .ls-order .tr-g > .tr-chip:last-child { margin-right: 0; }
@@ -448,10 +457,13 @@ button.hl__tile { cursor: pointer; }
     .ld-done:has(.rep) .tr-title { padding-right: 96px; }
 }
 /* Which scores scoring potential goes by */
-.sp__head { justify-content: flex-start; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+/* The total goes under its name, so the menu always fits beside them, however narrow the panel. */
+.sp__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; margin-bottom: 8px; }
+.sp__head strong { grid-row: 2; line-height: 1.2; }
+.sp__head > :is(.sp__by, .sp__only) { grid-area: 1 / 2 / span 2; }
 .sp__by, .sp__only { margin-left: auto; }
 .sp__only { color: var(--text-secondary); font-size: 14px; white-space: nowrap; }
-.rp .sp__only { margin-left: 0; }
+.rp .sp__head > .sp__only { grid-column: 1; margin-left: 0; }
 .sp__by :is(.gds-dropdown, .gds-dropdown__trigger) { min-width: 0; }
 .sp__by .gds-dropdown__menu { right: 0; left: auto; width: max-content; }
 .sp__by .gds-dropdown__trigger { padding: 0 10px 0 12px; font-size: 14px; }
@@ -473,7 +485,7 @@ button.hl__tile { cursor: pointer; }
 .st :is(td, th:not(:first-child)) { width: 28px; padding: 0 4px; text-align: center; }
 .st tbody tr { border-top: 1px solid var(--border-subtle); }
 .st tbody th { padding: 0; font-weight: 400; text-align: left; }
-.st :is(.st__score, th:last-child) { width: 1%; padding-right: 0; text-align: right; white-space: nowrap; }
+.st :is(.st__score, th:last-child) { width: 1%; padding-right: 0; padding-left: 12px; text-align: right; white-space: nowrap; }
 .st__score, .st td strong { font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .st__score { color: var(--text-secondary); }
 .st__team { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 4px 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 16px; text-align: left; overflow-wrap: anywhere; }
