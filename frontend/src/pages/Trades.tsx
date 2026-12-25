@@ -954,7 +954,7 @@ export function FreeAgentPicker({
                     </p>
                 )}
                 {inRoom && event === 'all' && <EventHeads gymnasts={list} show={heads} />}
-                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : onSave ? ' tr-pick-list--saving' : ''}`} role={multi ? 'group' : undefined}>
+                <ul className={`tr-pick-list${drafting ? ' tr-pick-list--drafting' : onSave ? ' tr-pick-list--saving' : ''}`} role={multi && !addButtons ? 'group' : undefined}>
                     {list.map((g) => {
                         const on = selected.has(g.id);
                         if (addButtons) {

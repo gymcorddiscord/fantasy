@@ -147,7 +147,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 {LIVE_DRAFTS && (
                                     <>
                                         {' '}
-                                        A live draft needs at least two teams, and it only starts when the league host taps <strong>Start the draft</strong>. The host can wait for someone who’s late, or start early.
+                                        A live draft needs at least two teams, and it only starts when the league host taps <strong>Start draft</strong>. The host can wait for someone who’s late, or start early.
                                     </>
                                 )}
                             </p>

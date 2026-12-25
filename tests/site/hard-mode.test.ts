@@ -91,7 +91,7 @@ test('a live draft hides stats until the last pick', async ({ visit, db }, info)
     await noScores(page);
     await noScores(jo);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-5-lobby.png` });
-    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start draft' }).click();
     const picked = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);
     for (const [n, seat] of [0, 1, 1, 0, 0, 1, 1, 0, 0, 1].entries()) {
         const mine = seat ? jo : page;

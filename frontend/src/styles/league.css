@@ -259,7 +259,8 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
     .roster-page.draft-page .dls { padding: 16px; }
     .dls__head { gap: 10px; }
     .dls__title { font-size: 16px; }
-    .dls__head .gds-button { flex: none; }
+    .dls__head .gds-button { flex: none; padding-inline: 16px; }
+    .dls__count { margin-left: 6px; }
 }
 .draft-side .lg-panel { margin: 0; padding: 0; border: 0; background: none; gap: 14px; }
 .draft-side .lg-panel .tr-h2 { display: none; }
@@ -320,6 +321,7 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 @media (max-width: 760px) {
     .dls { --ev: 2.3rem; --ev-gap: 4px; --ev-end: 80px; }
     .dls__list li { gap: 0; }
+    .dls .tr-g { gap: 6px; } /* the same start for names with and without scores */
     .dls__list .dl-remove { margin-left: -8px; padding-left: 10px; }
     .dls .tr-g:has(.tr-g__evs) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 6px; }
     .dls .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1 / 3; }
@@ -361,11 +363,33 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .copyl .tr-fine { margin: 0; }
 
 /* ---------- the spot of someone just added to a draft list: the number is a box to type in ---------- */
-.spot { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 8px; }
-.dl-status .spot .dl-rank { height: 44px; width: calc(var(--digits, 2) * 1ch + 18px); padding: 0; text-align: center; min-height: 44px; border: 1px solid var(--text-tertiary); border-radius: var(--radius-sm); color: var(--text-primary); text-decoration: none; }
-.dl-status .spot input[type='text'].dl-rank.dl-rank--edit { width: calc(var(--digits, 2) * 1ch + 18px); height: 44px; min-height: 0; margin: 0; padding: 0; text-align: center; border: 1px solid var(--text-primary); border-radius: var(--radius-sm); background: var(--bg-1); color: var(--text-primary); outline: none; box-shadow: none; }
+.spot { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 5px; }
+.dl-status .spot .dl-rank { box-sizing: border-box; font-size: 16px; height: 44px; width: calc(var(--digits, 2) * 1ch + 18px); padding: 0; text-align: center; min-height: 44px; border: 1px solid var(--text-tertiary); border-radius: var(--radius-sm); color: var(--text-primary); text-decoration: none; }
+.dl-status .spot input[type='text'].dl-rank.dl-rank--edit { box-sizing: border-box; width: calc(var(--digits, 2) * 1ch + 18px); height: 44px; min-height: 0; margin: 0; padding: 0; text-align: center; border: 1px solid var(--text-primary); border-radius: var(--radius-sm); background: var(--bg-1); color: var(--text-primary); outline: none; box-shadow: none; }
 .ld-pickbar .ld-added { flex-direction: row; align-items: center; gap: 16px; }
-.spot > span { overflow-wrap: anywhere; }
+.spot__who { overflow-wrap: anywhere; }
+.spot__who b { color: var(--text-primary); font-weight: 400; }
+.spot__place { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* Phones: the spot and Undo always stay side by side. In a pop-up her name gets the line above them. In a live draft,
+   where nothing else is in the bar, it does only if it's too long for one line. */
+@media (max-width: 760px) {
+    .dl-status:has(.spot) { flex-flow: row wrap; gap: 6px 5px; }
+    .dl-status .spot { display: contents; }
+    .gds-dialog__actions .spot__who { flex: 0 0 100%; }
+    /* The box looks 36px tall and is still 44px to tap. */
+    .dl-status .spot .dl-rank, .dl-status .spot input[type='text'].dl-rank.dl-rank--edit { height: 36px; min-height: 0; }
+    .dl-status .spot .dl-rank { position: relative; }
+    .dl-status .spot .dl-rank::after { content: ''; position: absolute; inset: -5px; }
+    .dl-status:has(.spot) > button { margin: -4px 0 -4px 11px; }
+    /* The bar starts right where the list is cut off. */
+    .gds-dialog__actions:has(.dl-status) { align-items: center; margin-top: -16px; padding-top: 12px; border-top: 1px solid var(--border-default); }
+    /* Room for both lines from the start, so the list doesn't jump. */
+    .gds-dialog__actions .dl-status { min-height: 60px; }
+}
+/* Where the pop-up fills the screen, the bar goes from edge to edge, like the one in a live draft. */
+@media (max-width: 600px) {
+    .gds-dialog__actions:has(.dl-status) { margin: -16px -16px calc(-16px - env(safe-area-inset-bottom)); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--bg-1); }
+}
 
 /* ---------- canceling a live draft ---------- */
 .dw-off { display: flex; flex-direction: column; gap: 8px; }

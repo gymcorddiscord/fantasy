@@ -40,7 +40,7 @@ test('the your turn sound comes back after another app or a locked screen stoppe
     const yourPick = () => expect(jo.getByRole('region', { name: 'On the clock' }).getByText('Your pick')).toBeVisible();
 
     await expect(hana.getByRole('region', { name: 'Live draft' }).getByText('2 of 2')).toBeVisible();
-    await hana.getByRole('button', { name: 'Start the draft' }).click();
+    await hana.getByRole('button', { name: 'Start draft' }).click();
     await pick(hana);
     await expect.poll(() => dings).toBe(1);
 
