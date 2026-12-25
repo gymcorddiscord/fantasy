@@ -60,11 +60,28 @@ test.describe('before the season', () => {
         await pool.getByPlaceholder(/search/i).fill('');
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-2-live.png` });
         await page.getByRole('tab', { name: /list/i }).click();
-        // Phones have no Draft button on the list.
-        if (info.project.name === 'phone') return;
-        const mine = page.locator('.ld-side');
-        await expect(mine.getByRole('button', { name: `Draft ${blocked}` })).toBeDisabled();
-        await expect(mine.getByRole('button', { name: `Draft ${await nameOf(db, 2)}` })).toBeEnabled();
+        // 11 shares a school with the pick, so only 2 is left.
+        const mine = page.locator('.ld-listpanel');
+        const names = mine.locator('.dls__list .tr-g__name');
+        await expect(mine.getByText('1 hidden, one gymnast per school')).toBeVisible();
+        await expect(mine.getByRole('heading', { name: 'Draft list (1)' })).toBeVisible();
+        await expect(mine.getByText(await nameOf(db, 2))).toBeVisible();
+        await expect(mine.getByText(blocked)).toHaveCount(0);
+        await fitsAcross(page);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-2-list.png` });
+
+        // Undoing the picks brings her back, still first. The page has to know about the last pick to undo it.
+        const clock = page.getByRole('region', { name: 'On the clock' });
+        await expect(clock).toContainText(other);
+        for (let i = 0; i < 2; i++) {
+            await page.getByRole('button', { name: 'Undo last pick' }).click();
+            await page.getByRole('button', { name: 'Undo the pick' }).click();
+            await expect.poll(async () => (await db.query('select count(*)::int as n from live_draft_picks where league_id = $1', [league.id])).rows[0].n).toBe(1 - i);
+            // The page has to catch up, or its news of the first undo closes the second question.
+            await expect(clock).not.toContainText(other);
+        }
+        await expect(names).toHaveCount(2);
+        await expect(names.first()).toContainText(blocked);
     });
 
     test('a practice draft follows it too', async ({ visit, db }) => {

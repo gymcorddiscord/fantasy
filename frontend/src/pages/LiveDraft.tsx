@@ -10,7 +10,7 @@ import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
 import { HARD_MODE_NOTE, hidesStats, StatsHiddenProvider, useStatsHidden } from '../lib/hardMode';
 import { groupLabel, leagueGroups, sideTeam } from '../lib/groups';
-import { inPool, PoolLimit, schoolClash, schoolmate, siteChoice } from '../lib/draftPool';
+import { inPool, oneEach, PoolLimit, schoolClash, schoolmate, siteChoice } from '../lib/draftPool';
 import {
     bestAvailable,
     shuffled,
@@ -513,6 +513,10 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     );
 
     const myPicks = useMemo(() => rosterOf(myTeamId), [rosterOf, myTeamId]);
+    /** Schools you can't pick from any more, in a league with one gymnast per school. */
+    const fullSchools = useMemo(() => new Set(oneEach(poolLimit) ? myPicks.map((g) => g.team.id) : []), [poolLimit, myPicks]);
+    /** Everyone on your draft list you could still pick. */
+    const myOpenList = useMemo(() => s.list.filter((id) => byId.has(id) && !taken.has(id) && !fullSchools.has(byId.get(id)!.team.id)), [s.list, byId, taken, fullSchools]);
 
     // A little celebration. Once per team, or at the end of each practice draft.
     const wasLive = useRef(false);
@@ -752,7 +756,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     // Your top choice who's still free, ready to draft without looking for her.
     const nextUp =
         myTurn && !paused && !s.autopick && !draft.offline && !(beside && tab === 'pick' && side === 'list')
-            ? s.list.flatMap((id) => (taken.has(id) ? [] : byId.get(id) ?? [])).find((g) => !schoolmate(poolLimit, g, myPicks))
+            ? byId.get(myOpenList[0])
             : undefined;
     const turnLine = prep
         ? 'Your draft list'
@@ -780,7 +784,6 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
           : s.autopick
             ? 'Autopick is on.'
             : lastLine ?? (myTurn ? 'Tap Draft beside a gymnast' : practice ? 'The other teams pick on their own.' : 'The draft is on.');
-    const myOpenList = s.list.filter((id) => byId.has(id) && !taken.has(id));
     const onList = selected ? s.list.includes(selected.id) : false;
 
     const picker = (
@@ -807,7 +810,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             onPasteText={setPasteText}
             list={s.list}
             taken={taken}
-            team={myPicks}
+            fullSchools={fullSchools}
             poolLimit={poolLimit}
             byId={byId}
             practice={practice}
@@ -861,7 +864,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     // On a computer the draft list and team have their own tabs above their column, and the board opens from the turn card.
     const tabs = (beside ? BESIDE_TABS : TABS).filter((t) => (prep ? t.value === 'pick' || t.value === 'list' : playing || t.value !== 'list'));
     const teamCounts = (tab === 'teams' || (beside && tab !== 'board' && side === 'teams')) && !(sides.length > 1 && teamsView === 'side');
-    const listCount = s.list.filter((id) => byId.has(id) && !taken.has(id)).length;
+    const listCount = myOpenList.length;
     const panels = (
         <>
             {/* Kept mounted so a search isn't lost when you check another tab. */}
@@ -1254,7 +1257,7 @@ function MyList({
     onPasteText,
     list,
     taken,
-    team,
+    fullSchools,
     poolLimit,
     byId,
     practice,
@@ -1273,8 +1276,8 @@ function MyList({
     onPasteText: (text: string) => void;
     list: number[];
     taken: { has: (id: number) => boolean };
-    /** Who you've drafted so far. */
-    team: Gymnast[];
+    /** Schools you can't pick from any more. Their gymnasts are hidden but stay on the list, in case your pick is undone. */
+    fullSchools: ReadonlySet<number>;
     poolLimit: PoolLimit;
     byId: Map<number, Gymnast>;
     practice: boolean;
@@ -1301,7 +1304,9 @@ function MyList({
     /** The newest list, for when the answer comes a while after the question. */
     const latest = useRef(list);
     latest.current = list;
-    const ids = held ?? list;
+    const open = useMemo(() => list.filter((id) => !fullSchools.has(byId.get(id)?.team.id ?? 0)), [list, byId, fullSchools]);
+    const hidden = list.length - open.length;
+    const ids = held ?? open;
     const gymnasts = useMemo(() => ids.flatMap((id) => byId.get(id) ?? []), [ids, byId]);
     const view = useListView(gymnasts);
     const shown = view.rows.slice(0, limit);
@@ -1312,14 +1317,16 @@ function MyList({
         if (from === to || from < 0 || to < 0 || from >= order.length || to >= order.length) return;
         const [id] = order.splice(from, 1);
         order.splice(to, 0, id);
-        if (!list.includes(id)) {
-            setNote({ text: `${name(id)} was just drafted`, undo: [] });
+        const now = new Set(open);
+        if (!now.has(id)) {
+            setNote({ text: list.includes(id) ? `You just got someone from ${byId.get(id)?.team.shortName}` : `${name(id)} was just drafted`, undo: [] });
             return;
         }
-        const now = new Set(list);
-        const next = order.filter((x) => now.has(x));
-        setNote({ text: `Moved ${name(id)} to ${next.indexOf(id) + 1}`, undo: list });
-        onChange(next);
+        const moved = order.filter((x) => now.has(x));
+        setNote({ text: `Moved ${name(id)} to ${moved.indexOf(id) + 1}`, undo: list });
+        // Hidden gymnasts keep their places.
+        let at = 0;
+        onChange(list.map((x) => (now.has(x) ? moved[at++] : x)));
     }
     const actions = useRowActions({
         count: () => gymnasts.length,
@@ -1336,7 +1343,7 @@ function MyList({
         },
         pick: (g) => onPick?.(g)
     });
-    useDragToReorder(olRef, !pasting && gymnasts.length > 0 && !view.arranged, moveTo, (on) => setHeld(on ? list : null));
+    useDragToReorder(olRef, !pasting && gymnasts.length > 0 && !view.arranged, moveTo, (on) => setHeld(on ? open : null));
 
     // Moving a row by keyboard drops focus; put it back.
     useLayoutEffect(() => {
@@ -1403,6 +1410,7 @@ function MyList({
                     </HelpTip>
                 </span>
             </div>
+            {!pasting && hidden > 0 && gymnasts.length > 0 && <p className="ld-hidden">{hidden} hidden, one gymnast per school</p>}
             {pasting ? (
                 <DraftListPaste
                     text={pasteText}
@@ -1421,7 +1429,11 @@ function MyList({
             ) : gymnasts.length === 0 ? (
                 <div className="ld-empty">
                     {bar}
-                    <p className="tr-fine">Add gymnasts you want next from the Draft pool tab. If your time runs out, you get the top one still free.</p>
+                    <p className="tr-fine">
+                        {hidden > 0
+                            ? `${hidden === 1 ? 'The 1 gymnast' : `All ${hidden} gymnasts`} on your list ${hidden === 1 ? 'is' : 'are'} from schools you already have. Add more from the Draft pool tab.`
+                            : 'Add gymnasts you want next from the Draft pool tab. If your time runs out, you get the top one still free.'}
+                    </p>
                     {!statsHidden && (
                         <Button variant="secondary" onClick={onUseGymcord}>
                             Use the Gymcord list
@@ -1436,7 +1448,7 @@ function MyList({
                     {view.event === 'all' && <EventHeads gymnasts={shown.map((r) => r.g)} />}
                     <ol className="dls__list ld-mylist" ref={olRef} style={rankRoom(gymnasts.length)}>
                         {shown.map(({ g, index, stats }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} canPick={schoolmate(poolLimit, g, team) ? 'school' : onPick ? 'now' : 'later'} actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} canPick={onPick ? 'now' : 'later'} actions={actions} />
                         ))}
                     </ol>
                 </>
