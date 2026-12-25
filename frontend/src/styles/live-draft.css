@@ -224,7 +224,7 @@
 .ld-log { display: flex; flex-direction: column; gap: 14px; }
 .ld-log h3 { margin: 0 0 6px; }
 .ld-log ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.ld-log li { box-sizing: border-box; display: grid; grid-template-columns: 1.9em auto minmax(0, 0.75fr) minmax(0, 1.25fr); align-items: center; gap: 8px; min-height: 44px; padding: 4px 10px; border-radius: var(--radius-md); background: var(--bg-2); font-size: 14px; }
+.ld-log li { box-sizing: border-box; display: grid; grid-template-columns: 1.7em auto minmax(0, 0.88fr) minmax(0, 1.12fr); align-items: center; gap: 7px; min-height: 44px; padding: 4px 10px; border-radius: var(--radius-md); background: var(--bg-2); font-size: 14px; }
 .ld-log li.ld-log--you { background: color-mix(in srgb, var(--brand-primary) 13%, var(--bg-2)); }
 .ld-log li.ld-log--now { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
 .ld-log__n { font-family: 'Space Mono', ui-monospace, monospace; font-size: 12px; color: var(--text-secondary); }
@@ -401,6 +401,12 @@ button.hl__tile { cursor: pointer; }
     .ld-done:has(.rep) .tr-title { padding-right: 112px; }
     .rep__total button { flex-wrap: wrap; gap: 2px 12px; }
     .rep__label { flex-basis: 100%; }
+    /* The menu beside the title, and the total with its place under both. */
+    .rep__top:has(.sp__by) { position: relative; }
+    .rep__top .sp__by { position: absolute; top: 0; right: 0; }
+    .rep__top:has(.sp__by) .rep__label { display: flex; align-items: center; box-sizing: border-box; min-height: 44px; padding-right: 140px; }
+    .rep__top:has(.sp__by) .rep__total { flex: 1; }
+    .rep__top:has(.sp__by) .rep__total button { width: 100%; }
     .rep__top:has(.sp__only) { flex-wrap: wrap; row-gap: 2px; }
     .rep__top .sp__only { flex-basis: 100%; margin-left: 0; }
     .rep__event { grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -464,7 +470,9 @@ button.hl__tile { cursor: pointer; }
 .sp__by, .sp__only { margin-left: auto; }
 .sp__only { color: var(--text-secondary); font-size: 14px; white-space: nowrap; }
 .rp .sp__head > .sp__only { grid-column: 1; margin-left: 0; }
+.sp__by { flex: none; }
 .sp__by :is(.gds-dropdown, .gds-dropdown__trigger) { min-width: 0; }
+.sp__by .gds-dropdown__label { white-space: nowrap; color: var(--text-primary); }
 .sp__by .gds-dropdown__menu { right: 0; left: auto; width: max-content; }
 .sp__by .gds-dropdown__trigger { padding: 0 10px 0 12px; font-size: 14px; }
 .sp__by .gds-dropdown__trigger .gds-dropdown__icon { display: none; } /* No room. The open menu has them. */
