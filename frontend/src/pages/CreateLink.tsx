@@ -5,6 +5,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useModals } from '../lib/ModalsContext';
 import { limitName } from '../lib/names';
 import { setPendingCreate, takePendingCreate } from '../lib/pendingJoin';
+import { LoginHelp } from '../components/LoginHelp';
 
 /**
  * #/create, where the host page (gymcorddiscord.github.io/host/) sends people:
@@ -39,6 +40,7 @@ export function CreateLink() {
                             signInWithDiscord();
                         }}
                     />
+                    <LoginHelp />
                 </div>
             </Card>
         </main>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button, SegmentedToggle, SignInWithDiscordButton } from 'gymcord-design-system';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
+import { LoginHelp } from '../components/LoginHelp';
 
 type Kind = 'Problem' | 'Idea' | 'Other';
 
@@ -58,7 +59,8 @@ export function Feedback() {
                 <p className="page-subtitle">Found a problem or have an idea? Log in to tell the people who run Gymcord Fantasy.</p>
                 <div className="fb">
                     <SignInWithDiscordButton label="Log in with Discord" onClick={signInWithDiscord} className="landing-discord" />
-                    <p className="fb__hint">After you log in, tap Send feedback at the bottom of any page. Can’t log in? Message an admin in the Gymcord Discord.</p>
+                    <LoginHelp />
+                    <p className="fb__hint">After you log in, tap Send feedback at the bottom of any page.</p>
                 </div>
                 <FaqNote />
             </main>
