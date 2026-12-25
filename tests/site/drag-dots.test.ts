@@ -7,13 +7,17 @@ test.use({ moment: 'preseason' });
 const rows = (page: Page) => page.locator('.dls__list > li');
 const order = async (page: Page) => page.locator('.dls__list .dls__grip').evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.grip)));
 
-/** Moves the way a finger does: down, and on its way right after, without waiting. */
+/** Moves the way a finger does. `grab` rests a moment first, which picks a row up; `down` doesn't, like a swipe. */
 async function finger(page: Page) {
     const cdp = await page.context().newCDPSession(page);
     const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
     let at = { x: 0, y: 0 };
     return {
         down: (x: number, y: number) => send('touchStart', [(at = { x, y })]),
+        async grab(x: number, y: number) {
+            await send('touchStart', [(at = { x, y })]);
+            await expect(page.locator('.dls__row--held')).toHaveCount(1);
+        },
         async to(y: number, steps = 10) {
             const from = at.y;
             for (let i = 1; i <= steps; i++) {
@@ -48,14 +52,14 @@ const middle = async (page: Page, n: number) => {
 };
 const dots = async (page: Page, n: number) => (await rows(page).nth(n).locator('.dls__grip').boundingBox())!;
 
-test('on a phone, the dots pick a gymnast up right away, without holding first', async ({ visit, db, isMobile }) => {
+test('on a phone, a short rest on the dots picks a gymnast up', async ({ visit, db, isMobile }) => {
     test.skip(!isMobile, 'computers drag with a mouse');
     const { page, ids } = await draftList(db, visit, 8);
     await settle(page);
     const scrolled = await page.evaluate(() => scrollY);
     const hand = await finger(page);
     const box = await dots(page, 3);
-    await hand.down(box.x + box.width / 2, box.y + box.height / 2);
+    await hand.grab(box.x + box.width / 2, box.y + box.height / 2);
     // It shows before the finger moves.
     await expect(rows(page).nth(3)).toHaveClass(/dls__row--held/);
     await hand.to((await middle(page, 0)) - 6);
@@ -100,7 +104,7 @@ test('on a phone, holding a gymnast near the edge scrolls a long list', async ({
     await settle(page);
     const hand = await finger(page);
     const box = await dots(page, 1);
-    await hand.down(box.x + 20, box.y + 20);
+    await hand.grab(box.x + 20, box.y + 20);
     await hand.to(815);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1200);
     await hand.up();
@@ -110,8 +114,10 @@ test('on a phone, holding a gymnast near the edge scrolls a long list', async ({
     await page.waitForTimeout(300);
     const at = (await order(page)).indexOf(ids[1]);
     await rows(page).nth(at).scrollIntoViewIfNeeded();
+    // A finger that lands on a page that's still moving doesn't pick anyone up.
+    await page.waitForTimeout(300);
     const again = await dots(page, at);
-    await hand.down(again.x + 20, again.y + 20);
+    await hand.grab(again.x + 20, again.y + 20);
     await hand.to(115);
     await expect.poll(() => page.evaluate(() => scrollY), { timeout: 15_000 }).toBeLessThan(400);
     await hand.up();
@@ -129,6 +135,31 @@ test('on a phone, swiping anywhere else on a row still scrolls', async ({ visit,
     await hand.up();
     expect(await page.evaluate(() => scrollY)).toBeGreaterThan(before + 150);
     expect(await order(page)).toEqual(ids.slice(0, await rows(page).count()));
+});
+
+test('on a phone, a swipe that starts on the dots scrolls and moves nobody', async ({ visit, db, isMobile }) => {
+    test.skip(!isMobile, 'computers use a wheel');
+    const { page, ids } = await draftList(db, visit, 40);
+    await settle(page);
+    const hand = await finger(page);
+    const swipe = async (from: number, to: number, rest = 0) => {
+        const before = await page.evaluate(() => scrollY);
+        const box = await dots(page, 0);
+        await hand.down(box.x + 20, from);
+        await page.waitForTimeout(rest);
+        await hand.to(to, 6);
+        await hand.up();
+        return (await page.evaluate(() => scrollY)) - before;
+    };
+    expect(await swipe(700, 400), 'up the list').toBeGreaterThan(150);
+    // A thumb that lands while the page still moves is scrolling on, even if it rests there first.
+    expect(await swipe(700, 400, 200), 'catching a moving page').toBeGreaterThan(150);
+    await page.waitForTimeout(600);
+    expect(await swipe(450, 700), 'and back down').toBeLessThan(-150);
+    await page.waitForTimeout(300);
+    expect(await order(page)).toEqual(ids.slice(0, await rows(page).count()));
+    await expect(page.locator('.dls__row--held')).toHaveCount(0);
+    await expect(page.getByText(/^Moved /)).toHaveCount(0);
 });
 
 test('on a computer, the mouse drags by the dots', async ({ visit, db, isMobile }) => {

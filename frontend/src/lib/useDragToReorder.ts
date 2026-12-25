@@ -3,6 +3,12 @@ import Sortable from 'sortablejs';
 
 /** How close to the edge a dragged row starts scrolling. */
 const EDGE = 80;
+/** A finger has to rest this long on the grabber to pick a row up. One that swipes sooner scrolls the page. */
+const REST_MS = 120;
+/** A resting finger still wobbles this much. */
+const WOBBLE = 10;
+/** A finger that lands this soon after the page moved is stopping it or scrolling on, not picking up a row. */
+const SCROLLING_MS = 150;
 
 /** Where the page starts, under whatever stays at the top of the screen. A pop-up covers all of that. */
 function pageTop(list: HTMLElement) {
@@ -37,6 +43,13 @@ export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boole
                 else document.removeEventListener(move, nearEdge, { capture: true });
             }
         };
+        let scrolledAt = -Infinity;
+        const onScroll = () => (scrolledAt = performance.now());
+        // Sortable stops the page from scrolling only once a row moves. On iPhones that's one move too late.
+        let held = false;
+        const keepStill = (e: TouchEvent) => {
+            if (held && e.cancelable) e.preventDefault();
+        };
         const sortable = Sortable.create(el, {
             handle: '.dls__grip',
             draggable: 'li',
@@ -44,10 +57,16 @@ export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boole
             forceFallback: true,
             ghostClass: 'dls__row--ghost',
             fallbackClass: 'dls__row--drag',
-            // The row looks picked up as soon as the grabber is touched, and follows from the first small move.
-            // There's no hold: a finger that moved before it was over scrolled the page instead.
-            // The grabber's touch-action (league.css) keeps the page still.
+            // The thumb that scrolls a phone runs right over the grabbers, so a swipe there has to scroll.
+            // The row looks picked up after a short rest, and follows from the first small move after it.
+            delay: REST_MS,
+            delayOnTouchOnly: true,
+            touchStartThreshold: WOBBLE,
+            filter: (e: Event) => (e as PointerEvent).pointerType !== 'mouse' && performance.now() - scrolledAt < SCROLLING_MS,
+            preventOnFilter: false,
             chosenClass: 'dls__row--held',
+            onChoose: () => (held = true),
+            onUnchoose: () => (held = false),
             fallbackTolerance: 3,
             scrollSensitivity: EDGE,
             scrollSpeed: 14,
@@ -64,8 +83,12 @@ export function useDragToReorder(listRef: RefObject<HTMLElement>, enabled: boole
                 onDraggingRef.current?.(false);
             }
         });
+        document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+        el.addEventListener('touchmove', keepStill, { passive: false });
         return () => {
             watch(false);
+            document.removeEventListener('scroll', onScroll, { capture: true });
+            el.removeEventListener('touchmove', keepStill);
             sortable.destroy();
         };
     }, [listRef, enabled]);
