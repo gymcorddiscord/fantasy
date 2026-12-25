@@ -59,7 +59,8 @@ async function loadUser(): Promise<{ user: User | null; outsider: Outsider | nul
     if (clockError) throw clockError;
     if (typeof serverNow === 'string') {
         const offset = new Date(serverNow).getTime() - (before + after) / 2;
-        setClockOffset(Math.abs(offset) > 60000 ? offset : 0);
+        // Also corrects a phone whose clock is off. Smaller differences could be the time the answer took.
+        setClockOffset(Math.abs(offset) > (after - before) / 2 + 1000 ? offset : 0);
     }
 
     loadSeenTips(session.user.id, profile?.seen_tips ?? null);

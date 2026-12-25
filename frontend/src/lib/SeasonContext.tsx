@@ -28,8 +28,15 @@ export function SeasonProvider({ children }: { children: ReactNode }) {
                 const w = data?.[0]?.week_number;
                 if (typeof w === 'number' && w >= 1) setLastWeek(w);
             });
-        const id = window.setInterval(() => setTick((t) => t + 1), 30000);
-        return () => window.clearInterval(id);
+        const update = () => setTick((t) => t + 1);
+        // Phones stop timers in the background, so catch up as soon as someone comes back.
+        const onVisible = () => !document.hidden && update();
+        const id = window.setInterval(update, 30000);
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            window.clearInterval(id);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
     }, []);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
