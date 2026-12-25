@@ -25,6 +25,40 @@ test('two people draft together, start to finish', async ({ visit, db }) => {
     for (const page of [hana, jo]) await expect(page.getByText(/draft (is )?(done|complete|over)|your team/i).first()).toBeVisible();
     expect(await roster(db, league.host)).toHaveLength(5);
     expect(await roster(db, other)).toHaveLength(5);
+
+    // The picture starts with the scores on the page, and can be changed without changing the page.
+    const by = hana.locator('.rep').getByRole('group', { name: 'Scores to use for scoring potential' }).getByRole('button');
+    await by.click();
+    await hana.getByRole('option', { name: 'NQS' }).click();
+    await hana.getByRole('button', { name: 'Share', exact: true }).click();
+    const share = hana.getByRole('dialog', { name: 'Share your team' });
+    const picture = share.locator('.si__image');
+    await expect(picture).toHaveAccessibleName(/^Host Team: (scoring potential by NQS|no scoring potential yet)/);
+    await expect(share.getByRole('button', { name: 'NQS' })).toHaveAttribute('aria-pressed', 'true');
+    await share.getByRole('button', { name: 'Average' }).click();
+    await expect(picture).toHaveAccessibleName(/by average [\d.]+, (1st|2nd) in the league\.$/);
+    await share.getByRole('switch', { name: 'League ranks' }).click();
+    await expect(picture).toHaveAccessibleName(/by average [\d.]+\.$/);
+    await share.getByRole('button', { name: 'Roster' }).click();
+    await expect(picture).toHaveAccessibleName(/^Host Team: 5 gymnasts with their schools/);
+    await fitsAcross(hana);
+    const saved = hana.waitForEvent('download');
+    await share.getByRole('button', { name: 'Download' }).click();
+    expect((await saved).suggestedFilename()).toBe('host-team-draft.png');
+    const offered = () => share.locator('.so button').allInnerTexts();
+    await share.getByRole('button', { name: 'By event' }).click();
+    const here = await offered();
+    expect(here).toContain('Highlights');
+    await hana.keyboard.press('Escape');
+    await expect(share).toHaveCount(0);
+    await expect(by).toContainText('NQS');
+
+    // The same choices as Share your team.
+    await hana.goto(`/fantasy/#/leagues/${league.host.id}/leaderboard`);
+    await hana.getByRole('button', { name: 'More', exact: true }).click();
+    await hana.getByRole('menuitem', { name: 'Share your team' }).click();
+    await expect(picture).toBeVisible();
+    await expect.poll(offered).toEqual(here);
 });
 
 test('your draft list works from the waiting page to your pick', async ({ visit, db }, info) => {

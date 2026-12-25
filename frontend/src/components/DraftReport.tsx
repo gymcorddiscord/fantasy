@@ -2,46 +2,48 @@ import { Button, ShareFatIcon } from 'gymcord-design-system';
 import { useMemo, useState } from 'react';
 import type { Gymnast } from '../lib/api';
 import { useClubHighs } from '../lib/clubHighs';
-import { imageName, ordinal, shareImage } from '../lib/draftImage';
+import { ordinal } from '../lib/draftImage';
+import type { PoolLimit } from '../lib/draftPool';
 import type { DraftTeam } from '../lib/liveDraft';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, fmtScore } from '../lib/lineups';
-import { drawTeamReport, teamReport, type Highlight } from '../lib/teamReport';
+import { teamReport, type Highlight } from '../lib/teamReport';
 import { sideTeam } from '../lib/groups';
 import { sidePotential } from '../lib/potential';
 import { points, PotentialPicker, SidePotential, type PotentialChoice, type SideTeam } from './ScoringPotential';
-import { useToast } from './Toast';
+import { ShareTeamDialog } from './ShareTeamDialog';
 import { schoolLook } from './DraftTeamArt';
 import { SchoolLogo } from './SchoolLogo';
 
 const Medal = ({ rank }: { rank: number }) => <span className={`rep-medal rep-medal--${rank <= 3 ? rank : 'n'}`}>{ordinal(rank)}</span>;
 
 /** What a team could score on each event, with the gymnasts whose scores count, in their school colors. */
-export function DraftReport({ teams, roster, teamId, countScore, choice, sides, names, onOpen }: { choice: PotentialChoice; /** The two sides of a Versus league, yours first. Otherwise empty. */ sides: Side[]; /** What the shared image says at the top. */ names: { kicker?: string; league: string; team: string }; teams: DraftTeam[]; roster: (teamId: number) => Gymnast[]; teamId: number; countScore: number; onOpen: (g: Gymnast) => void }) {
+export function DraftReport({ teams, roster, teamId, countScore, poolLimit, choice, sides, names, onOpen }: { poolLimit: PoolLimit; choice: PotentialChoice; /** The two sides of a Versus league, yours first. Otherwise empty. */ sides: Side[]; /** What the shared image says at the top. */ names: { kicker?: string; league: string; team: string }; teams: DraftTeam[]; roster: (teamId: number) => Gymnast[]; teamId: number; countScore: number; onOpen: (g: Gymnast) => void }) {
     const clubHighs = useClubHighs();
-    const report = useMemo(() => teamReport(new Map(teams.map((t) => [t.id, roster(t.id)])), teamId, countScore, clubHighs, { drafted: true, score: choice.by, season: choice.season }), [teams, roster, teamId, countScore, clubHighs, choice]);
+    const rosters = useMemo(() => new Map(teams.map((t) => [t.id, roster(t.id)])), [teams, roster]);
+    const report = useMemo(() => teamReport(rosters, teamId, countScore, clubHighs, { drafted: true, score: choice.by, season: choice.season }), [rosters, teamId, countScore, clubHighs, choice]);
     const { mine, total, by, highlights } = report;
-    const toast = useToast();
-    const [busy, setBusy] = useState(false);
+    const me = teams.find((t) => t.id === teamId);
+    const [sharing, setSharing] = useState(false);
     const [open, setOpen] = useState(false);
-
-    async function share() {
-        setBusy(true);
-        try {
-            const me = teams.find((t) => t.id === teamId)!;
-            const image = await drawTeamReport(report, { kicker: names.kicker, leagueName: names.league, teamName: names.team, colors: [me.color1, me.color2] }, { named: true });
-            await shareImage(image, imageName(names.team, 'draft'));
-        } catch {
-            toast('That image didn\u2019t save. Try again.', 'warning');
-        } finally {
-            setBusy(false);
-        }
-    }
 
     return (
         <>
-            <Button variant="secondary" className="rep__share" icon={<ShareFatIcon size={18} />} disabled={busy} onClick={share}>
+            <Button variant="secondary" className="rep__share" icon={<ShareFatIcon size={18} />} onClick={() => setSharing(true)}>
                 Share
             </Button>
+            {sharing && me && (
+                <ShareTeamDialog
+                    team={{ ...me, name: names.team }}
+                    leagueName={names.league}
+                    kicker={names.kicker}
+                    poolLimit={poolLimit}
+                    countScore={countScore}
+                    rosters={() => rosters}
+                    drafted
+                    startWith={choice.by}
+                    onClose={() => setSharing(false)}
+                />
+            )}
             <Highlights items={highlights} onOpen={onOpen} />
             <div className="rep">
                 <div className="rep__top">

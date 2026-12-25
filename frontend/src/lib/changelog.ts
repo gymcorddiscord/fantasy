@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.199', date: '2026-12-25', changes: [
+        'When a live draft ends, you can change your picture before you share it. Show your team by event or as a roster, pick which scores to use, and choose what to include.'
+    ] },
     { version: 'v0.3.198', date: '2026-12-25', changes: [
         'Two new loading messages, both about recruiting news.'
     ] },

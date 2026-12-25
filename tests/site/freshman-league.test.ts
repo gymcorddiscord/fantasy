@@ -97,4 +97,6 @@ test('a freshman league’s live draft goes by Level 10 high, to the end', async
     await expect(report.getByText('39.60')).toBeVisible();
     await expect(report.getByText('Level 10 high', { exact: true })).toBeVisible();
     await fitsAcross(page);
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Share your team' }).getByRole('img', { name: /scoring potential by Level 10 high 39\.60/ })).toBeVisible();
 });
