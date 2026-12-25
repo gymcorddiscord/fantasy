@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Button, Dialog, TextField } from 'gymcord-design-system';
+import { Button, TextField } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { api, Gymnast } from '../lib/api';
 import { inPool, leavesOut, PoolLimit, poolWho } from '../lib/draftPool';
 import { matchPaste, PastedName } from '../lib/pasteList';

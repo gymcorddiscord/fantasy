@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Button, Dialog, TextField } from 'gymcord-design-system';
+import { Button, TextField } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { api } from '../lib/api';
 
 /**

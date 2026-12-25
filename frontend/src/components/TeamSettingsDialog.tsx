@@ -1,7 +1,8 @@
 import { syncDiscord } from '../lib/discord';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Dialog, GearIcon, Heading, Text } from 'gymcord-design-system';
+import { Button, GearIcon, Heading, Text } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { api, JoinLeagueError, LeagueMembership } from '../lib/api';
 import { announceLeagueLeft, announceLeaguesChanged } from '../lib/firstRun';
 import { hostToolError } from '../lib/hostTools';

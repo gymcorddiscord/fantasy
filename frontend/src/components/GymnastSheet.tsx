@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { injuryParts } from '../lib/injury';
-import { Button, Dialog, Dropdown, LoadingIndicator } from 'gymcord-design-system';
+import { Button, Dropdown, LoadingIndicator } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import type { Gymnast } from '../lib/api';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore, ordinal } from '../lib/lineups';
 import { EventSummary, SeasonScores, TeamRank, loadSeasonNqs, loadSeasonScores, loadTeamRanks, summarize } from '../lib/gymnastScores';

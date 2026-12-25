@@ -1,6 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeftIcon, CloseIcon, Dialog, DownloadSimpleIcon, Dropdown, InfoIcon, InjuryIcon, LoadingIndicator, SegmentedToggle, type DropdownOption } from 'gymcord-design-system';
+import { ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, Dropdown, InfoIcon, InjuryIcon, LoadingIndicator, SegmentedToggle, type DropdownOption } from 'gymcord-design-system';
+import { Dialog } from '../components/Dialog';
 import { DotsMenu } from '../components/DotsMenu';
 import { ChangeView } from '../components/ChangeView';
 import { GymnastSheet } from '../components/GymnastSheet';

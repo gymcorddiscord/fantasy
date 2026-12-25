@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, CloseIcon, CrownIcon, Dialog, TextField } from 'gymcord-design-system';
+import { Button, CloseIcon, CrownIcon, TextField } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { League } from '../lib/api';
 import { InactiveTeam } from '../lib/inactiveTeams';
 import { handOverLeague, hostToolError, removeTeam, renameTeam } from '../lib/hostTools';

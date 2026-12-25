@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Dialog, TextField } from 'gymcord-design-system';
+import { Button, TextField } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { deleteLeague, hostToolError, OwnerLeague } from '../lib/hostTools';
 
 /** Asks for the league's name before deleting it, so it can't happen by accident. */

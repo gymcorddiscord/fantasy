@@ -5,7 +5,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Sortable from 'sortablejs';
 import {
     Button,
-    Dialog,
     Dropdown,
     LoadingIndicator,
     DotsSixIcon,
@@ -19,6 +18,7 @@ import {
     GraduationCapIcon,
     ShareFatIcon
 } from 'gymcord-design-system';
+import { Dialog } from '../components/Dialog';
 import { api, Gymnast, League, LeagueMembership } from '../lib/api';
 import { placeholderCount } from '../lib/trades';
 import { draftWhen, isPreDraft } from '../lib/predraft';

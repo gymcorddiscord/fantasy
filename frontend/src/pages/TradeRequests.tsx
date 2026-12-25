@@ -4,7 +4,8 @@
  * approves or declines; an approved request is one atomic trade in History.
  */
 import { useEffect, useState } from 'react';
-import { Button, Dialog, SwapIcon, TextField } from 'gymcord-design-system';
+import { Button, SwapIcon, TextField } from 'gymcord-design-system';
+import { Dialog } from '../components/Dialog';
 import { Gymnast, LeagueMembership } from '../lib/api';
 import { schoolClash, schoolmate } from '../lib/draftPool';
 import { fmtScore } from '../lib/lineups';

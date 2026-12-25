@@ -3,7 +3,6 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type M
 import {
     AppHeader as DSAppHeader,
     Logo,
-    Dialog,
     LoadingIndicator,
     LoggedOutHeader,
     LeagueSwitcher,
@@ -13,6 +12,7 @@ import {
     type LeagueOption,
     type WeekOption
 } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { useRefresh } from '../lib/refresh';
 import { useAuth } from '../lib/AuthContext';
 import { applyTheme, getInitialTheme, Theme } from '../lib/theme';

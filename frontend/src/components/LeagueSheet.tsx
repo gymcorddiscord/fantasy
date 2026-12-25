@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Dialog, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
+import { Button, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import type { LeagueMembership } from '../lib/api';
 import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
 import { markTipSeen, tipSeen } from '../lib/seenTips';

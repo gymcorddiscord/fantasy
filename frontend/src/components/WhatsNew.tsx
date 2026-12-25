@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Button, Dialog } from 'gymcord-design-system';
+import { Button } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { useAuth } from '../lib/AuthContext';
 import { useModals } from '../lib/ModalsContext';
 import { switcherTourPending } from '../lib/firstRun';

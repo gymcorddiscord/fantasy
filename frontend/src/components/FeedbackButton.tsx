@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChatIcon, FeedbackButton as DSFeedbackButton } from 'gymcord-design-system';
+import { Button, ChatIcon, TextField, Tooltip } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 
@@ -20,12 +22,71 @@ export function FeedbackButton() {
             </Link>
         );
     }
+    return <FeedbackForm path={location.pathname} />;
+}
+
+/** The design system's feedback button, with the site's own pop-up so Back closes it. */
+function FeedbackForm({ path }: { path: string }) {
+    const [open, setOpen] = useState(false);
+    const [message, setMessage] = useState('');
+    const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+
+    function close() {
+        setOpen(false);
+        setMessage('');
+        setStatus('idle');
+    }
+
+    async function send() {
+        setStatus('sending');
+        try {
+            await api.submitFeedback(path, message.trim());
+            setStatus('sent');
+        } catch {
+            setStatus('error');
+        }
+    }
+
     return (
-        <DSFeedbackButton
-            currentPath={location.pathname}
-            onSubmit={async (path, message) => {
-                await api.submitFeedback(path, message);
-            }}
-        />
+        <>
+            <Tooltip content="Report a bug or suggest an improvement" side="left">
+                <button type="button" className="gds-feedback-fab" onClick={() => setOpen(true)} aria-label="Report feedback or a bug">
+                    <ChatIcon size={20} />
+                </button>
+            </Tooltip>
+            <Dialog
+                open={open}
+                onClose={close}
+                title={status === 'sent' ? 'Thanks!' : 'Report feedback or a bug'}
+                actions={
+                    status === 'sent' ? (
+                        <Button onClick={close}>Close</Button>
+                    ) : (
+                        <>
+                            <Button variant="tertiary" onClick={close}>
+                                Cancel
+                            </Button>
+                            <Button onClick={send} disabled={status === 'sending' || !message.trim()}>
+                                {status === 'sending' ? 'Sending…' : 'Send'}
+                            </Button>
+                        </>
+                    )
+                }
+            >
+                {status === 'sent' ? (
+                    <p className="gds-feedback-modal__note">
+                        Your feedback was logged from <code>{path}</code>.
+                    </p>
+                ) : (
+                    <>
+                        <p className="gds-feedback-modal__note">
+                            Logged from <code>{path}</code>
+                        </p>
+                        <TextField label="What happened?" value={message} onChange={setMessage} multiline rows={5} placeholder="What happened? What did you expect instead?" />
+                        {status === 'error' && <p className="gds-feedback-modal__error">Something went wrong sending that. Try again.</p>}
+                    </>
+                )}
+            </Dialog>
+        </>
     );
 }

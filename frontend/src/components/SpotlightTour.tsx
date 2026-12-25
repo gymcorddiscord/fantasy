@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from 'gymcord-design-system';
+import { useBackCloses } from '../lib/backButton';
 import '../styles/tour.css';
 
 export interface TourStep {
@@ -69,6 +70,7 @@ export function SpotlightTour({
     }, [measure]);
 
     const showing = rect != null;
+    useBackCloses(showing, onDone);
     useEffect(() => {
         if (showing) cardRef.current?.querySelector<HTMLButtonElement>('.gds-button')?.focus({ preventScroll: true });
     }, [showing, step]);

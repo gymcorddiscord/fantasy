@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, ChevronDownIcon, ChevronUpIcon, Dialog, type LeagueOption } from 'gymcord-design-system';
+import { Button, ChevronDownIcon, ChevronUpIcon, type LeagueOption } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { DragIcon } from './RowIcons';
 import { useDragToReorder } from '../lib/useDragToReorder';
 
