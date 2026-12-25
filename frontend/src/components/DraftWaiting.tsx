@@ -7,6 +7,7 @@ import { groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { autodraftDeadline, formatCountdownClock, formatLock } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
+import { useModals } from '../lib/ModalsContext';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { supabase } from '../lib/supabase';
 import { tradeErrorMessage } from '../lib/trades';
@@ -68,6 +69,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
         if (joined && !guide) toast(`You're in ${league.name}`, 'success');
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+    // This page opens underneath a league that was just created. The guide waits until the host is done there.
+    const { createLeagueOpen } = useModals();
     function closeGuide() {
         markTipSeen('live-draft-guide');
         setGuide(null);
@@ -151,7 +154,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     </div>
                 )}
             </div>
-            {guide && draft && (
+            {guide && !draft && <span data-guide-next hidden />}
+            {guide && draft && !createLeagueOpen && (
                 <LiveDraftGuide
                     title={joined && guide === 'first' ? `You're in ${league.name}` : 'How the live draft works'}
                     startAt={startAt === null ? null : new Date(startAt)}

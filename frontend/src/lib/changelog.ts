@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.186', date: '2026-12-25', fixes: [
+        'The guide to live drafts no longer opens on top of a league you just created. It waits until you\u2019re on the Draft tab.'
+    ] },
     { version: 'v0.3.185', date: '2026-12-25', fixes: [
         'League icons now keep both colors you pick, like purple and gold. The icon only turns black or white when it would disappear, like navy on black.'
     ] },

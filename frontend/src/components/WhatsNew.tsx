@@ -15,7 +15,7 @@ const SETTLE_MS = 1200;
 /** How often it looks again while their league is drafting. */
 const DRAFT_CHECK_MS = 60_000;
 /** Another pop-up, a guide, or a draft that's on comes first. */
-const BUSY = '.gds-dialog, .tour, [data-draft-on]';
+const BUSY = '.gds-dialog, .tour, .full-page-loader, [data-guide-next], [data-draft-on]';
 
 const hex = (label: string) => TEAM_COLOR_SWATCHES.find((s) => s.label === label)!.hex;
 const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(NEWS.date));
@@ -90,11 +90,12 @@ export function WhatsNewDialog({ onClose, onUpdates }: { onClose: () => void; on
 export function WhatsNew() {
     const { user } = useAuth();
     const { createLeagueOpen, rosterMembershipId } = useModals();
-    const { pathname } = useLocation();
+    const { pathname, search } = useLocation();
     const navigate = useNavigate();
     const [open, setOpen] = useState(false);
 
-    const busy = createLeagueOpen || rosterMembershipId !== null;
+    // With ?settings= the page is about to open a form, like the Discord post.
+    const busy = createLeagueOpen || rosterMembershipId !== null || new URLSearchParams(search).has('settings');
     useEffect(() => {
         if (!user || open || busy || !newsPage(pathname) || !newsPending(user)) return;
         const calm = () => !document.hidden && !switcherTourPending(user.id) && !document.querySelector(BUSY);

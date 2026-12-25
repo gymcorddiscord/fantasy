@@ -32,17 +32,19 @@ export function SwitcherTour() {
     const { user } = useAuth();
     const { createLeagueOpen, rosterMembershipId } = useModals();
     const location = useLocation();
+    // The page is about to open a form, like the Discord post.
+    const formNext = new URLSearchParams(location.search).has('settings');
     const [active, setActive] = useState(false);
 
     // Decide whether to start.
     useEffect(() => {
-        if (!user || active || createLeagueOpen || rosterMembershipId != null) return;
+        if (!user || active || createLeagueOpen || rosterMembershipId != null || formNext) return;
         if (!switcherTourPending(user.id)) return;
         let tries = 0;
         const t = window.setInterval(() => {
             tries++;
-            // A pop-up may have its own guide; wait for it to close.
-            if (document.querySelector('.gds-dialog')) return;
+            // A pop-up may have its own guide, and a page that's loading may open one; wait for that.
+            if (document.querySelector('.gds-dialog, .full-page-loader, [data-guide-next]')) return;
             if (STEPS.every((s) => onScreen(s.targets[0]))) {
                 window.clearInterval(t);
                 window.scrollTo({ top: 0 });
@@ -50,7 +52,7 @@ export function SwitcherTour() {
             } else if (tries > 40) window.clearInterval(t);
         }, 150);
         return () => window.clearInterval(t);
-    }, [user, active, createLeagueOpen, rosterMembershipId, location.pathname]);
+    }, [user, active, createLeagueOpen, rosterMembershipId, formNext, location.pathname]);
 
     if (!active || !user) return null;
     return (

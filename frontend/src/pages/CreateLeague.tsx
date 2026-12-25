@@ -3,7 +3,7 @@ import { DiscordPreview } from '../components/DiscordPreview';
 import { canAnnounce, useDiscordPosting } from '../lib/discord';
 import { previewPost } from '../lib/discordPreview';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { launchConfetti } from '../lib/confetti';
@@ -452,9 +452,9 @@ export function CreateLeague() {
 
     function handleAnnounce() {
         if (!createdMembership) return;
-        const id = createdMembership.id;
-        handleClose();
-        navigate(`/leagues/${id}/info?settings=announce`);
+        // Together, so the Draft tab underneath never shows on the way there, with its guide.
+        navigate(`/leagues/${createdMembership.id}/info?settings=announce`);
+        startTransition(handleClose);
     }
 
     if (!createLeagueOpen) return null;

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer } from '../lib/world.mjs';
-import { expect, fitsAcross, test } from './fixtures';
+import { expect, fitsAcross, seeTips, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -103,4 +103,62 @@ test('the Draft page reminds the host until they close it, on every page', async
     await page.goto(`/fantasy/#/leagues/${league.host.id}/info`);
     await expect(page.getByRole('button', { name: 'Preview my Discord post' })).toBeVisible();
     await expect(card).toHaveCount(0);
+});
+
+/** Writes down every guide or tour that opens from here on, also one that's only there for a moment. */
+const watchGuides = (page: Page) =>
+    page.evaluate(() => {
+        const w = window as any;
+        w.guides = [];
+        new MutationObserver(() => {
+            const open = document.querySelector('.dw-guide') ? 'live draft guide' : document.querySelector('.tour') ? 'tour' : null;
+            if (open && w.guides.at(-1) !== open) w.guides.push(open);
+        }).observe(document.body, { childList: true, subtree: true });
+    });
+const guides = (page: Page) => page.evaluate(() => (window as any).guides as string[]);
+
+test('no guide opens over a new league or its Discord post, and the draft guide comes after', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    await seeTips(db, host, []);
+    await page.reload();
+    await pretendBot(page, db, host);
+    await watchGuides(page);
+    await startLeague(page, 'Live draft');
+    // Long enough for the Draft tab underneath to finish loading.
+    await page.waitForTimeout(3000);
+    expect(await guides(page)).toEqual([]);
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Preview my Discord post' }).click();
+    await dialog.getByLabel('Your pitch').fill('Come play with us');
+    await page.waitForTimeout(2000);
+    expect(await guides(page)).toEqual([]);
+    await expect(dialog.getByLabel('Your pitch')).toHaveValue('Come play with us');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    // Back on the Draft tab, one at a time.
+    await page.goto((await page.evaluate(() => location.href)).replace(/\/info.*/, ''));
+    const guide = page.getByRole('dialog', { name: 'How the live draft works' });
+    await expect(guide).toBeVisible();
+    await page.waitForTimeout(600);
+    expect(await guides(page)).toEqual(['live draft guide']);
+    await guide.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.locator('.tour')).toBeVisible();
+});
+
+test('closing the new league shows the draft guide, then the tour', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    await seeTips(db, host, []);
+    await page.reload();
+    await watchGuides(page);
+    await startLeague(page, 'Live draft');
+    await page.getByRole('button', { name: 'Go to my draft list' }).click();
+    const guide = page.getByRole('dialog', { name: 'How the live draft works' });
+    await expect(guide).toBeVisible();
+    await page.waitForTimeout(600);
+    expect(await guides(page)).toEqual(['live draft guide']);
+    await guide.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.locator('.tour')).toBeVisible();
 });
