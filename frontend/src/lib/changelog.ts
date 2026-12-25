@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.198', date: '2026-12-25', changes: [
+        'Two new loading messages, both about recruiting news.'
+    ] },
     { version: 'v0.3.195', date: '2026-12-25', designFixes: [
         'On phones, the menu for average, NQS or season high on the draft board and the finished draft stays on one line, beside the title.',
         'The list of picks on phones has more room for team names.'
