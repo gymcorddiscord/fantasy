@@ -1,5 +1,6 @@
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dialog, LoadingIndicator, SearchBar, Text } from 'gymcord-design-system';
+import { Button, LoadingIndicator, SearchBar, Text } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { api, Gymnast } from '../lib/api';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
 import { markTipSeen, tipSeen } from '../lib/seenTips';

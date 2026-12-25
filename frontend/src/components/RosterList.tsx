@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Button, Dialog, SearchBar, SearchIcon, Text } from 'gymcord-design-system';
+import { Button, SearchBar, SearchIcon, Text } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { api, Gymnast } from '../lib/api';
 import { Event, EVENTS, EVENT_LONG, EVENT_SHORT } from '../lib/lineups';
 import { rankBySearch } from '../lib/search';

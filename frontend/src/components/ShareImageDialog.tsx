@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, CopyIcon, Dialog, DownloadSimpleIcon, LoadingIndicator, ShareFatIcon } from 'gymcord-design-system';
+import { Button, CopyIcon, DownloadSimpleIcon, LoadingIndicator, ShareFatIcon } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { canCopyImage, canShareImage, copyImage, shareImage } from '../lib/draftImage';
 import { downloadFile } from '../lib/spreadsheet';
 

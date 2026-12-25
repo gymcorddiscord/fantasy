@@ -1,5 +1,6 @@
 import { HashRouter, Route, Routes, Navigate, useLocation } from 'react-router-dom';
-import { Dialog, LoadingIndicator } from 'gymcord-design-system';
+import { LoadingIndicator } from 'gymcord-design-system';
+import { Dialog } from './components/Dialog';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { ModalsProvider } from './lib/ModalsContext';
 import { SeasonProvider } from './lib/SeasonContext';

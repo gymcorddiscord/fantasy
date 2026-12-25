@@ -1,6 +1,7 @@
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiversOpenAt, waiverStartOptions } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, DateTimePicker, Dialog, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, DateTimePicker, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { autodraftDeadline, formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
 import { LeagueIconList } from './LeagueIconPicker';

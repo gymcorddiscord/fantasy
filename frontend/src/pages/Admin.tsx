@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, CloseIcon, Dialog, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, CloseIcon, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Dialog } from '../components/Dialog';
 import { api, forgetGymnastPool, Gymnast, GYMNAST_SELECT, InjuryStatus, NcaaTeam, toGymnast } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useRefresh } from '../lib/refresh';

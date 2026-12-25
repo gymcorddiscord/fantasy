@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
     Button,
     Card,
-    Dialog,
     Heading,
     LoadingIndicator,
     Text,
@@ -11,6 +10,7 @@ import {
     Dropdown,
     type SegmentedToggleOption
 } from 'gymcord-design-system';
+import { Dialog } from '../components/Dialog';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { matchGymnastName, NameMatchResult, normalizeName } from '../lib/nameMatch';

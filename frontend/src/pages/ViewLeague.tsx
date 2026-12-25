@@ -4,11 +4,11 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import {
     Button,
-    Dialog,
     Heading,
     LoadingIndicator,
     Text,
 } from 'gymcord-design-system';
+import { Dialog } from '../components/Dialog';
 import { api, Gymnast, JoinLeagueError, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useModals } from '../lib/ModalsContext';

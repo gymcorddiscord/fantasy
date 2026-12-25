@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Dialog, SegmentedToggle } from 'gymcord-design-system';
+import { Button, SegmentedToggle } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { Gymnast } from '../lib/api';
 import { inPool, PoolLimit, poolWho } from '../lib/draftPool';
 import { OtherList } from '../lib/otherLists';

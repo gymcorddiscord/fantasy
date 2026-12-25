@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.202', date: '2026-12-25', fixes: [
+        'The Back button on your phone or browser closes what\u2019s open on top of the page, like a gymnast\u2019s stats on Lineups, and leaves you where you were. Before, it took you to the previous page.'
+    ] },
     { version: 'v0.3.200', date: '2026-12-25', designFixes: [
         'In the gymnast filters, the Class, Division and Event buttons are circles on every screen.',
         'The sort you picked lines up with the words Sort by.'

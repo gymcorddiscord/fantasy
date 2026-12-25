@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Button, CheckIcon, DateTimePicker, Dialog, Heading, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, CheckIcon, DateTimePicker, Heading, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import { League } from '../lib/api';
+import { useBackCloses } from '../lib/backButton';
 import { DISCORD_CHANNEL, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, postLeague, removePost, TimeCommitment } from '../lib/discord';
 import { previewPost } from '../lib/discordPreview';
 import { mostTeams, poolLimitReason } from '../lib/draftPool';
@@ -115,6 +117,7 @@ export function AnnounceDialog({
     const pitchLeft = PITCH_MAX - pitch.trim().length;
 
     const ready = Boolean(pitch.trim()) && pitchLeft >= 0 && teamsOk && !draftTimeError;
+    useBackCloses(phone && previewing && !posted, () => !busy && setPreviewing(false));
     const showForm = !phone || !previewing;
     const showPreview = !phone || previewing;
     const makesChannel = !discord?.channelId && channel === 'Yes';

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Dialog } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import type { Stat } from '../lib/seasonStats';
 import { START_VIEWS, VIEW_ABOUT, VIEW_GROUPS, type View } from '../lib/statsView';
 

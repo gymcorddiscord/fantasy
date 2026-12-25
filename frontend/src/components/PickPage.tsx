@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckIcon, CloseIcon, Dialog, SearchIcon } from 'gymcord-design-system';
+import { useBackCloses } from '../lib/backButton';
 import { normalize, rankSchools } from '../lib/search';
 
 export interface PickOption {
@@ -231,7 +232,7 @@ export function PickRow({ label, value, says = value, open, buttonRef }: { label
 /** Names while they fit, then how many. */
 export const pickedText = (names: string[], none: string) => (names.length === 0 ? none : names.length > 2 || names.join(', ').length > 22 ? (names.length === 1 ? names[0] : `${names.length} picked`) : names.join(', '));
 
-/** Fills a phone's screen, over the pop-up it was opened from. Only one thing scrolls. */
+/** Fills a phone's screen, over the pop-up it was opened from. Only one thing scrolls. useCloseMenu handles the Back button. */
 export function FullScreen({ title, name, onClose, children }: { /** Left out when the page inside has its own. */ title?: string; name: string; /** Left out when the page inside has a Back button, so there aren't two ways out to wonder about. */ onClose?: () => void; children: ReactNode }) {
     return createPortal(
         <div className="pf-full">
@@ -247,6 +248,9 @@ export function FullScreen({ title, name, onClose, children }: { /** Left out wh
 export function useCloseMenu(open: boolean, wrapRef: RefObject<HTMLElement | null>, close: () => void, { back, outside = true }: { back?: (() => void) | null; outside?: boolean } = {}) {
     const now = useRef({ close, back });
     now.current = { close, back };
+    // Without `outside` it fills a phone's screen, so the phone's Back button closes it too, one page at a time.
+    useBackCloses(open && !outside, close);
+    useBackCloses(open && !outside && Boolean(back), back ?? undefined);
     useEffect(() => {
         if (!open) return;
         // On click, not mousedown: closing brings the tags back, and rows moving mid-tap would lose the tap.

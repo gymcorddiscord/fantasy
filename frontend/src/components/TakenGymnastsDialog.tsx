@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dialog } from 'gymcord-design-system';
+import { Dialog } from './Dialog';
 import type { Gymnast } from '../lib/api';
 import { PasteWords, usePasteList } from './DraftListPaste';
 
