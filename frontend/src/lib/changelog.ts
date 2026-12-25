@@ -40,6 +40,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.193', date: '2026-12-25', changes: [
         'A league\u2019s draft pool can be a list of gymnasts. Its draft list, waivers and trades show only those.'
     ] },
+    { version: 'v0.3.191', date: '2026-12-25', designFixes: [
+        'Toggles like Random or Set it myself no longer have an empty stretch on the right. On phones the options share the full width.',
+        'On phones, the filter in Trades History no longer runs off the edge, and menus in the draft rules and league settings are as wide as the toggles.'
+    ] },
     { version: 'v0.3.190', date: '2026-12-25', changes: [
         'League hosts can now post to Discord 5 times in any 24 hours, up from 3. If you reach the limit, the site tells you how long to wait.'
     ] },
