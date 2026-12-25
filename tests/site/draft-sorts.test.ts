@@ -48,14 +48,14 @@ test('sort the live draft by NQS, median or Level 10 high', async ({ visit, db }
     const shot = (n: string) => SHOTS && page.screenshot({ path: `${SHOTS}/${info.project.name}-${n}.png` });
     const sortBy = async (sort: string) => {
         await picker.getByRole('button', { name: /^Sort and filters/ }).click();
-        await picker.getByRole('button', { name: /^Sort by: / }).click();
-        const options = picker.getByRole('group', { name: 'Sort by' }).getByRole('button');
+        await page.getByRole('button', { name: /^Sort by / }).click();
+        const options = page.locator('.pf__sorts').getByRole('button');
         await expect(options).toHaveText(SORTS);
         await shot(`menu-${sort}`);
         await options.nth(SORTS.findIndex((o) => o.replace(' FR only', '') === sort)).click();
-        await expect(picker.getByRole('button', { name: `Sort by: ${sort}` })).toBeVisible();
+        await expect(page.getByRole('button', { name: `Sort by ${sort}` })).toBeVisible();
         await fitsAcross(page);
-        await picker.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
+        await page.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
     };
 
     await expect(name(0)).toHaveText('Ada Archer');
@@ -106,11 +106,11 @@ test('sort the live draft by NQS, median or Level 10 high', async ({ visit, db }
         await picker.getByRole('button', { name: /^Sort and filters/ }).click();
         await fitsAcross(page);
         await shot('menu-320');
-        await picker.getByRole('button', { name: /^Sort by: / }).click();
+        await page.getByRole('button', { name: /^Sort by / }).click();
         await fitsAcross(page);
         await shot('sorts-320');
-        await picker.getByRole('button', { name: /^Sort by: / }).click();
-        await picker.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
+        await page.getByRole('button', { name: 'Back', exact: true }).click();
+        await page.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
         await page.setViewportSize({ width: 390, height: 844 });
     }
     await picker.getByRole('tab', { name: 'VT' }).click();
@@ -131,10 +131,10 @@ test('if the scores don’t load, the list stays on averages and says so', async
     await page.getByRole('button', { name: 'Pick my own' }).click();
     const picker = page.locator('.tr-fa');
     await picker.getByRole('button', { name: /^Sort and filters/ }).click();
-    await picker.getByRole('button', { name: 'Sort by: Average' }).click();
-    await picker.getByRole('button', { name: 'Median' }).click();
+    await page.getByRole('button', { name: 'Sort by Average' }).click();
+    await page.getByRole('button', { name: 'Median' }).click();
     await expect(page.getByText("Those scores didn't load. Check your connection and try again.")).toBeVisible();
-    await expect(picker.getByRole('button', { name: 'Sort by: Average' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sort by Average' })).toBeVisible();
 });
 
 test('an autodraft list can be sorted the same way', async ({ visit, db }, info) => {
@@ -151,12 +151,12 @@ test('an autodraft list can be sorted the same way', async ({ visit, db }, info)
     const shot = (n: string) => SHOTS && page.screenshot({ path: `${SHOTS}/${info.project.name}-auto-${n}.png` });
     const sortBy = async (sort: string) => {
         await picker.getByRole('button', { name: /^Sort and filters/ }).click();
-        await picker.getByRole('button', { name: /^Sort by: / }).click();
-        const options = picker.getByRole('group', { name: 'Sort by' }).getByRole('button');
+        await page.getByRole('button', { name: /^Sort by / }).click();
+        const options = page.locator('.pf__sorts').getByRole('button');
         await expect(options).toHaveText(SORTS);
         await shot(`menu-${sort}`);
         await options.nth(SORTS.findIndex((o) => o.replace(' FR only', '') === sort)).click();
-        await picker.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
+        await page.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
         await fitsAcross(page);
         await shot(sort);
     };

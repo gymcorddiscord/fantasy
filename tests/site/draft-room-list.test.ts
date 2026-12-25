@@ -154,9 +154,9 @@ test('searching for a school, or picking it in the filters, shows who has its gy
     await expect(gone).toHaveCount(0);
     const picker = page.locator('.tr-fa');
     await picker.getByRole('button', { name: /^(Sort and )?[Ff]ilters/ }).click();
-    await picker.getByRole('button', { name: 'School: Any' }).click();
-    await picker.getByRole('group', { name: 'School' }).getByLabel(short).check();
-    await picker.getByRole('button', { name: /^Show [\d,]+ gymnast/ }).click();
+    await page.getByRole('button', { name: 'School or conference All' }).click();
+    await page.getByRole('group', { name: 'School or conference' }).getByRole('checkbox', { name: short }).check();
+    await page.getByRole('button', { name: /^Show [\d,]+ gymnast/ }).click();
     await expect(gone).toHaveCount(n);
     await fitsAcross(page);
 });
@@ -247,9 +247,9 @@ test('sorting and filtering your draft list leaves its order alone', async ({ vi
     await expect(rows).toHaveCount(15);
     const bar = page.locator('.dl-search');
     await bar.getByRole('button', { name: /^Sort and filters/ }).click();
-    await page.getByRole('button', { name: /^Sort by:/ }).click();
+    await page.getByRole('button', { name: /^Sort by / }).click();
     await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'NQS' }).click();
-    await bar.getByRole('button', { name: /^Show 15/ }).click();
+    await page.getByRole('button', { name: /^Show 15/ }).click();
     // 75 has the best NQS and is 15th on the list.
     await expect(rows.first().locator('.dl-rank')).toHaveText('15');
     await expect(page.locator('.ld-mylist .dls__grip')).toHaveCount(0);
@@ -258,7 +258,7 @@ test('sorting and filtering your draft list leaves its order alone', async ({ vi
 
     await bar.getByRole('button', { name: /^Sort and filters/ }).click();
     await page.getByRole('button', { name: 'Beam', exact: true }).click();
-    await bar.getByRole('button', { name: /^Show 8/ }).click();
+    await page.getByRole('button', { name: /^Show 8/ }).click();
     await expect(rows).toHaveCount(8);
     await fitsAcross(page);
 
@@ -281,8 +281,10 @@ test('hard mode shows no side scores, and the list only sorts by name', async ({
     await expect(page.locator('.ld-sides')).toHaveCount(0);
     await page.locator('.dl-search').getByRole('button', { name: /^Sort and filters/ }).click();
     await expect(page.getByRole('group', { name: 'Event' })).toHaveCount(0);
-    await page.getByRole('button', { name: /^Sort by:/ }).click();
-    await expect(page.getByRole('group', { name: 'Sort by' }).getByRole('button')).toHaveText(['Your order', 'Last name, A to Z']);
+    await page.getByRole('button', { name: /^Sort by / }).click();
+    await expect(page.getByRole('group', { name: 'Sort by' }).getByRole('button')).toHaveText(['', 'Your order', 'Last name, A to Z']);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     await page.getByRole('tab', { name: 'Team', exact: true }).click();
     await expect(page.locator('.sp, .sp__by')).toHaveCount(0);
 });
@@ -300,9 +302,9 @@ test('event letters sit over their scores, with the drag dots or without', async
     const sortByName = async () => {
         const bar = page.locator('.dl-search');
         await bar.getByRole('button', { name: /^Sort and filters/ }).click();
-        await page.getByRole('button', { name: /^Sort by:/ }).click();
+        await page.getByRole('button', { name: /^Sort by / }).click();
         await page.getByRole('button', { name: 'Last name, A to Z' }).click();
-        await bar.getByRole('button', { name: /^Show/ }).click();
+        await page.getByRole('button', { name: /^Show \d+ gymnast/ }).click();
     };
     const near = async (list: string) => { const d = await drift(page, list); console.log(info.project.name, list, d); expect.soft(Math.max(...d.map(Math.abs))).toBeLessThanOrEqual(3); };
     // Beside the pool on a computer, rows show one total instead.
@@ -320,7 +322,10 @@ test('event letters sit over their scores, with the drag dots or without', async
     const auto = await addLeague(db, league.host.player, { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g - 60 from generate_series(61, 80) g', [auto.host.id]);
     await page.goto(`/fantasy/#/leagues/${auto.host.id}/draft`);
+    // The draft room had a list too, so wait for this page's.
+    await expect(page.locator('.ld')).toHaveCount(0);
     await expect(page.locator('.dls__list li').first()).toBeVisible();
+    await expect(page.locator('.ev-heads').first()).toBeVisible();
     await near('.dls__list');
     await sortByName();
     await near('.dls__list');

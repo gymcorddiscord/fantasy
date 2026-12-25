@@ -90,3 +90,22 @@ test('a canceled draft can start again right away, and settings don’t give it 
     if (await now.isVisible()) await now.click();
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
 });
+
+test('on a phone, the question to pause stays when a pick comes in', async ({ visit, db }, info) => {
+    test.skip(info.project.name !== 'phone', 'computers pause right away');
+    const host = await addPlayer(db, 'Hana');
+    const league = await addLeague(db, host, { draft_style: 'live', draft_order: 'snake', random_draft_order: false, autodraft_start_at: '2026-12-28T17:00:00Z' });
+    await addTeam(db, league, await addPlayer(db, 'Jo'));
+    const page = await visit(`/leagues/${league.host.id}/draft`, host);
+    await page.getByRole('button', { name: 'Start the draft' }).click();
+    await page.getByRole('button', { name: 'Start now' }).click();
+    const clock = page.getByRole('region', { name: 'On the clock' });
+    await expect(clock).toContainText('Your pick');
+    await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    const ask = page.getByRole('region', { name: 'Pause the draft?' });
+    await expect(ask).toBeVisible();
+    await db.query('select live_draft_autopick($1)', [league.id]);
+    await expect(clock).not.toContainText('Your pick', { timeout: 15_000 });
+    await ask.getByRole('button', { name: 'Pause' }).click();
+    await expect(page.getByText('Draft paused')).toBeVisible();
+});

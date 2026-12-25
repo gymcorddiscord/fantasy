@@ -920,7 +920,7 @@ export function FreeAgentPicker({
                         options={[{ value: 'all' as EventPick, label: 'All' }, ...EVENTS.map((e) => ({ value: e as EventPick, label: EVENT_SHORT[e] }))]}
                     />}
                     <InjuredButton value={more} onChange={setMore} />
-                    {free && <PoolFilters injuredButton gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={statsHidden ? undefined : { value: sort, onChange: setSort, options: drafts ? DRAFT_SORTS : undefined }} />}
+                    {free && <PoolFilters injuredButton closeWhen={inRoom && drafting} gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={statsHidden ? undefined : { value: sort, onChange: setSort, options: drafts ? DRAFT_SORTS : undefined }} />}
                 </div>
                 <InjuredMatches matches={hiddenInjured} value={more} onChange={setMore} className="tr-muted" />
                 {/* In here so the letters stay in view with the search on phones. */}

@@ -28,7 +28,7 @@ async function withInjuries(page: Page, short = [5, 6], long = [7, 9]) {
 
 const opener = (picker: Locator, isMobile: boolean) => picker.getByRole('button', { name: isMobile ? /^(Sort and|More) filters/ : 'Hide injured' });
 const kinds = (picker: Locator, isMobile: boolean) => {
-    const menu = picker.getByRole('group', { name: 'Hide injured' });
+    const menu = picker.page().getByRole('group', { name: 'Hide injured' });
     return { [SHORT]: menu.getByRole('switch', { name: isMobile ? 'Short or unknown' : SHORT }), [LONG]: menu.getByRole('switch', { name: isMobile ? 'Long' : LONG }) };
 };
 
@@ -57,7 +57,7 @@ async function checkBoth(page: Page, picker: Locator, isMobile: boolean, names: 
     await expect(kinds(picker, isMobile)[SHORT]).toHaveAttribute('aria-checked', 'false');
     await expect(kinds(picker, isMobile)[LONG]).toHaveAttribute('aria-checked', 'true');
     // All of the menu is on screen, its bottom button too.
-    if (isMobile) await expect(picker.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ })).toBeInViewport({ ratio: 1 });
+    if (isMobile) await expect(page.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ })).toBeInViewport({ ratio: 1 });
     await fitsAcross(page);
     // The class buttons' short names and the list's group role were here before, and aren't about injuries.
     expect((await problems(page, 'hide injured')).filter((p) => !/aria-label="Freshman"|listitem/.test(p))).toEqual([]);

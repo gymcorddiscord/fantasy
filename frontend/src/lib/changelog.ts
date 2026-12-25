@@ -37,6 +37,14 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.183', date: '2026-12-25', changes: [
+        'The gymnast filters have a page for schools and conferences. You can search it and pick as many as you like.',
+        'Pick the SEC and Utah, and you see both. Before, a conference hid every school outside it.',
+        'Everywhere you pick a conference, SEC, Big Ten, Big 12 and ACC come first. The rest are below a line, A to Z.'
+    ], fixes: [
+        'On phones, the list of schools scrolls without moving or reloading the page behind it.',
+        'In a live draft on a phone, the question \u201cPause the draft?\u201d no longer goes away when a pick comes in.'
+    ] },
     { version: 'v0.3.182', date: '2026-12-25', changes: [
         'If Discord won\u2019t let you log in, tap Trouble logging in? under the button. It shows how to verify your Discord email.'
     ] },
