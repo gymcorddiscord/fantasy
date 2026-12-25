@@ -24,12 +24,11 @@ beforeEach(async () => {
     host = await addPlayer(t.db, 'Host');
 });
 
-it('stops at 3 a day, also after deleting leagues or saying it’s the test site', async () => {
+it('stops at 5 a day, also after deleting leagues or saying it’s the test site', async () => {
     await postAndDelete(host, false);
-    await postAndDelete(host, true);
-    await postAndDelete(host, true);
-    await expect(postAndDelete(host, true)).rejects.toThrow('as many leagues on Discord');
-    await expect(postAndDelete(host, false)).rejects.toThrow('as many leagues on Discord');
+    for (let i = 0; i < 4; i++) await postAndDelete(host, true);
+    await expect(postAndDelete(host, true)).rejects.toThrow('reached that limit. You can post again in about 24 hours.');
+    await expect(postAndDelete(host, false)).rejects.toThrow('reached that limit. You can post again in about 24 hours.');
 });
 
 it('trying the same league again doesn’t count', async () => {
@@ -52,6 +51,12 @@ it('changing a post that’s already up never counts', async () => {
     await t.db.query('delete from league_discord_channels');
     for (let i = 0; i < 3; i++) await postAndDelete(host, false);
     await start(host, false, l.id);
+});
+
+it('other site admins stop at 5 too', async () => {
+    const admin = await addPlayer(t.db, 'Admin', { admin: true });
+    for (let i = 0; i < 5; i++) await postAndDelete(admin, false);
+    await expect(postAndDelete(admin, false)).rejects.toThrow('reached that limit');
 });
 
 it('site admins trying things out don’t use up everyone’s share', async () => {
