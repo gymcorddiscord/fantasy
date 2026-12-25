@@ -1626,6 +1626,19 @@ a.credits-item:hover {
     line-height: 1.5;
 }
 
+/* The tick in our own check boxes. It's drawn as a shape so it sits exactly in the middle. */
+:is(.pp__opt, .pool-limit .ls-check, .cv) input:checked { position: relative; }
+:is(.pp__opt, .pool-limit .ls-check, .cv) input:checked::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 11px;
+    height: 8.6px;
+    margin: auto;
+    background: var(--surface);
+    clip-path: polygon(0 55.9%, 12.9% 39.5%, 34.5% 67.1%, 87.1% 0, 100% 16.4%, 34.5% 100%);
+}
+
 .priority-list {
     display: flex;
     flex-direction: column;
@@ -2522,10 +2535,11 @@ html { overscroll-behavior-y: none; }
 .cl-more { border-top: 1px solid var(--border-subtle); }
 .cl-more > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 14px; font-weight: 400; list-style: none; cursor: pointer; }
 .cl-more > summary::-webkit-details-marker { display: none; }
-.cl-more > summary span { margin-left: auto; font-weight: 400; text-align: right; color: var(--text-secondary); }
+.cl-more > summary span { min-width: 0; margin-left: auto; font-weight: 400; text-align: right; color: var(--text-secondary); }
 .cl-more > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 4px 0 6px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .cl-more > summary:not(:has(span))::after { margin-left: auto; }
 .cl-more[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.cl-more > summary .cl-more__alert { color: var(--danger); }
 .cl-more__body { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 12px; }
 .create-league .priority-opt { align-items: center; min-height: 44px; }
 .create-league .cl-radio { margin-top: 0; border-radius: 50%; }

@@ -22,7 +22,7 @@ import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, sync
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
 import { oneEach, poolLabel } from '../lib/draftPool';
-import { SeePoolList } from '../components/PoolList';
+import { SeePool } from '../components/PoolList';
 import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 
@@ -298,7 +298,7 @@ export function LeagueInfo() {
                             {league.poolLimit
                                 ? `${poolLabel(league.poolLimit)}${oneEach(league.poolLimit) ? ' on each team' : ''}. Waivers and trades follow this too.`
                                 : "Any active gymnast who isn't on a team in this league is in the draft pool."}{' '}
-                            <SeePoolList limit={league.poolLimit} />
+                            <SeePool limit={league.poolLimit} />
                         </Rule>
                     </dl>
                 </section>

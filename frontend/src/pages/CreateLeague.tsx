@@ -41,6 +41,7 @@ import '../styles/groups.css';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, PoolLimit, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
+import { MoreOptions } from '../components/MoreOptions';
 import { DEFAULT_PICK_SECONDS, PickTimeToggle } from '../components/PickTimeToggle';
 import { PoolLimitField } from '../components/PoolLimitField';
 import { limitName, nameCount } from '../lib/names';
@@ -140,19 +141,6 @@ function NumberStepper({ label, hint, value, min, max, onChange }: NumberStepper
                 +
             </button>
         </div>
-    );
-}
-
-/** Settings most hosts leave alone, folded into one line that shows the current choice. */
-function MoreOptions({ title, current, children }: { title: string; current?: string; children: React.ReactNode }) {
-    return (
-        <details className="cl-more">
-            <summary>
-                {title}
-                {current && <span>{current}</span>}
-            </summary>
-            <div className="cl-more__body">{children}</div>
-        </details>
     );
 }
 
@@ -842,8 +830,8 @@ export function CreateLeague() {
                                             </MoreOptions>
                                         </>
                                     )}
-                                    {draftsOnSite && <HardModeField value={hardMode} onChange={setHardMode} />}
                                     <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} onPending={setPasting} />
+                                    {draftsOnSite && <HardModeField value={hardMode} onChange={setHardMode} />}
                                 </div>
                             </>
                         )}

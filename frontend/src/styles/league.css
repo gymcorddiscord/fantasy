@@ -340,9 +340,11 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 /* ---------- who can be drafted (components/PoolLimitField.tsx) ---------- */
 .hard-mode input { flex: none; }
 .hard-mode small { display: block; margin-top: 2px; font-size: 12px; color: var(--text-tertiary); }
-.pool-limit { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 28px; }
+.pool-limit { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .pool-limit .cl-deadline, .pool-limit .ls-fine { margin: 0; }
-@media (max-width: 480px) { .pool-limit { padding-left: 14px; border-left: 1px solid var(--border-default); } }
+.cl-more:has(> .cl-more__body > .pool-limit) > summary { white-space: nowrap; }
+.cl-more:has(> .cl-more__body > .pool-limit) > summary span { overflow: hidden; text-overflow: ellipsis; }
+.cl-more[open]:has(> .cl-more__body > .pool-limit) { margin-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
 .pool-limit__ask { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Sorted or searched, a draft list has no dots to drag, so the scores sit further right. */
@@ -412,9 +414,16 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dw-off .tr-h2 { color: var(--injury-text); }
 
 /* Class, schools and one per school. The list opens in place, so the pop-up scrolls to it instead of cutting it off. */
-.pool-limit.pl { gap: 16px; margin: 12px 0; }
-.pl__row { width: 100%; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; scroll-margin-bottom: 96px; }
-.pl__menu { width: 100%; max-width: 340px; scroll-margin-bottom: 96px; }
+.pool-limit.pl { gap: 12px; }
+.gds-dialog__body:has(.pool-limit) { margin-left: -4px; padding-left: 4px; } /* room for the ring around a choice */
+.pool-limit .ls-check { box-sizing: border-box; min-height: 44px; padding-block: 12px; line-height: 20px; color: var(--text-primary); } /* the box is level with the first line */
+.pool-limit .ls-check small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-secondary); }
+.pl__part { display: flex; flex-direction: column; width: 100%; }
+.pl__part > :not(.ls-check) { box-sizing: border-box; padding-left: 28px; }
+.pl__part + .pl__part { margin-top: -8px; }
+.pl__part > .ls-fine { margin-top: 10px; }
+.pl__also { display: flex; flex-direction: column; gap: 4px; width: 100%; padding-top: 12px; border-top: 1px solid var(--border-default); }
+.pl__menu { width: 100%; max-width: 368px; scroll-margin-bottom: 96px; }
 .pl__menu .gds-dropdown__trigger { max-width: 100%; height: auto; min-height: 44px; padding-block: 8px; }
 .pl__opts { display: flex; height: min(440px, 70vh); margin-top: 6px; overflow: hidden; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-1); }
 
@@ -428,6 +437,9 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pp__head { flex: none; display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 16px 0 6px; }
 .pp__head h3 { margin: 0; font-size: 16px; }
 .pp__back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-primary); cursor: pointer; }
+.pp__tabs { flex: none; padding: 4px 16px 8px; }
+.pp__tabs + .pp__list, .pp__tabs + .sr-only + .pp__list { border-top: 1px solid var(--border-subtle); }
+.pp--short .pp__tabs { display: none; }
 .pp__search { position: relative; flex: none; margin: 4px 16px 8px; color: var(--text-secondary); }
 .pp__search > svg { position: absolute; top: 13px; left: 14px; pointer-events: none; }
 .pp .pp__search input[type] { box-sizing: border-box; width: 100%; height: 44px; margin: 0; padding: 0 44px 0 42px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 16px; }
@@ -441,18 +453,19 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pp__opt { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--text-primary); font-size: 14px; cursor: pointer; }
 .pp__opt span { min-width: 0; }
 .pp__opt small { flex: none; margin-left: auto; color: var(--text-secondary); font-size: 12px; }
-.pp__opt input { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: inherit; }
-.pp__opt input:checked { border-color: var(--text-primary); background: var(--text-primary); }
-.pp__opt input:checked::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--surface); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pp__opt input, .pool-limit .ls-check input { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: inherit; }
+.pp__opt input:checked, .pool-limit .ls-check input:checked { border-color: var(--text-primary); background: var(--text-primary); }
+.pool-limit .ls-check input { margin-top: 1px; border-radius: 50%; } /* round: one of each pair */
 .pp__opt--in { color: var(--text-secondary); cursor: default; }
 .pp__opt--in > svg { flex: none; width: 22px; padding: 0 3px; box-sizing: border-box; }
+.gds-dialog .pp__opt--in > svg { width: 18px; padding: 0 1px; }
 .pp__none { margin: 0; padding: 16px 0; color: var(--text-secondary); font-size: 14px; }
 .pp__foot { flex: none; padding: 0 16px; border-top: 1px solid var(--border-subtle); }
-.pp__tags { display: flex; flex-wrap: wrap; gap: 8px; max-height: 98px; padding-top: 10px; overflow-y: auto; }
+.pp__tags { display: flex; flex-wrap: wrap; gap: 8px; max-height: 118px; padding-top: 10px; overflow-y: auto; }
 .pp__tags button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--selected); color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer; }
 .pp__tags svg { flex: none; }
 .pp__status { margin: 10px 0 0; color: var(--text-secondary); font-size: 14px; }
-.pl__row:has(.pl__opts) ~ .cl-deadline { display: none; } /* the open list says how many already */
+.pool-limit:has(.pl__opts) > [role=status] { display: none; } /* the open list says how many already */
 .pp__status--short { color: var(--danger); }
 .pp__buttons { display: flex; align-items: center; min-height: 60px; }
 .pp__buttons .dl-link { min-height: 44px; }

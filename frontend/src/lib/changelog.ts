@@ -111,6 +111,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.211', date: '2026-12-25', changes: [
         'When you create a league with a live draft, you can pick how long each player gets for a pick. It starts at 1 minute, and you can still change it on the Draft tab.'
     ] },
+    { version: 'v0.3.210', date: '2026-12-25', changes: [
+        'League hosts can limit the draft to the schools they pick. Open Who can be drafted, then Only some schools. Divisions, conferences and schools each have their own tab.',
+        'Limit who can be drafted is now called Who can be drafted. It’s a line that opens and shows the current choice. Freshmen only and one gymnast per school can’t be picked together any more.'
+    ] },
     { version: 'v0.3.209', date: '2026-12-25', fixes: [
         'Refreshing the page just as something opens on top of it could make the site jump back and forth between two pages. It stays put now.'
     ] },

@@ -399,12 +399,12 @@ export function LeagueSettingsDialog({
                                 )}
                             </div>
                         )}
-                        {canSetDraftTime && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canLimitPool ? (
                             <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} onPending={setPasting} />
                         ) : (
                             league.poolLimit && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}
+                        {canSetDraftTime && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canRandomize && (
                             <div className="ls-field">
                                 <span className="ls-label">Draft order</span>

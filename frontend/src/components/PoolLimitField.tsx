@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDownIcon, SegmentedToggle } from 'gymcord-design-system';
-import { conferencesOf, inSchools, joinParts, LimitParts, partsOf, PoolCheck, PoolLimit, schoolsLabel } from '../lib/draftPool';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { ChevronDownIcon } from 'gymcord-design-system';
+import { conferencesOf, inSchools, joinParts, LimitParts, partsOf, PoolCheck, PoolLimit, poolShort, schoolName, schoolsOf, schoolsShort } from '../lib/draftPool';
 import { byConference, lineAbove } from '../lib/conferences';
 import type { Gymnast } from '../lib/api';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { MoreOptions } from './MoreOptions';
 import { PoolList } from './PoolList';
 import { FullScreen, PickPage, useCloseMenu, type PickOption } from './PickPage';
 
-/** Off unless the host turns it on. Then class, schools and one per school can be combined, and it says if that's enough gymnasts. */
+/** One line that says who can be drafted. Opened, it's two pairs, with one or neither picked from each: some schools or the host's own list, then freshmen only or one per school. It says if that's enough gymnasts. */
 export function PoolLimitField({
     value,
     onChange,
@@ -28,104 +29,127 @@ export function PoolLimitField({
     /** Pasted names aren't on the list yet: don't let the host save or go on without them. */
     onPending: (pending: boolean) => void;
 }) {
-    const [open, setOpen] = useState(value !== null);
-    const p = partsOf(value);
-    // Switching to the other way, or turning the limit off, doesn't lose what was there.
-    const kept = useRef<PoolLimit>(value);
-    const turn = (to: PoolLimit) => {
-        kept.current = value;
-        onChange(to);
+    // Names still in the box.
+    const [pasting, setPasting] = useState(false);
+    const setPending = (on: boolean) => {
+        setPasting(on);
+        onPending(on);
     };
+    const p = partsOf(value);
+    // Going to the other choice and back doesn't lose what was picked or pasted.
+    const kept = useRef<{ schools: string[]; only: Set<number> }>({ schools: [], only: new Set() });
+    if (p.schools.length > 0) kept.current.schools = p.schools;
+    if (p.only?.size) kept.current.only = p.only;
+    // Ticking the box opens the page of schools. Back out of it with nothing picked and the box is empty again.
+    const [picking, setPicking] = useState(false);
+    const bySchool = p.schools.length > 0 || picking;
+    const schoolBox = useRef<HTMLInputElement>(null);
+    function tickSchools(on: boolean) {
+        setPicking(on);
+        set({ schools: on ? kept.current.schools : [], ...(on && { only: null }) });
+    }
+    function donePicking() {
+        setPicking(false);
+        if (p.schools.length === 0) kept.current.schools = [];
+        // The page took the focus with it, unless it closed because something else was tapped.
+        requestAnimationFrame(() => document.activeElement === document.body && schoolBox.current?.focus());
+    }
     const set = (change: Partial<LimitParts>) => onChange(joinParts({ ...p, ...change }));
     const enough = check.text && (
-                        <p className={`cl-deadline${check.ok ? '' : ' cl-deadline--error'}`} role="status">
-                            {check.text}
-                            {!check.ok && ` ${p.only ? 'Add more' : 'Let more gymnasts in'}${check.fits ? `, or make teams ${check.fits} or smaller` : ''}.`}
-                        </p>
-                    );
-    // Still pasting: nothing else to set yet.
+        <p className={`cl-deadline${check.ok ? '' : ' cl-deadline--error'}`} role="status">
+            {check.text}
+            {!check.ok && ` ${p.only ? (p.onePerSchool ? 'Add gymnasts from more schools' : 'Add more') : 'Let more gymnasts in'}${check.fits ? `, or have ${check.fits} or fewer gymnasts per team` : ''}.`}
+        </p>
+    );
+    // Ticked, with nobody on it yet.
     const empty = p.only?.size === 0;
+    const short = !empty && !check.ok;
     return (
-        <div className="ls-field">
-            <label className="ls-check">
-                <input
-                    type="checkbox"
-                    checked={open}
-                    onChange={(e) => {
-                        setOpen(e.target.checked);
-                        if (e.target.checked) {
-                            onOpen();
-                            onChange(kept.current);
-                        } else turn(null);
-                    }}
+        <MoreOptions
+            title="Who can be drafted"
+            current={pasting ? 'Names not added yet' : short ? (p.onePerSchool ? 'Not enough schools' : 'Too few gymnasts') : empty ? 'No names yet' : poolShort(value)}
+            alert={pasting || short}
+            // Coming back to it with too few gymnasts: what to do about it is inside.
+            startOpen={short}
+            onToggle={(open) => {
+                if (open) onOpen();
+                // Folded away with nobody on the list: that's no list, and it shouldn't hold up the form.
+                else if (empty && !pasting) set({ only: null });
+            }}
+        >
+            <div className="pool-limit pl">
+                <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each pair, or none for anyone.'}</p>
+                <SchoolsMenu
+                    tick={<Tick box={schoolBox} label="Only some schools" note="By division, conference or school" on={bySchool} onChange={tickSchools} />}
+                    on={bySchool}
+                    open={picking}
+                    setOpen={(open) => (open ? setPicking(true) : donePicking())}
+                    value={p.schools}
+                    everyone={everyone}
+                    count={check.count}
+                    short={!check.ok}
+                    onChange={(schools) => set({ schools })}
                 />
-                Limit who can be drafted
-            </label>
-            {open && (
-                <div className="pool-limit pl">
-                    <SegmentedToggle
-                        size="sm"
-                        value={p.only ? 'list' : 'groups'}
-                        onChange={(v) => {
-                            if ((v === 'list') === Boolean(p.only)) return;
-                            const was = partsOf(kept.current);
-                            turn(joinParts(v === 'list' ? { freshmen: false, schools: [], onePerSchool: p.onePerSchool, only: was.only ?? new Set() } : { freshmen: was.freshmen, schools: was.schools, onePerSchool: p.onePerSchool, only: null }));
+                <div className="pl__part">
+                    <Tick
+                        label="Only gymnasts on my list"
+                        note={p.only?.size ? undefined : 'Paste their names'}
+                        on={p.only !== null}
+                        onChange={(on) => {
+                            setPicking(false);
+                            set(on ? { only: kept.current.only, schools: [] } : { only: null });
                         }}
-                        options={[
-                            { value: 'groups', label: 'Class or school' },
-                            { value: 'list', label: 'My own list' }
-                        ]}
                     />
-                    {p.only ? (
-                        <PoolList ids={p.only} everyone={everyone} says={enough} onChange={(only) => set({ only })} onPending={onPending} />
-                    ) : (
-                        <>
-                            <div className="pl__row">
-                                <span className="ls-label">Class</span>
-                                <SegmentedToggle
-                                    size="sm"
-                                    value={p.freshmen ? 'freshmen' : 'all'}
-                                    onChange={(v) => set({ freshmen: v === 'freshmen' })}
-                                    options={[
-                                        { value: 'all', label: 'Every class' },
-                                        { value: 'freshmen', label: 'Freshmen only' }
-                                    ]}
-                                />
-                            </div>
-                            <div className="pl__row">
-                                <span className="ls-label">Schools</span>
-                                <SchoolsMenu value={p.schools} everyone={everyone} count={check.count} short={!check.ok} onChange={(schools) => set({ schools })} />
-                            </div>
-                        </>
-                    )}
-                    {!empty && (
-                        <label className="ls-check">
-                            <input type="checkbox" checked={p.onePerSchool} onChange={(e) => set({ onePerSchool: e.target.checked })} />
-                            Only one gymnast per school on each team
-                        </label>
-                    )}
-                    {!p.only && enough}
-                    {check.warning && <p className="ls-warn">{check.warning}</p>}
-                    <p className="ls-fine">
-                        Waivers and trades follow this too. You can change it until {draftsOnSite ? 'the draft starts' : 'Week 1 locks'}. Don’t see what you want?{' '}
-                        <a className="pool-limit__ask" href="#/feedback" target="_blank" rel="noreferrer">
-                            Request it in feedback
-                        </a>
-                    </p>
+                    {p.only && <PoolList ids={p.only} everyone={everyone} says={enough} onChange={(only) => set({ only })} onPending={setPending} />}
+                    {empty && !pasting && <p className="ls-fine">Add at least one name, or take this off.</p>}
                 </div>
-            )}
-        </div>
+                <div className="pl__also">
+                    <Tick label="Freshmen only" on={p.freshmen} onChange={(freshmen) => set({ freshmen, onePerSchool: false })} />
+                    <Tick label="Only one gymnast per school on each team" on={p.onePerSchool} onChange={(onePerSchool) => set({ onePerSchool, freshmen: false })} />
+                </div>
+                {!p.only && enough}
+                {check.warning && <p className="ls-warn">{check.warning}</p>}
+                <p className="ls-fine">
+                    Waivers and trades follow this too. You can change it until {draftsOnSite ? 'the draft starts' : 'Week 1 locks'}. Don’t see what you want?{' '}
+                    <a className="pool-limit__ask" href="#/feedback" target="_blank" rel="noreferrer">
+                        Request it in feedback
+                    </a>
+                </p>
+            </div>
+        </MoreOptions>
     );
 }
 
-/** Tick any number of divisions and conferences, on the same page as the gymnast filters. */
+/** One choice, with a smaller line under it if it needs one. Tapping it again takes it off, which a radio button can't do. */
+function Tick({ box, label, note, on, onChange }: { box?: Ref<HTMLInputElement>; label: string; note?: string; on: boolean; onChange: (on: boolean) => void }) {
+    return (
+        <label className="ls-check">
+            <input ref={box} type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+            <span>
+                {label}
+                {note && <small>{note}</small>}
+            </span>
+        </label>
+    );
+}
+
+/** Tick any number of divisions, conferences and schools, on the same page as the gymnast filters. */
 function SchoolsMenu({
+    tick,
+    on,
+    open,
+    setOpen,
     value,
     everyone,
     count,
     short,
     onChange
 }: {
+    /** The box that turns this on. */
+    tick: ReactNode;
+    on: boolean;
+    open: boolean;
+    setOpen: (open: boolean) => void;
     value: string[];
     everyone: Gymnast[] | null;
     count: string | null;
@@ -133,43 +157,50 @@ function SchoolsMenu({
     short: boolean;
     onChange: (schools: string[]) => void;
 }) {
-    const [open, setOpen] = useState(false);
     const full = useMediaQuery(MOBILE_QUERY);
     const box = useRef<HTMLDivElement>(null);
-    const trigger = useRef<HTMLButtonElement>(null);
-    function close() {
-        setOpen(false);
-        trigger.current?.focus();
-    }
+    const close = () => setOpen(false);
     useCloseMenu(open, box, close, { outside: !full });
     useEffect(() => {
         if (open && !full) box.current?.scrollIntoView({ block: 'nearest' });
     }, [open, full]);
     const divisions = value.filter((x) => x.startsWith('division:'));
-    /** Every school of this conference is already in one of these divisions. */
-    const inDivisions = (c: string, divs: string[]) => divs.length > 0 && (everyone ?? []).filter((g) => inSchools(g, c)).every((g) => divs.some((d) => inSchools(g, d)));
-    /** Kept in the order of the menu. A conference inside a ticked division says nothing new, so it isn't saved. */
+    const groups = value.filter((x) => !x.startsWith('school:'));
+    const schools = useMemo(() => schoolsOf(everyone ?? []), [everyone]);
+    /** Every school of this conference, or this school, is already in one of these. */
+    const covered = (x: string, by: string[]) => by.length > 0 && (everyone ?? []).filter((g) => inSchools(g, x)).every((g) => by.some((b) => inSchools(g, b)));
+    /** Kept in the order of the menu. A conference inside a ticked division, or a school inside either, says nothing new, so it isn't saved. */
     function toggle(x: string) {
         const next = value.includes(x) ? value.filter((v) => v !== x) : [...value, x];
         const divs = next.filter((v) => v.startsWith('division:')).sort();
-        const confs = next.filter((v) => v.startsWith('conference:') && !inDivisions(v, divs)).sort((a, b) => byConference(a.slice(11), b.slice(11)));
-        onChange([...divs, ...confs]);
+        const confs = next.filter((v) => v.startsWith('conference:') && !covered(v, divs)).sort((a, b) => byConference(a.slice(11), b.slice(11)));
+        const ones = next.filter((v) => v.startsWith('school:') && !covered(v, [...divs, ...confs])).sort((a, b) => schoolName(a).localeCompare(schoolName(b)));
+        onChange([...divs, ...confs, ...ones]);
     }
     const conferences = everyone ? conferencesOf(everyone) : [];
     const line = lineAbove(conferences);
-    const within = (x: string) => divisions.find((d) => inDivisions(x, [d])) ?? (inDivisions(x, divisions) ? divisions[0] : undefined);
-    const option = (x: string): PickOption => {
-        const d = x.startsWith('conference:') ? within(x) : undefined;
-        return { value: x, name: schoolsLabel([x]), within: d && schoolsLabel([d]) };
+    const within = (x: string, by: string[]) => {
+        const one = by.find((b) => covered(x, [b])) ?? (covered(x, by) ? by[0] : undefined);
+        return one && schoolName(one);
     };
+    const option = (x: string): PickOption => ({ value: x, name: schoolName(x), within: x.startsWith('conference:') ? within(x, divisions) : undefined });
     const page = (
         <PickPage
             title="Schools"
             groups={[
-                { title: 'Divisions', options: ['I', 'II', 'III'].map((d) => `division:${d}`).filter((d) => everyone?.some((g) => inSchools(g, d))).map(option) },
-                { title: 'Conferences', options: conferences.map((c) => option(`conference:${c}`)), line: line && `conference:${line}` }
+                { title: 'Divisions', tab: 'Division', options: ['I', 'II', 'III'].map((d) => `division:${d}`).filter((d) => everyone?.some((g) => inSchools(g, d))).map(option) },
+                { title: 'Conferences', tab: 'Conference', options: conferences.map((c) => option(`conference:${c}`)), line: line && `conference:${line}` },
+                {
+                    title: 'Schools',
+                    tab: 'School',
+                    search: `Search ${schools.length} schools`,
+                    options: schools.map((t) => {
+                        const x = `school:${t.shortName}`;
+                        return { value: x, name: t.shortName, slug: t.slug, fullName: t.name, note: t.conference ?? undefined, within: within(x, groups) };
+                    })
+                }
             ].filter((g) => g.options.length > 0)}
-            on={value.map((x) => ({ value: x, name: schoolsLabel([x]) }))}
+            on={value.map((x) => ({ value: x, name: schoolName(x) }))}
             toggle={toggle}
             clear={() => onChange([])}
             back={close}
@@ -186,19 +217,17 @@ function SchoolsMenu({
         />
     );
     return (
-        <div className="gds-dropdown pl__menu" ref={box}>
-            <button type="button" ref={trigger} className="gds-dropdown__trigger" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-                <span className="gds-dropdown__label">{value.length === 0 ? 'Every school' : value.length > 3 ? `${schoolsLabel(value.slice(0, 1))} and ${value.length - 1} more` : schoolsLabel(value)}</span>
-                <ChevronDownIcon size={16} className={`gds-dropdown__chevron${open ? ' gds-dropdown__chevron--open' : ''}`} />
-            </button>
-            {open &&
-                (full ? (
-                    <FullScreen name="Schools">
-                        {page}
-                    </FullScreen>
-                ) : (
-                    <div className="pl__opts">{page}</div>
-                ))}
+        <div className="pl__part" ref={box}>
+            {tick}
+            {on && (
+                <div className="gds-dropdown pl__menu">
+                    <button type="button" className="gds-dropdown__trigger" aria-expanded={open} onClick={() => setOpen(!open)}>
+                        <span className="gds-dropdown__label">{value.length === 0 ? 'Pick schools' : schoolsShort(value)}</span>
+                        <ChevronDownIcon size={16} className={`gds-dropdown__chevron${open ? ' gds-dropdown__chevron--open' : ''}`} />
+                    </button>
+                    {open && (full ? <FullScreen name="Schools">{page}</FullScreen> : <div className="pl__opts">{page}</div>)}
+                </div>
+            )}
         </div>
     );
 }

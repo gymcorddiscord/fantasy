@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckIcon, CloseIcon, Dialog, SearchIcon } from 'gymcord-design-system';
+import { CheckIcon, CloseIcon, Dialog, SearchIcon, SegmentedToggle } from 'gymcord-design-system';
 import { useBackCloses } from '../lib/backButton';
 import { normalize, rankSchools } from '../lib/search';
 
@@ -20,7 +20,11 @@ export interface PickOption {
 
 export interface PickGroup {
     title?: string;
+    /** When every group has one, they're tabs on top and one shows at a time. */
+    tab?: string;
     options: PickOption[];
+    /** In the empty search box of this tab, which always has one then. */
+    search?: string;
     /** The option with a line above it. Left out of a search. */
     line?: string | null;
 }
@@ -114,13 +118,18 @@ export function PickPage({
     const backButton = useRef<HTMLButtonElement>(null);
     const list = useRef<HTMLDivElement>(null);
     useKeyboardRoom(page);
-    const searchable = Boolean(hint) || groups.reduce((n, g) => n + g.options.length, 0) >= SEARCH_FROM;
+    const tabbed = groups.length > 1 && groups.every((g) => g.tab);
+    // Opens on the first tab with something picked.
+    const [tab, setTab] = useState(() => (tabbed ? (groups.find((g) => g.options.some((o) => on.some((x) => x.value === o.value))) ?? groups[0]).tab : undefined));
+    const here = tabbed ? groups.filter((g) => g.tab === tab) : groups;
+    const long = here.reduce((n, g) => n + g.options.length, 0) >= SEARCH_FROM;
+    const searchable = tabbed ? Boolean(here[0]?.search) || long : Boolean(hint) || long;
     useEffect(() => {
         const first = focusSearch && searchable ? box.current : backButton.current ?? list.current?.querySelector('input');
         first?.focus({ preventScroll: true });
     }, []);
     const searching = normalize(query) !== '';
-    const shown = groups.map((g) => ({ ...g, options: find(g.options, query) })).filter((g) => g.options.length > 0);
+    const shown = here.map((g) => ({ ...g, options: find(g.options, query) })).filter((g) => g.options.length > 0);
     const matches = shown.reduce((n, g) => n + g.options.length, 0);
     const picked = new Set(on.map((o) => o.value));
     function search(text: string) {
@@ -135,10 +144,23 @@ export function PickPage({
     return (
         <div className="pp" ref={page} role="group" aria-label={title}>
             {!bare && <PageHead title={title} back={back} backRef={backButton} />}
+            {tabbed && (
+                <div className="pp__tabs">
+                    <SegmentedToggle
+                        size="sm"
+                        value={tab!}
+                        onChange={(v) => {
+                            setTab(v);
+                            search('');
+                        }}
+                        options={groups.map((g) => ({ value: g.tab!, label: g.tab! }))}
+                    />
+                </div>
+            )}
             {searchable && (
                 <div className="pp__search">
                     <SearchIcon size={18} />
-                    <input ref={box} type="text" role="searchbox" enterKeyHint="search" placeholder={hint ?? 'Search'} aria-label={`Search ${title.toLowerCase()}`} value={query} onChange={(e) => search(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), box.current?.blur())} autoComplete="off" autoCorrect="off" spellCheck={false} />
+                    <input ref={box} type="text" role="searchbox" enterKeyHint="search" placeholder={here[0]?.search ?? hint ?? 'Search'} aria-label={`Search ${title.toLowerCase()}`} value={query} onChange={(e) => search(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), box.current?.blur())} autoComplete="off" autoCorrect="off" spellCheck={false} />
                     {query && (
                         <button
                             type="button"
@@ -161,7 +183,7 @@ export function PickPage({
             <div className="pp__list" ref={list}>
                 {shown.map((g, i) => (
                     <fieldset key={g.title ?? i}>
-                        <legend className={g.title ? undefined : 'sr-only'}>{g.title ?? title}</legend>
+                        <legend className={g.title && !tabbed ? undefined : 'sr-only'}>{g.title ?? title}</legend>
                         {g.options.map((o) => (
                             <Fragment key={o.value}>
                                 {o.value === g.line && !searching && <hr className="conf-line" />}

@@ -26,3 +26,10 @@ it('the Discord post says every kind of draft limit', () => {
         "The host's own list of 3 gymnasts. One gymnast per school on each team."
     ]);
 });
+
+it('names the schools a host picked, and stays under what Discord allows', () => {
+    expect(line('freshmen+conference:SEC+school:Utah')).toBe('SEC and Utah freshmen only.');
+    const all = Array.from({ length: 84 }, (_, i) => `school:A Long School Name ${i}`).join('+');
+    expect(line(all)).toMatch(/A Long School Name 19 and 64 other schools only\.$/);
+    for (const f of JSON.parse(post(`${all}+one_per_school`)).embeds[0].fields) expect(f.value.length).toBeLessThanOrEqual(1024);
+});

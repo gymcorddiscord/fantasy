@@ -23,7 +23,7 @@ export interface LeagueState {
         first_week?: number | null;
         remove_inactive?: boolean | null;
         other_trade_rules: string | null;
-        /** Who can be drafted: null is everyone, 'freshmen', 'conference:SEC', or 'only:12,34' for a list of gymnasts. */
+        /** Who can be drafted: null is everyone, 'freshmen', 'conference:SEC', 'school:Utah', or 'only:12,34' for a list of gymnasts. */
         pool_limit?: string | null;
         /** Stats are hidden on the site until the draft ends. */
         hard_mode?: boolean | null;
@@ -81,12 +81,18 @@ function timeText(iso: string): string {
     return `<t:${at}:F> (<t:${at}:R>)`;
 }
 
+/** How many single schools a post names. */
+const MOST_NAMED = 20;
+
 function draftText(s: LeagueState): string {
     const limit = s.league.pool_limit;
     const how = howDrafted(s) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
     // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
     const parts = (limit ?? '').split('+');
     const schools = parts.flatMap((x) => (x.startsWith('division:') ? `Division ${x.slice(9)}` : x.startsWith('conference:') ? x.slice(11) : [])).map((x) => plain(x, 60));
+    // Someone deciding whether to join wants to know which schools. Discord allows 1,024 characters here, so a very long list is cut.
+    const picked = parts.filter((x) => x.startsWith('school:')).map((x) => plain(x.slice(7), 60));
+    schools.push(...(picked.length > MOST_NAMED ? [...picked.slice(0, MOST_NAMED), `${picked.length - MOST_NAMED} other schools`] : picked));
     const names = schools.length < 2 ? schools.join('') : `${schools.slice(0, -1).join(', ')} and ${schools[schools.length - 1]}`;
     const who = [names, parts.includes('freshmen') && 'freshmen'].filter(Boolean).join(' ');
     const listed = parts.find((x) => x.startsWith('only:'))?.split(',').length;
