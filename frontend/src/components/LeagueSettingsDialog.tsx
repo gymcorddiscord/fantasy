@@ -112,6 +112,7 @@ export function LeagueSettingsDialog({
     const [hardMode, setHardMode] = useState(league.hardMode);
     const [limiting, setLimiting] = useState(false);
     const everyone = useDraftPool(null, limiting || poolLimit !== null);
+    const [pasting, setPasting] = useState(false);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
     const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
     const draftDeadline = autodraftDeadline();
@@ -223,7 +224,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose} disabled={busy}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || Boolean(formatError)} onClick={save}>
+                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || Boolean(formatError)} onClick={save}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -400,7 +401,7 @@ export function LeagueSettingsDialog({
                         )}
                         {canSetDraftTime && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canLimitPool ? (
-                            <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} />
+                            <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} onPending={setPasting} />
                         ) : (
                             league.poolLimit && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}

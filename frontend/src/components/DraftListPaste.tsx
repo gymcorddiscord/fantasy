@@ -19,6 +19,8 @@ export interface PasteWords {
     leaveTitle: string;
     leaveBody: string;
     leave: string;
+    /** Said above the names that need a look, for long lists. */
+    look?: (found: number, unsure: number) => string;
 }
 
 const DRAFT_LIST_WORDS: PasteWords = {
@@ -170,11 +172,11 @@ export function usePasteList(options: PasteOptions) {
         );
     } else {
         const { matched, fresh, already, drafted } = sortOut(names);
-        const unsure = names.map((n, i) => ({ ...n, i })).filter((n) => n.guessed || !n.gymnast);
+        const unsure = names.map((n, i) => ({ ...n, i })).filter((n) => n.guessed || !n.gymnast).sort((a, b) => Number(!a.gymnast && a.candidates.length === 0) - Number(!b.gymnast && b.candidates.length === 0));
         const are = (n: number) => `${n} ${n === 1 ? 'is' : 'are'} already`;
         const summary =
             [already > 0 && `${are(already)} ${words.already}.`, drafted > 0 && `${are(drafted)} drafted.`].filter(Boolean).join(' ') ||
-            (names.length === 0 ? 'There are no names in what you pasted.' : unsure.length > 0 ? 'Some names need a look.' : `${matched.length} ${matched.length === 1 ? 'gymnast' : 'gymnasts'} found.`);
+            (names.length === 0 ? 'There are no names in what you pasted.' : unsure.length > 0 ? words.look?.(matched.length, unsure.length) ?? 'Some names need a look.' : `${matched.length} ${matched.length === 1 ? 'gymnast' : 'gymnasts'} found.`);
         const choose = (i: number, gymnast: Gymnast | null) =>
             setNames(names.map((n, j) => (j === i ? { ...n, gymnast, candidates: [], guessed: false } : n)));
         body = (

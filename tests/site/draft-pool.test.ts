@@ -196,7 +196,7 @@ test('a league with a list of gymnasts shows only those, and says so', async ({ 
     await page.goto(`/fantasy/#/leagues/${league.host.id}/info?settings=league`);
     const settings = page.getByRole('dialog');
     await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
-    await expect(settings.getByText('Only 30 gymnasts from this league’s list can be drafted.')).toBeVisible();
+    await expect(settings.getByRole('tab', { name: 'My own list' })).toHaveAttribute('aria-selected', 'true');
     await settings.getByLabel('Limit who can be drafted').uncheck();
     await settings.getByLabel('Limit who can be drafted').check();
     await expect(settings.getByText('30 gymnasts, enough for 3 teams of 10.')).toBeVisible();

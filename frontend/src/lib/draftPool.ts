@@ -8,7 +8,7 @@ import { EVENTS } from './lineups';
  * Who a league can draft, as saved in leagues.pool_limit. Null is everyone. Otherwise it's its parts joined by "+": 'freshmen',
  * any number of 'division:I' and 'conference:SEC' (a school in any of them counts), and 'one_per_school', where a team can't have
  * two gymnasts from the same school. For example 'freshmen+conference:SEC+conference:Big Ten'.
- * 'only:12,34,56' leaves in just the gymnasts with those ids. No screen makes such a list yet, they're put in by hand.
+ * 'only:12,34,56' leaves in just the gymnasts with those ids. 'only:' is a list nobody is on yet, which can't be saved.
  * The database checks every pick, claim and move itself (fits_pool), so keep the two the same.
  */
 export type PoolLimit = string | null;
@@ -26,7 +26,7 @@ export interface LimitParts {
 let lastList: { part: string; ids: Set<number> } | null = null;
 function readList(part: string | undefined): Set<number> | null {
     if (!part) return null;
-    if (lastList?.part !== part) lastList = { part, ids: new Set(part.slice(5).split(',').map(Number)) };
+    if (lastList?.part !== part) lastList = { part, ids: new Set(part.slice(5).split(',').filter(Boolean).map(Number)) };
     return lastList.ids;
 }
 
@@ -169,6 +169,7 @@ export function checkPool(limit: PoolLimit, everyone: Gymnast[] | null, league: 
     const need = teams * rosterSize;
     const room = teamsFor(limit, pool, rosterSize);
     const who = `${pool.length} ${p.freshmen ? 'freshmen' : 'gymnasts'}`;
+    if (p.only?.size === 0) return { ok: false, text: null, count: null, warning: null, fits: null };
     if (room < teams) {
         let fits = rosterSize - 1;
         while (fits >= SMALLEST_TEAM && teamsFor(limit, pool, fits) < teams) fits--;

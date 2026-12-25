@@ -82,6 +82,8 @@ export function PickPage({
     bare,
     status,
     done,
+    tags = true,
+    none,
     hint,
     focusSearch
 }: {
@@ -97,6 +99,10 @@ export function PickPage({
     /** Above the buttons, about what's picked. */
     status?: ReactNode;
     done: { label: string; onClick: () => void };
+    /** What's picked, at the bottom. Off when nearly everything is. */
+    tags?: boolean;
+    /** After "No match", when a search finds nobody. */
+    none?: string;
     /** In the empty search box. With one, there's always a search. */
     hint?: string;
     /** Ready to type. Not on phones, where the keyboard would cover the list. */
@@ -177,10 +183,10 @@ export function PickPage({
                         ))}
                     </fieldset>
                 ))}
-                {matches === 0 && <p className="pp__none">No match for “{query.trim()}”</p>}
+                {matches === 0 && <p className="pp__none">No match for “{query.trim()}”{none && `. ${none}`}</p>}
             </div>
             <div className="pp__foot">
-                {on.length > 0 && (
+                {tags && on.length > 0 && (
                     <div className="pp__tags" role="group" aria-label="Picked">
                         {on.map((o) => (
                             <button key={o.value} type="button" aria-label={`Remove ${o.name}`} onClick={() => toggle(o.value)}>
@@ -192,7 +198,7 @@ export function PickPage({
                 )}
                 {status}
                 <div className="pp__buttons">
-                    {on.length > 0 && (
+                    {tags && on.length > 0 && (
                         <button
                             type="button"
                             className="dl-link"

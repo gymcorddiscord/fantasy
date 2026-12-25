@@ -42,6 +42,22 @@ describe('search', () => {
 });
 
 describe('a pasted draft list', () => {
+    it('copes with a huge paste', () => {
+        const pool = Array.from({ length: 2200 }, (_, i) => g(`Name${i}`, 'Walker'));
+        const start = Date.now();
+        for (const text of [Array.from({ length: 20000 }, (_, i) => `Nobody Number${i}`).join('\n'), 'x'.repeat(200000), '('.repeat(200000), '\n'.repeat(300000), `${'a\t'.repeat(50000)}`]) matchPaste(text, pool);
+        expect(Date.now() - start).toBeLessThan(8000);
+    });
+    it('leaves out the other columns of a spreadsheet, even with school names we don’t know', () => {
+        const pool = [g('Ava', 'Green'), g('Grace', 'Walker'), g('Mia', 'Stone')];
+        // The misspelled one stays, so someone gets to look at it.
+        expect(namesFromPaste('Ava Green\tUGA\nGrace Walker\tOle Miss\r\nMia Ston\tLIU', pool)).toEqual(['Ava Green', 'Grace Walker', 'Mia Ston']);
+        expect(namesFromPaste('First\tLast\tSchool\nAva\tGreen\tUGA\nGrace\tWalker\tLIU\nMia\tStone\tLIU', pool)).toEqual(['Ava Green', 'Grace Walker', 'Mia Stone']);
+        expect(namesFromPaste('Green\tAva\nWalker\tGrace', pool)).toEqual(['Ava Green', 'Grace Walker']);
+        expect(namesFromPaste('Green, Ava\nWalker, Grace', pool)).toEqual(['Ava Green', 'Grace Walker']);
+        // One team in each column.
+        expect(namesFromPaste('Ava Green\tGrace Walker\nMia Stone\tNobody Here', pool)).toEqual(['Ava Green', 'Grace Walker', 'Mia Stone', 'Nobody Here']);
+    });
     const pool = [g('Ava', 'Green'), g('Grace', 'Walker'), g('Gracie', 'Walker'), g('Sam', 'Lee', GEORGIA), g('Sam', 'Lee', PENN_STATE)];
     it('drops ranks, schools, scores and repeats', () => {
         expect(namesFromPaste('Rank\tName\tSchool\tAvg\n1. Ava Green\tGeorgia\t9.850\n2) Grace Walker (JR)\n- Ava Green', pool)).toEqual(['Ava Green', 'Grace Walker']);
