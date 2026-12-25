@@ -1,7 +1,8 @@
-import { Button, CloseIcon, SignInWithDiscordButton } from 'gymcord-design-system';
+import { Button, SignInWithDiscordButton } from 'gymcord-design-system';
 import { ReactNode, useState } from 'react';
 import { DISCORD_CHANNEL } from '../lib/discord';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
+import { ThinCloseIcon } from './RowIcons';
 
 /** Closing the card on one page closes it on all of them, for that league. */
 export function useAnnounceCardClosed(leagueId: number | undefined): [boolean, () => void] {
@@ -21,7 +22,7 @@ export function AnnounceCard({ title, onOpen, onDismiss, quiet = false, children
         <section className="ac" aria-label={title}>
             {onDismiss && (
                 <button type="button" className="ac__close" aria-label={`Close ${title}`} onClick={onDismiss}>
-                    <CloseIcon />
+                    <ThinCloseIcon />
                 </button>
             )}
             <h2>{title}</h2>

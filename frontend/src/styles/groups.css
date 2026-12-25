@@ -134,9 +134,13 @@
 .gs-side__left { align-self: center; color: var(--text-secondary); font-size: 14px; }
 .gs-side__who { grid-column: 1 / -1; color: var(--text-tertiary); font-size: 0.88rem; }
 .gr-open.gs-open { grid-template-columns: 1fr; }
-.gs-card { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; padding: 18px; border: 1px solid var(--border-default); border-radius: var(--radius-lg); background: var(--bg-1); }
+.gs-card { position: relative; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; padding: 18px; border: 1px solid var(--border-default); border-radius: var(--radius-lg); background: var(--bg-1); }
 .gs-card h2 { margin: 0; font-size: 20px; font-weight: 700; }
 .gs-card p { margin: 0; color: var(--text-secondary); }
+.gs-card__close { position: absolute; top: 11px; right: 7px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
+.gs-card__close svg { width: var(--x-close); height: var(--x-close); }
+.gs-card__close ~ h2 { padding-right: 36px; }
+@media (max-width: 760px) { .gs-card__close { top: 9px; width: 48px; height: 48px; } }
 .gs-card__team { display: flex; align-items: center; gap: 10px; }
 .gs-card__btns { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 @media (max-width: 760px) { .gs-mine .gr-pick { width: 100%; box-sizing: border-box; } }

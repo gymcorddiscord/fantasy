@@ -89,10 +89,55 @@ test.describe('before the season', () => {
         await bea.getByRole('button', { name: 'Be partners' }).click();
         await expect(bea.getByRole('heading', { name: `You and ${a.player.name} are partners` })).toBeVisible();
         await shot(bea, 'partners', info);
+        // Closing it would hide the only way to change partner.
+        await expect(bea.getByRole('region', { name: 'Your partner' }).getByRole('button', { name: 'Close' })).toHaveCount(0);
         await bea.getByRole('button', { name: 'Change partner' }).click();
         await bea.getByRole('button', { name: 'Yes, split up' }).click();
         await expect(bea.getByRole('heading', { name: 'Find a partner' })).toBeVisible();
         expect(await group(db, a.id)).toBe(null);
+    });
+
+    test('a settled partner or side card closes for good, until it changes', async ({ visit, db }, info) => {
+        const saved = async (who: { id: string }) => (await db.query('select seen_tips from profiles where id = $1', [who.id])).rows[0].seen_tips;
+        const l = await addLeague(db, await addPlayer(db, 'Host'), { format: 'duel', placed_by: 'host', draft_style: 'previously_drafted' });
+        const [a, b, c] = [await addTeam(db, l, await addPlayer(db, 'Ann')), await addTeam(db, l, await addPlayer(db, 'Bea')), await addTeam(db, l, await addPlayer(db, 'Cat'))];
+        await put(db, a.id, 1);
+        await put(db, b.id, 1);
+        const page = await visit(`/leagues/${a.id}`, a.player);
+        const card = page.getByRole('region', { name: 'Your partner' });
+        await expect(card.getByRole('heading', { name: `You and ${b.player.name} are partners` })).toBeVisible();
+        await fitsAcross(page);
+        await shot(page, 'partner-card', info);
+        await card.getByRole('button', { name: 'Close' }).click();
+        await expect(card).toHaveCount(0);
+        await shot(page, 'partner-card-closed', info);
+        await expect.poll(() => saved(a.player)).toContain(`group-card:${a.id}-${b.id}`);
+
+        // Another device, same account.
+        const phone = await visit(`/leagues/${a.id}`, a.player);
+        await expect(phone.getByRole('button', { name: 'Add gymnasts' }).first()).toBeVisible();
+        await expect(phone.getByRole('region', { name: 'Your partner' })).toHaveCount(0);
+
+        // The host picks someone else: that's news.
+        await put(db, b.id, 2);
+        await put(db, c.id, 1);
+        await phone.reload();
+        await expect(phone.getByRole('heading', { name: `You and ${c.player.name} are partners` })).toBeVisible();
+
+        const v = await addLeague(db, await addPlayer(db, 'Host'), { ...SUN, placed_by: 'host', draft_style: 'previously_drafted' });
+        const d = await addTeam(db, v, await addPlayer(db, 'Dee'));
+        const versus = await visit(`/leagues/${d.id}`, d.player);
+        // Not on a side yet: nothing to close.
+        await expect(versus.getByRole('heading', { name: 'Sun against Moon' })).toBeVisible();
+        await expect(versus.getByRole('region', { name: 'Your side' }).getByRole('button', { name: 'Close' })).toHaveCount(0);
+        await put(db, d.id, 1);
+        await versus.reload();
+        await expect(versus.getByRole('heading', { name: 'You’re on Sun' })).toBeVisible();
+        await shot(versus, 'side-card', info);
+        await versus.getByRole('region', { name: 'Your side' }).getByRole('button', { name: 'Close' }).click();
+        await versus.reload();
+        await expect(versus.getByRole('button', { name: 'Add gymnasts' }).first()).toBeVisible();
+        await expect(versus.getByRole('region', { name: 'Your side' })).toHaveCount(0);
     });
 
     test('a partner link brings one person in as the partner', async ({ visit, db }, info) => {
