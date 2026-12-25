@@ -181,7 +181,7 @@ export function useRowActions(actions: RowActions): RowActions {
 }
 
 /** One gymnast on the list. `at` is the row's place on screen, which differs from `index` in a search, filter or sort. */
-export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; /** Show only this event's score. */ event?: 'all' | Event; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; canPick?: /** On your turn, shown but off until then, or off because your team has someone from her school. */ 'now' | 'later' | 'school'; actions: RowActions }) {
+export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; /** Show only this event's score. */ event?: 'all' | Event; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; actions: RowActions }) {
     return (
         <li>
             {canDrag && (
@@ -208,7 +208,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, can
             />
             <GymnastLine g={g} event={event} stats={stats} onOpen={actions.open} aaTotal injuryIcon />
             {canPick && (
-                <Button className={`ld-mini${canPick === 'now' ? '' : canPick === 'school' ? ' ld-mini--later ld-mini--school' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : canPick === 'school' ? 'Your team already has someone from her school' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
+                <Button className={`ld-mini${canPick === 'now' ? '' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft
                 </Button>
             )}

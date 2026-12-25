@@ -9,6 +9,8 @@
 .ld-stack, .ld-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ld .dl-gcl { margin: 0; }
 .ld-autopick { display: flex; align-items: center; }
+/* Under the heading of your draft list. */
+.ld-hidden { margin: -8px 0 4px; font-size: 13px; color: var(--text-secondary); }
 .ld-listlinks { display: flex; gap: 0 20px; margin-right: auto; }
 .ld-rounds { display: flex; flex-direction: column; gap: 8px; }
 .ld-rounds__row { display: flex; align-items: center; gap: 12px; }
@@ -154,7 +156,7 @@
 .ld-side__in { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px; scrollbar-width: thin; scrollbar-color: var(--border-default) transparent; }
 .ld--picking .ld-side { max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 92px); }
 /* The pool has every score, so here a row is just the name, school and all-around. */
-.ld-side :is(.ev-heads, .tr-g__evs, .ld-mini--later:not(.ld-mini--school)) { display: none; }
+.ld-side :is(.ev-heads, .tr-g__evs, .ld-mini--later) { display: none; }
 .ld-side .ld-panel { gap: 10px; }
 .ld-side .tr-card__head { flex-wrap: wrap; row-gap: 0; margin: 0; }
 .ld-side .tr-card__head:has(> .ld-teampick) { row-gap: 8px; }

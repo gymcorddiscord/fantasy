@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.212', date: '2026-12-25', changes: [
+        'In a live draft with one gymnast per school, your draft list hides everyone from schools you already have. If your pick is undone, they come back in the same spots.'
+    ] },
     { version: 'v0.3.211', date: '2026-12-25', changes: [
         'When you create a league with a live draft, you can pick how long each player gets for a pick. It starts at 1 minute, and you can still change it on the Draft tab.'
     ] },
