@@ -53,13 +53,34 @@ export function firstSwatches(picked: string[]): TeamColorSwatch[] {
     return shown.slice(0, FIRST.length);
 }
 
-/** WCAG relative luminance: 0 is black, 1 is white. */
-function luminance(hex: string): number {
-    const [r, g, b] = [1, 3, 5].map((i) => {
+/** Red, green and blue as amounts of light, 0 to 1. */
+function light(hex: string): number[] {
+    return [1, 3, 5].map((i) => {
         const c = parseInt(hex.slice(i, i + 2), 16) / 255;
         return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
+}
+
+/** WCAG relative luminance: 0 is black, 1 is white. */
+function luminance(hex: string): number {
+    const [r, g, b] = light(hex);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** How different two colors look, hue included (distance in OKLab). Yellow and gold: 0.02. Purple and gold: 0.4. */
+function difference(a: string, b: string): number {
+    const [p, q] = [a, b].map((hex) => {
+        const [r, g, b] = light(hex);
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        return [
+            0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+        ];
+    });
+    return Math.hypot(...p.map((v, i) => v - q[i]));
 }
 
 /** Black or white, whichever shows up on this color. */
@@ -67,8 +88,14 @@ export function markOn(hex: string): string {
     return luminance(hex) > 0.3 ? '#14141f' : '#f5f5fa';
 }
 
-/** The league icon's color. Two colors too close to tell apart, like navy on black, would hide the icon, so it turns black or white. */
+/**
+ * The league icon's color: the one the member picked, on the other one they picked.
+ * It turns black or white only when the icon would vanish: two dark colors with little between them,
+ * like navy on black, or two that are nearly the same, like yellow on gold.
+ */
 export function iconOn(color: string, background: string): string {
-    const [dark, light] = [luminance(color), luminance(background)].sort((a, b) => a - b);
-    return (light + 0.05) / (dark + 0.05) < 2.2 ? markOn(background) : color;
+    const [dark, bright] = [luminance(color), luminance(background)].sort((a, b) => a - b);
+    const apart = difference(color, background);
+    const hidden = bright < 0.08 ? apart < 0.2 || (bright + 0.05) / (dark + 0.05) < 1.4 : apart < 0.05;
+    return hidden ? markOn(background) : color;
 }
