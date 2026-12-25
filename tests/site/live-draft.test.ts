@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, seeTips, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -54,6 +54,7 @@ test('two people draft together, start to finish', async ({ visit, db }) => {
     await expect(by).toContainText('NQS');
 
     // The same choices as Share your team.
+    await popupsClosed(hana);
     await hana.goto(`/fantasy/#/leagues/${league.host.id}/leaderboard`);
     await hana.getByRole('button', { name: 'More', exact: true }).click();
     await hana.getByRole('menuitem', { name: 'Share your team' }).click();

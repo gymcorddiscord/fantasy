@@ -6,6 +6,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
  * Each open pop-up adds a step to the browser's history, at the same address, for Back to use up. The router never
  * hears about these steps. `layer` in a step's state says how many pop-ups were open there: 0 or missing is the page.
  * Closing a pop-up any other way takes its step out again, so Back never needs an extra press.
+ * That happens just after the close, and would cancel a full page load (a login, a reload) started in the same instant.
+ * Anything that needs both should start the load and leave the pop-up open.
  */
 interface Layer {
     close: () => void;

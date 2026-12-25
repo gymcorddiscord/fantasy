@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, test } from './fixtures';
 
 /** Someone who was here before the news, and gets the pop-up once. */
 const before = async (db: Parameters<typeof addPlayer>[0], name: string) => ({ ...(await addPlayer(db, name)), since: '2026-12-01T00:00:00Z' });
@@ -46,6 +46,7 @@ test('opens once, fits, and closes for good', async ({ visit, db }, info) => {
     }
     await news(page).getByRole('button', { name: 'Got it' }).click();
     await expect(news(page)).toHaveCount(0);
+    await popupsClosed(page);
     await page.reload();
     await quiet(page);
 });

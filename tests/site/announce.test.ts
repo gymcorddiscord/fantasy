@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer } from '../lib/world.mjs';
-import { expect, fitsAcross, seeTips, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -138,6 +138,7 @@ test('no guide opens over a new league or its Discord post, and the draft guide 
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     // Back on the Draft tab, one at a time.
+    await popupsClosed(page);
     await page.goto((await page.evaluate(() => location.href)).replace(/\/info.*/, ''));
     const guide = page.getByRole('dialog', { name: 'How the live draft works' });
     await expect(guide).toBeVisible();
