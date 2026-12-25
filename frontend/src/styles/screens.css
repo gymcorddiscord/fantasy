@@ -124,10 +124,12 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 /* Short or narrow: the pop-up scrolls and its list doesn't. */
 @media (max-height: 640.98px), (max-width: 760px) {
     .gds-dialog:not(:has(.dl)) .tr-pick-list { max-height: none; overflow: visible; }
+    .gds-dialog:not(:has(.dl)) .tr-fa .ev-heads { scrollbar-gutter: auto; } /* no scroll bar beside the list, so none beside its letters */
 }
 /* The draft list keeps its two scrolling lists on computers. On phones and small tablets the pop-up scrolls. */
 @media (max-height: 500px), (max-width: 760px) {
     .gds-dialog:has(.dl) :is(.tr-pick-list, .dl-rows) { max-height: none; overflow: visible; }
+    .gds-dialog:has(.dl) .ev-heads { scrollbar-gutter: auto; }
     .gds-dialog:has(.dl) .gds-dialog__body :is(.dl, .dl-list, .dl-find, .dl-find .tr-fa, .dl-rows, .tr-pick-list) { flex-shrink: 0; min-height: auto; }
 }
 /* Phones on their side: pop-ups use the whole height. */
@@ -178,7 +180,8 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 /* ---- Smallest phones ---- */
 .ea__events { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 380px) {
-    .gds-dialog .tr-pick--drop .tr-g__evs, .gds-dialog .tr-pick-list .tr-pick .tr-g__evs { grid-template-columns: repeat(4, auto); }
+    /* Not the Draft pool: its columns are fixed (trades.css), so scores stay under VT, UB, BB and FX. */
+    .gds-dialog .tr-pick-list .tr-pick:not(.tr-fa *) .tr-g__evs { grid-template-columns: repeat(4, auto); }
     .gsheet__table :is(th, td):not(:first-child) { padding-left: 2px; }
     .gsheet__table :is(th, td):not(:last-child) { padding-right: 2px; }
     .gsheet__table--scores { table-layout: fixed; }
