@@ -660,7 +660,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             )}
                         </div>
                     </div>
-                    {playing && !statsHidden && s.teams.length > 1 && <DraftReport onOpen={setSheet} names={{ kicker: practice && membership ? 'Practice draft' : undefined, league: membership?.league.name ?? 'Practice draft', team: membership?.teamName ?? 'My team' }} teams={s.teams} roster={rosterOf} teamId={myTeamId} countScore={countScore} choice={choice} sides={sides} />}
+                    {playing && !statsHidden && s.teams.length > 1 && <DraftReport onOpen={setSheet} names={{ kicker: practice && membership ? 'Practice draft' : undefined, league: membership?.league.name ?? 'Practice draft', team: membership?.teamName ?? 'My team' }} teams={s.teams} roster={rosterOf} teamId={myTeamId} countScore={countScore} poolLimit={poolLimit} choice={choice} sides={sides} />}
                 </section>
                 {/* The key keeps this from reusing the pinned card's element, which has a set height. */}
                 <div key="finish" className="ld-finish">
