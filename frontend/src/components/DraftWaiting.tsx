@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, ClockIcon, DateTimePicker } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
@@ -8,6 +8,7 @@ import { groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { autodraftDeadline, formatCountdownClock, formatLock } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
+import { useNow } from '../lib/useNow';
 import { useModals } from '../lib/ModalsContext';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { supabase } from '../lib/supabase';
@@ -179,19 +180,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
 function DraftHero({ league, startAt, here, total, draft, isHost, reveal, onSetTime }: { league: League; startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null; onSetTime: () => void }) {
     const season = useSeason();
     const [sure, setSure] = useState(false);
-    const opened = useRef(Date.now());
-    const [, tick] = useState(0);
-    useEffect(() => {
-        const id = window.setInterval(() => tick((n) => n + 1), 1000);
-        return () => window.clearInterval(id);
-    }, []);
-    // season.now stands still, and follows the test date on the test site.
-    const base = useRef(season.now);
-    if (base.current !== season.now) {
-        base.current = season.now;
-        opened.current = Date.now();
-    }
-    const left = startAt === null ? null : startAt - (season.now.getTime() + Date.now() - opened.current);
+    const time = useNow();
+    const left = startAt === null ? null : startAt - time;
     const due = left !== null && left <= 0;
     const canSetTime = startAt === null && season.now < autodraftDeadline();
     return (

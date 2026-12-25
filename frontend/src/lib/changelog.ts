@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.207', date: '2026-12-25', fixes: [
+        'The countdown to an autodraft no longer runs too fast while the page is open. The \u201cin 10 minutes\u201d on an invite link had the same problem.',
+        'If your league host moves an autodraft, an open Draft tab shows the new time within a minute.',
+        'Countdowns are right again as soon as you come back to the tab, and when your phone\u2019s clock is a little off.'
+    ] },
     { version: 'v0.3.206', date: '2026-12-25', changes: [
         'Site admins who play in a league no longer get the Host tab in Trades there. Only the league host can move gymnasts on other teams.'
     ] },

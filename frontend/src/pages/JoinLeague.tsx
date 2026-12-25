@@ -14,6 +14,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { useSeason } from '../lib/SeasonContext';
 import { formatIn, formatLock } from '../lib/season';
+import { useNow } from '../lib/useNow';
 import { hidesStats } from '../lib/hardMode';
 import { isPreDraft } from '../lib/predraft';
 import { mostTeams, oneEach, poolLabel } from '../lib/draftPool';
@@ -83,13 +84,8 @@ export function JoinLeague() {
     const asked = free.find((t) => t.memberId === partner);
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
     // Keeps up while someone thinks of a team name.
-    const opened = useRef(Date.now());
-    const [, tick] = useState(0);
-    useEffect(() => {
-        const id = window.setInterval(() => tick((n) => n + 1), 30_000);
-        return () => window.clearInterval(id);
-    }, []);
-    const startsIn = league?.autodraftStartAt ? formatIn(new Date(league.autodraftStartAt).getTime() - season.now.getTime() - (Date.now() - opened.current)) : '';
+    const time = useNow(30_000);
+    const startsIn = league?.autodraftStartAt ? formatIn(new Date(league.autodraftStartAt).getTime() - time) : '';
     const draftName = league?.draftStyle === 'live' ? 'Live draft' : 'Autodraft';
 
     // Someone who opens an invite link has already given us the code. Signed

@@ -27,7 +27,8 @@ import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { LoadRun, useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
-import { formatCountdown, formatLock } from '../lib/season';
+import { formatCountdown, formatLock, now } from '../lib/season';
+import { useNow } from '../lib/useNow';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
@@ -111,22 +112,24 @@ export function ViewLeague() {
     const draftAt = membership?.league.autodraftStartAt ?? null;
     const showDraftedRef = useRef(showDrafted);
     showDraftedRef.current = showDrafted;
-    const seasonNowRef = useRef(season.now);
-    seasonNowRef.current = season.now;
     useEffect(() => {
         if (waitingId === null) return;
-        const opened = Date.now();
         let stopped = false;
         let ticks = 0;
         async function check() {
             const m = await api.getMembershipById(waitingId!).catch(() => null);
-            if (stopped || !m || isPreDraft(m.league)) return;
+            if (stopped || !m) return;
+            if (isPreDraft(m.league)) {
+                // The host moved the draft, so the countdown has to follow.
+                if (m.league.autodraftStartAt !== draftAt) setMembership((shown) => (shown?.id === m.id ? m : shown));
+                return;
+            }
             stopped = true;
             showDraftedRef.current();
         }
         const timer = window.setInterval(() => {
             ticks += 1;
-            const due = draftAt !== null && new Date(draftAt).getTime() <= seasonNowRef.current.getTime() + (Date.now() - opened);
+            const due = draftAt !== null && new Date(draftAt).getTime() <= now().getTime();
             if (document.visibilityState === 'visible' && (due || ticks % 6 === 0)) check();
         }, 10_000);
         const onVisible = () => {
@@ -499,14 +502,7 @@ export function ViewLeague() {
 
 /** Countdown to the league's autodraft, shown at the top of the league page until it happens. */
 function DraftCountdown({ at }: { at: Date }) {
-    const season = useSeason();
-    const [, tick] = useState(0);
-    const mounted = useRef(Date.now());
-    useEffect(() => {
-        const id = window.setInterval(() => tick((n) => n + 1), 30_000);
-        return () => window.clearInterval(id);
-    }, []);
-    const ms = at.getTime() - (season.now.getTime() + (Date.now() - mounted.current));
+    const ms = at.getTime() - useNow();
     return (
         <div className="ad-countdown" role="status">
             {ms > 0 ? (
