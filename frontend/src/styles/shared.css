@@ -361,3 +361,16 @@ img.school-logo {
 .app-shell:has(.full-page-loader, [data-load-failed]) .outage strong { display: block; margin-bottom: 4px; font-size: 20px; }
 /* The live draft room has its own "Connection lost" line. */
 .app-shell:has(.ld-top) .outage { display: none; }
+
+/* ---- Toggles: the options always fill the bar, so it never has an empty end ---- */
+.gds-segmented__item { flex: 1 1 0; justify-content: center; }
+/* Wide screens: the bar is only as wide as its options. */
+@media (min-width: 761px) { .gds-segmented { width: fit-content; } }
+/* Phones: a toggle or menu on its own line is as wide as the fields around it. */
+@media (max-width: 760px) {
+    :is(.ls, .ls-field, .toggle-block:not(.cl-inline), .tr-tabs, .tr-history__filters) .gds-segmented { display: flex; width: 100%; box-sizing: border-box; }
+    :is(.ls, .ls-field, .tr-tabs, .tr-history__filters) .gds-segmented .gds-segmented__item { padding-inline: 4px; }
+    /* Tabs of very different lengths: the same space around each word, instead of equal tabs. */
+    :is(.ls > .gds-segmented, .tr-tabs, .tr-history__filters) .gds-segmented__item { flex: 1 1 auto; }
+    .ls-field :is(.gds-dropdown, .gds-dropdown__trigger) { width: 100%; box-sizing: border-box; }
+}

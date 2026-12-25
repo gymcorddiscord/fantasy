@@ -246,7 +246,6 @@
 @media (max-width: 760px) {
     .tr-card__head { flex-wrap: wrap; }
     .tr-card__head > .gds-button { flex: 1 1 100%; }
-    .tr-tabs .gds-segmented { width: 100%; }
 }
 
 /* Next waivers: folded to the time and your place in line, so claims come first. */

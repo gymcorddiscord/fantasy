@@ -118,7 +118,6 @@
     .gr-pick button { flex: 1; }
 }
 .an-two .gr-wide { grid-column: 1 / -1; }
-@media (max-width: 760px) { .ls .gds-segmented { display: flex; width: 100%; box-sizing: border-box; } .ls .gds-segmented__item { flex: 1 1 auto; min-width: 0; padding-inline: 4px; justify-content: center; text-align: center; } }
 @media (max-width: 360px) { .gr-weeks li { padding: 6px; } .gr-weeks li > span { white-space: nowrap; font-size: 12px; } }
 
 /* setting up and joining */
