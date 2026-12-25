@@ -93,6 +93,8 @@ test('dragging by the dots moves a league', async ({ visit, db, isMobile }) => {
         const touch = await page.context().newCDPSession(page);
         const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y = 0) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
         await send('touchStart', y1);
+        // A short rest picks it up; a swipe would scroll.
+        await expect(dialog(page).locator('.dls__row--held')).toHaveCount(1);
         for (let i = 1; i <= 10; i++) {
             await send('touchMove', y1 + ((y2 - y1) * i) / 10);
             await page.waitForTimeout(30);

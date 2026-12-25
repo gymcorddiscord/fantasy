@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.188', date: '2026-12-25', fixes: [
+        'On phones, scrolling with your thumb on the dots moved a gymnast by accident. Now a swipe there scrolls. To move someone, rest your finger on their dots for a moment, then drag.'
+    ] },
     { version: 'v0.3.186', date: '2026-12-25', fixes: [
         'The guide to live drafts no longer opens on top of a league you just created. It waits until you\u2019re on the Draft tab.'
     ] },

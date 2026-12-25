@@ -189,9 +189,9 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dls .tr-g { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 .dls .tr-g__text { min-width: 0; }
 .dls .tr-g__name { display: block; white-space: normal; overflow-wrap: anywhere; }
-/* Grabbers sit on the right, in from the screen edge. touch-action stays on so a swipe over them scrolls. */
+/* Grabbers sit on the right, in from the screen edge. A swipe over them scrolls; a short rest picks the row up (lib/useDragToReorder.ts). */
 .dls__list li { padding-right: 12px; user-select: none; -webkit-user-select: none; }
-.dls__grip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+.dls__grip { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -4px 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); cursor: grab; touch-action: manipulation; -webkit-touch-callout: none; }
 /* The same size and gray as the X beside them. */
 .dls__grip svg { width: var(--x-remove); height: var(--x-remove); }
 .dls__grip:hover { color: var(--text-primary); }
