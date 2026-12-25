@@ -1,7 +1,7 @@
 /** What a league host can do to a team or the whole league. The database checks who's asking and does the work (host_tools.sql). */
-import { api, forgetInviteCode, HOST_ONLY_TEAM_NAME } from './api';
+import { forgetInviteCode, HOST_ONLY_TEAM_NAME } from './api';
 import { syncDiscord, fetchLeagueDiscord, removePost } from './discord';
-import { announceLeaguesChanged } from './firstRun';
+import { announceLeagueLeft } from './firstRun';
 import { supabase } from './supabase';
 import { tradeErrorMessage } from './trades';
 
@@ -26,7 +26,7 @@ export async function handOverLeague(leagueId: number, memberId: number): Promis
     const result = await call<{ left: boolean }>('hand_over_league', { p_member: memberId });
     forgetInviteCode(leagueId);
     syncDiscord(leagueId);
-    announceLeaguesChanged();
+    if (result.left) announceLeagueLeft(leagueId);
     return result;
 }
 
@@ -46,7 +46,7 @@ export async function deleteLeague(leagueId: number, name: string, asOwner = fal
     if (posted) await removePost(leagueId);
     await call<void>('delete_league', { p_league: leagueId, p_name: name });
     forgetInviteCode(leagueId);
-    announceLeaguesChanged();
+    announceLeagueLeft(leagueId);
 }
 
 export interface OwnerLeague {
@@ -80,9 +80,4 @@ export function hostToolError(e: unknown): string {
     if (message.includes('team_name_not_host_label')) return `A team can't be called ${HOST_ONLY_TEAM_NAME}.`;
     if (message.includes('team_name_readable')) return 'That name has characters people can’t see or read. Try another.';
     return tradeErrorMessage(e);
-}
-
-/** Where someone goes when they're no longer in the league on screen. */
-export async function pageAfterLeague(): Promise<string> {
-    return (await api.myLeagues().catch(() => [])).length > 0 ? '/home' : '/join';
 }

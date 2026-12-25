@@ -45,12 +45,15 @@ function Stepper({ label, value, min, max, onChange, hint }: { label: string; va
  * (commissioner only, roster can't shrink below a current roster, UP/COUNT
  * changes start next unlocked week), so this dialog just makes them clear.
  */
+const showError = (p: HTMLElement | null) => p?.scrollIntoView({ block: 'nearest' });
+
 export function LeagueSettingsDialog({
     league,
     teams,
     rosterCounts,
     onClose,
     onSaved,
+    onSaveFailed,
     onDelete
 }: {
     league: League;
@@ -58,7 +61,10 @@ export function LeagueSettingsDialog({
     /** How many gymnasts each team has, by team. Teams with none aren't in it. */
     rosterCounts: Map<number, number>;
     onClose: () => void;
-    onSaved: () => void;
+    /** The pop-up says Saving until this is done. */
+    onSaved: () => void | Promise<void>;
+    /** Saving stopped partway, so some of it may be saved. */
+    onSaveFailed?: () => void;
     onDelete: () => void;
 }) {
     const season = useSeason();
@@ -197,10 +203,11 @@ export function LeagueSettingsDialog({
                 const { error: e } = await supabase.rpc('set_draft_order', { p_league: league.id, p_member_ids: order.map((t) => t.memberId) });
                 if (e) throw e;
             }
-            onSaved();
+            await onSaved();
         } catch (e) {
             setError(tradeErrorMessage(e));
             setBusy(false);
+            onSaveFailed?.();
         }
     }
 
@@ -208,11 +215,11 @@ export function LeagueSettingsDialog({
         <Dialog
             open
             size="lg"
-            onClose={onClose}
+            onClose={() => !busy && onClose()}
             title="League settings"
             actions={
                 <>
-                    <Button variant="tertiary" onClick={onClose}>
+                    <Button variant="tertiary" onClick={onClose} disabled={busy}>
                         Cancel
                     </Button>
                     <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || Boolean(formatError)} onClick={save}>
@@ -439,7 +446,8 @@ export function LeagueSettingsDialog({
                 )}
                 {section !== 'order' && !poolCheck.ok && poolCheck.text && <p className="ls-warn">{poolCheck.text} Change the team size, or the draft pool under Draft.</p>}
                 {formatError && <p className="ls-warn">{section === 'format' ? formatError : `${formatError} It’s under Format.`}</p>}
-                {error && <p className="tr-error">{error}</p>}
+                {/* Below a long list on phones, so bring it into view. */}
+                {error && <p className="tr-error" role="alert" ref={showError}>{error}</p>}
             </div>
         </Dialog>
     );

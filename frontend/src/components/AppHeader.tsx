@@ -28,7 +28,7 @@ import { LeagueOrder } from './LeagueOrder';
 import { LEAGUE_SHEET_QUERY, LeagueSheet } from './LeagueSheet';
 import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
-import { announceLeaguesChanged, LEAGUES_CHANGED } from '../lib/firstRun';
+import { announceLeaguesChanged, LEAGUES_CHANGED, type LeaguesChange } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { isPreDraft } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
@@ -64,6 +64,8 @@ export function AppHeader() {
     const [newLeagues, setNewLeagues] = useState<{ id: string; seen: boolean }[]>([]);
     const listed = useRef(myLeagues);
     listed.current = myLeagues;
+    // Only the newest request for the list counts: an older one can answer last, from before a change.
+    const newest = useRef(0);
 
     // Every week in the season for the header's week switcher, labeled by
     // where it stands right now: OPEN (picks editable), LIVE (locked, meets
@@ -98,23 +100,28 @@ export function AppHeader() {
             setMyLeagues([]);
             return;
         }
-        // Only the newest request counts: an older one can answer last, without the new league.
-        let newest = 0;
         let retry = 0;
         const load = async (attempt = 0) => {
             window.clearTimeout(retry);
-            const mine = ++newest;
+            const mine = ++newest.current;
             try {
                 const leagues = await api.myLeagues();
-                if (mine === newest) setMyLeagues((was) => (JSON.stringify(was) === JSON.stringify(leagues) ? was : leagues));
+                if (mine === newest.current) setMyLeagues((was) => (JSON.stringify(was) === JSON.stringify(leagues) ? was : leagues));
             } catch {
-                if (mine === newest && attempt < 3) retry = window.setTimeout(() => load(attempt + 1), 2000 * 2 ** attempt);
+                if (mine === newest.current && attempt < 3) retry = window.setTimeout(() => load(attempt + 1), 2000 * 2 ** attempt);
             }
         };
         const onChanged = (e: Event) => {
-            const added = (e as CustomEvent<LeagueMembership | null>).detail;
-            if (added && !listed.current.some((m) => m.id === added.id)) setNewLeagues((was) => [...was.filter((n) => n.id !== String(added.id)), { id: String(added.id), seen: false }]);
-            if (added) setMyLeagues((was) => (was.some((m) => m.id === added.id) ? was.map((m) => (m.id === added.id ? added : m)) : [added, ...was]));
+            const { joined, updated, leftLeagueId } = (e as CustomEvent<LeaguesChange>).detail;
+            if (joined && !listed.current.some((m) => m.id === joined.id)) setNewLeagues((was) => [...was.filter((n) => n.id !== String(joined.id)), { id: String(joined.id), seen: false }]);
+            const fresh = joined ?? updated;
+            if (fresh) setMyLeagues((was) => (was.some((m) => m.id === fresh.id) ? was.map((m) => (m.id === fresh.id ? fresh : m)) : joined ? [joined, ...was] : was));
+            if (leftLeagueId !== undefined) {
+                setMyLeagues((was) => was.filter((m) => m.leagueId !== leftLeagueId));
+                // Home must not send them back to it.
+                const last = `gymcord-last-league:${user.id}`;
+                if (listed.current.some((m) => m.leagueId === leftLeagueId && String(m.id) === localStorage.getItem(last))) localStorage.removeItem(last);
+            }
             load();
         };
         const onVisible = () => {
@@ -124,7 +131,7 @@ export function AppHeader() {
         window.addEventListener(LEAGUES_CHANGED, onChanged);
         document.addEventListener('visibilitychange', onVisible);
         return () => {
-            newest = -1;
+            newest.current++;
             window.clearTimeout(retry);
             window.removeEventListener(LEAGUES_CHANGED, onChanged);
             document.removeEventListener('visibilitychange', onVisible);
@@ -132,7 +139,10 @@ export function AppHeader() {
     }, [user?.id]);
 
     useRefresh(async () => {
-        if (user) setMyLeagues(await api.myLeagues());
+        if (!user) return;
+        const mine = ++newest.current;
+        const leagues = await api.myLeagues();
+        if (mine === newest.current) setMyLeagues(leagues);
     });
 
     // After the draft, a league's front door is Lineups rather than the Draft tab.

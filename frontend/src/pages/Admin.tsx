@@ -219,6 +219,7 @@ function LeaguesAdmin() {
                     onDeleted={() => {
                         toast(`${deleting.name} was deleted`, 'success');
                         setDeleting(null);
+                        setLeagues((was) => was?.filter((l) => l.id !== deleting.id) ?? was);
                         load();
                     }}
                 />

@@ -1356,6 +1356,7 @@ a.credits-item:hover {
     color: var(--on-brand-fg);
 }
 .btn-danger.gds-button:hover {
+    background: var(--danger);
     filter: brightness(0.9);
 }
 .roster-progress {
