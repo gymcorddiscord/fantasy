@@ -187,8 +187,7 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .ea__avg { font-size: 12px; letter-spacing: -0.02em; }
     .gds-dialog .pf__body { padding-inline: 10px 16px; }
     .pf__row { gap: 6px; }
-    .pf__choices { gap: 2px; }
-    .pf__choices button { min-width: 38px; padding: 0 4px; }
+    .pf__choices button { padding: 0 4px; }
     .gds-dialog .gds-segmented__item { padding-inline: 10px; }
 }
 

@@ -145,8 +145,7 @@
   .st-page .st-more { margin-right: -12px; }
 }
 @media (max-width: 760px) {
-  .pf-full .pf__choices button { padding: 0 14px; }
-  .pf-full :is([aria-label='Class'], [aria-label='Division']) button { padding: 0 4px; }
+  .pf-full .pf__choices:not(.pf__choices--round) button { padding: 0 14px; }
 }
 
 /* ---- Change view: what the table shows, on computers ---- */

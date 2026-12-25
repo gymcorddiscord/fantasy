@@ -168,3 +168,31 @@ test('an autodraft list can be sorted the same way', async ({ visit, db }, info)
     await expect(picker.locator('.tr-pick .tr-g__name').first()).toHaveText('Joy Orchard');
     await expect(picker.locator('.tr-pick .tr-g__evv').first()).toHaveText('9.890');
 });
+
+test('the short filter buttons are circles, and the sort lines up with its label', async ({ visit, db, isMobile }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'live', draft_order: 'snake', random_draft_order: false, autodraft_start_at: '2027-01-05T01:00:00Z' });
+    await addTeam(db, league, await addPlayer(db, 'Player'));
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await page.getByRole('button', { name: /^Start/ }).click();
+    await page.getByRole('button', { name: 'Start now' }).click();
+    for (const width of isMobile ? [390, 360, 320] : [1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const filters = page.locator('.tr-fa').getByRole('button', { name: /^Sort and filters/ });
+        await filters.click();
+        const round = page.locator('.pf__choices--round button');
+        await expect(round.filter({ hasText: '5th' })).toBeVisible();
+        for (const box of await round.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) expect([box.width, box.height]).toEqual([44, 44]);
+        const middles = await page.getByRole('button', { name: /^Sort by / }).evaluate((row) =>
+            [row.firstElementChild!, row.querySelector('.pf__sort')!.lastChild!].map((n) => {
+                const words = document.createRange();
+                words.selectNodeContents(n);
+                const { top, height } = words.getBoundingClientRect();
+                return top + height / 2;
+            })
+        );
+        expect(Math.abs(middles[0] - middles[1])).toBeLessThan(0.6);
+        await fitsAcross(page);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-round-${width}.png` });
+        await page.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
+    }
+});
