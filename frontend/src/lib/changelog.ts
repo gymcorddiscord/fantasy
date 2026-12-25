@@ -111,6 +111,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.198', date: '2026-12-25', changes: [
         'Two new loading messages, both about recruiting news.'
     ] },
+    { version: 'v0.3.197', date: '2026-12-25', fixes: [
+        'Drafts could stall when a league limits its draft pool and players have long draft lists. They finish in a few seconds now, and everyone still gets the same gymnasts.'
+    ] },
     { version: 'v0.3.196', date: '2026-12-25', changes: [
         'Live draft: hosts can\u2019t pick for another player anymore. If someone\u2019s time runs out, the site picks from their draft list.'
     ], designFixes: [
