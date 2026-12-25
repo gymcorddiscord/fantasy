@@ -43,7 +43,12 @@ test('one event shows its stats side by side, and only gymnasts who do it', asyn
     const first = page.locator('tbody tr').first();
     await expect(first).toContainText(top.average.toFixed(3));
     if (isMobile) await expect(first.locator('td').last()).toHaveText(String(top.best));
-    else await expect(first.getByRole('img', { name: /scores, / })).toBeVisible();
+    else {
+        await expect(first.getByRole('img', { name: /scores, / })).toBeVisible();
+        // The word beside the line, or nothing at all.
+        for (const word of await page.locator('.st-trend__word').allInnerTexts()) expect(['Improving', 'Steady', '']).toContain(word);
+        await expect(page.locator('.st-trend__word').filter({ hasText: /Improving|Steady/ }).first()).toBeVisible();
+    }
     await fitsAcross(page);
 });
 
@@ -202,9 +207,56 @@ test('the top of the page is short, and nothing in it wraps or overlaps', async 
         expect(search.y).toBeGreaterThanOrEqual(title.y + title.height);
         if (isMobile) {
             expect(events.width, `the events fill the line at ${width}`).toBeGreaterThan(width - 40);
-            expect((await top('.results-row')).height, `the count is one line at ${width}`).toBeLessThanOrEqual(50);
-            expect(table.y - title.y, `the table starts high up at ${width}`).toBeLessThan(240);
+            expect((await top('.results-row')).height, `the stat, More stats and the count stay on two lines at ${width}`).toBeLessThanOrEqual(75);
+            expect(table.y - title.y, `the table starts high up at ${width}`).toBeLessThan(265);
         }
         await fitsAcross(page);
+    }
+});
+
+test('what you turn on under More stats shows on the page, becomes a filter, and is remembered', async ({ visit, db, isMobile }) => {
+    const name = await nameOf(db, 7);
+    await db.query('delete from gymnast_facts');
+    await db.query(`insert into gymnast_facts (gymnast_id, home_state, elite, major) values (7, 'Texas', true, 'Made-up studies')`);
+    try {
+        const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+        const filters = page.getByRole('group', { name: 'More filters' });
+        const openFilters = () => page.getByRole('button', { name: /^More filters/ }).click();
+        await openFilters();
+        await expect(filters.getByRole('group', { name: 'Elite' })).toHaveCount(0);
+        if (isMobile) expect((await page.getByRole('dialog').boundingBox())!.width).toBe(page.viewportSize()!.width);
+        await fitsAcross(page);
+        await filters.getByRole('button', { name: 'More stats' }).click();
+
+        const dialog = page.getByRole('dialog');
+        for (const stat of [/^School rank/, /^Has competed elite/, /^Home state or country/]) await dialog.getByRole('checkbox', { name: stat }).check();
+        await fitsAcross(page);
+        await dialog.getByRole('button', { name: 'Done' }).click();
+        // It shows right away: beside the first stat, or in its place on phones.
+        const shown = page.getByRole('group', { name: isMobile ? 'Stat' : 'Second stat', exact: true });
+        await expect(shown).toContainText('School rank');
+        await expect(page.locator('tbody .st-n').filter({ hasText: /^#1$/ }).first()).toBeVisible();
+        await fitsAcross(page);
+
+        await openFilters();
+        await filters.getByRole('button', { name: 'Elite', exact: true }).click();
+        await filters.getByRole('button', { name: /^Show 1 gymnast$/ }).click();
+        await expect(page.locator('tbody tr')).toHaveCount(1);
+        await expect(row(page, name)).toContainText(isMobile ? 'TX' : 'Texas');
+
+        await page.reload();
+        await expect(shown).toContainText('School rank');
+
+        // Turning a stat off takes its filter away too.
+        await openFilters();
+        await filters.getByRole('button', { name: 'Elite', exact: true }).click();
+        await filters.getByRole('button', { name: /^Show / }).click();
+        await page.getByRole('button', { name: 'More stats' }).click();
+        await dialog.getByRole('checkbox', { name: /^Has competed elite/ }).uncheck();
+        await dialog.getByRole('button', { name: 'Done' }).click();
+        await expect(page.getByRole('button', { name: /^Remove filter: / })).toHaveCount(0);
+        await expect(page.locator('tbody tr').nth(1)).toBeVisible();
+    } finally {
+        await db.query('delete from gymnast_facts where gymnast_id = 7');
     }
 });

@@ -54,6 +54,16 @@ export const RELEASES: Release[] = [
         'If your league settings can\u2019t be saved, the reason is no longer hidden below the icons on phones.',
         'Buttons like Leave league no longer turn green when you point at them.'
     ] },
+    { version: 'v0.3.178', date: '2026-12-25', changes: [
+        'Gymnast stats has a More stats button. Turn on what you want to see: Improving, School rank, elite, home state or country, the school she transferred from, or her major.',
+        'What you turn on there also shows up in the filters.',
+        'On computers, the trend line on each event says Improving or Steady when she is.',
+        'School rank shows where she stands on each event at her school. Six compete in a lineup, so #1 to #6 are green.',
+        'On phones, the filters on Gymnast stats fill the screen.'
+    ], designFixes: [
+        'The information symbol on Gymnast stats lines up with the title.',
+        'On computers, a line separates the two stats you compare.'
+    ] },
     { version: 'v0.3.176', date: '2026-12-24', changes: [
         'The site\u2019s owner can now delete any league, like a leftover test league. Hosts can still delete their own.'
     ] },

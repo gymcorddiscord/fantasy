@@ -143,17 +143,21 @@ export function summarizeScores(scores: number[]): EventSummary | null {
 }
 
 /**
- * Her average in the second half of her season's meets against the first half (a middle meet counts in the first).
- * A change under 0.03 is steady. Says nothing when she's getting worse (Christa's rule), or without two scores in each half.
+ * Her average in the second half of her scores on one event against the first half (a middle score counts in the first).
+ * A change under 0.03 is steady, so 0. Null without two scores in each half. Takes the oldest score first.
  */
-export function trendWord(meets: MeetScores[], event: Event): 'Improving' | 'Steady' | null {
-    // Newest first.
-    const middle = Math.floor(meets.length / 2);
-    const [second, first] = [meets.slice(0, middle), meets.slice(middle)].map((half) => half.map((m) => m.scores[event]).filter((s): s is number => s != null));
-    if (first.length < 2 || second.length < 2) return null;
+export function change(scores: number[]): number | null {
+    const half = Math.ceil(scores.length / 2);
+    if (scores.length - half < 2) return null;
     const average = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
-    const change = Math.round((average(second) - average(first)) * 10000) / 10000;
-    return change >= 0.03 ? 'Improving' : change <= -0.03 ? null : 'Steady';
+    const by = Math.round((average(scores.slice(half)) - average(scores.slice(0, half))) * 10000) / 10000;
+    return Math.abs(by) < 0.03 ? 0 : by;
+}
+
+/** Says nothing when she's getting worse. Takes the newest meet first. */
+export function trendWord(meets: MeetScores[], event: Event): 'Improving' | 'Steady' | null {
+    const by = change(meets.map((m) => m.scores[event]).filter((s): s is number => s != null).reverse());
+    return by == null || by < 0 ? null : by > 0 ? 'Improving' : 'Steady';
 }
 
 /** Where her average on one event places on her team. */
