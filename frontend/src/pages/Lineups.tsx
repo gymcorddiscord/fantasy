@@ -698,7 +698,7 @@ export function Lineups() {
                     <TeamBadge color1={viewing.teamColor1} color2={viewing.teamColor2} teamName={viewing.teamName} size="sm" />
                     <span className="lu-viewing__text">{locked ? `Week ${viewedWeek} lineup` : 'Roster'}</span>
                     <Link to={`/leagues/${membership.id}/lineups/${viewedWeek}`} className="lu-viewing__back">
-                        Back to my team
+                        <span aria-hidden="true">‹ </span>Back to my team
                     </Link>
                 </div>
             )}

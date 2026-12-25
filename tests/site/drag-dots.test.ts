@@ -105,7 +105,7 @@ test('on a phone, holding a gymnast near the edge scrolls a long list', async ({
     const hand = await finger(page);
     const box = await dots(page, 1);
     await hand.grab(box.x + 20, box.y + 20);
-    await hand.to(815);
+    await hand.to(page.viewportSize()!.height - 29);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1200);
     await hand.up();
     await expect.poll(async () => (await order(page)).indexOf(ids[1])).toBeGreaterThan(15);

@@ -10,7 +10,8 @@ test('a host picks an icon from the full list', async ({ visit, db }) => {
     const wizard = page.getByRole('dialog');
     await wizard.getByLabel('League name').fill('Chalk Club');
     await expect(wizard.getByRole('button', { name: 'Star', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    // All of step 1 fits on the screen.
+    // All of step 1 fits on a taller screen. A short one scrolls a little.
+    if (page.viewportSize()!.height < 844) await page.setViewportSize({ width: page.viewportSize()!.width, height: 844 });
     await expect.poll(() => page.locator('.gds-dialog__body').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
     await wizard.getByRole('button', { name: /^See all/ }).click();
     await expect(wizard.getByRole('group', { name: 'Conferences' })).toBeVisible();

@@ -311,6 +311,11 @@ test('event letters sit over their scores, with the drag dots or without', async
     if (info.project.name === 'phone') {
         await page.getByRole('tab', { name: /^Draft list/ }).click();
         await near('.ld-mylist');
+        // On your turn, the Draft button is beside the scores and never on top of them.
+        const row = page.locator('.ld-mylist li').first();
+        const scores = (await row.locator('.tr-g__evs').boundingBox())!;
+        const button = (await row.getByRole('button', { name: /^Draft / }).boundingBox())!;
+        expect.soft(button.x - (scores.x + scores.width)).toBeGreaterThanOrEqual(4);
         await sortByName();
         await near('.ld-mylist');
         await db.query('select live_draft_autopick($1)', [league.id]);

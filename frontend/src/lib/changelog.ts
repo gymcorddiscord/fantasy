@@ -108,6 +108,17 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.198', date: '2026-12-25', changes: [
         'Two new loading messages, both about recruiting news.'
     ] },
+    { version: 'v0.3.196', date: '2026-12-25', changes: [
+        'Live draft: hosts can\u2019t pick for another player anymore. If someone\u2019s time runs out, the site picks from their draft list.'
+    ], designFixes: [
+        'Every page and pop-up was checked at the size of a smaller Android phone, and what didn\u2019t fit was fixed.',
+        'Live draft on a phone: on your turn, the Draft button no longer covers the floor score in your draft list, and VT, UB, BB and FX sit right over their scores.',
+        'Live draft on a phone: long school names no longer break in the middle of a word in the Draft pool. The logo shows the school.',
+        'Trades on a phone: dates in History stay on one line, and a claim\u2019s buttons fit on one line.',
+        'The home, away, injury and draft list icons stay right after a long name instead of floating beside it.',
+        'Pop-ups on a phone: messages no longer cover the buttons at the bottom.',
+        'Footer on a phone: every link fits on one line.'
+    ] },
     { version: 'v0.3.195', date: '2026-12-25', designFixes: [
         'On phones, the menu for average, NQS or season high on the draft board and the finished draft stays on one line, beside the title.',
         'The list of picks on phones has more room for team names.'

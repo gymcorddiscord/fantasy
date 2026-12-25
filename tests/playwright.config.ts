@@ -3,7 +3,8 @@ import { PORTS } from './lib/ports.mjs';
 
 const beta = `http://localhost:${PORTS.beta}`;
 const live = `http://localhost:${PORTS.live}`;
-const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 };
+// The size of a common Android phone. What fits here fits on bigger phones too.
+const phone = { ...devices['Pixel 7'], viewport: { width: 360, height: 700 }, deviceScaleFactor: 1 };
 const computer = { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 850 } };
 
 export default defineConfig({
