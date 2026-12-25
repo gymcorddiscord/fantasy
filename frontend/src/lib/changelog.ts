@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.181', date: '2026-12-25', designFixes: [
+        'In the pop-up about a gymnast, an injury is now a quiet line under her school, in place of the big colored banner.'
+    ] },
     { version: 'v0.3.180', date: '2026-12-24', changes: [
         'On pages outside a league, like Gymnast stats, the Gymcord logo is at the top instead of \u201cSelect a league\u201d. Tap it to see your leagues.'
     ] },

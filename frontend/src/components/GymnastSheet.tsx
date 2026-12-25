@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { injuryLabel } from '../lib/injury';
+import { injuryParts } from '../lib/injury';
 import { Button, Dialog, Dropdown, LoadingIndicator } from 'gymcord-design-system';
 import type { Gymnast } from '../lib/api';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore, ordinal } from '../lib/lineups';
@@ -10,7 +10,7 @@ import { ClubSeason, useClubSeasons } from '../lib/clubSeason';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { useSeason } from '../lib/SeasonContext';
 import { useGymnastFacts } from '../lib/gymnastFacts';
-import { GymnastFactIcons } from './GymnastFactIcons';
+import { GymnastFactIcons, LightIcon } from './GymnastFactIcons';
 import { SchoolLogo } from './SchoolLogo';
 import { Score, ScoreList } from './ScoreList';
 import { SeasonOption, SeasonPick } from './SeasonPick';
@@ -30,6 +30,21 @@ const EXTRAS = [
 type Extra = (typeof EXTRAS)[number]['value'];
 // Kept while the site is open, so looking at one gymnast after another shows the same thing.
 let lastExtra: Extra = '9.9';
+
+/** How bad it is in color, then what it is in gray, like the line with her school. */
+function Injury({ status, note }: { status: Gymnast['injuryStatus']; note?: string | null }) {
+    const { label, what, noTimeline } = injuryParts(status, note);
+    return (
+        <div className={`gsheet__injury gsheet__injury--${status}`}>
+            <LightIcon name="injury" size={18} />
+            <span>
+                <span className="gsheet__injury-label">{label}</span>
+                {what && ` · ${what}`}
+                {noTimeline && <>, <span className="gsheet__injury-when">timeline unknown</span></>}
+            </span>
+        </div>
+    );
+}
 
 /**
  * Everything worth knowing about one gymnast before you put her up: this
@@ -123,15 +138,9 @@ export function GymnastSheet({
                             {gymnast.classYear ? ` · ${classLabel(gymnast)}` : ''}
                             {events.length > 0 ? ` · ${events.length === 4 ? 'All-around' : events.map((e) => EVENT_SHORT[e]).join(' ')}` : ''}
                         </div>
+                        {gymnast.injuryStatus !== 'healthy' && <Injury status={gymnast.injuryStatus} note={gymnast.injuryNote} />}
                     </div>
                 </div>
-
-                {gymnast.injuryStatus !== 'healthy' && (
-                    <div className={`gsheet__injury gsheet__injury--${gymnast.injuryStatus}`}>
-                        {injuryLabel(gymnast.injuryStatus, gymnast.injuryNote)}
-                        {gymnast.injuryNote ? `: ${gymnast.injuryNote}` : ''}
-                    </div>
-                )}
 
                 {weekNumber != null && (
                     <section className="gsheet__section">
