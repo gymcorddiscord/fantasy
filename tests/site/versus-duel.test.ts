@@ -197,7 +197,7 @@ test.describe('during the season', () => {
         await shot(page, 'board-versus-practice', info);
         await page.goto(`/fantasy/#/leagues/${teams[1].id}/analytics`);
         await page.getByRole('button', { name: 'Your side' }).click();
-        await expect(page.getByText('Top gymnasts on your side')).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Top gymnasts' })).toBeVisible();
         await expect(page.getByText(/Weeks 1 to/)).toHaveCount(0);
         await expect(page.locator('.an-tile__label')).toHaveText(['Season score', 'Weeks won']);
         await expect(page.locator('.an-contrib li')).toHaveCount(6);

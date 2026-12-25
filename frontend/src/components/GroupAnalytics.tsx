@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import { WeekLineChart } from './WeekLineChart';
 import { TeamBadge } from './TeamBadge';
 import { SchoolLogo } from './SchoolLogo';
@@ -10,8 +10,11 @@ import { useLoad } from '../lib/refresh';
 import { supabase } from '../lib/supabase';
 import '../styles/groups.css';
 
-interface GroupGymnast {
-    gymnast: Gymnast;
+export interface GroupGymnast {
+    id: number;
+    name: string;
+    /** Null for the made-up gymnasts in the example, who have no school. */
+    team: Gymnast['team'] | null;
     memberId: number;
     points: number;
     counted: number;
@@ -28,7 +31,7 @@ async function fetchTopGymnasts(memberId: number, season: number, week: number):
     const byId = new Map((found ?? []).map((x) => toGymnast(x)).map((x) => [x.id, x]));
     return rows.flatMap((r) => {
         const gymnast = byId.get(r.gymnast_id);
-        return gymnast ? [{ gymnast, memberId: r.league_member_id, points: Number(r.points), counted: Number(r.counted) }] : [];
+        return gymnast ? [{ id: gymnast.id, name: `${gymnast.firstName} ${gymnast.lastName}`, team: gymnast.team, memberId: r.league_member_id, points: Number(r.points), counted: Number(r.counted) }] : [];
     });
 }
 
@@ -41,11 +44,26 @@ const Tile = ({ label, value, sub }: { label: string; value: string; sub: string
 );
 const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-/** Analytics for your side (Versus), or for you and your partner (Duel). Only for a team that has one. */
-export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me }: { g: Groups; league: League; teams: LeagueTeam[]; weeks: Weeks; week: number; season: number; live: boolean; me: number }) {
+/** A card's heading. In the example each one is tagged, so nobody takes the numbers for theirs. */
+export const CardTitle = ({ example, children }: { example?: boolean; children: ReactNode }) =>
+    example ? (
+        <div className="an-ex__title">
+            <h3 className="an-h2">{children}</h3>
+            <span className="an-ex__tag">Example</span>
+        </div>
+    ) : (
+        <h2 className="an-h2">{children}</h2>
+    );
+
+/**
+ * Analytics for your side (Versus), or for you and your partner (Duel). Only for a team that has one.
+ * With `example`, its made-up gymnasts are shown and nothing is loaded.
+ */
+export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me, example }: { g: Groups; league: Pick<League, 'firstWeek' | 'practiceAndDrop'>; teams: LeagueTeam[]; weeks: Weeks; week: number; season: number; live: boolean; me: number; example?: GroupGymnast[] }) {
     const [view, setView] = useState<Event | 'all'>('all');
-    const [gymnasts, setGymnasts] = useState<GroupGymnast[] | null>(null);
+    const [gymnasts, setGymnasts] = useState<GroupGymnast[] | null>(example ?? null);
     useLoad(async (run) => {
+        if (example) return;
         try {
             const top = await fetchTopGymnasts(me, season, week);
             if (!run.stale) setGymnasts(top);
@@ -82,7 +100,7 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
     );
     const byEvent = (names: [string, string], scores: (e: Event) => [number, number], sub: string) => (
         <section className="an-card">
-            <h2 className="an-h2">By event</h2>
+            <CardTitle example={!!example}>By event</CardTitle>
             <p className="an-sub">{sub}</p>
             <table className="gr-cmp">
                 <thead>
@@ -111,18 +129,16 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
     const maxPoints = gymnasts?.[0]?.points || 1;
     const topGymnasts = (
         <section className={`an-card${versus ? ' gr-wide' : ''}`}>
-            <h2 className="an-h2">{versus ? 'Top gymnasts on your side' : 'Your pair’s top gymnasts'}</h2>
+            <CardTitle example={!!example}>Top gymnasts</CardTitle>
             <p className="an-sub">{gymnasts?.length === 0 ? 'No scores yet.' : 'The gymnasts whose scores counted the most.'}</p>
             <ol className="an-contrib">
                 {(gymnasts ?? []).map((c) => (
-                    <li key={`${c.gymnast.id} ${c.memberId}`}>
-                        <SchoolLogo team={c.gymnast.team} size={24} />
+                    <li key={`${c.id} ${c.memberId}`}>
+                        {c.team && <SchoolLogo team={c.team} size={24} />}
                         <span className="an-contrib__name">
-                            <span className="an-contrib__who">
-                                {c.gymnast.firstName} {c.gymnast.lastName}
-                            </span>
+                            <span className="an-contrib__who">{c.name}</span>
                             <span className="an-fine">
-                                {c.memberId === me ? 'You' : teams.find((t) => t.memberId === c.memberId)?.ownerName} · {c.counted} {c.counted === 1 ? 'score' : 'scores'} counted
+                                {c.memberId === me ? 'You' : teams.find((t) => t.memberId === c.memberId)?.ownerName} · {c.counted} {c.counted === 1 ? 'score' : 'scores'}
                             </span>
                         </span>
                         <span className="an-contrib__bar" aria-hidden="true">
@@ -154,7 +170,7 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
                     <Tile label="Weeks won" value={`${won} of ${played.length}`} sub={practiceAndDrop ? 'finished weeks after practice' : 'finished weeks'} />
                 </section>
                 <section className="an-card">
-                    <h2 className="an-h2">Week by week</h2>
+                    <CardTitle example={!!example}>Week by week</CardTitle>
                     {eventToggle}
                     <WeekLineChart
                         weeks={weekNums}
@@ -180,21 +196,20 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
                     {byEvent(
                         [mine.group.name, other.group.name],
                         (e) => [ours[e], theirs[e]],
-                        aheadOn.length ? `Your side is ahead on ${listed(aheadOn.map((e) => EVENT_LONG[e].toLowerCase()))}.` : 'The higher score is in bold.'
+                        aheadOn.length === EVENTS.length ? 'Your side is ahead on all four events.' : aheadOn.length ? `Your side is ahead on ${listed(aheadOn.map((e) => EVENT_LONG[e].toLowerCase()))}.` : 'Each side’s scores added up.'
                     )}
                     <section className="an-card">
-                        <h2 className="an-h2">Who scores for your side</h2>
+                        <CardTitle example={!!example}>Who scores for your side</CardTitle>
                         <p className="an-sub">{practice ? 'Practice scores' : 'Season totals'}, compared with your side’s average team.</p>
                         <ol className="gr-share">
                             {mine.members.map((m) => (
                                 <li key={m.team.memberId}>
                                     <TeamBadge color1={m.team.color1} color2={m.team.color2} size="sm" />
                                     <span className="gr-who">
-                                        <span className="gr-who__name">
-                                            {m.team.teamName}
-                                            {m.team.memberId === me && <span className="lb-you">You</span>}
+                                        <span className="gr-who__name">{m.team.teamName}</span>
+                                        <span className="gr-who__sub">
+                                            {m.team.ownerName} {m.team.memberId === me && <span className="lb-you">You</span>}
                                         </span>
-                                        <span className="gr-who__sub">{m.team.ownerName}</span>
                                     </span>
                                     <span className="gr-share__r">
                                         <span className="lb-num">{fmtScore(score(m))}</span>
@@ -225,11 +240,11 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
         <>
             <section className="an-tiles gr-tiles" aria-label="Your pair">
                 <Tile label="Pair place" value={ordinal(mine.rank)} sub={`of ${rows.length} ${rows.length === 1 ? 'pair' : 'pairs'}`} />
-                <Tile label={practice ? 'Practice score' : 'Pair total'} value={fmtScore(mine.total)} sub={!rival ? 'both of you together' : mine.rank === 1 ? `${fmtScore(gap)} ahead of the next pair` : `${fmtScore(mine.behind)} behind 1st`} />
+                <Tile label={practice ? 'Practice score' : 'Pair total'} value={fmtScore(mine.total)} sub={!rival ? 'both of you together' : mine.rank === 1 ? `${fmtScore(gap)} ahead of 2nd` : `${fmtScore(mine.behind)} behind 1st`} />
             </section>
             <section className="an-card">
-                <h2 className="an-h2">Week by week</h2>
-                <p className="an-sub">Your score and {mate.team.ownerName}’s added up, compared with the average pair in the league.</p>
+                <CardTitle example={!!example}>Week by week</CardTitle>
+                <p className="an-sub">You and {mate.team.ownerName} added up, next to the average pair.</p>
                 {eventToggle}
                 <WeekLineChart
                     weeks={weekNums}
@@ -240,7 +255,7 @@ export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me
                 />
             </section>
             <div className="an-two">
-                {byEvent(['You', mate.team.ownerName], (e) => [own(me, e), own(mate.team.memberId, e)], 'Who scores more on each event. The higher score is in bold.')}
+                {byEvent(['You', mate.team.ownerName], (e) => [own(me, e), own(mate.team.memberId, e)], 'Who scores more on each event.')}
                 {topGymnasts}
             </div>
         </>
