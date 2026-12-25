@@ -92,7 +92,7 @@ img.school-logo {
 
 /* ---------- Gymnast sheet ---------- */
 .gsheet { display: flex; flex-direction: column; gap: 18px; }
-.gsheet__head { display: flex; align-items: center; gap: 14px; }
+.gsheet__head { display: flex; align-items: flex-start; gap: 14px; }
 .gsheet__name { font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
 .gsheet__meta { color: var(--text-secondary); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .gsheet__last { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: 6px; max-width: 100%; }
@@ -103,20 +103,12 @@ img.school-logo {
 .gsheet__facts li { display: flex; }
 .gsheet__move { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .gsheet__move + .gsheet__move { margin-top: 4px; }
-.gsheet__injury {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-weight: 400;
-    font-size: 12px;
-    padding: 2px 8px;
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--warning) 16%, transparent);
-    color: var(--warn-text);
-}
-.gsheet__injury--long_term,
-.gsheet__injury--season_ending { background: color-mix(in srgb, var(--injury-long-term) 16%, transparent); color: var(--injury-text); }
+.gsheet__injury { display: flex; gap: 6px; margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); text-wrap: pretty; }
+/* As tall as a line of its text, so the icon sits beside the first one. */
+.gsheet__injury svg { flex: none; height: 1.4em; color: var(--warn-text); }
+.gsheet__injury-label { color: var(--warn-text); }
+.gsheet__injury-when { white-space: nowrap; }
+.gsheet__injury--long_term :is(svg, .gsheet__injury-label) { color: var(--injury-text); }
 .gsheet__section { display: flex; flex-direction: column; gap: 8px; }
 .gsheet__label {
     font-size: 12px;
