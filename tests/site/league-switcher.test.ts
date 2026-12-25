@@ -177,6 +177,43 @@ test('on phones the header button takes the logo\'s place and is easy to tap', a
     await expect(logo).toBeVisible();
 });
 
+test('outside a league the logo opens your leagues', async ({ visit, db, isMobile }) => {
+    const { me, teams } = await leagues(db, 2);
+    const page = await visit('/gymnasts', me);
+    const button = page.locator('.logo-switcher button.gds-league-switcher');
+    const logo = page.locator('.logo-switcher .gds-logo__mark');
+    // The words are for screen readers only.
+    await expect(button).toHaveAccessibleName('Select a league');
+    await expect(page.locator('.gds-app-header__logo-link')).toHaveCount(0);
+    for (const width of isMobile ? [320, 360, 390, 430, 600] : [700, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        const [tap, mark, photo, words] = [(await button.boundingBox())!, (await logo.boundingBox())!, (await page.locator('.account-menu').boundingBox())!, (await button.locator('.gds-league-switcher__text').boundingBox())!];
+        expect(mark.width, `logo size at ${width}`).toBe(36);
+        expect(words.width, `no words at ${width}`).toBeLessThanOrEqual(1);
+        expect(Math.min(tap.width, tap.height), `tap area at ${width}`).toBeGreaterThanOrEqual(48);
+        expect(Math.abs(mark.y + 18 - (photo.y + photo.height / 2)), `logo level with the photo at ${width}`).toBeLessThanOrEqual(1);
+        if (isMobile) expect(Math.round(mark.x), `logo is 16px from the edge at ${width}`).toBe(16);
+        await fitsAcross(page);
+    }
+    // A tap on the logo itself, not only beside it.
+    const at = (await logo.boundingBox())!;
+    await page.mouse.click(at.x + 18, at.y + 18);
+    const list = isMobile ? sheet(page) : page.locator('.gds-league-switcher__menu');
+    await list.getByText('Switcher Team 2', { exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/leagues/${teams[1].id}`));
+    // Inside a league it's the league's own icon again.
+    await expect(page.locator('.gds-league-switcher__badge')).toBeVisible();
+    await expect(page.locator('.logo-switcher')).toHaveCount(0);
+});
+
+test('without a league the logo is a plain link', async ({ visit, db }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'New here'));
+    await expect(page.locator('.gds-app-header__logo-link')).toBeVisible();
+    await expect(page.locator('.gds-league-switcher')).toHaveCount(0);
+    await page.locator('.gds-app-header__logo-link').click();
+    await expect(page).toHaveURL(/#\/join/);
+});
+
 test('on phones the league icon and the profile photo are the same size, as far from their edges', async ({ visit, db, isMobile }) => {
     test.skip(!isMobile, 'phones only');
     const { me, teams } = await leagues(db, 1);

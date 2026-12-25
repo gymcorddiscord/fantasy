@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.180', date: '2026-12-24', changes: [
+        'On pages outside a league, like Gymnast stats, the Gymcord logo is at the top instead of \u201cSelect a league\u201d. Tap it to see your leagues.'
+    ] },
     { version: 'v0.3.179', date: '2026-12-24', fixes: [
         'A new league name, icon, team name or team colors show everywhere as soon as you save.',
         'A league you leave or delete goes off your list right away.',
