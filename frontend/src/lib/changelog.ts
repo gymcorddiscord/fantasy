@@ -105,6 +105,14 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.179', date: '2026-12-24', fixes: [
+        'A new league name, icon, team name or team colors show everywhere as soon as you save.',
+        'A league you leave or delete goes off your list right away.',
+        'If leaving a league doesn\u2019t work, the site tells you why.'
+    ], designFixes: [
+        'If your league settings can\u2019t be saved, the reason is no longer hidden below the icons on phones.',
+        'Buttons like Leave league no longer turn green when you point at them.'
+    ] },
     { version: 'v0.3.176', date: '2026-12-24', changes: [
         'The site\u2019s owner can now delete any league, like a leftover test league. Hosts can still delete their own.'
     ] },

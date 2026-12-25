@@ -15,7 +15,7 @@ type Step = 'pick' | 'rename' | 'host' | 'remove';
 export function ManageTeamDialog({
     league,
     team,
-    gymnasts,
+    gymnasts: gymnastsNow,
     removed,
     hostIsPlaying,
     membershipId,
@@ -31,9 +31,11 @@ export function ManageTeamDialog({
     hostIsPlaying: boolean;
     membershipId: number;
     onClose: () => void;
-    /** `leftLeague`: the person using this is no longer in the league. */
-    onDone: (message: string, leftLeague: boolean) => void;
+    /** The pop-up stays busy until this is done. `leftLeague`: the person using this is no longer in the league. */
+    onDone: (message: string, leftLeague: boolean) => void | Promise<void>;
 }) {
+    // The page behind reloads before this closes. The words here stay about the team as it was.
+    const [gymnasts] = useState(gymnastsNow);
     const [step, setStep] = useState<Step>('pick');
     const [name, setName] = useState(team.teamName);
     const [lock, setLock] = useState(true);
@@ -45,7 +47,7 @@ export function ManageTeamDialog({
         setError(null);
         try {
             const [message, left = false] = await what();
-            onDone(message, left);
+            await onDone(message, left);
         } catch (e) {
             setError(hostToolError(e));
             setBusy(false);

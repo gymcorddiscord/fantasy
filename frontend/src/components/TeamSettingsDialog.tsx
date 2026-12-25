@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Dialog, GearIcon, Heading, Text } from 'gymcord-design-system';
 import { api, JoinLeagueError, LeagueMembership } from '../lib/api';
+import { announceLeagueLeft, announceLeaguesChanged } from '../lib/firstRun';
+import { hostToolError } from '../lib/hostTools';
 import { TeamIdentityStep } from './TeamIdentityStep';
 
 /** Team name, colors and leaving the league. Hosts also get a way into the league's own settings. */
@@ -26,6 +28,9 @@ export function TeamSettingsDialog({
     const [saving, setSaving] = useState(false);
     const [leaveOpen, setLeaveOpen] = useState(false);
     const [leaving, setLeaving] = useState(false);
+    const [leaveError, setLeaveError] = useState<string | null>(null);
+    // `isHost` only says whether to offer the league's settings here.
+    const hosts = membership.league.commissionerId === membership.userId;
 
     async function save() {
         const trimmed = name.trim();
@@ -43,11 +48,17 @@ export function TeamSettingsDialog({
 
     async function leave() {
         setLeaving(true);
+        setLeaveError(null);
         try {
             await api.leaveLeague(membership.id);
             syncDiscord(membership.leagueId);
             navigate('/home');
-        } catch {
+            // A host with no team stays in the league, so for them the list only changes.
+            if (hosts) announceLeaguesChanged();
+            else announceLeagueLeft(membership.leagueId);
+        } catch (e) {
+            const why = hostToolError(e);
+            setLeaveError(why.startsWith('Couldn\'t save') ? 'Couldn\'t leave the league. Check your connection and try again.' : why);
             setLeaving(false);
         }
     }
@@ -56,7 +67,7 @@ export function TeamSettingsDialog({
         return (
             <Dialog
                 open
-                onClose={() => setLeaveOpen(false)}
+                onClose={() => !leaving && setLeaveOpen(false)}
                 title="Leave league?"
                 actions={
                     <>
@@ -71,8 +82,9 @@ export function TeamSettingsDialog({
             >
                 <Text>
                     This removes {membership.teamName} from {membership.league.name} and puts every gymnast on your roster back in the draft
-                    pool. You can't undo it.{!isHost && ' If you leave after Week 1 locks, you can only rejoin if your league host lets you.'}
+                    pool. You can't undo it.{hosts ? ' You\'ll still be the league host, so the league stays on your list.' : ' If you leave after Week 1 locks, you can only rejoin if your league host lets you.'}
                 </Text>
+                {leaveError && <p className="tr-error" role="alert">{leaveError}</p>}
             </Dialog>
         );
     }
@@ -80,7 +92,7 @@ export function TeamSettingsDialog({
     return (
         <Dialog
             open
-            onClose={onClose}
+            onClose={() => !saving && onClose()}
             title="Team settings"
             actions={
                 <>

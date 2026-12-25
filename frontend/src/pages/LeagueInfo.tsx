@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
@@ -13,7 +13,7 @@ import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { TeamSettingsDialog } from '../components/TeamSettingsDialog';
 import { DeleteLeagueDialog } from '../components/DeleteLeague';
 import { ManageTeamDialog } from '../components/ManageTeamDialog';
-import { pageAfterLeague } from '../lib/hostTools';
+import { announceLeaguesChanged, announceLeagueUpdated } from '../lib/firstRun';
 import { useInactiveTeams } from '../lib/inactiveTeams';
 import { useToast } from '../components/Toast';
 import { AnnounceCard, useAnnounceCardClosed } from '../components/AnnounceCard';
@@ -36,6 +36,9 @@ const DRAFT_ORDER: Record<string, string> = {
     rotating: 'rotating order',
     fixed: 'the same order every round'
 };
+
+/** The longest a pop-up stays open for the page behind it to load again. */
+const SHOW_WAIT_MS = 3000;
 
 /** Where and how the league drafts, starting with the kind of draft. */
 function howDrafted(league: League): string {
@@ -72,27 +75,57 @@ export function LeagueInfo() {
     const discordOn = useDiscordPosting();
     const [cardClosed, closeCard] = useAnnounceCardClosed(membership?.leagueId);
 
+    // Only the newest load counts: an older one can answer last, from before a change.
+    const newest = useRef(0);
+    // Null once the page is closed.
+    const shownId = useRef<string | null>(null);
+    useEffect(() => {
+        shownId.current = membershipId ?? null;
+        return () => {
+            shownId.current = null;
+            newest.current++;
+        };
+    }, [membershipId]);
+
     async function load(run?: LoadRun) {
+        const mine = ++newest.current;
+        const stale = () => run?.stale || mine !== newest.current;
         const m = await api.getMembershipById(Number(membershipId));
-        if (run?.stale) return;
+        if (stale()) return;
         if (!m) {
             navigate('/home');
             return;
         }
         const [t, lr, d] = await Promise.all([fetchLeagueTeams(m.leagueId), api.rosterForLeague(m.leagueId), fetchLeagueDiscord(m.leagueId)]);
-        if (run?.stale) return;
+        if (stale()) return;
         const counts = new Map<number, number>();
         for (const r of lr) counts.set(r.leagueMemberId, (counts.get(r.leagueMemberId) ?? 0) + 1);
-        setRosterCounts(counts);
         const hostTeam = t.find((x) => x.userId === m.league.commissionerId);
-        setHostName(hostTeam ? hostTeam.ownerName : await fetchDisplayName(m.league.commissionerId).catch(() => null));
+        const host = hostTeam ? hostTeam.ownerName : await fetchDisplayName(m.league.commissionerId).catch(() => null);
+        if (stale()) return;
+        setRosterCounts(counts);
+        setHostName(host);
         setTeams(t);
         setDiscord(d);
         setMembership(m);
+        return m;
+    }
+
+    /** After a save: shows it here and in the header together, before the pop-up closes. On a slow connection the pop-up doesn't wait. */
+    async function showSaved(message: string) {
+        const shown = load().then(
+            (m) => (m && announceLeagueUpdated(m), true),
+            () => (announceLeaguesChanged(), false)
+        );
+        const failed = () => toast(`${message}. Refresh the page to see it.`, 'success');
+        const ok = await Promise.race([shown, new Promise<null>((done) => window.setTimeout(done, SHOW_WAIT_MS, null))]);
+        if (ok === false) return failed();
+        toast(message, 'success');
+        if (ok === null) void shown.then((late) => late || failed());
     }
 
     useLoad(async (run) => {
-        if (run.refresh) return load(run);
+        if (run.refresh) return void (await load(run));
         setMembership(null);
         await load(run).catch(() => toast("Couldn't load this league", 'warning'));
     }, [membershipId]);
@@ -342,7 +375,10 @@ export function LeagueInfo() {
                     onOpenLeagueSettings={() => openSettings('league')}
                     onSaved={(m) => {
                         closeSettings();
+                        newest.current++;
                         setMembership(m);
+                        setTeams((was) => was.map((t) => (t.memberId === m.id ? { ...t, teamName: m.teamName, color1: m.teamColor1, color2: m.teamColor2 } : t)));
+                        announceLeagueUpdated(m);
                         toast('Team saved', 'success');
                     }}
                 />
@@ -375,10 +411,13 @@ export function LeagueInfo() {
                     membershipId={membership.id}
                     onClose={() => setManaging(null)}
                     onDone={async (message, leftLeague) => {
+                        if (leftLeague) {
+                            toast(message, 'success');
+                            return navigate('/home');
+                        }
+                        inactive.reload();
+                        await showSaved(message);
                         setManaging(null);
-                        toast(message, 'success');
-                        if (leftLeague) return navigate(await pageAfterLeague());
-                        await Promise.all([load(), inactive.reload()]).catch(() => {});
                     }}
                 />
             )}
@@ -387,9 +426,9 @@ export function LeagueInfo() {
                     league={league}
                     teamCount={teams.length}
                     onClose={closeSettings}
-                    onDeleted={async () => {
+                    onDeleted={() => {
                         toast(`${league.name} was deleted`, 'success');
-                        navigate(await pageAfterLeague());
+                        navigate('/home');
                     }}
                 />
             )}
@@ -400,11 +439,12 @@ export function LeagueInfo() {
                     rosterCounts={rosterCounts}
                     onClose={closeSettings}
                     onDelete={() => openSettings('delete')}
-                    onSaved={() => {
-                        closeSettings();
-                        toast('League settings saved', 'success');
+                    onSaveFailed={() => load().then((m) => m && announceLeagueUpdated(m), () => {})}
+                    onSaved={async () => {
                         syncDiscord(league.id);
-                        load().catch(() => {});
+                        await showSaved('League settings saved');
+                        // Not if they've gone to another page meanwhile.
+                        if (shownId.current === membershipId) closeSettings();
                     }}
                 />
             )}
