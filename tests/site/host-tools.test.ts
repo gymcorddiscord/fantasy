@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam, putUp } from '../lib/world.mjs';
 import { expect, fitsAcross, pickColors, test } from './fixtures';
 
@@ -172,4 +172,30 @@ test('a player who quit mid-season needs the host to let them back in', async ({
     await expect(page.getByText('They can join the league again.')).toBeVisible();
     await theirs.getByRole('button', { name: 'Join league' }).click();
     await expect(theirs.getByRole('heading', { name: /You're in/ })).toBeVisible();
+});
+
+test('an admin who plays in a league they don’t host has no Host tab in Trades', async ({ visit, db }) => {
+    const admin = await addPlayer(db, 'Admin', { admin: true });
+    const { l, host, rude } = await league(db);
+    const theirs = await addTeam(db, l, admin, 'Admin Team');
+    const hostTab = (page: Page) => page.getByText('Host', { exact: true });
+
+    // Also not by the address the site uses for hosts.
+    for (const path of ['trades', 'trades?tab=host']) {
+        const page = await visit(`/leagues/${theirs.id}/${path}`, admin);
+        await expect(page.getByText('History', { exact: true })).toBeVisible();
+        await expect(hostTab(page)).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Make a move' })).toHaveCount(0);
+    }
+
+    // The league's host still has it, and so does an admin in a league they host.
+    for (const [team, who] of [[host, host.player], [(await addLeague(db, admin)).host, admin]] as const) {
+        const page = await visit(`/leagues/${team.id}/trades`, who);
+        await hostTab(page).click();
+        await expect(page.getByRole('button', { name: 'Make a move' })).toBeVisible();
+    }
+
+    // An admin helping a league they don't play in has it too.
+    const helping = await visit(`/leagues/${rude.id}/trades`, await addPlayer(db, 'Helper', { admin: true }));
+    await expect(hostTab(helping)).toBeVisible();
 });

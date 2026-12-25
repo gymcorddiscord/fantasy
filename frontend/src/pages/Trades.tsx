@@ -2,7 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, DownloadSimpleIcon, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
-import { api, AVERAGES_SEASON, Gymnast, LeagueMembership } from '../lib/api';
+import { api, AVERAGES_SEASON, Gymnast, LeagueMembership, User } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
@@ -39,6 +39,12 @@ import {
     fetchContributions,
     sortForDrop
 } from '../lib/trades';
+
+/** The league's host, or an admin helping out. An admin with a team here is a player like everyone else, so only the host moves other teams. */
+function hostsHere(m: LeagueMembership, user: Pick<User, 'id' | 'role'> | null): boolean {
+    if (!user) return false;
+    return m.league.commissionerId === user.id || (user.role === 'admin' && !(m.userId === user.id && m.isPlaying));
+}
 
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
 export const ContribContext = createContext<Map<number, number>>(new Map());
@@ -218,7 +224,7 @@ export function Trades() {
     const [sheet, setSheet] = useState<Gymnast | null>(null);
 
     const inactive = useInactiveTeams(membership);
-    const isCommish = withHostOverride(membership?.id, Boolean(membership && user && (membership.league.commissionerId === user.id || user.role === 'admin')));
+    const isCommish = withHostOverride(membership?.id, Boolean(membership && hostsHere(membership, user)));
     const rostersLocked = season.phase !== 'preseason';
     const seasonOver = season.phase === 'postseason';
 
@@ -269,7 +275,7 @@ export function Trades() {
             if (params.get('tab') === 'history') setTab('history');
             else if (!m.isPlaying || (params.get('tab') === 'host' && m.league.commissionerId === m.userId)) setTab('commish');
             try {
-                await reload(m, withHostOverride(m.id, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin'))));
+                await reload(m, withHostOverride(m.id, hostsHere(m, user)));
             } catch (e) {
                 toast(tradeErrorMessage(e), 'warning');
             }
@@ -286,7 +292,7 @@ export function Trades() {
         const m = await api.getMembershipById(membership.id);
         if (!m || shownId.current !== m.id) return;
         setMembership(m);
-        await reload(m, withHostOverride(m.id, Boolean(user && (m.league.commissionerId === user.id || user.role === 'admin'))), () => shownId.current === m.id);
+        await reload(m, withHostOverride(m.id, hostsHere(m, user)), () => shownId.current === m.id);
     });
 
     if (loading || !membership) {
