@@ -1,15 +1,15 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeftIcon, CloseIcon, DownloadSimpleIcon, Dropdown, InfoIcon, InjuryIcon, LoadingIndicator, SegmentedToggle, type DropdownOption } from 'gymcord-design-system';
+import { ChevronLeftIcon, ClipboardTextIcon, CloseIcon, DownloadSimpleIcon, Dropdown, InfoIcon, InjuryIcon, LoadingIndicator, SegmentedToggle, type DropdownOption } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
 import { DotsMenu } from '../components/DotsMenu';
 import { ChangeView } from '../components/ChangeView';
+import { GymnastListDialog, type ListUse } from '../components/GymnastListDialog';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { LineupIcon } from '../components/LineupIcons';
-import { CLASSES, DRAFT_ROOM_FILTER, hiddenByInjury, InjuredButton, InjuredMatches, passesPoolFilter, PoolFilters, type ExtraFilter, type PoolFilter } from '../components/PoolFilters';
+import { CLASSES, DRAFT_ROOM_FILTER, hiddenByInjury, InjuredButton, InjuredMatches, NO_POOL_FILTER, passesPoolFilter, PoolFilters, type ExtraFilter, type PoolFilter } from '../components/PoolFilters';
 import { SCORE_CHOICES } from '../components/scoreChoices';
 import { SchoolLogo } from '../components/SchoolLogo';
-import { TakenGymnastsDialog } from '../components/TakenGymnastsDialog';
 import { useToast } from '../components/Toast';
 import { api, refreshGymnastPool, type Gymnast } from '../lib/api';
 import { useClubHighs } from '../lib/clubHighs';
@@ -152,6 +152,9 @@ function SortHeading({ on, dir, onClick, className, title, children }: { title?:
         </th>
     );
 }
+
+/** The pasted list to see only. It lasts while the site is open, also after a look at another page, and isn't saved anywhere. */
+let lastOnly: ReadonlySet<number> = new Set();
 
 /** One table row. Memoized so opening a menu or a gymnast doesn't redraw hundreds of rows. */
 const Row = memo(function Row({ row, place, event, stats, sort, phone, showClass, showTrend, about, onOpen }: { showClass: boolean; showTrend: boolean; row: StatsRow; about: ReactNode; place: number | null; event: number | 'all'; stats: Stat[]; sort: StatsSort; phone: boolean; onOpen: (g: Gymnast) => void }) {
@@ -354,7 +357,10 @@ export function Gymnasts() {
         return shown.length > 0 && shown.map(([fact, what]) => <span key={fact} className={`st-about__${fact}`}>{what}</span>);
     };
 
-    const [filter, setFilter] = useState<PoolFilter>(DRAFT_ROOM_FILTER);
+    // A pasted list of the only gymnasts to see. Nobody on it is hidden for an injury at first: they were asked for by name.
+    const [only, setOnly] = useState(lastOnly);
+    const startFilter = only.size > 0 ? NO_POOL_FILTER : DRAFT_ROOM_FILTER;
+    const [filter, setFilter] = useState<PoolFilter>(startFilter);
     const [searchText, setSearchText] = useState('');
     // Typing stays smooth: the box updates first and the table catches up.
     const search = useDeferredValue(searchText);
@@ -364,9 +370,24 @@ export function Gymnasts() {
 
     // Gymnasts already drafted somewhere else, pasted in by the person looking.
     const [taken, setTaken] = useState(loadTaken);
-    const [takenOpen, setTakenOpen] = useState(false);
-    const all = useMemo(() => (taken.size > 0 ? everyone.filter((g) => !taken.has(g.id)) : everyone), [everyone, taken]);
-    const takenCount = everyone.length - all.length;
+    const [listOpen, setListOpen] = useState<ListUse | null>(null);
+    const listed = useMemo(() => (only.size > 0 ? everyone.filter((g) => only.has(g.id)) : everyone), [everyone, only]);
+    const all = useMemo(() => (taken.size > 0 ? listed.filter((g) => !taken.has(g.id)) : listed), [listed, taken]);
+    const takenCount = listed.length - all.length;
+    function changeOnly(ids: ReadonlySet<number>, message?: string) {
+        const before = { only, filter, moreFilter, searchText };
+        const set = (now: typeof before) => {
+            lastOnly = now.only;
+            setOnly(now.only);
+            setFilter(now.filter);
+            setMoreFilter(now.moreFilter);
+            setSearchText(now.searchText);
+        };
+        // A new list starts without filters, and so does everyone after it, so nobody seems to be missing.
+        const starts = only.size === 0 || ids.size === 0;
+        set(starts ? { only: ids, filter: ids.size > 0 ? NO_POOL_FILTER : DRAFT_ROOM_FILTER, moreFilter: {}, searchText: '' } : { ...before, only: ids });
+        if (message) toast(message, 'info', { label: 'Undo', onClick: () => set(before) });
+    }
     function changeTaken(next: Set<number>, message: string) {
         const before = taken;
         const set = (ids: Set<number>) => {
@@ -479,7 +500,7 @@ export function Gymnasts() {
                 <DotsMenu
                     label="More options"
                     items={[
-                        { icon: <LineupIcon name="hide" size={20} />, label: 'Hide taken gymnasts', onSelect: () => setTakenOpen(true) },
+                        { icon: <ClipboardTextIcon size={20} />, label: 'Paste a list', onSelect: () => setListOpen('only') },
                         { icon: <DownloadSimpleIcon size={20} />, label: 'Download as a spreadsheet', disabled: list.length === 0, onSelect: download }
                     ]}
                 />
@@ -524,7 +545,7 @@ export function Gymnasts() {
                         word="Filters"
                         gymnasts={all}
                         value={filter}
-                        start={DRAFT_ROOM_FILTER}
+                        start={startFilter}
                         onChange={setFilter}
                         total={list.length}
                         season={{ value: season, options: [{ year: LAST_SEASON }, { year: LAST_SEASON + 1, soon: !started }], onChange: setWantedSeason }}
@@ -533,10 +554,10 @@ export function Gymnasts() {
 
                 <div className={`results-row${phone && event === 'all' ? ' st-row' : ''}`}>
                     <div className="results-count">
-                        <span>{list.length === 0 ? search.trim() && !filtered ? 'No matches. Try a different name.' : 'No matches. Try a different name or clear the filters.' : `${list.length.toLocaleString()} gymnast${list.length === 1 ? '' : 's'}`}</span>
+                        <span>{list.length === 0 ? (search.trim() && !filtered ? `No matches${only.size > 0 ? ' on your list' : ''}. Try a different name.` : 'No matches. Try a different name or clear the filters.') : only.size > 0 ? '' : `${list.length.toLocaleString()} gymnast${list.length === 1 ? '' : 's'}`}</span>
                         {phone && filter.hiddenInjuries.length > 0 && !search.trim() && injuredCount > 0 && <span>{injuredCount} injured hidden</span>}
                         {takenCount > 0 && (
-                            <button type="button" className="dl-link gt-taken" onClick={() => setTakenOpen(true)}>
+                            <button type="button" className="dl-link gt-taken" onClick={() => setListOpen('hide')}>
                                 {takenCount} taken {takenCount === 1 ? 'gymnast' : 'gymnasts'} hidden
                             </button>
                         )}
@@ -557,12 +578,24 @@ export function Gymnasts() {
 
             {trainingShows && <p className="st-note">{phone ? 'Latest' : 'Spotted training: latest'} month seen. A dash means not spotted yet.</p>}
 
+            {only.size > 0 && (
+                <p className="gt-injured-note st-only">
+                    {list.length > 0 && <span>{list.length < listed.length ? `${list.length} of ${listed.length}` : list.length} on your list</span>}
+                    <button type="button" className="dl-link" onClick={() => setListOpen('only')}>
+                        Change
+                    </button>
+                    <button type="button" className="dl-link" onClick={() => changeOnly(new Set(), 'List cleared')}>
+                        Clear list
+                    </button>
+                </p>
+            )}
+
             <InjuredMatches matches={hiddenInjured} value={filter} onChange={setFilter} className="gt-injured-note" />
 
             {searchedTaken > 0 && (
                 <p className="gt-injured-note">
                     {searchedTaken === 1 ? '1 gymnast you marked taken matches too.' : `${searchedTaken} gymnasts you marked taken match too.`}{' '}
-                    <button type="button" className="dl-link" onClick={() => setTakenOpen(true)}>
+                    <button type="button" className="dl-link" onClick={() => setListOpen('hide')}>
                         See your taken list
                     </button>
                 </p>
@@ -619,20 +652,28 @@ export function Gymnasts() {
                 </div>
             )}
 
-            {takenOpen && (
-                <TakenGymnastsDialog
+            {listOpen && (
+                <GymnastListDialog
                     gymnasts={everyone}
-                    taken={taken}
-                    onAdd={(gs) => {
-                        changeTaken(new Set([...taken, ...gs.map((g) => g.id)]), `${gs.length} taken ${gs.length === 1 ? 'gymnast' : 'gymnasts'} hidden`);
-                        setTakenOpen(false);
+                    lists={{ only, hide: taken }}
+                    start={listOpen}
+                    onAdd={(use, gs) => {
+                        const ids = gs.map((g) => g.id);
+                        if (use === 'only') changeOnly(new Set([...only, ...ids]), only.size > 0 ? `${gs.length} added to your list` : undefined);
+                        else changeTaken(new Set([...taken, ...ids]), `${gs.length} taken ${gs.length === 1 ? 'gymnast' : 'gymnasts'} hidden`);
+                        setListOpen(null);
                     }}
-                    onPutBack={(g) => changeTaken(new Set([...taken].filter((id) => id !== g.id)), `${g.firstName} ${g.lastName} is back in the list`)}
-                    onClear={() => {
-                        changeTaken(new Set(), 'Everyone is back in the list');
-                        setTakenOpen(false);
+                    onTakeOff={(use, g) => {
+                        const without = new Set([...(use === 'only' ? only : taken)].filter((id) => id !== g.id));
+                        if (use === 'hide') changeTaken(without, `${g.firstName} ${g.lastName} is showing again`);
+                        else changeOnly(without, without.size > 0 ? `${g.firstName} ${g.lastName} is off your list` : 'List cleared');
                     }}
-                    onClose={() => setTakenOpen(false)}
+                    onClear={(use) => {
+                        if (use === 'only') changeOnly(new Set(), 'List cleared');
+                        else changeTaken(new Set(), 'Everyone is showing again');
+                        setListOpen(null);
+                    }}
+                    onClose={() => setListOpen(null)}
                 />
             )}
 

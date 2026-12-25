@@ -2,6 +2,7 @@
 .st-page .gt-top__title { flex: 0 1 auto; flex-wrap: nowrap; }
 .st-page .results-count { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 .st-page .gt-taken { margin-left: 0; }
+.st-page .st-only { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: -8px 0 4px; }
 .st-note { margin: 0 0 8px; text-wrap: pretty; font-size: 12px; color: var(--text-tertiary); }
 
 /* The i that says where the data comes from sits right after the title. */

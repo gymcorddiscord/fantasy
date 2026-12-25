@@ -37,6 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.208', date: '2026-12-25', changes: [
+        'On Gymnast stats, you can paste a list of gymnasts to see only them. Tap the three dots, then Paste a list.',
+        'To hide gymnasts who are already taken, tap Paste a list, then Hide these.'
+    ] },
     { version: 'v0.3.207', date: '2026-12-25', fixes: [
         'The countdown to an autodraft no longer runs too fast while the page is open. The \u201cin 10 minutes\u201d on an invite link had the same problem.',
         'If your league host moves an autodraft, an open Draft tab shows the new time within a minute.',
