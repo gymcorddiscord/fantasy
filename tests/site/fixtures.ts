@@ -89,8 +89,12 @@ export async function pickColors(at: Locator | Page, ...names: string[]) {
 
 export const seeTips = (db: pg.Client, who: { id: string }, tips: string[]) => db.query('update profiles set seen_tips = $2 where id = $1', [who.id, tips]);
 
+/** Closing a pop-up takes its step out of the browser's history a moment later, which would cancel a page load. Wait for that before loading one. */
+export const popupsClosed = (page: Page) => expect.poll(() => page.evaluate(() => history.state?.layer ?? 0)).toBe(0);
+
 /** The same, for someone with the site open. The site is closed first, or it would put back what it still remembers. */
 export async function seeTipsAgain(page: Page, db: pg.Client, who: { id: string }, tips: string[] = []) {
+    await popupsClosed(page);
     const address = page.url();
     await page.goto('/fantasy/favicon.png');
     await seeTips(db, who, tips);

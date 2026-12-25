@@ -128,7 +128,10 @@ test('on phones, leagues that need you still come first, each group in your orde
     test.skip(!isMobile, 'computers have no groups');
     const { me, teams } = await leagues(db, NAMES, true);
     const page = await visit(`/leagues/${teams[0].id}/leaderboard`, me);
-    await editOrder(page, true);
+    await openSwitcher(page);
+    // Which leagues need you is looked up when the list opens.
+    await expect(page.getByRole('heading', { name: 'Needs you' })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit order' }).click();
     await expect(teamsIn(page)).toHaveText(['Team 1', 'Team 2', 'Team 3', 'Team 4']);
     await dialog(page).getByRole('button', { name: /^Move Team 1, number/ }).focus();
     await page.keyboard.press('ArrowDown');

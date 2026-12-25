@@ -1,6 +1,6 @@
 import { addPlayer } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, test } from './fixtures';
 
 const row = (page: any, name: string) => page.getByRole('row').filter({ has: page.getByRole('button', { name: `View performance detail for ${name}`, exact: true }) });
 
@@ -374,6 +374,7 @@ test('what you tick under Change view shows on the page, becomes a filter, and i
         await expect(page.locator('tbody tr')).toHaveCount(1);
         await expect(row(page, name)).toContainText(isMobile ? 'TX' : 'Texas');
 
+        await popupsClosed(page);
         await page.reload();
         await expect(page.locator('.st-about').first()).toContainText('Elite');
 

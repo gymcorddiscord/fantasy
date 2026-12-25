@@ -1,6 +1,6 @@
 import { addGymnasts, addLeague, addPlayer, addTeam, putUp } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, test } from './fixtures';
 
 type Db = Parameters<typeof addPlayer>[0];
 const SUN = { format: 'versus', side_names: ['Sun', 'Moon'] };
@@ -186,6 +186,7 @@ test.describe('before the season', () => {
         await shot(page, 'info', info);
         expect((await db.query("select group_no from league_members where league_id = $1", [l.id])).rows.map((r) => r.group_no).sort()).toEqual([1, 1, 2, 2]);
 
+        await popupsClosed(page);
         await page.goto(`/fantasy/#/leagues/${l.host.id}/info?settings=league`);
         await page.reload();
         await d.getByRole('tab', { name: 'Format' }).click();
@@ -199,6 +200,7 @@ test.describe('before the season', () => {
         await expect(page.getByText(/Duel: teams of two\./)).toBeVisible();
         expect(await group(db, teams[1].id)).toBe(await group(db, teams[3].id));
         expect(await group(db, teams[2].id)).toBe(null);
+        await popupsClosed(page);
         await page.goto(`/fantasy/#/leagues/${l.host.id}/trades`);
         await page.getByRole('tab', { name: 'History' }).click();
         await expect(page.getByText(/changed the format from Versus to Duel/i)).toBeVisible();
