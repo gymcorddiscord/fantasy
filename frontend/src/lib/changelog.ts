@@ -37,6 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.203', date: '2026-12-25', designFixes: [
+        'On small phones, scores in Add gymnasts stay under their own event when a gymnast skips one.',
+        'On computers, scores line up with VT, UB, BB and FX in short windows too.'
+    ] },
     { version: 'v0.3.202', date: '2026-12-25', fixes: [
         'The Back button on your phone or browser closes what\u2019s open on top of the page, like a gymnast\u2019s stats on Lineups, and leaves you where you were. Before, it took you to the previous page.'
     ] },
