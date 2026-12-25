@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon } from 'gymcord-design-system';
+import { createPortal } from 'react-dom';
+import { CheckIcon, CloseIcon, Dialog, GraduationCapIcon, InjuryIcon } from 'gymcord-design-system';
 import type { Gymnast, InjuryStatus } from '../lib/api';
 import type { StatSort } from '../lib/poolStats';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, type Event } from '../lib/lineups';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftIcon } from './DraftIcons';
 import { LineupIcon } from './LineupIcons';
 import { SCORE_CHOICES } from './scoreChoices';
@@ -50,6 +52,18 @@ export const listSorts = (statsHidden: boolean): SortOption[] => [
     ...(statsHidden ? [] : DRAFT_SORTS),
     { value: 'name', label: 'Last name, A to Z', icon: <LineupIcon name="name" /> }
 ];
+
+/** A filter only one page has, for something it was asked to show. */
+export interface ExtraFilter {
+    label: string;
+    /** `name` is what its tag says. */
+    options: { value: string; short?: string; name: string }[];
+    /** Any of these. Empty means everyone. */
+    on: string[];
+    set: (on: string[]) => void;
+    /** Buttons where one is on at a time, buttons, or a list of checkboxes. */
+    kind: 'one' | 'any' | 'list';
+}
 
 export const NO_POOL_FILTER: PoolFilter = { classYears: [], divisions: [], conferences: [], schools: [], hiddenInjuries: [] };
 /** Where people pick gymnasts, long term injuries are hidden until you ask for them. */
@@ -180,9 +194,15 @@ export function InjuredMatches({ matches, value, onChange, className }: { matche
     );
 }
 
+/** With more choices than this, the list can be searched. */
+const SEARCH_FROM = 60;
+
 /** A row that opens a list of checkboxes. The list takes the menu's place, so there's only one thing to scroll. */
 function PickSeveral({ label, options, on, pick, open, setOpen }: { label: string; options: { value: string; name: string }[]; on: string[]; pick: (v: string) => void; open: boolean; setOpen: (open: boolean) => void }) {
     const names = options.filter((o) => on.includes(o.value)).map((o) => o.name);
+    const [search, setSearch] = useState('');
+    const words = search.trim().toLowerCase();
+    const listed = options.filter((o) => o.name.toLowerCase().includes(words));
     return (
         <>
             <div className={`pf__row${open ? ' pf__row--open' : ''}`}>
@@ -196,7 +216,9 @@ function PickSeveral({ label, options, on, pick, open, setOpen }: { label: strin
             </div>
             {open && (
                 <div className="pf__list" role="group" aria-label={label}>
-                    {options.map((o) => (
+                    {options.length > SEARCH_FROM && <input type="search" className="pf__find" placeholder={`Search ${options.length}`} aria-label={`Search ${label.toLowerCase()}`} value={search} onChange={(e) => setSearch(e.target.value)} autoComplete="off" />}
+                    {listed.length === 0 && <p>No matches.</p>}
+                    {listed.map((o) => (
                         <label key={o.value}>
                             <input type="checkbox" checked={on.includes(o.value)} onChange={() => pick(o.value)} />
                             {o.name}
@@ -253,7 +275,10 @@ export function PoolFilters({
     sort,
     event,
     injuredButton,
-    season
+    season,
+    extras = [],
+    more,
+    fullScreen
 }: {
     gymnasts: Gymnast[];
     value: PoolFilter;
@@ -270,10 +295,16 @@ export function PoolFilters({
     event?: { value: 'all' | Event; onChange: (e: 'all' | Event) => void };
     /** Also offer the season the scores come from. A season without scores yet can't be picked. */
     season?: { value: number; options: { year: number; soon?: boolean }[]; onChange: (year: number) => void };
+    extras?: ExtraFilter[];
+    /** Where the page's other filters can be turned on. */
+    more?: { label: string; onOpen: () => void };
+    /** Fill the screen on phones, for a page with a lot to filter by. */
+    fullScreen?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     /** The list of checkboxes that's open, if one is. */
-    const [picking, setPicking] = useState<'Sort' | 'Conference' | 'School' | null>(null);
+    const [picking, setPicking] = useState<string | null>(null);
+    const full = useMediaQuery(MOBILE_QUERY) && Boolean(fullScreen);
     const wrapRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -307,7 +338,7 @@ export function PoolFilters({
             if (!panel) return;
             const popUp = panel.closest('.gds-dialog__body');
             const bottom = popUp ? popUp.getBoundingClientRect().bottom : window.innerHeight;
-            panel.style.maxHeight = `${Math.min(Math.max(bottom - panel.getBoundingClientRect().top - 12, popUp ? 200 : 430), 520)}px`;
+            panel.style.maxHeight = `${Math.min(Math.max(bottom - panel.getBoundingClientRect().top - 12, popUp ? 200 : 430), extras.length > 0 ? 640 : 520)}px`;
         };
         fit();
         // On a page the menu can reach past the bottom of a phone. Bring all of it into view.
@@ -319,7 +350,12 @@ export function PoolFilters({
     useEffect(() => {
         if (!open) setPicking(null);
     }, [open]);
-    useCloseMenu(open, wrapRef, buttonRef, setOpen);
+    useCloseMenu(open && !full, wrapRef, buttonRef, setOpen);
+    // On a page of its own, a list opens at its top, however far down its row was.
+    const fullRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        if (picking) fullRef.current?.closest('.gds-dialog__body')?.scrollTo(0, 0);
+    }, [picking]);
 
     function close() {
         setOpen(false);
@@ -362,6 +398,9 @@ export function PoolFilters({
         ...(value.schools.length > MOST_TAGS
             ? [{ name: `${value.schools.length} schools`, off: () => onChange({ ...value, schools: [] }) }]
             : value.schools.map((slug) => ({ name: schoolName(slug), off: () => setSchools(slug) }))),
+        ...extras.flatMap((f) => f.on.length > MOST_TAGS
+            ? [{ name: `${f.on.length} picked: ${f.label.toLowerCase()}`, off: () => f.set([]) }]
+            : f.on.map((v) => ({ name: f.options.find((o) => o.value === v)?.name ?? v, off: () => f.set(flip(f.on, v)) }))),
         // Only what's different from how the list starts.
         ...(nowShown.length > 0 ? [{ name: `${injuriesName(nowShown)} shown`, off: () => onChange({ ...value, hiddenInjuries: [...value.hiddenInjuries, ...nowShown] }) }] : []),
         ...(nowHidden.length > 0 ? [{ name: `${injuriesName(nowHidden)} hidden`, off: () => onChange({ ...value, hiddenInjuries: value.hiddenInjuries.filter((i) => !nowHidden.includes(i)) }) }] : []),
@@ -382,6 +421,25 @@ export function PoolFilters({
         </div>
     );
 
+    /** The choices, and what's under them: in a menu, or on phones in a page of their own. */
+    const frame = (body: ReactNode, foot: ReactNode) =>
+        full ? (
+            createPortal(
+                <Dialog open title="Filters" onClose={close}>
+                    <div className="pf__full" ref={fullRef} role="group" aria-label={label}>
+                        <div className="pf__body pf__body--full">{body}</div>
+                        <div className="pf__foot pf__foot--full">{foot}</div>
+                    </div>
+                </Dialog>,
+                document.body
+            )
+        ) : (
+            <div className="pf__panel" ref={panelRef} role="group" aria-label={label}>
+                <div className="pf__body">{body}</div>
+                <div className="pf__foot">{foot}</div>
+            </div>
+        );
+
     return (
         <>
             <div className="pf" ref={wrapRef}>
@@ -396,9 +454,8 @@ export function PoolFilters({
                 >
                     <LineupIcon name="filter" size={20} />
                 </button>
-                {open && (
-                    <div className="pf__panel" ref={panelRef} role="group" aria-label={label}>
-                        <div className="pf__body">
+                {open && frame(
+                    <>
                             {sort?.options && (!picking || picking === 'Sort') && (
                                 <PickSort
                                     options={sort.options}
@@ -471,6 +528,37 @@ export function PoolFilters({
                                     setOpen={(o) => setPicking(o ? 'School' : null)}
                                 />
                             )}
+                            {extras.map((f) =>
+                                f.kind === 'list'
+                                    ? (!picking || picking === f.label) && (
+                                          <PickSeveral
+                                              key={f.label}
+                                              label={f.label}
+                                              options={f.options}
+                                              on={f.on}
+                                              pick={(v) => f.set(flip(f.on, v))}
+                                              open={picking === f.label}
+                                              setOpen={(o) => setPicking(o ? f.label : null)}
+                                          />
+                                      )
+                                    : !picking && (
+                                          <div className="pf__row" role="group" aria-label={f.label} key={f.label}>
+                                              <span>{f.label}</span>
+                                              <span className="pf__choices">
+                                                  {f.options.map((o) => (
+                                                      <button key={o.value} type="button" aria-label={o.name} aria-pressed={f.on.includes(o.value)} onClick={() => f.set(f.kind === 'one' ? (f.on.includes(o.value) ? [] : [o.value]) : flip(f.on, o.value))}>
+                                                          {o.short ?? o.name}
+                                                      </button>
+                                                  ))}
+                                              </span>
+                                          </div>
+                                      )
+                            )}
+                            {!picking && more && (
+                                <button type="button" className="pf__more" onClick={() => { setOpen(false); more.onOpen(); }}>
+                                    <LineupIcon name="more" size={16} /> {more.label}
+                                </button>
+                            )}
                             {!picking && (
                                 <div className={`pf__hide${injuredButton ? ' pf__hide--phone' : ''}`}>
                                     <span className="pf__injured">
@@ -479,8 +567,8 @@ export function PoolFilters({
                                     <InjurySwitches value={value} onChange={onChange} short />
                                 </div>
                             )}
-                        </div>
-                        <div className="pf__foot">
+                    </>,
+                    <>
                             {tags.length > 0 && (
                                 <button
                                     type="button"
@@ -489,6 +577,7 @@ export function PoolFilters({
                                         onChange(start);
                                         sort?.onChange(firstSort);
                                         event?.onChange('all');
+                                        for (const f of extras) if (f.on.length > 0) f.set([]);
                                     }}
                                 >
                                     Clear
@@ -497,8 +586,7 @@ export function PoolFilters({
                             <button type="button" className="pf__show" onClick={close}>
                                 Show {total.toLocaleString()} {total === 1 ? 'gymnast' : 'gymnasts'}
                             </button>
-                        </div>
-                    </div>
+                    </>
                 )}
             </div>
             {/* The menu shows what's on while it's open. Leaving these out keeps it from moving under your finger. */}

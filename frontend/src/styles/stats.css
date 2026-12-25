@@ -2,10 +2,10 @@
 .st-page .gt-top__title { flex: 0 1 auto; flex-wrap: nowrap; }
 .st-page .results-count { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 .st-page .gt-taken { margin-left: 0; }
-.st-note { margin: 0; font-size: 12px; color: var(--text-tertiary); }
+.st-note { margin: 0 0 8px; text-wrap: pretty; font-size: 12px; color: var(--text-tertiary); }
 
 /* The i that says where the data comes from sits right after the title. */
-.st-info { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -17px; padding: 0; border: 0; background: none; color: var(--text-tertiary); cursor: pointer; transform: translateY(3px); }
+.st-info { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -17px; padding: 0; border: 0; background: none; color: var(--text-tertiary); cursor: pointer; }
 .st-info:hover { color: var(--text-primary); }
 .st-sources { margin: 0; }
 .st-sources div { padding: 12px 0; border-bottom: 1px solid var(--border-default); }
@@ -22,8 +22,14 @@
 .st-table .st-blocks th { text-align: left; }
 .st-table .st-place { width: 28px; padding: 0 8px 0 0; font-size: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
 .st-table .st-who { text-align: left; white-space: normal; }
-.st-table .st-class { width: 60px; padding-right: 0; text-align: left; font-size: 14px; color: var(--text-tertiary); }
-.st-table .st-trend { width: 150px; padding-right: 0; }
+.st-table .st-class { width: 72px; padding-right: 0; text-align: left; font-size: 14px; color: var(--text-tertiary); }
+.st-table .st-trend { width: 176px; padding-right: 0; }
+.st-table td.st-trend { padding-left: 12px; }
+.st-table th.st-trend { padding-left: 15px; text-align: left; }
+.st-trend__both { display: flex; align-items: center; gap: 8px; }
+.st-trend__word { font-size: 12px; color: var(--text-secondary); }
+/* Small tablets: the word goes under the line, so names keep their room. */
+@media (max-width: 900px) { .st-table .st-trend { width: 114px; } .st-trend__both { flex-direction: column; align-items: flex-start; gap: 0; } .st-trend__word { padding-left: 3px; } }
 .st-table--one thead th { white-space: normal; line-height: 1.2; }
 .st-table .st-narrow { width: 104px; }
 .st-table tbody tr { cursor: pointer; }
@@ -44,7 +50,7 @@
 [data-theme=light] .st-page { --st-green: #1f6b4c; --st-green-soft: #1f6b4c; }
 .st-n--good { color: color-mix(in srgb, var(--st-green-soft) 62%, var(--text-secondary)); }
 .st-n--top { color: var(--st-green); }
-.st-line { display: block; margin-left: auto; fill: none; stroke: var(--text-tertiary); stroke-width: 1.5; overflow: visible; }
+.st-line { display: block; flex: none; fill: none; stroke: var(--text-tertiary); stroke-width: 1.5; overflow: visible; }
 
 /* ---- Picking a stat: plain text with an arrow, in the table's own heading ---- */
 .st-pick { display: inline-flex; }
@@ -59,6 +65,10 @@
 @media (min-width: 761px) {
   .st-page .gt-top { margin-bottom: 12px; }
   .st-table--all .st-first { padding-left: 32px; }
+  /* A line between the two stats, from their names down. */
+  .st-table--all .st-first ~ .st-first { position: relative; padding-left: 40px; }
+  .st-table--all .st-first ~ .st-first::before { content: ''; position: absolute; top: 0; bottom: -1px; left: 20px; width: 1px; background: var(--border); }
+  .st-table--all .st-blocks .st-first ~ .st-first::before { top: 10px; }
   .st-table tbody tr:hover { background: var(--surface); }
 }
 
@@ -81,7 +91,7 @@
   .st-table .st-pick--col .gds-dropdown__trigger { gap: 2px; padding: 0 0 0 4px; font-size: 14px; }
   .st-table .st-pick--col .gds-dropdown__trigger .gds-dropdown__icon { display: none; }
   .st-table .st-pick--col .gds-dropdown__trigger .gds-dropdown__label { font-size: 0; }
-  .st-table .st-pick--col .gds-dropdown__trigger .gds-dropdown__label::after { content: var(--short); font-size: 14px; }
+  .st-table .st-pick--col .gds-dropdown__trigger .gds-dropdown__label::after { display: block; content: var(--short); font-size: 14px; line-height: 1.2; white-space: pre-line; }
 }
 
 @media (max-width: 350px) {
@@ -94,4 +104,76 @@
   .st-n { min-width: 30px; padding-inline: 1px; letter-spacing: -0.05em; }
   .st-table--all :is(th, td):last-child { padding-left: 5px; }
   .st-th { padding-right: 1px; }
+}
+
+/* ---- More stats ---- */
+.st-more { gap: 8px; font-size: 14px; white-space: nowrap; }
+.st-extra__intro { margin: 0; font-size: 14px; color: var(--text-secondary); }
+.st-extra__title { margin: 8px 0 0; font-size: 14px; font-weight: 400; color: var(--text-tertiary); }
+.st-extra { display: grid; grid-template-columns: 20px 1fr 22px; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; font-size: 16px; color: var(--text-primary); cursor: pointer; }
+.st-extra:has(small) { padding: 12px 0; }
+.st-extra + .st-extra { border-top: 1px solid var(--border-soft); }
+.st-extra svg { color: var(--text-secondary); }
+.st-extra small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
+:is(.st-extra, .pf__body--full .pf__list) input[type='checkbox'] { appearance: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: pointer; }
+:is(.st-extra, .pf__body--full .pf__list) input[type='checkbox']:checked { border-color: var(--text-primary); background: var(--text-primary); }
+:is(.st-extra, .pf__body--full .pf__list) input[type='checkbox']:checked::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--bg-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.pf__more { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.pf__more:hover { color: var(--text-primary); }
+.st-n--word { padding-left: 0; font-family: inherit; letter-spacing: 0; }
+.st-table .gt-g__text:has(.st-about) { min-width: 0; }
+.st-table .st-about { display: flex; align-items: center; max-width: 340px; white-space: nowrap; font-size: 12px; line-height: 1.4; color: var(--text-tertiary); }
+.st-about > span + span::before { content: '\00a0\00b7\00a0'; }
+.st-about .st-about__major { overflow: hidden; text-overflow: ellipsis; }
+/* Phones: her name gets what the numbers leave, so nothing pushes the table past the screen. */
+@media (max-width: 760px) {
+  .gt-bar .st-more { width: auto; padding: 0 0 0 12px; border: 0; }
+  .st-table .st-who { width: 100%; max-width: 0; }
+  /* What was picked about her runs under the whole row, numbers too, so names keep their room. */
+  .st-table .st-facts td { padding-top: 5px; padding-bottom: 21px; }
+  .st-table .st-facts .st-who { position: relative; }
+  .st-table .st-about { position: absolute; left: 29px; bottom: 5px; width: calc(100vw - 96px); max-width: none; }
+  /* Four changes and a count: the count's column is as narrow as it can be. */
+  .st-table--count .st-n { padding-inline: 2px; }
+  .st-table--count :is(th, td):last-child .st-n { min-width: 0; }
+  .st-table--count th:last-child { font-size: 12px; }
+  .st-table--count.st-table--all :is(th, td):last-child { padding-left: 0; }
+  .st-table:is(.st-table--count, .st-table--one) .gt-g { gap: 5px; padding-right: 0; }
+  :is(.st-table--count, .st-table--one) .st-about { left: 28px; }
+}
+@media (max-width: 350px) { .st-table .st-about { left: 27px; width: calc(100vw - 64px); } }
+/* Computers have as many columns as she picked, so the line under a name gives way first. */
+@media (min-width: 761px) { .st-table--one:has(.st-about) .st-who { width: 30%; max-width: 0; } }
+@media (max-width: 760px) { .st-table--one .st-pick--col { padding-left: 4px; } }
+.st-about__transfer { display: inline-flex; align-items: center; gap: 4px; }
+.st-about > span + .st-about__transfer::before { margin-right: -4px; }
+
+/* The filters, as a page of their own on phones. */
+.pf__full { display: contents; }
+.gds-dialog .pf__body--full { flex: 1 0 auto; padding: 0; overflow: visible; }
+.pf__body--full .pf__row--open { background: var(--bg-2); }
+.pf__foot--full { position: sticky; bottom: 0; padding: 12px 0 0; background: var(--bg-2); }
+.pf__find { width: 100%; min-height: 44px; margin: 8px 0 4px; padding: 0 12px; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--surface); color: var(--text-primary); font: inherit; font-size: 16px; }
+.st-about .school-logo { margin-block: -2px; }
+
+/* Phones, All tab: the stat menu and More stats share a row, with the count under them. */
+.st-page .st-row { flex-wrap: wrap; justify-content: space-between; gap: 6px 4px; }
+.st-row .results-count { order: 1; flex: 0 0 100%; }
+.st-page .st-row .gds-dropdown__menu { left: 0; right: auto; }
+@media (max-width: 350px) {
+  .st-row .gds-dropdown__trigger { padding-inline: 10px; }
+  .st-row .gds-dropdown__trigger .gds-dropdown__icon { display: none; }
+}
+/* On phones every logo is 22px, but this one sits in a line of small text. */
+@media (max-width: 480px) { .st-about .school-logo:not(.school-logo--lg) { width: 16px !important; height: 16px !important; } }
+
+@media (min-width: 761px) {
+  .st-table--one .st-class { padding-right: 14px; }
+  /* Its words end where the table does. */
+  .st-page .st-more { margin-right: -12px; }
+}
+@media (max-width: 760px) {
+  .pf__body--full .pf__choices button { padding: 0 14px; }
+  .pf__body--full :is([aria-label='Class'], [aria-label='Division']) button { padding: 0 4px; }
+  .pf__body--full .pf__several { flex: none; }
 }

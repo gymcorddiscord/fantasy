@@ -6,7 +6,7 @@ vi.mock('../../frontend/src/lib/supabase', () => ({ supabase: {} }));
 const { buildRows, sortRows } = await import('../../frontend/src/lib/seasonStats');
 const { summarizeScores } = await import('../../frontend/src/lib/gymnastScores');
 
-const gymnast = (id: number, nqs: number | null = null) => ({ id, firstName: 'G', lastName: String.fromCharCode(64 + id), eventNqs: { vault: nqs, bars: null, beam: null, floor: null } }) as Gymnast;
+const gymnast = (id: number, nqs: number | null = null) => ({ id, firstName: 'G', lastName: String.fromCharCode(64 + id), team: { id: id === 5 ? 2 : 1 }, eventNqs: { vault: nqs, bars: null, beam: null, floor: null } }) as Gymnast;
 const season = (events: number[][], days = 4, teamMeets: number | null = 5): GymnastSeason => ({ events: events.map(summarizeScores), nqs: [null, null, null, null], days, teamMeets });
 const club = { level: '10', season: 2026, sourceUrl: '', events: Object.fromEntries(['vault', 'bars', 'beam', 'floor'].map((e) => [e, { nqs: null, average: 9.99, last: 9.9, meets: 3 }])) } as any;
 
@@ -57,4 +57,23 @@ it('puts January after December when sorting by training', () => {
     const rows = build(new Map([[1, [12, null, null, null]], [2, [1, null, null, null]], [5, [9, 9, null, null]]]));
     expect(order({ stat: 'training', event: 0, dir: 'desc' }, rows).slice(0, 3)).toEqual([2, 1, 5]);
     expect(order({ stat: 'training', event: 'all', dir: 'desc' }, rows).slice(0, 3)).toEqual([5, 2, 1]);
+});
+
+it('ranks each school on its own, from 3 scores up', () => {
+    const scores = (...xs: number[]) => season([xs, [], [], []]);
+    const who = [1, 2, 3, 4, 5].map((id) => gymnast(id));
+    const by = new Map([[1, scores(9.8, 9.8, 9.8)], [2, scores(9.9, 9.9, 9.9)], [3, scores(10, 10)], [5, scores(9.7, 9.7, 9.7)]]);
+    const rows = buildRows(who, 2026, { gymnasts: by, training: new Map() }, new Map(), new Map());
+    // 3 has the best average but only two scores, and 5 is alone at her school.
+    expect([1, 2, 3, 4, 5].map((id) => rows.get(id)!.values.teamRank[0])).toEqual([2, 1, null, null, 1]);
+    // The best place comes first.
+    expect(order({ stat: 'teamRank', event: 0, dir: 'desc' }, rows).slice(0, 3)).toEqual([2, 5, 1]);
+});
+
+it('shows how much she improved, and only a dash if she didn\u2019t', () => {
+    const by = new Map([[1, season([[9.7, 9.7, 9.9, 9.9], [9.9, 9.9, 9.7, 9.7], [9.8, 9.8, 9.8, 9.8], [9.9]])]]);
+    const one = buildRows([gymnast(1)], 2026, { gymnasts: by, training: new Map() }, new Map(), new Map()).get(1)!;
+    expect(one.values.improving[0]).toBeCloseTo(0.2);
+    expect(one.values.improving.slice(1)).toEqual([null, 0, null]);
+    expect(one.all.improving).toBe(1);
 });

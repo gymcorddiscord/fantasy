@@ -44,3 +44,38 @@ export function useGymnastFacts(gymnastId: number | undefined): GymnastFacts | n
     }, [gymnastId, user?.id]);
     return facts;
 }
+
+/** What the stats page shows and filters by. */
+export interface PageFacts {
+    /** Her home state, or her country if she isn't from the US. */
+    home: string | null;
+    abroad: boolean;
+    elite: boolean;
+    major: string | null;
+}
+
+let everyone: Promise<ReadonlyMap<number, PageFacts>> | null = null;
+
+/** Everyone's facts at once, loaded only when someone asks for them. */
+export function loadAllFacts(): Promise<ReadonlyMap<number, PageFacts>> {
+    everyone ??= (async () => {
+        // The database sends at most 1,000 rows at a time.
+        const pages = await Promise.all(
+            [0, 1000].map((from) => supabase.from('gymnast_facts').select('gymnast_id, home_state, home_country, elite, major').order('gymnast_id').range(from, from + 999))
+        );
+        for (const { error } of pages) if (error) throw error;
+        return new Map(
+            pages.flatMap(({ data }) =>
+                data!.map((f): [number, PageFacts] => [
+                    f.gymnast_id,
+                    { home: f.home_state ?? f.home_country?.replace(/ \(.*/, '') ?? null, abroad: !f.home_state && Boolean(f.home_country), elite: f.elite, major: f.major }
+                ])
+            )
+        );
+    })();
+    // A failed load must not be remembered.
+    everyone.catch(() => {
+        everyone = null;
+    });
+    return everyone;
+}
