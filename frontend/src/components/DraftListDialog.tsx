@@ -54,7 +54,7 @@ const phoneGuideSteps = (statsHidden: boolean): TourStep[] => [
     {
         targets: ['.gds-dialog__actions .gds-button'],
         title: 'Put them in order',
-        body: 'Tap Done to see your list, top choice first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
+        body: 'Tap Done with draft list to see it, top choice first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
     }
 ];
 
@@ -135,7 +135,7 @@ export function RankNumber({ rank, count, name, onMove }: { rank: number; count:
 }
 
 /** "Added Fay Hale to spot 16", where the number is a box to type another spot in. */
-export function AddedSpot({ g, rank, count, onMove }: { g: Gymnast; rank: number; count: () => number; onMove: (to: number) => void }) {
+export function AddedSpot({ g, rank, count, onMove, onUndo }: { g: Gymnast; rank: number; count: () => number; onMove: (to: number) => void; onUndo?: () => void }) {
     const [moved, setMoved] = useState(false);
     return (
         <span className="spot" style={rankRoom(count())}>
@@ -144,6 +144,11 @@ export function AddedSpot({ g, rank, count, onMove }: { g: Gymnast; rank: number
             </span>{' '}
             <span className="spot__place">
                 to spot <RankNumber key={g.id} rank={rank} count={count} name={fullName(g)} onMove={(to) => (setMoved(true), onMove(to))} />
+                {onUndo && (
+                    <button type="button" className="spot__undo" onClick={onUndo}>
+                        Undo
+                    </button>
+                )}
             </span>
         </span>
     );
@@ -474,11 +479,18 @@ export function DraftListDialog({
         status = (
             <>
                 {note.added ? (
-                    <AddedSpot key={note.added.id} g={note.added} rank={list!.indexOf(note.added) + 1} count={() => listRef.current.length} onMove={(to) => placeAdded(note.added!, to)} />
+                    <AddedSpot
+                        key={note.added.id}
+                        g={note.added}
+                        rank={list!.indexOf(note.added) + 1}
+                        count={() => listRef.current.length}
+                        onMove={(to) => placeAdded(note.added!, to)}
+                        onUndo={note.undo && (() => change(note.undo!))}
+                    />
                 ) : (
                     <span>{note.text}</span>
                 )}
-                {note.undo && (
+                {note.undo && !note.added && (
                     <button type="button" onClick={() => change(note.undo!)}>
                         Undo
                     </button>
@@ -519,7 +531,7 @@ export function DraftListDialog({
                     <div className="dl-status" role="status">
                         {status}
                     </div>
-                    {saveState === 'failed' ? <Button onClick={save}>Try again</Button> : <Button disabled={closing} onClick={close}>{closing ? 'Saving' : 'Done'}</Button>}
+                    {saveState === 'failed' ? <Button onClick={save}>Try again</Button> : <Button disabled={closing} onClick={close}>{closing ? 'Saving' : 'Done with draft list'}</Button>}
                 </>
             }
         >

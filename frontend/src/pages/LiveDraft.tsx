@@ -1096,10 +1096,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                 next.splice(before === undefined ? next.length : next.indexOf(before), 0, added.id);
                                 draft.setList(next);
                             }}
+                            onUndo={() => toggleList(added)}
                         />
-                        <button type="button" onClick={() => toggleList(added)}>
-                            Undo
-                        </button>
                     </div>
                 </div>
             )}

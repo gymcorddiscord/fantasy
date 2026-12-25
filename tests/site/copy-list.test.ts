@@ -104,14 +104,14 @@ test('the spot and Undo stay side by side, however long the name is', async ({ v
     await page.getByRole('button', { name: 'Add gymnasts' }).click();
     await page.getByRole('button', { name: /^Add [A-Z]/ }).nth(2).click();
     const middle = (selector: string) => page.locator(selector).evaluate((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
-    for (const name of ['Oaklie Deputy', 'Maximiliana Featherstonehaugh-Montgomery']) {
+    for (const name of ['Oaklie Deputy', 'Charlotte Featherstone', 'Maximiliana Featherstonehaugh-Montgomery']) {
         // Only on screen: the other tests share these gymnasts.
         await page.locator('.spot__who b').evaluate((e, n) => (e.textContent = n), name);
-        expect(Math.abs((await middle('.spot .dl-rank')) - (await middle('.dl-status > button')))).toBeLessThan(1);
+        expect(Math.abs((await middle('.spot .dl-rank')) - (await middle('.spot__undo')))).toBeLessThan(1);
         await fitsAcross(page);
     }
     // Typing a spot doesn't move Undo.
-    const left = () => page.locator('.dl-status > button').evaluate((e) => Math.round(e.getBoundingClientRect().left));
+    const left = () => page.locator('.spot__undo').evaluate((e) => Math.round(e.getBoundingClientRect().left));
     const before = await left();
     await page.locator('.spot .dl-rank').click();
     await expect(page.locator('.spot input')).toBeVisible();
