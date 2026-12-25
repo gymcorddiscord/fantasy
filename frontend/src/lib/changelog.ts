@@ -105,6 +105,16 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.184', date: '2026-12-25', changes: [
+        'Gymnast stats has Change view: tick what you want to see, and the table changes as you go. Your picks are still there next time.',
+        'On a computer, up to four stats fit side by side for every event. Tap Reset view to go back to how it started.',
+        'Green now marks a score of 9.9 or higher, or 9.95 for a season high. Competing in every meet is green too.',
+        'Search for two names with a comma, like Chio, Blakely, to see them side by side.',
+        'Tap the i beside the title to see what each stat means.'
+    ], designFixes: [
+        'The headings on Gymnast stats stay in view while you scroll.',
+        'The two Hide injured switches now say that on means hidden.'
+    ] },
     { version: 'v0.3.183', date: '2026-12-25', changes: [
         'The gymnast filters have a page for schools and conferences. You can search it and pick as many as you like.',
         'Pick the SEC and Utah, and you see both. Before, a conference hid every school outside it.',

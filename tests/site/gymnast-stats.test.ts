@@ -4,10 +4,25 @@ import { expect, fitsAcross, test } from './fixtures';
 
 const row = (page: any, name: string) => page.getByRole('row').filter({ has: page.getByRole('button', { name: `View performance detail for ${name}`, exact: true }) });
 
+/** Shows one stat for every event: in the stat menu on phones, and in place of NQS under Change view on computers. */
 const pick = async (page: any, stat: string, isMobile: boolean) => {
-    const menu = page.getByRole('group', { name: isMobile ? 'Stat' : 'First stat', exact: true });
-    await menu.getByRole('button').first().click();
-    await menu.getByRole('option', { name: stat, exact: true }).click();
+    if (isMobile) {
+        const menu = page.getByRole('group', { name: 'Stat', exact: true });
+        await menu.getByRole('button').first().click();
+        await menu.getByRole('option', { name: stat, exact: true }).click();
+        return;
+    }
+    const view = await changeView(page);
+    for (const [name, on] of [[stat, true], ['Average', false], ['NQS', false]] as const) await view.getByRole('checkbox', { name, exact: true }).setChecked(on);
+    await page.getByRole('button', { name: 'Change view' }).click();
+};
+const changeView = async (page: any) => {
+    await page.getByRole('button', { name: 'Change view' }).click();
+    return page.getByRole('dialog', { name: 'Change view' }).or(page.getByRole('region', { name: 'Change view' }));
+};
+const openEvent = (page: any, event: string) => {
+    const tabs = page.locator('.gt-bar .gds-segmented');
+    return tabs.getByRole('tab', { name: event }).or(tabs.getByRole('button', { name: event })).or(tabs.getByRole('radio', { name: event })).first().click();
 };
 const nameOf = async (db: any, id: number) => (await db.query(`select first_name || ' ' || last_name as name from gymnasts where id = $1`, [id])).rows[0].name;
 const heading = (page: any, name: string) => page.getByRole('columnheader', { name });
@@ -29,14 +44,14 @@ test('picking a stat shows it on every event, sorts by it, and is remembered', a
     await expect(heading(page, 'Beam').first()).toHaveAttribute('aria-sort', 'ascending');
     await expect(page.locator('tbody tr').first().locator('td').first()).not.toHaveText('1');
     await page.reload();
-    await expect(page.getByRole('group', { name: isMobile ? 'Stat' : 'First stat', exact: true })).toContainText('Season high');
+    await expect(isMobile ? page.getByRole('group', { name: 'Stat', exact: true }) : page.locator('.st-blocks')).toContainText('Season high');
 });
 
 test('one event shows its stats side by side, and only gymnasts who do it', async ({ visit, db, isMobile }) => {
     const { rows: [n] } = await db.query(`select count(*)::int as all from gymnasts where active and injury_status is distinct from 'long_term'`);
     const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
-    await page.locator('.gt-bar .gds-segmented').getByRole('tab', { name: 'BB' }).or(page.locator('.gt-bar .gds-segmented').getByRole('button', { name: 'BB' })).or(page.locator('.gt-bar .gds-segmented').getByRole('radio', { name: 'BB' })).first().click();
-    for (const name of [isMobile ? 'Avg' : 'Average', 'NQS', 'High']) await expect(heading(page, name)).toBeVisible();
+    await openEvent(page, 'BB');
+    for (const name of ['Average', 'NQS', 'Season high']) await expect(heading(page, name).first()).toBeVisible();
     await expect.poll(async () => Number((await page.locator('.results-count').innerText()).replace(',', '').match(/^\d+/)![0])).toBeLessThanOrEqual(n.all);
     const { rows: [top] } = await db.query(`select m.average_score::float as average, (select count(*) from gymnast_event_scores_all s where s.gymnast_id = m.gymnast_id and s.event = 'beam' and s.season_year = 2026 and s.score >= 9.9)::int as best
         from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
@@ -57,16 +72,18 @@ test('the i says where the data comes from, and training stays out until there i
     const me = await addPlayer(db, 'Member');
     let page = await visit('/gymnasts', me);
     const sources = async () => {
-        await page.getByRole('button', { name: 'Where the data comes from' }).click();
+        await page.getByRole('button', { name: 'About these stats' }).click();
         await expect(page.getByRole('dialog')).toContainText('Road to Nationals');
     };
     await sources();
     await expect(page.getByRole('dialog')).not.toContainText('Fall training');
     await fitsAcross(page);
     await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-    await page.getByRole('group', { name: isMobile ? 'Stat' : 'First stat', exact: true }).getByRole('button').first().click();
-    await expect(page.getByRole('option', { name: 'Median' })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Spotted training' })).toHaveCount(0);
+    if (isMobile) await page.getByRole('group', { name: 'Stat', exact: true }).getByRole('button').first().click();
+    else await changeView(page);
+    const choice = (name: string) => page.getByRole(isMobile ? 'option' : 'checkbox', { name });
+    await expect(choice('Median')).toBeVisible();
+    await expect(choice('Spotted training')).toHaveCount(0);
 
     await db.query('insert into gymnast_training (gymnast_id, season_year, vault, beam) values (7, 2027, 10, 12)');
     try {
@@ -258,14 +275,14 @@ test('the top of the page is short, and nothing in it wraps or overlaps', async 
         expect(search.y).toBeGreaterThanOrEqual(title.y + title.height);
         if (isMobile) {
             expect(events.width, `the events fill the line at ${width}`).toBeGreaterThan(width - 40);
-            expect((await top('.results-row')).height, `the stat, More stats and the count stay on two lines at ${width}`).toBeLessThanOrEqual(75);
+            expect((await top('.results-row')).height, `the stat, Change view and the count stay on two lines at ${width}`).toBeLessThanOrEqual(75);
             expect(table.y - title.y, `the table starts high up at ${width}`).toBeLessThan(265);
         }
         await fitsAcross(page);
     }
 });
 
-test('what you turn on under More stats shows on the page, becomes a filter, and is remembered', async ({ visit, db, isMobile }) => {
+test('what you tick under Change view shows on the page, becomes a filter, and is remembered', async ({ visit, db, isMobile }) => {
     const name = await nameOf(db, 7);
     await db.query('delete from gymnast_facts');
     await db.query(`insert into gymnast_facts (gymnast_id, home_state, elite, major) values (7, 'Texas', true, 'Made-up studies')`);
@@ -273,20 +290,17 @@ test('what you turn on under More stats shows on the page, becomes a filter, and
         const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
         const filters = page.getByRole('group', { name: 'More filters' });
         const openFilters = () => page.getByRole('button', { name: /^More filters/ }).click();
+        const close = () => (isMobile ? page.getByRole('dialog').getByRole('button', { name: 'Done' }).click() : page.keyboard.press('Escape'));
         await openFilters();
         await expect(filters.getByRole('group', { name: 'Elite' })).toHaveCount(0);
         if (isMobile) expect((await page.getByRole('dialog').boundingBox())!.width).toBe(page.viewportSize()!.width);
         await fitsAcross(page);
-        await filters.getByRole('button', { name: 'More stats' }).click();
-
-        const dialog = page.getByRole('dialog');
-        for (const stat of [/^School rank/, /^Has competed elite/, /^Home state or country/]) await dialog.getByRole('checkbox', { name: stat }).check();
+        await (isMobile ? page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click() : page.keyboard.press('Escape'));
+        const view = await changeView(page);
+        for (const about of ['Elite', 'Home']) await view.getByRole('checkbox', { name: about }).check();
         await fitsAcross(page);
-        await dialog.getByRole('button', { name: 'Done' }).click();
-        // It shows right away: beside the first stat, or in its place on phones.
-        const shown = page.getByRole('group', { name: isMobile ? 'Stat' : 'Second stat', exact: true });
-        await expect(shown).toContainText('School rank');
-        await expect(page.locator('tbody .st-n').filter({ hasText: /^#1$/ }).first()).toBeVisible();
+        await close();
+        await expect(view).toHaveCount(0);
         await fitsAcross(page);
 
         await openFilters();
@@ -296,18 +310,88 @@ test('what you turn on under More stats shows on the page, becomes a filter, and
         await expect(row(page, name)).toContainText(isMobile ? 'TX' : 'Texas');
 
         await page.reload();
-        await expect(shown).toContainText('School rank');
+        await expect(page.locator('.st-about').first()).toContainText('Elite');
 
-        // Turning a stat off takes its filter away too.
+        // Unticking takes its filter away too.
         await openFilters();
         await filters.getByRole('button', { name: 'Elite', exact: true }).click();
         await filters.getByRole('button', { name: /^Show / }).click();
-        await page.getByRole('button', { name: 'More stats' }).click();
-        await dialog.getByRole('checkbox', { name: /^Has competed elite/ }).uncheck();
-        await dialog.getByRole('button', { name: 'Done' }).click();
+        await (await changeView(page)).getByRole('checkbox', { name: 'Elite' }).uncheck();
+        await close();
         await expect(page.getByRole('button', { name: /^Remove filter: / })).toHaveCount(0);
         await expect(page.locator('tbody tr').nth(1)).toBeVisible();
     } finally {
         await db.query('delete from gymnast_facts where gymnast_id = 7');
     }
+});
+
+test('Change view only takes what fits, keeps the order explained, and resets', async ({ visit, db, isMobile }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    if (isMobile) await openEvent(page, 'BB');
+    else await page.setViewportSize({ width: 1440, height: 900 });
+    const view = await changeView(page);
+    const box = (name: string) => view.getByRole('checkbox', { name, exact: true });
+    if (!isMobile) for (const name of ['Meets competed', 'School rank']) await box(name).check();
+    await expect(view.getByText(/^4 of 4\. /)).toBeVisible();
+    await expect(box('Median')).toBeDisabled();
+    await fitsAcross(page);
+    // Unticking what the list is sorted by sorts it by the first stat left.
+    await box('Average').uncheck();
+    await expect(box('Median')).toBeEnabled();
+    const sorted = page.locator('th[aria-sort]');
+    await expect(sorted).toHaveCount(1);
+    await view.getByRole('button', { name: 'Reset view' }).click();
+    await expect(box('Average')).toBeChecked();
+    await expect(view.getByRole('button', { name: 'Reset view' })).toHaveCount(0);
+    if (!isMobile) await expect(page.locator('.st-blocks th')).toHaveText(['Average', 'NQS']);
+});
+
+test('on computers the view fits at every width', async ({ visit, db, isMobile }) => {
+    test.skip(isMobile, 'Phones have their own layout.');
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    for (const event of ['All', 'BB']) {
+        await openEvent(page, event);
+        const view = await changeView(page);
+        for (const width of [1440, 1180, 1024, 800]) {
+            await page.setViewportSize({ width, height: 800 });
+            await fitsAcross(page);
+            const name = (await page.locator('.st-who .gt-g__name').first().boundingBox())!;
+            expect(name.height, `names stay on one line at ${width}`).toBeLessThan(30);
+        }
+        await page.keyboard.press('Escape');
+        await expect(view).toHaveCount(0);
+    }
+});
+
+test('the headings stay in sight while the list scrolls', async ({ visit, db }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await expect(page.locator('tbody tr').nth(30)).toBeVisible();
+    for (const event of ['All', 'BB']) {
+        await openEvent(page, event);
+        for (const y of [1200, 700]) {
+            await page.evaluate((to: number) => window.scrollTo(0, to), y);
+            // Nothing lies over them: not the header, not a row.
+            await expect.poll(() => page.evaluate(() => {
+                const box = [...document.querySelectorAll('.st-table thead th:last-child')].at(-1)!.getBoundingClientRect();
+                const at = (dy: number) => Boolean(document.elementFromPoint(box.left + box.width / 2, dy)?.closest('.st-table thead'));
+                return at(box.top + 3) && at(box.bottom - 3);
+            }), { message: `${event} at ${y}` }).toBe(true);
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+    }
+});
+
+test('two names with a comma show both gymnasts', async ({ visit, db }) => {
+    const { rows } = await db.query(`select min(id) as id, last_name from gymnasts where active and injury_status = 'healthy' group by last_name having count(*) = 1 order by last_name limit 2`);
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await page.getByRole('searchbox', { name: 'Search gymnasts or schools' }).fill(rows.map((r: any) => r.last_name).join(', '));
+    for (const r of rows) await expect(row(page, await nameOf(db, r.id))).toHaveCount(1);
+});
+
+test('every meet is green, and nothing below it is', async ({ visit, db, isMobile }) => {
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await pick(page, isMobile ? 'Meets competed %' : 'Meets competed', isMobile);
+    const cells = page.locator('tbody .st-n').filter({ hasText: /^\d+%?$/ });
+    await expect(cells.first()).toBeVisible();
+    for (const [text, green] of await cells.evaluateAll((all: Element[]) => all.slice(0, 200).map((e) => [e.textContent!.replace('%', ''), e.classList.contains('st-n--top')] as const))) expect(green, text).toBe(text === '100');
 });
