@@ -27,6 +27,7 @@ import { OutageNotice } from './components/OutageNotice';
 import { ClosedBar, SiteClosed } from './components/SiteClosed';
 import { startSiteSwitch, useReopenings, useSiteSwitch } from './lib/siteSwitch';
 import { refreshAll } from './lib/refresh';
+import { useBackButtonTidy } from './lib/backButton';
 
 const Home = lazyPage(() => import('./pages/Home'), 'Home');
 const Gymnasts = lazyPage(() => import('./pages/Gymnasts'), 'Gymnasts');
@@ -233,6 +234,7 @@ function ShellModals() {
 const ALWAYS_OPEN = ['/why', '/faq', '/feedback', '/credits', '/updates', '/add-to-phone'];
 
 function Shell() {
+    useBackButtonTidy();
     const { user, loading } = useAuth();
     const { pathname } = useLocation();
     const signedIn = Boolean(user);
