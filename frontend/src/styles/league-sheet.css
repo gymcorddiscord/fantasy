@@ -96,6 +96,9 @@
     .app-header--authed .gds-app-header__row:has(.gds-league-switcher) > .gds-app-header__logo-link { display: none; }
     .app-header--authed .gds-app-header__actions { margin-left: auto; }
     .app-header--authed .gds-league-switcher { min-height: 56px; margin-left: -12px; padding: 6px 6px 6px 16px; gap: 4px; }
+    .app-header--authed .logo-switcher { margin-left: 0; }
+    .app-header--authed .logo-switcher__logo { left: 4px; }
+    .app-header--authed .logo-switcher .gds-league-switcher { padding-left: 56px; }
     /* The week sits in the middle of the screen, whatever is on either side of it. */
     .app-header--authed .gds-app-header__row:has(.gds-week-switcher-root) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr); }
     .app-header--authed .gds-app-header__row > .gds-league-switcher-root { justify-self: start; }

@@ -390,16 +390,28 @@ export function AppHeader() {
     // Joining is a one-off flow, so its header leaves out the league switcher.
     const joining = location.pathname.startsWith('/join');
 
+    const switcher = <LeagueSwitcher leagues={menuLeagues} activeLeagueId={draftRoomId} onChange={handleLeagueChange} />;
+    const canSwitch = !joining && myLeagues.length > 0;
+
     return (
-        <div className={`app-header--authed${draftRoomId ? '' : ' app-header--no-league'}`} onClickCapture={openLeagueSheet}>
+        <div className="app-header--authed" onClickCapture={openLeagueSheet}>
             {leagueSheet(draftRoomId)}
             <header className="gds-app-header">
                 <div className="gds-app-header__row">
-                    <Link to="/home" className="gds-app-header__logo-link">
-                        <Logo />
-                    </Link>
-                    {!joining && myLeagues.length > 0 && (
-                        <LeagueSwitcher leagues={menuLeagues} activeLeagueId={draftRoomId} onChange={handleLeagueChange} />
+                    {canSwitch && !draftRoomId ? (
+                        // Outside a league there's no league icon to show, so the logo opens the list.
+                        // The switcher can't hold a logo itself, so it's drawn on top of the button.
+                        <div className="logo-switcher">
+                            {switcher}
+                            <span className="logo-switcher__logo" aria-hidden="true"><Logo /></span>
+                        </div>
+                    ) : (
+                        <>
+                            <Link to="/home" className="gds-app-header__logo-link">
+                                <Logo />
+                            </Link>
+                            {canSwitch && switcher}
+                        </>
                     )}
                     <div className="gds-app-header__actions">
                         <AccountMenu {...account} />

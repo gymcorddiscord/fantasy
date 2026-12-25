@@ -186,7 +186,7 @@ input, select, textarea {
     }
     /* League switcher: keep the team-color badge (still identifies which
        league at a glance) and chevron, drop the team/league name text. */
-    .app-header--authed:not(.app-header--no-league) .gds-league-switcher__text {
+    .app-header--authed .gds-league-switcher__text {
         /* Out of sight, but screen readers still say which league it is. */
         position: absolute;
         width: 1px;
@@ -2464,8 +2464,12 @@ html { overscroll-behavior-y: none; }
 .error-page h1 { margin: 0; font-size: 24px; }
 .error-page p { margin: 0 0 8px; color: var(--text-secondary); }
 
-/* Outside a league the switcher has no badge, so phones need its words. */
-.app-header--no-league .gds-league-switcher__text { display: flex; }
+/* Outside a league the logo opens the league list. It lies on top of the switcher's button, where the league icon
+   goes inside a league. Its words are for screen readers. */
+.logo-switcher { position: relative; flex: none; margin-left: -6px; }
+.logo-switcher__logo { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.logo-switcher .gds-league-switcher { min-height: 48px; padding-left: 52px; }
+.logo-switcher .gds-league-switcher__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* The scoreboard amber is too pale to read on the light theme's cards. */
 [data-theme='light'] :is(.lb-board, .lb-weekwin, .tr-clock__left, .tr-chip, .hm-lock__time) { --scoreboard-glow: #b45309; }
 [data-theme='light'] .lb-board * { text-shadow: none; }
