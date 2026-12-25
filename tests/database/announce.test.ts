@@ -50,14 +50,31 @@ describe('announcing a league on Discord', () => {
         await expect(begin(host)).rejects.toThrow('switched off');
     });
 
-    it('allows 3 posts a day per host, and more the next day', async () => {
-        for (let i = 0; i < 3; i++) {
+    it('allows 5 posts in 24 hours per host, and says how long to wait', async () => {
+        for (let i = 0; i < 5; i++) {
+            await t.setNow(`2026-12-28T1${i + 2}:00:00Z`);
             const { id } = await newLeague();
             await begin(host, { id });
             await posted(id);
         }
-        await expect(begin(host)).rejects.toThrow('as many leagues as you can today');
-        await t.setNow('2026-12-29T17:01:00Z');
+        await t.setNow('2026-12-28T17:00:30Z');
+        await expect(begin(host)).rejects.toThrow('You can post to Discord 5 times in any 24 hours, and you\'ve reached that limit. You can post again in about 19 hours.');
+        await t.setNow('2026-12-29T11:15:30Z');
+        await expect(begin(host)).rejects.toThrow('again in about 45 minutes.');
+        await t.setNow('2026-12-29T12:01:00Z');
+        await begin(host);
+    });
+
+    it('the site owner has no limit, and doesn’t use up everyone’s total', async () => {
+        const owner = await addPlayer(t.db, 'Owner', { admin: true });
+        await t.db.query('delete from site_owner');
+        await t.db.query('insert into site_owner (user_id) values ($1)', [owner.id]);
+        await t.db.query('update discord_settings set posts_per_day = 1');
+        for (let i = 0; i < 25; i++) {
+            const { id } = await addLeague(t.db, owner, { draft_style: 'previously_drafted' });
+            await begin(owner, { id });
+            await posted(id);
+        }
         await begin(host);
     });
 

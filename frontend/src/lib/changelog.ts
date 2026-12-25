@@ -40,6 +40,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.193', date: '2026-12-25', changes: [
         'A league\u2019s draft pool can be a list of gymnasts. Its draft list, waivers and trades show only those.'
     ] },
+    { version: 'v0.3.190', date: '2026-12-25', changes: [
+        'League hosts can now post to Discord 5 times in any 24 hours, up from 3. If you reach the limit, the site tells you how long to wait.'
+    ] },
     { version: 'v0.3.189', date: '2026-12-25', designFixes: [
         'In a live draft, the menu for average, NQS or season high stays beside the scoring potential, also on narrow screens.',
         'In a live draft on a phone, a long team name no longer pushes the team menu off the screen.',
