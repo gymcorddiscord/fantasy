@@ -334,6 +334,8 @@ export function ViewLeague() {
                         </div>
                     </aside>
                 )}
+                {/* The live draft part below may open with its guide, so other tips wait for it. */}
+                {liveDraft && draftPending && !teamsTried && <span data-guide-next hidden />}
                 {liveDraft && draftPending && teamsTried && (
                     <DraftWaiting key={membership.id} membership={membership} teams={teams} isHost={isCommish} joined={joined} onMakeList={() => setDraftListOpen(true)} onDone={reloadMembership} list={draftList} group={<><AnnounceReminder membership={membership} />{groupCards}</>} />
                 )}
