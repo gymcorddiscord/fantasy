@@ -63,3 +63,15 @@ it('a pool that is too small says what would fit', () => {
     expect(checkPool('freshmen', everyone, { rosterSize: 7, countScore: 5, teams: 3 }).warning).toBe('That leaves nobody to pick up on waivers.');
     expect(checkPool('freshmen', everyone, { rosterSize: 7, countScore: 5, teams: 0 }).warning).toBeNull();
 });
+
+it('a list of gymnasts leaves in only those, with the other parts on top', () => {
+    const [a, b, c] = [g(1), g(9), g(1, 'FR')];
+    const list = `only:${a.id},${c.id}`;
+    expect([a, b, c].map((x) => inPool(x, list))).toEqual([true, false, true]);
+    expect([a, b, c].map((x) => inPool(x, `freshmen+${list}`))).toEqual([false, false, true]);
+    expect([list, `freshmen+one_per_school+${list}`].map((l) => joinParts(partsOf(l)))).toEqual([list, `freshmen+one_per_school+${list}`]);
+    expect(poolLabel(list)).toBe('A list of 2 gymnasts');
+    expect(poolRule(`${list}+one_per_school`)).toBe('This league’s draft pool is a list of 2 gymnasts, and each team can have one gymnast per school');
+    expect(poolWords(`freshmen+conference:SEC+${list}`)).toBe('SEC freshmen only, from a list of 2 gymnasts');
+    expect(checkPool(list, [a, b, c], { rosterSize: 5, countScore: 1, teams: 2 }).text).toBe('There are only 2 gymnasts, and 2 teams of 5 need 10.');
+});

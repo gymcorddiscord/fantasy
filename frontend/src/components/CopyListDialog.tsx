@@ -63,7 +63,7 @@ export function CopyListDialog({ others, list, poolLimit, onCopy, onClose }: { o
                 {(outside > 0 || already > 0) && (
                     <p className="tr-fine">
                         {already > 0 && `${already} ${already === 1 ? 'is' : 'are'} already on your list. `}
-                        {outside > 0 && `${outside} can’t be drafted here, because this league is ${poolWho(poolLimit)}.`}
+                        {outside > 0 && `${outside} can’t be drafted here, because this league’s draft pool is ${poolWho(poolLimit)}.`}
                     </p>
                 )}
             </div>

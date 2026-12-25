@@ -56,7 +56,7 @@ test('only gymnasts this league can draft are copied', async ({ visit, db }) => 
     await db.query('update leagues set pool_limit = $2 where id = $1', [to.id, `conference:${conference}`]);
     const page = await visit(`/leagues/${to.host.id}`, me);
     await page.getByRole('button', { name: 'Copy a list from another team' }).click();
-    await expect(page.getByText(`${12 - allowed.length} can’t be drafted here, because this league is ${conference} only.`)).toBeVisible();
+    await expect(page.getByText(`${12 - allowed.length} can’t be drafted here, because this league’s draft pool is ${conference} only.`)).toBeVisible();
     await page.getByRole('button', { name: /^Copy \d+ gymnasts?$/ }).click();
     await expect.poll(() => ids(db, to.host.id)).toEqual(allowed);
 });

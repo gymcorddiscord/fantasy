@@ -172,3 +172,37 @@ test('combined limits read well everywhere, and turning them off clears them', a
     await settings.getByRole('button', { name: 'Save changes' }).click();
     await expect.poll(async () => (await db.query('select pool_limit from leagues where id = $1', [league.id])).rows[0].pool_limit).toBeNull();
 });
+
+test('a league with a list of gymnasts shows only those, and says so', async ({ visit, db }, info) => {
+    const list = Array.from({ length: 30 }, (_, i) => 4 + i * 2);
+    const only = `only:${list.join(',')}`;
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2026-12-30T17:00:00Z', roster_size: 10, up_count: 5, count_score: 3, pool_limit: only });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 4, 1), ($1, 5, 2)', [league.host.id]);
+    const join = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Second'));
+    await join.getByText('Scoring and rules').click();
+    await expect(join.getByText('A list of 30 gymnasts')).toBeVisible();
+    if (SHOTS) await join.screenshot({ path: `${SHOTS}/${info.project.name}-10-list-join.png` });
+
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await expect(page.getByText('This league’s draft pool is a list of 30 gymnasts, so 1 gymnast from your list isn’t shown.')).toBeVisible();
+    await page.getByRole('button', { name: 'Add gymnasts' }).click();
+    const picker = page.locator('.dl-find');
+    await expect(picker.getByText('This league’s draft pool is a list of 30 gymnasts.')).toBeVisible();
+    await picker.getByPlaceholder('Search by name or school').fill('Ada Archer');
+    await expect(picker.getByText('Ada Archer')).toHaveCount(0);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-11-list-picker.png` });
+
+    // Changing something else keeps the list, and off and on again brings it back.
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/info?settings=league`);
+    const settings = page.getByRole('dialog');
+    await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
+    await expect(settings.getByText('Only 30 gymnasts from this league’s list can be drafted.')).toBeVisible();
+    await settings.getByLabel('Limit who can be drafted').uncheck();
+    await settings.getByLabel('Limit who can be drafted').check();
+    await expect(settings.getByText('30 gymnasts, enough for 3 teams of 10.')).toBeVisible();
+    await settings.getByLabel('Only one gymnast per school').check();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-12-list-settings.png` });
+    await settings.getByLabel('Only one gymnast per school').uncheck();
+    await fitsAcross(page);
+    await expect(settings.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+});
