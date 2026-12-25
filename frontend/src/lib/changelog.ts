@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.182', date: '2026-12-25', changes: [
+        'If Discord won\u2019t let you log in, tap Trouble logging in? under the button. It shows how to verify your Discord email.'
+    ] },
     { version: 'v0.3.181', date: '2026-12-25', designFixes: [
         'In the pop-up about a gymnast, an injury is now a quiet line under her school, in place of the big colored banner.'
     ] },

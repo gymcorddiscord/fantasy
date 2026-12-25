@@ -1,6 +1,7 @@
 import { Card, Heading, SignInWithDiscordButton, Text } from 'gymcord-design-system';
 import { useAuth } from '../lib/AuthContext';
 import { setPendingStats } from '../lib/pendingJoin';
+import { LoginHelp } from '../components/LoginHelp';
 
 /** Gymnast stats for someone who isn't logged in. After logging in they come back to the stats. */
 export function StatsLogin() {
@@ -18,6 +19,7 @@ export function StatsLogin() {
                             signInWithDiscord();
                         }}
                     />
+                    <LoginHelp />
                 </div>
             </Card>
         </main>

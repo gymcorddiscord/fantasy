@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { SignInWithDiscordButton } from 'gymcord-design-system';
 import { useAuth } from '../lib/AuthContext';
+import { LoginHelp } from '../components/LoginHelp';
 
 export function Landing() {
     const { signInWithDiscord } = useAuth();
@@ -12,6 +13,7 @@ export function Landing() {
                 <div className="cta-row">
                     <SignInWithDiscordButton label="Log in with Discord" onClick={signInWithDiscord} className="landing-discord" />
                 </div>
+                <LoginHelp />
                 <div className="landing-links">
                     <Link to="/why">Why Gymcord Fantasy?</Link>
                     <Link to="/faq">FAQ</Link>

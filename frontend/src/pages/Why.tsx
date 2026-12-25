@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { SignInWithDiscordButton } from 'gymcord-design-system';
 import { useAuth } from '../lib/AuthContext';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
+import { LoginHelp } from '../components/LoginHelp';
 
 /**
  * #/why: what's good about Gymcord Fantasy. Say only what the site does today;
@@ -193,7 +194,12 @@ export function Why() {
             ))}
 
             <div className="why__next">
-                {!loading && !user && !outsider && <SignInWithDiscordButton label="Log in with Discord" onClick={signInWithDiscord} className="landing-discord" />}
+                {!loading && !user && !outsider && (
+                    <>
+                        <SignInWithDiscordButton label="Log in with Discord" onClick={signInWithDiscord} className="landing-discord" />
+                        <LoginHelp />
+                    </>
+                )}
                 <p>
                     Want the details? Read the <Link to="/faq">FAQ</Link>. Thinking of running a league? See <a href="https://gymcorddiscord.github.io/host/" target="_blank" rel="noopener noreferrer">what hosts do</a>.
                 </p>

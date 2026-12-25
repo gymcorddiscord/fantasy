@@ -22,6 +22,7 @@ import { formatSummary, openPartnerLink, sideLabels } from '../lib/groups';
 import { PartnerPicker, SidePicker } from '../components/GroupSetup';
 import { firstSwatches, markOn } from '../lib/teamColors';
 import { tradeErrorMessage, tradeRulesSummary } from '../lib/trades';
+import { LoginHelp } from '../components/LoginHelp';
 
 const BAD_CODE = "We can't find a league with that code. Check it with your league host.";
 
@@ -231,6 +232,7 @@ export function JoinLeague() {
                                 {submitting ? 'Checking' : user ? 'Next →' : 'Log in with Discord'}
                             </Button>
                         </div>
+                        {!user && <LoginHelp />}
                     </div>
                 </Card>
             </main>

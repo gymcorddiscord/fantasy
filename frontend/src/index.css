@@ -2635,3 +2635,24 @@ html { overscroll-behavior-y: none; }
 .join-rules summary { list-style: none; width: fit-content; min-height: 24px; font-size: 14px; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
 .join-rules .league-preview { margin-top: 12px; }
 .join-go:only-child { flex: 1; }
+
+/* ---------- Trouble logging in? (uses the .cl-more fold) ---------- */
+
+.login-help { max-width: 400px; margin: 8px auto 0; border-top: 0; text-align: left; }
+.login-help > summary { justify-content: center; color: var(--text-secondary); }
+.login-help > summary:not(:has(span))::after { margin-left: 0; }
+.login-help dl { margin: 0; padding: 4px 0 8px; font-size: 14px; line-height: 1.5; }
+.login-help dt { color: var(--text-primary); }
+.login-help dd { margin: 2px 0 16px; color: var(--text-secondary); }
+.login-help dd:last-child { margin-bottom: 0; }
+.login-help dd p { max-width: none; margin: 8px 0 0; color: inherit; font-size: inherit; }
+/* In a card the button sits on the left, so the help does too. */
+.wizard-panel .login-help { width: 100%; max-width: none; margin: 0; }
+.wizard-panel .login-help > summary { justify-content: flex-start; }
+.wizard-panel > button + .login-help { margin-top: -12px; }
+/* These buttons sit on the left on computers and fill the row on phones. */
+.fb .landing-discord + .login-help { width: 100%; margin-top: -12px; }
+@media (min-width: 641px) {
+    :is(.fb, .why__next) .login-help { margin-left: 0; }
+    :is(.fb, .why__next) .login-help > summary { justify-content: flex-start; }
+}

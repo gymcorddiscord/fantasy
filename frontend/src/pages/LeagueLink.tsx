@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { setPendingLeague } from '../lib/pendingJoin';
 import { leagueStartPage } from '../lib/predraft';
+import { LoginHelp } from '../components/LoginHelp';
 
 /**
  * Where the link in a league's Discord channel goes. Team pages have a
@@ -62,6 +63,7 @@ export function LeagueLink() {
                                 signInWithDiscord();
                             }}
                         />
+                        <LoginHelp />
                     </div>
                 ) : problem === 'failed' ? (
                     <div className="wizard-panel" data-load-failed>
