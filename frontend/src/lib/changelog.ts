@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.193', date: '2026-12-25', changes: [
+        'A league\u2019s draft pool can be a list of gymnasts. Its draft list, waivers and trades show only those.'
+    ] },
     { version: 'v0.3.188', date: '2026-12-25', fixes: [
         'On phones, scrolling with your thumb on the dots moved a gymnast by accident. Now a swipe there scrolls. To move someone, rest your finger on their dots for a moment, then drag.'
     ] },

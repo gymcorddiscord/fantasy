@@ -26,6 +26,8 @@ export function PoolLimitField({
 }) {
     const [open, setOpen] = useState(value !== null);
     const p = partsOf(value);
+    // A list can't be made here, so turning the limit off and on again brings it back.
+    const [list] = useState(p.only);
     const set = (change: Partial<LimitParts>) => onChange(joinParts({ ...p, ...change }));
     return (
         <div className="ls-field">
@@ -35,14 +37,17 @@ export function PoolLimitField({
                     checked={open}
                     onChange={(e) => {
                         setOpen(e.target.checked);
-                        if (e.target.checked) onOpen();
-                        else onChange(null);
+                        if (e.target.checked) {
+                            onOpen();
+                            if (list) set({ only: list });
+                        } else onChange(null);
                     }}
                 />
                 Limit who can be drafted
             </label>
             {open && (
                 <div className="pool-limit pl">
+                    {p.only && <p className="ls-fine">Only {p.only.size} gymnasts from this league’s list can be drafted.</p>}
                     <div className="pl__row">
                         <span className="ls-label">Class</span>
                         <SegmentedToggle
