@@ -4,6 +4,7 @@ import { conferencesOf, inSchools, joinParts, LimitParts, partsOf, PoolCheck, Po
 import { byConference, lineAbove } from '../lib/conferences';
 import type { Gymnast } from '../lib/api';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { PoolList } from './PoolList';
 import { FullScreen, PickPage, useCloseMenu, type PickOption } from './PickPage';
 
 /** Off unless the host turns it on. Then class, schools and one per school can be combined, and it says if that's enough gymnasts. */
@@ -13,7 +14,8 @@ export function PoolLimitField({
     onOpen,
     everyone,
     check,
-    draftsOnSite
+    draftsOnSite,
+    onPending
 }: {
     value: PoolLimit;
     onChange: (limit: PoolLimit) => void;
@@ -23,12 +25,26 @@ export function PoolLimitField({
     everyone: Gymnast[] | null;
     check: PoolCheck;
     draftsOnSite: boolean;
+    /** Pasted names aren't on the list yet: don't let the host save or go on without them. */
+    onPending: (pending: boolean) => void;
 }) {
     const [open, setOpen] = useState(value !== null);
     const p = partsOf(value);
-    // A list can't be made here, so turning the limit off and on again brings it back.
-    const [list] = useState(p.only);
+    // Switching to the other way, or turning the limit off, doesn't lose what was there.
+    const kept = useRef<PoolLimit>(value);
+    const turn = (to: PoolLimit) => {
+        kept.current = value;
+        onChange(to);
+    };
     const set = (change: Partial<LimitParts>) => onChange(joinParts({ ...p, ...change }));
+    const enough = check.text && (
+                        <p className={`cl-deadline${check.ok ? '' : ' cl-deadline--error'}`} role="status">
+                            {check.text}
+                            {!check.ok && ` ${p.only ? 'Add more' : 'Let more gymnasts in'}${check.fits ? `, or make teams ${check.fits} or smaller` : ''}.`}
+                        </p>
+                    );
+    // Still pasting: nothing else to set yet.
+    const empty = p.only?.size === 0;
     return (
         <div className="ls-field">
             <label className="ls-check">
@@ -39,41 +55,56 @@ export function PoolLimitField({
                         setOpen(e.target.checked);
                         if (e.target.checked) {
                             onOpen();
-                            if (list) set({ only: list });
-                        } else onChange(null);
+                            onChange(kept.current);
+                        } else turn(null);
                     }}
                 />
                 Limit who can be drafted
             </label>
             {open && (
                 <div className="pool-limit pl">
-                    {p.only && <p className="ls-fine">Only {p.only.size} gymnasts from this league’s list can be drafted.</p>}
-                    <div className="pl__row">
-                        <span className="ls-label">Class</span>
-                        <SegmentedToggle
-                            size="sm"
-                            value={p.freshmen ? 'freshmen' : 'all'}
-                            onChange={(v) => set({ freshmen: v === 'freshmen' })}
-                            options={[
-                                { value: 'all', label: 'Every class' },
-                                { value: 'freshmen', label: 'Freshmen only' }
-                            ]}
-                        />
-                    </div>
-                    <div className="pl__row">
-                        <span className="ls-label">Schools</span>
-                        <SchoolsMenu value={p.schools} everyone={everyone} count={check.count} short={!check.ok} onChange={(schools) => set({ schools })} />
-                    </div>
-                    <label className="ls-check">
-                        <input type="checkbox" checked={p.onePerSchool} onChange={(e) => set({ onePerSchool: e.target.checked })} />
-                        Only one gymnast per school on each team
-                    </label>
-                    {check.text && (
-                        <p className={`cl-deadline${check.ok ? '' : ' cl-deadline--error'}`} role="status">
-                            {check.text}
-                            {!check.ok && ` Let more gymnasts in${check.fits ? `, or make teams ${check.fits} or smaller` : ''}.`}
-                        </p>
+                    <SegmentedToggle
+                        size="sm"
+                        value={p.only ? 'list' : 'groups'}
+                        onChange={(v) => {
+                            if ((v === 'list') === Boolean(p.only)) return;
+                            const was = partsOf(kept.current);
+                            turn(joinParts(v === 'list' ? { freshmen: false, schools: [], onePerSchool: p.onePerSchool, only: was.only ?? new Set() } : { freshmen: was.freshmen, schools: was.schools, onePerSchool: p.onePerSchool, only: null }));
+                        }}
+                        options={[
+                            { value: 'groups', label: 'Class or school' },
+                            { value: 'list', label: 'My own list' }
+                        ]}
+                    />
+                    {p.only ? (
+                        <PoolList ids={p.only} everyone={everyone} says={enough} onChange={(only) => set({ only })} onPending={onPending} />
+                    ) : (
+                        <>
+                            <div className="pl__row">
+                                <span className="ls-label">Class</span>
+                                <SegmentedToggle
+                                    size="sm"
+                                    value={p.freshmen ? 'freshmen' : 'all'}
+                                    onChange={(v) => set({ freshmen: v === 'freshmen' })}
+                                    options={[
+                                        { value: 'all', label: 'Every class' },
+                                        { value: 'freshmen', label: 'Freshmen only' }
+                                    ]}
+                                />
+                            </div>
+                            <div className="pl__row">
+                                <span className="ls-label">Schools</span>
+                                <SchoolsMenu value={p.schools} everyone={everyone} count={check.count} short={!check.ok} onChange={(schools) => set({ schools })} />
+                            </div>
+                        </>
                     )}
+                    {!empty && (
+                        <label className="ls-check">
+                            <input type="checkbox" checked={p.onePerSchool} onChange={(e) => set({ onePerSchool: e.target.checked })} />
+                            Only one gymnast per school on each team
+                        </label>
+                    )}
+                    {!p.only && enough}
                     {check.warning && <p className="ls-warn">{check.warning}</p>}
                     <p className="ls-fine">
                         Waivers and trades follow this too. You can change it until {draftsOnSite ? 'the draft starts' : 'Week 1 locks'}. Don’t see what you want?{' '}

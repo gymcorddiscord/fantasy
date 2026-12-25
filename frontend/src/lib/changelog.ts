@@ -143,6 +143,11 @@ export const RELEASES: Release[] = [
         'On phones, the menu for average, NQS or season high on the draft board and the finished draft stays on one line, beside the title.',
         'The list of picks on phones has more room for team names.'
     ] },
+    { version: 'v0.3.194', date: '2026-12-25', changes: [
+        'League hosts can paste their own list of gymnasts, and only those can be drafted. It\u2019s under Limit who can be drafted, when you start a league or in League settings.',
+        'Players can see who\u2019s on the list on League info, and before they join.',
+        'When you paste names from a spreadsheet, the other columns are left out, and first and last names in separate columns go together.'
+    ] },
     { version: 'v0.3.193', date: '2026-12-25', changes: [
         'A league\u2019s draft pool can be a list of gymnasts. Its draft list, waivers and trades show only those.'
     ] },

@@ -23,7 +23,7 @@ export interface LeagueState {
         first_week?: number | null;
         remove_inactive?: boolean | null;
         other_trade_rules: string | null;
-        /** Who can be drafted: null is everyone, 'freshmen', or 'conference:SEC'. */
+        /** Who can be drafted: null is everyone, 'freshmen', 'conference:SEC', or 'only:12,34' for a list of gymnasts. */
         pool_limit?: string | null;
         /** Stats are hidden on the site until the draft ends. */
         hard_mode?: boolean | null;
@@ -89,7 +89,8 @@ function draftText(s: LeagueState): string {
     const schools = parts.flatMap((x) => (x.startsWith('division:') ? `Division ${x.slice(9)}` : x.startsWith('conference:') ? x.slice(11) : [])).map((x) => plain(x, 60));
     const names = schools.length < 2 ? schools.join('') : `${schools.slice(0, -1).join(', ')} and ${schools[schools.length - 1]}`;
     const who = [names, parts.includes('freshmen') && 'freshmen'].filter(Boolean).join(' ');
-    const pool = [who && `${who[0].toUpperCase()}${who.slice(1)} only.`, parts.includes('one_per_school') && 'One gymnast per school on each team.'].filter(Boolean).join(' ');
+    const listed = parts.find((x) => x.startsWith('only:'))?.split(',').length;
+    const pool = [listed && `The host's own list of ${listed} gymnasts.`, who && `${who[0].toUpperCase()}${who.slice(1)} only.`, parts.includes('one_per_school') && 'One gymnast per school on each team.'].filter(Boolean).join(' ');
     return how + (pool ? `\n**Draft pool:** ${pool}` : '');
 }
 

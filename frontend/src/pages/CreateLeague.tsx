@@ -242,6 +242,7 @@ export function CreateLeague() {
     const [hardMode, setHardMode] = useState(false);
     const [limiting, setLimiting] = useState(false);
     const everyone = useDraftPool(null, limiting || poolLimit !== null);
+    const [pasting, setPasting] = useState(false);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: format === 'versus' ? perSide * 2 : 0 });
 
     const [tradeMode, setTradeMode] = useState<TradeChoice>('waiver');
@@ -818,7 +819,7 @@ export function CreateLeague() {
                                         </>
                                     )}
                                     {draftsOnSite && <HardModeField value={hardMode} onChange={setHardMode} />}
-                                    <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} />
+                                    <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} onPending={setPasting} />
                                 </div>
                             </>
                         )}
@@ -960,7 +961,7 @@ export function CreateLeague() {
                                     {submitting ? 'Creating' : savedLeague ? 'Try again' : 'Create league'}
                                 </Button>
                             ) : (
-                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 1 && Boolean(sideError)) || (step === 3 && (badDraftTime || !poolCheck.ok))}>
+                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 1 && Boolean(sideError)) || (step === 3 && (badDraftTime || !poolCheck.ok || pasting))}>
                                     Next →
                                 </Button>
                             )}
