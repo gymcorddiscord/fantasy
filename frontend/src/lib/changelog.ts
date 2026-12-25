@@ -37,6 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.200', date: '2026-12-25', designFixes: [
+        'In the gymnast filters, the Class, Division and Event buttons are circles on every screen.',
+        'The sort you picked lines up with the words Sort by.'
+    ] },
     { version: 'v0.3.199', date: '2026-12-25', changes: [
         'When a live draft ends, you can change your picture before you share it. Show your team by event or as a roster, pick which scores to use, and choose what to include.'
     ] },

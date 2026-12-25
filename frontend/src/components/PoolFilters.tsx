@@ -101,6 +101,9 @@ const injuriesName = (list: Injury[]) => (list.length === INJURIES.length ? 'Inj
 /** "Season high" inside a sentence. NQS and Level 10 keep their capitals. */
 const sentence = (label: string) => (/^(NQS|Level)/.test(label) ? label : label[0].toLowerCase() + label.slice(1));
 
+/** Choices as short as SO or III are circles. Longer words need the wider shape. */
+const choicesClass = (options: { short?: string; name: string }[]) => `pf__choices${options.every((o) => (o.short ?? o.name).length <= 3) ? ' pf__choices--round' : ''}`;
+
 /** More schools or conferences than this share one tag, so the tags don't push the list down. */
 const MOST_TAGS = 3;
 
@@ -350,7 +353,7 @@ export function PoolFilters({
     const choices = (label: string, options: typeof CLASSES, on: string[], pick: (v: string) => void) => (
         <div className="pf__row" role="group" aria-label={label}>
             <span>{label}</span>
-            <span className="pf__choices">
+            <span className={choicesClass(options)}>
                 {options.map((o) => (
                     <button key={o.value} type="button" aria-label={o.name} aria-pressed={on.includes(o.value)} onClick={() => pick(o.value)}>
                         {o.short}
@@ -465,7 +468,7 @@ export function PoolFilters({
                 {event && (
                     <div className="pf__row" role="group" aria-label="Event">
                         <span>Event</span>
-                        <span className="pf__choices">
+                        <span className="pf__choices pf__choices--round">
                             {EVENTS.map((e) => (
                                 <button key={e} type="button" aria-label={EVENT_LONG[e]} aria-pressed={event.value === e} onClick={() => event.onChange(event.value === e ? 'all' : e)}>
                                     {EVENT_SHORT[e]}
@@ -483,7 +486,7 @@ export function PoolFilters({
                     ) : (
                         <div className="pf__row" role="group" aria-label={f.label} key={f.label}>
                             <span>{f.label}</span>
-                            <span className="pf__choices">
+                            <span className={choicesClass(f.options)}>
                                 {f.options.map((o) => (
                                     <button key={o.value} type="button" aria-label={o.name} aria-pressed={f.on.includes(o.value)} onClick={() => f.set(f.kind === 'one' ? (f.on.includes(o.value) ? [] : [o.value]) : flip(f.on, o.value))}>
                                         {o.short ?? o.name}
