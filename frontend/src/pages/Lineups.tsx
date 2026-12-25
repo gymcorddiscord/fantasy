@@ -58,6 +58,7 @@ import {
     withEventPicks
 } from '../lib/lineups';
 import { DotsMenu } from '../components/DotsMenu';
+import { GymnastOrder } from '../components/GymnastOrder';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { ShareRosterButton } from '../components/ShareRosterButton';
@@ -107,6 +108,16 @@ interface ShownValue {
 
 const METRIC_KEY = 'gymcord-lineup-metric';
 const TRENDS_KEY = 'gymcord-lineup-trends';
+
+const ORDER_KEY = 'gymcord-lineup-order:';
+
+function readMyOrder(membershipId?: string): boolean {
+    try {
+        return window.localStorage.getItem(ORDER_KEY + membershipId) === 'mine';
+    } catch {
+        return false;
+    }
+}
 
 /** What this person last picked, or null if they never have. */
 function readMetric(): ViewMetric | null {
@@ -197,6 +208,19 @@ export function Lineups() {
             // ignore
         }
     };
+    // Phones list best scores first until someone picks My order, and this browser remembers it for each team.
+    const [pickedOrder, setPickedOrder] = useState<{ team?: string; mine: boolean }>({ team: membershipId, mine: readMyOrder(membershipId) });
+    const myOrder = pickedOrder.team === membershipId ? pickedOrder.mine : readMyOrder(membershipId);
+    const setMyOrder = (mine: boolean) => {
+        setPickedOrder({ team: membershipId, mine });
+        try {
+            if (mine) window.localStorage.setItem(ORDER_KEY + membershipId, 'mine');
+            else window.localStorage.removeItem(ORDER_KEY + membershipId);
+        } catch {
+            // ignore
+        }
+    };
+    const [ordering, setOrdering] = useState(false);
     const [sortKey, setSortKey] = useState<SortKey>('custom');
     const [mobileEvent, setMobileEvent] = useState<Event>('vault');
     const [sheetGymnast, setSheetGymnast] = useState<Gymnast | null>(null);
@@ -419,6 +443,22 @@ export function Lineups() {
         return () => sortable.destroy();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dragEnabled, loading, viewing?.id]);
+
+    async function saveOrder(ids: number[]) {
+        if (!viewing) return;
+        // Someone can be dropped, traded or added while the list is open, and saving a row for a gymnast who left would add her back.
+        const now = await api.rosterForMember(viewing.id);
+        const place = new Map(ids.map((id, i) => [id, i]));
+        const next = [...now].sort((a, b) => (place.get(a.gymnastId) ?? ids.length) - (place.get(b.gymnastId) ?? ids.length));
+        edits.current++;
+        await api.reorderRoster(viewing.leagueId, viewing.id, next.map((r) => r.gymnastId)).finally(() => edits.current++);
+        setRoster(next);
+        // Computers may be sorted by a heading.
+        setSortKey('custom');
+        if (isMobile) setMyOrder(true);
+        setOrdering(false);
+        toast('Order saved', 'success');
+    }
 
     // ---- writes ------------------------------------------------------------------
     function beginSave() {
@@ -688,6 +728,7 @@ export function Lineups() {
     // A new one for each lineup, and once Level 10 highs load, so only the player's own changes show as a change.
     const projected = editable ? <ProjectedTotal key={`${viewing.id}:${viewedWeek}:${clubHighs.size}`} projection={projection} countScore={countScore} /> : null;
     // A second tap on a heading goes back to the team's own order.
+    const ownOrder = isMobile && isOwnTeam && !results && myOrder;
     const sortBy = (key: SortKey) => setSortKey((cur) => (cur === key ? 'custom' : key));
 
     return (
@@ -753,10 +794,23 @@ export function Lineups() {
                             />
                         ) : (
                             <div className={glow.scores ? 'lu-glow' : undefined} onClick={() => glowOver('scores')} onAnimationEnd={() => glowOver('scores')}>
-                                <Dropdown options={SCORE_CHOICES} value={metric} onChange={setMetric} />
+                                <Dropdown<ViewMetric | 'myOrder'>
+                                    options={isOwnTeam ? [...SCORE_CHOICES, { value: 'myOrder', label: 'My order', icon: <DotsSixIcon size={18} className="lu-own-order" /> }] : SCORE_CHOICES}
+                                    value={ownOrder ? 'myOrder' : metric}
+                                    onChange={(v) => {
+                                        if (v === 'myOrder') return setOrdering(true);
+                                        if (isMobile) setMyOrder(false);
+                                        setMetric(v);
+                                    }}
+                                />
                             </div>
                         )}
-                        {!results && allLastSeason && metric !== 'nqs' && <span className="lu-toolbar__note">Last season</span>}
+                        {!results && (ownOrder || (allLastSeason && metric !== 'nqs')) && (
+                            <span className="lu-toolbar__note">
+                                {ownOrder && <span>{metric === 'nqs' ? 'NQS' : SCORE_CHOICES.find((o) => o.value === metric)!.label}</span>}
+                                {(allLastSeason || metric === 'nqs') && <span>Last season</span>}
+                            </span>
+                        )}
                         <div className="lu-toolbar__end">
                             {/* Open weeks have it in the menu. */}
                             {results && isOwnTeam &&
@@ -779,6 +833,7 @@ export function Lineups() {
                                         ...(editable
                                             ? [{ icon: <LineupIcon name="selectTop" />, label: everyoneFits ? 'Put everyone up' : `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
                                             : []),
+                                        ...(ownOrder ? [{ icon: <DotsSixIcon size={18} />, label: 'Edit my order', disabled: false, onSelect: () => setOrdering(true) }] : []),
                                         { icon: <LineupIcon name="trends" />, label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
                                         ...(editable && viewedWeek > 1 ? [{ icon: <LineupIcon name="lastLineup" />, label: `Use Week ${viewedWeek - 1} lineup`, disabled: bulkBusy, onSelect: askImport }] : []),
                                         ...(editable
@@ -829,6 +884,7 @@ export function Lineups() {
                             onToggle={toggle}
                             onOpen={setSheetGymnast}
                             projected={projected}
+                            ownOrder={ownOrder}
                         />
                     ) : (
                         <div className={`lu-matrix-card${highlight ? ` lu-matrix-card--hl lu-matrix-card--hl-${highlight}` : ''}`}>
@@ -1015,6 +1071,16 @@ export function Lineups() {
                 hasSchedule={sheetGymnast ? scheduledTeams.has(sheetGymnast.team.id) : false}
                 onClose={() => setSheetGymnast(null)}
             />
+
+            {ordering && (
+                <GymnastOrder
+                    gymnasts={roster.map((r) => r.gymnast)}
+                    fullScreen={isMobile}
+                    someLast={roster.some((r) => unlikelyToScore(r.gymnast))}
+                    onClose={() => setOrdering(false)}
+                    onSave={saveOrder}
+                />
+            )}
 
             {sharing && viewing && <ShareRosterDialog membership={viewing} onClose={() => setSharing(false)} />}
 
@@ -1388,8 +1454,10 @@ function MobileList(props: {
     onToggle: (g: Gymnast, e: Event) => void;
     onOpen: (g: Gymnast) => void;
     projected: ReactNode;
+    /** In the player's own order, instead of best scores first. */
+    ownOrder: boolean;
 }) {
-    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen, projected } = props;
+    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen, projected, ownOrder } = props;
     // Every event starts from its first gymnast, not from wherever the last one was scrolled to.
     const listRef = useRef<HTMLDivElement>(null);
     const openEvent = (e: Event) => {
@@ -1403,13 +1471,13 @@ function MobileList(props: {
     const groups = useMemo(() => {
         if (results) return [{ key: 'all', title: null, rows }];
         // Best score first, so the gymnasts to put up are at the top of every event. Anyone who doesn't usually compete it goes last.
-        const rank = (r: RosterRow) => (eventsOf(r.gymnast)[event] === 'no' ? -2 : valueOf(r.gymnast, event).value ?? -1);
+        const rank = (r: RosterRow) => (eventsOf(r.gymnast)[event] === 'no' ? -2 : ownOrder ? 0 : valueOf(r.gymnast, event).value ?? -1);
         const best = [...rows].sort((a, b) => rank(b) - rank(a));
         return [
             { key: 'ready', title: null, rows: best.filter((r) => !unlikelyToScore(r.gymnast)) },
             { key: 'unlikely', title: 'Injured or bye week', rows: best.filter((r) => unlikelyToScore(r.gymnast)) }
         ].filter((g) => g.rows.length > 0);
-    }, [rows, event, results, valueOf, eventsOf, unlikelyToScore]);
+    }, [rows, event, results, valueOf, eventsOf, unlikelyToScore, ownOrder]);
 
     const row = ({ gymnast: g }: RosterRow) => {
         const use = eventsOf(g)[event];
