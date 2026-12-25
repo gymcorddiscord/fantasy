@@ -111,6 +111,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.211', date: '2026-12-25', changes: [
         'When you create a league with a live draft, you can pick how long each player gets for a pick. It starts at 1 minute, and you can still change it on the Draft tab.'
     ] },
+    { version: 'v0.3.209', date: '2026-12-25', fixes: [
+        'Refreshing the page just as something opens on top of it could make the site jump back and forth between two pages. It stays put now.'
+    ] },
     { version: 'v0.3.208', date: '2026-12-25', changes: [
         'On Gymnast stats, you can paste a list of gymnasts to see only them. Tap the three dots, then Paste a list.',
         'To hide gymnasts who are already taken, tap Paste a list, then Hide these.'

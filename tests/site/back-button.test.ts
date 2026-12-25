@@ -197,3 +197,35 @@ test.describe('before the draft', () => {
         await at(page, new RegExp(`/leagues/${league.host.id}(/draft)?$`));
     });
 });
+
+test('a refresh just as a pop-up opens does not send the page back and forth', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'previously_drafted' });
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    // A league that has drafted opens on its Lineups.
+    await at(page, /\/lineups/);
+    await page.waitForTimeout(300);
+    // What the browser is left with: the pop-up's step, without the page's own step under it.
+    await page.evaluate((id) => History.prototype.pushState.call(history, { idx: history.state.idx + 1, layer: 1 }, '', `#/leagues/${id}/info`), league.host.id);
+    // The way back passes the page before, so it has to wait until the site has read the address.
+    await page.addInitScript(() => {
+        const go = History.prototype.go;
+        History.prototype.go = function (by) {
+            (window as any).wentEarly ??= !document.getElementById('root')?.childElementCount;
+            go.call(this, by);
+        };
+    });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Scoring' })).toBeVisible();
+    const moves = await page.evaluate(async () => {
+        let n = 0;
+        const go = history.go.bind(history);
+        history.go = (by) => (n++, go(by));
+        await new Promise((done) => setTimeout(done, 1500));
+        return n;
+    });
+    expect(moves, 'moves through the history with nothing going on').toBe(0);
+    expect(await page.evaluate(() => (window as any).wentEarly), 'moves before the site has read its address').toBe(false);
+    expect(page.url()).toContain('/info');
+    await page.goBack();
+    await at(page, /\/lineups/);
+});

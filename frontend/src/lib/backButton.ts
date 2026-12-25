@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 /**
  * The browser's or phone's Back button closes what's open on top of the page, and only leaves the page when nothing is.
@@ -20,6 +20,8 @@ let depth = 0;
 /** Set while a move of our own is on its way. Moving through history isn't instant. */
 let moving: number | undefined;
 let waiting: number | undefined;
+/** A move ended on the page before, so the step we're on may have no page of its own to go back to. */
+let tooFar = false;
 let pushStep: History['pushState'];
 let replaceStep: History['replaceState'];
 
@@ -44,7 +46,11 @@ function move(steps: number) {
 function settle() {
     if (moving !== undefined) return;
     const extra = layerHere() - layers.length;
-    if (extra > 0) return move(-extra);
+    if (extra > 0 && !tooFar) return move(-extra);
+    // Refreshing just as a pop-up opens loses the page's own step. Going back again would end on the page before
+    // forever, so this step becomes the page's.
+    if (extra > 0) replaceStep({ ...page.state, layer: layers.length }, '', page.url);
+    tooFar = false;
     for (let layer = layerHere() + 1; layer <= layers.length; layer++) pushStep({ ...page.state, layer }, '');
     depth = layerHere();
 }
@@ -78,7 +84,10 @@ function onPop(e: PopStateEvent) {
     if (moving !== undefined) {
         e.stopImmediatePropagation();
         // A page opened while we were on the way: go to it.
-        if (short > 0) return move(short);
+        if (short > 0) {
+            tooFar = true;
+            return move(short);
+        }
         window.clearTimeout(moving);
         moving = undefined;
         updateStep();
@@ -129,8 +138,14 @@ export function startBackButton() {
         pageIs(state);
     };
     window.addEventListener('popstate', onPop);
-    // Refreshed with a pop-up open.
-    settleSoon();
+}
+
+/**
+ * Takes out the step of a pop-up that was open before a refresh. Only once the router has read the address, because
+ * the way there can pass the page before, and the router would open that one.
+ */
+export function useBackButtonTidy() {
+    useEffect(settleSoon, []);
 }
 
 /**
