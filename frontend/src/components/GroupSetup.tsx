@@ -5,8 +5,10 @@ import { answerPartner, askPartner, GroupInfo, leagueGroups, leavePartner, partn
 import { LeagueTeam } from '../lib/standings';
 import { copyText } from '../lib/clipboard';
 import { isPreDraft } from '../lib/predraft';
+import { markTipSeen, Tip, tipSeen } from '../lib/seenTips';
 import { useSeason } from '../lib/SeasonContext';
 import { tradeErrorMessage } from '../lib/trades';
+import { ThinCloseIcon } from './RowIcons';
 import { TeamBadge } from './TeamBadge';
 import '../styles/groups.css';
 
@@ -82,11 +84,17 @@ export function GroupCard({ league, teams, memberId, onChanged }: { league: Leag
     const season = useSeason();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [closed, setClosed] = useState<Tip | null>(null);
     const me = teams.find((t) => t.memberId === memberId);
     if (!me || !showGroupCard(league, me, season.phase === 'preseason')) return null;
     const mine = leagueGroups(league, teams).of[memberId] ?? null;
     const drafted = league.draftStyle !== 'previously_drafted' && !isPreDraft(league);
     const canChange = league.placedBy === 'players' && (mine === null || !drafted);
+    // Once there's nothing left to choose, it can be closed for good. A new partner or side brings it back.
+    const partner = league.format === 'duel' ? teams.find((t) => t.group === mine && t.memberId !== memberId) : undefined;
+    const settled = mine !== null && !canChange && (league.format === 'versus' || partner !== undefined);
+    const tip: Tip | null = settled ? `group-card:${memberId}-${partner?.memberId ?? mine}` : null;
+    if (tip && (closed === tip || tipSeen(tip))) return null;
     const settledBy = drafted || league.draftStyle === 'previously_drafted' ? 'Week 1 locks' : 'the draft starts';
 
     async function run(change: () => Promise<unknown>) {
@@ -104,6 +112,19 @@ export function GroupCard({ league, teams, memberId, onChanged }: { league: Leag
     const shared = { league, teams, me, mine, canChange, settledBy, busy, run };
     return (
         <section className="gs-card" aria-label={league.format === 'versus' ? 'Your side' : 'Your partner'}>
+            {tip && (
+                <button
+                    type="button"
+                    className="gs-card__close"
+                    aria-label="Close"
+                    onClick={() => {
+                        markTipSeen(tip);
+                        setClosed(tip);
+                    }}
+                >
+                    <ThinCloseIcon />
+                </button>
+            )}
             {league.format === 'versus' ? <SideCard {...shared} /> : <PartnerCard {...shared} />}
             {error && (
                 <p className="tr-error" role="alert">

@@ -16,3 +16,10 @@ export const DragIcon = () => (
         {[60, 128, 196].flatMap((y) => [92, 164].map((x) => <circle key={`${x} ${y}`} cx={x} cy={y} r={13} />))}
     </svg>
 );
+
+/** Closes a card for good. Phosphor's light X, the same as on a gymnast's pop-up (--thin-x in screens.css). Sized in CSS. */
+export const ThinCloseIcon = () => (
+    <svg {...box} fill="currentColor">
+        <path d="M204.24,195.76a6,6,0,1,1-8.48,8.48L128,136.49,60.24,204.24a6,6,0,0,1-8.48-8.48L119.51,128,51.76,60.24a6,6,0,0,1,8.48-8.48L128,119.51l67.76-67.75a6,6,0,0,1,8.48,8.48L136.49,128Z" />
+    </svg>
+);
