@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.223', date: '2026-12-26', changes: [
+        'Four new team colors: lime, seafoam, plum and deep pink. Tap More under Team colors to find them.'
+    ] },
     { version: 'v0.3.222', date: '2026-12-26', changes: [
         'If a league posted on Discord still has open spots 10 minutes before its draft, the bot says so in #fantasy, with a button to join.'
     ] },
