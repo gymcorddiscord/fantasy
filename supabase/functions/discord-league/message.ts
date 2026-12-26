@@ -57,6 +57,9 @@ export interface LeagueState {
         rules_text?: string | null;
         /** For a draft outside the site, if the host gave a time. */
         draft_at: string | null;
+        /** The "spots left" message shortly before the draft: the draft time it's for (null: there should be none), and the message while it's up. */
+        spots_for?: string | null;
+        spots_message_id?: string | null;
     };
 }
 
@@ -200,6 +203,18 @@ export function rulesMessage(s: LeagueState, leagueUrl: string) {
     };
 }
 export const RULES_LINE = "Here are the league's rules.";
+
+/** In the fantasy channel, minutes before the draft, while there's still room. Pings nobody. */
+export function spotsMessage(s: LeagueState, joinUrl: string) {
+    const at = Math.floor(new Date(s.discord.spots_for!).getTime() / 1000);
+    const left = s.league.max_teams - s.teams;
+    const draft = { live: 'live draft', autodraft: 'autodraft', previously_drafted: 'draft' }[s.league.draft_style];
+    return {
+        content: `Beep boop, this is an automated message. ${left} ${left === 1 ? 'spot' : 'spots'} left in **${plain(s.league.name, 100)}**. The ${draft} starts <t:${at}:R>.`,
+        components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Join league', url: joinUrl }] }],
+        allowed_mentions: { parse: [] }
+    };
+}
 
 /** To the host, in the league's own channel, when the last spot is taken. Discord keeps the time left up to date. */
 export function fullMessage({ league, discord, host_discord_id: host }: LeagueState) {
