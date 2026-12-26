@@ -115,8 +115,9 @@ export function GymnastSheet({
     const seasons: SeasonOption[] = [
         ...(club && stats !== undefined ? [{ value: 'club', label: clubHeading(club, clubSeasons.get(gymnast.id)) }] : []),
         ...years.map((y) => ({ value: String(y), label: `${y} season` })),
-        ...(soon ? [{ value: String(season), label: `${season} season`, soon }] : [])
-    ];
+        ...(stats?.satOut ? [{ value: String(stats.satOut), label: `${stats.satOut} season`, none: "Didn't compete" }] : []),
+        ...(soon ? [{ value: String(season), label: `${season} season`, none: 'Coming soon' }] : [])
+    ].sort((a, b) => (a.value === 'club' ? -1 : b.value === 'club' ? 1 : Number(a.value) - Number(b.value)));
     const summaries = stats ? summarize(stats.meets) : [];
 
     return (
@@ -185,6 +186,12 @@ export function GymnastSheet({
                                     onChange={(v) => setPicked(v === 'club' ? v : Number(v))}
                                 />
                             )}
+                            {!failed && stats?.satOut && stats.season < stats.satOut && (
+                                <p className="gsheet__satout">
+                                    Didn't compete in {stats.satOut}. These scores are from {stats.season}
+                                    {stats.school && `, at ${stats.school}`}.
+                                </p>
+                            )}
                             {failed ? (
                                 <p className="gsheet__note">Couldn't load her scores. Check your connection and try again.</p>
                             ) : stats === undefined ? (
@@ -207,7 +214,10 @@ export function GymnastSheet({
 
 /** NQS, average, high and one more number of your choice for each event. */
 function EventNumbers({ gymnast, stats, summaries, isThisSeason }: { gymnast: Gymnast; stats: SeasonScores; summaries: (EventSummary & { event: Event })[]; isThisSeason: boolean }) {
-    const [extra, setExtra] = useState(lastExtra);
+    const [picked, setExtra] = useState(lastExtra);
+    // We only have her own scores from a season before the one she sat out, not her team's.
+    const extras = stats.nqs ? EXTRAS.filter((x) => x.value !== 'rank') : EXTRAS;
+    const extra = extras.some((x) => x.value === picked) ? picked : '9.9';
     // Undefined while loading, null if they didn't load.
     const [ranks, setRanks] = useState<Partial<Record<Event, TeamRank>> | null | undefined>();
     const [nqsNow, setNqsNow] = useState<Partial<Record<Event, number | null>>>({});
@@ -258,7 +268,7 @@ function EventNumbers({ gymnast, stats, summaries, isThisSeason }: { gymnast: Gy
                     <th scope="col">Average</th>
                     <th scope="col">High</th>
                     <th scope="col" className="gsheet__pick">
-                        <Dropdown<Extra> options={[...EXTRAS]} value={extra} onChange={(v) => setExtra((lastExtra = v))} />
+                        <Dropdown<Extra> options={[...extras]} value={extra} onChange={(v) => setExtra((lastExtra = v))} />
                     </th>
                 </tr>
             </thead>
@@ -269,7 +279,7 @@ function EventNumbers({ gymnast, stats, summaries, isThisSeason }: { gymnast: Gy
                             {EVENT_SHORT[s.event]}
                         </th>
                         <td>
-                            <Score value={isThisSeason ? nqsNow[s.event] : gymnast.eventNqs[s.event]} />
+                            <Score value={stats.nqs ? stats.nqs[s.event] : isThisSeason ? nqsNow[s.event] : gymnast.eventNqs[s.event]} />
                         </td>
                         <td>{fmtScore(s.average)}</td>
                         <td>{fmtScore(s.high)}</td>
