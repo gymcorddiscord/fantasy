@@ -37,6 +37,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.225', date: '2026-12-26', changes: [
+        'On the Gymcord list, the all-arounders at the top now need an NQS on all four events. The ones without it moved down, next to gymnasts with the same number of high-scoring events. Draft lists you already saved stay as they are.'
+    ], fixes: [
+        'JJ Coleman and Gabriella Van Frayen are on the Gymcord list now. They were left out because their 2026 scores were missing.'
+    ] },
     { version: 'v0.3.224', date: '2026-12-26', changes: [
         'The filter button on the Draft tab now changes which scores your draft list shows, like NQS or season high, and your list stays in your order. It used to sort the list.',
         'The first time you add gymnasts to your draft list, a tip shows you how to reorder it and change the scores.'
