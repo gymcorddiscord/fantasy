@@ -19,6 +19,27 @@ export interface SeasonScores {
     meets: MeetScores[];
     /** How many meets her school has scores from, plus any she went to on her own. Null if we don't know. */
     teamMeets: number | null;
+    /** The season before this one, if she sat it out and has scores from before it. */
+    satOut: number | null;
+    /** Her NQS in a season she had before sitting one out. Other seasons keep theirs elsewhere. */
+    nqs?: Partial<Record<Event, number>>;
+}
+
+/** Her last season before she sat one out. It's only for looking at: draft lists, averages and scoring potential never use it. */
+interface EarlierSeason {
+    season: number;
+    school: string | null;
+    teamMeets: number;
+    nqs: Partial<Record<Event, number>>;
+    meets: MeetScores[];
+}
+
+async function loadEarlierSeason(gymnastId: number): Promise<EarlierSeason | null> {
+    const { data, error } = await supabase.from('gymnast_earlier_seasons').select('season_year, school, team_meets, nqs, meets').eq('gymnast_id', gymnastId).maybeSingle();
+    // Without the table, nobody has an earlier season. Freshmen's club scores must still show.
+    if (error?.code === 'PGRST205' || error?.code === '42P01') return null;
+    if (error) throw error;
+    return data && { season: data.season_year, school: data.school, teamMeets: data.team_meets, nqs: data.nqs, meets: data.meets };
 }
 
 interface SchoolMeets {
@@ -64,7 +85,10 @@ async function currentMeets(gymnastId: number, teamId: number, season: number): 
     return { school: null, dates: scoresIn.data.map((r) => r.meet_date), names };
 }
 
-/** Every score from this season, or from last season if she has none yet or it's the one picked. Null if she has none from either. */
+/**
+ * Every score from this season, or from last season if she has none yet or it's the one picked. If she sat out
+ * last season, the one before takes its place. Null if she has none from any of them.
+ */
 export async function loadSeasonScores(gymnastId: number, teamId: number, season: number, pick: number | null = null): Promise<SeasonScores | null> {
     const { data, error } = await supabase
         .from('gymnast_event_scores_all')
@@ -75,9 +99,22 @@ export async function loadSeasonScores(gymnastId: number, teamId: number, season
         .order('meet_date')
         .order('week_number');
     if (error) throw error;
-    if (data.length === 0) return null;
     const seasons = [season, season - 1].filter((y) => data.some((r) => r.season_year === y));
+    let earlier: EarlierSeason | null = null;
+    if (!seasons.includes(season - 1)) {
+        earlier = await loadEarlierSeason(gymnastId).catch((e) => {
+            // This season's scores can show without it.
+            if (seasons.length > 0) return null;
+            throw e;
+        });
+        if (earlier && earlier.season === season - 2) seasons.push(earlier.season);
+        else earlier = null;
+    }
+    if (seasons.length === 0) return null;
+    const satOut = earlier && season - 1;
     const used = pick != null && seasons.includes(pick) ? pick : seasons[0];
+
+    if (earlier && used === earlier.season) return { ...earlier, seasons, satOut };
 
     const byMeet = new Map<string, MeetScores>();
     for (const r of data) {
@@ -100,7 +137,8 @@ export async function loadSeasonScores(gymnastId: number, teamId: number, season
         seasons,
         school: school?.school ?? null,
         meets,
-        teamMeets: school ? new Set([...school.dates, ...meets.map((m) => m.date).filter(Boolean)]).size : null
+        teamMeets: school ? new Set([...school.dates, ...meets.map((m) => m.date).filter(Boolean)]).size : null,
+        satOut
     };
 }
 

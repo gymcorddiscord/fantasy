@@ -81,6 +81,7 @@ test('Gymnast stats has last season one tap away, and her place on her team', as
     const sheet = page.getByRole('dialog');
     await sheet.getByRole('button', { name: '2027 season' }).click();
     await expect(sheet.getByRole('option')).toHaveText(['2026 season', '2027 season']);
+    expect((await sheet.getByRole('listbox', { name: 'Season' }).boundingBox())!.x).toBeGreaterThanOrEqual((await sheet.locator('.gsheet').boundingBox())!.x - 1);
     await sheet.getByRole('option', { name: '2026 season' }).click();
     await expect(sheet.getByRole('heading', { name: '2026 season' })).toBeVisible();
     await showList(page);
@@ -132,6 +133,73 @@ test.describe('before the season', () => {
         } finally {
             await db.query('delete from gymnast_club_highs where gymnast_id = $1', [none]);
             for (const s of removed) await db.query(`insert into scores (gymnast_id, event, season_year, week_number, score, meet_date, meet_name, location) values ($1,$2,$3,$4,$5,$6,$7,$8)`, [s.gymnast_id, s.event, s.season_year, s.week_number, s.score, s.meet_date, s.meet_name, s.location]);
+        }
+    });
+});
+
+/** Takes her scores away and gives her a 2025 season instead. Returns what puts it back. */
+const satOut2026 = async (db: any, id: number, keep2027: boolean) => {
+    const { rows: removed } = await db.query(`delete from scores where gymnast_id = $1 ${keep2027 ? 'and season_year = 2026' : ''} returning *`, [id]);
+    await db.query(`insert into gymnast_earlier_seasons values ($1, 2025, 'Another School', 4, '{"vault": 9.765}', $2)`, [id, JSON.stringify([
+        { date: '2025-03-22', meet: 'Big Ten Championships', scores: { vault: 9.9, beam: 9.7 } },
+        { date: '2025-02-14', meet: '@ Utah', scores: { vault: 9.8 } },
+        { date: '2025-01-10', meet: 'vs LSU', scores: { vault: 9.7 } }
+    ])]);
+    return async () => {
+        await db.query('delete from gymnast_earlier_seasons where gymnast_id = $1', [id]);
+        for (const s of removed) await db.query(`insert into scores (gymnast_id, event, season_year, week_number, score, meet_date, meet_name, location) values ($1,$2,$3,$4,$5,$6,$7,$8)`, [s.gymnast_id, s.event, s.season_year, s.week_number, s.score, s.meet_date, s.meet_name, s.location]);
+    };
+};
+
+test('someone who sat out 2026 keeps 2025 one tap away once she competes again', async ({ visit, db, isMobile }) => {
+    const id = isMobile ? 291 : 292;
+    const undo = await satOut2026(db, id, true);
+    try {
+        const made = await league(db, [id]);
+        const page = await visit(`/leagues/${made.host.id}/lineups`, made.host.player);
+        await page.getByRole('button', { name: await nameOf(db, id) }).first().click();
+        const sheet = page.getByRole('dialog');
+        await expect(sheet.getByRole('heading', { name: '2027 season' })).toBeVisible();
+        await expect(sheet.getByText(/These scores are from/)).toHaveCount(0);
+        await sheet.getByRole('button', { name: '2027 season' }).click();
+        await expect(sheet.getByRole('option')).toHaveText(['2025 season', '2026 seasonDidn\'t compete', '2027 season']);
+        await sheet.getByRole('option', { name: '2025 season' }).click();
+        await expect(sheet.getByText('Didn\'t compete in 2026. These scores are from 2025, at Another School.')).toBeVisible();
+        await fitsInPopUp(page);
+    } finally {
+        await undo();
+    }
+});
+
+test.describe('before the season, for someone who sat out 2026', () => {
+    test.use({ moment: 'preseason' });
+
+    test('the pop-up shows 2025 and says so', async ({ visit, db, isMobile }) => {
+        const id = isMobile ? 293 : 294;
+        const undo = await satOut2026(db, id, false);
+        try {
+            const made = await league(db, [id]);
+            const page = await visit(`/leagues/${made.host.id}`, made.host.player);
+            await page.getByRole('button', { name: await nameOf(db, id), exact: true }).click();
+            const sheet = page.getByRole('dialog');
+            await expect(sheet.getByRole('heading', { name: '2025 season' })).toBeVisible();
+            await expect(sheet.getByText('Didn\'t compete in 2026. These scores are from 2025, at Another School.')).toBeVisible();
+            await expect(row(page, 'VT')).toContainText('9.7659.8009.9001');
+            await expect(row(page, 'BB')).toContainText('—9.7009.700');
+            await fitsInPopUp(page);
+            // Her team's 2025 averages aren't here, so there's no rank to pick.
+            await sheet.getByRole('button', { name: '9.9+ scores' }).click();
+            await expect(page.getByRole('option')).toHaveText(['9.9+ scores', '9.95+ scores', 'Meets competed %']);
+            await page.getByRole('option', { name: 'Meets competed %' }).click();
+            await expect(row(page, 'VT')).toContainText('75%');
+            await showList(page);
+            await expect(sheet.locator('.gsheet__table--scores tbody tr')).toHaveCount(3);
+            await sheet.getByRole('button', { name: '2025 season' }).click();
+            await expect(sheet.getByRole('option', { name: /2026 season.*Didn't compete/ })).toBeDisabled();
+            await expect(sheet.getByRole('option')).toHaveText(['2025 season', '2026 seasonDidn\'t compete', '2027 seasonComing soon']);
+            await fitsInPopUp(page);
+        } finally {
+            await undo();
         }
     });
 });

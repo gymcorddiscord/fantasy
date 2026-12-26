@@ -169,6 +169,11 @@ export const RELEASES: Release[] = [
         'You can add your draft to your Google, Apple or Outlook calendar from the More menu. For a live draft, the time it blocks off depends on the number of teams, roster size and time per pick.',
         'The Draft tab says more clearly who you get without a draft list: a competitive and healthy gymnast who hasn\u2019t been taken. How the site picks hasn\u2019t changed.'
     ] },
+    { version: 'v0.3.226', date: '2026-12-26', changes: [
+        'If a junior, senior or 5th year didn\u2019t compete in 2026, tap the name to see the 2025 scores. They\u2019re only there to look at, and aren\u2019t used for draft lists or scoring potential.'
+    ], designFixes: [
+        'On phones, the season menu is no longer cut off when you open a gymnast from Gymnast stats.'
+    ] },
     { version: 'v0.3.225', date: '2026-12-26', changes: [
         'On the Gymcord list, the all-arounders at the top now need an NQS on all four events. The ones without it moved down, next to gymnasts with the same number of high-scoring events. Draft lists you already saved stay as they are.'
     ], fixes: [

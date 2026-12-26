@@ -139,9 +139,9 @@ img.school-logo {
 .gsheet__season { align-self: flex-start; }
 .gsheet__season h4 { margin: 0; font: inherit; }
 .gsheet__season .gds-dropdown__trigger { min-width: 0; min-height: 44px; margin: -8px 0; padding: 0; gap: 4px; border: 0; background: none; font-size: 14px; }
-.gsheet__season .gds-dropdown__menu { min-width: 232px; }
+.gsheet .gsheet__season .gds-dropdown__menu { left: 0; right: auto; min-width: 232px; }
 .gsheet__season .gds-dropdown__item { justify-content: space-between; gap: 16px; text-align: left; white-space: nowrap; }
-.gsheet__season .gds-dropdown__item:disabled { color: var(--text-tertiary); cursor: default; }
+.gsheet .gsheet__season .gds-dropdown__item:disabled { color: var(--text-tertiary); cursor: default; }
 .gsheet__season .gds-dropdown__item small { font-size: 12px; }
 .gsheet__table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .gsheet__table th {
@@ -167,6 +167,7 @@ img.school-logo {
 .gsheet__muted { color: var(--text-tertiary); }
 /* As wide as a score, so the dash sits in the middle of the scores above and below. */
 .gsheet__dash { display: inline-block; width: 5ch; text-align: center; color: var(--text-tertiary); }
+.gsheet__satout { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-primary); text-wrap: pretty; }
 .gsheet__note { font-size: 14px; color: var(--text-tertiary); margin: 0; }
 .gsheet__note a { text-decoration: underline; text-underline-offset: 3px; }
 .gsheet__more { align-self: center; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

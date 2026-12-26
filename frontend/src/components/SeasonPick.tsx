@@ -4,8 +4,8 @@ import { ChevronDownIcon } from 'gymcord-design-system';
 export interface SeasonOption {
     value: string;
     label: string;
-    /** No scores yet, so it can't be picked. */
-    soon?: boolean;
+    /** Why it has no scores, such as "Coming soon". Then it can't be picked. */
+    none?: string;
 }
 
 /** The heading over a gymnast's numbers, which is also where you switch season. Just a heading when there's one season. */
@@ -51,7 +51,7 @@ export function SeasonPick({ options, value, onChange }: { options: SeasonOption
                             type="button"
                             role="option"
                             aria-selected={o.value === value}
-                            disabled={o.soon}
+                            disabled={o.none != null}
                             className={`gds-dropdown__item${o.value === value ? ' gds-dropdown__item--selected' : ''}`}
                             onClick={() => {
                                 onChange(o.value);
@@ -60,7 +60,7 @@ export function SeasonPick({ options, value, onChange }: { options: SeasonOption
                             }}
                         >
                             {o.label}
-                            {o.soon && <small>Coming soon</small>}
+                            {o.none && <small>{o.none}</small>}
                         </button>
                     ))}
                 </div>
