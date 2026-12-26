@@ -840,7 +840,7 @@ export function Lineups() {
                                             ? [
                                                   { icon: <CopyIcon size={18} />, label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
                                                   { icon: <LineupIcon name="clear" />, label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') },
-                                                  { icon: <ShareFatIcon size={18} />, label: 'Share your team', disabled: false, onSelect: () => setSharing(true) }
+                                                  { icon: <ShareFatIcon size={18} />, label: 'Share team stats', disabled: false, onSelect: () => setSharing(true) }
                                               ]
                                             : [])
                                     ]}

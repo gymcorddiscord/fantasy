@@ -48,8 +48,8 @@ test('a freshman league shares and shows scoring potential by Level 10 high', as
     await page.getByRole('button', { name: 'VT, sort by vault' }).click();
     await expect(rows.first()).toContainText('9.900');
 
-    await page.getByRole('button', { name: 'Share your team' }).click();
-    const share = page.getByRole('dialog', { name: 'Share your team' });
+    await page.getByRole('button', { name: 'Share team stats' }).click();
+    const share = page.getByRole('dialog', { name: 'Share team stats' });
     await expect(share.getByRole('img', { name: 'Host Team: scoring potential by Level 10 high 78.80, 1st in the league.' })).toBeVisible();
     // Nothing to choose while it's the only kind of score.
     await expect(share.getByRole('button', { name: 'Average' })).toHaveCount(0);
@@ -98,5 +98,5 @@ test('a freshman league’s live draft goes by Level 10 high, to the end', async
     await expect(report.getByText('Level 10 high', { exact: true })).toBeVisible();
     await fitsAcross(page);
     await page.getByRole('button', { name: 'Share', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Share your team' }).getByRole('img', { name: /scoring potential by Level 10 high 39\.60/ })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Share team stats' }).getByRole('img', { name: /scoring potential by Level 10 high 39\.60/ })).toBeVisible();
 });

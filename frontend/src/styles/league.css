@@ -35,7 +35,8 @@
 .ls-stepper__val { font-family: 'Space Mono', ui-monospace, monospace; font-size: 24px; font-weight: 700; min-width: 2ch; color: var(--text-primary); }
 .ls-stepper__hint { font-size: 12px; color: var(--text-tertiary); }
 .ls-check { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; cursor: pointer; }
-.ls-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--brand-primary); }
+.ls-check .ls-fine { display: block; margin-top: 2px; }
+.ls-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--brand-primary); }
 .ls-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ls-order li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--bg-2); min-width: 0; }
 .ls-order__n { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 400; color: var(--text-tertiary); width: 1.6em; text-align: center; }
@@ -90,9 +91,13 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pf__choices button { min-width: 44px; height: 44px; padding: 0 8px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
 .pf__choices.pf__choices--round button { flex: none; width: 44px; min-width: 0; padding: 0; }
 .pf__choices button[aria-pressed='true'] { background: var(--selected); color: var(--text-primary); }
-.pf__choices--season button { padding: 0 14px; }
-.pf__choices--season button small { margin-left: 6px; font-size: 12px; }
-.pf__choices--season button:disabled { padding-inline: 12px; color: var(--text-tertiary); white-space: nowrap; cursor: default; }
+/* Takes one pick, so it looks like the site's other pick-one bars. Buttons on their own take several. */
+.pf__choices--bar { gap: 2px; padding: 4px; border-radius: var(--radius-pill); background: var(--bg-3); }
+.pf__choices.pf__choices--bar button { position: relative; min-width: 40px; height: 36px; padding: 0 12px; border: 0; white-space: nowrap; }
+.pf__choices.pf__choices--bar button::after { content: ''; position: absolute; inset: -4px 0; }
+.pf__choices.pf__choices--bar button[aria-pressed='true'] { font-weight: 700; }
+.pf__choices--bar button small { margin-left: 6px; font-size: 12px; }
+.pf__choices.pf__choices--bar button:disabled { color: var(--text-tertiary); cursor: default; }
 .pf__sort { display: flex; align-items: center; gap: 8px; }
 .pf__sort svg, .pf__sorts svg { color: var(--text-secondary); }
 .pf__sorts { padding-bottom: 8px; }

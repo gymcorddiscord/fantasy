@@ -27,16 +27,16 @@ export function ChangeView({ view, shown, event, room, phone, training, onChange
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phone]);
 
-    const tick = (key: string, name: string, checked: boolean, change: () => void, off?: string) => (
+    const tick = (key: string, name: string, checked: boolean, change: () => void, off?: string, type: 'checkbox' | 'radio' = 'checkbox') => (
         <label key={key} className={off ? 'cv__off' : undefined} title={off}>
-            <input type="checkbox" checked={checked} disabled={Boolean(off)} onChange={change} />
+            <input type={type} name={type === 'radio' ? 'stat' : undefined} checked={checked} disabled={Boolean(off)} onChange={change} />
             {name}
         </label>
     );
     const stat = (value: Stat, name: string) => {
         const checked = on.includes(value);
-        const off = !checked && full ? 'Untick a stat to make room' : checked && on.length === 1 ? 'The table needs at least one stat' : undefined;
-        return tick(value, name, checked, () => onChange({ ...view, [at]: swap ? [value] : flip(on, value) }), off);
+        const off = !checked && full ? 'Untick a stat to make room' : checked && !swap && on.length === 1 ? 'The table needs at least one stat' : undefined;
+        return tick(value, name, checked, () => onChange({ ...view, [at]: swap ? [value] : flip(on, value) }), off, swap ? 'radio' : 'checkbox');
     };
     // The trend line says Improving in words, so one event on computers doesn't offer it twice.
     const offered = (v: Stat | 'trend') => (v === 'trend' ? at === 'one' && !phone : v === 'training' ? training : v !== 'improving' || at === 'all' || phone);

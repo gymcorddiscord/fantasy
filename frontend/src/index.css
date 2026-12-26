@@ -1628,7 +1628,7 @@ a.credits-item:hover {
 
 /* The tick in our own check boxes. It's drawn as a shape so it sits exactly in the middle. */
 :is(.pp__opt, .pool-limit .ls-check, .cv) input:checked { position: relative; }
-:is(.pp__opt, .pool-limit .ls-check, .cv) input:checked::after {
+:is(.pp__opt, .pool-limit .ls-check, .cv) input[type='checkbox']:checked::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -1661,18 +1661,14 @@ a.credits-item:hover {
     margin-top: 2px;
     width: 20px;
     height: 20px;
-    border-radius: 5px;
-    background: var(--bg-3);
-    border: 2px solid var(--border-default);
+    border-radius: 50%;
+    border: 1.5px solid var(--text-tertiary);
     display: flex;
     align-items: center;
     justify-content: center;
 }
-.priority-check--on {
-    background: var(--brand-primary);
-    border-color: var(--brand-primary);
-    color: var(--on-brand-fg);
-}
+/* A radio button: round, and filled in when it's picked. */
+.priority-check--on { border-color: var(--text-primary); background: var(--text-primary); }
 
 .create-success {
     align-items: center;
@@ -2509,7 +2505,6 @@ html { overscroll-behavior-y: none; }
 .create-league h1 { margin: 4px 0 20px; font-size: 24px; line-height: 1.3; }
 
 .create-league .gds-text--caption { font-size: 14px; }
-.create-league .cl-inline { flex-direction: row; align-items: center; justify-content: space-between; }
 .cl-team { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border-default); }
 .cl-team h2 { margin: 0; font-size: 20px; line-height: 1.3; }
 /* Step 1 is the longest, so it sits closer together to fit on one phone screen. */
@@ -2541,8 +2536,9 @@ html { overscroll-behavior-y: none; }
 .cl-more[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
 .cl-more > summary .cl-more__alert { color: var(--danger); }
 .cl-more__body { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 12px; }
-.create-league .priority-opt { align-items: center; min-height: 44px; }
-.create-league .cl-radio { margin-top: 0; border-radius: 50%; }
+.create-league .priority-opt { align-items: center; min-height: 44px; padding-inline: 0; }
+.cl-under { padding-left: 28px; } /* Depends on the box above it. */
+.create-league .cl-radio { margin-top: 0; }
 
 .cl-stepper { display: flex; align-items: center; gap: 8px; }
 .cl-stepper__label { flex: 1; font-size: 14px; font-weight: 400; }

@@ -43,7 +43,7 @@ export interface TeamReport {
     fromClub: ReadonlySet<Gymnast>;
 }
 
-/** A team's scoring potential, where that ranks in its league, and a few things worth noticing. The finished draft and Share your team both use it. */
+/** A team's scoring potential, where that ranks in its league, and a few things worth noticing. The finished draft and Share team stats both use it. */
 export function teamReport(rosters: ReadonlyMap<number, Gymnast[]>, teamId: number, countScore: number, clubHighs: ReadonlyMap<number, ClubHighs>, { drafted = false, ranks = true, score = 'average', season = null, addClubHighs = false }: { /** Right after a draft, gymnasts are picks. */ drafted?: boolean; ranks?: boolean; score?: PotentialScore; /** Needed for season highs. */ season?: SeasonStats | null; /** Freshmen without college scores count with their Level 10 highs, on every team. */ addClubHighs?: boolean } = {}): TeamReport {
     const gymnasts = rosters.get(teamId) ?? [];
     const college = eventScores(score, season, clubHighs);

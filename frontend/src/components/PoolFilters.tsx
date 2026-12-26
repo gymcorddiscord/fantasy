@@ -442,7 +442,7 @@ export function PoolFilters({
                 {sort && !sort.options && (
                     <div className="pf__row" role="group" aria-label="Sort by">
                         <span>Sort by</span>
-                        <span className="pf__choices">
+                        <span className="pf__choices pf__choices--bar">
                             <button type="button" aria-pressed={!byName} onClick={() => sort.onChange('scores')}>
                                 Scores
                             </button>
@@ -455,7 +455,7 @@ export function PoolFilters({
                 {season && (
                     <div className="pf__row" role="group" aria-label="Season">
                         <span>Season</span>
-                        <span className="pf__choices pf__choices--season">
+                        <span className="pf__choices pf__choices--bar">
                             {season.options.map((o) => (
                                 <button key={o.year} type="button" disabled={o.soon} aria-pressed={season.value === o.year} onClick={() => season.onChange(o.year)}>
                                     {o.year}
@@ -468,9 +468,12 @@ export function PoolFilters({
                 {event && (
                     <div className="pf__row" role="group" aria-label="Event">
                         <span>Event</span>
-                        <span className="pf__choices pf__choices--round">
+                        <span className="pf__choices pf__choices--bar">
+                            <button type="button" aria-pressed={event.value === 'all'} onClick={() => event.onChange('all')}>
+                                All
+                            </button>
                             {EVENTS.map((e) => (
-                                <button key={e} type="button" aria-label={EVENT_LONG[e]} aria-pressed={event.value === e} onClick={() => event.onChange(event.value === e ? 'all' : e)}>
+                                <button key={e} type="button" aria-label={EVENT_LONG[e]} aria-pressed={event.value === e} onClick={() => event.onChange(e)}>
                                     {EVENT_SHORT[e]}
                                 </button>
                             ))}
@@ -486,9 +489,14 @@ export function PoolFilters({
                     ) : (
                         <div className="pf__row" role="group" aria-label={f.label} key={f.label}>
                             <span>{f.label}</span>
-                            <span className={choicesClass(f.options)}>
+                            <span className={f.kind === 'one' ? 'pf__choices pf__choices--bar' : choicesClass(f.options)}>
+                                {f.kind === 'one' && (
+                                    <button type="button" aria-pressed={f.on.length === 0} onClick={() => f.set([])}>
+                                        All
+                                    </button>
+                                )}
                                 {f.options.map((o) => (
-                                    <button key={o.value} type="button" aria-label={o.name} aria-pressed={f.on.includes(o.value)} onClick={() => f.set(f.kind === 'one' ? (f.on.includes(o.value) ? [] : [o.value]) : flip(f.on, o.value))}>
+                                    <button key={o.value} type="button" aria-label={o.name} aria-pressed={f.on.includes(o.value)} onClick={() => f.set(f.kind === 'one' ? [o.value] : flip(f.on, o.value))}>
                                         {o.short ?? o.name}
                                     </button>
                                 ))}

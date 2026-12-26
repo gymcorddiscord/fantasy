@@ -91,8 +91,10 @@
 
 /* Week by week: event picker, best possible switch, trend line */
 .an-chart-opts { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; }
-.an-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
-.an-switch__track { position: relative; width: 40px; height: 24px; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--border-default); box-sizing: border-box; transition: background 0.15s ease; }
+.an-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; text-align: left; cursor: pointer; }
+/* An icon beside the words. */
+.an-switch > span:has(> svg) { display: inline-flex; align-items: center; gap: 8px; }
+.an-switch__track { flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--border-default); box-sizing: border-box; transition: background 0.15s ease; }
 .an-switch__track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-tertiary); transition: transform 0.15s ease, background 0.15s ease; }
 .an-switch[aria-checked='true'] .an-switch__track { background: var(--brand-primary); border-color: var(--brand-primary); }
 .an-switch[aria-checked='true'] .an-switch__track::after { transform: translateX(16px); background: var(--on-brand-fg); }

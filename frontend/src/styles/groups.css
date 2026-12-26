@@ -152,7 +152,6 @@
 .gs-url { overflow-wrap: anywhere; user-select: all; color: var(--text-primary); }
 .gr-format:disabled { opacity: 0.55; cursor: default; }
 .gr-format[aria-checked='true']:disabled { opacity: 1; }
-.ls .cl-radio { border-radius: 50%; }
 .ls .priority-opt { align-items: center; min-height: 44px; }
 /* Long names wrap, and never push a page or pop-up sideways. */
 .gr-who, .gr-who__name, .gr-vs__name, .gr-side h2, .gr-cmp, .gr-pick button, .gr-assign__head, .gs-side__name, .gs-card, .gs-mine { min-width: 0; overflow-wrap: anywhere; }

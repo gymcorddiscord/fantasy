@@ -194,7 +194,7 @@ export function CreateLeague() {
         if (createLeagueOpen && createLeagueName) setLeagueName(limitName(createLeagueName, ''));
     }, [createLeagueOpen, createLeagueName]);
     const [themeText, setThemeText] = useState('');
-    const [hostPlaying, setHostPlaying] = useState<'Yes' | 'No'>('Yes');
+    const [hostPlaying, setHostPlaying] = useState(true);
     const [teamName, setTeamName] = useState('');
     const [teamColors, setTeamColors] = useState<string[]>([]);
     const [leagueIcon, setLeagueIcon] = useState<LeagueIcon>('star');
@@ -239,8 +239,8 @@ export function CreateLeague() {
 
     const [tradeMode, setTradeMode] = useState<TradeChoice>('waiver');
     const [waiverStart, setWaiverStart] = useState('2');
-    const [manualInjuryTrades, setManualInjuryTrades] = useState<'Yes' | 'No'>('No');
-    const [seasonEndingOnly, setSeasonEndingOnly] = useState<'Yes' | 'No'>('No');
+    const [manualInjuryTrades, setManualInjuryTrades] = useState(false);
+    const [seasonEndingOnly, setSeasonEndingOnly] = useState(false);
     const [waiverProcessDay, setWaiverProcessDay] = useState('wed_2359');
     const [waiverPriority, setWaiverPriority] = useState<WaiverPriority>('reverse_snake');
 
@@ -273,8 +273,8 @@ export function CreateLeague() {
     const badDraftTime = autodraftTooLate || autodraftInPast;
     const step0Valid =
         leagueName.trim().length > 0 &&
-        (hostPlaying === 'No' || (teamName.trim().length > 0 && teamColors.length === 2));
-    const picksOwnSide = format === 'versus' && placedBy === 'players' && hostPlaying === 'Yes';
+        (!hostPlaying || (teamName.trim().length > 0 && teamColors.length === 2));
+    const picksOwnSide = format === 'versus' && placedBy === 'players' && hostPlaying;
     const isWaiver = hasWaivers(tradeMode);
     // Until the week before it locks, a start week still works. A league made mid-season starts with the week that's open.
     const firstStart = Math.max(2, season.week);
@@ -283,7 +283,7 @@ export function CreateLeague() {
         DRAFT_ORDER_OPTIONS.find((o) => o.value === draftOrder)!.label.split(' (')[0] +
         (firstPick === 'random' ? ', teams in random order' : ', first to join goes first');
     const waiverOrderNow = WAIVER_PRIORITY_OPTIONS.find((o) => o.value === waiverPriority)!.label.split(':')[0];
-    const injuryNow = manualInjuryTrades === 'No' ? 'no injury swaps' : seasonEndingOnly === 'Yes' ? 'season-ending swaps' : 'injury swaps';
+    const injuryNow = !manualInjuryTrades ? 'no injury swaps' : seasonEndingOnly ? 'season-ending swaps' : 'injury swaps';
 
     // Each step starts at its top, not wherever the last one was scrolled to.
     useEffect(() => {
@@ -306,10 +306,10 @@ export function CreateLeague() {
             const result = await api.createLeague({
                 name: leagueName.trim(),
                 themeText,
-                hostPlaying: hostPlaying === 'Yes',
+                hostPlaying,
                 teamName: teamName.trim(),
-                teamColor1: hostPlaying === 'Yes' ? (teamColors[0] ?? '') : '',
-                teamColor2: hostPlaying === 'Yes' ? (teamColors[1] ?? '') : '',
+                teamColor1: hostPlaying ? (teamColors[0] ?? '') : '',
+                teamColor2: hostPlaying ? (teamColors[1] ?? '') : '',
                 rosterSize,
                 upCount,
                 countScore,
@@ -319,8 +319,8 @@ export function CreateLeague() {
                 pickSeconds: pickSeconds === DEFAULT_PICK_SECONDS ? null : pickSeconds,
                 randomDraftOrder: draftsOnSite && firstPick === 'random',
                 tradeMode: tradeMode === 'both' ? 'waiver' : tradeMode,
-                manualInjuryTrades: tradeMode === 'both' || manualInjuryTrades === 'Yes',
-                seasonEndingOnly: tradeMode !== 'both' && seasonEndingOnly === 'Yes',
+                manualInjuryTrades: tradeMode === 'both' || manualInjuryTrades,
+                seasonEndingOnly: tradeMode !== 'both' && seasonEndingOnly,
                 anyReasonSwaps: tradeMode === 'both',
                 waiverStartWeek,
                 waiverProcessDay: isWaiver ? waiverProcessDay : null,
@@ -350,7 +350,7 @@ export function CreateLeague() {
             if (e instanceof LeagueTeamNotSavedError) {
                 setSavedLeague(e.league);
                 setFormError(
-                    hostPlaying === 'Yes' ? "Your league was saved, but your team wasn't. Try again to add it." : "Your league was saved, but we couldn't finish setting it up. Try again."
+                    hostPlaying ? "Your league was saved, but your team wasn't. Try again to add it." : "Your league was saved, but we couldn't finish setting it up. Try again."
                 );
             } else {
                 setFormError("Couldn't create your league. Try again.");
@@ -399,7 +399,7 @@ export function CreateLeague() {
         setCodeCopied(false);
         setLeagueName('');
         setThemeText('');
-        setHostPlaying('Yes');
+        setHostPlaying(true);
         setTeamName('');
         setTeamColors([]);
         setLeagueIcon('star');
@@ -422,8 +422,8 @@ export function CreateLeague() {
         setPoolLimit(null);
         setHardMode(false);
         setTradeMode('waiver');
-        setManualInjuryTrades('No');
-        setSeasonEndingOnly('No');
+        setManualInjuryTrades(false);
+        setSeasonEndingOnly(false);
         setWaiverProcessDay('wed_2359');
         setWaiverStart('2');
         setWaiverPriority('reverse_snake');
@@ -559,7 +559,7 @@ export function CreateLeague() {
                     <Heading level={1}>Choose a league icon</Heading>
                     <LeagueIconList
                         value={leagueIcon}
-                        colors={hostPlaying === 'Yes' ? teamColors : []}
+                        colors={hostPlaying ? teamColors : []}
                         onChange={(icon) => {
                             setLeagueIcon(icon);
                             backToName();
@@ -598,7 +598,7 @@ export function CreateLeague() {
                                     value={leagueIcon}
                                     onChange={setLeagueIcon}
                                     onShowAll={() => setIconPickerOpen(true)}
-                                    colors={hostPlaying === 'Yes' ? teamColors : []}
+                                    colors={hostPlaying ? teamColors : []}
                                     disabled={submitting}
                                 />
                                 <TextField
@@ -608,21 +608,11 @@ export function CreateLeague() {
                                     placeholder="e.g. Academic Baddies Only"
                                     disabled={submitting}
                                 />
-                                <div className="toggle-block cl-inline">
-                                    <Text size="caption" tone="secondary">
-                                        Are you playing in this league too?
-                                    </Text>
-                                    <SegmentedToggle
-                                        size="sm"
-                                        value={hostPlaying}
-                                        onChange={setHostPlaying}
-                                        options={[
-                                            { value: 'No', label: 'No' },
-                                            { value: 'Yes', label: 'Yes' }
-                                        ]}
-                                    />
-                                </div>
-                                {hostPlaying === 'Yes' && (
+                                <label className="ls-check">
+                                    <input type="checkbox" checked={hostPlaying} disabled={submitting} onChange={(e) => setHostPlaying(e.target.checked)} />
+                                    I’m playing in this league too
+                                </label>
+                                {hostPlaying && (
                                     <div className="cl-team">
                                         <h2>Your team</h2>
                                         <TeamIdentityStep
@@ -799,9 +789,7 @@ export function CreateLeague() {
                                                                 aria-pressed={on}
                                                                 onClick={() => setDraftOrder(o.value)}
                                                             >
-                                                                <span className={`priority-check cl-radio${on ? ' priority-check--on' : ''}`}>
-                                                                    {on ? <CheckIcon size={12} /> : null}
-                                                                </span>
+                                                                <span className={`priority-check cl-radio${on ? ' priority-check--on' : ''}`} />
                                                                 <Text size="caption">{o.label}</Text>
                                                             </button>
                                                         );
@@ -858,6 +846,7 @@ export function CreateLeague() {
                                         onClick={() => setTradeMode(toggleTrades(tradeMode, 'no_trades'))}
                                     />
                                     <ChoiceCard
+                                        multi
                                         selected={tradeMode === 'none'}
                                         icon={<LockIcon size={22} />}
                                         title="No trades"
@@ -908,44 +897,24 @@ export function CreateLeague() {
                                                             aria-pressed={on}
                                                             onClick={() => setWaiverPriority(o.value)}
                                                         >
-                                                            <span className={`priority-check cl-radio${on ? ' priority-check--on' : ''}`}>
-                                                                {on ? <CheckIcon size={12} /> : null}
-                                                            </span>
+                                                            <span className={`priority-check cl-radio${on ? ' priority-check--on' : ''}`} />
                                                             <Text size="caption">{o.label}</Text>
                                                         </button>
                                                     );
                                                 })}
                                             </div>
                                         </div>
-                                        {tradeMode === 'waiver' && <div className="toggle-block">
-                                            <Text size="caption" tone="secondary">
-                                                Can teams also ask you for an injury swap, outside of waivers?
-                                            </Text>
-                                            <SegmentedToggle
-                                                size="sm"
-                                                value={manualInjuryTrades}
-                                                onChange={setManualInjuryTrades}
-                                                options={[
-                                                    { value: 'No', label: 'No' },
-                                                    { value: 'Yes', label: 'Yes' }
-                                                ]}
-                                            />
-                                        </div>}
-                                        {tradeMode === 'waiver' && manualInjuryTrades === 'Yes' && (
-                                            <div className="toggle-block">
-                                                <Text size="caption" tone="secondary">
-                                                    Only for season-ending injuries (ACL, Achilles, surgery)?
-                                                </Text>
-                                                <SegmentedToggle
-                                                    size="sm"
-                                                    value={seasonEndingOnly}
-                                                    onChange={setSeasonEndingOnly}
-                                                    options={[
-                                                        { value: 'No', label: 'No' },
-                                                        { value: 'Yes', label: 'Yes' }
-                                                    ]}
-                                                />
-                                            </div>
+                                        {tradeMode === 'waiver' && (
+                                            <label className="ls-check">
+                                                <input type="checkbox" checked={manualInjuryTrades} onChange={(e) => setManualInjuryTrades(e.target.checked)} />
+                                                Let teams ask me for an injury swap outside of waivers
+                                            </label>
+                                        )}
+                                        {tradeMode === 'waiver' && manualInjuryTrades && (
+                                            <label className="ls-check cl-under">
+                                                <input type="checkbox" checked={seasonEndingOnly} onChange={(e) => setSeasonEndingOnly(e.target.checked)} />
+                                                Only for season-ending injuries (ACL, Achilles, surgery)
+                                            </label>
                                         )}
                                         </MoreOptions>
                                     </div>

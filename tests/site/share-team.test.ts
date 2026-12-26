@@ -10,13 +10,13 @@ test('Lineups shares a picture of your own team, in open and locked weeks', asyn
     await addGymnasts(db, rival, [14, 15, 16]);
 
     const page = await visit(`/leagues/${league.host.id}/lineups`, league.host.player);
-    const button = page.getByRole('button', { name: 'Share your team' });
+    const button = page.getByRole('button', { name: 'Share team stats' });
     // An open week has it in the three-dot menu, a locked week as a button.
     await page.getByRole('button', { name: 'Lineup options' }).click();
     await fitsAcross(page);
     await expect(button).toHaveCount(0);
-    await page.getByRole('menuitem', { name: 'Share your team' }).click();
-    const share = page.getByRole('dialog', { name: 'Share your team' });
+    await page.getByRole('menuitem', { name: 'Share team stats' }).click();
+    const share = page.getByRole('dialog', { name: 'Share team stats' });
     await expect(share.getByRole('img', { name: /^Host Team: scoring potential by average [\d.]+/ })).toBeVisible();
     const saved = page.waitForEvent('download');
     await share.getByRole('button', { name: 'Download' }).click();
@@ -29,7 +29,7 @@ test('Lineups shares a picture of your own team, in open and locked weeks', asyn
     await expect(page.getByText('Back to my team')).toBeVisible();
     await page.getByRole('button', { name: 'Lineup options' }).click();
     await expect(page.getByRole('menuitem', { name: 'Show trend lines' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Share your team' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Share team stats' })).toHaveCount(0);
 
     await page.goto(`/fantasy/#/leagues/${league.host.id}/lineups/3`);
     await expect(page.locator('.lu-ribbon__score')).toBeVisible();
@@ -69,11 +69,11 @@ test('the More menu shares your team from any league page', async ({ visit, db }
     const open = async (team: typeof rival) => {
         const page = await visit(`/leagues/${team.id}/leaderboard`, team.player);
         await page.getByRole('button', { name: 'More', exact: true }).click();
-        await page.getByRole('menuitem', { name: 'Share your team' }).click();
+        await page.getByRole('menuitem', { name: 'Share team stats' }).click();
         return page;
     };
     const page = await open(league.host);
-    const share = page.getByRole('dialog', { name: 'Share your team' });
+    const share = page.getByRole('dialog', { name: 'Share team stats' });
     await expect(share.getByRole('img', { name: /^Host Team: scoring potential by average [\d.]+/ })).toBeVisible();
     await expect(share.getByRole('button', { name: 'Download' }).locator('svg')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -82,7 +82,7 @@ test('the More menu shares your team from any league page', async ({ visit, db }
     // Nothing to draw yet.
     const empty = await open(rival);
     await expect(empty.getByText('Your roster is empty')).toBeVisible();
-    await expect(empty.getByRole('dialog', { name: 'Share your team' })).toHaveCount(0);
+    await expect(empty.getByRole('dialog', { name: 'Share team stats' })).toHaveCount(0);
 });
 
 test('you choose what the picture shows', async ({ visit, db }) => {
@@ -93,8 +93,8 @@ test('you choose what the picture shows', async ({ visit, db }) => {
 
     const page = await visit(`/leagues/${league.host.id}/leaderboard`, league.host.player);
     await page.getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Share your team' }).click();
-    const share = page.getByRole('dialog', { name: 'Share your team' });
+    await page.getByRole('menuitem', { name: 'Share team stats' }).click();
+    const share = page.getByRole('dialog', { name: 'Share team stats' });
     const picture = share.locator('.si__image');
     const height = () => picture.evaluate((i: HTMLImageElement) => i.naturalHeight);
     await expect(picture).toHaveAttribute('alt', /scoring potential by average [\d.]+, 1st in the league/);
@@ -142,8 +142,8 @@ test('freshmen can count with their Level 10 highs in any league', async ({ visi
     await page.route(/\/rest\/v1\/gymnast_club_highs/, (route) => route.fulfill({ json: [{ gymnast_id: 33, level: '10', vault: 9.9, bars: 9.9, beam: 9.9, floor: 9.9, aa: 39.4, source_url: 'x' }] }));
     await page.reload();
     await page.getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Share your team' }).click();
-    const share = page.getByRole('dialog', { name: 'Share your team' });
+    await page.getByRole('menuitem', { name: 'Share team stats' }).click();
+    const share = page.getByRole('dialog', { name: 'Share team stats' });
     const picture = share.locator('.si__image');
     await share.getByRole('button', { name: 'NQS' }).click();
     await expect(picture).toHaveAttribute('alt', 'Host Team: scoring potential by NQS 77.60.');
@@ -163,7 +163,7 @@ test('a team without another in its league has no ranks to choose', async ({ vis
     await addGymnasts(db, league.host, [11, 12, 13]);
     const page = await visit(`/leagues/${league.host.id}/leaderboard`, league.host.player);
     await page.getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Share your team' }).click();
+    await page.getByRole('menuitem', { name: 'Share team stats' }).click();
     await expect(page.getByRole('switch', { name: 'Rest of the team' })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'League ranks' })).toHaveCount(0);
 });
@@ -175,6 +175,6 @@ test.describe('before the draft', () => {
         const page = await visit(`/leagues/${league.host.id}`, league.host.player);
         await page.getByRole('button', { name: 'More', exact: true }).click();
         await expect(page.getByRole('menuitem', { name: 'League info' })).toBeVisible();
-        await expect(page.getByRole('menuitem', { name: 'Share your team' })).toHaveCount(0);
+        await expect(page.getByRole('menuitem', { name: 'Share team stats' })).toHaveCount(0);
     });
 });

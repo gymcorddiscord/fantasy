@@ -32,7 +32,7 @@ export interface ShareTeamProps {
     onClose: () => void;
 }
 
-/** A picture of a team, to see and change before sending it anywhere. Share your team and the finished live draft both use it, so they offer the same choices. */
+/** A picture of a team, to see and change before sending it anywhere. Share team stats and the finished live draft both use it, so they offer the same choices. */
 export function ShareTeamDialog({ team, leagueName, kicker, poolLimit, countScore, rosters: getRosters, drafted, startWith, onClose }: ShareTeamProps) {
     const toast = useToast();
     const [style, setStyle] = useState<Style>('events');
@@ -117,7 +117,7 @@ export function ShareTeamDialog({ team, leagueName, kicker, poolLimit, countScor
 
     return (
         <ShareImageDialog
-            title="Share your team"
+            title="Share team stats"
             alt={`${team.name}: ${potential}.`}
             fileName={imageName(team.name, drafted ? 'draft' : 'roster')}
             draw={draw}

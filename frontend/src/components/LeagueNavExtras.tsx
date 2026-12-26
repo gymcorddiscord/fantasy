@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, PeopleIcon, ShareFatIcon } from 'gymcord-design-system';
+import { GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, ShareFatIcon } from 'gymcord-design-system';
 import { LineupIcon } from './LineupIcons';
 
 // Phosphor "DotsThree", which the design system doesn't have: bold, and filled for when the tab is open.
@@ -10,8 +10,8 @@ const DOTS_FILL =
 
 /**
  * The "More" tab at the end of the design system's league nav bar. It opens a
- * small menu: League info, Draft results (once an autodraft has run), League settings (league host only), Team settings,
- * Share your team, the invite link, and Admin for admins. Gymnast stats is linked in the footer
+ * small menu: League info, Draft results (once an autodraft has run), Share team stats, the invite link, Team settings,
+ * then under a line League settings (league host only) and Admin for admins. Gymnast stats is linked in the footer
  * instead (Footer.tsx). The design system's tab list is fixed, and the
  * stable site builds from the same design system, so this tab is rendered into
  * its nav row from here rather than changing the shared header.
@@ -125,28 +125,29 @@ export function LeagueNavExtras({
                                 <LineupIcon name="draft" /> Draft results
                             </button>
                         )}
-                        {isHost && (
-                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onLeagueSettings)}>
-                                <GearIcon size={18} /> League settings
-                            </button>
-                        )}
-                        {onTeamSettings && (
-                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onTeamSettings)}>
-                                <PeopleIcon size={18} /> Team settings
-                            </button>
-                        )}
                         {onShare && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onShare)}>
-                                <ShareFatIcon size={18} /> Share your team
+                                <ShareFatIcon size={18} /> Share team stats
                             </button>
                         )}
                         {onCopyInvite && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onCopyInvite)}>
-                                <LinkSimpleIcon size={18} /> Copy invite link
+                                <LinkSimpleIcon size={18} /> Copy league invite link
+                            </button>
+                        )}
+                        {onTeamSettings && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onTeamSettings)}>
+                                <GearIcon size={18} /> Team settings
+                            </button>
+                        )}
+                        {/* Under a line: only the league's host sees it. */}
+                        {isHost && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item nav-gear-menu__sep" onClick={pick(onLeagueSettings)}>
+                                <GearIcon size={18} /> League settings
                             </button>
                         )}
                         {onAdmin && (
-                            <button type="button" role="menuitem" className="gds-dropdown__item nav-gear-menu__sep" onClick={pick(onAdmin)}>
+                            <button type="button" role="menuitem" className={`gds-dropdown__item${isHost ? '' : ' nav-gear-menu__sep'}`} onClick={pick(onAdmin)}>
                                 <LockIcon size={18} /> Admin
                             </button>
                         )}
