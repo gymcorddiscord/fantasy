@@ -31,6 +31,16 @@ export async function findPlace(discord: Discord, testChannelId: string | null =
     return { guildId, testChannelId: test[0].id, categoryId: category.length === 1 ? category[0].id : null };
 }
 
+/** The server emoji in draft reminders. */
+export const REMINDER_EMOJI = 'livvy';
+
+/** One of the server's own emoji, written the way Discord shows it. Null if there's none by that name, or it's switched off. */
+export async function findEmoji(discord: Discord, guildId: string, name: string): Promise<string | null> {
+    const all: any[] = await discord('GET', `/guilds/${guildId}/emojis`);
+    const e = all.find((x) => x.name?.toLowerCase() === name && x.available !== false);
+    return e ? `<${e.animated ? 'a' : ''}:${e.name}:${e.id}>` : null;
+}
+
 const NEEDED: [string, bigint][] = [
     ['View Channels', 1n << 10n],
     ['Send Messages', 1n << 11n],
@@ -66,6 +76,7 @@ export async function checkSetup(discord: Discord, testChannelId: string | null 
     const missing = (p: bigint, need = NEEDED) => (p & ADMIN ? [] : need.filter(([, bit]) => !(p & bit)).map(([name]) => name));
     return {
         categoryFound: place.categoryId !== null,
+        reminderEmojiFound: (await findEmoji(discord, place.guildId, REMINDER_EMOJI).catch(() => null)) !== null,
         missingInServer: missing(server),
         missingInTestChannel: missing(await inside(place.testChannelId).catch(() => 0n), NEEDED.slice(0, 4)),
         // Null: the live site has no channel set.
