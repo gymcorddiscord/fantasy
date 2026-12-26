@@ -38,3 +38,7 @@ export function draftWhen(league: Pick<League, 'draftStyle' | 'autodraftStartAt'
     if (league.draftStyle === 'live') return due ? "It's draft time. Your league host starts the live draft." : `The live draft is ${formatLock(start)}.`;
     return due ? 'The autodraft is running now. Check back in a few minutes.' : `The autodraft runs ${formatLock(start)}.`;
 }
+
+// Teams drafted longer ago than this have moved on.
+const SHOW_FOR_MS = 14 * 24 * 60 * 60 * 1000;
+export const justDrafted = (league: League, now: Date) => league.autodraftCompletedAt !== null && now.getTime() - new Date(league.autodraftCompletedAt).getTime() < SHOW_FOR_MS;

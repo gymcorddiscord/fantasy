@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, ShareFatIcon } from 'gymcord-design-system';
+import { MORE_MENU } from '../lib/firstRun';
 import { LineupIcon } from './LineupIcons';
 
 // Phosphor "DotsThree", which the design system doesn't have: bold, and filled for when the tab is open.
@@ -19,6 +20,7 @@ const DOTS_FILL =
 export function LeagueNavExtras({
     active,
     isHost,
+    justDrafted,
     onInfo,
     onDraftResults,
     onLeagueSettings,
@@ -29,6 +31,8 @@ export function LeagueNavExtras({
 }: {
     active: boolean;
     isHost: boolean;
+    /** The site drafted this league not long ago. */
+    justDrafted: boolean;
     onInfo: () => void;
     /** Left out until the league's autodraft has run. */
     onDraftResults?: () => void;
@@ -58,6 +62,12 @@ export function LeagueNavExtras({
     }, []);
 
     useEffect(() => {
+        const onShow = (e: Event) => setOpen((e as CustomEvent<boolean>).detail);
+        window.addEventListener(MORE_MENU, onShow);
+        return () => window.removeEventListener(MORE_MENU, onShow);
+    }, []);
+
+    useEffect(() => {
         if (!open) return;
         const place = () => {
             const r = btnRef.current?.getBoundingClientRect();
@@ -65,7 +75,9 @@ export function LeagueNavExtras({
         };
         place();
         const onDoc = (e: MouseEvent) => {
-            const t = e.target as Node;
+            const t = e.target as Element;
+            // A tip that points into the menu closes it when it's done.
+            if (t.closest('.tour')) return;
             if (!menuRef.current?.contains(t) && !btnRef.current?.contains(t)) setOpen(false);
         };
         const onKey = (e: KeyboardEvent) => {
@@ -96,6 +108,8 @@ export function LeagueNavExtras({
                     ref={btnRef}
                     type="button"
                     className={`gds-m3-tab nav-gear${active || open ? ' gds-m3-tab--active' : ''}`}
+                    data-host={isHost || undefined}
+                    data-just-drafted={(justDrafted && onShare !== undefined) || undefined}
                     aria-haspopup="menu"
                     aria-expanded={open}
                     onClick={() => setOpen((o) => !o)}
@@ -126,7 +140,7 @@ export function LeagueNavExtras({
                             </button>
                         )}
                         {onShare && (
-                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onShare)}>
+                            <button type="button" role="menuitem" data-menu-share className="gds-dropdown__item" onClick={pick(onShare)}>
                                 <ShareFatIcon size={18} /> Share team stats
                             </button>
                         )}
@@ -142,7 +156,7 @@ export function LeagueNavExtras({
                         )}
                         {/* Under a line: only the league's host sees it. */}
                         {isHost && (
-                            <button type="button" role="menuitem" className="gds-dropdown__item nav-gear-menu__sep" onClick={pick(onLeagueSettings)}>
+                            <button type="button" role="menuitem" data-menu-settings className="gds-dropdown__item nav-gear-menu__sep" onClick={pick(onLeagueSettings)}>
                                 <GearIcon size={18} /> League settings
                             </button>
                         )}

@@ -5,19 +5,16 @@ import type { League } from '../lib/api';
 import { loadDraftListIds } from '../lib/draftList';
 import { groupLabel, leagueGroups } from '../lib/groups';
 import { useSeason } from '../lib/SeasonContext';
+import { justDrafted } from '../lib/predraft';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { fetchLeagueTeams } from '../lib/standings';
-
-// Teams drafted longer ago than this have moved on.
-const SHOW_FOR_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Shown on Lineups after the draft until its player closes it. Then it's gone for good, on every device. */
 export function DraftedCard({ memberId, league, rosterIds }: { memberId: number; league: League; rosterIds: number[] }) {
     const season = useSeason();
     const [open, setOpen] = useState(
         () =>
-            league.autodraftCompletedAt !== null &&
-            season.now.getTime() - new Date(league.autodraftCompletedAt).getTime() < SHOW_FOR_MS &&
+            justDrafted(league, season.now) &&
             !tipSeen(`drafted:${memberId}`)
     );
     const [top, setTop] = useState<number[] | null>(null);

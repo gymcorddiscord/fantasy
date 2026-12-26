@@ -9,6 +9,12 @@
     transition: top 260ms cubic-bezier(.2, 0, 0, 1), left 260ms cubic-bezier(.2, 0, 0, 1), width 260ms cubic-bezier(.2, 0, 0, 1), height 260ms cubic-bezier(.2, 0, 0, 1);
 }
 [data-theme='light'] .tour__hole { box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.55), 0 0 0 2px rgba(255, 255, 255, 0.9); }
+/* Two lit controls: the shade is drawn with two holes, and the ring goes on the one to tap. */
+.tour__shade { position: fixed; inset: 0; fill: rgba(6, 6, 12, 0.72); }
+[data-theme='light'] .tour__shade { fill: rgba(15, 23, 42, 0.55); }
+.tour__hole--ring { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55); }
+[data-theme='light'] .tour__hole--ring { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9); }
+.tour__target { position: fixed; padding: 0; border: 0; border-radius: 14px; background: none; cursor: pointer; }
 .tour__card {
     position: fixed;
     box-sizing: border-box;
@@ -42,8 +48,10 @@
 .tour__dots { display: inline-flex; gap: 6px; }
 .tour__dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--border-default); transition: width 200ms, background 200ms; }
 .tour__dots span.is-on { width: 16px; border-radius: 3px; background: var(--text-secondary); }
-.tour__skip { margin-left: auto; margin-right: 8px; min-height: 38px; padding: 0 10px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
-.tour__foot .gds-button { height: 38px; padding: 0 18px; }
+.tour__skip { margin-left: auto; margin-right: 8px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; cursor: pointer; }
+.tour__foot .gds-button { height: 44px; padding: 0 18px; }
 @keyframes tour-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tour__card, .tour__hole, .tour__arrow { animation: none; transition: none; } }
 .tour__foot .gds-button, .tour__foot .gds-button:focus, .tour__foot .gds-button:focus-visible { outline: none; box-shadow: none; border-color: transparent; }
+/* Only for people using the keyboard. */
+.tour__card--keys .tour__foot button:focus { outline: 2px solid var(--text-primary); outline-offset: 2px; }

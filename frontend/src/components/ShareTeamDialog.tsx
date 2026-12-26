@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type Gymnast } from '../lib/api';
 import { loadClubHighs } from '../lib/clubHighs';
 import { freshmenOnly, type PoolLimit } from '../lib/draftPool';
 import { imageName, ordinal } from '../lib/draftImage';
 import { POTENTIAL_SCORES, onlyClubHigh, potentialScores, type PotentialScore } from '../lib/potential';
+import { markTipSeen } from '../lib/seenTips';
 import { drawTeamReport, teamReport } from '../lib/teamReport';
 import { ShareImageDialog } from './ShareImageDialog';
 import { useToast } from './Toast';
@@ -35,6 +36,8 @@ export interface ShareTeamProps {
 /** A picture of a team, to see and change before sending it anywhere. Share team stats and the finished live draft both use it, so they offer the same choices. */
 export function ShareTeamDialog({ team, leagueName, kicker, poolLimit, countScore, rosters: getRosters, drafted, startWith, onClose }: ShareTeamProps) {
     const toast = useToast();
+    // Found it without the tip.
+    useEffect(() => markTipSeen('share-team'), []);
     const [style, setStyle] = useState<Style>('events');
     const [score, setScore] = useState<PotentialScore | null>(startWith ?? null);
     const [scoreChoices, setScoreChoices] = useState<PotentialScore[]>([]);

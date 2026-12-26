@@ -9,6 +9,8 @@ import { supabase } from './supabase';
  * Settings (theme, columns, trend lines) are not tips. They stay in the browser.
  */
 export type Tip =
+    | 'host-settings' // where League settings is, after creating a first league
+    | 'share-team' // how to share a picture of your team, after a first draft
     | 'switcher-tour' // the two header switchers, after creating a first league
     | 'league-list-lineups' // the lineups symbol in the league list on phones
     | 'league-list-place' // your place in the league list on phones

@@ -7,6 +7,10 @@ import '../styles/tour.css';
 export interface TourStep {
     /** Selectors to point at. The first one on screen wins. */
     targets: string[];
+    /** A second control to leave lit, like the tab the first one is under. */
+    alsoLit?: string;
+    /** Room between the control and its ring. */
+    pad?: number;
     title: string;
     body: string;
 }
@@ -21,6 +25,9 @@ function visibleRect(selectors: string[]): Rect | null {
     return null;
 }
 
+const roundRect = ({ top, left, width, height }: Rect, r = 14) =>
+    `M${left + r} ${top}h${width - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${height - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - width}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - height}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+
 // Room the card needs under the highlight before it goes above it instead.
 const CARD_SPACE = 230;
 
@@ -29,7 +36,8 @@ export function SpotlightTour({
     steps,
     onDone,
     onStep,
-    canSkip
+    canSkip,
+    onTarget
 }: {
     steps: readonly TourStep[];
     /** Finished, skipped, or closed with Escape. */
@@ -37,9 +45,12 @@ export function SpotlightTour({
     /** Called as each step starts, to bring its control on screen. */
     onStep?: (step: number) => void;
     canSkip?: boolean;
+    /** Makes the control itself work while it's lit. Without this, only the card's buttons do. */
+    onTarget?: () => void;
 }) {
     const [step, setStep] = useState(0);
     const [rect, setRect] = useState<Rect | null>(null);
+    const [alsoRect, setAlsoRect] = useState<Rect | null>(null);
     const cardRef = useRef<HTMLDivElement>(null);
     const onStepRef = useRef(onStep);
     onStepRef.current = onStep;
@@ -49,7 +60,9 @@ export function SpotlightTour({
 
     const measure = useCallback(() => {
         const next = visibleRect(s.targets);
+        const also = s.alsoLit ? visibleRect([s.alsoLit]) : null;
         setRect((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        setAlsoRect((prev) => (JSON.stringify(prev) === JSON.stringify(also) ? prev : also));
     }, [s]);
 
     useLayoutEffect(() => {
@@ -78,6 +91,15 @@ export function SpotlightTour({
     useEffect(() => {
         if (!showing) return;
         const onKey = (e: KeyboardEvent) => {
+            if (e.key === 'Tab' && cardRef.current) {
+                // Stay on the card: the page behind it is dimmed.
+                e.preventDefault();
+                cardRef.current.classList.add('tour__card--keys');
+                const buttons = [...cardRef.current.querySelectorAll('button')];
+                const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                buttons[(at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
+                return;
+            }
             if (e.key !== 'Escape') return;
             // Close the tour only, not a pop-up underneath it.
             e.stopPropagation();
@@ -90,7 +112,7 @@ export function SpotlightTour({
     if (!rect) return null;
 
     const last = step === steps.length - 1;
-    const pad = 6;
+    const pad = s.pad ?? 6;
     const hole = { top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -103,7 +125,14 @@ export function SpotlightTour({
 
     return createPortal(
         <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body">
-            <div className="tour__hole" style={hole} aria-hidden="true" />
+            {alsoRect && (
+                <svg className="tour__shade" width={vw} height={vh} aria-hidden="true">
+                    <path fillRule="evenodd" d={`M0 0H${vw}V${vh}H0Z${roundRect(hole)}${roundRect(alsoRect)}`} />
+                </svg>
+            )}
+            <div className={`tour__hole${alsoRect ? ' tour__hole--ring' : ''}`} style={hole} aria-hidden="true" />
+            {/* The card says it in words, and its buttons are the ones for the keyboard. */}
+            {onTarget && <button type="button" className="tour__target" style={hole} tabIndex={-1} aria-hidden="true" onClick={onTarget} />}
             <div ref={cardRef} className="tour__card" style={{ ...place, left: cardLeft, width: cardW }}>
                 <span className={`tour__arrow${above ? ' tour__arrow--down' : ''}`} style={{ left: arrowLeft }} aria-hidden="true" />
                 {steps.length > 1 && (
@@ -126,7 +155,7 @@ export function SpotlightTour({
                             Skip
                         </button>
                     )}
-                    <Button onClick={() => (last ? onDone() : setStep(step + 1))}>{last ? 'Done' : 'Next'}</Button>
+                    <Button onClick={() => (last ? onDone() : setStep(step + 1))}>{!last ? 'Next' : steps.length > 1 ? 'Done' : 'Got it'}</Button>
                 </div>
             </div>
         </div>,

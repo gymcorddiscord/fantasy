@@ -108,6 +108,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.222', date: '2026-12-26', changes: [
         'If a league posted on Discord still has open spots 10 minutes before its draft, the bot says so in #fantasy, with a button to join.'
     ] },
+    { version: 'v0.3.220', date: '2026-12-26', changes: [
+        'After you create your first league, a tip shows you where League settings is.',
+        'After your first draft, a tip shows you how to share a picture of your team on Discord.'
+    ], fixes: [
+        'A league you just created says Preseason at the top right away, not Week 1.'
+    ] },
     { version: 'v0.3.218', date: '2026-12-26', changes: [
         'Light pink is a new team color. Tap More under Team colors to find it.'
     ] },

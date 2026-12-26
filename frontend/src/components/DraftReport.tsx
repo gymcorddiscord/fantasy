@@ -28,7 +28,7 @@ export function DraftReport({ teams, roster, teamId, countScore, poolLimit, choi
 
     return (
         <>
-            <Button variant="secondary" className="rep__share" icon={<ShareFatIcon size={18} />} onClick={() => setSharing(true)}>
+            <Button variant="secondary" className="rep__share" data-share-draft={names.kicker ? undefined : ''} icon={<ShareFatIcon size={18} />} onClick={() => setSharing(true)}>
                 Share
             </Button>
             {sharing && me && (
