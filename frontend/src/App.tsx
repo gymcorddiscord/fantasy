@@ -7,7 +7,7 @@ import { SeasonProvider } from './lib/SeasonContext';
 import { ToastProvider } from './components/Toast';
 import { TestSiteBanner } from './components/TestSiteBanner';
 import { AppHeader } from './components/AppHeader';
-import { SwitcherTour } from './components/SwitcherTour';
+import { FirstTimeTips } from './components/FirstTimeTips';
 import { WhatsNew } from './components/WhatsNew';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
@@ -277,7 +277,7 @@ function Shell() {
             <PageErrorBoundary path={pathname}>
                 <ShellModals />
             </PageErrorBoundary>
-            {!closed && <SwitcherTour />}
+            {!closed && <FirstTimeTips />}
             {!closed && <WhatsNew />}
             {loading ? (
                 <PageLoader />

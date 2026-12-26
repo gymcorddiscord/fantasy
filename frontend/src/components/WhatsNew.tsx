@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from 'gymcord-design-system';
+import { tipThisVisit } from './FirstTimeTips';
 import { Dialog } from './Dialog';
 import { useAuth } from '../lib/AuthContext';
 import { useModals } from '../lib/ModalsContext';
-import { switcherTourPending } from '../lib/firstRun';
 import { LEAGUE_ICON_COMPONENTS } from '../lib/leagueIcons';
 import { TEAM_COLOR_SWATCHES } from '../lib/teamColors';
 import { draftIsOn, markNewsSeen, NEWS, newsPage, newsPending } from '../lib/whatsNew';
@@ -99,7 +99,7 @@ export function WhatsNew() {
     const busy = createLeagueOpen || rosterMembershipId !== null || new URLSearchParams(search).has('settings');
     useEffect(() => {
         if (!user || open || busy || !newsPage(pathname) || !newsPending(user)) return;
-        const calm = () => !document.hidden && !switcherTourPending(user.id) && !document.querySelector(BUSY);
+        const calm = () => !document.hidden && !tipThisVisit(user.id) && !document.querySelector(BUSY);
         let stopped = false;
         let t = 0;
         const look = async () => {

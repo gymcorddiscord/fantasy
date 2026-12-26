@@ -1,9 +1,13 @@
 import type { LeagueMembership } from './api';
 import { markTipSeen, tipSeen } from './seenTips';
 
-// First-run tour of the header switchers, shown once after someone creates
-// their first league. This browser remembers that it's due.
+// First-run tips, each shown once after someone creates their first league: where League settings
+// is, then the header switchers. This browser remembers that they're due.
 const PENDING = 'gymcord-fre-switchers-pending';
+
+/** Opens or closes the More menu for a tip that points into it. */
+export const MORE_MENU = 'gymcord:more-menu';
+export const showMoreMenu = (open: boolean) => window.dispatchEvent(new CustomEvent<boolean>(MORE_MENU, { detail: open }));
 
 export const LEAGUES_CHANGED = 'gymcord:leagues-changed';
 

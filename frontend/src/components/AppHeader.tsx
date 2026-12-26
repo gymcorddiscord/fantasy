@@ -31,7 +31,7 @@ import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
 import { announceLeaguesChanged, LEAGUES_CHANGED, type LeaguesChange } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
-import { DRAFTED, isPreDraft, splitByDraft, UNDRAFTED } from '../lib/predraft';
+import { DRAFTED, isPreDraft, justDrafted, splitByDraft, UNDRAFTED } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
@@ -341,6 +341,7 @@ export function AppHeader() {
                     key={location.pathname}
                     active={section === 'info' || section === 'draft-results'}
                     isHost={isHost}
+                    justDrafted={Boolean(thisMembership && justDrafted(thisMembership.league, season.now))}
                     onInfo={() => navigate(`/leagues/${membershipId}/info`)}
                     onDraftResults={
                         thisMembership?.league.autodraftCompletedAt

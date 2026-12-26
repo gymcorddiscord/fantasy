@@ -2419,9 +2419,9 @@ html:has(.gds-dialog-backdrop) body { overflow: hidden; }
 .league-summary--bare .ad-countdown { flex: 1; min-width: 0; }
 
 /* Before an autodraft: the week pill reads Preseason */
-.app-header--predraft .week-pill { pointer-events: none; }
-.app-header--predraft .week-pill > * { display: none !important; }
-.app-header--predraft .week-pill::before { content: 'Preseason'; display: inline-flex; align-items: center; height: 36px; padding: 0 14px; font-weight: 400; font-size: 16px; color: var(--text); }
+.app-header--predraft .gds-week-switcher-root { display: flex; align-items: center; padding: 3px; border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.18)); border-radius: 999px; background: var(--bg-1); pointer-events: none; }
+.app-header--predraft .gds-week-switcher-root > * { display: none !important; }
+.app-header--predraft .gds-week-switcher-root::before { content: 'Preseason'; display: inline-flex; align-items: center; height: 36px; padding: 0 14px; font-weight: 400; font-size: 16px; color: var(--text); }
 .cl-deadline { margin: 6px 0 0; font-size: 14px; color: var(--text-secondary); }
 .cl-deadline--error { color: var(--danger); font-weight: 400; }
 
