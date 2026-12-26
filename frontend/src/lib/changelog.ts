@@ -105,6 +105,12 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.224', date: '2026-12-26', changes: [
+        'The filter button on the Draft tab now changes which scores your draft list shows, like NQS or season high, and your list stays in your order. It used to sort the list.',
+        'The first time you add gymnasts to your draft list, a tip shows you how to reorder it and change the scores.'
+    ], fixes: [
+        'Filtering your draft list to one event on the Draft tab shows each gymnast\u2019s score on that event. The score was missing.'
+    ] },
     { version: 'v0.3.223', date: '2026-12-26', changes: [
         'Four new team colors: lime, seafoam, plum and deep pink. Tap More under Team colors to find them.'
     ] },

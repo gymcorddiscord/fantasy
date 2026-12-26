@@ -70,7 +70,7 @@ test('your draft list works from the waiting page to your pick', async ({ visit,
     const listed = async () => (await db.query('select gymnast_id from draft_list_entries where league_member_id = $1', [league.host.id])).rows.length;
 
     // Before the draft: add someone, take her off again on the Draft tab, and add her back.
-    await seeTips(db, league.host.player, ['draft-list-guide', 'live-draft-guide']);
+    await seeTips(db, league.host.player, ['draft-list-guide', 'draft-list-order', 'live-draft-guide']);
     await page.reload();
     const add = page.locator('.tr-fa').getByRole('button', { name: /^Add [A-Z]/ });
     await page.getByRole('button', { name: 'Pick my own' }).click();

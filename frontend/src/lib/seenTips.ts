@@ -14,6 +14,7 @@ export type Tip =
     | 'switcher-tour' // the two header switchers, after creating a first league
     | 'league-list-lineups' // the lineups symbol in the league list on phones
     | 'league-list-place' // your place in the league list on phones
+    | 'draft-list-order' // reordering your draft list and the menu of scores, on the Draft tab once there's a list
     | 'draft-list-guide' // the draft list pop-up, the first time it opens
     | 'live-draft-guide' // how a live draft works, the first time someone opens a Draft tab with one ahead
     | 'practice-week' // the note on the Leaderboard that the practice week doesn't count

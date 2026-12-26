@@ -124,3 +124,55 @@ test('a finished live draft points at Share after the confetti', async ({ visit,
     await page.locator('.tour__target').click();
     await expect(page.getByRole('dialog', { name: 'Share team stats' })).toBeVisible();
 });
+
+const LIST_TIP = 'Drag the dots to move a gymnast or tap their number to type a new spot.';
+
+test('adding to a draft list shows how to reorder it and change the scores, once', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
+    const me = await addPlayer(db, 'Player');
+    const team = await addTeam(db, league, me);
+    const page = await visit(`/leagues/${team.id}/draft`, me);
+    await open(page, db, me, ['draft-list-guide', 'live-draft-guide', 'host-settings', 'share-team']);
+    await page.getByRole('button', { name: 'Pick my own' }).click();
+    const add = page.locator('.dl-find .tr-pick__add');
+    for (let i = 0; i < 6; i++) await add.nth(0).click();
+    await page.waitForTimeout(1500);
+    await expect(tip(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Done with draft list' }).click();
+
+    for (const [n, words, lit, next] of [[1, LIST_TIP, '.dls__list li', 'Next'], [2, 'Show different dataToggle different data that shows on this page here.', '.dl-search .pf__button', 'Done']] as const) {
+        await expect(tip(page)).toContainText(words);
+        await expect(tip(page)).toContainText(`${n} of 2`);
+        await page.waitForTimeout(400);
+        await fitsAcross(page);
+        await picture(page, `list-${n}`, info);
+        // The card doesn't cover what it points at.
+        const card = (await tip(page).boundingBox())!;
+        const box = (await page.locator(lit).first().boundingBox())!;
+        expect(box.y).toBeGreaterThan(0);
+        expect(box.y + box.height).toBeLessThanOrEqual(card.y);
+        await tip(page).getByRole('button', { name: next }).click();
+    }
+    await expect.poll(() => seen(db, me)).toContain('draft-list-order');
+    await popupsClosed(page);
+    await page.reload();
+    await expect(page.locator('.dls__list li')).toHaveCount(6);
+    await page.waitForTimeout(1800);
+    await expect(tip(page)).toHaveCount(0);
+});
+
+test('the draft list tip leaves scores out in hard mode, and waits for two gymnasts', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const league = await addLeague(db, host, { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z', hard_mode: true });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 1, 1)', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, host);
+    await open(page, db, host, ['draft-list-guide', 'live-draft-guide', 'host-settings', 'share-team']);
+    await expect(page.locator('.dls__list li')).toHaveCount(1);
+    await page.waitForTimeout(1500);
+    await expect(tip(page)).toHaveCount(0);
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 4, 2)', [league.host.id]);
+    await page.reload();
+    await expect(tip(page)).toContainText(LIST_TIP);
+    await expect(tip(page)).not.toContainText('of 2');
+    await expect(tip(page).getByRole('button', { name: 'Got it' })).toBeVisible();
+});

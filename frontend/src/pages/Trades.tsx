@@ -92,12 +92,20 @@ export const hasScores = (g: Gymnast) => EVENTS.some((e) => g.events[e] || g.eve
 const eventTotal = (g: Gymnast) => EVENTS.reduce((sum, e) => sum + (g.eventAverages[e] ?? 0), 0);
 
 /** "39.58 AVG" for all-arounders (their four event averages added up), "9.90 AVG" for everyone else. */
-function averageLabel(g: Gymnast, event: EventPick): string | null {
+/** "9.950 NQS". Where a menu already names the score, the page can hide the unit. */
+const withUnit = (score: string, unit: string) => (
+    <>
+        {score}
+        <span className="tr-g__unit"> {unit}</span>
+    </>
+);
+
+function averageLabel(g: Gymnast, event: EventPick): ReactNode {
     const four = EVENTS.map((e) => g.eventAverages[e]);
     const allAround = event === 'all' && four.every((v) => v != null);
     const avg = allAround ? four.reduce<number>((sum, v) => sum + v!, 0) : gymnastAvg(g, event);
     // The nudge keeps 9.895 from showing as 9.89.
-    return avg == null ? null : `${(Math.round(avg * 100 + 1e-6) / 100).toFixed(2)} AVG`;
+    return avg == null ? null : withUnit((Math.round(avg * 100 + 1e-6) / 100).toFixed(2), 'AVG');
 }
 
 export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, logoOnly, stats }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** Shown in place of her averages. */ stats?: RowStats; }) {
@@ -106,7 +114,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
     const scores = stats?.events ?? g.eventAverages;
     const statScore = stats && event !== 'all' ? scores[event] : null;
-    const avg = !stats ? averageLabel(g, event) : statScore != null && !stats.single ? `${fmtScore(statScore)} ${stats.unit}` : null;
+    const avg = !stats ? averageLabel(g, event) : statScore != null && !stats.single ? withUnit(fmtScore(statScore), stats.unit) : null;
     const clubHigh = stats ? stats.single?.score : oneScore && avg == null && club ? clubHighLabel(club, event) : null;
     const events = EVENTS.filter((e) => g.events[e]).map((e) => EVENT_SHORT[e]);
     const about = [!logoOnly && g.team.shortName, year && g.classYear].filter(Boolean);

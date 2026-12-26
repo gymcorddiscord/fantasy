@@ -226,6 +226,9 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dls__list li { background: var(--bg-1); border-radius: 0; border-top: 1px solid var(--border-subtle); padding: 6px 0; }
 .dls .tr-g__sub { color: var(--text-secondary); }
 .dls .tr-g__avg { display: none; }
+.dls__list--one .tr-g__avg.tr-g__avg { display: inline; } /* Filtered to one event, there are no columns. */
+.dls__list--one .tr-g__unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* The menu above says which score it is. */
+.dls__list--wait :is(.tr-g__evs, .tr-g__aa, .tr-g__avg) { visibility: hidden; } /* Averages, while another score loads */
 .dls .tr-g__club .tr-g__avg { display: inline; } /* Her only score: it isn't in the columns. */
 .dls__empty { gap: 16px; padding: 8px 0; }
 .draft-side { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
@@ -281,6 +284,8 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dls__bar:empty { display: none; }
 .dl-search { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-bottom: 8px; }
 .dl-search > :first-child { flex: 1; min-width: 0; }
+.dls .dl-search { row-gap: 8px; }
+@media (max-width: 760px) { .dls .dls__list--one .tr-g__sub { display: none; } } /* The logo says the school. */
 .dl-search > p { flex-basis: 100%; margin: 6px 0 0; }
 /* Long lists: rows off screen aren't drawn until they scroll in. */
 .dl-rows li { content-visibility: auto; contain-intrinsic-size: auto 52px; }

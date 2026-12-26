@@ -160,6 +160,10 @@ test.describe('before the season', () => {
         const page = await visit(`/leagues/${l.host.id}`, l.host.player);
         const rows = page.locator('.dls__list li');
         await expect(rows).toHaveCount(3);
+        // With room below to drag down into.
+        await rows.first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        // A finger right after a scroll doesn't pick up a row.
+        await page.waitForTimeout(300);
         const grip = (await rows.first().locator('.dls__grip').boundingBox())!;
         const f = await finger(page);
         await f.down(grip.x + grip.width / 2, grip.y + grip.height / 2);

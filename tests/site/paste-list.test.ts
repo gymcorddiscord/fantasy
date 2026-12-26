@@ -84,7 +84,7 @@ test('names that need a look get a second step', async ({ visit, db }) => {
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, $2, 1)', [id, two.id]);
     const page = await visit(`/leagues/${id}`, me);
     await expect(page.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
-    await seeTips(db, me, ['draft-list-guide', 'live-draft-guide', 'switcher-tour']);
+    await seeTips(db, me, ['draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
     await page.reload();
     // From inside the bigger pop-up too: only the box shows, then it goes back there.
     await page.getByRole('button', { name: 'Add gymnasts' }).click();

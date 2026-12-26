@@ -77,7 +77,7 @@ test('someone just added can go straight to another spot', async ({ visit, db })
     await fill(db, to.host.id, 61, 75);
     const page = await visit(`/leagues/${to.host.id}`, me);
     await expect(page.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
-    await seeTips(db, me, ['draft-list-guide', 'live-draft-guide', 'switcher-tour']);
+    await seeTips(db, me, ['draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
     await page.reload();
     await page.getByRole('button', { name: 'Add gymnasts' }).click();
     await page.getByRole('button', { name: /^Add [A-Z]/ }).nth(2).click();
@@ -99,7 +99,7 @@ test('the spot and Undo stay side by side, however long the name is', async ({ v
     await fill(db, to.host.id, 61, 66);
     const page = await visit(`/leagues/${to.host.id}`, me);
     await expect(page.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
-    await seeTips(db, me, ['draft-list-guide', 'live-draft-guide', 'switcher-tour']);
+    await seeTips(db, me, ['draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
     await page.reload();
     await page.getByRole('button', { name: 'Add gymnasts' }).click();
     await page.getByRole('button', { name: /^Add [A-Z]/ }).nth(2).click();
