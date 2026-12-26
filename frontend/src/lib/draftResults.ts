@@ -137,8 +137,8 @@ export function explainPicks(picks: DraftResultPick[], memberId: number, list: n
                 out.set(
                     p.gymnast.id,
                     list.length === 0
-                        ? `You didn't have a draft list, so you got ${siteChoice(poolLimit, hardMode)}.`
-                        : `${oneEach(poolLimit) ? 'No one on your list was left from a school you didn’t have' : 'No one was left on your list'}, so you got ${siteChoice(poolLimit, hardMode)}.`
+                        ? `You didn't have a draft list, so you got ${siteChoice(poolLimit, hardMode, true)}.`
+                        : `${oneEach(poolLimit) ? 'No one on your list was left from a school you didn’t have' : 'No one was left on your list'}, so you got ${siteChoice(poolLimit, hardMode, true)}.`
                 );
             }
         }

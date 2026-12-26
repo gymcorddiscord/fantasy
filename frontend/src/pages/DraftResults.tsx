@@ -145,7 +145,7 @@ export function DraftResults() {
             <p className="dr-rule">
                 {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']}
                 {!live &&
-                    ` Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit, membership.league.hardMode)}.`}
+                    ` Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit, membership.league.hardMode, true)}.`}
             </p>
     );
     const asBoard = !phone && view === 'board';

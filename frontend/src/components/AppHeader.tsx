@@ -342,6 +342,7 @@ export function AppHeader() {
                     active={section === 'info' || section === 'draft-results'}
                     isHost={isHost}
                     justDrafted={Boolean(thisMembership && justDrafted(thisMembership.league, season.now))}
+                    undrafted={predraft ? thisMembership : undefined}
                     onInfo={() => navigate(`/leagues/${membershipId}/info`)}
                     onDraftResults={
                         thisMembership?.league.autodraftCompletedAt

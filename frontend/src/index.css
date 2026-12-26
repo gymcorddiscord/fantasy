@@ -2222,6 +2222,10 @@ main a:not([class]), .updates a { text-decoration: underline; text-underline-off
 .nav-gear-menu { position: fixed; left: auto; min-width: 200px; z-index: 300; }
 .nav-gear-menu .gds-dropdown__item { gap: 10px; }
 .nav-gear-menu .gds-dropdown__item svg { color: var(--text-tertiary); }
+.nav-gear-menu .gds-dropdown__chevron { margin-left: auto; }
+/* Lined up with the words above, past the icon. */
+.nav-gear-menu__sub.gds-dropdown__item { padding-left: 40px; color: var(--text-secondary); }
+.nav-gear-menu__sub:disabled { opacity: 0.6; cursor: default; }
 
 /* Week switcher as one pill: ‹ Week 3 › with the status tag underneath. */
 .gds-week-switcher-root.week-pill {
