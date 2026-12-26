@@ -201,6 +201,35 @@ export function rulesMessage(s: LeagueState, leagueUrl: string) {
 }
 export const RULES_LINE = "Here are the league's rules.";
 
+export interface DraftReminder {
+    league_id: number;
+    league_name: string;
+    test: boolean;
+    channel_id: string;
+    guild_id: string | null;
+    /** Null: the draft moved or was called off, so there's only an old reminder to delete. */
+    draft_at: string | null;
+    old_message_id: string | null;
+    /** How many reminders this league has had. */
+    sent_before: number;
+    /** Everyone in the league, by Discord id. */
+    people: string[];
+}
+
+/** In a league's own channel, shortly before its live draft. The button opens each person's Draft tab, where their draft list is. */
+export function draftReminder(r: DraftReminder, leagueUrl: string, emoji: string | null) {
+    const at = Math.floor(new Date(r.draft_at!).getTime() / 1000);
+    const people = r.people.slice(0, 60); // Discord allows 2,000 characters
+    return {
+        content: `Beep boop, this is an automated message. 🤖\n${people.map((id) => `<@${id}>`).join(' ')}\nReady to Geaux? ${emoji ? `${emoji} ` : ''}The ${plain(r.league_name, 100)} live draft is set for <t:${at}:t> (<t:${at}:R>). You can add your top picks to your draft list before the draft starts to help you make a decision during the live draft. If you aren't online or run out of time on a pick, the site takes the top one left on your list.`,
+        components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Go to your draft list', url: leagueUrl }] }],
+        allowed_mentions: { parse: [], users: people },
+        // If a try got through but its answer was lost, Discord drops the repeat.
+        nonce: `d${r.league_id}-${at}-${r.sent_before}`,
+        enforce_nonce: true
+    };
+}
+
 export function channelName(name: string, id: number): string {
     const slug = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
     return slug || `league-${id}`;

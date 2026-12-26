@@ -6,12 +6,13 @@
 //   { action: 'remove', leagueId }                                            league host or the site owner
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
 //   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
+//   { action: 'remind_drafts' }                                               on a schedule: live drafts about to start. The database says which ones, and when
 //   { action: 'check' }                                                       anyone: is the bot set up right?
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, rulesMessage, RULES_LINE, type LeagueState } from './message.ts';
-import { checkSetup, findPlace, type Place } from './server.ts';
+import { announcement, channelName, draftReminder, rulesMessage, RULES_LINE, type DraftReminder, type LeagueState } from './message.ts';
+import { checkSetup, findEmoji, findPlace, REMINDER_EMOJI, type Place } from './server.ts';
 
 export interface Config {
     supabaseUrl: string;
@@ -293,6 +294,34 @@ export function makeHandler(cfg: Config) {
         if (removePost) throw new Problem('Still working on the last change. Try again in a minute.');
     }
 
+    /** Reminds a league's channel that its live draft is about to start. The database hands each one out once, so extra calls do nothing. */
+    async function remindDrafts(): Promise<void> {
+        const due: DraftReminder[] = (await rpc('draft_reminders_claim', {})) ?? [];
+        const guild = due.find((r) => r.draft_at)?.guild_id;
+        // A missing emoji never holds up a reminder: it goes out without it.
+        const emoji = guild ? await findEmoji(discord, guild, REMINDER_EMOJI).catch((e) => (console.warn("Couldn't look up the reminder's emoji.", String(e)), null)) : null;
+        // One league's trouble never holds up another's. A reminder that didn't go out is handed out again 2 minutes later.
+        await Promise.all(
+            due.map(async (r) => {
+                const messages = `/channels/${r.channel_id}/messages`;
+                try {
+                    if (r.old_message_id) {
+                        await discord('DELETE', `${messages}/${r.old_message_id}`).catch((e) => {
+                            if (gone(e)) return;
+                            if (!r.draft_at) throw e; // tried again in a minute
+                            console.warn(`League ${r.league_id}: couldn't delete an old draft reminder.`, String(e));
+                        });
+                    }
+                    if (!r.draft_at) return await rpc('draft_reminder_gone', { p_league: r.league_id, p_message: r.old_message_id });
+                    const sent = await discord('POST', messages, draftReminder(r, `${cfg.siteUrl}${r.test ? 'beta/' : ''}#/league/${r.league_id}`, emoji));
+                    await rpc('draft_reminder_sent', { p_league: r.league_id, p_draft: r.draft_at, p_message: sent.id });
+                } catch (e) {
+                    console.error(`League ${r.league_id}: couldn't post or delete its draft reminder.`, String(e));
+                }
+            })
+        );
+    }
+
     async function clearOverdue(): Promise<void> {
         for (const id of (await rpc('discord_overdue', {})) ?? []) await sync(id);
     }
@@ -326,6 +355,10 @@ export function makeHandler(cfg: Config) {
             if (b.action === 'tidy') {
                 await clearOverdue();
                 await pinMissingRules();
+                return answer({ ok: true });
+            }
+            if (b.action === 'remind_drafts') {
+                await remindDrafts();
                 return answer({ ok: true });
             }
             const user = await signedIn(req);

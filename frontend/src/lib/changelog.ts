@@ -43,6 +43,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.215', date: '2026-12-26', changes: [
         'In your list of leagues, the ones that haven\u2019t had their autodraft or live draft yet are in their own group, above the leagues that have. It\u2019s called Draft upcoming, and shows the date and time of each draft.'
     ] },
+    { version: 'v0.3.214', date: '2026-12-26', changes: [
+        'If your league has its own Discord channel, the bot now posts a reminder there before the live draft, with a link to your draft list. It posts 1 hour before, or 10 minutes before if the league was announced that same day.'
+    ] },
     { version: 'v0.3.213', date: '2026-12-26', changes: [
         'The More menu has a new order. League settings is under a line at the bottom, because only hosts see it.',
         '\u201cShare your team\u201d is now \u201cShare team stats\u201d, and Team settings has a gear, like League settings.',
