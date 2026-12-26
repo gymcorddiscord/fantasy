@@ -6,12 +6,12 @@
 //   { action: 'remove', leagueId }                                            league host or the site owner
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
 //   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
-//   { action: 'remind_drafts' }                                               on a schedule: live drafts about to start. The database says which ones, and when
+//   { action: 'remind_drafts' }                                               on a schedule: drafts about to start. The database says which ones, and when
 //   { action: 'check' }                                                       anyone: is the bot set up right?
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, draftReminder, rulesMessage, RULES_LINE, type DraftReminder, type LeagueState } from './message.ts';
+import { announcement, channelName, draftReminder, fullMessage, rulesMessage, RULES_LINE, type DraftReminder, type LeagueState } from './message.ts';
 import { checkSetup, findEmoji, findPlace, REMINDER_EMOJI, type Place } from './server.ts';
 
 export interface Config {
@@ -232,7 +232,14 @@ export function makeHandler(cfg: Config) {
     async function syncPost(s: LeagueState): Promise<void> {
         const { post_channel_id: c, post_message_id: m } = s.discord;
         if (!m) return;
-        if (s.draft_over || s.teams >= s.league.max_teams) return takeDown(s);
+        if (s.draft_over) return takeDown(s);
+        if (s.teams >= s.league.max_teams) {
+            const message = fullMessage(s);
+            await takeDown(s);
+            // The host hears about it in the league's channel, once for each post that filled up. A problem here never brings the post back.
+            if (s.discord.channel_id && s.host_discord_id) await discord('POST', `/channels/${s.discord.channel_id}/messages`, message).catch((e) => console.warn(`League ${s.league.id}: couldn't say it's full.`, String(e)));
+            return;
+        }
         try {
             await discord('PATCH', `/channels/${c}/messages/${m}`, { ...announcement(s, joinUrl(s), roleFor(s)), allowed_mentions: { parse: [] } });
         } catch (e) {
@@ -294,7 +301,7 @@ export function makeHandler(cfg: Config) {
         if (removePost) throw new Problem('Still working on the last change. Try again in a minute.');
     }
 
-    /** Reminds a league's channel that its live draft is about to start. The database hands each one out once, so extra calls do nothing. */
+    /** Reminds a league's channel that its draft is about to start. The database hands each one out once, so extra calls do nothing. */
     async function remindDrafts(): Promise<void> {
         const due: DraftReminder[] = (await rpc('draft_reminders_claim', {})) ?? [];
         const guild = due.find((r) => r.draft_at)?.guild_id;
