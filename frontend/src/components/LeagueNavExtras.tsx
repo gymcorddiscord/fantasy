@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, ShareFatIcon } from 'gymcord-design-system';
+import { CalendarIcon, ChevronDownIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, ShareFatIcon } from 'gymcord-design-system';
+import type { LeagueMembership } from '../lib/api';
 import { MORE_MENU } from '../lib/firstRun';
+import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
+import { now } from '../lib/season';
 import { LineupIcon } from './LineupIcons';
+
+const DraftCalendarChoices = lazyPage<'DraftCalendarChoices', { membership: LeagueMembership; onDone: () => void }>(() => import('./DraftCalendarChoices'), 'DraftCalendarChoices');
+/** This close to the draft, a calendar entry has nothing left to remind you of. */
+const TOO_CLOSE_MS = 10 * 60_000;
 
 // Phosphor "DotsThree", which the design system doesn't have: bold, and filled for when the tab is open.
 const DOTS_BOLD = 'M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z';
@@ -11,7 +18,7 @@ const DOTS_FILL =
 
 /**
  * The "More" tab at the end of the design system's league nav bar. It opens a
- * small menu: League info, Draft results (once an autodraft has run), Share team stats, the invite link, Team settings,
+ * small menu: League info, Add draft to calendar (until the draft), Draft results (once an autodraft has run), Share team stats, the invite link, Team settings,
  * then under a line League settings (league host only) and Admin for admins. Gymnast stats is linked in the footer
  * instead (Footer.tsx). The design system's tab list is fixed, and the
  * stable site builds from the same design system, so this tab is rendered into
@@ -21,6 +28,7 @@ export function LeagueNavExtras({
     active,
     isHost,
     justDrafted,
+    undrafted,
     onInfo,
     onDraftResults,
     onLeagueSettings,
@@ -33,6 +41,8 @@ export function LeagueNavExtras({
     isHost: boolean;
     /** The site drafted this league not long ago. */
     justDrafted: boolean;
+    /** Your team here, while the league's draft on the site is still ahead. */
+    undrafted?: LeagueMembership;
     onInfo: () => void;
     /** Left out until the league's autodraft has run. */
     onDraftResults?: () => void;
@@ -46,6 +56,7 @@ export function LeagueNavExtras({
 }) {
     const [row, setRow] = useState<HTMLElement | null>(null);
     const [open, setOpen] = useState(false);
+    const [calendars, setCalendars] = useState(false);
     const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
     const btnRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -68,7 +79,7 @@ export function LeagueNavExtras({
     }, []);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open) return setCalendars(false);
         const place = () => {
             const r = btnRef.current?.getBoundingClientRect();
             if (r) setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) });
@@ -95,11 +106,18 @@ export function LeagueNavExtras({
         };
     }, [open]);
 
+    useEffect(() => {
+        if (open && undrafted) DraftCalendarChoices.preload();
+    }, [open, undrafted]);
+
     if (!row) return null;
     const pick = (fn: () => void) => () => {
         setOpen(false);
         fn();
     };
+
+    const draftAt = undrafted?.league.autodraftStartAt;
+    const canPlan = !!draftAt && new Date(draftAt).getTime() - now().getTime() > TOO_CLOSE_MS;
 
     return (
         <>
@@ -134,6 +152,19 @@ export function LeagueNavExtras({
                         <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onInfo)}>
                             <InfoIcon size={18} /> League info
                         </button>
+                        {canPlan && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" aria-expanded={calendars} onClick={() => setCalendars((c) => !c)}>
+                                <CalendarIcon size={18} /> Add draft to calendar
+                                <ChevronDownIcon size={16} className={`gds-dropdown__chevron${calendars ? ' gds-dropdown__chevron--open' : ''}`} />
+                            </button>
+                        )}
+                        {canPlan && calendars && (
+                            <PageErrorBoundary path="calendar">
+                                <Suspense fallback={null}>
+                                    <DraftCalendarChoices membership={undrafted!} onDone={() => setOpen(false)} />
+                                </Suspense>
+                            </PageErrorBoundary>
+                        )}
                         {onDraftResults && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onDraftResults)}>
                                 <LineupIcon name="draft" /> Draft results

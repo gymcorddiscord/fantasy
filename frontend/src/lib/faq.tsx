@@ -107,7 +107,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'What if I don’t make a draft list?',
                     a: (
                         <p>
-                            In a draft on this site, you get the best healthy gymnast left each time the site picks for you. If your league drafts only freshmen, you get the healthy freshman left with the best club all-around score. If you’re short on time, add the ready-made
+                            In a draft on this site, you get a competitive and healthy gymnast who hasn’t been taken each time the site picks for you. It takes the highest average that’s left. If your league drafts only freshmen, you get the healthy freshman left with the best club all-around score. If you’re short on time, add the ready-made
                             Gymcord list on the Draft tab and change it from there.
                         </p>
                     )

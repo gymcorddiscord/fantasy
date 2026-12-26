@@ -105,6 +105,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.227', date: '2026-12-26', changes: [
+        'You can add your draft to your Google, Apple or Outlook calendar from the More menu. For a live draft, the time it blocks off depends on the number of teams, roster size and time per pick.',
+        'The Draft tab says more clearly who you get without a draft list: a competitive and healthy gymnast who hasn\u2019t been taken. How the site picks hasn\u2019t changed.'
+    ] },
     { version: 'v0.3.225', date: '2026-12-26', changes: [
         'On the Gymcord list, the all-arounders at the top now need an NQS on all four events. The ones without it moved down, next to gymnasts with the same number of high-scoring events. Draft lists you already saved stay as they are.'
     ], fixes: [
