@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.222', date: '2026-12-26', changes: [
+        'If a league posted on Discord still has open spots 10 minutes before its draft, the bot says so in #fantasy, with a button to join.'
+    ] },
     { version: 'v0.3.218', date: '2026-12-26', changes: [
         'Light pink is a new team color. Tap More under Team colors to find it.'
     ] },

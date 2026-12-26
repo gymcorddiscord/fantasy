@@ -7,11 +7,12 @@
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
 //   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
 //   { action: 'remind_drafts' }                                               on a schedule: drafts about to start. The database says which ones, and when
+//   { action: 'spots_left' }                                                  on a schedule: leagues with open spots minutes before their draft
 //   { action: 'check' }                                                       anyone: is the bot set up right?
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, draftReminder, fullMessage, rulesMessage, RULES_LINE, type DraftReminder, type LeagueState } from './message.ts';
+import { announcement, channelName, draftReminder, fullMessage, rulesMessage, spotsMessage, RULES_LINE, type DraftReminder, type LeagueState } from './message.ts';
 import { checkSetup, findEmoji, findPlace, REMINDER_EMOJI, type Place } from './server.ts';
 
 export interface Config {
@@ -221,7 +222,31 @@ export function makeHandler(cfg: Config) {
         }
     }
 
+    /** The "spots left" message: posted, kept right or deleted. A problem here never stops the rest, and the schedule tries again. */
+    async function syncSpots(s: LeagueState, wanted: boolean): Promise<void> {
+        const { post_channel_id: c, spots_message_id: id, spots_for: at } = s.discord;
+        try {
+            if (wanted && at) {
+                const message = spotsMessage(s, joinUrl(s));
+                if (id) await discord('PATCH', `/channels/${c}/messages/${id}`, message).catch((e) => { if (!gone(e)) throw e; }); // deleted by a person: it stays deleted
+                else {
+                    // If a try got through but its answer was lost, Discord drops the repeat.
+                    const sent = await discord('POST', `/channels/${c}/messages`, { ...message, nonce: `s${s.league.id}-${Date.parse(at) / 1000}`, enforce_nonce: true });
+                    await rpc('spots_left_saved', { p_league: s.league.id, p_message: sent.id });
+                    s.discord.spots_message_id = sent.id;
+                }
+            } else if (id) {
+                await discord('DELETE', `/channels/${c}/messages/${id}`).catch((e) => { if (!gone(e)) throw e; });
+                await rpc('spots_left_saved', { p_league: s.league.id, p_message: null });
+                s.discord.spots_message_id = null;
+            }
+        } catch (e) {
+            console.warn(`League ${s.league.id}: couldn't update its spots left message.`, String(e));
+        }
+    }
+
     async function takeDown(s: LeagueState): Promise<void> {
+        await syncSpots(s, false);
         const { post_channel_id: c, post_message_id: m } = s.discord;
         if (m) await discord('DELETE', `/channels/${c}/messages/${m}`).catch((e) => { if (!gone(e)) throw e; });
         await save(s.league.id, { status: 'closed', post_message_id: null });
@@ -231,7 +256,7 @@ export function makeHandler(cfg: Config) {
     /** Keeps the spots count right, and takes the post down when the league is full or has drafted. */
     async function syncPost(s: LeagueState): Promise<void> {
         const { post_channel_id: c, post_message_id: m } = s.discord;
-        if (!m) return;
+        if (!m) return syncSpots(s, false);
         if (s.draft_over) return takeDown(s);
         if (s.teams >= s.league.max_teams) {
             const message = fullMessage(s);
@@ -245,7 +270,9 @@ export function makeHandler(cfg: Config) {
         } catch (e) {
             if (!gone(e)) throw e;
             await save(s.league.id, { status: 'closed', post_message_id: null });
+            return syncSpots(s, false);
         }
+        await syncSpots(s, true);
     }
 
     async function post(user: string, test: boolean, b: any): Promise<unknown> {
@@ -329,6 +356,10 @@ export function makeHandler(cfg: Config) {
         );
     }
 
+    async function spotsLeft(): Promise<void> {
+        for (const id of (await rpc('spots_left_claim', {})) ?? []) await sync(id).catch((e) => console.warn(`League ${id}: couldn't update its posts.`, String(e)));
+    }
+
     async function clearOverdue(): Promise<void> {
         for (const id of (await rpc('discord_overdue', {})) ?? []) await sync(id);
     }
@@ -366,6 +397,10 @@ export function makeHandler(cfg: Config) {
             }
             if (b.action === 'remind_drafts') {
                 await remindDrafts();
+                return answer({ ok: true });
+            }
+            if (b.action === 'spots_left') {
+                await spotsLeft();
                 return answer({ ok: true });
             }
             const user = await signedIn(req);
