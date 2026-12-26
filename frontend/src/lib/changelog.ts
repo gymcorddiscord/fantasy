@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.218', date: '2026-12-26', changes: [
+        'Light pink is a new team color. Tap More under Team colors to find it.'
+    ] },
     { version: 'v0.3.215', date: '2026-12-26', changes: [
         'In your list of leagues, the ones that haven\u2019t had their autodraft or live draft yet are in their own group, above the leagues that have. It\u2019s called Draft upcoming, and shows the date and time of each draft.'
     ] },

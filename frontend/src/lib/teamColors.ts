@@ -11,7 +11,7 @@ export interface TeamColorSwatch {
 }
 
 /**
- * Four rows of five, by hue. The ones with a school in the comment use that
+ * Rows of five, by hue. The ones with a school in the comment use that
  * school's exact color. Many schools share nearly the same navy or red, so
  * each shade is here once, far enough from the others to tell apart.
  */
@@ -36,6 +36,7 @@ export const TEAM_COLOR_SWATCHES: TeamColorSwatch[] = [
 
     { token: 'purple', hex: '#8b5cf6', label: 'Purple' },
     { token: 'grape', hex: '#461d7c', label: 'Grape' }, // LSU
+    { token: 'light-pink', hex: '#f8c8dc', label: 'Light pink' },
     { token: 'grey', hex: '#8a8aa0', label: 'Grey' },
     { token: 'black', hex: '#14141f', label: 'Black' },
     { token: 'white', hex: '#f5f5fa', label: 'White' }
@@ -91,11 +92,11 @@ export function markOn(hex: string): string {
 /**
  * The league icon's color: the one the member picked, on the other one they picked.
  * It turns black or white only when the icon would vanish: two dark colors with little between them,
- * like navy on black, or two that are nearly the same, like yellow on gold.
+ * like navy on black, two very light ones, like light pink on white, or two that are nearly the same, like yellow on gold.
  */
 export function iconOn(color: string, background: string): string {
     const [dark, bright] = [luminance(color), luminance(background)].sort((a, b) => a - b);
     const apart = difference(color, background);
-    const hidden = bright < 0.08 ? apart < 0.2 || (bright + 0.05) / (dark + 0.05) < 1.4 : apart < 0.05;
+    const hidden = bright < 0.08 ? apart < 0.2 || (bright + 0.05) / (dark + 0.05) < 1.4 : apart < (dark > 0.6 ? 0.12 : 0.05);
     return hidden ? markOn(background) : color;
 }
