@@ -2539,6 +2539,11 @@ html { overscroll-behavior-y: none; }
 .cl-more > summary:not(:has(span))::after { margin-left: auto; }
 .cl-more[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
 .cl-more > summary .cl-more__alert { color: var(--danger); }
+/* Your own numbers: open, the boxes already show them. */
+.cl-more:has(> .cl-more__body > .cl-stepper) > summary { white-space: nowrap; }
+.cl-more:has(> .cl-more__body > .cl-stepper) > summary span { white-space: normal; text-wrap: balance; }
+.cl-more[open]:has(> .cl-more__body > .cl-stepper) > summary span { display: none; }
+.cl-more[open]:has(> .cl-more__body > .cl-stepper) > summary::after { margin-left: auto; }
 .cl-more__body { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 12px; }
 .create-league .priority-opt { align-items: center; min-height: 44px; padding-inline: 0; }
 .cl-under { padding-left: 28px; } /* Depends on the box above it. */

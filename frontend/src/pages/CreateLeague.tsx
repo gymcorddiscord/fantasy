@@ -50,9 +50,8 @@ const STEP_TITLES = ['Name your league', 'Pick a format', 'How do teams score?',
 
 export const PRESETS: { label: string; rosterSize: number; upCount: number; countScore: number }[] = [
     { label: 'Standard', rosterSize: 20, upCount: 10, countScore: 5 },
-    { label: 'Hardcore', rosterSize: 20, upCount: 5, countScore: 5 },
-    { label: 'Florida', rosterSize: 20, upCount: 20, countScore: 5 },
-    { label: 'Deep', rosterSize: 30, upCount: 20, countScore: 5 }
+    { label: 'Calm', rosterSize: 20, upCount: 12, countScore: 5 },
+    { label: 'Florida', rosterSize: 20, upCount: 15, countScore: 5 }
 ];
 
 /** Friday to Sunday are left out: most meets are then, and Friday is when lineups lock. The database still accepts them. */
@@ -212,7 +211,7 @@ export function CreateLeague() {
     const [rosterSize, setRosterSize] = useState(20);
     const [upCount, setUpCount] = useState(10);
     const [countScore, setCountScore] = useState(5);
-    const [activePresetLabel, setActivePresetLabel] = useState<string | null>('Standard');
+    const activePresetLabel = PRESETS.find((p) => p.rosterSize === rosterSize && p.upCount === upCount && p.countScore === countScore)?.label;
 
     const discordOn = useDiscordPosting();
     const [cardClosed, closeCard] = useAnnounceCardClosed(createdLeague?.id);
@@ -248,23 +247,19 @@ export function CreateLeague() {
         setRosterSize(p.rosterSize);
         setUpCount(p.upCount);
         setCountScore(p.countScore);
-        setActivePresetLabel(p.label);
     }
 
     function onRosterSizeChange(v: number) {
         setRosterSize(v);
         setUpCount((u) => Math.min(u, v));
         setCountScore((c) => Math.min(c, Math.min(upCount, v)));
-        setActivePresetLabel(null);
     }
     function onUpCountChange(v: number) {
         setUpCount(v);
         setCountScore((c) => Math.min(c, v));
-        setActivePresetLabel(null);
     }
     function onCountScoreChange(v: number) {
         setCountScore(v);
-        setActivePresetLabel(null);
     }
 
     const draftsOnSite = draftStyle !== 'previously_drafted';
@@ -412,7 +407,6 @@ export function CreateLeague() {
         setRosterSize(20);
         setUpCount(10);
         setCountScore(5);
-        setActivePresetLabel('Standard');
         setDraftStyle(null);
         setDraftOrder('snake');
         setFirstPick('random');

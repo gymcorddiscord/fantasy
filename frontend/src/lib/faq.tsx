@@ -355,9 +355,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>Then pick a scoring setup, or set your own numbers:</p>
                             <ul>
                                 <li><strong>Standard:</strong> 20 gymnasts per team, 10 up, 5 count.</li>
-                                <li><strong>Hardcore:</strong> 20 gymnasts, 5 up, 5 count, so every score you put up counts.</li>
-                                <li><strong>Florida:</strong> 20 gymnasts, 20 up, 5 count, so your whole team can go up.</li>
-                                <li><strong>Deep:</strong> 30 gymnasts, 20 up, 5 count.</li>
+                                <li><strong>Calm:</strong> 20 gymnasts, 12 up, 5 count.</li>
+                                <li><strong>Florida:</strong> 20 gymnasts, 15 up, 5 count.</li>
                             </ul>
                             <p>
                                 Next, choose {LIVE_DRAFTS ? 'an autodraft, a live draft or a draft somewhere else' : 'an autodraft or a draft somewhere else'}.
