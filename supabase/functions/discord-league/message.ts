@@ -201,9 +201,23 @@ export function rulesMessage(s: LeagueState, leagueUrl: string) {
 }
 export const RULES_LINE = "Here are the league's rules.";
 
+/** To the host, in the league's own channel, when the last spot is taken. Discord keeps the time left up to date. */
+export function fullMessage({ league, discord, host_discord_id: host }: LeagueState) {
+    const at = league.draft_style === 'previously_drafted' ? discord.draft_at : league.autodraft_start_at;
+    const draft = { live: 'The live draft', autodraft: 'The autodraft', previously_drafted: 'Your draft' }[league.draft_style];
+    return {
+        content: `<@${host}> Beep boop, this is an automated message. FYI, the league is now full and the announcement post has been taken down.${at ? ` ${draft} starts ${timeText(at)}.` : ''}`,
+        allowed_mentions: { parse: [], users: [host] },
+        // If two runs get here at once, Discord drops the repeat.
+        nonce: `full-${discord.post_message_id}`.slice(0, 25),
+        enforce_nonce: true
+    };
+}
+
 export interface DraftReminder {
     league_id: number;
     league_name: string;
+    draft_style?: string;
     test: boolean;
     channel_id: string;
     guild_id: string | null;
@@ -216,12 +230,16 @@ export interface DraftReminder {
     people: string[];
 }
 
-/** In a league's own channel, shortly before its live draft. The button opens each person's Draft tab, where their draft list is. */
+/** In a league's own channel, shortly before its live draft or autodraft. The button opens each person's Draft tab, where their draft list is. */
 export function draftReminder(r: DraftReminder, leagueUrl: string, emoji: string | null) {
     const at = Math.floor(new Date(r.draft_at!).getTime() / 1000);
+    const name = plain(r.league_name, 100);
+    const what = r.draft_style === 'autodraft'
+        ? `The ${name} autodraft is set for ${timeText(r.draft_at!)}. Before then, add the gymnasts you want to your draft list, with your favorites at the top. You don't need to be online for the draft. The site drafts your team from your list, and if your list runs out, it picks for you.`
+        : `The ${name} live draft is set for <t:${at}:t> (<t:${at}:R>). You can add your top picks to your draft list before the draft starts to help you make a decision during the live draft. If you aren't online or run out of time on a pick, the site takes the top one left on your list.`;
     const people = r.people.slice(0, 60); // Discord allows 2,000 characters
     return {
-        content: `Beep boop, this is an automated message. 🤖\n${people.map((id) => `<@${id}>`).join(' ')}\nReady to Geaux? ${emoji ? `${emoji} ` : ''}The ${plain(r.league_name, 100)} live draft is set for <t:${at}:t> (<t:${at}:R>). You can add your top picks to your draft list before the draft starts to help you make a decision during the live draft. If you aren't online or run out of time on a pick, the site takes the top one left on your list.`,
+        content: `Beep boop, this is an automated message. 🤖\n${people.map((id) => `<@${id}>`).join(' ')}\nReady to Geaux? ${emoji ? `${emoji} ` : ''}${what}`,
         components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Go to your draft list', url: leagueUrl }] }],
         allowed_mentions: { parse: [], users: people },
         // If a try got through but its answer was lost, Discord drops the repeat.

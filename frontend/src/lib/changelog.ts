@@ -108,6 +108,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.218', date: '2026-12-26', changes: [
         'Light pink is a new team color. Tap More under Team colors to find it.'
     ] },
+    { version: 'v0.3.216', date: '2026-12-26', changes: [
+        'Leagues with an autodraft now get a reminder in their Discord channel too. It comes a day before, and links to your draft list.',
+        'When a league posted on Discord fills up, the bot takes the post down and tells the league host in the league\u2019s channel.'
+    ] },
     { version: 'v0.3.215', date: '2026-12-26', changes: [
         'In your list of leagues, the ones that haven\u2019t had their autodraft or live draft yet are in their own group, above the leagues that have. It\u2019s called Draft upcoming, and shows the date and time of each draft.'
     ] },

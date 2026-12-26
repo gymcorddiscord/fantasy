@@ -101,6 +101,23 @@ it('has the server’s own emoji, and goes out without it if it’s missing', as
     expect(sent).toHaveLength(1);
 });
 
+it('an autodraft gets its own words, a day before', async () => {
+    await q(`update leagues set draft_style = 'autodraft' where id = $1`, [league]);
+    await announcedAt('2026-12-26T20:00:00Z');
+    expect(await at('2026-12-27T19:59:00Z')).toBe(0);
+    expect(await at('2026-12-27T20:00:00Z', '2026-12-28T19:00:00Z', '2026-12-28T19:50:00Z')).toBe(1);
+    expect(sent[0].body.content).toContain(`autodraft is set for <t:${Date.parse('2026-12-28T20:00:00Z') / 1000}:F>`);
+    expect(sent[0].body.content).not.toContain('live draft');
+});
+
+it('an autodraft announced less than a day ahead still gets a reminder', async () => {
+    const when = async (announced: string) => ((await t.value('select autodraft_reminder_at($1, $2)', [announced, '2026-12-28T20:00:00Z'])) as Date | null)?.toISOString() ?? null;
+    expect(await when('2026-12-27T20:00:00Z')).toBe('2026-12-27T20:00:00.000Z');
+    expect(await when('2026-12-27T20:01:00Z')).toBe('2026-12-28T19:00:00.000Z');
+    expect(await when('2026-12-28T19:01:00Z')).toBe('2026-12-28T19:50:00.000Z');
+    expect(await when('2026-12-28T19:51:00Z')).toBe(null);
+});
+
 it('works out the time around midnight and for late announcements', async () => {
     const when = async (announced: string, draft: string) => ((await t.value('select draft_reminder_at($1, $2)', [announced, draft])) as Date | null)?.toISOString() ?? null;
     // Announced 11:40 PM Eastern for 12:20 AM: a new day, but an hour before had already passed.
@@ -176,8 +193,8 @@ it('nothing once the draft has started early or is over', async () => {
     expect(await at('2026-12-28T19:51:00Z')).toBe(0);
 });
 
-it('nothing for autodrafts, leagues without a channel, or leagues never announced', async () => {
-    await q(`update leagues set draft_style = 'autodraft' where id = $1`, [league]);
+it('nothing for drafts outside the site, leagues without a channel, or leagues never announced', async () => {
+    await q(`update leagues set draft_style = 'previously_drafted' where id = $1`, [league]);
     expect(await at('2026-12-28T19:50:00Z')).toBe(0);
     await q(`update leagues set draft_style = 'live' where id = $1`, [league]);
     await announcedAt(null);
