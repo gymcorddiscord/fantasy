@@ -125,7 +125,7 @@ test('sort the live draft by NQS, median or Level 10 high', async ({ visit, db }
 test('if the scores don’t load, the list stays on averages and says so', async ({ visit, db }) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2027-01-05T01:00:00Z' });
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
-    await seeTips(db, league.host.player, ['draft-list-guide', 'live-draft-guide']);
+    await seeTips(db, league.host.player, ['draft-list-guide', 'draft-list-order', 'live-draft-guide']);
     await page.route('**/rest/v1/gymnast_event_season_metrics?*', (route) => route.abort());
     await page.reload();
     await page.getByRole('button', { name: 'Pick my own' }).click();

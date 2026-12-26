@@ -35,10 +35,27 @@ const share = (more: boolean): TourStep => ({
     body: 'We made a picture of the team you drafted.'
 });
 
+const ORDER: TourStep = {
+    targets: ['[data-reorder-tip] li'],
+    title: 'Put your list in order',
+    body: 'Drag the dots to move a gymnast or tap their number to type a new spot.'
+};
+
+const SCORES: TourStep = {
+    targets: ['.dl-search .pf__button'],
+    title: 'Show different data',
+    body: 'Toggle different data that shows on this page here.'
+};
+
+/** Your draft list on the Draft tab, once there's someone to reorder. */
+const DRAFT_LIST = '[data-reorder-tip]';
+/** Hard mode has no scores to pick. */
+const hardMode = () => document.querySelector(DRAFT_LIST)?.hasAttribute('data-no-scores') ?? false;
+
 /** The Share button on a finished live draft. Everywhere else it's in the More menu. */
 const SHARE_BUTTON = '[data-share-draft]';
 
-type Tip = 'settings' | 'share' | 'share-menu' | 'switchers';
+type Tip = 'settings' | 'order' | 'share' | 'share-menu' | 'switchers';
 
 function onScreen(selector: string): boolean {
     const r = document.querySelector<HTMLElement>(selector)?.getBoundingClientRect();
@@ -48,7 +65,10 @@ function onScreen(selector: string): boolean {
 /** The most useful tip this page can show. Header controls say which league it is: only its host has settings, and only a drafted team has a picture. */
 function nextTip(userId: string): Tip | null {
     const newHost = switcherTourPending(userId);
-    if (newHost && !tipSeen('host-settings') && onScreen('.nav-gear[data-host]')) return 'settings';
+    if (!shownThisVisit && newHost && !tipSeen('host-settings') && onScreen('.nav-gear[data-host]')) return 'settings';
+    // Right after adding gymnasts, so it doesn't wait for the next visit. Not while a row is on the move or a number is being typed.
+    if (!tipSeen('draft-list-order') && onScreen(DRAFT_LIST) && !document.querySelector('.dls__row--held, .dls__row--drag, .dl-rank--edit')) return 'order';
+    if (shownThisVisit) return null;
     if (!tipSeen('share-team')) {
         if (onScreen(SHARE_BUTTON)) return 'share';
         if (onScreen('.nav-gear[data-just-drafted]')) return 'share-menu';
@@ -62,7 +82,7 @@ const CALM = 3;
 /** Longer on a draft that just finished: the confetti and the team come first. */
 const CALM_AFTER_DRAFT = 15;
 
-/** One tip a visit. The next one waits until the page is opened again. */
+/** One tip a visit, and the next one waits until the page is opened again. Only the draft list's tip can be a second one. */
 let shownThisVisit = false;
 
 /** Other things that open by themselves leave the visit to a tip that's due here, or that was shown. */
@@ -70,7 +90,7 @@ export const tipThisVisit = (userId: string) => shownThisVisit || nextTip(userId
 
 /**
  * Points out things once, when they first matter: League settings after creating a first league, the Share picture
- * after a first draft, and the league and week switchers on a new host's next visit. Waits until nothing else is
+ * after a first draft, how to reorder a draft list once it has gymnasts, and the league and week switchers on a new host's next visit. Waits until nothing else is
  * open, so it never fights the Create League success screen, the Discord post, What's new or the draft guide.
  */
 export function FirstTimeTips() {
@@ -82,8 +102,8 @@ export function FirstTimeTips() {
     const [tip, setTip] = useState<Tip | null>(null);
 
     useEffect(() => {
-        if (!user || tip || shownThisVisit || createLeagueOpen || rosterMembershipId != null || formNext) return;
-        if (tipSeen('share-team') && !switcherTourPending(user.id)) return;
+        if (!user || tip || createLeagueOpen || rosterMembershipId != null || formNext) return;
+        if (tipSeen('draft-list-order') && (shownThisVisit || (tipSeen('share-team') && !switcherTourPending(user.id)))) return;
         let calm = 0;
         const t = window.setInterval(() => {
             // A pop-up may have its own guide, and a page that's loading may open one; wait for that.
@@ -91,7 +111,8 @@ export function FirstTimeTips() {
             calm = next ? calm + 1 : 0;
             if (!next || calm < (next === 'share' ? CALM_AFTER_DRAFT : CALM)) return;
             window.clearInterval(t);
-            window.scrollTo({ top: 0 });
+            if (next === 'order') document.querySelector(DRAFT_LIST)?.closest('.dls')?.scrollIntoView({ block: 'start' });
+            else window.scrollTo({ top: 0 });
             if (next === 'settings' || next === 'share-menu') showMoreMenu(true);
             shownThisVisit = true;
             setTip(next);
@@ -106,6 +127,17 @@ export function FirstTimeTips() {
                 steps={SWITCHERS}
                 onDone={() => {
                     finishSwitcherTour(user.id);
+                    setTip(null);
+                }}
+            />
+        );
+    }
+    if (tip === 'order') {
+        return (
+            <SpotlightTour
+                steps={hardMode() ? [ORDER] : [ORDER, SCORES]}
+                onDone={() => {
+                    markTipSeen('draft-list-order');
                     setTip(null);
                 }}
             />

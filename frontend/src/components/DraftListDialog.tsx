@@ -8,7 +8,7 @@ import { EventAverages } from './EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine, hasScores } from '../pages/Trades';
 import { useClubHighs } from '../lib/clubHighs';
 import { Event, EVENTS } from '../lib/lineups';
-import { compareStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
+import { compareStats, needsSeasonStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { inPool, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
@@ -24,11 +24,12 @@ import { CopyListDialog } from './CopyListDialog';
 import { PasteListDialog } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
-import { listSorts, NO_POOL_FILTER, passesPoolFilter, PoolFilters, PoolSort } from './PoolFilters';
+import { LIST_SCORES, listSorts, NO_POOL_FILTER, passesPoolFilter, PoolFilters, PoolSort } from './PoolFilters';
 import { useToast } from './Toast';
 import { DragIcon, RemoveIcon } from './RowIcons';
 
-const guideAdd = (statsHidden: boolean): TourStep[] => [
+/** How to put them in order comes after, on the Draft tab (FirstTimeTips). */
+const guideSteps = (statsHidden: boolean): TourStep[] => [
     {
         targets: ['.dl-find .tr-pick__add'],
         title: 'Add gymnasts',
@@ -38,24 +39,6 @@ const guideAdd = (statsHidden: boolean): TourStep[] => [
         targets: ['.dl-find .tr-fa__filters'],
         title: 'Find who you want',
         body: `Search by name or school${statsHidden ? '' : ', or pick an event'}. Gymnasts out long term are hidden at first. The filter button can show them, or narrow by class, division or conference.`
-    }
-];
-const guideSteps = (statsHidden: boolean): TourStep[] => [
-    ...guideAdd(statsHidden),
-    {
-        // With an empty list there's no row to point at yet.
-        targets: ['.dl-rows li', '.dl-head strong'],
-        title: 'Put them in order',
-        body: 'Your top choice goes first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
-    }
-];
-/** On phones the list itself is on the Draft tab, behind this pop-up. */
-const phoneGuideSteps = (statsHidden: boolean): TourStep[] => [
-    ...guideAdd(statsHidden),
-    {
-        targets: ['.gds-dialog__actions .gds-button'],
-        title: 'Put them in order',
-        body: 'Tap Done with draft list to see it, top choice first. Drag the dots to move a gymnast, or tap their number and type a new spot.'
     }
 ];
 
@@ -221,8 +204,11 @@ export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, can
     );
 });
 
+/** The scores last picked on the Draft tab, until the site is reloaded. */
+let lastScores: PoolSort = 'scores';
+
 /** The list, or part of it found, filtered or sorted, each with their place on the full list. Only what's on screen changes, never the list. */
-export function useListView(list: Gymnast[] | null) {
+export function useListView(list: Gymnast[] | null, /** Offer the scores as something to show, always in the list's order, instead of to sort by. */ showOnly = false) {
     const toast = useToast();
     const statsHidden = useStatsHidden();
     const [query, setQuery] = useState('');
@@ -232,14 +218,20 @@ export function useListView(list: Gymnast[] | null) {
     // Neither can stay on once stats are hidden.
     const sort = statsHidden && pickedSort !== 'name' ? 'order' : pickedSort;
     const event = statsHidden ? 'all' : pickedEvent;
-    const needsSeason = sort === 'median' || sort === 'high';
+    const [picked, setPicked] = useState<PoolSort>(lastScores);
+    /** The scores picked to show, or the ones the list is sorted by. */
+    const shown = statsHidden || !showOnly ? sort : picked;
+    const showScores = (s: PoolSort) => setPicked((lastScores = s));
+    const needsSeason = needsSeasonStats(shown);
     const season = useSeasonStats(needsSeason, () => {
-        setSort('order');
+        if (showOnly) showScores('scores');
+        else setSort('order');
         toast("Those scores didn't load. Check your connection and try again.", 'warning');
     });
-    const clubHighs = useClubHighs(sort === 'club');
-    /** Sorted by a score other than averages. While it loads, the list stays as it is. */
-    const stat = sort === 'order' || sort === 'name' || sort === 'scores' || (needsSeason && !season) ? null : sort;
+    const clubHighs = useClubHighs(shown === 'club');
+    const loadingScores = needsSeason && !season;
+    /** A score other than averages. While it loads, the list stays as it is. */
+    const stat = shown === 'order' || shown === 'name' || shown === 'scores' || loadingScores ? null : shown;
 
     const all = list ?? [];
     const searching = Boolean(query.trim());
@@ -250,20 +242,22 @@ export function useListView(list: Gymnast[] | null) {
         const average = (g: Gymnast) => (event === 'all' ? EVENTS.reduce((sum, e) => sum + (g.eventAverages[e] ?? 0), 0) : g.eventAverages[event] ?? 0);
         const kept = filtered ? all.filter((g) => (event === 'all' || g.events[event]) && passesPoolFilter(g, filter)) : all;
         // Ties stay in the list's order.
-        const sorted =
-            sort === 'name'
+        const inOrder =
+            sort === 'order'
+                ? kept
+                : sort === 'name'
                 ? [...kept].sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
                 : sort === 'scores' || stat
                 ? [...kept].sort((a, b) => (stat && compareStats(a, b, stat, event, season, clubHighs)) || average(b) - average(a))
                 : kept;
-        return (searching ? rankBySearch(sorted, query) : sorted).map((g) => ({
+        return (searching ? rankBySearch(inOrder, query) : inOrder).map((g) => ({
             g,
             index: places.get(g.id)!,
             stats: stat ? rowStats(g, stat, event, season, clubHighs.get(g.id), hasScores(g)) : undefined
         }));
     }, [list, query, searching, filtered, filter, event, sort, stat, season, clubHighs]);
 
-    const box = (arranged || all.length > SEARCH_FROM) && (
+    const box = (arranged || all.length > (showOnly && !statsHidden ? 1 : SEARCH_FROM)) && (
         <div className="dl-search">
             <SearchBar value={query} onChange={setQuery} placeholder="Search your list" />
             <PoolFilters
@@ -271,14 +265,14 @@ export function useListView(list: Gymnast[] | null) {
                 value={filter}
                 onChange={setFilter}
                 total={rows.length}
-                sort={{ value: sort, onChange: setSort, options: listSorts(statsHidden) }}
+                sort={showOnly ? (statsHidden ? undefined : { value: shown, onChange: showScores, options: LIST_SCORES, showsOnly: true }) : { value: sort, onChange: setSort, options: listSorts(statsHidden) }}
                 event={statsHidden ? undefined : { value: event, onChange: setEvent }}
             />
-            {(filtered || sort !== 'order') && <p className="tr-fine">Only your view changed. The draft still goes by the numbers.</p>}
+            {(filtered || sort !== 'order') && <p className="tr-fine">{showOnly ? 'This is part of your list. The draft still uses all of it, in your order.' : 'Only your view changed. The draft still goes by the numbers.'}</p>}
         </div>
     );
     const none = arranged && all.length > 0 && rows.length === 0 && <p className="dl-hint">No one on your list matches.</p>;
-    return { rows, event, /** Rows can't be dragged: the ones on screen aren't next to each other on the list. */ arranged, box, none };
+    return { rows, event, /** The scores picked aren't here yet, so the rows still show averages. */ loadingScores, /** Rows can't be dragged: the ones on screen aren't next to each other on the list. */ arranged, box, none };
 }
 
 /**
@@ -599,7 +593,7 @@ export function DraftListDialog({
                     </div>
                     {guide && (
                         <SpotlightTour
-                            steps={(phone ? phoneGuideSteps : guideSteps)(statsHidden)}
+                            steps={guideSteps(statsHidden)}
                             canSkip
                             onDone={() => {
                                 markTipSeen('draft-list-guide');
@@ -746,7 +740,7 @@ export function DraftListSummary({
     }
 
     const hasList = Boolean(list && list.length > 0);
-    const view = useListView(list);
+    const view = useListView(list, true);
     const rowActions = useRowActions({
         count: () => listRef.current.length,
         move: (from, to, focus) => {
@@ -870,7 +864,7 @@ export function DraftListSummary({
                     {view.box}
                     {view.none}
                     {view.event === 'all' && <EventHeads gymnasts={shown.map((r) => r.g)} />}
-                    <ol className="dls__list" ref={olRef} style={rankRoom(list.length)}>
+                    <ol className={`dls__list${view.event === 'all' ? '' : ' dls__list--one'}${view.loadingScores ? ' dls__list--wait' : ''}`} aria-busy={view.loadingScores} data-reorder-tip={(list.length > 1 && !view.arranged) || undefined} data-no-scores={statsHidden || undefined} ref={olRef} style={rankRoom(list.length)}>
                         {shown.map(({ g, index, stats }, at) => (
                             <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} actions={rowActions} />
                         ))}

@@ -54,6 +54,12 @@ export const listSorts = (statsHidden: boolean): SortOption[] => [
     { value: 'name', label: 'Last name, A to Z', icon: <LineupIcon name="name" /> }
 ];
 
+/** The scores your draft list on the Draft tab can show. They never change its order. */
+export const LIST_SCORES: SortOption[] = SCORE_CHOICES.flatMap(({ value, label, icon }): SortOption[] => {
+    const sort = DRAFT_SORTS.find((s) => s.value === (value === 'average' ? 'scores' : value));
+    return sort ? [sort] : value === 'mostRecent' ? [{ value, label, icon }] : [];
+}).concat(DRAFT_SORTS.filter((s) => s.value === 'club'));
+
 /** A filter only one page has, for something it was asked to show. */
 export interface ExtraFilter {
     label: string;
@@ -180,13 +186,13 @@ export function InjuredMatches({ matches, value, onChange, className }: { matche
 const WHERE = 'School or conference';
 
 /** The page to pick one sort from. */
-function SortPage({ options, value, pick, back }: { options: SortOption[]; value: PoolSort; pick: (v: PoolSort) => void; back: () => void }) {
+function SortPage({ title, options, value, pick, back }: { title: string; options: SortOption[]; value: PoolSort; pick: (v: PoolSort) => void; back: () => void }) {
     const on = options.find((o) => o.value === value) ?? options[0];
     const chosen = useRef<HTMLButtonElement>(null);
     useEffect(() => chosen.current?.focus({ preventScroll: true }), []);
     return (
-        <div className="pp" role="group" aria-label="Sort by">
-            <PageHead title="Sort by" back={back} />
+        <div className="pp" role="group" aria-label={title}>
+            <PageHead title={title} back={back} />
             <div className="pp__list pf__sorts">
                 {options.map((o) => (
                     <button key={o.value} type="button" ref={o === on ? chosen : undefined} aria-pressed={o === on} onClick={() => pick(o.value)}>
@@ -226,7 +232,7 @@ export function PoolFilters({
     /** How many gymnasts match right now. */
     total: number;
     /** Also offer the list's order, where nothing else on the page does. */
-    sort?: { value: PoolSort; onChange: (s: PoolSort) => void; /** More to sort by than averages and name. */ options?: SortOption[] };
+    sort?: { value: PoolSort; onChange: (s: PoolSort) => void; /** More to sort by than averages and name. */ options?: SortOption[]; /** The choice changes the scores rows show, not the order. */ showsOnly?: boolean };
     /** Also offer an event, where nothing else on the page does. */
     /** InjuredButton is beside this one on computers, so only phones need its switches in here. */
     injuredButton?: boolean;
@@ -247,6 +253,7 @@ export function PoolFilters({
     const rows = useRef(new Map<string, HTMLButtonElement>());
     const cameFrom = useRef<string | null>(null);
     const wrapRef = useRef<HTMLDivElement>(null);
+    const sortTitle = sort?.showsOnly ? 'Scores' : 'Sort by';
     const panelRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -278,7 +285,7 @@ export function PoolFilters({
             const room = `${Math.min(Math.max(bottom - panel.getBoundingClientRect().top - 12, popUp ? 200 : 430), extras.length > 0 ? 640 : 520)}px`;
             panel.style.maxHeight = room;
             // A page of choices keeps its size while a search makes the list shorter.
-            panel.style.height = picking && picking !== 'Sort by' ? room : '';
+            panel.style.height = picking && picking !== sortTitle ? room : '';
         };
         fit();
         // On a page the menu can reach past the bottom of a phone. Bring all of it into view.
@@ -326,8 +333,8 @@ export function PoolFilters({
     const firstSort = sort?.options?.[0].value ?? 'scores';
     const byName = sort?.value === 'name' && !sort.options;
     const statSort = sort && !byName && sort.value !== firstSort ? sort.options?.find((o) => o.value === sort.value) : undefined;
-    const statTag = statSort && `Sorted by ${sentence(statSort.label)}`;
-    const label = sort ? 'Sort and filters' : 'More filters';
+    const statTag = statSort && (sort?.showsOnly ? `Showing ${sentence(statSort.label)}` : `Sorted by ${sentence(statSort.label)}`);
+    const label = sort ? (sort.showsOnly ? 'Scores and filters' : 'Sort and filters') : 'More filters';
     const nowShown = start.hiddenInjuries.filter((i) => !value.hiddenInjuries.includes(i));
     const nowHidden = value.hiddenInjuries.filter((i) => !start.hiddenInjuries.includes(i));
     const tags = [
@@ -347,7 +354,7 @@ export function PoolFilters({
         ...(nowShown.length > 0 ? [{ name: `${injuriesName(nowShown)} shown`, off: () => onChange({ ...value, hiddenInjuries: [...value.hiddenInjuries, ...nowShown] }) }] : []),
         ...(nowHidden.length > 0 ? [{ name: `${injuriesName(nowHidden)} hidden`, off: () => onChange({ ...value, hiddenInjuries: value.hiddenInjuries.filter((i) => !nowHidden.includes(i)) }) }] : []),
         ...(sort && byName ? [{ name: 'A to Z', says: 'Stop sorting A to Z', off: () => sort.onChange(firstSort) }] : []),
-        ...(sort && statTag ? [{ name: statTag, says: `Stop sorting by ${statTag.slice(10)}`, off: () => sort.onChange(firstSort) }] : [])
+        ...(sort && statTag ? [{ name: statTag, says: `Stop ${sort.showsOnly ? 'showing' : 'sorting by'} ${sentence(statSort!.label)}`, off: () => sort.onChange(firstSort) }] : [])
     ];
 
     const choices = (label: string, options: typeof CLASSES, on: string[], pick: (v: string) => void) => (
@@ -403,8 +410,9 @@ export function PoolFilters({
     const sortOn = sortOptions?.find((o) => o.value === sort?.value) ?? sortOptions?.[0];
     const pageProps = { back, done: { label: show, onClick: close }, focusSearch: !full };
 
-    const page = !picking ? null : picking === 'Sort by' && sort && sortOptions ? (
+    const page = !picking ? null : picking === sortTitle && sort && sortOptions ? (
         <SortPage
+            title={sortTitle}
             options={sortOptions}
             value={sort.value}
             pick={(v) => {
@@ -438,7 +446,7 @@ export function PoolFilters({
     const filters = (
         <>
             <div className="pf__body">
-                {sortOn && row('Sort by', <span className="pf__sort">{sortOn.icon}{sortOn.label}</span>, sortOn.label)}
+                {sortOn && row(sortTitle, <span className="pf__sort">{sortOn.icon}{sortOn.label}</span>, sortOn.label)}
                 {sort && !sort.options && (
                     <div className="pf__row" role="group" aria-label="Sort by">
                         <span>Sort by</span>

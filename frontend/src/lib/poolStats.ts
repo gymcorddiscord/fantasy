@@ -5,16 +5,19 @@ import { Event, EVENTS } from './lineups';
 import type { Category, MetricSet } from './scoreMetrics';
 import type { ViewMetric } from '../components/scoreChoices';
 
-/** What a list of gymnasts can be sorted by besides averages and name. */
-export type StatSort = Extract<ViewMetric, 'nqs' | 'median' | 'high'> | 'club';
+/** What a list of gymnasts can be sorted by, or show, besides averages. */
+export type StatSort = Extract<ViewMetric, 'nqs' | 'median' | 'mostRecent' | 'high'> | 'club';
 type CollegeSort = Exclude<StatSort, 'club'>;
+/** These load apart from the gymnasts, so only when they're wanted. */
+export const needsSeasonStats = (s: string) => s === 'median' || s === 'high' || s === 'mostRecent';
 export type SeasonStats = Record<number, Partial<Record<Category, MetricSet>>>;
 
 /** After a single score, in the line under the list, and when she doesn't have one. */
 export const STAT_WORDS: Record<CollegeSort, { unit: string; one: string; many: string }> = {
     nqs: { unit: 'NQS', one: 'NQS', many: 'NQS' },
     median: { unit: 'median', one: 'median', many: 'medians' },
-    high: { unit: 'high', one: 'season high', many: 'season highs' }
+    high: { unit: 'high', one: 'season high', many: 'season highs' },
+    mostRecent: { unit: 'most recent', one: 'recent score', many: 'most recent scores' }
 };
 
 /** The scores a row shows in place of her averages, so what you see is what the list is sorted by. */

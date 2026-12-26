@@ -190,6 +190,97 @@ test('clearing the list on the Draft tab', async ({ visit, db }) => {
     await expect.poll(() => listed(db, league.host.id)).toBe(2);
 });
 
+test('the Draft tab’s score choice changes what shows, never the order', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 60) g', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    // Every third gymnast has an NQS.
+    await page.route('**/rest/v1/draft_list_entries?*', async (route: any) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const response = await route.fetch();
+        const rows = await response.json();
+        for (const { gymnasts: g } of rows) if (g) for (const e of ['vault', 'bars', 'beam', 'floor']) g[`${e}_nqs`] = g.id % 3 === 0 ? 9.5 + g.id / 1000 : null;
+        await route.fulfill({ response, json: rows });
+    });
+    let loads = 0;
+    page.on('request', (r: any) => r.url().includes('gymnast_event_season_metrics') && loads++);
+    await page.reload();
+    const shot = (name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-${name}.png` });
+    const rows = page.locator('.dls__list li');
+    const scores = (n: number) => rows.nth(n).locator('.tr-g__evv').allTextContents();
+    const order = () => page.locator('.dls__list .tr-g__who').allTextContents();
+    const bar = page.locator('.dl-search');
+    const pick = async (name: string) => {
+        await bar.getByRole('button', { name: /^Scores and filters/ }).click();
+        await page.getByRole('button', { name: /^Scores (?!and)/ }).click();
+        const options = page.getByRole('group', { name: 'Scores', exact: true }).locator('.pf__sorts button');
+        await expect(options).toHaveText(['Average', 'NQS', 'Median', 'Most recent', 'Season high', 'Level 10 high FR only']);
+        await fitsAcross(page);
+        await shot(`menu-${name}`);
+        await options.filter({ hasText: name }).click();
+        await page.getByRole('button', { name: /^Show 60/ }).click();
+    };
+    await expect(rows.first()).toBeVisible();
+    const [names, averages] = [await order(), await scores(0)];
+    await shot('average');
+
+    // Gymnast 3 has an NQS of 9.503. Gymnast 1 has none.
+    await pick('NQS');
+    expect(await scores(2)).toEqual(['9.503', '9.503', '9.503', '9.503']);
+    expect(await scores(0)).toEqual(['–', '–', '–', '–']);
+    expect(loads).toBe(0);
+    // While the others load, the averages under the new name are hidden.
+    let go = () => {};
+    const held = new Promise<void>((r) => (go = r));
+    await page.route('**/rest/v1/gymnast_event_season_metrics?*', async (route: any) => {
+        await held;
+        await route.continue();
+    });
+    await pick('Median');
+    await expect(rows.first().locator('.tr-g__evs')).toBeHidden();
+    go();
+    await expect(rows.first().locator('.tr-g__evs')).toBeVisible();
+    const seen = [averages.join()];
+    let loaded = 0;
+    for (const name of ['Median', 'Most recent', 'Season high']) {
+        await pick(name);
+        await expect(bar.getByRole('button', { name: `Stop showing ${name[0].toLowerCase()}${name.slice(1)}` })).toBeVisible();
+        expect(await order()).toEqual(names);
+        await expect.poll(async () => (await scores(0)).join()).not.toBe(seen.at(-1));
+        seen.push((await scores(0)).join());
+        // Loaded once, for all of them.
+        loaded ||= loads;
+        expect(loads).toBe(loaded);
+        await shot(name);
+    }
+    // Only the numbers changed, never the order, and the rows can still be dragged.
+    expect(await order()).toEqual(names);
+    await expect(rows.first().locator('.dls__grip')).toBeVisible();
+
+    // One event: her score there, still the one picked.
+    await bar.getByRole('button', { name: /^Scores and filters/ }).click();
+    await page.getByRole('button', { name: 'Beam', exact: true }).click();
+    await page.getByRole('button', { name: /^Show 60/ }).click();
+    await expect(rows.first().getByText(/^9\.\d+ high$/)).toBeVisible();
+    await fitsAcross(page);
+    await shot('beam');
+    await bar.getByRole('button', { name: 'Remove filter: Beam' }).click();
+    // The X goes back to averages.
+    await bar.getByRole('button', { name: 'Stop showing season high' }).click();
+    await expect.poll(() => scores(0)).toEqual(averages);
+    expect(await order()).toEqual(names);
+
+    expect(await problems(page)).toEqual([]);
+});
+
+test('hard mode has no scores to pick on the Draft tab', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z', hard_mode: true });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 1, 1), ($1, 4, 2)', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await expect(page.getByRole('button', { name: 'Clear list' })).toBeVisible();
+    await expect(page.locator('.dls .pf__button')).toHaveCount(0);
+});
+
 /** Nobody on event e for some gymnasts, and an NQS for only some. */
 async function mixed(page: any) {
     await page.route('**/rest/v1/gymnasts?*', async (route: any) => {
@@ -332,7 +423,8 @@ test('event letters sit over their scores, with the drag dots or without', async
     await expect(page.locator('.dls__list li').first()).toBeVisible();
     await expect(page.locator('.ev-heads').first()).toBeVisible();
     await near('.dls__list');
-    await sortByName();
+    await page.getByPlaceholder('Search your list').fill('a');
+    await expect(page.locator('.dls__grip')).toHaveCount(0);
     await near('.dls__list');
 });
 
