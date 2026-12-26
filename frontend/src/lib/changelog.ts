@@ -43,6 +43,17 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.215', date: '2026-12-26', changes: [
         'In your list of leagues, the ones that haven\u2019t had their autodraft or live draft yet are in their own group, above the leagues that have. It\u2019s called Draft upcoming, and shows the date and time of each draft.'
     ] },
+    { version: 'v0.3.213', date: '2026-12-26', changes: [
+        'The More menu has a new order. League settings is under a line at the bottom, because only hosts see it.',
+        '\u201cShare your team\u201d is now \u201cShare team stats\u201d, and Team settings has a gear, like League settings.',
+        'Autopick and \u201cOnly my team\u201d are on/off switches, because they change right away.',
+        'Yes or no questions, when you create a league or post it on Discord, are one box to tick.',
+        'In the gymnast filters, Event, Season and School rank are one bar, because they take one pick. Round buttons, like Class, take several.'
+    ], designFixes: [
+        '\u201cNo trades\u201d had a round tick beside two square ones when you create a league.',
+        'The radio button you pick is filled in, and the empty ones are easier to see in light mode.',
+        'Change view shows round buttons when only one stat fits.'
+    ] },
     { version: 'v0.3.212', date: '2026-12-25', changes: [
         'In a live draft with one gymnast per school, your draft list hides everyone from schools you already have. If your pick is undone, they come back in the same spots.'
     ] },

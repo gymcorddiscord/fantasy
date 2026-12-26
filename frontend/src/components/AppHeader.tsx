@@ -57,7 +57,7 @@ export function AppHeader() {
     const season = useSeason();
     const phone = useMediaQuery(LEAGUE_SHEET_QUERY);
     const [leaguesOpen, setLeaguesOpen] = useState(false);
-    /** The page Share your team was opened on, so going to another page closes it. */
+    /** The page Share team stats was opened on, so going to another page closes it. */
     const [sharingOn, setSharingOn] = useState<string | null>(null);
     // Edit order is open. On phones it covers the league list, which comes back afterwards.
     const [ordering, setOrdering] = useState<{ needsYou: boolean } | null>(null);
@@ -364,7 +364,7 @@ export function AppHeader() {
                     <PageErrorBoundary path={location.pathname}>
                         <Suspense
                             fallback={
-                                <Dialog open title="Share your team" onClose={() => setSharingOn(null)}>
+                                <Dialog open title="Share team stats" onClose={() => setSharingOn(null)}>
                                     <LoadingIndicator />
                                 </Dialog>
                             }

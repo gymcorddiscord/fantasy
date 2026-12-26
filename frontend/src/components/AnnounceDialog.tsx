@@ -21,9 +21,9 @@ const PITCH_MAX = 500;
 interface Draft {
     pitch: string;
     time: TimeCommitment;
-    beginners: string;
+    beginners: boolean;
     teams: string;
-    channel: string;
+    channel: boolean;
     hasDraftTime: string;
     draftAt: Date;
 }
@@ -74,14 +74,14 @@ export function AnnounceDialog({
     const kept = drafts.get(draftKey);
     const [pitch, setPitch] = useState(kept?.pitch ?? discord?.pitch ?? '');
     const [time, setTime] = useState<TimeCommitment>(kept?.time ?? discord?.timeCommitment ?? 'Normal');
-    const [beginners, setBeginners] = useState(kept?.beginners ?? (discord?.beginners ? 'Yes' : 'No'));
+    const [beginners, setBeginners] = useState(kept?.beginners ?? Boolean(discord?.beginners));
     const [teams, setTeams] = useState(kept?.teams ?? String(league.maxTeams ?? 8));
     const [most, setMost] = useState(50);
     useEffect(() => {
         mostTeams(league).then(setMost, () => {});
     }, [league]);
     // Only asked while there's no channel, so a post that's up without one means the host said no.
-    const [channel, setChannel] = useState(kept?.channel ?? (isUp ? 'No' : 'Yes'));
+    const [channel, setChannel] = useState(kept?.channel ?? !isUp);
     // The site knows the draft time, unless the league drafts somewhere else.
     const draftsElsewhere = league.draftStyle === 'previously_drafted';
     const [hasDraftTime, setHasDraftTime] = useState(kept?.hasDraftTime ?? (discord?.draftAt ? 'Pick a time' : 'Not set yet'));
@@ -120,7 +120,7 @@ export function AnnounceDialog({
     useBackCloses(phone && previewing && !posted, () => !busy && setPreviewing(false));
     const showForm = !phone || !previewing;
     const showPreview = !phone || previewing;
-    const makesChannel = !discord?.channelId && channel === 'Yes';
+    const makesChannel = !discord?.channelId && channel;
 
     async function run(work: () => Promise<void>, message?: string) {
         setBusy(true);
@@ -201,9 +201,9 @@ export function AnnounceDialog({
                                         postLeague(league.id, {
                                             pitch: pitch.trim(),
                                             timeCommitment: time,
-                                            beginners: beginners === 'Yes',
+                                            beginners,
                                             maxTeams: total,
-                                            channel: channel === 'Yes',
+                                            channel,
                                             draftAt: draftTime
                                         }),
                                     isUp ? 'Discord post updated' : undefined
@@ -242,18 +242,10 @@ export function AnnounceDialog({
                                 options={(['Low', 'Normal', 'High'] as TimeCommitment[]).map((v) => ({ value: v, label: v }))}
                             />
                         </div>
-                        <div className="ls-field">
-                            <span className="ls-label">Good for beginners?</span>
-                            <SegmentedToggle
-                                size="sm"
-                                value={beginners}
-                                onChange={setBeginners}
-                                options={[
-                                    { value: 'No', label: 'No' },
-                                    { value: 'Yes', label: 'Yes' }
-                                ]}
-                            />
-                        </div>
+                        <label className="ls-check">
+                            <input type="checkbox" checked={beginners} onChange={(e) => setBeginners(e.target.checked)} />
+                            Good for beginners
+                        </label>
                         {draftsElsewhere && (
                             <div className="ls-field">
                                 <span className="ls-label">Draft time</span>
@@ -274,19 +266,13 @@ export function AnnounceDialog({
                             error={teams && !teamsOk && evenOnly && total % 2 === 1 && total >= fewest && total <= most ? `${formatName(league.format)} needs an even number of teams.` : teams && !teamsOk ? `${fewest > most ? `There's no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
                         />
                         {!discord?.channelId && (
-                            <div className="ls-field">
-                                <span className="ls-label">Make a private league channel?</span>
-                                <SegmentedToggle
-                                    size="sm"
-                                    value={channel}
-                                    onChange={setChannel}
-                                    options={[
-                                        { value: 'No', label: 'No' },
-                                        { value: 'Yes', label: 'Yes' }
-                                    ]}
-                                />
-                                <p className="ls-fine">Only people in your league can see it. The bot adds them when they join.</p>
-                            </div>
+                            <label className="ls-check">
+                                <input type="checkbox" checked={channel} onChange={(e) => setChannel(e.target.checked)} />
+                                <span>
+                                    Make a private league channel
+                                    <span className="ls-fine">Only people in your league can see it. The bot adds them when they join.</span>
+                                </span>
+                            </label>
                         )}
                         {!phone && error && <p className="tr-error" role="alert">{error}</p>}
                     </div>
@@ -296,7 +282,7 @@ export function AnnounceDialog({
                         <span className="ls-label">What people in {DISCORD_CHANNEL} will see</span>
                         <DiscordPreview
                             pitchHint="Your pitch goes here"
-                            post={previewPost(league, teamCount, hostName, { pitch: pitch.trim(), timeCommitment: time, beginners: beginners === 'Yes', maxTeams: total, draftAt: draftTime, seconds })}
+                            post={previewPost(league, teamCount, hostName, { pitch: pitch.trim(), timeCommitment: time, beginners, maxTeams: total, draftAt: draftTime, seconds })}
                         />
                         <ul className="af__what">
                             <li>It doesn't ping anyone.</li>

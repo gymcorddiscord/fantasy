@@ -146,7 +146,7 @@
   .st-page .st-more { margin-right: -12px; }
 }
 @media (max-width: 760px) {
-  .pf-full .pf__choices:not(.pf__choices--round) button { padding: 0 14px; }
+  .pf-full .pf__choices:not(.pf__choices--round, .pf__choices--bar) button { padding: 0 14px; }
 }
 
 /* ---- Change view: what the table shows, on computers ---- */
@@ -158,6 +158,7 @@
 .cv .cv__off { color: var(--text-tertiary); cursor: default; }
 .cv input { appearance: none; display: grid; place-items: center; flex: none; width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 4px; cursor: inherit; }
 .cv input:checked { border-color: var(--text-primary); background: var(--text-primary); }
+.cv input[type='radio'] { border-radius: 50%; }
 .cv input:disabled { opacity: 0.45; }
 .cv__foot { display: flex; align-items: center; gap: 16px; height: 32px; white-space: nowrap; }
 .cv__foot p { margin: 0; font-size: 14px; color: var(--text-secondary); }

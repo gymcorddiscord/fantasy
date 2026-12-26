@@ -18,6 +18,7 @@ import { DraftControls, toDraftTeam, useSharedDraft } from '../lib/useSharedDraf
 import { DraftIcon } from './DraftIcons';
 import { DraftPlayers, DraftRules } from './DraftLobby';
 import { ShareDraftLink } from './ShareDraftLink';
+import { Switch } from './Switch';
 import { useToast } from './Toast';
 import '../styles/league.css';
 import '../styles/trades.css';
@@ -123,10 +124,11 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     <div className="dw__list">
                         {list(
                             draft && (
-                                <label className="ls-check dw__auto">
-                                    <input type="checkbox" checked={draft.s.autopick} disabled={draft.busy} onChange={(e) => draft.setAutopick(e.target.checked)} />
-                                    Can't make it? Autopick from my list.
-                                </label>
+                                <div className="dw__auto">
+                                    <Switch on={draft.s.autopick} disabled={draft.busy} onChange={draft.setAutopick}>
+                                        Can’t make it? Autopick for me
+                                    </Switch>
+                                </div>
                             )
                         )}
                     </div>

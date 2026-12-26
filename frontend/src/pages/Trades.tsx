@@ -56,6 +56,7 @@ import { SchoolLogo } from '../components/SchoolLogo';
 import { useDialogFeedback } from '../components/DialogFeedback';
 import { PreseasonCard } from '../components/PreseasonCard';
 import { TeamBadge } from '../components/TeamBadge';
+import { Switch } from '../components/Switch';
 import { useToast } from '../components/Toast';
 import { classLabel, GymnastSheet, SheetPick, useGymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
@@ -1305,9 +1306,9 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                         { value: 'moves' as HistoryFilter, label: 'Adds and drops' }
                     ]}
                 />
-                <label className="tr-toggle">
-                    <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only my team
-                </label>
+                <Switch on={mine} onChange={setMine}>
+                    Only my team
+                </Switch>
             </div>
             {shown.length === 0 ? (
                 <p className="tr-card tr-muted">{history.length === 0 ? 'Nothing here yet. Roster changes after the draft and changes to the league rules show up here.' : 'Nothing matches.'}</p>

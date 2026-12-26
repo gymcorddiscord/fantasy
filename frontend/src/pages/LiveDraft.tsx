@@ -47,6 +47,7 @@ import { DraftReport } from '../components/DraftReport';
 import { points, PotentialChoice, ScoringPotential, SidePotential, SideTeam, usePotentialChoice } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
+import { Switch } from '../components/Switch';
 import { EventAverages } from '../components/EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine } from './Trades';
 import '../styles/league.css';
@@ -1399,11 +1400,9 @@ function MyList({
                     </span>
                 )}
                 <span className="ld-autopick">
-                    <label className="tr-toggle">
-                        <input type="checkbox" checked={autopick} onChange={(e) => onAutopick(e.target.checked)} />
-                        <MagicWandIcon size={18} />
-                        Autopick for me
-                    </label>
+                    <Switch on={autopick} onChange={onAutopick}>
+                        <MagicWandIcon size={18} /> Autopick for me
+                    </Switch>
                     <HelpTip label="What is autopick?">
                         On your turn, the site picks the top gymnast left on your draft list. If your list is empty, you get {siteChoice(poolLimit, statsHidden)}.
                         {!practice && ' It also turns on if you miss two turns in a row.'}

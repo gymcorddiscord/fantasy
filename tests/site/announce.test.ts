@@ -43,7 +43,7 @@ const first = (page: Page) =>
         return at('Preview my Discord post') < at('Copy invite link') ? 'post' : 'link';
     });
 
-test('a new league’s host sees the post before it goes up', async ({ visit, db }) => {
+test('a new league’s host sees the post before it goes up', async ({ visit, db }, info) => {
     const host = await addPlayer(db, 'Host');
     const page = await visit('/join', host);
     const asked = await pretendBot(page, db, host);
@@ -55,6 +55,10 @@ test('a new league’s host sees the post before it goes up', async ({ visit, db
 
     await expect(dialog.getByText('You\'re allowed to post here.')).toBeVisible();
     await dialog.getByLabel('Your pitch').fill('Come *play* with us');
+    await expect(dialog.getByRole('checkbox', { name: /^Make a private league channel/ })).toBeChecked();
+    await dialog.getByRole('checkbox', { name: 'Good for beginners' }).check();
+    await dialog.getByRole('checkbox', { name: 'Good for beginners' }).scrollIntoViewIfNeeded();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-announce.png` });
     const next = dialog.getByRole('button', { name: 'See my post' });
     if (await next.isVisible()) await next.click();
     const preview = dialog.getByRole('group', { name: 'Preview of your Discord post' });
@@ -67,7 +71,7 @@ test('a new league’s host sees the post before it goes up', async ({ visit, db
     await dialog.getByRole('button', { name: /^Post to #fantasy/ }).click();
     await expect(page.getByRole('heading', { name: /Chalk Club is in #fantasy/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'See my post on Discord' })).toHaveAttribute('href', 'https://discord.com/channels/9/1/2');
-    expect(asked.filter((b) => b.action === 'post')).toHaveLength(1);
+    expect(asked.filter((b) => b.action === 'post')).toEqual([expect.objectContaining({ beginners: true, channel: true })]);
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('button', { name: 'Edit Discord post' })).toBeVisible();
 });

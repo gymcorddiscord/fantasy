@@ -31,7 +31,7 @@ test('two people draft together, start to finish', async ({ visit, db }) => {
     await by.click();
     await hana.getByRole('option', { name: 'NQS' }).click();
     await hana.getByRole('button', { name: 'Share', exact: true }).click();
-    const share = hana.getByRole('dialog', { name: 'Share your team' });
+    const share = hana.getByRole('dialog', { name: 'Share team stats' });
     const picture = share.locator('.si__image');
     await expect(picture).toHaveAccessibleName(/^Host Team: (scoring potential by NQS|no scoring potential yet)/);
     await expect(share.getByRole('button', { name: 'NQS' })).toHaveAttribute('aria-pressed', 'true');
@@ -53,11 +53,11 @@ test('two people draft together, start to finish', async ({ visit, db }) => {
     await expect(share).toHaveCount(0);
     await expect(by).toContainText('NQS');
 
-    // The same choices as Share your team.
+    // The same choices as Share team stats.
     await popupsClosed(hana);
     await hana.goto(`/fantasy/#/leagues/${league.host.id}/leaderboard`);
     await hana.getByRole('button', { name: 'More', exact: true }).click();
-    await hana.getByRole('menuitem', { name: 'Share your team' }).click();
+    await hana.getByRole('menuitem', { name: 'Share team stats' }).click();
     await expect(picture).toBeVisible();
     await expect.poll(offered).toEqual(here);
 });
