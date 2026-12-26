@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.228', date: '2026-12-26', changes: [
+        'When you create a league, the scoring setups are now Standard (10 up), Calm (12 up) and Florida (now 15 up). All three have 20 gymnasts per team and count the best 5, and you can still set your own numbers. Leagues that already exist keep theirs.'
+    ], designFixes: [
+        'Your own scoring numbers no longer show twice when you\u2019re changing them.'
+    ] },
     { version: 'v0.3.227', date: '2026-12-26', changes: [
         'You can add your draft to your Google, Apple or Outlook calendar from the More menu. For a live draft, the time it blocks off depends on the number of teams, roster size and time per pick.',
         'The Draft tab says more clearly who you get without a draft list: a competitive and healthy gymnast who hasn\u2019t been taken. How the site picks hasn\u2019t changed.'
