@@ -6,6 +6,25 @@ export function isPreDraft(league: Pick<League, 'draftStyle' | 'autodraftComplet
     return Boolean(league && league.draftStyle !== 'previously_drafted' && !league.autodraftCompletedAt);
 }
 
+/** In the league switcher, leagues still to draft get their own group, above the drafted ones. Each group keeps its order. */
+export function splitByDraft(memberships: LeagueMembership[]): { undrafted: LeagueMembership[]; drafted: LeagueMembership[] } {
+    return { undrafted: memberships.filter((m) => isPreDraft(m.league)), drafted: memberships.filter((m) => !isPreDraft(m.league)) };
+}
+
+/** The headings of those two groups. */
+export const UNDRAFTED = 'Draft upcoming';
+export const DRAFTED = 'Drafted';
+
+/** The draft's date over its time, short enough to sit beside a team name: "Jan 5" and "8 PM", in the viewer's time zone. */
+export function draftDayTime(league: Pick<League, 'autodraftStartAt'>, now: Date): { day: string; time: string } {
+    if (!league.autodraftStartAt) return { day: 'No date', time: 'yet' };
+    const start = new Date(league.autodraftStartAt);
+    return {
+        day: start.toDateString() === now.toDateString() ? 'Today' : new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(start),
+        time: new Intl.DateTimeFormat('en-US', { hour: 'numeric', ...(start.getMinutes() ? { minute: '2-digit' } : {}) }).format(start)
+    };
+}
+
 /** The page a league opens on: the Draft tab while the draft is still ahead, else Lineups. */
 export function leagueStartPage(m: Pick<LeagueMembership, 'id' | 'isPlaying' | 'league'>): string {
     return !m.isPlaying || isPreDraft(m.league) ? `/leagues/${m.id}` : `/leagues/${m.id}/lineups`;
