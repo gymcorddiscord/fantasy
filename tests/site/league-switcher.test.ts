@@ -341,3 +341,49 @@ test('the week is in the middle of the header on tablets and computers', async (
         }
     }
 });
+
+test('leagues that haven\'t drafted are in their own group', async ({ visit, db, isMobile }) => {
+    const me = await addPlayer(db, 'Me');
+    const host = await addPlayer(db, 'Host');
+    const join = async (team: string, settings: object) => addTeam(db, await addLeague(db, host, { name: `${team} League`, ...settings }), me, team);
+    const later = new Date(Date.UTC(2027, 1, 20)).toISOString();
+    // The newest is listed first, so these come out as Elsewhere, Live, Done, Auto before grouping.
+    const auto = await join('Auto', { draft_style: 'autodraft', autodraft_start_at: later });
+    const done = await join('Done', { draft_style: 'autodraft', autodraft_start_at: later, autodraft_completed_at: new Date(Date.UTC(2027, 0, 2)).toISOString() });
+    await join('Live', { draft_style: 'live', autodraft_start_at: later });
+    const elsewhere = await join('Elsewhere', {}); // drafted before it came to the site
+    const page = await visit(`/leagues/${done.id}/leaderboard`, me);
+    await expect(page.locator('button.gds-league-switcher')).toHaveAccessibleName(/^Done/);
+    await openSwitcher(page);
+    const heads = isMobile ? sheet(page).getByRole('heading', { level: 4 }) : page.locator('.gds-league-switcher__menu .league-group');
+    if (isMobile) await expect(heads).toHaveText(['Draft upcoming', 'Drafted']);
+    else expect(await heads.evaluateAll((all) => all.map((h) => h.getAttribute('data-title')))).toEqual(['Draft upcoming', 'Drafted']);
+    const names = () => page.locator(isMobile ? '.league-sheet__league' : '.gds-league-switcher__menu .gds-league-switcher__item-league').allTextContents();
+    // Feb 20 at midnight UTC is the evening before in New York.
+    const dates = page.locator(isMobile ? '.league-sheet .league-when' : '.gds-league-switcher__menu .league-when');
+    await expect(dates).toHaveText([/Feb 19\s+7 PM/, /Feb 19\s+7 PM/]);
+    expect((await names()).slice(0, 4)).toEqual(['Live League', 'Auto League', 'Elsewhere League', 'Done League']);
+    await fitsAcross(page);
+    if (isMobile) {
+        // Something that needs you still comes before both.
+        await sheet(page).getByRole('button', { name: 'Close' }).click();
+        await addGymnasts(db, elsewhere, [1, 2]);
+        await openSwitcher(page);
+        await expect(heads).toHaveText(['Needs you', 'Draft upcoming', 'All set']);
+        await sheet(page).getByRole('button', { name: 'Close' }).click();
+    } else {
+        // Headings sit above their league, clear of the row before.
+        const rows = page.locator('.gds-league-switcher__item');
+        const [above, head, below] = [(await rows.nth(1).boundingBox())!, (await heads.nth(1).boundingBox())!, (await rows.nth(2).boundingBox())!];
+        expect(head.y).toBeGreaterThan(above.y + above.height);
+        expect(head.y + head.height).toBeLessThanOrEqual(below.y);
+        await page.keyboard.press('Escape');
+    }
+    // Leagues that are all still to draft keep their heading, so the dates make sense.
+    await db.query('delete from league_members where id = any($1)', [[done.id, elsewhere.id]]);
+    const other = await visit(`/leagues/${auto.id}`, me);
+    await expect(other.locator('button.gds-league-switcher')).toHaveAccessibleName(/^Auto/);
+    await openSwitcher(other);
+    await expect(other.getByText('Live League')).toBeVisible();
+    await expect(other.locator('.league-sheet__head, .gds-league-switcher__menu .league-group')).toHaveCount(1);
+});

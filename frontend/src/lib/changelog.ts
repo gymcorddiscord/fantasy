@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.215', date: '2026-12-26', changes: [
+        'In your list of leagues, the ones that haven\u2019t had their autodraft or live draft yet are in their own group, above the leagues that have. It\u2019s called Draft upcoming, and shows the date and time of each draft.'
+    ] },
     { version: 'v0.3.212', date: '2026-12-25', changes: [
         'In a live draft with one gymnast per school, your draft list hides everyone from schools you already have. If your pick is undone, they come back in the same spots.'
     ] },

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
@@ -6,7 +6,9 @@ import type { LeagueMembership } from '../lib/api';
 import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { ordinal } from '../lib/lineups';
+import { DRAFTED, splitByDraft, UNDRAFTED } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
+import { DraftWhen } from './DraftWhen';
 import { LineupIcon } from './LineupIcons';
 import { SpotlightTour } from './SpotlightTour';
 
@@ -27,8 +29,8 @@ const TIPS_WAIT_MS = 1200;
 
 /**
  * Every league on one full screen, for phones, where the drop-down menu hid
- * some of them below a scroll. The ones that need you go on top, and the
- * rest show your place. Rows shrink to fit more leagues before
+ * some of them below a scroll. The ones that need you go on top, then
+ * the ones that haven't drafted, and the rest show your place. Rows shrink to fit more leagues before
  * the list scrolls (see styles/league-sheet.css), and Create stays in view.
  */
 export function LeagueSheet({
@@ -120,9 +122,19 @@ export function LeagueSheet({
     };
 
     const top = leagues.filter((l) => onTop?.has(l.id));
-    const rest = leagues.filter((l) => !onTop?.has(l.id));
+    const waiting = new Map(splitByDraft(memberships).undrafted.map((m) => [String(m.id), m.league]));
+    const others = leagues.filter((l) => !onTop?.has(l.id));
+    const undrafted = others.filter((l) => waiting.has(l.id));
+    const rest = others.filter((l) => !waiting.has(l.id));
+    const groups = [
+        { title: 'Needs you', leagues: top },
+        { title: UNDRAFTED, leagues: undrafted },
+        { title: top.length > 0 ? 'All set' : DRAFTED, leagues: rest }
+    ].filter((g) => g.leagues.length > 0);
+    // Drafted leagues on their own don't need a heading.
+    const headed = top.length > 0 || undrafted.length > 0;
     const ROW = 'minmax(min-content, 64px)';
-    const rows = top.length ? ['32px', ...top.map(() => ROW), ...(rest.length ? ['32px', ...rest.map(() => ROW)] : [])] : rest.map(() => ROW);
+    const rows = groups.flatMap((g, i) => [...(headed ? [i ? '44px' : '32px'] : []), ...g.leagues.map(() => ROW)]);
 
     const heading = (text: string) => (
         <li className="league-sheet__head">
@@ -132,6 +144,7 @@ export function LeagueSheet({
     const row = (l: LeagueOption) => {
         const need = needs.get(Number(l.id));
         const place = places.get(Number(l.id));
+        const drafting = waiting.get(l.id);
         const here = l.id === activeLeagueId;
         return (
             <li key={l.id}>
@@ -150,6 +163,7 @@ export function LeagueSheet({
                             {need.trades ? <SwapIcon size={22} /> : <LineupIcon name="clipboard" size={22} />}
                         </span>
                     )}
+                    {!need && drafting && <DraftWhen league={drafting} />}
                     {!need && place && <span className="league-sheet__place" data-tip="place">{ordinal(place)}</span>}
                 </button>
             </li>
@@ -175,10 +189,12 @@ export function LeagueSheet({
                 )}
                 {ready && (
                     <ul className="league-sheet__list" ref={listRef} style={{ gridTemplateRows: rows.join(' ') }}>
-                        {top.length > 0 && heading('Needs you')}
-                        {top.map(row)}
-                        {top.length > 0 && rest.length > 0 && heading('All set')}
-                        {rest.map(row)}
+                        {groups.map((g) => (
+                            <Fragment key={g.title}>
+                                {headed && heading(g.title)}
+                                {g.leagues.map(row)}
+                            </Fragment>
+                        ))}
                     </ul>
                 )}
             </Dialog>

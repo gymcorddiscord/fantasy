@@ -20,6 +20,7 @@ import { api, LeagueMembership } from '../lib/api';
 import { useSeason } from '../lib/SeasonContext';
 import { weekRangeShort, weekStatus } from '../lib/season';
 import { useModals } from '../lib/ModalsContext';
+import { DraftWhen } from './DraftWhen';
 import { LeagueBadge } from './LeagueBadge';
 import { AccountMenu, LeagueAccountMenu } from './AccountMenu';
 import { WeekArrows } from './WeekArrows';
@@ -30,7 +31,7 @@ import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
 import { announceLeaguesChanged, LEAGUES_CHANGED, type LeaguesChange } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
-import { isPreDraft } from '../lib/predraft';
+import { DRAFTED, isPreDraft, splitByDraft, UNDRAFTED } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
@@ -170,13 +171,25 @@ export function AppHeader() {
         ],
         [myLeagues]
     );
-    // The design system types teamName as a string but renders it as-is, so a node lets "New" sit beside the name.
-    // Only for its menu: the league sheet and Edit order need the plain name.
-    const menuLeagues = leagueOptions.map((l) =>
-        newLeagues.some((n) => n.id === l.id)
-            ? { ...l, teamName: (<>{l.teamName}<span className="league-new">New</span></>) as unknown as string }
-            : l
-    );
+    // Leagues that haven't drafted come first, under their own heading, with the date of their draft.
+    const { undrafted, drafted } = splitByDraft(myLeagues);
+    const grouped = undrafted.length > 0 && drafted.length > 0;
+    const headings = new Map<string, string>();
+    if (undrafted.length > 0) headings.set(String(undrafted[0].id), UNDRAFTED);
+    if (grouped) headings.set(String(drafted[0].id), DRAFTED);
+    const inMenu = grouped
+        ? [...[...undrafted, ...drafted].map((m) => leagueOptions.find((l) => l.id === String(m.id))!), ...leagueOptions.filter((l) => l.id.startsWith('__'))]
+        : leagueOptions;
+    // The design system types teamName as a string but renders it as-is, so a node lets "New", the draft's
+    // date and the group's heading sit with the name. Only for its menu: the league sheet and Edit order need the plain name.
+    const menuLeagues = inMenu.map((l) => {
+        if (grouped && l.id === '__order__') return { ...l, leagueName: 'Change the order in each group' };
+        const heading = headings.get(l.id);
+        const isNew = newLeagues.some((n) => n.id === l.id);
+        const drafting = undrafted.find((m) => String(m.id) === l.id)?.league;
+        if (!heading && !isNew && !drafting) return l;
+        return { ...l, teamName: (<>{heading && <span className="league-group" data-title={heading} />}{l.teamName}{isNew && <span className="league-new">New</span>}{drafting && <DraftWhen league={drafting} />}</>) as unknown as string };
+    });
 
     function handleLeagueChange(id: string) {
         if (id === '__create__') openCreateLeague();
@@ -201,7 +214,7 @@ export function AppHeader() {
         const at = (m: LeagueMembership) => ids.indexOf(String(m.id));
         setMyLeagues((was) => [...was].sort((a, b) => at(a) - at(b)));
         announceLeaguesChanged();
-        toast(ordering?.needsYou ? 'Order saved. Leagues that need you still come first.' : 'Order saved', 'success');
+        toast(ordering?.needsYou ? 'Order saved. Leagues that need you still come first.' : grouped ? 'Order saved. Leagues that haven\u2019t drafted still come first.' : 'Order saved', 'success');
         setOrdering(null);
     }
 
