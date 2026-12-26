@@ -17,8 +17,8 @@ describe('team colors', () => {
     });
 
     it('show a dark check on light colors and a light one on dark colors', () => {
-        expect(['white', 'gold', 'sky', 'tan', 'light-pink'].map((t) => markOn(hex(t)))).toEqual(Array(5).fill('#14141f'));
-        expect(['black', 'navy', 'maroon', 'blue'].map((t) => markOn(hex(t)))).toEqual(Array(4).fill('#f5f5fa'));
+        expect(['white', 'gold', 'sky', 'tan', 'light-pink', 'seafoam', 'lime'].map((t) => markOn(hex(t)))).toEqual(Array(7).fill('#14141f'));
+        expect(['black', 'navy', 'maroon', 'blue', 'plum', 'deep-pink'].map((t) => markOn(hex(t)))).toEqual(Array(6).fill('#f5f5fa'));
     });
 
     it('start as nine, always with the ones already picked', () => {
@@ -44,9 +44,9 @@ describe('team colors', () => {
         const changed = (a: string, b: string) => iconOn(hex(a), hex(b)) !== hex(a);
         const pairs = names.flatMap((a, i) => names.slice(i + 1).filter((b) => changed(a, b) || changed(b, a)).map((b) => `${a} ${b}`));
         expect(pairs).toEqual([
-            'maroon brown', 'maroon forest', 'maroon royal', 'maroon navy', 'maroon grape', 'yellow gold',
-            'brown forest', 'brown royal', 'brown navy', 'brown grape', 'brown black', 'forest royal', 'forest grape',
-            'royal navy', 'royal grape', 'navy grape', 'navy black', 'grape black', 'light-pink white'
+            'maroon brown', 'maroon forest', 'maroon royal', 'maroon navy', 'maroon grape', 'maroon plum', 'yellow gold',
+            'brown forest', 'brown royal', 'brown navy', 'brown grape', 'brown plum', 'brown black', 'forest royal', 'forest grape', 'forest plum',
+            'royal navy', 'royal grape', 'royal plum', 'navy grape', 'navy black', 'grape plum', 'grape black', 'light-pink white'
         ]);
     });
 });

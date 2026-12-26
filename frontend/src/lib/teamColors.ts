@@ -11,7 +11,7 @@ export interface TeamColorSwatch {
 }
 
 /**
- * Rows of five, by hue. The ones with a school in the comment use that
+ * Five rows of five, by hue. The ones with a school in the comment use that
  * school's exact color. Many schools share nearly the same navy or red, so
  * each shade is here once, far enough from the others to tell apart.
  */
@@ -28,14 +28,19 @@ export const TEAM_COLOR_SWATCHES: TeamColorSwatch[] = [
     { token: 'forest', hex: '#02563c', label: 'Forest' }, // Brockport
     { token: 'green', hex: '#249e6b', label: 'Green' },
 
+    { token: 'lime', hex: '#78be3c', label: 'Lime' },
+    { token: 'seafoam', hex: '#8fe0c0', label: 'Seafoam' },
     { token: 'sky', hex: '#67b1e2', label: 'Sky' }, // Long Island
     { token: 'blue', hex: '#3b82f6', label: 'Blue' },
     { token: 'ocean', hex: '#2774ae', label: 'Ocean' }, // UCLA
+
     { token: 'royal', hex: '#0033a0', label: 'Royal' }, // Boise State
     { token: 'navy', hex: '#011f5b', label: 'Navy' }, // Penn
-
     { token: 'purple', hex: '#8b5cf6', label: 'Purple' },
     { token: 'grape', hex: '#461d7c', label: 'Grape' }, // LSU
+    { token: 'plum', hex: '#7b2158', label: 'Plum' },
+
+    { token: 'deep-pink', hex: '#e0408a', label: 'Deep pink' },
     { token: 'light-pink', hex: '#f8c8dc', label: 'Light pink' },
     { token: 'grey', hex: '#8a8aa0', label: 'Grey' },
     { token: 'black', hex: '#14141f', label: 'Black' },
