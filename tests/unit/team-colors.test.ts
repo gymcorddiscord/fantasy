@@ -17,7 +17,7 @@ describe('team colors', () => {
     });
 
     it('show a dark check on light colors and a light one on dark colors', () => {
-        expect(['white', 'gold', 'sky', 'tan'].map((t) => markOn(hex(t)))).toEqual(Array(4).fill('#14141f'));
+        expect(['white', 'gold', 'sky', 'tan', 'light-pink'].map((t) => markOn(hex(t)))).toEqual(Array(5).fill('#14141f'));
         expect(['black', 'navy', 'maroon', 'blue'].map((t) => markOn(hex(t)))).toEqual(Array(4).fill('#f5f5fa'));
     });
 
@@ -37,6 +37,8 @@ describe('team colors', () => {
         }
         expect(iconOn(hex('navy'), hex('black'))).toBe('#f5f5fa');
         expect(iconOn(hex('gold'), hex('yellow'))).toBe('#14141f');
+        expect(iconOn(hex('light-pink'), hex('white'))).toBe('#14141f');
+        expect(iconOn(hex('light-pink'), hex('navy'))).toBe(hex('light-pink'));
         // Every pair where the icon changes color, both ways round.
         const names = TEAM_COLOR_SWATCHES.map((s) => s.token);
         const changed = (a: string, b: string) => iconOn(hex(a), hex(b)) !== hex(a);
@@ -44,7 +46,7 @@ describe('team colors', () => {
         expect(pairs).toEqual([
             'maroon brown', 'maroon forest', 'maroon royal', 'maroon navy', 'maroon grape', 'yellow gold',
             'brown forest', 'brown royal', 'brown navy', 'brown grape', 'brown black', 'forest royal', 'forest grape',
-            'royal navy', 'royal grape', 'navy grape', 'navy black', 'grape black'
+            'royal navy', 'royal grape', 'navy grape', 'navy black', 'grape black', 'light-pink white'
         ]);
     });
 });
