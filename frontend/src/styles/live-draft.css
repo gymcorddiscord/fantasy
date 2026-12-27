@@ -136,6 +136,7 @@
 .ld-mylist .tr-g { flex-wrap: nowrap; }
 .ld-mylist .tr-g__text { min-width: 0; }
 .ld-mylist .tr-g__name { white-space: normal; overflow-wrap: anywhere; }
+.ld-mylist.dls__list--one :is(.tr-g__avg, .tr-g__none) { margin-right: 8px; }
 .ld--room :is(.tr-pick-list, .ld-scroll) { max-height: none; overflow: visible; }
 .ld .tr-pick { min-height: 48px; padding-top: 5px; padding-bottom: 5px; }
 .ld .ls-order button.tr-linkish { width: auto; height: auto; border: 0; border-radius: 0; background: none; }
@@ -332,7 +333,6 @@
     .ld-mylist li .tr-g:has(.tr-g__evs) .tr-g__line { padding-right: 0; }
     .ld-mylist li .tr-g .tr-g__evs { justify-self: end; }
     .ld-listpanel .ev-heads { padding-right: 96px; }
-    .ld-listpanel .ev-heads:has(+ .dls__list):not(:has(+ .dls__list .dls__grip)) { padding-right: 52px; }
     .tr-pick__draft { width: 54px; }
     .tr-pick__save { width: 46px; height: 46px; margin: -2px -8px -2px -6px; }
     .ld .ev-heads:has(+ .tr-pick-list--saving) { padding-right: 53px; }

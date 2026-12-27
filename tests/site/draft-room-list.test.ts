@@ -320,7 +320,7 @@ test('the Draft tab’s score choice changes what shows, never the order', async
     expect(await problems(page)).toEqual([]);
 });
 
-test('one event’s scores show in your list on the Add gymnasts screen, whatever it’s sorted by', async ({ visit, db, isMobile }, info) => {
+test('one event’s scores show in your list on the Add gymnasts screen, whichever scores you picked, and the dots stay', async ({ visit, db, isMobile }, info) => {
     test.skip(isMobile, 'Your list isn’t on that screen on phones.');
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 60) g', [league.host.id]);
@@ -339,19 +339,20 @@ test('one event’s scores show in your list on the Add gymnasts screen, whateve
     const list = page.locator('.dl-list');
     const rows = list.locator('.dl-rows li');
     const found = () => page.getByRole('button', { name: /^Show 60/ }).click();
-    const sortBy = async (name: string) => {
-        await list.getByRole('button', { name: /^Sort and filters/ }).click();
-        await page.getByRole('button', { name: /^Sort by / }).click();
-        await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name }).click();
+    const pick = async (name: string) => {
+        await list.getByRole('button', { name: /^Scores and filters/ }).click();
+        await page.getByRole('button', { name: /^Scores (?!and)/ }).click();
+        await page.getByRole('group', { name: 'Scores', exact: true }).getByRole('button', { name }).click();
         await found();
     };
-    await list.getByRole('button', { name: /^Sort and filters/ }).click();
+    await list.getByRole('button', { name: /^Scores and filters/ }).click();
     await page.getByRole('button', { name: 'Beam', exact: true }).click();
     await found();
-    for (const sort of ['', 'Average', 'NQS', 'Median', 'Season high']) {
-        if (sort) await sortBy(sort);
-        if (sort === 'NQS') await expect(rows.first().locator('.tr-g__avg')).toHaveText(/^9\.560/);
+    for (const kind of ['', 'Average', 'NQS', 'Median', 'Season high']) {
+        if (kind) await pick(kind);
+        if (kind === 'NQS') await expect(rows.first().locator('.tr-g__avg')).toHaveText(/^9\.501/);
         await expect(rows.first().locator('.tr-g__avg')).toBeVisible();
+        await expect(rows.first().locator('.dls__grip')).toBeVisible();
         for (const width of [1280, 800]) {
             await page.setViewportSize({ width, height: 800 });
             // Right of her name and school, and left of the X.
@@ -359,12 +360,12 @@ test('one event’s scores show in your list on the Add gymnasts screen, whateve
             expect(text!.x + text!.width).toBeLessThanOrEqual(score!.x);
             expect(score!.x + score!.width).toBeLessThanOrEqual(x!.x);
             await fitsAcross(page);
-            if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-popup-${width}-${sort || 'order'}.png` });
+            if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-popup-${width}-${kind || 'first'}.png` });
         }
     }
-    await sortBy('Level 10 high');
-    await expect(rows.first().locator('.tr-g__club .tr-g__avg')).toHaveText('9.55 BB');
-    await expect(rows.first().locator('.tr-g__club .tr-g__avg')).toBeVisible();
+    await pick('Level 10 high');
+    await expect(rows.locator('.tr-g__club .tr-g__avg').first()).toHaveText('9.55 BB');
+    await expect(rows.locator('.tr-g__club .tr-g__avg').first()).toBeVisible();
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-popup-club.png` });
 });
 
@@ -422,7 +423,17 @@ test('both sides show while you pick, with what each teammate still needs', asyn
     expect(await problems(page)).toEqual([]);
 });
 
-test('sorting and filtering your draft list leaves its order alone', async ({ visit, db }) => {
+/** Drags a row by its dots onto another one. */
+async function dragRow(page: any, rows: any, from: number, to: number) {
+    const [a, b] = await Promise.all([from, to].map((n) => rows.nth(n).locator('.dls__grip').boundingBox()));
+    await page.mouse.move(a.x + 5, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 5, b.y + b.height / 2, { steps: 10 });
+    await page.mouse.move(b.x + 5, b.y + b.height / 2 + (to > from ? 6 : -6), { steps: 4 });
+    await page.mouse.up();
+}
+
+test('in the live draft, another score or a filter leaves your order alone, and scores keep the drag dots', async ({ visit, db, isMobile }, info) => {
     const { league, page } = await underWay(db, visit);
     await mixed(page);
     await page.reload();
@@ -431,47 +442,97 @@ test('sorting and filtering your draft list leaves its order alone', async ({ vi
     await page.getByRole('tab', { name: /^Draft list/ }).click();
     const rows = page.locator('.ld-mylist li');
     await expect(rows).toHaveCount(15);
+    const numbers = () => page.locator('.ld-mylist .dl-rank').allTextContents();
+    const inOrder = await numbers();
+    const averages = await rows.last().locator('.tr-g__evv').allTextContents();
     const bar = page.locator('.dl-search');
-    await bar.getByRole('button', { name: /^Sort and filters/ }).click();
-    await page.getByRole('button', { name: /^Sort by / }).click();
-    await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name: 'NQS' }).click();
+    const menu = () => bar.getByRole('button', { name: /^Scores and filters/ }).click();
+    await menu();
+    await page.getByRole('button', { name: /^Scores (?!and)/ }).click();
+    await page.getByRole('group', { name: 'Scores', exact: true }).getByRole('button', { name: 'NQS' }).click();
     await page.getByRole('button', { name: /^Show 15/ }).click();
-    // 75 has the best NQS and is 15th on the list.
-    await expect(rows.first().locator('.dl-rank')).toHaveText('15');
-    await expect(page.locator('.ld-mylist .dls__grip')).toHaveCount(0);
-    await expect(bar.getByText('The draft still goes by the numbers.')).toBeVisible();
+    // 75 has the best NQS and stays 15th. Only the numbers changed.
+    await expect.poll(() => rows.last().locator('.tr-g__evv').allTextContents()).not.toEqual(averages);
+    expect(await numbers()).toEqual(inOrder);
+    await expect(page.locator('.ld-mylist .dls__grip')).toHaveCount(15);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-room-nqs.png` });
+    await fitsAcross(page);
     expect(await saved()).toEqual(before);
+    // She can still be moved.
+    await rows.nth(2).locator('.dls__grip').focus();
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(async () => (await saved()).slice(0, 3)).toEqual([before[0], before[2], before[1]]);
+    if (!isMobile) {
+        await dragRow(page, rows, 1, 2);
+        await expect.poll(async () => (await saved()).slice(0, 3)).toEqual(before.slice(0, 3));
+    } else {
+        await rows.nth(1).locator('.dls__grip').focus();
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(async () => (await saved()).slice(0, 3)).toEqual(before.slice(0, 3));
+    }
 
-    await bar.getByRole('button', { name: /^Sort and filters/ }).click();
+    await menu();
     await page.getByRole('button', { name: 'Beam', exact: true }).click();
     await page.getByRole('button', { name: /^Show 8/ }).click();
     await expect(rows).toHaveCount(8);
-    await expect(rows.first().locator('.tr-g__avg')).toBeVisible();
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/room-beam-${page.viewportSize()!.width}.png` });
+    await expect(rows.locator('.tr-g__avg').first()).toBeVisible();
+    await expect(bar.getByText('This is part of your list.')).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-room-beam.png` });
     await fitsAcross(page);
+
+    // The dots stay. Moved down past the next one here, she goes right after her on the whole list, and nobody else changes order.
+    await expect(rows.locator('.dls__grip')).toHaveCount(8);
+    const spots = (await numbers()).map(Number);
+    const after = (from: number, to: number, l: number[]) => { const next = [...l]; next.splice(to - 1, 0, ...next.splice(from - 1, 1)); return next; };
+    const moved = after(spots[0], spots[2], before);
+    if (isMobile) {
+        await rows.nth(0).locator('.dls__grip').focus();
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(saved).toEqual(after(spots[0], spots[1], before));
+        await page.keyboard.press('ArrowDown');
+    } else await dragRow(page, rows, 0, 2);
+    await expect.poll(saved).toEqual(moved);
+    // Moved back up, she goes right before the one she passed.
+    if (isMobile) {
+        await rows.nth(2).locator('.dls__grip').focus();
+        await page.keyboard.press('ArrowUp');
+        await page.keyboard.press('ArrowUp');
+    } else await dragRow(page, rows, 2, 0);
+    await expect.poll(async () => (await saved()).indexOf(before[spots[0] - 1])).toBe(spots[1] - 2);
+    await page.getByRole('button', { name: new RegExp(`^Number ${spots[1] - 1},`) }).click();
+    await page.keyboard.type(String(spots[0]));
+    await page.keyboard.press('Enter');
+    await expect.poll(saved).toEqual(before);
 
     // A typed number still moves her on the whole list.
     await page.getByRole('button', { name: /^Number 15,/ }).click();
     await page.keyboard.type('1');
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await saved())[0]).toBe(before[14]);
+
+    // The list gets short. The filter can still be turned off.
+    await db.query('select live_draft_autopick($1)', [league.id]);
+    await expect(rows).toHaveCount(7);
+    for (let left = 6; left >= 4; left--) {
+        await rows.last().getByRole('button', { name: /^Remove / }).click();
+        await expect(rows).toHaveCount(left);
+    }
     await bar.getByRole('button', { name: 'Remove filter: Beam' }).click();
-    await bar.getByRole('button', { name: 'Stop sorting by NQS' }).click();
-    await expect(rows).toHaveCount(15);
-    await expect(rows.first().locator('.dl-rank')).toHaveText('1');
-    await expect(page.locator('.ld-mylist .dls__grip')).toHaveCount(15);
+    await expect(rows).toHaveCount(11);
+    await bar.getByRole('button', { name: 'Stop showing NQS' }).click();
+    // With nothing on, a short list on a computer has no search.
+    await expect(bar).toHaveCount(isMobile ? 1 : 0);
+    await expect(page.locator('.ld-mylist .dls__grip')).toHaveCount(11);
 });
 
-test('hard mode shows no side scores, and the list only sorts by name', async ({ visit, db }) => {
+test('hard mode shows no side scores, and has no scores to pick for the list', async ({ visit, db }) => {
     const { page, league } = await underWay(db, visit, { hard_mode: true });
     for (let i = 0; i < 3; i++) await db.query('select live_draft_autopick($1)', [league.id]);
     await page.getByRole('tab', { name: /^Draft list/ }).click();
     await expect(page.locator('.ld-sides')).toHaveCount(0);
-    await page.locator('.dl-search').getByRole('button', { name: /^Sort and filters/ }).click();
+    await page.locator('.dl-search .pf__button').click();
     await expect(page.getByRole('group', { name: 'Event' })).toHaveCount(0);
-    await page.getByRole('button', { name: /^Sort by / }).click();
-    await expect(page.getByRole('group', { name: 'Sort by' }).getByRole('button')).toHaveText(['', 'Your order', 'Last name, A to Z']);
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: /^(Sort by|Scores) / })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.getByRole('tab', { name: 'Team', exact: true }).click();
     await expect(page.locator('.sp, .sp__by')).toHaveCount(0);
@@ -485,15 +546,9 @@ const drift = (page: any, list: string) =>
         return ['vault', 'bars', 'beam', 'floor'].map((e, i) => Math.round(right(heads[i]) - right(document.querySelector(`${list} .tr-g__ev--${e}`)!)));
     }, list);
 
-test('event letters sit over their scores, with the drag dots or without', async ({ visit, db }, info) => {
+test('event letters sit over their scores, in a search too', async ({ visit, db }, info) => {
     const { page, league } = await underWay(db, visit);
-    const sortByName = async () => {
-        const bar = page.locator('.dl-search');
-        await bar.getByRole('button', { name: /^Sort and filters/ }).click();
-        await page.getByRole('button', { name: /^Sort by / }).click();
-        await page.getByRole('button', { name: 'Last name, A to Z' }).click();
-        await page.getByRole('button', { name: /^Show \d+ gymnast/ }).click();
-    };
+    const search = () => page.getByPlaceholder('Search your list').fill('a');
     const near = async (list: string) => { const d = await drift(page, list); console.log(info.project.name, list, d); expect.soft(Math.max(...d.map(Math.abs))).toBeLessThanOrEqual(3); };
     await page.getByRole('tab', { name: /^Draft list/ }).click();
     await near('.ld-mylist');
@@ -505,7 +560,7 @@ test('event letters sit over their scores, with the drag dots or without', async
     // All four fit beside the logo.
     const logo = (await row.locator('.tr-g > :first-child').boundingBox())!;
     expect.soft(scores.x).toBeGreaterThanOrEqual(logo.x + logo.width);
-    if (info.project.name === 'phone') await sortByName();
+    if (info.project.name === 'phone') await search();
     else {
         await row.getByRole('button', { name: /^Move / }).waitFor();
         await page.setViewportSize({ width: 1100, height: 700 });
@@ -532,7 +587,7 @@ test('event letters sit over their scores, with the drag dots or without', async
     await expect(page.locator('.ev-heads').first()).toBeVisible();
     await near('.dls__list');
     await page.getByPlaceholder('Search your list').fill('a');
-    await expect(page.locator('.dls__grip')).toHaveCount(0);
+    await expect(page.locator('.dls__grip').first()).toBeVisible();
     await near('.dls__list');
 });
 
@@ -611,7 +666,7 @@ test('on a computer, the sparkle by Autopick makes your list say what each gymna
     await expect(rows.filter({ hasText: '+0.00Little gain' }).first()).toBeVisible();
 
     // One event shows its own score instead.
-    await page.locator('.dl-search').getByRole('button', { name: /^Sort and filters/ }).click();
+    await page.locator('.dl-search').getByRole('button', { name: /^Scores and filters/ }).click();
     await page.getByRole('button', { name: 'Beam', exact: true }).click();
     await page.getByRole('button', { name: /^Show \d+/ }).click();
     await expect(page.locator('.ld-adds')).toHaveCount(0);

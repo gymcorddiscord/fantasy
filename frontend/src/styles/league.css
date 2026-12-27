@@ -229,7 +229,7 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dls .tr-g__avg { display: none; }
 .dls__list--one .tr-g__avg.tr-g__avg { display: inline; } /* Filtered to one event, there are no columns. */
 .dls__list--one .tr-g__unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* The menu above says which score it is. */
-.dls__list--wait :is(.tr-g__evs, .tr-g__aa, .tr-g__avg) { visibility: hidden; } /* Averages, while another score loads */
+:is(.dls__list--wait, .dl-rows--wait) :is(.tr-g__evs, .tr-g__aa, .tr-g__avg) { visibility: hidden; } /* Averages, while another score loads */
 .dls .tr-g__club .tr-g__avg { display: inline; } /* Her only score: it isn't in the columns. */
 .dls__empty { gap: 16px; padding: 8px 0; }
 .draft-side { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
@@ -368,10 +368,6 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .cl-more:has(> .cl-more__body > .pool-limit) > summary span { overflow: hidden; text-overflow: ellipsis; }
 .cl-more[open]:has(> .cl-more__body > .pool-limit) { margin-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
 .pool-limit__ask { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
-
-/* Sorted or searched, a draft list has no dots to drag, so the scores sit further right. */
-@media (pointer: coarse) { .dls:has(.dls__list):not(:has(.dls__grip)) { --ev-end: 52px; } }
-@media (max-width: 760px) { .dls:has(.dls__list):not(:has(.dls__grip)) { --ev-end: 36px; } }
 
 /* ---------- copy a draft list from another of your teams (components/CopyListDialog.tsx) ---------- */
 .dls__copy { align-self: flex-start; margin: -6px 0; }

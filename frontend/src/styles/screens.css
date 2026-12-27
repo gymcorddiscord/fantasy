@@ -357,7 +357,6 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .ld-mylist.dls__list .dl-remove { margin-left: 0; }
     .ld-mylist li .tr-g .tr-g__evs { margin-right: 6px; }
     .ld-listpanel .ev-heads { padding-right: 102px; }
-    .ld-listpanel .ev-heads:has(+ .dls__list):not(:has(+ .dls__list .dls__grip)) { padding-right: 58px; }
 }
 @media (max-width: 384px) {
     .ld-mylist li .tr-g:has(.tr-g__evs) { gap: 1px 6px; }

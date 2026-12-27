@@ -105,6 +105,12 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.236', date: '2026-12-27', changes: [
+        'The dots to drag gymnasts are always on your draft list, even when you search or filter it.',
+        'Picking another score for your draft list only changes the numbers, never your order. That\u2019s now true in the live draft and in Add gymnasts too.'
+    ], fixes: [
+        'In a live draft on a computer, you can always turn off a filter on your draft list, even once the list gets short.'
+    ] },
     { version: 'v0.3.235', date: '2026-12-27', changes: [
         'Leagues you host that nobody else has joined yet are under \u201cNeeds players\u201d in your league list.',
         'While you\u2019re the only one in a league, you can delete it from the \u201cLooking for players?\u201d card.'
