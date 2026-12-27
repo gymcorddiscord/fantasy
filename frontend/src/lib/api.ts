@@ -189,6 +189,8 @@ export interface LeagueMembership {
     isPlaying: boolean;
     /** The league host picked the team name, so only the host can change it. */
     nameLocked: boolean;
+    /** Nobody else is in the league. */
+    alone: boolean;
     league: League;
 }
 
@@ -337,6 +339,7 @@ function toMembership(row: any): LeagueMembership {
         teamColor2: row.team_color_2,
         isPlaying: row.is_playing !== false,
         nameLocked: row.name_locked === true,
+        alone: (row.leagues.league_members?.[0]?.count ?? 2) <= 1,
         league: toLeague(row.leagues, inviteCodes.get(row.league_id))
     };
 }
@@ -353,7 +356,7 @@ const LEAGUE_COLUMNS = `
     first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by
 `;
 
-const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS})`;
+const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS}, league_members (count))`;
 
 // No 0/O/1/I — avoids ambiguous characters in a code someone has to read
 // off a screen or type out.

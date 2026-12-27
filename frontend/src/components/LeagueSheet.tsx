@@ -6,7 +6,7 @@ import type { LeagueMembership } from '../lib/api';
 import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { ordinal } from '../lib/lineups';
-import { DRAFTED, splitByDraft, UNDRAFTED } from '../lib/predraft';
+import { DRAFTED, EMPTY, groupLeagues, isPreDraft, UNDRAFTED } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { DraftWhen } from './DraftWhen';
 import { LineupIcon } from './LineupIcons';
@@ -29,8 +29,8 @@ const TIPS_WAIT_MS = 1200;
 
 /**
  * Every league on one full screen, for phones, where the drop-down menu hid
- * some of them below a scroll. The ones that need you go on top, then
- * the ones that haven't drafted, and the rest show your place. Rows shrink to fit more leagues before
+ * some of them below a scroll. The ones that need you go on top, then the ones
+ * with nobody but you, the ones that haven't drafted, and the rest show your place. Rows shrink to fit more leagues before
  * the list scrolls (see styles/league-sheet.css), and Create stays in view.
  */
 export function LeagueSheet({
@@ -122,17 +122,20 @@ export function LeagueSheet({
     };
 
     const top = leagues.filter((l) => onTop?.has(l.id));
-    const waiting = new Map(splitByDraft(memberships).undrafted.map((m) => [String(m.id), m.league]));
-    const others = leagues.filter((l) => !onTop?.has(l.id));
-    const undrafted = others.filter((l) => waiting.has(l.id));
-    const rest = others.filter((l) => !waiting.has(l.id));
+    const waiting = new Map(memberships.filter((m) => isPreDraft(m.league)).map((m) => [String(m.id), m.league]));
+    const split = groupLeagues(memberships, season.now);
+    const inGroup = (group: LeagueMembership[]) => leagues.filter((l) => !onTop?.has(l.id) && group.some((m) => String(m.id) === l.id));
+    const empty = inGroup(split.empty);
+    const undrafted = inGroup(split.undrafted);
+    const rest = inGroup(split.drafted);
     const groups = [
         { title: 'Needs you', leagues: top },
+        { title: EMPTY, leagues: empty },
         { title: UNDRAFTED, leagues: undrafted },
         { title: top.length > 0 ? 'All set' : DRAFTED, leagues: rest }
     ].filter((g) => g.leagues.length > 0);
     // Drafted leagues on their own don't need a heading.
-    const headed = top.length > 0 || undrafted.length > 0;
+    const headed = top.length > 0 || empty.length > 0 || undrafted.length > 0;
     const ROW = 'minmax(min-content, 64px)';
     const rows = groups.flatMap((g, i) => [...(headed ? [i ? '44px' : '32px'] : []), ...g.leagues.map(() => ROW)]);
 

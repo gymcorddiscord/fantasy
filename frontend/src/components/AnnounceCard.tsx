@@ -17,7 +17,7 @@ export function useAnnounceCardClosed(leagueId: number | undefined): [boolean, (
 }
 
 /** Invites a league host to post their league, and answers what stops people: may I, and what will it look like? */
-export function AnnounceCard({ title, onOpen, onDismiss, quiet = false, children }: { title: string; /** Gray button, for when something else on the page comes first. */ quiet?: boolean; onOpen: () => void; onDismiss?: () => void; children?: ReactNode }) {
+export function AnnounceCard({ title, onOpen, onDismiss, onDelete, quiet = false, children }: { title: string; /** Gray button, for when something else on the page comes first. */ quiet?: boolean; onOpen: () => void; onDismiss?: () => void; /** Set while nobody else is in the league. */ onDelete?: () => void; children?: ReactNode }) {
     return (
         <section className="ac" aria-label={title}>
             {onDismiss && (
@@ -38,6 +38,11 @@ export function AnnounceCard({ title, onOpen, onDismiss, quiet = false, children
                 )}
             </div>
             <p className="ls-fine">Nothing is posted until you say so.</p>
+            {onDelete && (
+                <button type="button" className="ac__delete" onClick={onDelete}>
+                    Delete league
+                </button>
+            )}
         </section>
     );
 }

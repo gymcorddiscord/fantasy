@@ -1,17 +1,24 @@
 import type { League, LeagueMembership } from './api';
-import { formatLock } from './season';
+import { formatLock, lockAt, seasonFor } from './season';
 
 /** A league that drafts on the site (autodraft or live draft) and hasn't yet: nobody has a team. */
 export function isPreDraft(league: Pick<League, 'draftStyle' | 'autodraftCompletedAt'> | null | undefined): boolean {
     return Boolean(league && league.draftStyle !== 'previously_drafted' && !league.autodraftCompletedAt);
 }
 
-/** In the league switcher, leagues still to draft get their own group, above the drafted ones. Each group keeps its order. */
-export function splitByDraft(memberships: LeagueMembership[]): { undrafted: LeagueMembership[]; drafted: LeagueMembership[] } {
-    return { undrafted: memberships.filter((m) => isPreDraft(m.league)), drafted: memberships.filter((m) => !isPreDraft(m.league)) };
+/** You host it, nobody else is in it, and it hasn't started: there's still time to find players. */
+export function needsPlayers(m: LeagueMembership, now: Date): boolean {
+    return m.alone && m.league.commissionerId === m.userId && (isPreDraft(m.league) || now.getTime() < lockAt(seasonFor(now), m.league.firstWeek).getTime());
 }
 
-/** The headings of those two groups. */
+/** The league switcher's groups, in the order they show. Each group keeps its order. */
+export function groupLeagues(memberships: LeagueMembership[], now: Date): { empty: LeagueMembership[]; undrafted: LeagueMembership[]; drafted: LeagueMembership[] } {
+    const others = memberships.filter((m) => !needsPlayers(m, now));
+    return { empty: memberships.filter((m) => needsPlayers(m, now)), undrafted: others.filter((m) => isPreDraft(m.league)), drafted: others.filter((m) => !isPreDraft(m.league)) };
+}
+
+/** The headings of those groups. */
+export const EMPTY = 'Needs players';
 export const UNDRAFTED = 'Draft upcoming';
 export const DRAFTED = 'Drafted';
 

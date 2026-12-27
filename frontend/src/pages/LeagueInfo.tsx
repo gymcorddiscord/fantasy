@@ -188,7 +188,7 @@ export function LeagueInfo() {
                             Preview my Discord post
                         </Button>
                     ) : (
-                        <AnnounceCard title="Looking for players?" onOpen={() => openSettings('announce')} onDismiss={closeCard} />
+                        <AnnounceCard title="Looking for players?" onOpen={() => openSettings('announce')} onDismiss={closeCard} onDelete={membership.alone ? () => openSettings('delete') : undefined} />
                     ))}
                     {channelUrl && (
                         <a className="gds-button gds-button--secondary" href={channelUrl} target="_blank" rel="noreferrer">
@@ -429,6 +429,7 @@ export function LeagueInfo() {
                 <DeleteLeagueDialog
                     league={league}
                     teamCount={teams.length}
+                    alone={membership.alone}
                     onClose={closeSettings}
                     onDeleted={() => {
                         toast(`${league.name} was deleted`, 'success');

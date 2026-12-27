@@ -2,16 +2,21 @@ import { useState } from 'react';
 import { Button, TextField } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import { deleteLeague, hostToolError, OwnerLeague } from '../lib/hostTools';
+import { useAuth } from '../lib/AuthContext';
+import { fetchLeagueTeams } from '../lib/standings';
 
 /** Asks for the league's name before deleting it, so it can't happen by accident. */
-export function DeleteLeagueDialog({ league, teamCount, owner, onClose, onDeleted }: {
+export function DeleteLeagueDialog({ league, teamCount, alone, owner, onClose, onDeleted }: {
     league: { id: number; name: string };
     teamCount: number;
+    /** Nobody but the host is in it. */
+    alone?: boolean;
     /** Set when the site owner deletes it from the Admin page, which may be someone else's league. */
     owner?: OwnerLeague & { made: string };
     onClose: () => void;
     onDeleted: () => void;
 }) {
+    const { user } = useAuth();
     const [typed, setTyped] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -21,6 +26,12 @@ export function DeleteLeagueDialog({ league, teamCount, owner, onClose, onDelete
         setBusy(true);
         setError(null);
         try {
+            // The page may have been open for a while.
+            if (alone && (await fetchLeagueTeams(league.id)).some((t) => t.userId !== user?.id)) {
+                setError('Someone just joined this league. Refresh the page to see them.');
+                setBusy(false);
+                return;
+            }
             await deleteLeague(league.id, typed, Boolean(owner));
             onDeleted();
         } catch (e) {
@@ -56,6 +67,8 @@ export function DeleteLeagueDialog({ league, teamCount, owner, onClose, onDelete
                             Nobody gets a message about it{!owner.mine && owner.hostName && ', so tell the host yourself'}. A copy is kept, but you can’t bring the league back from this page.
                         </p>
                     </>
+                ) : alone ? (
+                    <p>Nobody else has joined, so this only deletes the league and what you’ve set up in it. If you’ve sent anyone the invite link, it will stop working. You can’t undo this.</p>
                 ) : (
                     <>
                         <p>

@@ -71,7 +71,8 @@ test('so is a league just joined', async ({ visit, db }) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'Joined League' });
     const { rows } = await db.query('select join_code from leagues where id = $1', [league.id]);
     const me = await addPlayer(db, 'Me');
-    await addLeague(db, me, { name: 'First League' });
+    // With someone else in it, so it isn't in the Needs players group above.
+    await addTeam(db, await addLeague(db, me, { name: 'First League' }), await addPlayer(db, 'Friend'));
     const page = await visit(`/join/${rows[0].join_code}`, me);
     await page.getByLabel('Team name').fill('Joining Team');
     await holdMyLeagues(page);
@@ -87,6 +88,7 @@ test('so is a league just joined', async ({ visit, db }) => {
 test('a league joined on another device shows up on coming back to the tab', async ({ visit, db }) => {
     const me = await addPlayer(db, 'Me');
     const first = await addLeague(db, me, { name: 'First League' });
+    await addTeam(db, first, await addPlayer(db, 'Friend')); // So it isn't in the Needs players group above.
     const page = await visit(`/leagues/${first.host.id}`, me);
     await expect(switcher(page)).toContainText('First League');
     await addTeam(db, await addLeague(db, await addPlayer(db, 'Host'), { name: 'Elsewhere League' }), me, 'Elsewhere Team');
