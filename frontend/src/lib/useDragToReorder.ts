@@ -10,9 +10,9 @@ const WOBBLE = 10;
 /** A finger that lands this soon after the page moved is stopping it or scrolling on, not picking up a row. */
 const SCROLLING_MS = 150;
 
-/** Where the page starts, under whatever stays at the top of the screen. A pop-up covers all of that. */
+/** Where the page starts, under whatever stays at the top of the screen. A pop-up covers all of that, and the live draft's side panel scrolls by itself below it. */
 function pageTop(list: HTMLElement) {
-    if (list.closest('[role="dialog"]')) return 0;
+    if (list.closest('[role="dialog"], .ld-side__in')) return 0;
     const pinned = Array.from(document.querySelectorAll('.gds-app-header-shell, .ld-pin'), (el) => el.getBoundingClientRect());
     return Math.max(0, ...pinned.filter((b) => b.top <= EDGE).map((b) => b.bottom));
 }

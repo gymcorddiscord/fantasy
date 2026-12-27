@@ -1369,8 +1369,8 @@ function MyList({
     const gymnasts = useMemo(() => ids.flatMap((id) => byId.get(id) ?? []), [ids, byId]);
     const view = useListView(gymnasts);
     const shown = view.rows.slice(0, limit);
-    // One event, or another score, has its own number in the row.
-    const help = view.event === 'all' && !shown.some((r) => r.stats) ? helpFor : null;
+    // Another score has its own numbers in the row.
+    const help = !shown.some((r) => r.stats) ? helpFor : null;
     const name = (id: number) => `${byId.get(id)?.firstName} ${byId.get(id)?.lastName}`;
 
     function moveTo(from: number, to: number) {
@@ -1530,10 +1530,10 @@ function MyList({
                     {(!compact || gymnasts.length > 12 || view.partial || view.otherScores) && view.box}
                     {bar}
                     {view.none}
-                    {view.event === 'all' && !help && <EventHeads gymnasts={shown.map((r) => r.g)} />}
-                    <ol className={`dls__list ld-mylist${view.event === 'all' ? '' : ' dls__list--one'}${view.loadingScores ? ' dls__list--wait' : ''}`} aria-busy={view.loadingScores} ref={olRef} style={rankRoom(gymnasts.length)}>
+                    {!help && <EventHeads gymnasts={shown.map((r) => r.g)} />}
+                    <ol className={`dls__list ld-mylist${view.loadingScores ? ' dls__list--wait' : ''}`} aria-busy={view.loadingScores} ref={olRef} style={rankRoom(gymnasts.length)}>
                         {shown.map(({ g, index, stats }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag logoOnly help={help?.get(g.id)} canPick={onPick ? 'now' : 'later'} actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} stats={stats} canDrag logoOnly help={help?.get(g.id)} canPick={onPick ? 'now' : 'later'} actions={actions} />
                         ))}
                     </ol>
                 </>

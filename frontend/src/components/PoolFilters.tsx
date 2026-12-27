@@ -3,7 +3,6 @@ import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon } from 'gymcord-des
 import type { Gymnast, InjuryStatus } from '../lib/api';
 import { byConference, lineAbove } from '../lib/conferences';
 import type { StatSort } from '../lib/poolStats';
-import { EVENTS, EVENT_LONG, EVENT_SHORT, type Event } from '../lib/lineups';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { LineupIcon } from './LineupIcons';
 import { FullScreen, PickPage, PageHead, PickRow, pickedText, useCloseMenu, type PickGroup } from './PickPage';
@@ -209,7 +208,6 @@ export function PoolFilters({
     onChange,
     total,
     sort,
-    event,
     injuredButton,
     season,
     extras = [],
@@ -224,11 +222,9 @@ export function PoolFilters({
     /** How many gymnasts match right now. */
     total: number;
     /** Also offer the list's order, where nothing else on the page does. */
-    sort?: { value: PoolSort; onChange: (s: PoolSort) => void; /** More to sort by than averages and name. */ options?: SortOption[]; /** The choice changes the scores rows show, not the order. */ showsOnly?: boolean };
-    /** Also offer an event, where nothing else on the page does. */
+    sort?: { value: PoolSort; onChange: (s: PoolSort) => void; /** More to sort by than averages and name. */ options?: SortOption[]; };
     /** InjuredButton is beside this one on computers, so only phones need its switches in here. */
     injuredButton?: boolean;
-    event?: { value: 'all' | Event; onChange: (e: 'all' | Event) => void };
     /** Also offer the season the scores come from. A season without scores yet can't be picked. */
     season?: { value: number; options: { year: number; soon?: boolean }[]; onChange: (year: number) => void };
     extras?: ExtraFilter[];
@@ -245,7 +241,7 @@ export function PoolFilters({
     const rows = useRef(new Map<string, HTMLButtonElement>());
     const cameFrom = useRef<string | null>(null);
     const wrapRef = useRef<HTMLDivElement>(null);
-    const sortTitle = sort?.showsOnly ? 'Scores' : 'Sort by';
+    const sortTitle = 'Sort by';
     const panelRef = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -325,12 +321,11 @@ export function PoolFilters({
     const firstSort = sort?.options?.[0].value ?? 'scores';
     const byName = sort?.value === 'name' && !sort.options;
     const statSort = sort && !byName && sort.value !== firstSort ? sort.options?.find((o) => o.value === sort.value) : undefined;
-    const statTag = statSort && (sort?.showsOnly ? `Showing ${sentence(statSort.label)}` : `Sorted by ${sentence(statSort.label)}`);
-    const label = sort ? (sort.showsOnly ? 'Scores and filters' : 'Sort and filters') : 'More filters';
+    const statTag = statSort && `Sorted by ${sentence(statSort.label)}`;
+    const label = sort ? 'Sort and filters' : 'More filters';
     const nowShown = start.hiddenInjuries.filter((i) => !value.hiddenInjuries.includes(i));
     const nowHidden = value.hiddenInjuries.filter((i) => !start.hiddenInjuries.includes(i));
     const tags = [
-        ...(event && event.value !== 'all' ? [{ name: EVENT_LONG[event.value], off: () => event.onChange('all') }] : []),
         ...CLASSES.filter((c) => value.classYears.includes(c.value)).map((c) => ({ name: c.name, off: () => setClasses(c.value) })),
         ...DIVISIONS.filter((d) => value.divisions.includes(d.value)).map((d) => ({ name: d.name, off: () => setDivisions(d.value) })),
         ...(value.conferences.length > MOST_TAGS
@@ -346,7 +341,7 @@ export function PoolFilters({
         ...(nowShown.length > 0 ? [{ name: `${injuriesName(nowShown)} shown`, off: () => onChange({ ...value, hiddenInjuries: [...value.hiddenInjuries, ...nowShown] }) }] : []),
         ...(nowHidden.length > 0 ? [{ name: `${injuriesName(nowHidden)} hidden`, off: () => onChange({ ...value, hiddenInjuries: value.hiddenInjuries.filter((i) => !nowHidden.includes(i)) }) }] : []),
         ...(sort && byName ? [{ name: 'A to Z', says: 'Stop sorting A to Z', off: () => sort.onChange(firstSort) }] : []),
-        ...(sort && statTag ? [{ name: statTag, says: `Stop ${sort.showsOnly ? 'showing' : 'sorting by'} ${sentence(statSort!.label)}`, off: () => sort.onChange(firstSort) }] : [])
+        ...(sort && statTag ? [{ name: statTag, says: `Stop sorting by ${sentence(statSort!.label)}`, off: () => sort.onChange(firstSort) }] : [])
     ];
 
     const choices = (label: string, options: typeof CLASSES, on: string[], pick: (v: string) => void) => (
@@ -465,21 +460,6 @@ export function PoolFilters({
                         </span>
                     </div>
                 )}
-                {event && (
-                    <div className="pf__row" role="group" aria-label="Event">
-                        <span>Event</span>
-                        <span className="pf__choices pf__choices--bar">
-                            <button type="button" aria-pressed={event.value === 'all'} onClick={() => event.onChange('all')}>
-                                All
-                            </button>
-                            {EVENTS.map((e) => (
-                                <button key={e} type="button" aria-label={EVENT_LONG[e]} aria-pressed={event.value === e} onClick={() => event.onChange(e)}>
-                                    {EVENT_SHORT[e]}
-                                </button>
-                            ))}
-                        </span>
-                    </div>
-                )}
                 {choices('Class', CLASSES, value.classYears, setClasses)}
                 {choices('Division', DIVISIONS, value.divisions, setDivisions)}
                 {listRow(WHERE, wherePicked.map((o) => o.name))}
@@ -519,7 +499,6 @@ export function PoolFilters({
                         onClick={() => {
                             onChange(start);
                             sort?.onChange(firstSort);
-                            event?.onChange('all');
                             for (const f of extras) if (f.on.length > 0) f.set([]);
                         }}
                     >

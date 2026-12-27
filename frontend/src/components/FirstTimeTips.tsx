@@ -42,7 +42,7 @@ const ORDER: TourStep = {
 };
 
 const SCORES: TourStep = {
-    targets: ['.dl-search .pf__button'],
+    targets: ['.dl-scores'],
     title: 'Show different data',
     body: 'Toggle different data that shows on this page here.'
 };
