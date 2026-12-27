@@ -24,7 +24,7 @@ function save(off: boolean) {
 }
 
 /**
- * The sound for "it's your turn". Browsers only allow sound after a tap or key
+ * The sound for "it's your turn", and for the league host when it's time to start the draft. Browsers only allow sound after a tap or key
  * press on the page, so `on` stays false until then, even if it isn't muted.
  */
 export function useTurnSound() {
@@ -90,6 +90,29 @@ export function useTurnSound() {
         }, () => {});
     }, [start]);
 
+    /**
+     * Plays it `ms` from now. The sound's own clock does the waiting, because browsers slow a page's
+     * timers to once a minute when another tab is open. Returns how to call it off.
+     */
+    const playIn = useCallback((ms: number) => {
+        const asked = Date.now();
+        let source: AudioBufferSourceNode | null = null;
+        let off = false;
+        clipRef.current?.then((clip) => {
+            const ctx = ctxRef.current;
+            const wait = ms - (Date.now() - asked);
+            if (off || !ctx || wait < -LATE_MS) return;
+            source = ctx.createBufferSource();
+            source.buffer = clip;
+            source.connect(ctx.destination);
+            source.start(ctx.currentTime + Math.max(0, wait) / 1000);
+        }, () => {});
+        return () => {
+            off = true;
+            source?.stop();
+        };
+    }, []);
+
     const on = ready && !muted;
     /** Turning it on plays it once, so you know what to listen for. */
     const toggle = useCallback(() => {
@@ -100,5 +123,5 @@ export function useTurnSound() {
         ctx?.resume().then(start, () => {});
     }, [on, start]);
 
-    return { on, play, toggle };
+    return { on, play, playIn, toggle };
 }

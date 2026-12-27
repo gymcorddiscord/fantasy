@@ -6,8 +6,9 @@ import type { League, LeagueMembership } from '../lib/api';
 import { syncDiscord } from '../lib/discord';
 import { groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
-import { autodraftDeadline, formatCountdownClock, formatLock } from '../lib/season';
+import { autodraftDeadline, formatCountdownClock, formatLock, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
+import { useTurnSound } from '../lib/turnSound';
 import { useNow } from '../lib/useNow';
 import { useModals } from '../lib/ModalsContext';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
@@ -117,6 +118,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                 </section>
             )}
             <DraftHero league={league} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} onSetTime={() => setTiming(true)} />
+            {league.commissionerId === membership.userId && startAt !== null && <StartSound startAt={startAt} />}
             {timing && <DraftTimeDialog leagueId={league.id} onClose={() => setTiming(false)} onSaved={() => (setTiming(false), syncDiscord(league.id), onDone())} />}
             {group}
             <div className="dw">
@@ -206,6 +208,21 @@ function DraftHero({ league, startAt, here, total, draft, isHost, reveal, onSetT
             {isHost && draft && <StartDraft league={league} draft={draft} here={here ?? 0} early={left !== null && left > 0} sure={sure} setSure={setSure} onSetTime={canSetTime ? onSetTime : undefined} />}
         </section>
     );
+}
+
+/**
+ * Plays the "your turn" sound when the countdown ends, for the league host only (not site admins looking in):
+ * nothing happens until they start the draft. Stays quiet if they muted it in a draft before.
+ */
+function StartSound({ startAt }: { startAt: number }) {
+    const { on, playIn } = useTurnSound();
+    // Set a little ahead, so it's on time even if the browser slows this page down. Not days ahead: a sleeping computer stops the sound's clock.
+    const near = startAt - useNow() < 90_000;
+    useEffect(() => {
+        const left = startAt - now().getTime();
+        if (on && near && left > 0) return playIn(left);
+    }, [on, near, startAt, playIn]);
+    return null;
 }
 
 function StartDraft({ league, draft, here, early, sure, setSure, onSetTime }: { league: League; draft: DraftControls; here: number; early: boolean; sure: boolean; setSure: (on: boolean) => void; onSetTime?: () => void }) {

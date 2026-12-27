@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.237', date: '2026-12-27', changes: [
+        'League hosts hear a ding when the countdown to their live draft ends, if the Draft tab is open. Drafts still wait for the host to start them.'
+    ] },
     { version: 'v0.3.236', date: '2026-12-27', changes: [
         'The dots to drag gymnasts are always on your draft list, even when you search or filter it.',
         'Picking another score for your draft list only changes the numbers, never your order. That\u2019s now true in the live draft and in Add gymnasts too.'
