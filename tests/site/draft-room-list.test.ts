@@ -273,6 +273,54 @@ test('the Draft tab’s score choice changes what shows, never the order', async
     expect(await problems(page)).toEqual([]);
 });
 
+test('one event’s scores show in your list on the Add gymnasts screen, whatever it’s sorted by', async ({ visit, db, isMobile }, info) => {
+    test.skip(isMobile, 'Your list isn’t on that screen on phones.');
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 60) g', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await page.route('**/rest/v1/draft_list_entries?*', async (route: any) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const response = await route.fetch();
+        const rows = await response.json();
+        for (const { gymnasts: g } of rows) if (g) for (const e of ['vault', 'bars', 'beam', 'floor']) g[`${e}_nqs`] = 9.5 + g.id / 1000;
+        await route.fulfill({ response, json: rows });
+    });
+    await page.route('**/rest/v1/gymnast_club_highs?*', (route: any) => route.fulfill({ json: [{ gymnast_id: 4, level: '10', aa: 38.2, vault: 9.55, bars: 9.55, beam: 9.55, floor: 9.55, source_url: 'x' }] }));
+    await page.reload();
+    await page.getByRole('button', { name: 'Add gymnasts' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    const list = page.locator('.dl-list');
+    const rows = list.locator('.dl-rows li');
+    const found = () => page.getByRole('button', { name: /^Show 60/ }).click();
+    const sortBy = async (name: string) => {
+        await list.getByRole('button', { name: /^Sort and filters/ }).click();
+        await page.getByRole('button', { name: /^Sort by / }).click();
+        await page.getByRole('group', { name: 'Sort by' }).getByRole('button', { name }).click();
+        await found();
+    };
+    await list.getByRole('button', { name: /^Sort and filters/ }).click();
+    await page.getByRole('button', { name: 'Beam', exact: true }).click();
+    await found();
+    for (const sort of ['', 'Average', 'NQS', 'Median', 'Season high']) {
+        if (sort) await sortBy(sort);
+        if (sort === 'NQS') await expect(rows.first().locator('.tr-g__avg')).toHaveText(/^9\.560/);
+        await expect(rows.first().locator('.tr-g__avg')).toBeVisible();
+        for (const width of [1280, 800]) {
+            await page.setViewportSize({ width, height: 800 });
+            // Right of her name and school, and left of the X.
+            const [text, score, x] = await Promise.all(['.tr-g__text', '.tr-g__avg', '.dl-remove'].map((s) => rows.first().locator(s).boundingBox()));
+            expect(text!.x + text!.width).toBeLessThanOrEqual(score!.x);
+            expect(score!.x + score!.width).toBeLessThanOrEqual(x!.x);
+            await fitsAcross(page);
+            if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-popup-${width}-${sort || 'order'}.png` });
+        }
+    }
+    await sortBy('Level 10 high');
+    await expect(rows.first().locator('.tr-g__club .tr-g__avg')).toHaveText('9.55 BB');
+    await expect(rows.first().locator('.tr-g__club .tr-g__avg')).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-popup-club.png` });
+});
+
 test('hard mode has no scores to pick on the Draft tab', async ({ visit, db }) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z', hard_mode: true });
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 1, 1), ($1, 4, 2)', [league.host.id]);
@@ -351,6 +399,8 @@ test('sorting and filtering your draft list leaves its order alone', async ({ vi
     await page.getByRole('button', { name: 'Beam', exact: true }).click();
     await page.getByRole('button', { name: /^Show 8/ }).click();
     await expect(rows).toHaveCount(8);
+    await expect(rows.first().locator('.tr-g__avg')).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/room-beam-${page.viewportSize()!.width}.png` });
     await fitsAcross(page);
 
     // A typed number still moves her on the whole list.

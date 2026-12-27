@@ -105,6 +105,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.229', date: '2026-12-27', fixes: [
+        'Filtering your draft list to one event on the Add gymnasts screen shows each gymnast\u2019s score on that event. The score was missing.',
+        'Sorting your draft list there by Level 10 high shows the high beside its label.'
+    ] },
     { version: 'v0.3.228', date: '2026-12-26', changes: [
         'When you create a league, the scoring setups are now Standard (10 up), Calm (12 up) and Florida (now 15 up). All three have 20 gymnasts per team and count the best 5, and you can still set your own numbers. Leagues that already exist keep theirs.'
     ], designFixes: [

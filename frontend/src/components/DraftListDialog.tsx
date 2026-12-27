@@ -564,7 +564,7 @@ export function DraftListDialog({
                                 {view.box}
                                 {view.none}
                                 {view.event === 'all' && <EventHeads gymnasts={view.rows.map((r) => r.g)} />}
-                                <ol className="dl-rows" ref={rowsRef} style={rankRoom(list.length)}>
+                                <ol className={`dl-rows${view.event === 'all' ? '' : ' dl-rows--one'}`} ref={rowsRef} style={rankRoom(list.length)}>
                                     {view.rows.map(({ g, index, stats }, at) => (
                                         <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} actions={rowActions} />
                                     ))}
