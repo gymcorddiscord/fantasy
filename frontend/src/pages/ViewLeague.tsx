@@ -328,12 +328,8 @@ export function ViewLeague() {
                         <p className="draft-side__kind">Autodraft{league.autodraftStartAt && new Date(league.autodraftStartAt) > season.now ? ' in' : ''}</p>
                         {league.autodraftStartAt ? <DraftCountdown at={new Date(league.autodraftStartAt)} /> : <p className="dls__sub">No draft time yet.</p>}
                         <div className="draft-side__actions">
-                            {isCommish && (
-                                <Button variant="secondary" onClick={() => setDraftConfirm(true)}>
-                                    Run draft now
-                                </Button>
-                            )}
                             {isCommish && <ShareDraftLink league={league} />}
+                            {isCommish && <RunDraftNow at={league.autodraftStartAt} onClick={() => setDraftConfirm(true)} />}
                         </div>
                     </aside>
                 )}
@@ -382,9 +378,7 @@ export function ViewLeague() {
                             </div>
                             {isCommish && (
                                 <div className="lg-draft__actions">
-                                    <Button variant="secondary" onClick={() => setDraftConfirm(true)}>
-                                        Run draft now
-                                    </Button>
+                                    <RunDraftNow at={league.autodraftStartAt} onClick={() => setDraftConfirm(true)} />
                                 </div>
                             )}
                         </div>
@@ -497,6 +491,23 @@ export function ViewLeague() {
                 <Text>This fills every team's roster right now from their draft lists. It runs once and you can't undo it, so check that every team has joined.</Text>
             </Dialog>
         </main>
+    );
+}
+
+/** Runs the autodraft early, which can't be undone. A quiet link until the last 10 minutes, when everyone's likely here. */
+function RunDraftNow({ at, onClick }: { at?: string | null; onClick: () => void }) {
+    const now = useNow(10_000);
+    if (at && new Date(at).getTime() - now > 10 * 60_000) {
+        return (
+            <button type="button" className="dl-link" onClick={onClick}>
+                Run draft now
+            </button>
+        );
+    }
+    return (
+        <Button variant="secondary" onClick={onClick}>
+            Run draft now
+        </Button>
     );
 }
 

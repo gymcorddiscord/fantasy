@@ -44,6 +44,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.231', date: '2026-12-27', fixes: [
         'Links at the bottom of the page open the new page at the top, not partway down.'
     ] },
+    { version: 'v0.3.230', date: '2026-12-27', changes: [
+        'On the Draft tab, Clear list is now at the top of your draft list, and long lists have a Show all button at the bottom.',
+        'For league hosts, Run draft now is a small link until 10 minutes before an autodraft, so it\u2019s harder to tap by accident.'
+    ], designFixes: [
+        'The Draft tab no longer has extra space above the Looking for players card.'
+    ] },
     { version: 'v0.3.229', date: '2026-12-27', fixes: [
         'Filtering your draft list to one event on the Add gymnasts screen shows each gymnast\u2019s score on that event. The score was missing.',
         'Sorting your draft list there by Level 10 high shows the high beside its label.'
