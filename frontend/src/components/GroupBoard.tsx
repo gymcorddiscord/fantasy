@@ -109,7 +109,7 @@ export function PairsList({ rows, me, week, href, removed, missing, move, mark }
                 {rows.map((r) => {
                     const mine = r.members.some((m) => m.team.memberId === me);
                     return (
-                        <li key={r.group.id} className={`gr-pair${mine ? ' is-you' : ''}`}>
+                        <li key={r.group.id} data-from={r.rank + r.movement} className={`gr-pair${mine ? ' is-you' : ''}`}>
                             <span className="gr-pair__rank">{mark(r.rank)}</span>
                             <div className="gr-pair__two">
                                 {r.members.map((m) => (

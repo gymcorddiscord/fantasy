@@ -451,6 +451,14 @@
     background: color-mix(in srgb, var(--action) 34%, var(--bg-1));
     color: #0f4f35;
 }
+/* A check someone just put there draws itself. Ones already there when the page opens don't. */
+@keyframes lu-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.lu-pick--drawn .lu-pick__box svg { animation: lu-draw 200ms ease-out; }
+/* The pick that fills an event */
+@keyframes lu-filled { 45% { transform: scale(1.12); } }
+.lu-evtab__sub { display: inline-block; }
+.lu-counter--filled, .lu-evtab__sub--filled { animation: lu-filled 240ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .lu-pick--drawn .lu-pick__box svg, .lu-counter--filled, .lu-evtab__sub--filled { animation: none; } }
 .lu-pick__score {
     font-size: 14px;
     color: var(--text-secondary);

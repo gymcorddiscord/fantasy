@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject }
 import { createPortal } from 'react-dom';
 import { CheckIcon, CloseIcon, Dialog, SearchIcon, SegmentedToggle } from 'gymcord-design-system';
 import { useBackCloses } from '../lib/backButton';
+import { usePopIn } from '../lib/motion';
 import { normalize, rankSchools } from '../lib/search';
 
 export interface PickOption {
@@ -262,8 +263,10 @@ export const pickedText = (names: string[], none: string) => (names.length === 0
 
 /** Fills a phone's screen, over the pop-up it was opened from. Only one thing scrolls. useCloseMenu handles the Back button. */
 export function FullScreen({ title, name, onClose, children }: { /** Left out when the page inside has its own. */ title?: string; name: string; /** Left out when the page inside has a Back button, so there aren't two ways out to wonder about. */ onClose?: () => void; children: ReactNode }) {
+    const box = useRef<HTMLDivElement>(null);
+    usePopIn(box, true);
     return createPortal(
-        <div className="pf-full">
+        <div className="pf-full" ref={box}>
             <Dialog open title={title} ariaLabel={name} onClose={onClose}>
                 {children}
             </Dialog>

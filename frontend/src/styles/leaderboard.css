@@ -19,6 +19,10 @@
     border: 1px solid var(--border-subtle);
 }
 
+/* Rows on their way to new places (lib/motion.ts) pass over each other, so each needs its own background. */
+.lb-gliding > * { position: relative; background: var(--bg-1); }
+.lb-gliding > :is(.lb-row--you, .is-you) { background: var(--bg-2); }
+.lb-list.lb-gliding > li { border-radius: var(--radius-md); }
 /* rank marks: podium places get a filled medal disc, the rest a plain number */
 .lb-rank { display: inline-grid; place-items: center; min-width: 30px; height: 30px; border-radius: 50%; font-weight: 700; font-family: 'Space Mono', ui-monospace, monospace; color: var(--text-secondary); }
 .lb-rank--1 { background: linear-gradient(135deg, #ffe08a, #f5b400); color: #3a2a00; }

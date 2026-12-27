@@ -26,6 +26,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { loadSeasonMetrics, metricFor, SeasonMetrics } from '../lib/metrics';
+import { useTurnedOn } from '../lib/motion';
 import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekOneScored, weekStatus, WeekStatus, meetDayLocal } from '../lib/season';
 import {
     EVENTS,
@@ -1154,11 +1155,23 @@ export function Lineups() {
 // ---------------------------------------------------------------------------
 
 function Counter({ count, cap }: { count: number; cap: number }) {
+    const filled = useTurnedOn(count === cap);
     const cls = count > cap ? 'over' : count === cap ? 'full' : count >= cap - 2 ? 'near' : 'under';
     return (
-        <span className={`lu-counter lu-counter--${cls}`} aria-label={`${count} of ${cap} up`}>
+        <span className={`lu-counter lu-counter--${cls}${filled ? ' lu-counter--filled' : ''}`} aria-label={`${count} of ${cap} up`}>
             {count === cap && <CheckIcon size={11} />}
             {count}/{cap}
+        </span>
+    );
+}
+
+/** The same on a phone's event tabs. */
+function TabCount({ count, cap, children }: { count: number; cap: number; children?: ReactNode }) {
+    const filled = useTurnedOn(count === cap);
+    return (
+        <span className={`lu-evtab__sub lu-evtab__sub--${count === cap ? 'full' : 'open'}${filled ? ' lu-evtab__sub--filled' : ''}`}>
+            {count}/{cap}
+            {children}
         </span>
     );
 }
@@ -1339,6 +1352,7 @@ function PickCell(props: {
     big?: boolean;
 }) {
     const { gymnast: g, event, use, checked, atCap, editable, isResults, notInYet, result, value, recent, lastWeekCounted, onToggle, big } = props;
+    const drawn = useTurnedOn(checked);
 
     if (isResults) {
         if (!result) {
@@ -1373,7 +1387,7 @@ function PickCell(props: {
             aria-checked={checked}
             aria-label={label}
             aria-disabled={disabled}
-            className={`lu-pick${checked ? ' lu-pick--on' : ''}${disabled ? ' lu-pick--disabled' : ''}${use === 'no' ? ' lu-pick--off-event' : ''}${big ? ' lu-pick--big' : ''}${!editable ? ' lu-pick--readonly' : ''}`}
+            className={`lu-pick${checked ? ' lu-pick--on' : ''}${drawn ? ' lu-pick--drawn' : ''}${disabled ? ' lu-pick--disabled' : ''}${use === 'no' ? ' lu-pick--off-event' : ''}${big ? ' lu-pick--big' : ''}${!editable ? ' lu-pick--readonly' : ''}`}
             onClick={onToggle}
             title={editable && !checked && atCap ? `${EVENT_LONG[event]} is full` : undefined}
         >
@@ -1495,6 +1509,7 @@ function MobileList(props: {
                     <MeetLine gymnast={g} status={st} logoOnly />
                 </button>
                 <PickCell
+                    key={event}
                     gymnast={g}
                     event={event}
                     use={use}
@@ -1524,15 +1539,14 @@ function MobileList(props: {
                             {results ? (
                                 <span className="lu-evtab__sub">{fmtScore(results.events[e].total)}</span>
                             ) : hidePicks ? null : (
-                                <span className={`lu-evtab__sub lu-evtab__sub--${counts[e] === upCount ? 'full' : 'open'}`}>
-                                    {counts[e]}/{upCount}
+                                <TabCount count={counts[e]} cap={upCount}>
                                     {flaggedEvents.has(e) && (
                                         <>
                                             <i className="lu-dot" aria-hidden="true" />
                                             <span className="sr-only">, someone up is injured or on a bye week</span>
                                         </>
                                     )}
-                                </span>
+                                </TabCount>
                             )}
                         </button>
                     ))}

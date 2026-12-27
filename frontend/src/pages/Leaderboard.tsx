@@ -1,12 +1,13 @@
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CloseIcon, LoadingIndicator, TrophyIcon } from 'gymcord-design-system';
 import { api, LeagueMembership } from '../lib/api';
 import { isPreDraft } from '../lib/predraft';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { useLoad } from '../lib/refresh';
+import { useGlideOnce } from '../lib/motion';
 import { useSeason } from '../lib/SeasonContext';
-import { weekStatus } from '../lib/season';
+import { weekScored, weekStatus } from '../lib/season';
 import { anyScored, buildStandings, fetchLeagueTeams, fetchTeamWeeks, LeagueTeam, TeamWeek } from '../lib/standings';
 import { EVENT_SHORT, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { PreseasonCard } from '../components/PreseasonCard';
@@ -91,6 +92,10 @@ export function Leaderboard() {
         return practice && g.format !== 'duel' ? rows.map((r) => ({ ...r, total: r.week?.total ?? 0 })) : rows;
     }, [teams, weeks, week, firstWeek, practiceAndDrop, status, practice, g.format]);
 
+    // The first look after a week's scores are in: teams glide from last week's places to this week's.
+    const board = useRef<HTMLElement>(null);
+    useGlideOnce(board, `standings:${Number(membershipId)}-${week}`, !loading && membership !== null && week >= 1 && week === latestLocked && weekScored(season.season, week, season.now));
+
     if (loading || !membership) {
         return (
             <div className="full-page-loader">
@@ -130,7 +135,7 @@ export function Leaderboard() {
     const groupName = (id: number) => groupLabel(g, teams, id) ?? (g.format === 'versus' ? 'no side' : 'no partner');
 
     return (
-        <main className="page page--wide lb">
+        <main className="page page--wide lb" ref={board}>
             <h1 className="sr-only">Leaderboard, {league.name}</h1>
             {practice && <PracticeNote week={week} />}
 
@@ -188,7 +193,7 @@ export function Leaderboard() {
             ) : isMobile ? (
                 <ol className="lb-list">
                     {standings.map((row) => (
-                        <li key={row.team.memberId}>
+                        <li key={row.team.memberId} data-from={practice ? row.rank : row.rank + row.movement}>
                             <Link to={viewTeamHref(row.team.memberId)} className={`lb-card${row.team.memberId === membership.id ? ' lb-card--you' : ''}`}>
                                 <RankMark rank={row.rank} />
                                 <span className="lb-card__team">
@@ -240,7 +245,7 @@ export function Leaderboard() {
                             {standings.map((row) => {
                                 const mine = row.team.memberId === membership.id;
                                 return (
-                                    <tr key={row.team.memberId} className={mine ? 'lb-row--you' : undefined}>
+                                    <tr key={row.team.memberId} data-from={practice ? row.rank : row.rank + row.movement} className={mine ? 'lb-row--you' : undefined}>
                                         <td className="lb-col-rank">
                                             <RankMark rank={row.rank} />
                                         </td>

@@ -109,6 +109,14 @@ export const RELEASES: Release[] = [
         'Leagues you host that nobody else has joined yet are under \u201cNeeds players\u201d in your league list.',
         'While you\u2019re the only one in a league, you can delete it from the \u201cLooking for players?\u201d card.'
     ] },
+    { version: 'v0.3.232', date: '2026-12-27', changes: [
+        'Pop-ups ease in instead of appearing all at once.',
+        'On Lineups, a check draws itself when you put someone up, and the count pulses when an event fills up.',
+        'The first time you look at the Leaderboard after a week\u2019s scores are in, teams glide from last week\u2019s places to their new ones.',
+        'In a live draft, a gymnast you just drafted slides into place.',
+        'When you open a gymnast\u2019s stats, the score trend lines draw in from left to right.',
+        'If your phone or computer is set to reduce motion, none of this moves.'
+    ] },
     { version: 'v0.3.231', date: '2026-12-27', fixes: [
         'Links at the bottom of the page open the new page at the top, not partway down.'
     ] },

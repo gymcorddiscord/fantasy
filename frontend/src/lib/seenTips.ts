@@ -21,6 +21,7 @@ export type Tip =
     | 'lineup-menus' // the glow on the two Lineups menus
     | 'team-lineup-hint' // "Tap a team to see its lineup", on the Leaderboard on phones
     | `drafted:${number}` // "Your team is drafted", by membership id
+    | `standings:${number}-${number}` // the Leaderboard's rows moving to their new places, by membership id, then the week
     | `group-card:${number}-${number}` // your partner or side on the Draft tab, by membership id, then the partner's or the side's number
     | `draft-confetti:${number}` // confetti on the finished live draft, by membership id
     | `announce-card:${number}` // "Looking for players?", by league id
