@@ -14,25 +14,19 @@
 }
 .muted { color: var(--text-tertiary); }
 
-/* ---------- School logo ---------- */
+/* ---------- School logo ----------
+   The white outline is part of the picture (scripts/outline_logos.py), so dark logos stay visible in dark mode. */
 .school-logo {
     display: inline-block;
     flex: none;
     object-fit: contain;
     vertical-align: middle;
-    box-sizing: border-box;
-    padding: 1px;
-}
-/* White outline that follows the logo's own shape, so dark logos stay visible in dark mode. */
-img.school-logo {
-    filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
 }
 .school-logo--initials {
     display: inline-grid;
     place-items: center;
     border-radius: 50%;
     background: var(--bg-3);
-    padding: 0;
     color: #fff;
     font-size: 12px;
     font-weight: 400;

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { NcaaTeam } from '../lib/api';
+import { schoolLogoSrc } from '../lib/schoolLogo';
 
 /** School logo, falling back to initials on the school's color when there's no image. */
 export function SchoolLogo({ team, size = 28 }: { team: Pick<NcaaTeam, 'shortName' | 'logoUrl' | 'color'>; size?: number }) {
@@ -16,7 +17,7 @@ export function SchoolLogo({ team, size = 28 }: { team: Pick<NcaaTeam, 'shortNam
         return (
             <img
                 className={`school-logo${size >= 40 ? ' school-logo--lg' : ''}`}
-                src={`${import.meta.env.BASE_URL}${team.logoUrl}`}
+                src={schoolLogoSrc(team.logoUrl)}
                 alt={team.shortName}
                 width={size}
                 height={size}
