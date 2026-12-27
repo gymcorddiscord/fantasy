@@ -44,6 +44,27 @@ test('a host runs the autodraft', async ({ visit, db }) => {
     expect(await roster(db, other)).toHaveLength(5);
 });
 
+test('Run draft now is a quiet link until 10 minutes before the draft', async ({ visit, db, isMobile }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    const run = page.getByRole('button', { name: 'Run draft now' });
+    await expect(run).toHaveClass('dl-link');
+    expect((await run.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await fitsAcross(page);
+    // The first card starts as far under the tabs as on other pages.
+    if (isMobile) {
+        const [main, card] = await Promise.all([page.locator('main').boundingBox(), page.locator('.draft-page > .ac').boundingBox()]);
+        expect(card!.y - main!.y).toBe(16);
+    }
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-run-later.png` });
+
+    await db.query(`update leagues set autodraft_start_at = now() + interval '8 minutes' where id = $1`, [league.id]);
+    await page.reload();
+    await expect(page.locator('.ad-countdown')).toContainText(/ [78]m /);
+    await expect(run).toHaveClass(/gds-button--secondary/);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-run-soon.png` });
+});
+
 test('phones and laptops in one draft: a pause, an undo, a reload and a no-show', async ({ visit, db, browserName }, info) => {
     test.skip(info.project.name !== 'computer', 'uses both sizes itself');
     test.setTimeout(150_000);

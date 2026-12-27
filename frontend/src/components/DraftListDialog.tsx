@@ -825,9 +825,14 @@ export function DraftListSummary({
                     {hasList && <span className="dls__count">{list!.length}</span>}
                 </h3>
                 {hasList && (
-                    <Button variant="secondary" onClick={() => edit()}>
-                        Add gymnasts
-                    </Button>
+                    <>
+                        <button type="button" className="dl-link dls__clear" onClick={() => setClearing(true)}>
+                            Clear list
+                        </button>
+                        <Button variant="secondary" onClick={() => edit()}>
+                            Add gymnasts
+                        </Button>
+                    </>
                 )}
             </div>
             {statsHidden && <p className="dls__sub">{HARD_MODE_NOTE}</p>}
@@ -875,6 +880,11 @@ export function DraftListSummary({
                                 Show {Math.min(SHOW_STEP, left)} more
                             </button>
                         )}
+                        {left > SHOW_STEP && (
+                            <button type="button" className="dls__more" onClick={() => setLimit(Infinity)}>
+                                Show all {view.rows.length}
+                            </button>
+                        )}
                         {canAddGymcord && !view.arranged && (
                             <button type="button" className="dl-link" disabled={adding} onClick={addGymcordList}>
                                 {adding ? 'Adding' : 'Add the Gymcord list'}
@@ -888,11 +898,6 @@ export function DraftListSummary({
                         {!view.arranged && (
                             <button type="button" className="dl-link" onClick={download}>
                                 Download as a spreadsheet
-                            </button>
-                        )}
-                        {!view.arranged && (
-                            <button type="button" className="dl-link" onClick={() => setClearing(true)}>
-                                Clear list
                             </button>
                         )}
                     </div>
@@ -948,7 +953,7 @@ export function DraftListSummary({
                     </>
                 }
             >
-                <Text>This takes everyone off your list. With an empty list, the draft gives you {siteChoice(poolLimit, statsHidden)} each turn.</Text>
+                <Text>This takes {list?.length === 1 ? 'the 1 gymnast' : `all ${list?.length ?? 0} gymnasts`} off your list. {live ? 'If you run out of time without a list, you’ll get' : 'With an empty list, each turn you’ll get'} {siteChoice(poolLimit, statsHidden)}.</Text>
             </Dialog>
             <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
         </section>

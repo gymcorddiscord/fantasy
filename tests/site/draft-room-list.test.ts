@@ -190,6 +190,53 @@ test('clearing the list on the Draft tab', async ({ visit, db }) => {
     await expect.poll(() => listed(db, league.host.id)).toBe(2);
 });
 
+test('Clear list is at the top of the Draft tab’s list, and Show all shows the rest', async ({ visit, db, isMobile }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 120) g', [league.host.id]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    const shot = (name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-${name}.png` });
+    const rows = page.locator('.dls__list li');
+    await expect(rows.first()).toBeVisible();
+    const clear = page.getByRole('button', { name: 'Clear list' });
+    await expect(clear).toHaveCount(1);
+    // Beside the title on computers, under it on phones, and never touching it or Add gymnasts.
+    const [title, link, add] = await Promise.all([page.locator('.dls__title'), clear, page.getByRole('button', { name: 'Add gymnasts' })].map((l) => l.boundingBox()));
+    if (isMobile) {
+        expect(link!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
+        expect(link!.x).toBeCloseTo(title!.x, 0);
+    } else expect(link!.x - (title!.x + title!.width)).toBeGreaterThanOrEqual(8);
+    expect(add!.x - (link!.x + link!.width)).toBeGreaterThanOrEqual(8);
+    expect(title!.height).toBeLessThan(32);
+    expect(link!.height).toBeGreaterThanOrEqual(44);
+    await fitsAcross(page);
+    await shot('list-top');
+
+    const all = page.getByRole('button', { name: 'Show all 120' });
+    await all.scrollIntoViewIfNeeded();
+    await expect(page.getByRole('button', { name: 'Show 25 more' })).toBeVisible();
+    await fitsAcross(page);
+    await page.evaluate(() => document.querySelector('.dls__foot')!.scrollIntoView({ block: 'center' }));
+    await shot('list-bottom');
+    await all.click();
+    await expect(rows).toHaveCount(120);
+    await expect(page.locator('.dls__more')).toHaveCount(0);
+
+    // A filter hides some of them. Clearing still takes everyone off, and says how many.
+    await page.getByPlaceholder('Search your list').fill('Ada');
+    await expect.poll(() => rows.count()).toBeLessThan(120);
+    await clear.click();
+    const ask = page.getByRole('dialog');
+    await expect(ask.getByText('This takes all 120 gymnasts off your list.')).toBeVisible();
+    await shot('list-ask');
+    await ask.getByRole('button', { name: 'Clear list' }).click();
+    await expect.poll(() => listed(db, league.host.id)).toBe(0);
+    const undo = page.getByRole('button', { name: 'Undo', exact: true });
+    expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await shot('list-cleared');
+    await undo.click();
+    await expect.poll(() => listed(db, league.host.id)).toBe(120);
+});
+
 test('the Draft tab’s score choice changes what shows, never the order', async ({ visit, db }, info) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 60) g', [league.host.id]);

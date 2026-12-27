@@ -218,10 +218,11 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .roster-page.draft-page .dls { padding: 24px; gap: 8px; }
 .dls__head { align-items: center; }
 .dls__title { margin: 0; font-size: 20px; }
+.dls__clear { margin-left: auto; white-space: nowrap; }
 .dls__count { margin-left: 10px; font-weight: 400; font-size: 16px; color: var(--text-secondary); }
 .dls__list, .dls__bar { max-width: none; }
 .dls__bar { justify-content: flex-start; min-height: 32px; align-items: center; }
-.dls__bar button { background: none; border: 0; padding: 0; font: inherit; font-weight: 400; color: var(--text-primary); text-decoration: underline; cursor: pointer; }
+.dls__bar button { min-height: 44px; margin: -6px -8px; background: none; border: 0; padding: 0 8px; font: inherit; font-weight: 400; color: var(--text-primary); text-decoration: underline; cursor: pointer; }
 .dls__list { gap: 0; }
 .dls__list li { background: var(--bg-1); border-radius: 0; border-top: 1px solid var(--border-subtle); padding: 6px 0; }
 .dls .tr-g__sub { color: var(--text-secondary); }
@@ -261,7 +262,7 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .draft-side__actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 @media (max-width: 960px) {
     .draft-side__kind { display: none; }
-    .draft-side__actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .draft-side__actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
     .draft-side__link { min-height: 44px; display: inline-flex; align-items: center; }
 }
 @media (max-width: 600px) {
@@ -269,6 +270,10 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
     .roster-page.draft-page .dls { padding: 16px; }
     .dls__head { gap: 10px; }
     .dls__title { font-size: 16px; }
+    /* No room beside the title: Clear list goes under it. */
+    .dls__head:has(.dls__clear) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+    .dls__clear { grid-area: 2 / 1; justify-self: start; margin-left: 0; }
+    .dls__head:has(.dls__clear) .gds-button { grid-area: 1 / 2 / 3 / 3; }
     .dls__head .gds-button { flex: none; padding-inline: 16px; }
     .dls__count { margin-left: 6px; }
 }
