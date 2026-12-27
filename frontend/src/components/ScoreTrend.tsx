@@ -71,10 +71,12 @@ export function ScoreTrend({ stats, summaries }: { stats: SeasonScores; summarie
                                             {k === 0 && <text className="strend__tick" x={PAD.l - 8} y={y(t)} dy="0.35em" textAnchor="end">{t.toFixed(1)}</text>}
                                         </g>
                                     ))}
-                                    {pts.slice(1).map((p, n) => (
-                                        <line key={p.i} className={p.i - pts[n].i > 1 ? 'strend__line strend__line--gap' : 'strend__line'} x1={x(pts[n].i)} y1={y(pts[n].v)} x2={x(p.i)} y2={y(p.v)} />
-                                    ))}
-                                    {pts.map((p) => <circle key={p.i} className={p.i === at ? 'strend__dot strend__dot--on' : 'strend__dot'} cx={x(p.i)} cy={y(p.v)} r={p.i === at ? 5 : 2.5} />)}
+                                    <g className="strend__draw">
+                                        {pts.slice(1).map((p, n) => (
+                                            <line key={p.i} className={p.i - pts[n].i > 1 ? 'strend__line strend__line--gap' : 'strend__line'} x1={x(pts[n].i)} y1={y(pts[n].v)} x2={x(p.i)} y2={y(p.v)} />
+                                        ))}
+                                        {pts.map((p) => <circle key={p.i} className={p.i === at ? 'strend__dot strend__dot--on' : 'strend__dot'} cx={x(p.i)} cy={y(p.v)} r={p.i === at ? 5 : 2.5} />)}
+                                    </g>
                                 </g>
                             );
                         })}

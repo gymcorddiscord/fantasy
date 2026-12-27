@@ -181,6 +181,7 @@ test('the short filter buttons are circles, and the sort lines up with its label
         await filters.click();
         const round = page.locator('.pf__choices--round button');
         await expect(round.filter({ hasText: '5th' })).toBeVisible();
+        await page.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished))); // it slides in
         for (const box of await round.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))) expect([box.width, box.height]).toEqual([44, 44]);
         const middles = await page.getByRole('button', { name: /^Sort by / }).evaluate((row) =>
             [row.firstElementChild!, row.querySelector('.pf__sort')!.lastChild!].map((n) => {

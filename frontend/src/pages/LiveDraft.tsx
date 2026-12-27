@@ -40,6 +40,7 @@ import { formatTimeLeft, useDraftTimeLeft } from '../lib/useDraftTimeLeft';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { launchConfetti } from '../lib/confetti';
+import { useWentUp } from '../lib/motion';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { TeamWall } from '../components/DraftTeamArt';
 import { DraftBoard, TeamTotals, TotalsBar } from '../components/DraftBoard';
@@ -422,6 +423,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const listIds = useMemo(() => new Set(s.list), [s.list]);
 
     const n = s.picks.length;
+    const newPick = useWentUp(n);
     const live = s.phase === 'live';
     const paused = live && s.pausedMs != null;
     const onClock = live ? teamForPick(s, n) : null;
@@ -700,7 +702,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             last.auto && !practice && last.teamId === myTeamId ? (
                 `Time ran out. You got ${lastG.firstName} ${lastG.lastName}`
             ) : (
-                <span className="ld-news">
+                <span key={n} className={`ld-news${newPick && last.teamId === myTeamId ? ' ld-settle' : ''}`}>
                     <TeamBadge color1={lastTeam.color1} color2={lastTeam.color2} size="sm" />
                     {last.teamId === myTeamId ? 'You' : lastTeam.name}
                     <span className="sr-only">{last.auto && !practice ? 'automatically got' : 'picked'}</span>
@@ -1590,8 +1592,11 @@ function TeamPanel({
     top?: ReactNode;
 }) {
     const statsHidden = useStatsHidden();
+    /** Picks made before this team came up here. Later ones slide in. */
+    const already = useRef({ teamId, picks: s.picks.length });
+    if (already.current.teamId !== teamId) already.current = { teamId, picks: s.picks.length };
     const mine = s.picks
-        .map((p, i) => ({ ...p, round: Math.floor(i / s.teams.length) + 1 }))
+        .map((p, i) => ({ ...p, round: Math.floor(i / s.teams.length) + 1, isNew: i >= already.current.picks }))
         .filter((p) => p.teamId === teamId)
         .map((p) => ({ ...p, g: byId.get(p.gymnastId) }))
         .filter((p): p is typeof p & { g: Gymnast } => Boolean(p.g));
@@ -1618,7 +1623,7 @@ function TeamPanel({
                     <EventHeads gymnasts={mine.map((p) => p.g)} />
                     <ol className="ls-order ld-scroll">
                         {mine.map((p) => (
-                            <li key={p.gymnastId}>
+                            <li key={p.gymnastId} className={p.isNew ? 'ld-settle' : undefined}>
                                 <span className="ls-order__n" title={`Round ${p.round}`}>
                                     {p.round}
                                 </span>

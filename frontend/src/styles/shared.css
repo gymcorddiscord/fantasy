@@ -208,6 +208,10 @@ img.school-logo {
 .strend__line { fill: none; stroke: var(--text-secondary); stroke-width: 2; stroke-linecap: round; }
 /* She missed a meet in between. */
 .strend__line--gap { stroke-dasharray: 2 5; }
+/* The lines draw themselves when a gymnast's stats open, once the pop-up is there. */
+@keyframes strend-draw { from { clip-path: inset(-10px 100% -10px -10px); } to { clip-path: inset(-10px); } }
+.strend__draw { animation: strend-draw 400ms 120ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .strend__draw { animation: none; } }
 .strend__dot { fill: var(--text-secondary); }
 .strend__dot--on { fill: var(--text-primary); stroke: var(--bg-2); stroke-width: 2; }
 
