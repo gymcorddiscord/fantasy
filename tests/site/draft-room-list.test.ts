@@ -624,6 +624,8 @@ test('on a computer, the sparkle by Autopick makes your list say what each gymna
     expect(await page.locator('.ld-adds__why').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([]);
     await expect(rows.last()).toContainText('Not likely to count');
     await expect(page.locator('.ld-adds__about')).toContainText('5 best averages at her school');
+    // Your own team isn't held to that.
+    await expect(page.locator('.ld-adds__about')).not.toContainText('your own team');
     await fitsAcross(page);
     expect(await problems(page, 'pick help')).toEqual([]);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-pick-help.png` });
