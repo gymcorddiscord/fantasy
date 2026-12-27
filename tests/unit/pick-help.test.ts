@@ -55,10 +55,20 @@ describe('who could score for a team', () => {
     it('counts everyone level with the fifth', () => {
         expect(contributors([...everyone, at(1, 10, 9.7)], new Set([...regular, '10:vault'])).has('10:vault')).toBe(true);
     });
-    it('leaves out the rest of your own team too, so their events still need filling', () => {
-        const g = gymnast(5, [null, 9.7, null, null]);
-        const { adds, note } = pickHelp([g], team, { countScore: 2, by: 'average', scores: eventScores('average'), level10: () => null, canScore: new Set(['5:bars', '1:bars']) }).get(5)!;
-        expect(adds).toBeCloseTo(9.7);
-        expect(note).toBe('Fills UB');
+    it('never holds your own team to that, so a full event stays full', () => {
+        const g = gymnast(5, [null, 9.9, null, 9.7]);
+        // Two on bars already, and only one on floor.
+        const { adds, note } = pickHelp([g], team, { countScore: 2, by: 'average', scores: eventScores('average'), level10: () => null, canScore: new Set(['5:bars']) }).get(5)!;
+        expect(adds).toBeCloseTo(0.1);
+        expect(note).toBe('Little gain on UB');
+        const floor = pickHelp([g], team, { countScore: 2, by: 'average', scores: eventScores('average'), level10: () => null, canScore: new Set(['5:floor']) }).get(5)!;
+        expect(floor).toMatchObject({ note: 'Fills FX' });
+        expect(floor.adds).toBeCloseTo(9.7);
+    });
+    it('keeps an event full when a teammate has no NQS', () => {
+        const g = gymnast(5, [null, 9.9, null, null], { eventNqs: { vault: null, bars: 9.82, beam: null, floor: null } });
+        const { adds, note } = help(g, 'nqs', new Set(['5:bars']));
+        expect(note).toBe('Little gain on UB');
+        expect(adds).toBeCloseTo(0.02);
     });
 });

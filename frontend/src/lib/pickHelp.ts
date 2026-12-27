@@ -29,7 +29,7 @@ export function saveHelpWanted(on: boolean) {
     }
 }
 
-/** A score only counts here from someone likely to be in her school's lineup: this many scores last season, */
+/** For gymnasts you could draft, a score only counts from someone likely to be in her school's lineup: this many scores last season, */
 export const LEAST_SCORES = 5;
 /** and one of this many best averages at her school. */
 export const TOP_AT_SCHOOL = 5;
@@ -61,9 +61,16 @@ export function contributors(everyone: Gymnast[], regular: ReadonlySet<string>):
 
 const names = (events: typeof EVENTS) => (events.length === EVENTS.length ? `all ${EVENTS.length}` : events.map((e) => EVENT_SHORT[e]).join(' '));
 
+/**
+ * What each gymnast on your list would add. Everyone already on your team counts, except
+ * anyone out long term, so an event your team has enough scores for is never said to need filling. `canScore` is only about who you could still draft.
+ */
 export function pickHelp(list: Gymnast[], team: Gymnast[], { countScore, by, scores: allScores, level10, canScore }: { countScore: number; by: PotentialScore; scores: EventScores; /** A freshman's Level 10 all-around high. */ level10: (id: number) => number | null; /** From contributors(). Null counts everyone, for freshmen going by their Level 10 scores. */ canScore: ReadonlySet<string> | null }): Map<number, PickHelp> {
+    const drafted = new Set(team.map((g) => g.id));
     const scores: EventScores = (g) => {
         const hers = allScores(g);
+        // A teammate without the scores picked, like an NQS, goes by her average. She still fills her place.
+        if (drafted.has(g.id)) return Object.fromEntries(EVENTS.map((e) => [e, hers[e] === undefined ? undefined : hers[e] ?? g.eventAverages[e]])) as typeof hers;
         return canScore ? (Object.fromEntries(EVENTS.map((e) => [e, canScore.has(key(g, e)) ? hers[e] : null])) as typeof hers) : hers;
     };
     const now = teamPotential(team, countScore, scores);

@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.242', date: '2026-12-27', fixes: [
+        'The live draft\u2019s easter egg no longer makes a mistake it could make late in a draft.'
+    ] },
     { version: 'v0.3.241', date: '2026-12-27', changes: [
         'On your draft list and in the draft pool, scores of 9.9 and up are light green, like on Gymnast stats. Season highs turn green from 9.95.'
     ] },

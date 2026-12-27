@@ -850,6 +850,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             helpFor={helpFor}
             helpOn={wanted}
             everyoneCounts={byClub}
+            someoneOut={myPicks.some((g) => g.injuryStatus === 'long_term')}
             onHelp={canHelp ? (on) => { setWanted(on); saveHelpWanted(on); } : undefined}
             countScore={countScore}
             pasteText={pasteText}
@@ -1302,6 +1303,7 @@ function MyList({
     helpFor,
     helpOn,
     everyoneCounts,
+    someoneOut,
     onHelp,
     countScore,
     pasteText,
@@ -1326,6 +1328,8 @@ function MyList({
     helpOn: boolean;
     /** No rule about who's likely to count: this league goes by Level 10 scores. */
     everyoneCounts: boolean;
+    /** Someone on your team is out long term, so her scores don't count. */
+    someoneOut: boolean;
     /** Turns it on or off. Not set where it can't be shown. */
     onHelp?: (on: boolean) => void;
     /** What each gymnast would do for your team, or null while that isn't shown. */
@@ -1545,8 +1549,8 @@ function MyList({
             )}
             {!pasting && help && (
                 <p className="ld-adds__about">
-                    The number is how much your team’s scoring potential would go up if you drafted her. “Fills VT” means your team doesn’t have {countScore} vault {countScore === 1 ? 'score' : 'scores'} yet.
-                    {!everyoneCounts && ` An event only counts if a gymnast had ${LEAST_SCORES} or more scores there last season and one of the ${TOP_AT_SCHOOL} best averages at her school. That goes for your own team here too, so the scoring potential on the Team tab can be different.`}
+                    The number is how much your team’s scoring potential would go up if you drafted her. “Fills VT” means your team doesn’t have {countScore} vault {countScore === 1 ? 'score' : 'scores'} yet{someoneOut ? ', without anyone out long term' : ''}.
+                    {!everyoneCounts && ` For gymnasts on your list, an event only counts if she had ${LEAST_SCORES} or more scores there last season and one of the ${TOP_AT_SCHOOL} best averages at her school.`}
                 </p>
             )}
         </div>
