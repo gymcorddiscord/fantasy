@@ -1,5 +1,5 @@
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, LoadingIndicator, SearchBar, Text } from 'gymcord-design-system';
+import { Button, Dropdown, LoadingIndicator, SearchBar, Text } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import { api, Gymnast } from '../lib/api';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
@@ -8,7 +8,6 @@ import { EventAverages } from './EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine, hasScores } from '../pages/Trades';
 import type { PickHelp } from '../lib/pickHelp';
 import { useClubHighs } from '../lib/clubHighs';
-import { Event } from '../lib/lineups';
 import { needsSeasonStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
@@ -25,7 +24,7 @@ import { CopyListDialog } from './CopyListDialog';
 import { PasteListDialog } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
-import { LIST_SCORES, NO_POOL_FILTER, passesPoolFilter, PoolFilters, PoolSort } from './PoolFilters';
+import { LIST_SCORES, PoolSort } from './PoolFilters';
 import { useToast } from './Toast';
 import { DragIcon, RemoveIcon } from './RowIcons';
 
@@ -167,8 +166,8 @@ export function useRowActions(actions: RowActions): RowActions {
     return stable;
 }
 
-/** One gymnast on the list. `at` is the row's place on screen, which differs from `index` in a search or filter. */
-export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, canDrag, logoOnly, help, canPick, actions }: { g: Gymnast; index: number; at: number; /** Show only this event's score. */ event?: 'all' | Event; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** On a computer in the live draft: what she'd do for your team. */ help?: PickHelp; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; actions: RowActions }) {
+/** One gymnast on the list. `at` is the row's place on screen, which differs from `index` in a search. */
+export const DraftRow = memo(function DraftRow({ g, index, at, stats, canDrag, logoOnly, help, canPick, actions }: { g: Gymnast; index: number; at: number; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** On a computer in the live draft: what she'd do for your team. */ help?: PickHelp; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; actions: RowActions }) {
     return (
         <li>
             {canDrag && (
@@ -193,7 +192,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, can
                 name={fullName(g)}
                 onMove={(to, byKeyboard) => actions.move(index, to - 1, byKeyboard ? `li:nth-child(${at + 1}) .dl-rank` : undefined)}
             />
-            <GymnastLine g={g} event={event} stats={stats} onOpen={actions.open} aaTotal injuryIcon logoOnly={logoOnly} help={help} />
+            <GymnastLine g={g} stats={stats} onOpen={actions.open} aaTotal injuryIcon logoOnly={logoOnly} help={help} />
             {canPick && (
                 <Button className={`ld-mini${canPick === 'now' ? '' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft
@@ -212,18 +211,14 @@ export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, can
 let lastScores: PoolSort = 'scores';
 
 /**
- * The list, or the part of it that's searched or filtered for, each with their place on the full list.
+ * The list, or the part of it that's searched for, each with their place on the full list.
  * Always in the list's own order, so rows can be dragged whatever is on. The scores picked only change the numbers.
  */
 export function useListView(list: Gymnast[] | null) {
     const toast = useToast();
     const statsHidden = useStatsHidden();
     const [query, setQuery] = useState('');
-    const [filter, setFilter] = useState(NO_POOL_FILTER);
-    const [pickedEvent, setEvent] = useState<'all' | Event>('all');
     const [picked, setPicked] = useState<PoolSort>(lastScores);
-    // Neither can stay on once stats are hidden.
-    const event = statsHidden ? 'all' : pickedEvent;
     const scores = statsHidden ? 'scores' : picked;
     const showScores = (s: PoolSort) => setPicked((lastScores = s));
     const needsSeason = needsSeasonStats(scores);
@@ -237,38 +232,28 @@ export function useListView(list: Gymnast[] | null) {
     const stat = scores === 'scores' || scores === 'name' || loadingScores ? null : scores;
 
     const all = list ?? [];
-    const searching = Boolean(query.trim());
-    const filtered = event !== 'all' || JSON.stringify(filter) !== JSON.stringify(NO_POOL_FILTER);
-    const partial = searching || filtered;
+    /** Only part of the list is on screen. */
+    const partial = Boolean(query.trim());
     const rows = useMemo(() => {
-        const found = searching ? new Set(rankBySearch(all, query)) : null;
-        return all.flatMap((g, index) => {
-            if ((found && !found.has(g)) || (filtered && !((event === 'all' || g.events[event]) && passesPoolFilter(g, filter)))) return [];
-            return [{ g, index, stats: stat ? rowStats(g, stat, event, season, clubHighs.get(g.id), hasScores(g)) : undefined }];
-        });
-    }, [list, query, searching, filtered, filter, event, stat, season, clubHighs]);
+        const found = partial ? new Set(rankBySearch(all, query)) : null;
+        return all.flatMap((g, index) => (found && !found.has(g) ? [] : [{ g, index, stats: stat ? rowStats(g, stat, 'all', season, clubHighs.get(g.id), hasScores(g)) : undefined }]));
+    }, [list, query, partial, stat, season, clubHighs]);
 
     const box = (partial || all.length > (statsHidden ? SEARCH_FROM : 1)) && (
         <div className="dl-search">
             <SearchBar value={query} onChange={setQuery} placeholder="Search your list" />
-            <PoolFilters
-                gymnasts={all}
-                value={filter}
-                onChange={setFilter}
-                total={rows.length}
-                sort={statsHidden ? undefined : { value: scores, onChange: showScores, options: LIST_SCORES, showsOnly: true }}
-                event={statsHidden ? undefined : { value: event, onChange: setEvent }}
-            />
-            {filtered && <p className="tr-fine">This is part of your list. The draft still uses all of it, in your order.</p>}
+            {!statsHidden && (
+                <div className="dl-scores" role="group" aria-label="Scores to show on your list">
+                    <Dropdown options={LIST_SCORES} value={scores} onChange={showScores} />
+                </div>
+            )}
         </div>
     );
     const none = partial && all.length > 0 && rows.length === 0 && <p className="dl-hint">No one on your list matches.</p>;
     return {
         rows,
-        event,
         /** The scores picked aren't here yet, so the rows still show averages. */
         loadingScores,
-        /** Only part of the list is on screen. */
         partial,
         /** Scores other than averages are picked. */
         otherScores: scores !== 'scores',
@@ -575,10 +560,10 @@ export function DraftListDialog({
                             <>
                                 {view.box}
                                 {view.none}
-                                {view.event === 'all' && <EventHeads gymnasts={view.rows.map((r) => r.g)} />}
-                                <ol className={`dl-rows${view.event === 'all' ? '' : ' dl-rows--one'}${view.loadingScores ? ' dl-rows--wait' : ''}`} aria-busy={view.loadingScores} ref={rowsRef} style={rankRoom(list.length)}>
+                                <EventHeads gymnasts={view.rows.map((r) => r.g)} />
+                                <ol className={`dl-rows${view.loadingScores ? ' dl-rows--wait' : ''}`} aria-busy={view.loadingScores} ref={rowsRef} style={rankRoom(list.length)}>
                                     {view.rows.map(({ g, index, stats }, at) => (
-                                        <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag actions={rowActions} />
+                                        <DraftRow key={g.id} g={g} index={index} at={at} stats={stats} canDrag actions={rowActions} />
                                     ))}
                                 </ol>
                             </>
@@ -888,10 +873,10 @@ export function DraftListSummary({
                     {bar}
                     {view.box}
                     {view.none}
-                    {view.event === 'all' && <EventHeads gymnasts={shown.map((r) => r.g)} />}
-                    <ol className={`dls__list${view.event === 'all' ? '' : ' dls__list--one'}${view.loadingScores ? ' dls__list--wait' : ''}`} aria-busy={view.loadingScores} data-reorder-tip={(list.length > 1 && !view.partial) || undefined} data-no-scores={statsHidden || undefined} ref={olRef} style={rankRoom(list.length)}>
+                    <EventHeads gymnasts={shown.map((r) => r.g)} />
+                    <ol className={`dls__list${view.loadingScores ? ' dls__list--wait' : ''}`} aria-busy={view.loadingScores} data-reorder-tip={(list.length > 1 && !view.partial) || undefined} data-no-scores={statsHidden || undefined} ref={olRef} style={rankRoom(list.length)}>
                         {shown.map(({ g, index, stats }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag actions={rowActions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} stats={stats} canDrag actions={rowActions} />
                         ))}
                     </ol>
                     <div className="dls__foot">

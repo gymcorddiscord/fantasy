@@ -140,7 +140,7 @@ test('adding to a draft list shows how to reorder it and change the scores, once
     await expect(tip(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Done with draft list' }).click();
 
-    for (const [n, words, lit, next] of [[1, LIST_TIP, '.dls__list li', 'Next'], [2, 'Show different dataToggle different data that shows on this page here.', '.dl-search .pf__button', 'Done']] as const) {
+    for (const [n, words, lit, next] of [[1, LIST_TIP, '.dls__list li', 'Next'], [2, 'Show different dataToggle different data that shows on this page here.', '.dl-scores', 'Done']] as const) {
         await expect(tip(page)).toContainText(words);
         await expect(tip(page)).toContainText(`${n} of 2`);
         await page.waitForTimeout(400);

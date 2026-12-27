@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.240', date: '2026-12-27', changes: [
+        'On your draft list, a menu beside the search picks which scores show, like averages, NQS or season highs. It replaces the filters there. The filters for finding gymnasts to add are still in the draft pool.'
+    ], fixes: [
+        'In a live draft on a computer, your draft list no longer scrolls away while you drag someone near the top of it.'
+    ] },
     { version: 'v0.3.238', date: '2026-12-27', changes: [
         'In a live draft, the top bar is yellow when you\u2019re up next. It still turns green when it\u2019s your pick.'
     ] },

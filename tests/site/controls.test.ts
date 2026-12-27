@@ -85,27 +85,6 @@ test.describe('before the season', () => {
         await auto.click();
         await expect(auto).toHaveAttribute('aria-checked', 'true');
     });
-
-    test('the Event filter is a bar that starts on All', async ({ visit, db, isMobile }, info) => {
-        const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
-        for (let i = 1; i <= 12; i++) await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, $2, $3)', [league.host.id, i, i]);
-        const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
-        await page.getByRole('button', { name: /^Scores and filters/ }).click();
-        const event = page.getByRole('group', { name: 'Event', exact: true });
-        const all = event.getByRole('button', { name: 'All' });
-        const pressed = event.locator('[aria-pressed="true"]');
-        await expect(pressed).toHaveText('All');
-        await event.getByRole('button', { name: 'Vault' }).click();
-        await event.getByRole('button', { name: 'Beam' }).click();
-        await expect(pressed).toHaveText('BB');
-        for (const width of isMobile ? [320, 360] : [1280]) {
-            await page.setViewportSize({ width, height: 700 });
-            await fitsAcross(page);
-        }
-        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-event.png` });
-        await all.click();
-        await expect(pressed).toHaveText('All');
-    });
 });
 
 test('filters that take one pick are a bar, and picking one drops the last', async ({ visit, db, isMobile }, info) => {
