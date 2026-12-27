@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, test } from './fixtures';
+import { expect, test, joinLeague } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -74,10 +74,12 @@ test('so is a league just joined', async ({ visit, db }) => {
     // With someone else in it, so it isn't in the Needs players group above.
     await addTeam(db, await addLeague(db, me, { name: 'First League' }), await addPlayer(db, 'Friend'));
     const page = await visit(`/join/${rows[0].join_code}`, me);
-    await page.getByLabel('Team name').fill('Joining Team');
+    await expect(page.getByRole('heading', { name: 'Join Joined League' })).toBeVisible();
     await holdMyLeagues(page);
-    await page.getByRole('button', { name: /^Join/ }).click();
-    await expect.poll(async () => (await db.query('select id from league_members where league_id = $1 and user_id = $2', [league.id, me.id])).rows.length).toBe(1);
+    await joinLeague(page);
+    await page.getByLabel('Team name').fill('Joining Team');
+    await page.getByRole('button', { name: 'Save team' }).click();
+    await expect.poll(async () => (await db.query('select team_name from league_members where league_id = $1 and user_id = $2', [league.id, me.id])).rows).toEqual([{ team_name: 'Joining Team' }]);
     const { rows: [team] } = await db.query('select id from league_members where league_id = $1 and user_id = $2', [league.id, me.id]);
     await page.evaluate((id) => { window.location.hash = `#/leagues/${id}`; }, team.id);
     await expect(switcher(page)).toContainText('Joined League');

@@ -1,0 +1,93 @@
+import { League } from '../lib/api';
+import { formatSummary } from '../lib/groups';
+import { hidesStats } from '../lib/hardMode';
+import { oneEach, poolLabel } from '../lib/draftPool';
+import { formatIn, formatLock } from '../lib/season';
+import { tradeRulesSummary, waiverDayLabel } from '../lib/trades';
+import { SeePool } from './PoolList';
+import '../styles/info.css';
+
+/** The three numbers every league is about: how many you draft, how many go up, how many count. */
+export function LeagueNumbers({ league }: { league: Pick<League, 'rosterSize' | 'upCount' | 'countScore'> }) {
+    return (
+        <section className="li-numbers" aria-label="League at a glance">
+            <div>
+                <strong>{league.rosterSize}</strong>
+                <span>gymnasts per team</span>
+            </div>
+            <div>
+                <strong>{league.upCount}</strong>
+                <span>go up on each event</span>
+            </div>
+            <div>
+                <strong>{league.countScore}</strong>
+                <span>{league.countScore === 1 ? 'best score counts' : 'best scores count'}</span>
+            </div>
+        </section>
+    );
+}
+
+/** What kind of draft it is, for someone who hasn't joined. */
+function draftText(l: League): string {
+    if (l.placeholders) return 'The draft is finished. Ask the league host to add your gymnasts.';
+    if (l.draftStyle === 'previously_drafted') return 'Your league drafts outside this site, and then you add your gymnasts here.';
+    if (l.autodraftCompletedAt) return `This league had ${l.draftStyle === 'live' ? 'a live draft' : 'an autodraft'}, and it’s finished.`;
+    if (l.draftStyle === 'live') return 'Live draft. Everyone comes to the site and takes turns picking.';
+    return 'Autodraft. You rank the gymnasts you want, and the site picks for every team.';
+}
+
+/** How a team can change after the draft. */
+function changesText(l: League): string {
+    if (l.tradeMode !== 'waiver') return `${tradeRulesSummary(l).replaceAll(' · ', '. ').replace(/\.$/, '')}.`;
+    const start = l.waiverStartWeek > 2 ? `, starting in Week ${l.waiverStartWeek}` : '';
+    const swaps = !l.manualInjuryTrades ? '' : ` You can also ask the league host for a swap${l.anyReasonSwaps ? '' : l.seasonEndingOnly ? ' for a season-ending injury' : ' for an injury'}.`;
+    return `You can claim gymnasts from the draft pool. Claims go through every ${waiverDayLabel(l.waiverProcessDay).replace(', ', ' at ').replace(/ (?=[AP]M\b)/, '\u00a0')}${start}.${swaps}`;
+}
+
+/** What you're playing for. */
+function seasonText(l: League): string {
+    const wins = l.format === 'solo' ? ' The highest total wins.' : '';
+    return l.practiceAndDrop
+        ? `Week ${l.firstWeek} is practice. After that your weekly scores add up, minus your lowest week.${wins}`
+        : `Your weekly scores add up.${wins}`;
+}
+
+/** The line under the numbers, for someone new to "up" and "count". */
+const eachWeek = (l: League) =>
+    `Each week you put up to ${l.upCount} ${l.upCount === 1 ? 'gymnast' : 'gymnasts'} up on each event, and your ${l.countScore === 1 ? 'best score on each one counts' : `${l.countScore} best scores on each one count`}.`;
+
+/**
+ * A league's rules for someone deciding whether to join. All in view, with nothing to open.
+ * Logged out there's no `teams`, and nothing the host typed or that needs a login shows.
+ */
+export function LeagueRules({ league, now, teams, partnerName }: { league: League; now: number; teams?: number | null; /** Whose partner link this is. */ partnerName?: string }) {
+    const member = teams !== undefined;
+    const drafting = !league.placeholders && league.draftStyle !== 'previously_drafted' && !league.autodraftCompletedAt;
+    const drafts = Date.parse(league.autodraftStartAt ?? '');
+    const startsIn = drafts ? formatIn(drafts - now) : '';
+    const rows: [string, React.ReactNode][] = [['Draft', draftText(league)]];
+    if (drafting) rows.push(['Draft time', drafts ? `${formatLock(new Date(drafts))}${startsIn && ` (${startsIn.replaceAll(' ', '\u00a0')})`}` : 'Not set yet']);
+    if (member) rows.push(['Teams', league.maxTeams ? `${teams} of ${league.maxTeams} spots taken` : `${teams} so far`]);
+    if (league.format !== 'solo') rows.push(['Format', partnerName ? `Duel: teams of two. You’ll be partners with ${partnerName}, and your scores add up.` : formatSummary(member ? league : { ...league, sideNames: null })]);
+    if (hidesStats(league)) rows.push(['Hard mode', 'Gymnasts’ stats are hidden until the draft ends.']);
+    if (league.poolLimit) rows.push(['Draft pool', <>{poolLabel(league.poolLimit)}{oneEach(league.poolLimit) ? ' on each team' : ''} {member && <SeePool limit={league.poolLimit} />}</>]);
+    rows.push([league.tradeMode === 'waiver' ? 'Waivers' : 'Trades', changesText(league)]);
+    rows.push(['Season', seasonText(league)]);
+    if (league.format === 'solo' && league.removeInactive && league.tradeMode !== 'none') rows.push(['No lineup', 'A team with no lineup 3 weeks in a row is removed.']);
+    if (member && league.themeText) rows.push(['Theme', league.themeText]);
+    if (member && league.otherTradeRules) rows.push(['House rules', league.otherTradeRules]);
+    return (
+        <div className="join-rules">
+            <LeagueNumbers league={league} />
+            <p>{eachWeek(league)}</p>
+            <dl>
+                {rows.map(([label, text]) => (
+                    <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{text}</dd>
+                    </div>
+                ))}
+            </dl>
+        </div>
+    );
+}

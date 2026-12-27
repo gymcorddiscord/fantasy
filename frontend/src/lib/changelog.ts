@@ -108,6 +108,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.246', date: '2026-12-27', designFixes: [
         'The white outline around school logos is now the same width on every side.'
     ] },
+    { version: 'v0.3.245', date: '2026-12-27', changes: [
+        'An invite link now shows the league\u2019s rules before you join: how many gymnasts you draft, how many go up, how many scores count, the type of draft and the rest. Once you\u2019ve scrolled through them, Join league saves your spot right away. You can name your team then, or later.'
+    ] },
     { version: 'v0.3.244', date: '2026-12-27', changes: [
         'Scoring potential can go by median too, in a live draft, on your roster and in the picture you share.'
     ] },

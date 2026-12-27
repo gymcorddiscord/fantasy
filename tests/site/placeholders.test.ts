@@ -61,5 +61,5 @@ test('a host fills open spots with placeholders', async ({ visit, db }, info) =>
     await expect(mine.getByRole('heading', { name: '6 of 6 gymnasts' })).toBeVisible();
 
     const joiner = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Late'));
-    await expect(joiner.getByText(/rosters are locked. Ask the league host/)).toBeVisible();
+    await expect(joiner.getByText(/The draft is finished. Ask the league host/)).toBeVisible();
 });

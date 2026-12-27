@@ -1,6 +1,6 @@
 import { syncDiscord } from '../lib/discord';
 import { announceLeaguesChanged } from '../lib/firstRun';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button, Card, Heading, LoadingIndicator, Text, TextField } from 'gymcord-design-system';
 import { api, InvitedLeague, LeagueMembership, JoinLeagueError } from '../lib/api';
@@ -9,26 +9,25 @@ import { setPendingJoinCode } from '../lib/pendingJoin';
 import { useModals } from '../lib/ModalsContext';
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
-import { LeagueBadge } from '../components/LeagueBadge';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { useSeason } from '../lib/SeasonContext';
-import { formatIn, formatLock } from '../lib/season';
+import { useBackCloses } from '../lib/backButton';
+import { formatIn } from '../lib/season';
 import { useNow } from '../lib/useNow';
-import { hidesStats } from '../lib/hardMode';
 import { isPreDraft } from '../lib/predraft';
-import { mostTeams, oneEach, poolLabel } from '../lib/draftPool';
-import { SeePool } from '../components/PoolList';
+import { mostTeams } from '../lib/draftPool';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
-import { formatSummary, openPartnerLink, sideLabels } from '../lib/groups';
+import { askPartner, openPartnerLink, pickSide, sideLabels } from '../lib/groups';
 import { PartnerPicker, SidePicker } from '../components/GroupSetup';
 import { firstSwatches, markOn } from '../lib/teamColors';
-import { tradeErrorMessage, tradeRulesSummary } from '../lib/trades';
+import { tradeErrorMessage } from '../lib/trades';
+import { LeagueRules } from '../components/LeagueRules';
 import { LoginHelp } from '../components/LoginHelp';
 
 const BAD_CODE = "We can't find a league with that code. Check it with your league host.";
 
-type Step = 'code' | 'team' | 'group' | 'welcome';
+type Step = 'code' | 'rules' | 'team' | 'group' | 'welcome';
 
 // Accepts either a bare code or a full ".../join/:code" link (including the
 // app's own hash-routed URLs) — pulls just the code segment out either way.
@@ -49,6 +48,27 @@ function startingColors(): string[] {
     return [any(light), any(dark)];
 }
 
+/** Joins under a name made from theirs, like "Jo's team". If someone has that one, or it can't be a team name, it gets a number. */
+async function joinAs(player: string, join: (teamName: string) => Promise<LeagueMembership>): Promise<LeagueMembership> {
+    const mine = `${[...player].slice(0, 21).join('').trim()}’s team`;
+    for (const name of [mine, `New team ${100 + Math.floor(Math.random() * 900)}`]) {
+        try {
+            return await join(name);
+        } catch (err) {
+            const taken = err instanceof JoinLeagueError && err.reason === 'team_name_taken';
+            const unreadable = String((err as { message?: string } | null)?.message).includes('team_name_readable');
+            if (name !== mine || !(taken || unreadable)) throw err;
+        }
+    }
+    throw new Error('No name worked.');
+}
+
+/** The database's own words when the host has set this team's name. */
+const lockedName = (err: unknown) => {
+    const message = (err as { message?: string } | null)?.message;
+    return message?.includes('set your team name') ? message : null;
+};
+
 export function JoinLeague() {
     const { code: codeParam } = useParams<{ code: string }>();
     const navigate = useNavigate();
@@ -64,6 +84,7 @@ export function JoinLeague() {
     const [code, setCode] = useState(codeParam ?? '');
     const [codeError, setCodeError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [joinError, setJoinError] = useState<string | null>(null);
 
     const [league, setLeague] = useState<InvitedLeague | null>(null);
     const [memberCount, setMemberCount] = useState<number | null>(null);
@@ -78,20 +99,50 @@ export function JoinLeague() {
     const versus = league?.format === 'versus';
     const free = leagueTeams.filter((t) => t.group === null);
     const invitedBy = free.find((t) => t.memberId === league?.partner);
-    const picksGroup = league?.placedBy === 'players' && (versus || (league.format === 'duel' && !invitedBy && free.length > 0));
+    const choosing = league?.placedBy === 'players' && league.format !== 'solo';
+    // Once Week 1 locks, a side is picked while joining or not at all, and nobody can ask for a partner.
+    const sideFirst = choosing && versus && season.phase !== 'preseason';
+    const picksGroup = choosing && season.phase === 'preseason' && (versus || (league?.format === 'duel' && !invitedBy && free.length > 0));
     const [side, setSide] = useState<number | null>(null);
     const [partner, setPartner] = useState<number | null>(null);
+    // What the league really has, once it's saved.
+    const [savedSide, setSavedSide] = useState<number | null>(null);
+    const [paired, setPaired] = useState(false);
     const asked = free.find((t) => t.memberId === partner);
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
     // Keeps up while someone thinks of a team name.
     const time = useNow(30_000);
-    const startsIn = league?.autodraftStartAt ? formatIn(new Date(league.autodraftStartAt).getTime() - time) : '';
-    const draftName = league?.draftStyle === 'live' ? 'Live draft' : 'Autodraft';
+
+    // Joining waits until the last rule has been on the screen.
+    const rulesEnd = useRef<HTMLSpanElement>(null);
+    const [readAll, setReadAll] = useState(false);
+    useLayoutEffect(() => {
+        const end = rulesEnd.current;
+        if (step !== 'rules' || !end) return;
+        // Nothing to scroll on a tall screen. A page they come back to can still be scrolled down.
+        if (end.getBoundingClientRect().bottom + window.scrollY < window.innerHeight - 70) return setReadAll(true);
+        let settled: number | undefined;
+        // The bottom of the screen is behind the button. The wait keeps a second tap on "Keep reading" from joining.
+        const watch = new IntersectionObserver(([e]) => {
+            window.clearTimeout(settled);
+            if (e.isIntersecting) settled = window.setTimeout(() => setReadAll(true), 400);
+        }, { rootMargin: '0px 0px -70px 0px' });
+        watch.observe(end);
+        return () => {
+            watch.disconnect();
+            window.clearTimeout(settled);
+        };
+    }, [step]);
+    const readOn = () => window.scrollBy({ top: window.innerHeight * 0.6, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+
+    // They're in the draft now, so a form mustn't make them miss it.
+    const draftIn = league?.draftStyle === 'live' && isPreDraft(league) && league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() - time : Infinity;
+    const draftSoon = draftIn > 60 * 60_000 ? null : draftIn > 0 ? `The live draft starts ${formatIn(draftIn)}.` : 'It’s time for the live draft. You can finish this later.';
 
     // Someone who opens an invite link has already given us the code. Signed
-    // in, they go straight to the league preview; signed out, they see which
-    // league it is and a button to log in.
-    const [invitedTo, setInvitedTo] = useState<string | null>(null);
+    // in, they go straight to the league and its rules; signed out, they see
+    // the main rules and a button to log in.
+    const [invitedTo, setInvitedTo] = useState<InvitedLeague | null>(null);
     const checkedLink = useRef<string | null>(null);
     useEffect(() => {
         if (!codeParam || checkedLink.current === codeParam) return;
@@ -103,7 +154,7 @@ export function JoinLeague() {
         }
         api.getLeagueByCode(parseJoinCode(codeParam))
             .then((found) => {
-                if (found) setInvitedTo(found.name);
+                if (found) setInvitedTo(found);
                 else setCodeError(BAD_CODE);
             })
             .catch(() => {});
@@ -149,9 +200,13 @@ export function JoinLeague() {
             }
             setLeagueTeams(found.format !== 'solo' ? await fetchLeagueTeams(found.id) : []);
             setLeague(found);
+            setReadAll(false);
+            setSide(null);
+            setPartner(null);
+            setJoinError(null);
             setMemberCount(count);
             setColors((c) => (c.length === 2 ? c : startingColors()));
-            setStep('team');
+            setStep('rules');
         } catch {
             setCodeError("Couldn't check that code. Try again.");
         } finally {
@@ -159,73 +214,119 @@ export function JoinLeague() {
         }
     }
 
-    async function handleConfirmAndJoin() {
-        if (!league) return;
-        const trimmedName = teamName.trim();
-        if (!trimmedName || colors.length !== 2) return;
-
+    /** Saves their spot. The team gets a name of its own until they pick one. */
+    async function handleJoin() {
+        if (!league || !user) return;
         setSubmitting(true);
-        setTeamNameError(null);
-        setGroupError(null);
+        setJoinError(null);
         try {
-            const result = await api.joinLeague(parseJoinCode(code), trimmedName, colors[0], colors[1], { side, ask: partner });
-            announceLeaguesChanged(result);
+            const joined = await joinAs(user.displayName, (name) => api.joinLeague(parseJoinCode(code), name, colors[0], colors[1], sideFirst ? { side } : {})).catch(async (err) => {
+                // They may be in anyway: the answer got lost, or they joined in another tab.
+                const mine = await api.getMembership(league.id).catch(() => null);
+                if (mine) return mine;
+                throw err;
+            });
+            announceLeaguesChanged(joined);
             syncDiscord(league.id);
-            // The Draft tab greets them, and shows how it works if they're new.
-            if (league.draftStyle === 'live' && isPreDraft(league)) {
-                navigate(`/leagues/${result.id}`, { replace: true, state: { joined: true } });
-                return;
-            }
-            setMembership(result);
-            setStep('welcome');
+            setMembership(joined);
+            if (sideFirst) setSavedSide(side);
+            setStep('team');
         } catch (err) {
             if (err instanceof JoinLeagueError && err.reason === 'side_full') {
-                setGroupError(err.message);
                 setSide(null);
                 fetchLeagueTeams(league.id).then(setLeagueTeams, () => {});
-                return;
             }
-            // The other problems are about the team, and show beside its name.
-            setStep('team');
-            if (err instanceof JoinLeagueError) {
-                setTeamNameError(err.message);
-            } else {
-                setTeamNameError("Couldn't join the league. Try again.");
-            }
+            setJoinError(err instanceof JoinLeagueError ? err.message : "Couldn't join the league. Try again.");
         } finally {
             setSubmitting(false);
         }
     }
+
+    async function handleSaveTeam() {
+        if (!membership) return;
+        setSubmitting(true);
+        setTeamNameError(null);
+        try {
+            const saved = await api.updateTeam(membership.id, { teamName: teamName.trim() || membership.teamName, teamColor1: colors[0], teamColor2: colors[1] });
+            announceLeaguesChanged(saved);
+            setMembership(saved);
+            afterTeam(saved);
+        } catch (err) {
+            setTeamNameError(err instanceof JoinLeagueError ? err.message : lockedName(err) ?? "Couldn't save your team. Try again.");
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    function afterTeam(team: LeagueMembership) {
+        if (picksGroup) setStep('group');
+        else finish(team);
+    }
+
+    async function handleGroup() {
+        if (!membership || !league) return;
+        setSubmitting(true);
+        setGroupError(null);
+        try {
+            if (versus && side !== null) {
+                await pickSide(membership.id, side);
+                setSavedSide(side);
+            } else if (partner !== null) setPaired(await askPartner(membership.id, partner)); // true when they had asked already
+            syncDiscord(league.id);
+            finish(membership);
+        } catch (err) {
+            // Usually someone else got there first.
+            setGroupError(tradeErrorMessage(err));
+            setSide(null);
+            setPartner(null);
+            fetchLeagueTeams(league.id).then((all) => setLeagueTeams(all.filter((t) => t.memberId !== membership.id)), () => {});
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    function finish(team: LeagueMembership) {
+        // The Draft tab greets them, and shows how it works if they're new.
+        if (league?.draftStyle === 'live' && isPreDraft(league)) navigate(`/leagues/${team.id}`, { replace: true, state: { joined: true } });
+        else setStep('welcome');
+    }
+
+    // Back on the browser or phone goes to their team, and keeps what they typed.
+    useBackCloses(step === 'group', () => setStep('team'));
 
     if (step === 'code') {
         return (
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <Heading level={2}>{invitedTo ? `Join ${invitedTo}` : 'Join a league'}</Heading>
-                        <TextField
-                            label="Invite link or code"
-                            placeholder="Paste it here"
-                            value={code}
-                            onChange={(v) => {
-                                setCode(v);
-                                setCodeError(null);
-                            }}
-                            error={codeError ?? undefined}
-                            helperText={!user ? "Next, you'll log in with Discord." : undefined}
-                            disabled={submitting}
-                        />
+                        <Heading level={2}>{invitedTo ? `Join ${invitedTo.name}` : 'Join a league'}</Heading>
+                        {invitedTo && !user ? (
+                            <LeagueRules league={invitedTo} now={time} />
+                        ) : (
+                            <TextField
+                                label="Invite link or code"
+                                placeholder="Paste it here"
+                                value={code}
+                                onChange={(v) => {
+                                    setCode(v);
+                                    setCodeError(null);
+                                }}
+                                error={codeError ?? undefined}
+                                helperText={!user ? "Next, you'll log in with Discord." : undefined}
+                                disabled={submitting}
+                            />
+                        )}
                         <div className="wizard-footer wizard-footer--anchored">
                             {user ? (
                                 <Button variant="tertiary" onClick={openCreateLeague} disabled={submitting}>
                                     Start a league
                                 </Button>
-                            ) : (
+                            ) : invitedTo ? null : (
                                 <Button variant="tertiary" onClick={() => navigate('/')} disabled={submitting}>
                                     Cancel
                                 </Button>
                             )}
-                            <Button onClick={() => handleContinue()} disabled={!code.trim() || submitting}>
+                            <Button className="join-go" onClick={() => handleContinue()} disabled={!code.trim() || submitting}>
                                 {submitting ? 'Checking' : user ? 'Next →' : 'Log in with Discord'}
                             </Button>
                         </div>
@@ -236,72 +337,58 @@ export function JoinLeague() {
         );
     }
 
+    if (step === 'rules' && league) {
+        return (
+            <main className="page-narrow">
+                <Card elevation="raised">
+                    <div className="wizard-panel">
+                        <Heading level={2}>Join {league.name}</Heading>
+                        <LeagueRules league={league} now={time} teams={memberCount} partnerName={invitedBy?.ownerName} />
+                        {sideFirst && (
+                            <>
+                                <Heading level={3}>Pick your side</Heading>
+                                <SidePicker league={league} teams={leagueTeams} value={side} onChange={setSide} />
+                            </>
+                        )}
+                        <span ref={rulesEnd} className="join-end" aria-hidden="true" />
+                        {joinError && (
+                            <p className="tr-error" role="alert">
+                                {joinError}
+                            </p>
+                        )}
+                        <div className="wizard-footer wizard-footer--anchored">
+                            {!codeParam && (
+                                <Button variant="tertiary" onClick={() => setStep('code')} disabled={submitting}>
+                                    ← Back
+                                </Button>
+                            )}
+                            {readAll ? (
+                                <Button className="join-go" onClick={handleJoin} disabled={submitting || (sideFirst && side === null)}>
+                                    {submitting ? 'Joining' : sideFirst && side === null ? 'Pick a side to join' : 'Join league'}
+                                </Button>
+                            ) : (
+                                <Button className="join-go" variant="secondary" onClick={readOn}>
+                                    Keep reading ↓
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                </Card>
+            </main>
+        );
+    }
+
     if (step === 'team' && league) {
         return (
             <main className="page-narrow">
                 <Card elevation="raised">
-                    <div className="wizard-panel join-team">
-                        {picksGroup && <StepIndicator label="Join a league" step={1} count={2} />}
-                        <div className="join-head">
-                            {/* In the colors they pick below. */}
-                            <span className="join-head__icon">
-                                <LeagueBadge icon={league.leagueIcon} color1={colors[0] ?? null} color2={colors[1] ?? null} size="md" />
-                            </span>
-                            <Heading level={2}>Join {league.name}</Heading>
+                    <div className="wizard-panel">
+                        {picksGroup && <StepIndicator label="Your team" step={1} count={2} />}
+                        <div className="join-saved">
+                            <Heading level={2}>Your spot is saved</Heading>
+                            <Text tone="secondary">You’re in {league.name} as {membership?.teamName}. Change your name and colors now, or do it later.</Text>
+                            {draftSoon && <Text>{draftSoon}</Text>}
                         </div>
-                        <dl className="league-preview">
-                            <div>
-                                <dt>Draft</dt>
-                                <dd>
-                                    {league.placeholders
-                                        ? 'Already done, and rosters are locked. Ask the league host to add your gymnasts.'
-                                        : league.draftStyle === 'previously_drafted'
-                                        ? `Held outside this site. You add your ${league.rosterSize} gymnasts after the draft.`
-                                        : league.autodraftCompletedAt
-                                          ? 'The draft is already done.'
-                                          : league.autodraftStartAt
-                                            ? `${draftName}, ${formatLock(new Date(league.autodraftStartAt))}${startsIn && ` (${startsIn.replaceAll(' ', '\u00a0')})`}`
-                                            : `${draftName}, time not set yet`}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt>Teams</dt>
-                                <dd>{league.maxTeams ? `${memberCount} of ${league.maxTeams}` : memberCount}</dd>
-                            </div>
-                            {league.format !== 'solo' && (
-                                <div>
-                                    <dt>Format</dt>
-                                    <dd>{invitedBy ? `Duel: teams of two. You’ll be partners with ${invitedBy.ownerName}, and your scores add up.` : formatSummary(league)}</dd>
-                                </div>
-                            )}
-                        </dl>
-                        <details className="join-rules">
-                            <summary>Scoring and rules</summary>
-                            <dl className="league-preview">
-                            <div>
-                                <dt>Scoring</dt>
-                                <dd>
-                                    Put up to {league.upCount} gymnasts on each event every week. The best {league.countScore} scores count.
-                                </dd>
-                            </div>
-                            {hidesStats(league) && (
-                                <div>
-                                    <dt>Hard mode</dt>
-                                    <dd>Gymnasts’ stats are hidden until the draft ends</dd>
-                                </div>
-                            )}
-                            {league.poolLimit && (
-                                <div>
-                                    <dt>Draft pool</dt>
-                                    <dd>{poolLabel(league.poolLimit)}{oneEach(league.poolLimit) ? ' on each team' : ''}. <SeePool limit={league.poolLimit} /></dd>
-                                </div>
-                            )}
-                            <div>
-                                <dt>Roster changes</dt>
-                                <dd>{tradeRulesSummary(league)}</dd>
-                            </div>
-                            </dl>
-                        </details>
                         <TeamIdentityStep
                             teamName={teamName}
                             onTeamNameChange={(v) => {
@@ -312,18 +399,16 @@ export function JoinLeague() {
                             onColorsChange={setColors}
                             leagueIcon={league.leagueIcon}
                             teamNameError={teamNameError}
+                            nameUntilThen={membership?.teamName}
                             disabled={submitting}
                             hideHeading
-                            compact
                         />
                         <div className="wizard-footer wizard-footer--anchored">
-                            {!codeParam && (
-                                <Button variant="tertiary" onClick={() => setStep('code')} disabled={submitting}>
-                                    ← Back
-                                </Button>
-                            )}
-                            <Button className="join-go" onClick={picksGroup ? () => setStep('group') : handleConfirmAndJoin} disabled={!teamName.trim() || colors.length !== 2 || submitting}>
-                                {picksGroup ? (versus ? 'Next: pick a side →' : 'Next: find a partner →') : submitting ? 'Joining' : 'Join league'}
+                            <Button variant="tertiary" onClick={() => membership && afterTeam(membership)} disabled={submitting}>
+                                Do this later
+                            </Button>
+                            <Button onClick={handleSaveTeam} disabled={colors.length !== 2 || submitting}>
+                                {submitting ? 'Saving' : picksGroup ? 'Next →' : 'Save team'}
                             </Button>
                         </div>
                     </div>
@@ -337,9 +422,10 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <StepIndicator label="Join a league" step={2} count={2} />
+                        <StepIndicator label="Your team" step={2} count={2} />
                         <Heading level={2}>{versus ? 'Pick your side' : 'Find a partner'}</Heading>
                         <Text tone="secondary">{versus ? 'Your score adds to your side’s all season.' : 'Your scores add up all season. We’ll ask them to say yes.'}</Text>
+                        {draftSoon && <Text>{draftSoon}</Text>}
                         {versus ? (
                             <SidePicker league={league} teams={leagueTeams} value={side} onChange={setSide} />
                         ) : (
@@ -351,11 +437,11 @@ export function JoinLeague() {
                             </p>
                         )}
                         <div className="wizard-footer wizard-footer--anchored">
-                            <Button variant="tertiary" onClick={() => setStep('team')} disabled={submitting}>
-                                ← Back
+                            <Button variant="tertiary" onClick={versus ? () => membership && finish(membership) : () => setStep('team')} disabled={submitting}>
+                                {versus ? 'Do this later' : '← Back'}
                             </Button>
-                            <Button onClick={handleConfirmAndJoin} disabled={submitting || (versus && side === null)}>
-                                {submitting ? 'Joining' : asked ? `Join and ask ${asked.ownerName}` : 'Join league'}
+                            <Button onClick={handleGroup} disabled={submitting || (versus && side === null)}>
+                                {submitting ? 'Saving' : versus ? (side ? `Join ${sideLabels(league.sideNames)[side - 1]}` : 'Join a side') : asked ? `Ask ${asked.ownerName}` : 'Done'}
                             </Button>
                         </div>
                     </div>
@@ -376,11 +462,11 @@ export function JoinLeague() {
             <main className="page-narrow">
                 <Card elevation="raised">
                     <div className="wizard-panel">
-                        <Heading level={2}>You're in {league.name}</Heading>
+                        <Heading level={2}>{membership.teamName} is ready</Heading>
                         <div className="welcome-team-row">
                             <TeamBadge color1={membership.teamColor1} color2={membership.teamColor2} size="md" />
                             <Text>
-                                Your team is <strong>{membership.teamName}</strong>{side ? <>, on <strong>{sideLabels(league.sideNames)[side - 1]}</strong></> : null}. {invitedBy ? `You and ${invitedBy.ownerName} are partners. ` : asked ? `We asked ${asked.ownerName} to be your partner. ` : ''}{next.text}
+                                You’re in {league.name}{savedSide ? <>, on <strong>{sideLabels(league.sideNames)[savedSide - 1]}</strong></> : null}. {invitedBy ? `You and ${invitedBy.ownerName} are partners. ` : asked && paired ? `You and ${asked.ownerName} are partners. ` : asked ? `We asked ${asked.ownerName} to be your partner. ` : ''}{next.text}
                             </Text>
                         </div>
                         <div className="wizard-footer wizard-footer--stacked">

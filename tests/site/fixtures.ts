@@ -106,3 +106,11 @@ export async function fitsAcross(page: Page) {
 }
 
 export { expect };
+
+/** On an invite's rules: reads to the end, then joins. */
+export async function joinLeague(page: Page) {
+    const join = page.getByRole('button', { name: 'Join league' });
+    await expect(join.or(page.getByRole('button', { name: 'Keep reading ↓' }))).toBeVisible();
+    await page.evaluate(() => document.querySelector('.join-end')?.scrollIntoView({ block: 'center' }));
+    await join.click();
+}

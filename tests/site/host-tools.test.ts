@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam, putUp } from '../lib/world.mjs';
-import { expect, fitsAcross, pickColors, test } from './fixtures';
+import { expect, fitsAcross, pickColors, test, joinLeague } from './fixtures';
 
 test.use({ moment: 'season' });
 
@@ -92,16 +92,17 @@ test('a removed player who never started can’t rejoin until the host allows it
     await expect(page.locator('.li-teams').getByText('Idle Team')).toHaveCount(0);
 
     const theirs = await visit(`/join/${l.join_code}`, idle.player);
-    await theirs.getByLabel('Team name').fill('Back Again');
-    await pickColors(theirs, 'Red', 'Black');
-    await theirs.getByRole('button', { name: 'Join league' }).click();
+    await joinLeague(theirs);
     await expect(theirs.getByText(/Your team was removed from this league/)).toBeVisible();
     await page.goto(`/fantasy/#/leagues/${host.id}/trades?tab=host`);
     await page.getByRole('button', { name: 'Let them rejoin' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Let them rejoin' }).click();
     await expect(page.getByText('They can join the league again.')).toBeVisible();
-    await theirs.getByRole('button', { name: 'Join league' }).click();
-    await expect(theirs.getByRole('heading', { name: /You're in/ })).toBeVisible();
+    await joinLeague(theirs);
+    await theirs.getByLabel('Team name').fill('Back Again');
+    await pickColors(theirs, 'Red', 'Black');
+    await theirs.getByRole('button', { name: 'Save team' }).click();
+    await expect(theirs.getByRole('heading', { name: 'Back Again is ready' })).toBeVisible();
 });
 
 test('the host hands the league over', async ({ visit, db }, info) => {
@@ -157,9 +158,7 @@ test('a player who quit mid-season needs the host to let them back in', async ({
     // Home sends someone with no league to Join a league.
     await expect(theirs.getByRole('heading', { name: 'Join a league' })).toBeVisible();
     await theirs.goto(`/fantasy/#/join/${l.join_code}`);
-    await theirs.getByLabel('Team name').fill('Back Again');
-    await pickColors(theirs, 'Red', 'Black');
-    await theirs.getByRole('button', { name: 'Join league' }).click();
+    await joinLeague(theirs);
     await expect(theirs.getByText('You left this league. Ask your league host to let you rejoin.')).toBeVisible();
     await theirs.screenshot({ path: info.outputPath('10-refused.png') });
     const page = await visit(`/leagues/${host.id}/trades?tab=host`, host.player);
@@ -170,8 +169,11 @@ test('a player who quit mid-season needs the host to let them back in', async ({
     await page.getByRole('button', { name: 'Let them rejoin' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Let them rejoin' }).click();
     await expect(page.getByText('They can join the league again.')).toBeVisible();
-    await theirs.getByRole('button', { name: 'Join league' }).click();
-    await expect(theirs.getByRole('heading', { name: /You're in/ })).toBeVisible();
+    await joinLeague(theirs);
+    await theirs.getByLabel('Team name').fill('Back Again');
+    await pickColors(theirs, 'Red', 'Black');
+    await theirs.getByRole('button', { name: 'Save team' }).click();
+    await expect(theirs.getByRole('heading', { name: 'Back Again is ready' })).toBeVisible();
 });
 
 test('an admin who plays in a league they don’t host has no Host tab in Trades', async ({ visit, db }) => {

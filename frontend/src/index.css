@@ -1147,22 +1147,6 @@ a.credits-item:hover {
 .step-indicator__bars i { flex: 1; max-width: 72px; height: 4px; border-radius: 2px; background: var(--border-default); }
 .step-indicator__bars .step-indicator__on { background: var(--brand-primary); }
 
-.league-preview {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 14px 24px;
-    margin: 0;
-}
-.league-preview dt {
-    font-size: 12px;
-    color: var(--text-tertiary);
-    margin-bottom: 2px;
-}
-.league-preview dd {
-    margin: 0;
-    color: var(--text-primary);
-}
-
 .welcome-team-row {
     display: flex;
     align-items: center;
@@ -2645,14 +2629,14 @@ html { overscroll-behavior-y: none; }
 
 
 /* Joining on one screen: the draft and who's in first, the finer rules folded away. */
-.join-team .league-preview { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-.join-head { display: flex; align-items: center; gap: 12px; }
-.join-head__icon { flex: none; width: 44px; height: 44px; display: grid; border-radius: var(--radius-md); overflow: hidden; }
-.join-head__icon > * { width: 44px; height: 44px; }
-.join-head h2 { min-width: 0; overflow-wrap: anywhere; }
-.join-rules summary::-webkit-details-marker { display: none; }
-.join-rules summary { list-style: none; width: fit-content; min-height: 24px; font-size: 14px; color: var(--text-secondary); text-decoration: underline; cursor: pointer; }
-.join-rules .league-preview { margin-top: 12px; }
+.join-rules p { margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--text-primary); }
+.join-rules dl { margin: 12px 0 0; }
+.join-rules dl > div { display: grid; grid-template-columns: 6.75em minmax(0, 1fr); gap: 12px; padding: 8px 0; font-size: 14px; line-height: 1.45; }
+.join-rules dl > div + div { border-top: 1px solid var(--border-subtle); }
+.join-rules dt { color: var(--text-secondary); }
+.join-rules dd { margin: 0; text-wrap: pretty; color: var(--text-primary); overflow-wrap: anywhere; white-space: pre-line; }
+.join-end { margin-top: -20px; } /* The panel's gap, which only the footer needs. */
+.join-saved p { margin: 6px 0 0; }
 .join-go:only-child { flex: 1; }
 
 /* ---------- Trouble logging in? (uses the .cl-more fold) ---------- */
