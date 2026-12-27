@@ -40,7 +40,7 @@ test('The projected total stays on screen while scrolling, and fits', async ({ v
     await addGymnasts(db, host, twenty);
     for (const e of EVENTS) await putUp(db, host, 4, e, twenty.slice(0, 9));
     const page = await visit(`/leagues/${host.id}/lineups`, host.player);
-    for (const width of isMobile ? [320, 360, 390] : [1024, 1280]) {
+    for (const width of isMobile ? [320, 360, 390] : [768, 820, 1024, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         await page.evaluate(() => window.scrollTo(0, 500));
         const box = page.locator('.lu-proj__num');
