@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellKey, computeWeekBreakdown, lineupWriteErrorMessage, ordinal, type Event, type SelectionMap } from '../../frontend/src/lib/lineups';
+import { cellKey, computeWeekBreakdown, isTopScore, lineupWriteErrorMessage, ordinal, type Event, type SelectionMap } from '../../frontend/src/lib/lineups';
 import { buildStandings, type LeagueTeam, type TeamWeek } from '../../frontend/src/lib/standings';
 
 const up = (picks: Record<number, Event[]>): SelectionMap => new Map(Object.entries(picks).map(([id, e]) => [Number(id), new Set(e)]));
@@ -77,4 +77,11 @@ describe('standings', () => {
 
 it('writes places', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 102].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '102nd']);
+});
+
+describe('the scores that turn green', () => {
+    it('starts at 9.9, or 9.95 for a season high', () => {
+        expect([9.899, 9.9, 9.95].map((s) => isTopScore(s))).toEqual([false, true, true]);
+        expect([9.9, 9.949, 9.95].map((s) => isTopScore(s, true))).toEqual([false, false, true]);
+    });
 });

@@ -47,9 +47,7 @@
 .st-n--by { color: var(--text-primary); }
 .st-n--none, .st-club .st-n { color: var(--text-tertiary); }
 /* The best scores get a hint of green. */
-.st-page { --st-green: #9ccfb8; }
-[data-theme=light] .st-page { --st-green: #1f6b4c; }
-.st-n--top { color: var(--st-green); }
+.st-n--top { color: var(--top-score); }
 .st-line { display: block; flex: none; fill: none; stroke: var(--text-tertiary); stroke-width: 1.5; overflow: visible; }
 
 /* ---- Picking a stat: plain text with an arrow, in the table's own heading ---- */

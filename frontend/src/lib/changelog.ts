@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.241', date: '2026-12-27', changes: [
+        'On your draft list and in the draft pool, scores of 9.9 and up are light green, like on Gymnast stats. Season highs turn green from 9.95.'
+    ] },
     { version: 'v0.3.240', date: '2026-12-27', changes: [
         'On your draft list, a menu beside the search picks which scores show, like averages, NQS or season highs. It replaces the filters there. The filters for finding gymnasts to add are still in the draft pool.'
     ], fixes: [

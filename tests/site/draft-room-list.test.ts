@@ -664,3 +664,35 @@ test('hard mode never says what a gymnast adds', async ({ visit, db }) => {
     await expect(page.locator('.ld-adds')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Show what she adds to your team' })).toHaveCount(0);
 });
+
+test('the best scores on a draft list are green, by the number on screen', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2026-12-28T17:00:00Z' });
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 61, 1), ($1, 62, 2)', [league.host.id]);
+    const page = await visit('/updates', league.host.player);
+    // Other tests share these gymnasts, so only this page sees these scores.
+    await page.route(/\/draft_list_entries\?/, async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const response = await route.fetch();
+        const rows = await response.json();
+        for (const { gymnasts: g } of rows) if (g) Object.assign(g, { vault_avg: 9.9, bars_avg: 9.8996, beam_avg: 9.899, floor_avg: 9.7, competes_vault: true, competes_bars: true, competes_beam: true, competes_floor: true });
+        await route.fulfill({ response, json: rows });
+    });
+    await page.evaluate((id) => (location.hash = `#/leagues/${id}/draft`), league.host.id);
+    const first = page.locator('.dls__list li').first();
+    await expect(first.locator('.tr-g__evv')).toHaveText(['9.900', '9.900', '9.899', '9.700']);
+    await expect(first.locator('.tr-g__evv--top')).toHaveCount(2);
+    // The draft pool beside it follows the same rule, also with one event picked.
+    await page.getByRole('button', { name: 'Add gymnasts' }).click();
+    const pool = page.locator('.dl-find .tr-pick');
+    await expect(pool.first()).toBeVisible();
+    const check = async () => {
+        const seen = await pool.locator('.tr-g__evv, .tr-g__avg').evaluateAll((all: Element[]) => all.map((e) => [parseFloat(e.textContent!), /--top/.test(e.className)] as const));
+        expect(seen.some(([, green]) => green)).toBe(true);
+        for (const [score, green] of seen) expect(green, String(score)).toBe(score >= 9.9);
+    };
+    await check();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.locator('.dl-find').getByRole('tab', { name: 'VT' }).click();
+    await expect(pool.first().locator('.tr-g__avg')).toBeVisible();
+    await check();
+});

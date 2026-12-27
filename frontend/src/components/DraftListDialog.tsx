@@ -192,7 +192,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, stats, canDrag, l
                 name={fullName(g)}
                 onMove={(to, byKeyboard) => actions.move(index, to - 1, byKeyboard ? `li:nth-child(${at + 1}) .dl-rank` : undefined)}
             />
-            <GymnastLine g={g} stats={stats} onOpen={actions.open} aaTotal injuryIcon logoOnly={logoOnly} help={help} />
+            <GymnastLine g={g} stats={stats} onOpen={actions.open} aaTotal injuryIcon logoOnly={logoOnly} help={help} green />
             {canPick && (
                 <Button className={`ld-mini${canPick === 'now' ? '' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft

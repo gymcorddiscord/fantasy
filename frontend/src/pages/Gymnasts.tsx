@@ -17,7 +17,7 @@ import { useClubSeasons } from '../lib/clubSeason';
 import { loadAllFacts, type PageFacts } from '../lib/gymnastFacts';
 import { injuryLabel } from '../lib/injury';
 import { pageBeforeStats } from '../lib/lastPage';
-import { EVENTS, EVENT_SHORT, fmtScore, type Event } from '../lib/lineups';
+import { EVENTS, EVENT_SHORT, fmtScore, isTopScore, type Event } from '../lib/lineups';
 import { useLoad } from '../lib/refresh';
 import { rankBySearch } from '../lib/search';
 import { useSeason } from '../lib/SeasonContext';
@@ -107,7 +107,7 @@ function shade(row: StatsRow, stat: Stat, value: number | null, digits: number):
     if (stat === 'meets') return value === 100 ? ' st-n--top' : '';
     // By the number on screen, so two 9.90s never look different.
     const seen = Number(fmtScore(value, digits));
-    const top = stat === 'rank' ? value <= 10 : stat === 'teamRank' ? value <= 6 : stat === 'improving' ? Number(value.toFixed(2)) >= 0.1 : isCount(stat) ? value >= 10 : stat === 'high' ? seen >= 9.95 : seen >= 9.9;
+    const top = stat === 'rank' ? value <= 10 : stat === 'teamRank' ? value <= 6 : stat === 'improving' ? Number(value.toFixed(2)) >= 0.1 : isCount(stat) ? value >= 10 : isTopScore(seen, stat === 'high');
     return top ? ' st-n--top' : '';
 }
 
