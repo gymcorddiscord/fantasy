@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.231', date: '2026-12-27', fixes: [
+        'Links at the bottom of the page open the new page at the top, not partway down.'
+    ] },
     { version: 'v0.3.229', date: '2026-12-27', fixes: [
         'Filtering your draft list to one event on the Add gymnasts screen shows each gymnast\u2019s score on that event. The score was missing.',
         'Sorting your draft list there by Level 10 high shows the high beside its label.'

@@ -1,4 +1,4 @@
-import { ComponentType } from 'react';
+import { ComponentType, MouseEvent, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnalyticsIcon, DownloadSimpleIcon, InfoIcon, LockIcon, TrophyIcon } from 'gymcord-design-system';
 import { CURRENT_VERSION } from '../lib/changelog';
@@ -46,6 +46,20 @@ function LinkGroup({ id, title, links }: { id: string; title: string; links: Foo
 export function Footer() {
     const { user } = useAuth();
     const { pathname } = useLocation();
+    // The footer is at the bottom, so a page opened from it would start partway down. Scroll once the new page is up,
+    // not on the tap, so Back still finds the old page where it was left.
+    const opening = useRef(false);
+    useLayoutEffect(() => {
+        if (opening.current) window.scrollTo(0, 0);
+        opening.current = false;
+    }, [pathname]);
+    function onClick(e: MouseEvent) {
+        const href = (e.target as Element).closest('a')?.getAttribute('href');
+        // Other sites, and links opened in a new tab, leave this page as it is.
+        if (!href?.startsWith('#/') || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (href === `#${pathname}`) window.scrollTo(0, 0);
+        else opening.current = true;
+    }
     const resources: FooterLink[] = [
         ...(user ? [{ label: 'Gymnast stats', href: '#/gymnasts', icon: AnalyticsIcon }] : []),
         ...(isInstalled() ? [] : [{ label: 'Add to your phone', href: '#/add-to-phone', icon: DownloadSimpleIcon }])
@@ -58,7 +72,7 @@ export function Footer() {
         { label: 'Terms & Privacy', href: 'https://gymcorddiscord.github.io/gymcord-home/terms.html', icon: LockIcon, newTab: true }
     ];
     return (
-        <footer className="site-footer">
+        <footer className="site-footer" onClick={onClick}>
             <div className="site-footer__in">
                 <div className="site-footer__top">
                     <LinkGroup id="resources" title="Resources" links={resources} />
