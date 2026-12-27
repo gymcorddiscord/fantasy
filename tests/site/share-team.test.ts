@@ -104,7 +104,9 @@ test('you choose what the picture shows', async ({ visit, db }) => {
 
     await share.getByRole('button', { name: 'NQS' }).click();
     await expect(picture).toHaveAttribute('alt', 'Host Team: scoring potential by NQS 79.20, 1st in the league.');
-    await share.getByRole('button', { name: 'Season high' }).click();
+    await share.getByRole('button', { name: 'Median' }).click();
+    await expect(picture).toHaveAttribute('alt', /by median|no scoring potential/);
+    await share.getByRole('button', { name: 'High', exact: true }).click();
     await expect(picture).toHaveAttribute('alt', /by season high|no scoring potential/);
     await share.getByRole('button', { name: 'Average' }).click();
     await share.getByRole('switch', { name: 'League ranks' }).click();

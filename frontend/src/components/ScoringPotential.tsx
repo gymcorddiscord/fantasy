@@ -6,7 +6,7 @@ import type { DraftTeam } from '../lib/liveDraft';
 import { useClubHighs } from '../lib/clubHighs';
 import { freshmenOnly, type PoolLimit } from '../lib/draftPool';
 import { eventScores, POTENTIAL_SCORES, potentialScores, sidePotential, teamPotential, type EventScores, type PotentialScore } from '../lib/potential';
-import { rowStats, useSeasonStats, type RowStats, type SeasonStats } from '../lib/poolStats';
+import { needsSeasonStats, rowStats, useSeasonStats, type RowStats, type SeasonStats } from '../lib/poolStats';
 import { hasScores } from '../pages/Trades';
 import { SCORE_CHOICES } from './scoreChoices';
 import { TeamBadge } from './TeamBadge';
@@ -17,10 +17,10 @@ export interface PotentialChoice {
     offered: PotentialScore[];
     picked: PotentialScore;
     pick: (by: PotentialScore) => void;
-    /** What the numbers on screen are from. Behind `picked` while season highs load. */
+    /** What the numbers on screen are from. Behind `picked` while medians or season highs load. */
     by: PotentialScore;
     scores: EventScores;
-    /** Last season's stats, once highs are picked. */
+    /** Last season's stats, once medians or highs are picked. */
     season: SeasonStats | null;
     /** The same scores for a gymnast's row. Undefined leaves the row on averages. */
     row: (g: Gymnast) => RowStats | undefined;
@@ -33,19 +33,19 @@ export function usePotentialChoice(limit: PoolLimit, gymnasts: Gymnast[]): Poten
     const [chosen, pick] = useState<PotentialScore | null>(null);
     const picked = chosen && offered.includes(chosen) ? chosen : offered[0];
     const clubHighs = useClubHighs(freshmenOnly(limit));
-    const season = useSeasonStats(picked === 'high', () => {
+    const season = useSeasonStats(needsSeasonStats(picked), () => {
         pick(null);
-        toast('Season highs didn’t load. Check your connection and try again.', 'warning');
+        toast('Those scores didn’t load. Check your connection and try again.', 'warning');
     });
     const shown = useRef<PotentialScore>(offered[0]);
-    if (picked !== 'high' || season) shown.current = picked;
+    if (!needsSeasonStats(picked) || season) shown.current = picked;
     const by = shown.current;
     return useMemo(() => ({ offered, picked, pick, by, scores: eventScores(by, season, clubHighs), season, row: (g) => (by === 'average' ? undefined : rowStats(g, by, 'all', season, clubHighs.get(g.id), hasScores(g))) }), [offered, picked, by, season, clubHighs]);
 }
 
 const iconOf = (s: PotentialScore) => SCORE_CHOICES.find((c) => c.value === (s === 'club' ? 'high' : s))?.icon;
 
-/** Average, NQS or season high. Among freshmen, Level 10 high, as plain words while it's the only one. */
+/** Average, NQS, median or season high. Among freshmen, Level 10 high, as plain words while it's the only one. */
 export const PotentialPicker = ({ choice }: { choice: PotentialChoice }) =>
     choice.offered.length === 1 ? (
         <span className="sp__only">{POTENTIAL_SCORES[choice.by].label}</span>

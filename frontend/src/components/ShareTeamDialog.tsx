@@ -4,6 +4,7 @@ import { loadClubHighs } from '../lib/clubHighs';
 import { freshmenOnly, type PoolLimit } from '../lib/draftPool';
 import { imageName, ordinal } from '../lib/draftImage';
 import { POTENTIAL_SCORES, onlyClubHigh, potentialScores, type PotentialScore } from '../lib/potential';
+import { needsSeasonStats } from '../lib/poolStats';
 import { markTipSeen } from '../lib/seenTips';
 import { drawTeamReport, teamReport } from '../lib/teamReport';
 import { ShareImageDialog } from './ShareImageDialog';
@@ -65,7 +66,7 @@ export function ShareTeamDialog({ team, leagueName, kicker, poolLimit, countScor
         const offered = potentialScores(poolLimit, [...rosters.values()].flat());
         const by = score && offered.includes(score) ? score : offered[0];
         setScoreChoices(offered);
-        const season = by === 'high' ? await api.allScoreMetrics() : null;
+        const season = needsSeasonStats(by) ? await api.allScoreMetrics() : null;
         const report = teamReport(rosters, team.id, countScore, clubHighs, { drafted, ranks: show.ranks && style === 'events', score: by, season, addClubHighs: show.club });
         const { total, ranked } = report;
         const club: Show[] = by !== 'club' && rosters.get(team.id)?.some((g) => g.injuryStatus !== 'long_term' && onlyClubHigh(g, clubHighs)) ? ['club'] : [];

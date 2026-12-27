@@ -93,7 +93,7 @@ test('the scores menu keeps every choice on one line beside the title', async ({
         await main.getByText(tab, { exact: true }).first().click();
         const menu = main.getByRole('group', { name: 'Scores to use for scoring potential' });
         await expect(menu).toBeVisible();
-        for (const choice of ['Average', 'NQS', 'Season high']) {
+        for (const choice of ['Average', 'NQS', 'Median', 'Season high']) {
             await menu.getByRole('button').first().click();
             await menu.getByText(choice, { exact: true }).last().click();
             const label = menu.locator('.gds-dropdown__trigger .gds-dropdown__label');
