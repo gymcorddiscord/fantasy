@@ -5,7 +5,6 @@ import { byConference, lineAbove } from '../lib/conferences';
 import type { StatSort } from '../lib/poolStats';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, type Event } from '../lib/lineups';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
-import { DraftIcon } from './DraftIcons';
 import { LineupIcon } from './LineupIcons';
 import { FullScreen, PickPage, PageHead, PickRow, pickedText, useCloseMenu, type PickGroup } from './PickPage';
 import { SCORE_CHOICES } from './scoreChoices';
@@ -29,7 +28,7 @@ export interface PoolFilter {
     hiddenInjuries: Injury[];
 }
 /** Best averages first, by last name, your own order on a draft list, or by another score where the page offers it. */
-export type PoolSort = 'scores' | 'name' | 'order' | StatSort;
+export type PoolSort = 'scores' | 'name' | StatSort;
 
 interface SortOption {
     value: PoolSort;
@@ -47,14 +46,7 @@ export const DRAFT_SORTS: SortOption[] = SCORE_CHOICES.flatMap(({ value, label, 
     return [];
 }).concat({ value: 'club', label: 'Level 10 high', note: 'FR only', icon: <GraduationCapIcon size={18} /> });
 
-/** On your own draft list. Without stats, only the ones that don't give any away. */
-export const listSorts = (statsHidden: boolean): SortOption[] => [
-    { value: 'order', label: 'Your order', icon: <DraftIcon name="bookmark" size={18} /> },
-    ...(statsHidden ? [] : DRAFT_SORTS),
-    { value: 'name', label: 'Last name, A to Z', icon: <LineupIcon name="name" /> }
-];
-
-/** The scores your draft list on the Draft tab can show. They never change its order. */
+/** The scores your own draft list can show. They never change its order. */
 export const LIST_SCORES: SortOption[] = SCORE_CHOICES.flatMap(({ value, label, icon }): SortOption[] => {
     const sort = DRAFT_SORTS.find((s) => s.value === (value === 'average' ? 'scores' : value));
     return sort ? [sort] : value === 'mostRecent' ? [{ value, label, icon }] : [];

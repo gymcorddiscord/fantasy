@@ -1392,10 +1392,16 @@ function MyList({
     const actions = useRowActions({
         count: () => gymnasts.length,
         move: (from, to, focus) => {
-            // An arrow key can't push a row past the ones on screen.
-            if (to < 0 || to >= (focus?.startsWith('[data-grip') ? shown.length : gymnasts.length)) return;
+            if (to < 0 || to >= gymnasts.length) return;
             focusRef.current = focus ?? null;
             moveTo(from, to);
+        },
+        step: (at, by, focus) => {
+            const places = view.places(at, at + by);
+            // An arrow key can't push a row past the ones on screen.
+            if (!places || at + by >= shown.length) return;
+            focusRef.current = focus;
+            moveTo(...places);
         },
         open: onOpen,
         remove: (g) => {
@@ -1404,7 +1410,10 @@ function MyList({
         },
         pick: (g) => onPick?.(g)
     });
-    useDragToReorder(olRef, !pasting && gymnasts.length > 0 && !view.arranged, moveTo, (on) => setHeld(on ? open : null));
+    useDragToReorder(olRef, !pasting && gymnasts.length > 0, (from, to) => {
+        const places = view.places(from, to);
+        if (places) moveTo(...places);
+    }, (on) => setHeld(on ? open : null));
 
     // Moving a row by keyboard drops focus; put it back.
     useLayoutEffect(() => {
@@ -1469,7 +1478,17 @@ function MyList({
                     </HelpTip>
                     {/* An easter egg: nothing on screen says what it does until it's on. */}
                     {onHelp && !pasting && gymnasts.length > 0 && (
-                        <button type="button" className="ld-sparkle" aria-pressed={helpOn} aria-label="Show what she adds to your team" onClick={() => onHelp(!helpOn)}>
+                        <button
+                            type="button"
+                            className="ld-sparkle"
+                            aria-pressed={helpOn}
+                            aria-label="Show what she adds to your team"
+                            onClick={() => {
+                                // Another score would show instead of what she adds.
+                                if (!helpOn) view.showAverages();
+                                onHelp(!helpOn);
+                            }}
+                        >
                             <DraftIcon name={helpOn ? 'sparkleFilled' : 'sparkle'} size={20} />
                         </button>
                     )}
@@ -1507,13 +1526,14 @@ function MyList({
                 </div>
             ) : (
                 <>
-                    {(!compact || gymnasts.length > 12) && view.box}
+                    {/* A short list needs no search, but whatever is on must be possible to turn off. */}
+                    {(!compact || gymnasts.length > 12 || view.partial || view.otherScores) && view.box}
                     {bar}
                     {view.none}
                     {view.event === 'all' && !help && <EventHeads gymnasts={shown.map((r) => r.g)} />}
-                    <ol className="dls__list ld-mylist" ref={olRef} style={rankRoom(gymnasts.length)}>
+                    <ol className={`dls__list ld-mylist${view.event === 'all' ? '' : ' dls__list--one'}${view.loadingScores ? ' dls__list--wait' : ''}`} aria-busy={view.loadingScores} ref={olRef} style={rankRoom(gymnasts.length)}>
                         {shown.map(({ g, index, stats }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} logoOnly help={help?.get(g.id)} canPick={onPick ? 'now' : 'later'} actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag logoOnly help={help?.get(g.id)} canPick={onPick ? 'now' : 'later'} actions={actions} />
                         ))}
                     </ol>
                 </>
