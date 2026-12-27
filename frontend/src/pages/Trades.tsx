@@ -7,7 +7,7 @@ import { useAuth } from '../lib/AuthContext';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { effectiveWeek, firstWaiverRun, formatCountdown, formatLock, formatWhen, lockAt } from '../lib/season';
-import { EVENT_SHORT, EVENTS, Event, fmtScore, ordinal } from '../lib/lineups';
+import { EVENT_SHORT, EVENTS, Event, fmtScore, isTopScore, ordinal } from '../lib/lineups';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import {
     noTradesLocked,
@@ -109,7 +109,7 @@ function averageLabel(g: Gymnast, event: EventPick): ReactNode {
     return avg == null ? null : withUnit((Math.round(avg * 100 + 1e-6) / 100).toFixed(2), 'AVG');
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, logoOnly, stats, help }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** Shown in place of her averages. */ stats?: RowStats; /** Shown under her name instead of her school and all-around. */ help?: PickHelp; }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, logoOnly, stats, help, green }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** Shown in place of her averages. */ stats?: RowStats; /** Shown under her name instead of her school and all-around. */ help?: PickHelp; /** The best scores get a hint of green, as on Gymnast stats. */ green?: boolean; }) {
     const contrib = useContext(ContribContext);
     const statsHidden = useStatsHidden();
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
@@ -124,6 +124,10 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
     // All-arounders (and multi-event gymnasts) show each event's average, not one blended number.
     const evScores = (stats ? EVENTS.filter((e) => scores[e] != null || (g.events[e] && stats.unit)) : g.events.allAround || total != null ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, scores[e]] as const);
     const columns = event === 'all' && evScores.length > 0 && (stats ? !stats.single : !oneScore);
+    // By the number on screen, so two 9.900s never look different. Level 10 highs (no unit) are scored differently, so they stay gray.
+    const isTop = (v: number | null, digits = 3) => Boolean(green) && v != null && stats?.unit !== '' && isTopScore(Number(fmtScore(v, digits)), stats?.unit === STAT_WORDS.high.unit);
+    /** The one score shown while an event is picked. Averages have two decimals there. */
+    const topAvg = event !== 'all' && (stats ? isTop(statScore) : isTop(gymnastAvg(g, event), 2));
     // The icons follow the last word, also when a long name takes two lines.
     const name = (
         <>
@@ -193,13 +197,13 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                     {evScores.map(([e, v]) => (
                         <span key={e} className={`tr-g__ev tr-g__ev--${e}`}>
                             <span className="tr-g__evk">{EVENT_SHORT[e]}</span>
-                            <span className="tr-g__evv">{v == null ? '–' : fmtScore(v)}</span>
+                            <span className={`tr-g__evv${isTop(v) ? ' tr-g__evv--top' : ''}`}>{v == null ? '–' : fmtScore(v)}</span>
                         </span>
                     ))}
                 </span>
             ) : (
                 avg != null ? (
-                    <span className="tr-g__avg">{avg}</span>
+                    <span className={`tr-g__avg${topAvg ? ' tr-g__avg--top' : ''}`}>{avg}</span>
                 ) : clubHigh ? (
                     <span className="tr-g__club">
                         <span className="tr-g__avg">{clubHigh}</span>
@@ -757,6 +761,7 @@ export function PickRow({
     listed,
     club,
     stats,
+    green,
     onToggle,
     onOpen
 }: {
@@ -775,6 +780,8 @@ export function PickRow({
     club?: ReadonlyMap<number, ClubHighs>;
     /** Shown in place of her averages. */
     stats?: RowStats;
+    /** The best scores get a hint of green. */
+    green?: boolean;
     onToggle: () => void;
     onOpen: (g: Gymnast, pick?: SheetPick) => void;
 }) {
@@ -782,7 +789,7 @@ export function PickRow({
         <li className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}${on && drop ? ' tr-pick--drop' : ''}`}>
             <button type="button" className="tr-pick__hit" aria-pressed={on} aria-label={`${verb} ${g.firstName} ${g.lastName}`} onClick={onToggle} />
             {mark !== 'draft' && <span className={`tr-pick__mark${mark === 'box' ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
-            <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} stats={stats} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
+            <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} stats={stats} green={green} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
             {mark === 'draft' && (
                 <span className="tr-pick__draft" aria-hidden="true">
                     Draft
@@ -993,7 +1000,7 @@ export function FreeAgentPicker({
                         if (addButtons) {
                             return (
                                 <li key={g.id} className="tr-pick">
-                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} stats={statsFor(g)} onOpen={onOpen} />
+                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} stats={statsFor(g)} green={drafts} onOpen={onOpen} />
                                     {on ? (
                                         <span className="tr-pick__added">Added</span>
                                     ) : takenBy?.has(g.id) ? (
@@ -1016,7 +1023,7 @@ export function FreeAgentPicker({
                                 <li key={g.id} className="tr-pick tr-pick--split">
                                     {/* Her name is the button for keyboards and screen readers. This makes the rest of the row work too. */}
                                     <button type="button" className="tr-pick__hit" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(g)} />
-                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} stats={statsFor(g)} onOpen={onOpen} />
+                                    <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} stats={statsFor(g)} green={drafts} onOpen={onOpen} />
                                     {onSave && (
                                         <button
                                             type="button"
@@ -1037,6 +1044,7 @@ export function FreeAgentPicker({
                                 key={g.id}
                                 g={g}
                                 event={event}
+                                green={drafts}
                                 on={on}
                                 mark={drafting ? 'draft' : multi ? 'box' : 'round'}
                                 verb={drafting ? 'Draft' : 'Choose'}

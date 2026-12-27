@@ -206,6 +206,7 @@
 .tr-g__ev { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
 .tr-g__evk { font-size: 12px; font-weight: 400; letter-spacing: 0.08em; color: var(--text-tertiary); }
 .tr-g__evv { font-family: 'Space Mono', ui-monospace, monospace; font-size: 14px; color: var(--text-secondary); }
+:is(.tr-g__evv--top, .tr-g__avg--top) { color: var(--top-score); }
 @media (max-width: 760px) {
     .tr-g__evs { grid-template-columns: repeat(2, auto); gap: 2px 8px; }
 }

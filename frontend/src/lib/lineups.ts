@@ -359,6 +359,11 @@ export function fmtScore(n: number | null | undefined, digits = 3): string {
     return n == null ? '—' : (n + 1e-9).toFixed(digits);
 }
 
+/** Scores that get a hint of green, on Gymnast stats and on draft lists: 9.9 and up, or 9.95 and up for a season high. */
+export function isTopScore(score: number, seasonHigh = false): boolean {
+    return score >= (seasonHigh ? 9.95 : 9.9);
+}
+
 export function ordinal(n: number): string {
     const s = ['th', 'st', 'nd', 'rd'];
     const v = n % 100;
