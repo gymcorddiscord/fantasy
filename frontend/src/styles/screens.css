@@ -226,6 +226,10 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 }
 /* The words change every two seconds. Above them, the circle stays still. */
 .full-page-loader > .gds-loading { flex-direction: column; text-align: center; }
+/* A long message takes two even lines on phones. The second hangs below, so the circle doesn't move. */
+.gds-loading__text { text-wrap: balance; }
+.gds-loading__spinner { flex: none; }
+.full-page-loader > .gds-loading > .gds-loading__text { height: 1lh; }
 /* Inside a page or a pop-up: in the middle, with room around it. */
 .page .full-page-loader { min-height: 40vh; }
 .gds-dialog .full-page-loader { min-height: min(50vh, 420px); }
