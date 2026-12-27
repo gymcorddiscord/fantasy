@@ -161,7 +161,7 @@ test('searching for a school, or picking it in the filters, shows who has its gy
     await fitsAcross(page);
 });
 
-test('the top bar is a softer green when you’re up next than on your turn', async ({ visit, db }) => {
+test('the top bar is yellow when you’re up next and green on your turn', async ({ visit, db }) => {
     const { league, page } = await underWay(db, visit);
     const bar = page.getByRole('region', { name: 'On the clock' });
     const pickUntil = async (words: string) => {
