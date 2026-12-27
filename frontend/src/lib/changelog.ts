@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.246', date: '2026-12-27', designFixes: [
+        'The white outline around school logos is now the same width on every side.'
+    ] },
     { version: 'v0.3.244', date: '2026-12-27', changes: [
         'Scoring potential can go by median too, in a live draft, on your roster and in the picture you share.'
     ] },

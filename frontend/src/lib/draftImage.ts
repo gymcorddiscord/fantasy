@@ -1,5 +1,6 @@
 import { downloadFile } from './spreadsheet';
 import type { NcaaTeam } from './api';
+import { schoolLogoSrc } from './schoolLogo';
 
 export interface DraftImage {
     /** Small line above the names, for example "Practice draft". */
@@ -41,7 +42,7 @@ const loadImage = (src: string) =>
         img.src = src;
     });
 
-const loadLogo = (team: NcaaTeam) => (team.logoUrl ? loadImage(`${import.meta.env.BASE_URL}${team.logoUrl}`) : Promise.resolve(null));
+const loadLogo = (team: NcaaTeam) => (team.logoUrl ? loadImage(schoolLogoSrc(team.logoUrl)) : Promise.resolve(null));
 
 /** "beam-team-draft.png" */
 export const imageName = (teamName: string, what: string) => `${teamName.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'my-team'}-${what}.png`;
@@ -117,23 +118,10 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
         box(x, y, PILL.w, PILL.h, PILL.h / 2, () => fill(shine, x, y, PILL.w, PILL.h));
         text(ordinal(rank), x + PILL.w / 2, y + PILL.h / 2 + 1, { size: 24, weight: 800, color: m?.[2] ?? INK.soft, align: 'center' });
     };
-    /** The site's logo style: a white outline that follows the logo's own shape. */
+    /** The picture is a 128px logo with 6px around it for the white outline, so only the logo itself fills its spot. */
     const logo = (img: HTMLImageElement, x: number, y: number, size: number) => {
-        const k = size / Math.max(img.width, img.height);
-        const w = img.width * k;
-        const h = img.height * k;
-        const white = document.createElement('canvas');
-        white.width = Math.ceil(w);
-        white.height = Math.ceil(h);
-        const wc = white.getContext('2d')!;
-        wc.drawImage(img, 0, 0, w, h);
-        wc.globalCompositeOperation = 'source-in';
-        wc.fillStyle = '#fff';
-        wc.fillRect(0, 0, w, h);
-        const left = x + (size - w) / 2;
-        const up = y + (size - h) / 2;
-        for (let i = 0; i < 16; i++) c.drawImage(white, left + 2.5 * Math.cos((i * Math.PI) / 8), up + 2.5 * Math.sin((i * Math.PI) / 8));
-        c.drawImage(img, left, up, w, h);
+        const room = (size * 6) / 128;
+        c.drawImage(img, x - room, y - room, size + 2 * room, size + 2 * room);
     };
 
     // League and team
