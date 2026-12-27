@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, seeTips, test } from './fixtures';
+import { expect, fitsAcross, seeTips, test, joinLeague } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -9,19 +9,20 @@ const LIVE = { name: 'Tuesday Tumblers', draft_style: 'live', draft_order: 'snak
 /** The test copy's own clock, this many seconds from now. */
 const from = async (db: any, seconds: number) => new Date(Number((await db.query('select extract(epoch from now()) * 1000 as t')).rows[0].t) + seconds * 1000).toISOString();
 
-test('from the invite link to the draft page in two clicks', async ({ visit, db }) => {
+test('from the invite link to the draft page in three clicks', async ({ visit, db }) => {
     const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, autodraft_start_at: await from(db, 620) });
     const jo = await addPlayer(db, 'Jo');
     const page = await visit(`/join/${league.join_code}`, jo);
     await seeTips(db, jo, ['switcher-tour']);
     await page.reload();
     await expect(page.getByText(/in\s10\sminutes/)).toBeVisible();
-    await expect(page.getByText('1 of 8', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 of 8 spots taken')).toBeVisible();
     await fitsAcross(page);
     expect(await problems(page, 'Join')).toEqual([]);
     // The colors are already picked.
+    await joinLeague(page);
     await page.getByLabel('Team name').fill('Vault Vixens');
-    await page.getByRole('button', { name: 'Join league' }).click();
+    await page.getByRole('button', { name: 'Save team' }).click();
 
     const guide = page.getByRole('dialog', { name: "You're in Tuesday Tumblers" });
     await expect(guide.getByText('You get 60 seconds.')).toBeVisible();
@@ -76,7 +77,6 @@ for (const kind of ['solo', 'versus', 'duel', 'hard'])
         for (const n of ['Jo', 'Kim', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW']) teams.push(await addTeam(db, league, await addPlayer(db, n)));
         const [join, wait, host] = [await visit(`/join/${league.join_code}`, await addPlayer(db, 'New')), await visit(`/leagues/${teams[1].id}`, teams[1].player), await visit(`/leagues/${league.host.id}`, league.host.player)];
         await expect(join.getByRole('heading', { name: /^Join The/ })).toBeVisible();
-        await join.getByText('Scoring and rules').click();
         for (const p of [wait, host]) await expect(p.getByRole('region', { name: 'Live draft' }).getByText('2 of 4')).toBeVisible({ timeout: 15_000 }); // days ahead, it looks every 10 seconds
         await expect(wait.getByRole('button', { name: 'Gymcord list' })).toHaveCount(kind === 'hard' ? 0 : 1);
         for (const [w, h] of [[320, 568], [360, 740], [390, 844], [768, 1024], [1024, 768], [1440, 900]])
@@ -134,7 +134,7 @@ test('during the draft, the link opens the draft room for players and tells anyo
     const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, autodraft_start_at: await from(db, 600) });
     const jo = await addTeam(db, league, await addPlayer(db, 'Jo'));
     const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Lee'));
-    await late.getByLabel('Team name').fill('Late Landers');
+    await expect(late.getByRole('heading', { name: /^Join / })).toBeVisible();
     const host = await visit(`/leagues/${league.host.id}`, league.host.player);
     await host.getByRole('button', { name: 'Start draft' }).click();
     await host.getByRole('button', { name: 'Start now' }).click();
@@ -142,7 +142,7 @@ test('during the draft, the link opens the draft room for players and tells anyo
 
     const page = await visit(`/join/${league.join_code}`, jo.player);
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
-    await late.getByRole('button', { name: 'Join league' }).click();
+    await joinLeague(late);
     await expect(late.getByText('This league is drafting right now. Try again when the draft is finished.')).toBeVisible();
 });
 

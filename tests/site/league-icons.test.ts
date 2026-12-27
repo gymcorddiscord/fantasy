@@ -1,5 +1,5 @@
 import { addLeague, addPlayer } from '../lib/world.mjs';
-import { expect, pickColors, test } from './fixtures';
+import { expect, pickColors, test, joinLeague } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -38,9 +38,10 @@ test('someone joining sees the icon in their colors and can swap them', async ({
     await addLeague(db, host, { league_icon: 'beam' });
     const { rows } = await db.query('select join_code from leagues where commissioner_id = $1', [host.id]);
     const page = await visit(`/join/${rows[0].join_code}`, await addPlayer(db, 'Friend'));
+    await joinLeague(page);
     await page.getByLabel('Team name').fill('Friend Flyers');
     await pickColors(page, 'Navy', 'Tan');
-    const badge = page.locator('.join-head .league-badge');
+    const badge = page.locator('.team-identity__preview .league-badge');
     await expect(badge).toHaveCSS('color', 'rgb(1, 31, 91)');
     await page.getByRole('button', { name: 'Swap colors' }).click();
     await expect(badge).toHaveCSS('background-color', 'rgb(1, 31, 91)');
@@ -52,5 +53,5 @@ test('someone joining sees the icon in their colors and can swap them', async ({
     await expect(badge).toHaveCSS('color', 'rgb(139, 92, 246)');
     // The button stays on the screen however short it is, and however many colors show.
     await page.setViewportSize({ width: 375, height: 560 });
-    await expect(page.getByRole('button', { name: 'Join league' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Save team' })).toBeInViewport({ ratio: 1 });
 });

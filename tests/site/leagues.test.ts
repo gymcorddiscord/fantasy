@@ -1,5 +1,5 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
-import { expect, pickColors, test } from './fixtures';
+import { expect, pickColors, test, joinLeague } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -22,12 +22,13 @@ test('a host starts a league and a friend joins from the invite link', async ({ 
 
     const theirs = await visit(`/join/${rows[0].join_code}`, friend);
     await expect(theirs.getByRole('heading', { name: 'Join Chalk Club' })).toBeVisible();
+    await joinLeague(theirs);
     await theirs.getByLabel('Team name').fill('Host Hawks');
     await pickColors(theirs, 'Navy', 'Maroon');
-    await theirs.getByRole('button', { name: 'Join league' }).click();
+    await theirs.getByRole('button', { name: 'Save team' }).click();
     await expect(theirs.getByText('That team name is already taken in this league.')).toBeVisible();
     await theirs.getByLabel('Team name').fill('Friendly Flips');
-    await theirs.getByRole('button', { name: 'Join league' }).click();
+    await theirs.getByRole('button', { name: 'Save team' }).click();
     // Straight to the page they wait for the live draft on.
     await expect(theirs.getByText("You're in Chalk Club")).toBeVisible();
     await expect(theirs.getByRole('region', { name: 'Live draft' }).getByText('of 2')).toBeVisible();

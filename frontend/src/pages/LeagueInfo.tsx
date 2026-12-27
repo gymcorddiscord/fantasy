@@ -22,6 +22,7 @@ import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, sync
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
 import { oneEach, poolLabel } from '../lib/draftPool';
+import { LeagueNumbers } from '../components/LeagueRules';
 import { SeePool } from '../components/PoolList';
 import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
@@ -198,20 +199,7 @@ export function LeagueInfo() {
                 </div>
             )}
 
-            <section className="li-numbers" aria-label="League at a glance">
-                <div>
-                    <strong>{league.rosterSize}</strong>
-                    <span>gymnasts per team</span>
-                </div>
-                <div>
-                    <strong>{league.upCount}</strong>
-                    <span>up per event each week</span>
-                </div>
-                <div>
-                    <strong>{league.countScore}</strong>
-                    <span>best scores count per event</span>
-                </div>
-            </section>
+            <LeagueNumbers league={league} />
 
             <div className="li-grid">
                 <section className="li-card">

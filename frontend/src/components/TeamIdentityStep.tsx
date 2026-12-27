@@ -15,6 +15,8 @@ export interface TeamIdentityStepProps {
     teamNameError?: string | null;
     /** Set when the player can't change the name: why. */
     nameLocked?: string;
+    /** The name the team has while the field is empty. */
+    nameUntilThen?: string;
     disabled?: boolean;
     /** Omits the "Set Up Your Team" heading — for reuse in a context (e.g. an
      *  already-titled Team Settings dialog) where that heading would duplicate
@@ -38,6 +40,7 @@ export function TeamIdentityStep({
     leagueIcon,
     teamNameError,
     nameLocked,
+    nameUntilThen,
     disabled,
     hideHeading,
     compact
@@ -80,7 +83,7 @@ export function TeamIdentityStep({
                         <LeagueBadge icon={leagueIcon} color1={colors[0] ?? null} color2={colors[1] ?? null} size="lg" />
                     </span>
                     <div className="team-identity__preview-text">
-                        <strong>{teamName.trim() || 'Your team'}</strong>
+                        <strong>{teamName.trim() || nameUntilThen || 'Your team'}</strong>
                         <span>{colors.length === 2 ? 'How the league icon will look for you' : 'Pick two colors to see the league icon in them'}</span>
                     </div>
                 </div>

@@ -129,8 +129,7 @@ test('a practice draft in a hard mode league never shows stats', async ({ visit,
 test('League info, joining and League settings say it’s on', async ({ visit, db }, info) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z', hard_mode: true });
     const joiner = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Joiner'));
-    await joiner.getByText('Scoring and rules').click();
-    await expect(joiner.getByText('Gymnasts’ stats are hidden until the draft ends', { exact: true })).toBeVisible();
+    await expect(joiner.getByText('Gymnasts’ stats are hidden until the draft ends.', { exact: true })).toBeVisible();
     const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
     const settings = page.getByRole('dialog');
     await settings.getByRole('tab', { name: 'Draft', exact: true }).click();

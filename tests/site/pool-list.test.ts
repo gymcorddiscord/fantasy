@@ -82,8 +82,7 @@ test('a host pastes a list, changes it, and players see who is on it', async ({ 
     await expect(page.getByRole('button', { name: 'See who’s on it' })).toBeVisible();
 
     const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Third'));
-    await late.getByText('Scoring and rules').click();
-    await expect(late.getByText('A list of 33 gymnasts.')).toBeVisible();
+    await expect(late.getByText('A list of 33 gymnasts')).toBeVisible();
     await late.getByRole('button', { name: 'See who’s on it' }).click();
     await expect(late.getByRole('dialog', { name: 'Draft pool' }).getByText(gs[0].name, { exact: true })).toBeVisible();
     await fitsAcross(late);

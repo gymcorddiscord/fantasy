@@ -144,9 +144,8 @@ test('a live draft only offers the pool', async ({ visit, db }, info) => {
 test('an invite to a league its pool can’t grow says it’s full', async ({ visit, db }) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 30, pool_limit: 'freshmen' });
     const page = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Second'));
-    await page.getByText('Scoring and rules').click();
     await expect(page.getByText('Freshmen only')).toBeVisible();
-    await expect(page.getByText('1 of 2', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 of 2 spots taken')).toBeVisible();
     await addTeam(db, league, await addPlayer(db, 'Quick'));
     const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Late'));
     await expect(late.getByText(`${league.name} is full.`)).toBeVisible();
@@ -195,7 +194,6 @@ test('a league with a list of gymnasts shows only those, and says so', async ({ 
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2026-12-30T17:00:00Z', roster_size: 10, up_count: 5, count_score: 3, pool_limit: only });
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 4, 1), ($1, 5, 2)', [league.host.id]);
     const join = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Second'));
-    await join.getByText('Scoring and rules').click();
     await expect(join.getByText('A list of 30 gymnasts')).toBeVisible();
     if (SHOTS) await join.screenshot({ path: `${SHOTS}/${info.project.name}-10-list-join.png` });
 
@@ -288,7 +286,6 @@ test('a host picks schools, and players can see which', async ({ visit, db }, in
     expect((await db.query('select pool_limit from leagues where id = $1', [league.id])).rows[0].pool_limit).toBe('school:Amberly+school:Birchwood+school:Cedarville+school:Dunmore+school:Eastlake');
 
     const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Third'));
-    await late.getByText('Scoring and rules').click();
     await late.getByRole('button', { name: 'See which schools' }).click();
     const which = late.getByRole('dialog', { name: 'Draft pool' });
     await expect(which.locator('dd')).toHaveText(['Amberly', 'Birchwood', 'Cedarville', 'Dunmore', 'Eastlake']);
