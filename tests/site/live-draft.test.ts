@@ -21,6 +21,11 @@ test('two people draft together, start to finish', async ({ visit, db }) => {
         await page.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first().click();
         await page.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
         await expect.poll(picked).toBe(n + 1);
+        // Everyone reads who picked last.
+        if (n === 0) {
+            await expect(hana.locator('.ld-news')).toHaveText(/^You just picked.*[A-Z][a-z]+ [A-Z][a-z]+$/);
+            await expect(jo.locator('.ld-news')).toHaveText(/^(?!You|.* just )\S.* picked.*[A-Z][a-z]+ [A-Z][a-z]+$/);
+        }
     }
     for (const page of [hana, jo]) await expect(page.getByText(/draft (is )?(done|complete|over)|your team/i).first()).toBeVisible();
     expect(await roster(db, league.host)).toHaveLength(5);

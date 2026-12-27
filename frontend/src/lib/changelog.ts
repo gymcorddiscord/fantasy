@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.243', date: '2026-12-27', changes: [
+        'In a live draft, the line about the latest pick is now a sentence, like \u201cYou just picked Ada Dale\u201d.'
+    ] },
     { version: 'v0.3.242', date: '2026-12-27', fixes: [
         'The live draft\u2019s easter egg no longer makes a mistake it could make late in a draft.'
     ] },

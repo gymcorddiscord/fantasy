@@ -742,8 +742,13 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             ) : (
                 <span key={n} className={`ld-news${newPick && last.teamId === myTeamId ? ' ld-settle' : ''}`}>
                     <TeamBadge color1={lastTeam.color1} color2={lastTeam.color2} size="sm" />
-                    {last.teamId === myTeamId ? 'You' : lastTeam.name}
-                    <span className="sr-only">{last.auto && !practice ? 'automatically got' : 'picked'}</span>
+                    {last.teamId === myTeamId ? (
+                        <span>You just picked</span>
+                    ) : (
+                        <>
+                            <span className="ld-news__who">{lastTeam.name}</span> <span>{last.auto && !practice ? 'got' : 'picked'}</span>
+                        </>
+                    )}
                     <SchoolLogo team={lastG.team} size={18} />
                     <strong>
                         {lastG.firstName} {lastG.lastName}
