@@ -6,6 +6,8 @@ import { canAnnounce, fetchLeagueDiscord, useDiscordPosting } from '../lib/disco
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
 import { AnnounceCard, useAnnounceCardClosed } from './AnnounceCard';
+import { DeleteLeagueDialog } from './DeleteLeague';
+import { useToast } from './Toast';
 
 /** On the league's front page until the host posts it or closes it. Only for leagues that draft on the site. */
 export function AnnounceReminder({ membership }: { membership: LeagueMembership }) {
@@ -14,6 +16,8 @@ export function AnnounceReminder({ membership }: { membership: LeagueMembership 
     const season = useSeason();
     const navigate = useNavigate();
     const discordOn = useDiscordPosting();
+    const toast = useToast();
+    const [deleting, setDeleting] = useState(false);
     const [notPosted, setNotPosted] = useState(false);
     const [closed, close] = useAnnounceCardClosed(league.id);
     const mayAsk = discordOn && !closed && user?.id === league.commissionerId && league.draftStyle !== 'previously_drafted' && canAnnounce(league, season.now);
@@ -31,10 +35,25 @@ export function AnnounceReminder({ membership }: { membership: LeagueMembership 
 
     if (!mayAsk || !notPosted) return null;
     return (
-        <AnnounceCard
-            title="Looking for players?"
-            onOpen={() => navigate(`/leagues/${membership.id}/info?settings=announce`)}
-            onDismiss={close}
-        />
+        <>
+            <AnnounceCard
+                title="Looking for players?"
+                onOpen={() => navigate(`/leagues/${membership.id}/info?settings=announce`)}
+                onDismiss={close}
+                onDelete={membership.alone ? () => setDeleting(true) : undefined}
+            />
+            {deleting && (
+                <DeleteLeagueDialog
+                    league={league}
+                    teamCount={1}
+                    alone
+                    onClose={() => setDeleting(false)}
+                    onDeleted={() => {
+                        toast(`${league.name} was deleted`, 'success');
+                        navigate('/home');
+                    }}
+                />
+            )}
+        </>
     );
 }

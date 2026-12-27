@@ -31,7 +31,7 @@ import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
 import { announceLeaguesChanged, LEAGUES_CHANGED, type LeaguesChange } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
-import { DRAFTED, isPreDraft, justDrafted, splitByDraft, UNDRAFTED } from '../lib/predraft';
+import { DRAFTED, EMPTY, groupLeagues, isPreDraft, justDrafted, UNDRAFTED } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
@@ -171,14 +171,15 @@ export function AppHeader() {
         ],
         [myLeagues]
     );
-    // Leagues that haven't drafted come first, under their own heading, with the date of their draft.
-    const { undrafted, drafted } = splitByDraft(myLeagues);
-    const grouped = undrafted.length > 0 && drafted.length > 0;
+    // Leagues with nobody but you come first, then the ones that haven't drafted, each under its own heading.
+    const { empty, undrafted, drafted } = groupLeagues(myLeagues, season.now);
+    const grouped = [empty, undrafted, drafted].filter((g) => g.length > 0).length > 1;
     const headings = new Map<string, string>();
+    if (empty.length > 0) headings.set(String(empty[0].id), EMPTY);
     if (undrafted.length > 0) headings.set(String(undrafted[0].id), UNDRAFTED);
-    if (grouped) headings.set(String(drafted[0].id), DRAFTED);
+    if (grouped && drafted.length > 0) headings.set(String(drafted[0].id), DRAFTED);
     const inMenu = grouped
-        ? [...[...undrafted, ...drafted].map((m) => leagueOptions.find((l) => l.id === String(m.id))!), ...leagueOptions.filter((l) => l.id.startsWith('__'))]
+        ? [...[...empty, ...undrafted, ...drafted].map((m) => leagueOptions.find((l) => l.id === String(m.id))!), ...leagueOptions.filter((l) => l.id.startsWith('__'))]
         : leagueOptions;
     // The design system types teamName as a string but renders it as-is, so a node lets "New", the draft's
     // date and the group's heading sit with the name. Only for its menu: the league sheet and Edit order need the plain name.
@@ -186,7 +187,7 @@ export function AppHeader() {
         if (grouped && l.id === '__order__') return { ...l, leagueName: 'Change the order in each group' };
         const heading = headings.get(l.id);
         const isNew = newLeagues.some((n) => n.id === l.id);
-        const drafting = undrafted.find((m) => String(m.id) === l.id)?.league;
+        const drafting = [...empty, ...undrafted].find((m) => String(m.id) === l.id && isPreDraft(m.league))?.league;
         if (!heading && !isNew && !drafting) return l;
         return { ...l, teamName: (<>{heading && <span className="league-group" data-title={heading} />}{l.teamName}{isNew && <span className="league-new">New</span>}{drafting && <DraftWhen league={drafting} />}</>) as unknown as string };
     });
@@ -214,7 +215,7 @@ export function AppHeader() {
         const at = (m: LeagueMembership) => ids.indexOf(String(m.id));
         setMyLeagues((was) => [...was].sort((a, b) => at(a) - at(b)));
         announceLeaguesChanged();
-        toast(ordering?.needsYou ? 'Order saved. Leagues that need you still come first.' : grouped ? 'Order saved. Leagues that haven\u2019t drafted still come first.' : 'Order saved', 'success');
+        toast(ordering?.needsYou ? 'Order saved. Leagues that need you still come first.' : grouped ? empty.length > 0 ? 'Order saved. Leagues that need players still come first.' : 'Order saved. Leagues that haven\u2019t drafted still come first.' : 'Order saved', 'success');
         setOrdering(null);
     }
 

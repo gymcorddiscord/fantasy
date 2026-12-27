@@ -387,3 +387,30 @@ test('leagues that haven\'t drafted are in their own group', async ({ visit, db,
     await expect(other.getByText('Live League')).toBeVisible();
     await expect(other.locator('.league-sheet__head, .gds-league-switcher__menu .league-group')).toHaveCount(1);
 });
+
+test('a league nobody else has joined is under Needs players, for its host only', async ({ visit, db, isMobile }) => {
+    const me = await addPlayer(db, 'Me');
+    const other = await addPlayer(db, 'Other');
+    const later = new Date(Date.UTC(2027, 1, 20)).toISOString();
+    const settings = { draft_style: 'live', autodraft_start_at: later };
+    const joined = await addLeague(db, me, { name: 'Joined League', ...settings });
+    await addTeam(db, joined, other, 'Someone');
+    const empty = await addLeague(db, me, { name: 'Empty League', ...settings });
+    // The season has begun, so a league that drafted before it isn't looking for players anymore.
+    await addLeague(db, me, { name: 'Started League' });
+    const page = await visit(`/leagues/${empty.host.id}`, me);
+    await expect(page.locator('button.gds-league-switcher')).toHaveAccessibleName(/Empty League/);
+    await openSwitcher(page);
+    const list = async () => ({
+        heads: isMobile ? await sheet(page).getByRole('heading', { level: 4 }).allTextContents() : await page.locator('.gds-league-switcher__menu .league-group').evaluateAll((all) => all.map((h) => h.getAttribute('data-title'))),
+        names: (await page.locator(isMobile ? '.league-sheet__league' : '.gds-league-switcher__menu .gds-league-switcher__item-league').allTextContents()).slice(0, 3)
+    });
+    await expect.poll(list).toEqual({ heads: ['Needs players', 'Draft upcoming', 'Drafted'], names: ['Empty League', 'Joined League', 'Started League'] });
+    await fitsAcross(page);
+    // Someone joins, and it moves.
+    await addTeam(db, empty, other, 'Another');
+    await page.reload();
+    await expect(page.locator('button.gds-league-switcher')).toHaveAccessibleName(/Empty League/);
+    await openSwitcher(page);
+    await expect.poll(async () => (await list()).heads).toEqual(['Draft upcoming', 'Drafted']);
+});

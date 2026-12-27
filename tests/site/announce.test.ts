@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addLeague, addPlayer } from '../lib/world.mjs';
+import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
@@ -107,6 +107,46 @@ test('the Draft page reminds the host until they close it, on every page', async
     await page.goto(`/fantasy/#/leagues/${league.host.id}/info`);
     await expect(page.getByRole('button', { name: 'Preview my Discord post' })).toBeVisible();
     await expect(card).toHaveCount(0);
+});
+
+test('a host alone in the league can delete it from the card, until someone joins', async ({ visit, db }) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'Quiet League', draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() });
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    const card = page.getByRole('region', { name: 'Looking for players?' });
+    const link = card.getByRole('button', { name: 'Delete league' });
+    await expect(link).toBeVisible();
+    await fitsAcross(page);
+
+    const guest = await addTeam(db, league, await addPlayer(db, 'Guest'), 'Guest Team');
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect(link).toHaveCount(0);
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/info`);
+    await expect(card).toBeVisible();
+    await expect(link).toHaveCount(0);
+
+    await db.query('delete from league_members where id = $1', [guest.id]);
+    await page.goto(`/fantasy/#/leagues/${league.host.id}`);
+    await page.reload();
+    await link.click();
+    const dialog = page.getByRole('dialog', { name: 'Delete Quiet League?' });
+    await expect(dialog).toContainText('Nobody else has joined');
+    // Backing out leaves them where they were.
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(link).toBeVisible();
+    await popupsClosed(page);
+    await link.click();
+    await expect(dialog.getByRole('button', { name: 'Delete league' })).toBeDisabled();
+    await dialog.getByLabel('Type the league name to delete it').fill('quiet league');
+    // Someone joins while the pop-up is open: nothing is deleted.
+    const late = await addTeam(db, league, await addPlayer(db, 'Late'), 'Late Team');
+    await dialog.getByRole('button', { name: 'Delete league' }).click();
+    await expect(dialog).toContainText('Someone just joined this league.');
+    await db.query('delete from league_members where id = $1', [late.id]);
+    await dialog.getByRole('button', { name: 'Delete league' }).click();
+    await expect(page.getByText('Quiet League was deleted')).toBeVisible();
+    expect((await db.query('select 1 from leagues where id = $1', [league.id])).rows).toEqual([]);
 });
 
 /** Writes down every guide or tour that opens from here on, also one that's only there for a moment. */
