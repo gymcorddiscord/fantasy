@@ -32,6 +32,8 @@ import { syncDiscord } from '../lib/discord';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { DraftListPaste } from '../components/DraftListPaste';
+import { useClubHighs } from '../lib/clubHighs';
+import { contributors, helpWanted, LEAST_SCORES, pickHelp, saveHelpWanted, TOP_AT_SCHOOL, type PickHelp } from '../lib/pickHelp';
 import { AddedSpot, DraftRow, rankRoom, useListView, useRowActions } from '../components/DraftListDialog';
 import { DraftIcon } from '../components/DraftIcons';
 import { DraftPlayers, DraftRules } from '../components/DraftLobby';
@@ -81,6 +83,8 @@ const BESIDE_TABS = (['pick', 'list', 'teams'] as const).map((v) => TABS.find((t
 interface Setup {
     membership: LeagueMembership | null;
     pool: Gymnast[];
+    /** Every gymnast, also the ones this league can't draft. */
+    everyone: Gymnast[];
     myTeamId: number;
     upCount: number;
     countScore: number;
@@ -186,6 +190,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
             setSetup({
                 membership: m,
                 pool,
+                everyone,
                 myTeamId: m ? m.id : YOU_SAMPLE,
                 upCount: m?.league.upCount ?? 10,
                 countScore: m?.league.countScore ?? 5,
@@ -521,6 +526,39 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     /** Everyone on your draft list you could still pick. */
     const myOpenList = useMemo(() => s.list.filter((id) => byId.has(id) && !taken.has(id) && !fullSchools.has(byId.get(id)!.team.id)), [s.list, byId, taken, fullSchools]);
 
+    // What each gymnast on your list would do for your team. Phones show her scores there instead.
+    const canHelp = beside && live && !statsHidden;
+    const [wanted, setWanted] = useState(helpWanted);
+    const helping = canHelp && wanted && s.list.length > 0;
+    const clubHighs = useClubHighs(helping);
+    const byClub = choice.by === 'club';
+    const [regular, setRegular] = useState<Set<string> | null>(null);
+    useEffect(() => {
+        if (!helping || byClub || regular) return;
+        let cancelled = false;
+        api.eventsWithScores(LEAST_SCORES).then(
+            (r) => !cancelled && setRegular(r),
+            () => !cancelled && toast('That didn’t load. Click the sparkle off and on to try again.', 'warning')
+        );
+        return () => {
+            cancelled = true;
+        };
+    }, [helping, byClub, regular, toast]);
+    const canScore = useMemo(() => (regular ? contributors(setup.everyone, regular) : null), [regular, setup.everyone]);
+    const helpFor = useMemo(
+        () =>
+            helping && (byClub || canScore)
+                ? pickHelp(s.list.flatMap((id) => byId.get(id) ?? []), myPicks, {
+                      countScore,
+                      by: choice.by,
+                      scores: choice.scores,
+                      level10: (id) => (clubHighs.get(id)?.level === '10' ? clubHighs.get(id)!.aa : null),
+                      canScore: byClub ? null : canScore
+                  })
+                : null,
+        [helping, byClub, canScore, s.list, byId, myPicks, countScore, choice.by, choice.scores, clubHighs]
+    );
+
     // A little celebration. Once per team, or at the end of each practice draft.
     const wasLive = useRef(false);
     useEffect(() => {
@@ -809,6 +847,11 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const listPanel = (
         <MyList
             compact={beside}
+            helpFor={helpFor}
+            helpOn={wanted}
+            everyoneCounts={byClub}
+            onHelp={canHelp ? (on) => { setWanted(on); saveHelpWanted(on); } : undefined}
+            countScore={countScore}
             pasteText={pasteText}
             onPasteText={setPasteText}
             list={s.list}
@@ -1256,6 +1299,11 @@ const LIST_SHOWN = 30;
 /** Your ranked list, reordered the same way as on the Draft tab. Drafted gymnasts drop off it as the draft goes on. */
 function MyList({
     compact,
+    helpFor,
+    helpOn,
+    everyoneCounts,
+    onHelp,
+    countScore,
     pasteText,
     onPasteText,
     list,
@@ -1275,6 +1323,14 @@ function MyList({
 }: {
     /** In the narrow column beside the draft pool. */
     compact: boolean;
+    helpOn: boolean;
+    /** No rule about who's likely to count: this league goes by Level 10 scores. */
+    everyoneCounts: boolean;
+    /** Turns it on or off. Not set where it can't be shown. */
+    onHelp?: (on: boolean) => void;
+    /** What each gymnast would do for your team, or null while that isn't shown. */
+    helpFor: Map<number, PickHelp> | null;
+    countScore: number;
     pasteText: string;
     onPasteText: (text: string) => void;
     list: number[];
@@ -1313,6 +1369,8 @@ function MyList({
     const gymnasts = useMemo(() => ids.flatMap((id) => byId.get(id) ?? []), [ids, byId]);
     const view = useListView(gymnasts);
     const shown = view.rows.slice(0, limit);
+    // One event, or another score, has its own number in the row.
+    const help = view.event === 'all' && !shown.some((r) => r.stats) ? helpFor : null;
     const name = (id: number) => `${byId.get(id)?.firstName} ${byId.get(id)?.lastName}`;
 
     function moveTo(from: number, to: number) {
@@ -1409,6 +1467,12 @@ function MyList({
                         On your turn, the site picks the top gymnast left on your draft list. If your list is empty, you get {siteChoice(poolLimit, statsHidden)}.
                         {!practice && ' It also turns on if you miss two turns in a row.'}
                     </HelpTip>
+                    {/* An easter egg: nothing on screen says what it does until it's on. */}
+                    {onHelp && !pasting && gymnasts.length > 0 && (
+                        <button type="button" className="ld-sparkle" aria-pressed={helpOn} aria-label="Show what she adds to your team" onClick={() => onHelp(!helpOn)}>
+                            <DraftIcon name={helpOn ? 'sparkleFilled' : 'sparkle'} size={20} />
+                        </button>
+                    )}
                 </span>
             </div>
             {!pasting && hidden > 0 && gymnasts.length > 0 && <p className="ld-hidden">{hidden} hidden, one gymnast per school</p>}
@@ -1446,10 +1510,10 @@ function MyList({
                     {(!compact || gymnasts.length > 12) && view.box}
                     {bar}
                     {view.none}
-                    {view.event === 'all' && <EventHeads gymnasts={shown.map((r) => r.g)} />}
+                    {view.event === 'all' && !help && <EventHeads gymnasts={shown.map((r) => r.g)} />}
                     <ol className="dls__list ld-mylist" ref={olRef} style={rankRoom(gymnasts.length)}>
                         {shown.map(({ g, index, stats }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} canPick={onPick ? 'now' : 'later'} actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} event={view.event} stats={stats} canDrag={!view.arranged} logoOnly help={help?.get(g.id)} canPick={onPick ? 'now' : 'later'} actions={actions} />
                         ))}
                     </ol>
                 </>
@@ -1458,6 +1522,12 @@ function MyList({
                 <button type="button" className="dls__more" onClick={() => setLimit((x) => x + 60)}>
                     Show more ({view.rows.length - limit} left)
                 </button>
+            )}
+            {!pasting && help && (
+                <p className="ld-adds__about">
+                    The number is how much your team’s scoring potential would go up if you drafted her. “Fills VT” means your team doesn’t have {countScore} vault {countScore === 1 ? 'score' : 'scores'} yet.
+                    {!everyoneCounts && ` An event only counts if a gymnast had ${LEAST_SCORES} or more scores there last season and one of the ${TOP_AT_SCHOOL} best averages at her school. That goes for your own team here too, so the scoring potential on the Team tab can be different.`}
+                </p>
             )}
         </div>
     );

@@ -50,6 +50,10 @@ export const RELEASES: Release[] = [
     ], fixes: [
         'On a computer, clicking the arrow beside the week again and again no longer stops partway.'
     ] },
+    { version: 'v0.3.233', date: '2026-12-27', changes: [
+        'In a live draft on a computer, your draft list shows each gymnast\u2019s score on every event.',
+        'There\u2019s an easter egg in the live draft. It only shows on a computer, and not in hard mode.'
+    ] },
     { version: 'v0.3.232', date: '2026-12-27', changes: [
         'Pop-ups ease in instead of appearing all at once.',
         'On Lineups, a check draws itself when you put someone up, and the count pulses when an event fills up.',

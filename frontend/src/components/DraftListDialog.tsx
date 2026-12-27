@@ -6,6 +6,7 @@ import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddG
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { EventAverages } from './EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine, hasScores } from '../pages/Trades';
+import type { PickHelp } from '../lib/pickHelp';
 import { useClubHighs } from '../lib/clubHighs';
 import { Event, EVENTS } from '../lib/lineups';
 import { compareStats, needsSeasonStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
@@ -164,7 +165,7 @@ export function useRowActions(actions: RowActions): RowActions {
 }
 
 /** One gymnast on the list. `at` is the row's place on screen, which differs from `index` in a search, filter or sort. */
-export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, canDrag, canPick, actions }: { g: Gymnast; index: number; at: number; /** Show only this event's score. */ event?: 'all' | Event; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; actions: RowActions }) {
+export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, canDrag, logoOnly, help, canPick, actions }: { g: Gymnast; index: number; at: number; /** Show only this event's score. */ event?: 'all' | Event; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** On a computer in the live draft: what she'd do for your team. */ help?: PickHelp; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; actions: RowActions }) {
     return (
         <li>
             {canDrag && (
@@ -189,7 +190,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, event, stats, can
                 name={fullName(g)}
                 onMove={(to, byKeyboard) => actions.move(index, to - 1, byKeyboard ? `li:nth-child(${at + 1}) .dl-rank` : undefined)}
             />
-            <GymnastLine g={g} event={event} stats={stats} onOpen={actions.open} aaTotal injuryIcon />
+            <GymnastLine g={g} event={event} stats={stats} onOpen={actions.open} aaTotal injuryIcon logoOnly={logoOnly} help={help} />
             {canPick && (
                 <Button className={`ld-mini${canPick === 'now' ? '' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft

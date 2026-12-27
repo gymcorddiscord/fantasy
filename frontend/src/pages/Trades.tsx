@@ -51,6 +51,7 @@ export const ContribContext = createContext<Map<number, number>>(new Map());
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { DraftIcon } from '../components/DraftIcons';
 import { injuryLabel } from '../lib/injury';
+import type { PickHelp } from '../lib/pickHelp';
 import { DRAFT_ROOM_FILTER, DRAFT_SORTS, hiddenByInjury, InjuredButton, InjuredMatches, passesPoolFilter, PoolFilters, type PoolSort } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useDialogFeedback } from '../components/DialogFeedback';
@@ -108,7 +109,7 @@ function averageLabel(g: Gymnast, event: EventPick): ReactNode {
     return avg == null ? null : withUnit((Math.round(avg * 100 + 1e-6) / 100).toFixed(2), 'AVG');
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, logoOnly, stats }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** Shown in place of her averages. */ stats?: RowStats; }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, logoOnly, stats, help }: { g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** Shown in place of her averages. */ stats?: RowStats; /** Shown under her name instead of her school and all-around. */ help?: PickHelp; }) {
     const contrib = useContext(ContribContext);
     const statsHidden = useStatsHidden();
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
@@ -160,16 +161,22 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                     {injuryIcon && injured && <span className="sr-only">Injured</span>}
                     {listed && <span className="sr-only">On your draft list</span>}
                 </span>
-                {statsHidden ? (
+                {help ? (
+                    <span className="tr-g__sub ld-adds">
+                        {help.adds != null && <span className="ld-adds__n">+{help.adds.toFixed(2)}</span>}
+                        <span className="ld-adds__why">{help.note}</span>
+                    </span>
+                ) : statsHidden ? (
                     <span className="tr-g__sub tr-g__sub--who">
-                        <span className="tr-g__hidden-school">{g.team.shortName}{classLabel(g) && ' · '}</span>
+                        {!logoOnly && <span className="tr-g__hidden-school">{g.team.shortName}{classLabel(g) && ' · '}</span>}
                         {classLabel(g)}
                         {injured && !injuryIcon && <span className="tr-inj"> · injured</span>}
                     </span>
                 ) : (
                 <span className="tr-g__sub">
                     {about.length > 0 && <span className="tr-g__school">{about.join(' · ')}</span>}
-                    {event !== 'all' && events.length > 0 && ` · ${events.length === 4 ? 'AA' : events.join(' ')}`}
+                    {event !== 'all' && events.length > 0 && `${about.length > 0 ? ' · ' : ''}${events.length === 4 ? 'AA' : events.join(' ')}`}
+                    {logoOnly && about.length === 0 && event === 'all' && !stats && !columns && avg == null && `No ${AVERAGES_SEASON} scores`}
                     {event === 'all' && (total != null || (g.events.allAround && !stats)) && (
                         <span className="tr-g__aa">
                             {about.length > 0 && <span className="tr-g__dot"> · </span>}AA{total != null && ` ${(Math.round(total * 100 + 1e-6) / 100).toFixed(2)}`}
@@ -181,7 +188,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                 {pts != null && <span className="tr-g__sub tr-pts">{pts > 0 ? `${fmtScore(pts)} points for your team` : 'No points for your team yet'}</span>}
             </span>
             {tag}
-            {statsHidden ? null : columns ? (
+            {statsHidden || help ? null : columns ? (
                 <span className="tr-g__evs" aria-label={stats ? (stats.unit ? `Event scores: ${stats.unit}` : 'Level 10 highs') : 'Event averages'}>
                     {evScores.map(([e, v]) => (
                         <span key={e} className={`tr-g__ev tr-g__ev--${e}`}>
