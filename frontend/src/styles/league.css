@@ -325,6 +325,13 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dl-list .tr-g__dot { display: none; }
 .dl-list .tr-g__evs { grid-area: 2 / 3; }
 .dl-list .tr-g__evv { font-size: 12px; }
+/* Filtered to one event, there are no columns: her score sits right of her name and school, like on the Draft tab. */
+.dl-rows--one .tr-g.tr-g { display: flex; }
+.dl-rows--one .tr-g .tr-g__text { display: flex; }
+.dl-rows--one .tr-g .tr-g__sub { display: block; }
+.dl-rows--one .tr-g .tr-g__avg { display: inline; }
+.dl-rows--one .tr-g__unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dl-rows .tr-g__club .tr-g__avg { display: inline; } /* Her only score: it isn't in the columns. */
 /* Both leave room for a scroll bar, so the letters stay over their scores. */
 .dl-list .ev-heads { overflow: hidden; scrollbar-gutter: stable; }
 .dl-list .dl-rows { scrollbar-gutter: stable; }
