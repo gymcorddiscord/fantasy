@@ -971,3 +971,21 @@
 /* The lines between rows start under the title, like the dots. */
 .gymnast-order:not(.league-sheet) .dl-rows li { position: relative; border-bottom: 0; }
 .gymnast-order:not(.league-sheet) .dl-rows li::after { content: ''; position: absolute; left: 12px; right: 0; bottom: 0; border-top: 1px solid var(--border-subtle); }
+
+/* ---- computers: when it locks and the week's total share the toolbar's row ---- */
+@media (min-width: 761px) {
+    .lu .lu-toolbar .lu-ribbon { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+    .lu .lu-toolbar__note + .lu-ribbon .lu-ribbon__state { padding-left: 12px; border-left: 1px solid var(--border-default); }
+    .lu .lu-toolbar .lu-ribbon__score { flex-direction: row; align-items: baseline; gap: 8px; font-size: 24px; }
+    .lu .lu-toolbar .lu-ribbon__score-label { margin: 0; letter-spacing: 0; text-transform: none; font-size: 14px; }
+    .lu .lu-legend { margin-left: -5px; padding: 0; border: 0; background: none; }
+    .lu-legend__item { padding-left: 0; }
+}
+/* Projected goes under Gymnast, like the counts under each event, with room for its change at every width. */
+@media (min-width: 761px) {
+    .lu-head-name { flex-direction: column; align-items: flex-start; gap: 0; }
+    .lu-head-name .lu-proj { margin: 0; }
+    .lu-matrix thead th { box-shadow: inset 0 -1px var(--border-default); }
+    /* Full event: fainter than a free box, but still a box. */
+    .lu-pick--disabled:not(.lu-pick--on) .lu-pick__box { opacity: 0.65; }
+}

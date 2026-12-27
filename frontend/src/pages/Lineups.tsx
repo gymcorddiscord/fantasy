@@ -169,6 +169,8 @@ export function Lineups() {
     const season = useSeason();
     const toast = useToast();
     const isMobile = useMediaQuery(MOBILE_QUERY);
+    /** Small computer windows: the names share the row with four events, so the logo stands in for the school. */
+    const narrow = useMediaQuery('(max-width: 1000px)');
     useStickyOffset();
 
     const parsedWeek = weekParam ? Number(weekParam) : NaN;
@@ -732,6 +734,30 @@ export function Lineups() {
     const ownOrder = isMobile && isOwnTeam && !results && myOrder;
     const sortBy = (key: SortKey) => setSortKey((cur) => (cur === key ? 'custom' : key));
 
+    // The key only explains marks that are on the page: nothing is "not in yet" once a week is final.
+    const marksShown = new Set<string>();
+    if (results)
+        for (const { gymnast } of roster)
+            for (const e of EVENTS) {
+                const cell = results.cells.get(cellKey(gymnast.id, e));
+                if (cell) marksShown.add(cell.state);
+                else if (selections.get(gymnast.id)?.has(e)) marksShown.add(notInYet(gymnast, e) ? 'pending' : 'dnc');
+            }
+    const weekRibbon = (
+        <WeekRibbon
+            season={season.season}
+            week={viewedWeek}
+            status={status}
+            results={results}
+            upCount={upCount}
+            counts={counts}
+            showSave={editable}
+            isMobile={isMobile}
+            saving={saving}
+            savedAt={savedAt}
+        />
+    );
+
     return (
         <main className={`page page--wide lu${isMobile ? ' lu--mobile' : ''}`}>
             <h1 className="sr-only">Lineups, {viewing.teamName}</h1>
@@ -757,20 +783,7 @@ export function Lineups() {
                 </p>
             )}
 
-            {!(isPreDraft(league) && roster.length === 0) && (
-                <WeekRibbon
-                    season={season.season}
-                    week={viewedWeek}
-                    status={status}
-                    results={results}
-                    upCount={upCount}
-                    counts={counts}
-                    showSave={editable}
-                    isMobile={isMobile}
-                    saving={saving}
-                    savedAt={savedAt}
-                />
-            )}
+            {!(isPreDraft(league) && roster.length === 0) && (isMobile || roster.length === 0) && weekRibbon}
             {filledEvents.length > 0 && <p className="lu-filled">{filledNote(filledEvents)}</p>}
 
             {roster.length === 0 && inactive.of(viewing.id)?.removed ? (
@@ -812,6 +825,7 @@ export function Lineups() {
                                 {(allLastSeason || metric === 'nqs') && <span>Last season</span>}
                             </span>
                         )}
+                        {!isMobile && weekRibbon}
                         <div className="lu-toolbar__end">
                             {/* Open weeks have it in the menu. */}
                             {results && isOwnTeam &&
@@ -850,14 +864,14 @@ export function Lineups() {
                         </div>
                     </div>
 
-                    {results &&
+                    {marksShown.size > 0 &&
                         (isMobile ? (
                             <details className="lu-marks">
                                 <summary>What the marks mean</summary>
-                                <Legend countScore={countScore} highlight={highlight} onHighlight={setHighlight} />
+                                <Legend countScore={countScore} shown={marksShown} highlight={highlight} onHighlight={setHighlight} />
                             </details>
                         ) : (
-                            <Legend countScore={countScore} highlight={highlight} onHighlight={setHighlight} />
+                            <Legend countScore={countScore} shown={marksShown} highlight={highlight} onHighlight={setHighlight} />
                         ))}
 
                     {hiddenPicks && <p className="lu-hidden-note">You can see their Week {viewedWeek} lineup once it locks, {formatLock(lockAt(season.season, viewedWeek))}.</p>}
@@ -888,7 +902,7 @@ export function Lineups() {
                             ownOrder={ownOrder}
                         />
                     ) : (
-                        <div className={`lu-matrix-card${highlight ? ` lu-matrix-card--hl lu-matrix-card--hl-${highlight}` : ''}`}>
+                        <div className={`lu-matrix-card${highlight && marksShown.has(highlight) ? ` lu-matrix-card--hl lu-matrix-card--hl-${highlight}` : ''}`}>
                             <table className="lu-matrix">
                                 <thead>
                                     <tr>
@@ -942,7 +956,7 @@ export function Lineups() {
                                                                 </span>
                                                                 <StatusIcons gymnast={g} status={st} />
                                                             </span>
-                                                            <MeetLine gymnast={g} status={st} />
+                                                            <MeetLine gymnast={g} status={st} logoOnly={narrow} />
                                                         </button>
                                                     </div>
                                                 </td>
@@ -1221,7 +1235,8 @@ function WeekRibbon(props: {
     return (
         <section className={`lu-ribbon lu-ribbon--${status}${urgent ? ' lu-ribbon--urgent' : ''}`}>
             <div className="lu-ribbon__state">
-                {status === 'open' ? (
+                {/* The header already says the week is over; computers leave it at that. */}
+                {status === 'final' && !isMobile ? null : status === 'open' ? (
                     <span>
                         Locks {formatLock(lock)} ·{' '}
                         <span className="lu-left">
@@ -1415,8 +1430,8 @@ function PickCell(props: {
     );
 }
 
-function Legend({ countScore, highlight, onHighlight }: { countScore: number; highlight: string | null; onHighlight: (s: string | null) => void }) {
-    const items: { key: string; label: string }[] = [
+function Legend({ countScore, shown, highlight, onHighlight }: { countScore: number; shown: Set<string>; highlight: string | null; onHighlight: (s: string | null) => void }) {
+    const all: { key: string; label: string }[] = [
         { key: 'counted', label: `Up, counted (top ${countScore})` },
         { key: 'missed', label: 'Not up, would have counted' },
         { key: 'dropped', label: `Up, not in the top ${countScore}` },
@@ -1424,6 +1439,7 @@ function Legend({ countScore, highlight, onHighlight }: { countScore: number; hi
         { key: 'pending', label: 'Up, score still to come' },
         { key: 'dnc', label: 'Up, didn’t compete (0)' }
     ];
+    const items = all.filter((i) => shown.has(i.key));
     return (
         <div className="lu-legend" role="group" aria-label="What the marks mean">
             {items.map((i) => (

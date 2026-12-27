@@ -41,6 +41,15 @@ export const RELEASES: Release[] = [
         'Leagues you host that nobody else has joined yet are under \u201cNeeds players\u201d in your league list.',
         'While you\u2019re the only one in a league, you can delete it from the \u201cLooking for players?\u201d card.'
     ] },
+    { version: 'v0.3.234', date: '2026-12-27', changes: [
+        'On a computer, the top bar and every league page now line up at one width, so nothing spreads out on a big monitor.',
+        'More of your roster fits on Lineups on a computer. The lock time or the week\u2019s total moved up beside the menu.',
+        'On Lineups, the list of what the marks mean only shows the marks you can see.'
+    ], designFixes: [
+        'In a small computer window, Projected no longer runs into the Vault column, and your league\u2019s name has room at the top.'
+    ], fixes: [
+        'On a computer, clicking the arrow beside the week again and again no longer stops partway.'
+    ] },
     { version: 'v0.3.232', date: '2026-12-27', changes: [
         'Pop-ups ease in instead of appearing all at once.',
         'On Lineups, a check draws itself when you put someone up, and the count pulses when an event fills up.',
