@@ -436,6 +436,7 @@ export function filterGymnasts(
 const METRIC_COLUMNS =
     'gymnast_id, event, average_score, median_score, most_recent_score, high_score, avg_home_score, avg_away_score, rolling3_score';
 
+let regularEvents: Promise<Set<string>> | null = null;
 let everyonesMetrics: Promise<Record<number, Record<Category, MetricSet>>> | null = null;
 
 function toMetrics(rows: any[]): Record<number, Record<Category, MetricSet>> {
@@ -535,6 +536,28 @@ export const api = {
             });
         }
         return everyonesMetrics;
+    },
+
+    /** The events each gymnast had at least `least` scores on last season, as `id:event`. */
+    eventsWithScores: (least: number): Promise<Set<string>> => {
+        regularEvents ??= fetchAllPages(
+            (from, to) =>
+                supabase
+                    .from('gymnast_event_season_metrics')
+                    .select('gymnast_id, event')
+                    .eq('season_year', AVERAGES_SEASON)
+                    .neq('event', 'aa')
+                    .gte('meet_count', least)
+                    .order('gymnast_id')
+                    .order('event')
+                    .range(from, to),
+            2
+        ).then((rows) => new Set(rows.map((r) => `${r.gymnast_id}:${r.event}`)));
+        // A failed load must not be remembered.
+        regularEvents.catch(() => {
+            regularEvents = null;
+        });
+        return regularEvents;
     },
 
     submitFeedback: async (pagePath: string, message: string): Promise<{ ok: true }> => {

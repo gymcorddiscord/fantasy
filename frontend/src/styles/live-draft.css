@@ -162,9 +162,23 @@
 /* Scrolls inside the panel's padding, so a scroll bar that always shows stays clear of the round corners. */
 .ld-side__in { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 14px; scrollbar-width: thin; scrollbar-color: var(--border-default) transparent; }
 .ld--picking .ld-side { max-height: calc(100dvh - var(--test-banner-h, 0px) - var(--ld-pin-h, 0px) - 92px); }
-/* The pool has every score, so here a row is just the name, school and all-around. */
-.ld-side :is(.ev-heads, .tr-g__evs, .ld-mini--later) { display: none; }
+/* The pool has every score, so on the Team tab here a row is just the name, school and all-around. */
+.ld-side :is(.ld-roster .ev-heads, .ls-order .tr-g__evs, .ld-mini--later) { display: none; }
+/* Your list has each event's score under her name, as on phones. */
+.ld-side .ld-listpanel .ev-heads, .ld-side .ld-mylist .tr-g__evs { grid-template-columns: repeat(4, 2.3rem); gap: 5px; }
+.ld-side .ld-listpanel .ev-heads { top: 0; padding: 4px var(--ld-end) 2px 0; margin: -4px 0 -10px; background: var(--bg-1); }
+.ld-side .ld-mylist .tr-g:has(.tr-g__evs) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 8px; }
+.ld-side .ld-mylist .tr-g:has(.tr-g__evs) > :first-child { grid-row: 1 / 3; }
+.ld-side .ld-mylist .tr-g:has(.tr-g__evs) .tr-g__aa { display: none; }
+.ld-side .ld-mylist .tr-g__evs { grid-area: 2 / 2; justify-self: end; margin-right: 4px; }
+/* A little narrower, so the scores fit. */
+.ld-side .ld-mylist .dl-rank { width: calc(var(--digits, 2) * 1ch + 10px); }
+.ld-side .ld-mylist li > input[type='text'].dl-rank.dl-rank--edit { margin-right: -3px; }
+.ld-side .ld-mylist .tr-g__evv { font-size: 12px; }
 .ld-side .ld-panel { gap: 10px; }
+/* Past the X, or the Draft button on your turn. */
+.ld-side .ld-listpanel { --ld-end: 52px; }
+.ld-side .ld-listpanel--pick { --ld-end: 62px; }
 .ld-side .tr-card__head { flex-wrap: wrap; row-gap: 0; margin: 0; }
 .ld-side .tr-card__head:has(> .ld-teampick) { row-gap: 8px; }
 .ld-side .ld-listlinks { gap: 0 16px; margin: 0 0 0 auto; }
@@ -563,3 +577,16 @@ button.st__team { cursor: pointer; }
     .draft-page--live :is(.gs-card, .ac) { padding-block: 16px; }
     .dw .lw-players { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* What each gymnast on your list would do for your team */
+.ld-side .ld-adds { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.ld-adds__n { flex: none; min-width: 46px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.ld-adds__why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The easter egg, at the right end of Autopick's row. What it shows is explained under the list. */
+.ld-sparkle { display: grid; place-items: center; width: 36px; height: 44px; margin: 0 -8px 0 auto; padding: 0; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
+.ld-adds__about { margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: var(--text-secondary); }
+.ld-sparkle:hover, .ld-sparkle[aria-pressed='true'] { color: var(--text-primary); }
+@media (prefers-reduced-motion: no-preference) {
+    .ld-sparkle[aria-pressed='true'] svg { animation: ld-sparkle 0.35s ease-out; }
+}
+@keyframes ld-sparkle { from { transform: scale(0.6) rotate(-30deg); } 60% { transform: scale(1.2); } to { transform: none; } }
