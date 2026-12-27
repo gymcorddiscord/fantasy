@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.238', date: '2026-12-27', changes: [
+        'In a live draft, the top bar is yellow when you\u2019re up next. It still turns green when it\u2019s your pick.'
+    ] },
     { version: 'v0.3.237', date: '2026-12-27', changes: [
         'League hosts hear a ding when the countdown to their live draft ends, if the Draft tab is open. Drafts still wait for the host to start them.'
     ] },

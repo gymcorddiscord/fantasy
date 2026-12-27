@@ -812,7 +812,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             : until === 1
               ? "You're up next"
               : `You're up in ${until} picks`;
-    /** Green on your turn, and a softer green right before it. */
+    /** Green on your turn, and yellow right before it. */
     const turnClass = paused || prep ? '' : myTurn ? ' ld-top--you' : playing && until === 1 ? ' ld-top--next' : '';
     const newsLine = draft.offline
         ? 'Connection lost. Trying again.'
