@@ -366,7 +366,7 @@ test('both sides show while you pick, with what each teammate still needs', asyn
     await mixed(page);
     await page.reload();
     for (let i = 0; i < 3; i++) await db.query('select live_draft_autopick($1)', [league.id]);
-    const line = page.getByRole('button', { name: /^(Potential|By NQS|By high)/ });
+    const line = page.getByRole('button', { name: /^(Potential|By NQS|By median|By high)/ });
     await expect(line).toContainText(/Sun Team .*Moon Team /);
     await fitsAcross(page);
     await line.click();
@@ -383,6 +383,14 @@ test('both sides show while you pick, with what each teammate still needs', asyn
     await expect(total).not.toHaveText(average);
     // The line up top and the total always agree.
     await expect(line).toContainText(await total.innerText());
+    await page.locator('.sp__by button').first().click();
+    await page.getByRole('option', { name: 'Median' }).click();
+    await expect(page.getByText(/medians from 2026/)).toBeVisible();
+    // Phones hide the line while the page is scrolled down.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(line).toContainText('By median');
+    await expect(line).toContainText(await total.innerText());
+    await fitsAcross(page);
     await page.locator('.sp__by button').first().click();
     await page.getByRole('option', { name: 'Season high' }).click();
     await expect(page.getByText(/season highs from 2026/)).toBeVisible();

@@ -8,26 +8,27 @@ import { collegeEvents, type SeasonStats } from './poolStats';
  * The scores a team's potential can be worked out from. College scores are from last season. 'club' is a freshman's
  * best Level 10 scores, for leagues of freshmen. Elsewhere they're only added to college scores in a picture, when someone asks for it (withClubHighs).
  */
-export type PotentialScore = 'average' | 'nqs' | 'high' | 'club';
+export type PotentialScore = 'average' | 'nqs' | 'median' | 'high' | 'club';
 /** Null: she doesn't have one. Undefined: nobody knows what she competes. */
 export type EventScores = (g: Gymnast) => Record<Event, number | null | undefined>;
 
-export const POTENTIAL_SCORES: Record<PotentialScore, { label: string; /** In a row of four buttons on a phone. */ short?: string; /** After "Scoring potential". */ by: string; /** Before both sides' totals, where it's tight. */ sides: string; one: string; /** After "No", in an empty spot of the picture. */ none?: string; many: string }> = {
+export const POTENTIAL_SCORES: Record<PotentialScore, { label: string; /** In a row of four or five buttons on a phone. */ short?: string; /** After "Scoring potential". */ by: string; /** Before both sides' totals, where it's tight. */ sides: string; one: string; /** After "No", in an empty spot of the picture. */ none?: string; many: string }> = {
     average: { label: 'Average', by: 'by average', sides: 'Potential', one: 'average', many: 'averages' },
     nqs: { label: 'NQS', by: 'by NQS', sides: 'By NQS', one: 'NQS', many: 'NQS' },
-    high: { label: 'Season high', by: 'by season high', sides: 'By high', one: 'season high', many: 'season highs' },
+    median: { label: 'Median', by: 'by median', sides: 'By median', one: 'median', many: 'medians' },
+    high: { label: 'Season high', short: 'High', by: 'by season high', sides: 'By high', one: 'season high', many: 'season highs' },
     club: { label: 'Level 10 high', short: 'Level 10', by: 'by Level 10 high', sides: 'By Level 10', one: 'Level 10 high', none: 'score', many: 'Level 10 highs' }
 };
 
 const averages: EventScores = (g) => g.eventAverages;
 
-const COLLEGE: PotentialScore[] = ['average', 'nqs', 'high'];
+const COLLEGE: PotentialScore[] = ['average', 'nqs', 'median', 'high'];
 /** The scores a league can choose from, the one to start with first. Freshmen have no college scores until one of them redshirts. */
 export const potentialScores = (limit: PoolLimit, gymnasts: Gymnast[]): PotentialScore[] =>
     freshmenOnly(limit) ? ['club', ...(gymnasts.some((g) => EVENTS.some((e) => g.eventAverages[e] != null)) ? COLLEGE : [])] : COLLEGE;
 
 const NOT_KNOWN = { vault: undefined, bars: undefined, beam: undefined, floor: undefined };
-/** What each gymnast's events count as. Season highs come from `season` (useSeasonStats or api.allScoreMetrics) and Level 10 highs from `clubHighs`. */
+/** What each gymnast's events count as. Medians and season highs come from `season` (useSeasonStats or api.allScoreMetrics) and Level 10 highs from `clubHighs`. */
 export function eventScores(by: PotentialScore, season: SeasonStats | null = null, clubHighs?: ReadonlyMap<number, ClubHighs>): EventScores {
     if (by === 'average') return averages;
     if (by !== 'club') return (g) => collegeEvents(g, by, season);

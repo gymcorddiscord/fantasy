@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.244', date: '2026-12-27', changes: [
+        'Scoring potential can go by median too, in a live draft, on your roster and in the picture you share.'
+    ] },
     { version: 'v0.3.243', date: '2026-12-27', changes: [
         'In a live draft, the line about the latest pick is now a sentence, like \u201cYou just picked Ada Dale\u201d.'
     ] },
