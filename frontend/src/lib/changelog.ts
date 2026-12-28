@@ -37,6 +37,14 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.260', date: '2026-12-28', changes: [
+        'Best events is back on Gymnast stats. It adds up a gymnast\u2019s best 3, best 2 or best 1 event averages. On the All tab, pick it under Change view, or in the menu above the table on phones.',
+        'Gymnast stats has a hit rate, which shows how steady a gymnast is. A score is a hit if it\u2019s no more than 0.15 below her own median on that event. She needs 5 scores on an event to get one.',
+        'Gymnast stats has the average of the last 3 meets, like Lineups.',
+        'Change view has a Reset to default button that puts the table back to how it started. You can undo it if you change your mind.',
+        'Not sure what a stat is? Tap What these mean under Change view, or the i beside the title.',
+        'School rank and Team rank are now both called Rank on team.'
+    ] },
     { version: 'v0.3.259', date: '2026-12-28', changes: [
         'On Lineups, your projected total now goes by the score you pick in the menu, like Average, Season high or Last 3 meets.',
         'The \u201cYour team is drafted\u201d card no longer counts how many of your top picks you got.'

@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
+import { InfoIcon } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import type { Stat } from '../lib/seasonStats';
 import { START_VIEWS, VIEW_ABOUT, VIEW_GROUPS, type View } from '../lib/statsView';
 
 /** One place to tick what the table shows. On computers it opens above the table, so the columns can be seen changing. */
-export function ChangeView({ view, shown, event, room, phone, training, onChange, onClose }: { view: View; /** The stats on screen: on a narrow window, fewer than were picked. */ shown: Stat[]; event: number | 'all'; room: number; phone: boolean; /** There's fall training to show. */ training: boolean; onChange: (v: View) => void; onClose: () => void }) {
+export function ChangeView({ view, shown, event, room, phone, training, onChange, onReset, onExplain, onClose }: { view: View; /** The stats on screen: on a narrow window, fewer than were picked. */ shown: Stat[]; event: number | 'all'; room: number; phone: boolean; /** There's fall training to show. */ training: boolean; onChange: (v: View) => void; onReset: () => void; /** Opens what each stat means. */ onExplain: () => void; onClose: () => void }) {
     const at = event === 'all' ? 'all' : 'one';
     const start = START_VIEWS[phone ? 'phone' : 'computer'];
     // What's ticked is what's on screen, so a tick never does something you can't see.
@@ -13,7 +14,7 @@ export function ChangeView({ view, shown, event, room, phone, training, onChange
     const swap = room === 1;
     const full = !swap && on.length >= room;
     const same = <T,>(a: T[], b: T[]) => a.length === b.length && a.every((x) => b.includes(x));
-    const changed = !same(view[at].filter((s) => s !== 'training' || training), start[at]) || !same(view.about, start.about) || (at === 'one' && !phone && view.trend !== start.trend);
+    const changed = !same(view.all, start.all) || !same(view.one, start.one) || !same(view.about, start.about) || view.trend !== start.trend;
     const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
     useEffect(() => {
@@ -39,7 +40,7 @@ export function ChangeView({ view, shown, event, room, phone, training, onChange
         return tick(value, name, checked, () => onChange({ ...view, [at]: swap ? [value] : flip(on, value) }), off, swap ? 'radio' : 'checkbox');
     };
     // The trend line says Improving in words, so one event on computers doesn't offer it twice.
-    const offered = (v: Stat | 'trend') => (v === 'trend' ? at === 'one' && !phone : v === 'training' ? training : v !== 'improving' || at === 'all' || phone);
+    const offered = (v: Stat | 'trend') => (v === 'trend' ? at === 'one' && !phone : v === 'training' ? training : v === 'best' ? at === 'all' : v !== 'improving' || at === 'all' || phone);
     const offers = VIEW_GROUPS.flatMap((g) => g.items).filter((i) => i.value !== 'trend' && offered(i.value)).length;
     const groups = (
         <div className="cv__groups">
@@ -58,17 +59,19 @@ export function ChangeView({ view, shown, event, room, phone, training, onChange
         </div>
     );
     const count = room > 1 && room < offers && <p aria-live="polite" className={full ? 'cv__full' : undefined}>{full ? `${room} of ${room}. Untick one to swap.` : `${on.length} of ${room} stats`}</p>;
-    const reset = changed && (
-        <button type="button" className="dl-link" onClick={(e) => {
-            // The button goes away, so the keyboard moves to the first box.
+    const reset = (
+        <button type="button" className="dl-link cv__reset" disabled={!changed} onClick={(e) => {
+            // The button turns off, so the keyboard moves to the first box.
             e.currentTarget.closest('.cv')?.querySelector<HTMLElement>('input')?.focus();
-            onChange({ ...view, [at]: start[at], about: start.about, ...(at === 'one' ? { trend: start.trend } : {}) });
+            onReset();
         }}>
-            Reset view
+            Reset to default
         </button>
     );
 
-    const foot = <div className="cv__foot">{count}{reset}</div>;
+    // Phones on All only tick things about her here, and those need no explaining. The i by the title has the rest.
+    const explain = !(phone && at === 'all') && <button type="button" className="dl-link cv__explain" onClick={onExplain}><InfoIcon size={16} /> What these mean</button>;
+    const foot = <div className="cv__foot">{explain}{count}{reset}</div>;
 
     if (phone) {
         return (

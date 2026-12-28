@@ -180,6 +180,28 @@ export function summarizeScores(scores: number[]): EventSummary | null {
     };
 }
 
+/** The average of her last three scores on one event, or of fewer if that's all she has: the same number as Lineups. Oldest first. */
+export function last3(scores: number[]): number | null {
+    const recent = scores.slice(-3);
+    return recent.length ? Math.round(recent.reduce((a, s) => a + Math.round(s * 10_000), 0) / recent.length / 10 + 1e-9) / 1000 : null;
+}
+
+/** Scores she needs on an event before it has a hit rate. */
+export const HIT_MIN_SCORES = 5;
+
+/**
+ * How many of her scores on one event were hits: no more than 0.15 under her median there. A great score is a hit too.
+ * Null without enough scores.
+ */
+export function hits(scores: number[]): number | null {
+    if (scores.length < HIT_MIN_SCORES) return null;
+    // Twice the score in ten-thousandths, so a median between two scores is exact too.
+    const twice = scores.map((s) => Math.round(s * 10_000) * 2).sort((a, b) => a - b);
+    const mid = twice.length >> 1;
+    const median = twice.length % 2 ? twice[mid] : (twice[mid - 1] + twice[mid]) / 2;
+    return twice.filter((s) => median - s <= 3000).length;
+}
+
 /**
  * Her average in the second half of her scores on one event against the first half (a middle score counts in the first).
  * A change under 0.03 is steady, so 0. Null without two scores in each half. Takes the oldest score first.

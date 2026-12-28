@@ -14,9 +14,9 @@ export interface View {
 
 /** Every stat, in groups. The table's columns come in this order too. */
 export const VIEW_GROUPS: { title: string; items: { value: Stat | 'trend'; name: string }[] }[] = [
-    { title: 'Scores', items: [{ value: 'average', name: 'Average' }, { value: 'nqs', name: 'NQS' }, { value: 'high', name: 'Season high' }, { value: 'mostRecent', name: 'Most recent' }, { value: 'median', name: 'Median' }] },
-    { title: 'How often', items: [{ value: 'n99', name: '9.9+ scores' }, { value: 'n995', name: '9.95+ scores' }, { value: 'meets', name: 'Meets competed' }, { value: 'training', name: 'Spotted training' }] },
-    { title: 'Progress', items: [{ value: 'rank', name: 'National rank' }, { value: 'teamRank', name: 'School rank' }, { value: 'improving', name: 'Improving' }, { value: 'trend', name: 'Trend line' }] }
+    { title: 'Scores', items: [{ value: 'average', name: 'Average' }, { value: 'best', name: 'Best events' }, { value: 'nqs', name: 'NQS' }, { value: 'high', name: 'Season high' }, { value: 'mostRecent', name: 'Most recent' }, { value: 'last3', name: 'Last 3 meets' }, { value: 'median', name: 'Median' }] },
+    { title: 'How often', items: [{ value: 'n99', name: '9.9+ scores' }, { value: 'n995', name: '9.95+ scores' }, { value: 'hit', name: 'Hit rate' }, { value: 'meets', name: 'Meets competed' }, { value: 'training', name: 'Spotted training' }] },
+    { title: 'Progress', items: [{ value: 'rank', name: 'National rank' }, { value: 'teamRank', name: 'Rank on team' }, { value: 'improving', name: 'Improving' }, { value: 'trend', name: 'Trend line' }] }
 ];
 export const VIEW_ABOUT: { value: Fact | 'class'; name: string }[] = [
     { value: 'class', name: 'Class' },
@@ -44,13 +44,14 @@ export function loadViews(): Record<Screen, View> {
         const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Record<Screen, Partial<View>>>;
         const read = (screen: Screen): View => {
             const [start, was] = [START_VIEWS[screen], saved[screen]];
-            const stats = (list: unknown, or: Stat[]) => {
-                const known = Array.isArray(list) ? VIEW_ORDER.filter((s) => list.includes(s)) : [];
+            const stats = (list: unknown, or: Stat[], fits: (s: Stat) => boolean = () => true) => {
+                const known = Array.isArray(list) ? VIEW_ORDER.filter((s) => list.includes(s) && fits(s)) : [];
                 return known.length > 0 ? known : or;
             };
             return {
                 all: stats(was?.all, start.all),
-                one: stats(was?.one, start.one),
+                // Totals of several events have no place beside one event.
+                one: stats(was?.one, start.one, (s) => s !== 'best'),
                 trend: typeof was?.trend === 'boolean' ? was.trend : start.trend,
                 about: Array.isArray(was?.about) ? VIEW_ABOUT.map((a) => a.value).filter((a) => was.about!.includes(a)) : start.about
             };
