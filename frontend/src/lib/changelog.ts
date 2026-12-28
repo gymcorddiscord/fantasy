@@ -37,6 +37,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.248', date: '2026-12-28', changes: [
+        'League hosts can now change how many teams can join, in League settings under Basics. If your league is posted on Discord, the post updates too.',
+        'When you create a league, you now choose how many teams can join.'
+    ], fixes: [
+        'Changing League settings from the Draft tab now updates your Discord post right away.'
+    ] },
     { version: 'v0.3.247', date: '2026-12-27', designFixes: [
         'On League info, the gap under the league name is now the same as the gaps between the cards below it.',
         'Delete league sits closer to the text above it on the \u201cLooking for players?\u201d card.'

@@ -223,6 +223,8 @@ function changeText({ what, from, to, picks }: LeagueChange): string {
             return `changed the roster size ${fromTo()}`;
         case 'placeholders':
             return to ? 'filled open spots with placeholders and locked rosters' : 'took out the placeholders and unlocked rosters until Week 1 locks';
+        case 'max_teams':
+            return `changed how many teams can join ${fromTo((v) => String(v ?? 50))}`;
         case 'up_count':
             return `changed Up ${fromTo()}`;
         case 'count_score':

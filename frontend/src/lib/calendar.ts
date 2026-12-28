@@ -20,7 +20,7 @@ const QUARTER = 15 * MINUTE;
 /** An autodraft picks for you, so there's nothing to sit through. */
 const AUTODRAFT_MS = QUARTER;
 /** Leagues without a team limit keep growing until the draft. Most drafts on the site have had 5 to 10 teams. */
-const USUAL_TEAMS = 8;
+export const USUAL_TEAMS = 8;
 
 /**
  * How long to set aside for a live draft (ms): half the clock for every pick, up to the next quarter of an hour.

@@ -168,11 +168,15 @@ function teamsFor(limit: PoolLimit, pool: Gymnast[], rosterSize: number): number
     return [...sizes.values()].sort((a, b) => b - a)[rosterSize - 1] ?? 0;
 }
 
+/** The same from every gymnast, up to the site's own limit of 50. */
+export const teamsFitting = (limit: PoolLimit, everyone: Gymnast[], rosterSize: number): number =>
+    Math.min(50, teamsFor(limit, everyone.filter((g) => inPool(g, limit)), rosterSize));
+
 /** The most teams a league's draft pool can fill, up to the site's own limit of 50. */
 export async function mostTeams(league: { poolLimit: PoolLimit; rosterSize: number; format: LeagueFormat }): Promise<number> {
     if (!league.poolLimit) return 50;
     const { gymnasts } = await api.gymnasts();
-    const most = Math.min(50, teamsFor(league.poolLimit, gymnasts.filter((g) => inPool(g, league.poolLimit)), league.rosterSize));
+    const most = teamsFitting(league.poolLimit, gymnasts, league.rosterSize);
     // Sides and pairs need an even number.
     return league.format === 'solo' ? most : most - (most % 2);
 }

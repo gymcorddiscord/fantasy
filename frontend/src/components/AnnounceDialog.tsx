@@ -23,6 +23,8 @@ interface Draft {
     time: TimeCommitment;
     beginners: boolean;
     teams: string;
+    /** The league's limit when `teams` was typed. League settings may have changed it since. */
+    maxTeams: number | null;
     channel: boolean;
     hasDraftTime: string;
     draftAt: Date;
@@ -75,7 +77,7 @@ export function AnnounceDialog({
     const [pitch, setPitch] = useState(kept?.pitch ?? discord?.pitch ?? '');
     const [time, setTime] = useState<TimeCommitment>(kept?.time ?? discord?.timeCommitment ?? 'Normal');
     const [beginners, setBeginners] = useState(kept?.beginners ?? Boolean(discord?.beginners));
-    const [teams, setTeams] = useState(kept?.teams ?? String(league.maxTeams ?? 8));
+    const [teams, setTeams] = useState(kept && kept.maxTeams === league.maxTeams ? kept.teams : String(league.maxTeams ?? 8));
     const [most, setMost] = useState(50);
     useEffect(() => {
         mostTeams(league).then(setMost, () => {});
@@ -98,8 +100,8 @@ export function AnnounceDialog({
     // Only the X and Cancel close this form.
     useNoStrayClose(true, { escapeCloses: false });
     useEffect(() => {
-        drafts.set(draftKey, { pitch, time, beginners, teams, channel, hasDraftTime, draftAt });
-    }, [draftKey, pitch, time, beginners, teams, channel, hasDraftTime, draftAt]);
+        drafts.set(draftKey, { pitch, time, beginners, teams, maxTeams: league.maxTeams, channel, hasDraftTime, draftAt });
+    }, [draftKey, pitch, time, beginners, teams, league.maxTeams, channel, hasDraftTime, draftAt]);
 
     const total = Number(teams);
     const fewest = Math.max(2, teamCount + 1);
@@ -260,7 +262,7 @@ export function AnnounceDialog({
                             </div>
                         )}
                         <TextField
-                            label="Total teams"
+                            label="Teams in the league"
                             value={teams}
                             onChange={(v) => setTeams(v.replace(/\D/g, '').slice(0, 2))}
                             error={teams && !teamsOk && evenOnly && total % 2 === 1 && total >= fewest && total <= most ? `${formatName(league.format)} needs an even number of teams.` : teams && !teamsOk ? `${fewest > most ? `There's no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}

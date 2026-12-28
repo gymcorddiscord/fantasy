@@ -422,6 +422,15 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     )
                 },
                 {
+                    q: 'How do I change how many teams can join?',
+                    also: 'team limit league size full spots players',
+                    a: (
+                        <p>
+                            Go to League settings, then Basics, and change <strong>Teams in the league</strong>. You can have up to 50 teams, but you can’t go below the number that have already joined. Versus and Duel leagues need an even number.
+                        </p>
+                    )
+                },
+                {
                     q: 'Can I change the rules later?',
                     a: (
                         <>
