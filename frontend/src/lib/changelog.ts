@@ -37,6 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.254', date: '2026-12-28', designFixes: [
+        'On phones, names on Gymnast stats were split in the middle of a word. Now each name is on its own line, with the scores under it.',
+        'The hint in the Gymnast stats search box was cut off on phones.'
+    ] },
     { version: 'v0.3.253', date: '2026-12-28', designFixes: [
         'Boxes like \u201cYou\u2019re hosting, not playing\u201d and \u201cNo team yet\u201d had too much empty space in them. Everything on the Draft tab is closer together too.'
     ] },
