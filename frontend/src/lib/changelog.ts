@@ -117,6 +117,13 @@ export const RELEASES: Release[] = [
         'On Lineups, your projected total now goes by the score you pick in the menu, like Average, Season high or Last 3 meets.',
         'The \u201cYour team is drafted\u201d card no longer counts how many of your top picks you got.'
     ] },
+    { version: 'v0.3.258', date: '2026-12-28', changes: [
+        'Creating a league now asks one thing on each page, starting with how you\u2019ll draft. The last page shows all your answers, and Edit takes you to the one you want to change.',
+        'If you still need players, the form writes your Discord post from your answers. You see it before it goes up, and your league is created and posted in one go.',
+        'Discord posts now start with the type of draft, like [Autodraft], and say where the draft, the chat and the league happen. The description is optional.',
+        'If you draft in a Google Sheet, you can add its link. Only people in your league see it, on League info and in your Discord channel.',
+        'You can get a private Discord channel for any league, also without a post.'
+    ] },
     { version: 'v0.3.257', date: '2026-12-28', changes: [
         'To play Week 1, finish your league\u2019s draft by noon Eastern on Thursday, January 7. A message now tells everyone once, in their own time zone, and can add it to your calendar.'
     ] },

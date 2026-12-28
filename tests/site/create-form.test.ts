@@ -1,0 +1,103 @@
+import type { Page } from '@playwright/test';
+import { addPlayer } from '../lib/world.mjs';
+import { expect, fitsAcross, test } from './fixtures';
+import { finish, heading, next, pickDraft, toPage, type Way } from './wizard';
+
+test.use({ moment: 'preseason' });
+const SHOTS = process.env.SHOTS;
+
+async function open(page: Page) {
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    return page.getByRole('dialog');
+}
+/** How far the page scrolls. The banner is only on the test site. */
+const scrolls = (page: Page) => page.locator('.gds-dialog__body').evaluate((b) => b.scrollHeight - b.clientHeight);
+
+const TITLES: Record<Way, string[]> = {
+    Autodraft: ['How will you draft?', 'Who can be drafted?', 'What kind of league is it?', 'How do teams score?', 'When is the autodraft?', 'How do rosters change after the draft?', 'How do waivers work?', 'Name your league', 'Your team', 'Do you have all your players?', 'Check your league', 'Your Discord post'],
+    'Live draft': [], 'Slow draft': [], 'We already drafted': []
+};
+TITLES['Live draft'] = TITLES.Autodraft.map((t) => t.replace('the autodraft', 'the live draft'));
+TITLES['Slow draft'] = TITLES.Autodraft.map((t) => (t.startsWith('When') ? 'When does the slow draft start?' : t));
+// A league that has drafted has its players, and nothing to post.
+TITLES['We already drafted'] = [...TITLES.Autodraft.slice(0, 4), 'Have you drafted yet?', ...TITLES.Autodraft.slice(5, 9), 'Check your league'];
+
+for (const way of Object.keys(TITLES) as Way[]) {
+    for (const width of [360, 320]) test(`${way}: every page in order, with nothing below the fold, ${width} wide`, async ({ visit, db }, info) => {
+        test.skip(info.project.name !== 'phone', 'sets its own size');
+        await db.query('update discord_settings set live_on = true, test_on = true');
+        const page = await visit('/join', await addPlayer(db, 'Morgan'));
+        await page.setViewportSize({ width, height: 732 });
+        const wizard = await open(page);
+        for (const [i, title] of TITLES[way].entries()) {
+            await heading(wizard, title);
+            if (i === 0) await pickDraft(wizard, way);
+            await page.waitForTimeout(150);
+            if (SHOTS) await page.screenshot({ path: `${SHOTS}/${way.split(' ')[0]}-${width}-${String(i + 1).padStart(2, '0')}.png` });
+            await fitsAcross(page);
+            // The check page and the post are read from top to bottom. Everything that asks something is in view.
+            if (width === 360 && i < TITLES[way].indexOf('Check your league')) expect(await scrolls(page), title).toBeLessThanOrEqual(0);
+            if (title === 'Check your league') await wizard.getByRole('button', { name: /^(See my post|Create league)$/ }).click();
+            else if (title !== 'Your Discord post') await toPage(wizard, TITLES[way][i + 1], { league: 'Stuck Landing Club', team: 'Beam Queens' });
+        }
+    });
+}
+
+test('Edit on the check page opens one page and comes straight back', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    const wizard = await open(page);
+    await toPage(wizard, 'Check your league');
+    const row = (label: string) => wizard.getByRole('listitem').filter({ hasText: new RegExp(`^${label}`) }).getByRole('button');
+    await expect(row('Scoring')).toContainText('20 gymnasts, 10 up, 5 count');
+    await row('Scoring').click();
+    await heading(wizard, 'How do teams score?');
+    await wizard.getByRole('button', { name: /^Florida/ }).click();
+    await wizard.getByRole('button', { name: 'Done' }).click();
+    await heading(wizard, 'Check your league');
+    await expect(row('Scoring')).toContainText('15 up');
+    // Back leaves without going through the pages before it.
+    await row('Trades').click();
+    await wizard.getByRole('button', { name: /Back/ }).click();
+    await heading(wizard, 'Check your league');
+
+    // A change that adds a question asks it first.
+    await row('League').click();
+    await wizard.getByRole('radio', { name: /^Versus/ }).click();
+    await next(wizard);
+    await heading(wizard, 'Who is on which side?');
+    await next(wizard);
+    await heading(wizard, 'Check your league');
+    await expect(row('Sides')).toContainText('Side 1 against Side 2');
+    await row('Draft').first().click();
+    await pickDraft(wizard, 'Slow draft');
+    await next(wizard);
+    await heading(wizard, 'When does the slow draft start?');
+    await next(wizard);
+    await heading(wizard, 'Check your league');
+    await finish(wizard, page, 'Chalk Club');
+    expect((await db.query('select format, slow_draft, up_count, max_teams from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ format: 'versus', slow_draft: true, up_count: 15, max_teams: 12 }]);
+});
+
+test('a small draft pool sets the most teams, and bigger teams lower it', async ({ visit, db }) => {
+    const page = await visit('/join', await addPlayer(db, 'Host'));
+    const wizard = await open(page);
+    await toPage(wizard, 'Who can be drafted?');
+    await expect(wizard.getByRole('checkbox', { name: 'Anyone' })).toBeChecked();
+    await wizard.getByRole('checkbox', { name: 'Freshmen only' }).check();
+    await expect(wizard.getByRole('checkbox', { name: 'Anyone' })).not.toBeChecked();
+    await expect(wizard.getByText('75 freshmen, enough for 3 teams of 20.')).toBeVisible();
+    await toPage(wizard, 'What kind of league is it?');
+    await expect(wizard.getByRole('textbox', { name: 'Teams in the league' })).toHaveValue('3');
+    await expect(wizard.getByText('No more than 3 teams fit, because the draft pool is freshmen only.')).toBeVisible();
+    await toPage(wizard, 'How do teams score?');
+    await wizard.getByText('Set your own numbers').click();
+    const size = wizard.getByRole('textbox', { name: 'Gymnasts per team' });
+    await size.fill('30');
+    await size.blur();
+    await expect(wizard.getByText(/Your league now has room for 2 teams/)).toBeVisible();
+    await size.fill('40');
+    await size.blur();
+    await expect(wizard.getByRole('alert')).toContainText('There are only 75 freshmen, and 2 teams of 40 need 80.');
+    await expect(wizard.getByRole('button', { name: /^Next/ })).toBeDisabled();
+});

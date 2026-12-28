@@ -1,5 +1,6 @@
 import { addPlayer } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
+import { finish, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -11,11 +12,7 @@ test('a host picks a scoring setup or sets their own numbers', async ({ visit, d
     const shot = (name: string) => SHOTS && page.screenshot({ path: `${SHOTS}/${info.project.name}-${name}.png` });
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Quiet Corner');
-    await wizard.getByRole('checkbox', { name: /playing in this league too/ }).uncheck();
-    const next = wizard.getByRole('button', { name: /^Next/ });
-    await next.click();
-    await next.click();
+    await toPage(wizard, 'How do teams score?');
 
     const setups = wizard.locator('.preset-btn');
     await expect(setups).toHaveText([
@@ -48,9 +45,8 @@ test('a host picks a scoring setup or sets their own numbers', async ({ visit, d
     await expect(setups.nth(2)).toHaveAttribute('aria-pressed', 'true');
     await setups.nth(1).click();
 
-    await next.click();
-    await wizard.getByRole('button', { name: /^We draft ourselves/ }).click();
-    await next.click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByText('20 gymnasts, 12 up, 5 count')).toBeVisible();
+    await toPage(wizard, 'Check your league');
+    await expect(wizard.getByText('20 gymnasts, 12 up, 5 count')).toBeVisible();
+    await finish(wizard, page, 'Chalk Club');
+    expect((await db.query('select up_count from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ up_count: 12 }]);
 });

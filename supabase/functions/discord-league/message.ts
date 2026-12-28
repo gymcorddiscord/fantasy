@@ -64,6 +64,12 @@ export interface LeagueState {
         /** The "spots left" message shortly before the draft: the draft time it's for (null: there should be none), and the message while it's up. */
         spots_for?: string | null;
         spots_message_id?: string | null;
+        /** The host has said how much time it takes and whether it's good for beginners. */
+        answered?: boolean;
+        /** The league's Google Sheet. Only for its private channel. */
+        draft_link?: string | null;
+        /** The draft was over before the league was created. */
+        already_drafted?: boolean;
     };
 }
 
@@ -98,9 +104,9 @@ export function turnLength(seconds: number): string {
     return [h && `${h} hour${h === 1 ? '' : 's'}`, (m || !h) && `${m} minute${m === 1 ? '' : 's'}`].filter(Boolean).join(' ');
 }
 
-function draftText(s: LeagueState): string {
+function draftText(s: LeagueState, forPost: boolean): string {
     const limit = s.league.pool_limit;
-    const how = howDrafted(s) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
+    const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
     // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
     const parts = (limit ?? '').split('+');
     const schools = parts.flatMap((x) => (x.startsWith('division:') ? `Division ${x.slice(9)}` : x.startsWith('conference:') ? x.slice(11) : [])).map((x) => plain(x, 60));
@@ -117,9 +123,17 @@ function draftText(s: LeagueState): string {
 /** What a slow draft is, in the same words as the site (frontend/src/lib/slowDraft.ts). */
 export const SLOW_DRAFT = "Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it's your turn. If you miss it, the site picks from your draft list.";
 
-function howDrafted({ league, seconds, slow, discord }: LeagueState): string {
+/** Leads the title of the post, so people scrolling by see it first. */
+function draftType({ league, discord }: LeagueState): string {
+    if (discord.already_drafted) return 'Already drafted';
+    if (league.slow_draft) return 'Slow draft';
+    return { live: 'Live draft', autodraft: 'Autodraft', previously_drafted: 'Google Sheet draft' }[league.draft_style];
+}
+
+function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: boolean): string {
+    if (discord.already_drafted) return 'Already done. Add your gymnasts on Gymcord Fantasy.';
     if (league.draft_style === 'previously_drafted') {
-        return `This league holds its own draft outside the site. After it, you add your gymnasts on the site.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
+        return `The draft is in a Google Sheet. ${forPost ? 'The host shares the link after you join. ' : ''}After the draft, you add your gymnasts on Gymcord Fantasy.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
     }
     const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}${league.random_draft_order ? ', teams in random order' : ''}` : '';
     const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : 'Draft time not set yet.';
@@ -128,7 +142,7 @@ function howDrafted({ league, seconds, slow, discord }: LeagueState): string {
     }
     if (league.draft_style === 'live') {
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
-        return `Live draft on the site${order}. ${pick} a pick.\n${when}\nCan't make it? The site picks from your draft list.`;
+        return `Live draft on Gymcord Fantasy${order}. ${pick} a pick.\n${when}\nCan't make it? The site picks from your draft list.`;
     }
     return `Autodraft${order}. Rank the gymnasts you want, and the site drafts your team.\n${when}`;
 }
@@ -173,26 +187,44 @@ function formatText({ league }: LeagueState): string | null {
     return null;
 }
 
+/**
+ * Leagues can draft in one place, chat in another and keep score in a third, so each gets its own line.
+ * A league that doesn't draft on the site drafts in Google Sheets.
+ */
+function whereText({ league, discord }: LeagueState, forPost: boolean): string {
+    const draft = discord.already_drafted ? 'Already done' : league.draft_style === 'previously_drafted' ? 'Google Sheets, not Gymcord Fantasy' : 'Gymcord Fantasy';
+    const chat = !forPost ? 'Discord, in this channel' : discord.channel_id ? "Discord, in the league's private channel" : 'Discord. The host will tell you where when you join.';
+    return `**Draft:** ${draft}\n**Chat:** ${chat}\n**League:** Gymcord Fantasy, for lineups, scores and standings`;
+}
+
+/** A full league's post comes down, so its line is only seen for a moment. */
+export function spotsText(teams: number, maxTeams: number): string {
+    const left = maxTeams - teams;
+    const total = `(${maxTeams} spots total)`;
+    return left > 0 ? `${left} ${left === 1 ? 'spot' : 'spots'} still available! ${total}` : `This league is full. ${total}`;
+}
+
 export function leagueEmbed(s: LeagueState, forPost: boolean) {
     const { league, discord } = s;
     const theme = plain(league.theme_text, 200);
-    // A slow draft gets a channel without being posted. Then the host never said these.
-    const posted = Boolean(discord.pitch);
+    // Older leagues can have a channel without the host ever saying these.
+    const answered = discord.answered ?? Boolean(discord.pitch);
     const facts = [
         ...(theme ? [`🎨 **Theme:** ${theme}`] : []),
-        ...(posted ? [`⏱️ **Time commitment:** ${discord.time_commitment}`, `🔰 **Good for beginners?** ${discord.beginners ? 'Yes' : 'No'}`] : [])
+        ...(answered ? [`⏱️ **Time commitment:** ${discord.time_commitment}`, `🔰 **Good for beginners?** ${discord.beginners ? 'Yes' : 'No'}`] : [])
     ].join('\n');
     const format = formatText(s);
     const fields = [
+        { name: '📍 Where everything happens', value: whereText(s, forPost) },
         ...(format ? [{ name: '🤝 League format', value: format }] : []),
-        { name: '📋 Draft', value: draftText(s) },
+        { name: '📋 Draft', value: draftText(s, forPost) },
         { name: '🔁 Trades', value: tradeText(s) },
         { name: '🤸 Team format', value: `${league.roster_size} gymnasts per team\n${league.up_count} up / ${league.count_score} count` }
     ];
-    if (forPost) fields.push({ name: '👥 Spots', value: `${s.teams} of ${league.max_teams} taken` });
+    if (forPost) fields.push({ name: '👥 Spots', value: spotsText(s.teams, league.max_teams) });
     else fields.push({ name: '🏆 Season', value: seasonText(s) });
     return {
-        title: plain(league.name, 200) || 'New league',
+        title: `${forPost ? `[${draftType(s)}] ` : ''}${plain(league.name, 200) || 'New league'}`,
         description: [plain(discord.pitch), facts].filter(Boolean).join('\n\n'),
         fields,
         ...(forPost ? { footer: { text: 'Please only join if you have time to play, and keep to 5 drafts at a time so everyone gets a turn.' } } : {})
@@ -216,7 +248,15 @@ export function rulesMessage(s: LeagueState, leagueUrl: string) {
         content: `Welcome to ${channelName(s.league.name, s.league.id)}! ${RULES_LINE}`,
         embeds: [leagueEmbed(s, false)],
         // One address for everyone: the site opens each person's own team. No invite code in it.
-        components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Open your league', url: leagueUrl }] }],
+        components: [
+            {
+                type: 1,
+                components: [
+                    { type: 2, style: 5, label: 'Open your league', url: leagueUrl },
+                    ...(s.discord.draft_link ? [{ type: 2, style: 5, label: 'Open the Google Sheet', url: s.discord.draft_link }] : [])
+                ]
+            }
+        ],
         allowed_mentions: { parse: [] }
     };
 }

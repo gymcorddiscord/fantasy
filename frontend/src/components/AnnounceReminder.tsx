@@ -26,7 +26,7 @@ export function AnnounceReminder({ membership }: { membership: LeagueMembership 
         if (!mayAsk) return;
         let gone = false;
         Promise.all([fetchLeagueDiscord(league.id), fetchLeagueTeams(league.id)])
-            .then(([post, teams]) => !gone && setNotPosted(!post && (league.maxTeams == null || teams.length < league.maxTeams)))
+            .then(([post, teams]) => !gone && setNotPosted(!post?.wasPosted && (league.maxTeams == null || teams.length < league.maxTeams)))
             .catch(() => {});
         return () => {
             gone = true;

@@ -1,5 +1,6 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
+import { finish, next, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -12,30 +13,13 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
     const shot = (name: string) => SHOTS && page.screenshot({ path: `${SHOTS}/${info.project.name}-${name}.png` });
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Rookie Club');
-    await wizard.getByLabel('Team name').fill('Host Hawks');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    const next = wizard.getByRole('button', { name: /^Next/ });
-    await next.click();
-    await next.click();
-    await wizard.getByText('Set your own numbers').click();
-    await wizard.getByRole('textbox', { name: 'Gymnasts per team' }).fill('30');
-    await wizard.getByRole('textbox', { name: 'Gymnasts per team' }).blur();
-    await next.click();
-    await wizard.getByRole('button', { name: /^Autodraft/ }).click();
-
-    // One line, with nothing else to read, until it's opened.
-    const box = wizard.locator('summary', { hasText: 'Who can be drafted' });
-    await expect(box).toHaveText('Who can be draftedAnyone');
-    await expect(wizard.getByText('Freshmen only')).toBeHidden();
-    await box.scrollIntoViewIfNeeded();
-    await shot('1-off');
-    await box.click();
+    await toPage(wizard, 'Who can be drafted?');
     // Nothing is limited until something is picked.
+    await expect(wizard.getByRole('checkbox', { name: 'Anyone' })).toBeChecked();
     await expect(wizard.getByText(/enough for/)).toHaveCount(0);
+    await shot('1-off');
     await wizard.getByRole('checkbox', { name: 'Freshmen only' }).check();
-    await expect(wizard.getByText('75 freshmen, enough for 2 teams of 30.')).toBeVisible();
+    await expect(wizard.getByText('75 freshmen, enough for 3 teams of 20.')).toBeVisible();
     await expect(wizard.getByRole('link', { name: 'Request it in feedback' })).toHaveAttribute('href', '#/feedback');
     await wizard.getByRole('link', { name: 'Request it in feedback' }).scrollIntoViewIfNeeded();
     await shot('2-freshmen');
@@ -46,10 +30,10 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
     const schools = page.locator('.pp');
     await schools.getByRole('tab', { name: 'Conference' }).click();
     await schools.getByLabel('Conference 1', { exact: true }).check();
-    await expect(schools.getByRole('status').last()).toHaveText(/^\d+ freshmen, you need 60$/);
+    await expect(schools.getByRole('status').last()).toHaveText(/^\d+ freshmen, you need 40$/);
     await shot('3-choose');
     await fitsAcross(page);
-    await expect(next).toBeDisabled();
+    await expect(wizard.getByRole('button', { name: /^Next/, includeHidden: true })).toBeDisabled();
     // A division has all of a conference's schools, so it says so and there's nothing to tick.
     await schools.getByRole('tab', { name: 'Division' }).click();
     await schools.getByLabel('Division II', { exact: true }).check();
@@ -61,26 +45,22 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
     await schools.getByRole('button', { name: 'Done' }).click();
     await expect(schools).toHaveCount(0);
     await wizard.getByRole('checkbox', { name: 'Freshmen only' }).uncheck();
-    await expect(wizard.getByText('90 gymnasts, enough for 3 teams of 30.')).toBeVisible();
-    await box.click();
-    await expect(box).toHaveText('Who can be draftedConference 1');
-    await box.click();
+    await expect(wizard.getByText('90 gymnasts, enough for 4 teams of 20.')).toBeVisible();
     await shot('4-conference');
     await fitsAcross(page);
 
     // A team size the pool can't fill stops here.
-    await wizard.getByRole('button', { name: /Back/ }).click();
+    await toPage(wizard, 'How do teams score?');
     await wizard.getByText('Set your own numbers').click();
     await wizard.getByLabel('Gymnasts per team', { exact: true }).fill('50');
-    await next.click();
+    await wizard.getByLabel('Gymnasts per team', { exact: true }).blur();
     await expect(wizard.getByText('There are only 90 Conference 1 gymnasts, and 2 teams of 50 need 100. Let more gymnasts in, or have 45 or fewer gymnasts per team.')).toBeVisible();
-    await expect(next).toBeDisabled();
-    await wizard.getByRole('button', { name: /Back/ }).click();
+    await expect(wizard.getByRole('button', { name: /^Next/ })).toBeDisabled();
     await wizard.getByRole('button', { name: /^Standard/ }).click();
-    await next.click();
-    await next.click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByRole('heading', { name: 'Rookie Club is ready' })).toBeVisible();
+    await next(wizard);
+    await toPage(wizard, 'Check your league');
+    await expect(wizard.getByRole('button', { name: /^Draft pool/ })).toContainText('Conference 1');
+    await finish(wizard, page, 'Chalk Club');
     const { rows } = await db.query('select pool_limit from leagues where commissioner_id = $1', [host.id]);
     expect(rows).toEqual([{ pool_limit: 'conference:Conference 1' }]);
 });

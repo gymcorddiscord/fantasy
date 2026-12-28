@@ -1,6 +1,7 @@
 import { addGymnasts, addLeague, addPlayer, addTeam, putUp } from '../lib/world.mjs';
 import { problems } from './axe';
 import { expect, fitsAcross, popupsClosed, test, joinLeague } from './fixtures';
+import { finish, next, toPage } from './wizard';
 
 type Db = Parameters<typeof addPlayer>[0];
 const SUN = { format: 'versus', side_names: ['Sun', 'Moon'] };
@@ -23,11 +24,9 @@ test.describe('before the season', () => {
         const page = await visit('/join', host);
         await page.getByRole('button', { name: 'Start a league' }).click();
         const d = page.getByRole('dialog');
-        await d.getByLabel('League name').fill('Eclipse League');
-        await d.getByLabel('Team name').fill('Solar Flares');
-        await colors(d);
-        await d.getByRole('button', { name: 'Next →' }).click();
+        await toPage(d, 'What kind of league is it?');
         await d.getByRole('radio', { name: /^Versus/ }).click();
+        await next(d);
         await d.getByLabel('First side').fill('Sun');
         await d.getByLabel('Second side').fill('sun');
         await expect(d.getByText('The two sides need different names.')).toBeVisible();
@@ -36,9 +35,9 @@ test.describe('before the season', () => {
         await d.getByRole('group', { name: 'Your side' }).getByRole('button', { name: 'Moon' }).click();
         await popupFits(d);
         await shot(page, 'd-create-versus', info);
-        for (let i = 0; i < 3; i++) await d.getByRole('button', { name: 'Next →' }).click();
-        await d.getByRole('button', { name: 'Create league' }).click();
-        await expect(d.getByText('Versus: Sun against Moon')).toBeVisible();
+        await toPage(d, 'Check your league', { league: 'Eclipse League', team: 'Solar Flares' });
+        await expect(d.getByText('Sun against Moon')).toBeVisible();
+        await finish(d, page, 'Eclipse League');
         const { rows: [l] } = await db.query(`select l.*, m.group_no from leagues l join league_members m on m.league_id = l.id where l.name = 'Eclipse League' and l.commissioner_id = $1`, [host.id]);
         expect([l.format, l.side_names, l.placed_by, l.max_teams, l.group_no]).toEqual(['versus', ['Sun', 'Moon'], 'players', 12, 2]);
 

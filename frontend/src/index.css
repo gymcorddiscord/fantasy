@@ -1611,8 +1611,8 @@ a.credits-item:hover {
 }
 
 /* The tick in our own check boxes. It's drawn as a shape so it sits exactly in the middle. */
-:is(.pp__opt, .pool-limit .ls-check, .cv) input:checked { position: relative; }
-:is(.pp__opt, .pool-limit .ls-check, .cv) input[type='checkbox']:checked::after {
+:is(.pp__opt, .pool-limit .ls-check, .create-league .ls-check, .cv) input:checked { position: relative; }
+:is(.pp__opt, .pool-limit .ls-check, .create-league .ls-check, .cv) input[type='checkbox']:checked::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -2508,8 +2508,8 @@ html { overscroll-behavior-y: none; }
 .cl-name .team-identity__color-picker { gap: 4px; }
 .create-league .team-identity__swatch { aspect-ratio: auto; height: 44px; }
 .create-league .preset-row { display: flex; flex-direction: column; gap: 8px; }
-.create-league .preset-btn { padding: 12px 14px; font-size: 16px; text-align: left; }
-.create-league .preset-btn--active { padding: 11px 13px; }
+.create-league .preset-btn { padding: 12px 14px; border-color: var(--border-default); background: var(--bg-2); font-size: 16px; font-weight: 700; text-align: left; }
+.create-league .preset-btn--active { padding: 11px 13px; border-color: var(--accent); }
 .create-league .preset-btn span { display: block; margin-top: 2px; font-size: 14px; }
 
 .cl-choices { grid-template-columns: 1fr; }
@@ -2556,6 +2556,36 @@ html { overscroll-behavior-y: none; }
 
 .create-league .cl-foot { position: sticky; bottom: 0; z-index: 5; flex-wrap: wrap; margin: 0; padding: 12px 0 4px; border-top: 1px solid var(--border-subtle); background: var(--bg-2); }
 .cl-foot .form-error { flex-basis: 100%; }
+/* What's below the screen fades out, so nobody takes the last line they see for the end. Nothing fades when there's nothing more to scroll to, or in browsers without scroll timelines. */
+.create-league .cl-foot::before { content: ''; position: absolute; inset: -33px 0 auto; height: 32px; background: linear-gradient(transparent, var(--bg-2)); pointer-events: none; opacity: 0; animation: cl-more linear; animation-timeline: scroll(nearest); }
+@keyframes cl-more { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+.cl-note { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
+.cl-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cl-answers button { height: 48px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer; }
+.cl-answers button[aria-pressed='true'] { background: var(--selected); border-color: var(--text-primary); }
+/* Check your league: every answer is a row that opens its page. */
+.cl-check { margin: -8px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.4; }
+.cl-check li + li { border-top: 1px solid var(--border-subtle); }
+.cl-check button { display: grid; grid-template-columns: 84px 1fr auto; align-content: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer; }
+.cl-check strong { font-weight: 700; color: var(--text-primary); }
+.cl-check span { min-width: 0; overflow-wrap: anywhere; }
+.cl-check span span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cl-check em { font-style: normal; text-decoration: underline; text-underline-offset: 3px; }
+/* The last screen: where the draft, the chat and the league are. */
+.cl-where { width: 100%; box-sizing: border-box; display: grid; gap: 6px; margin: 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--bg-1); font-size: 14px; text-align: left; }
+.cl-where > div { display: grid; grid-template-columns: 64px 1fr; }
+.cl-where dt { color: var(--text-secondary); }
+.cl-where dd { margin: 0; }
+.cl-problem { display: grid; gap: 8px; width: 100%; box-sizing: border-box; padding: 12px 14px; border-left: 3px solid var(--warning); border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 14%, transparent); text-align: left; }
+.cl-problem p { margin: 0; }
+.cl-wide { width: 100%; box-sizing: border-box; }
+@media (max-width: 760px) {
+    /* The buttons stay at the bottom of the screen, however short the page is. */
+    .gds-dialog__body:has(> .create-league) { display: flex; flex-direction: column; }
+    .create-league { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .create-league > .wizard-panel { flex: 1 0 auto; }
+    .create-league .cl-foot { margin-top: auto; }
+}
 .copy-btn.cl-code { align-self: center; height: 44px; }
 .cl-code strong { letter-spacing: 2px; color: var(--text-primary); }
 

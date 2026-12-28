@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
+import { finish, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -14,24 +15,21 @@ test('a host turns it on while creating a league, only for drafts on the site', 
     const page = await visit('/join', host);
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Film Room');
-    await wizard.getByLabel('Team name').fill('Host Hawks');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    const next = wizard.getByRole('button', { name: /^Next/ });
-    for (let i = 0; i < 3; i++) await next.click();
     const box = wizard.getByRole('checkbox', { name: /^Hard mode/ });
-    await expect(box).not.toBeChecked();
-    await wizard.getByRole('button', { name: /^We draft ourselves/ }).click();
+    await pickDraft(wizard, 'We already drafted');
+    await toPage(wizard, 'What kind of league is it?');
     await expect(box).toHaveCount(0);
-    await wizard.getByRole('button', { name: /^Live draft/ }).click();
+    for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /Back/ }).click();
+    await pickDraft(wizard, 'Live draft');
+    await toPage(wizard, 'What kind of league is it?');
+    await expect(box).not.toBeChecked();
     await box.check();
     if (SHOTS) await page.locator('.gds-dialog__body').evaluate((e) => e.scrollTo(0, 9999));
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-1-create.png` });
     await fitsAcross(page);
-    await next.click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByRole('heading', { name: 'Film Room is ready' })).toBeVisible();
+    await toPage(wizard, 'Check your league', { league: 'Film Room' });
+    await expect(wizard.getByRole('button', { name: /^League/ })).toContainText('Hard mode on');
+    await finish(wizard, page, 'Film Room');
     expect((await db.query('select hard_mode from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ hard_mode: true }]);
 });
 

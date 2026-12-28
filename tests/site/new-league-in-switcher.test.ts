@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, test, joinLeague } from './fixtures';
+import { ready, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -15,11 +16,8 @@ const holdMyLeagues = (page: Page) => page.route(/\/league_members\?.*user_id=eq
 
 async function fillWizard(page: Page): Promise<Locator> {
     const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Brand New League');
-    await wizard.getByLabel('Team name').fill('Brand New Team');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 4; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    await toPage(wizard, 'Check your league', { league: 'Brand New League', team: 'Brand New Team' });
+    await ready(wizard);
     return wizard;
 }
 

@@ -18,6 +18,7 @@ import { formatChanged, formatDraft, formatProblem, FormatSettings, movedTeams }
 import { saveFormat, sideLabels } from '../lib/groups';
 import { tradeErrorMessage } from '../lib/trades';
 import { limitName, nameCount } from '../lib/names';
+import { fetchLeagueDiscord, saveLeagueDetails, sheetLinkError } from '../lib/discord';
 
 type Section = 'basics' | 'format' | 'scoring' | 'trades' | 'order';
 
@@ -100,6 +101,23 @@ export function LeagueSettingsDialog({
     // Null until the host changes it. No limit of the host's own means the site's 50.
     const [pickedTeams, setPickedTeams] = useState<number | null>(null);
     const savedTeams = league.maxTeams ?? 50;
+    // The link to the league's Google Sheet. Null while loading, and for leagues without a draft in one.
+    const [savedSheet, setSavedSheet] = useState<string | null>(null);
+    const [sheetLink, setSheetLink] = useState('');
+    useEffect(() => {
+        if (league.draftStyle !== 'previously_drafted') return;
+        let gone = false;
+        fetchLeagueDiscord(league.id).then((d) => {
+            if (gone || d?.alreadyDrafted) return;
+            setSavedSheet(d?.draftLink ?? '');
+            setSheetLink(d?.draftLink ?? '');
+        });
+        return () => {
+            gone = true;
+        };
+    }, [league.id, league.draftStyle]);
+    const sheetChanged = savedSheet !== null && sheetLink.trim() !== savedSheet;
+    const sheetError = sheetChanged ? sheetLinkError(sheetLink) : null;
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
@@ -177,7 +195,7 @@ export function LeagueSettingsDialog({
         return p;
     }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders || maxTeamsChanged;
+    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -196,6 +214,7 @@ export function LeagueSettingsDialog({
                 const { error: e } = await supabase.rpc('update_league_settings', { p_league: league.id, p_patch: patch });
                 if (e) throw e;
             }
+            if (sheetChanged) await saveLeagueDetails(league.id, { draftLink: sheetLink.trim() });
             if (formatDirty) {
                 await saveFormat(league.id, format.format, format.format === 'versus' ? sideLabels(format.names) : null, format.placedBy, movedTeams(format, savedFormat, teams));
             }
@@ -241,7 +260,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose} disabled={busy}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || Boolean(formatError)} onClick={save}>
+                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || Boolean(formatError) || Boolean(sheetError)} onClick={save}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -408,6 +427,16 @@ export function LeagueSettingsDialog({
                                     {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(draftDeadline)}.
                                 </p>
                             </div>
+                        )}
+                        {savedSheet !== null && (
+                            <TextField
+                                label="Link to your Google Sheet (optional)"
+                                value={sheetLink}
+                                onChange={setSheetLink}
+                                placeholder="https://docs.google.com/spreadsheets/..."
+                                error={sheetError ?? undefined}
+                                helperText="Only people in your league see it, on League info and in your private Discord channel."
+                            />
                         )}
                         {canFillSpots && (
                             <div className="ls-field">

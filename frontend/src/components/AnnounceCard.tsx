@@ -1,14 +1,14 @@
-import { Button, SignInWithDiscordButton } from 'gymcord-design-system';
-import { ReactNode, useState } from 'react';
+import { SignInWithDiscordButton } from 'gymcord-design-system';
+import { useState } from 'react';
 import { DISCORD_CHANNEL } from '../lib/discord';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { ThinCloseIcon } from './RowIcons';
 
-/** Closing the card on one page closes it on all of them, for that league. */
+/** Closing the card on one page closes it on all of them, for that league. A league that has all its players never shows it. */
 export function useAnnounceCardClosed(leagueId: number | undefined): [boolean, () => void] {
     const [, redraw] = useState(0);
     return [
-        leagueId !== undefined && tipSeen(`announce-card:${leagueId}`),
+        leagueId !== undefined && (tipSeen(`announce-card:${leagueId}`) || tipSeen(`has-players:${leagueId}`)),
         () => {
             if (leagueId !== undefined) markTipSeen(`announce-card:${leagueId}`);
             redraw((n) => n + 1);
@@ -17,7 +17,7 @@ export function useAnnounceCardClosed(leagueId: number | undefined): [boolean, (
 }
 
 /** Invites a league host to post their league, and answers what stops people: may I, and what will it look like? */
-export function AnnounceCard({ title, onOpen, onDismiss, onDelete, quiet = false, children }: { title: string; /** Gray button, for when something else on the page comes first. */ quiet?: boolean; onOpen: () => void; onDismiss?: () => void; /** Set while nobody else is in the league. */ onDelete?: () => void; children?: ReactNode }) {
+export function AnnounceCard({ title, onOpen, onDismiss, onDelete }: { title: string; onOpen: () => void; onDismiss?: () => void; /** Set while nobody else is in the league. */ onDelete?: () => void }) {
     return (
         <section className="ac" aria-label={title}>
             {onDismiss && (
@@ -27,15 +27,8 @@ export function AnnounceCard({ title, onOpen, onDismiss, onDelete, quiet = false
             )}
             <h2>{title}</h2>
             <p>Post your league in {DISCORD_CHANNEL} so Gymcord members can join. Any league host can, with no training or special role.</p>
-            {children}
             <div className="ac__actions">
-                {quiet ? (
-                    <Button variant="secondary" onClick={onOpen}>
-                        Preview my Discord post
-                    </Button>
-                ) : (
-                    <SignInWithDiscordButton label="Preview my Discord post" onClick={onOpen} />
-                )}
+                <SignInWithDiscordButton label="Preview my Discord post" onClick={onOpen} />
             </div>
             <p className="ls-fine">Nothing is posted until you say so.</p>
             {onDelete && (

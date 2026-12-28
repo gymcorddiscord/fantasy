@@ -1,5 +1,6 @@
 import { addLeague, addPlayer } from '../lib/world.mjs';
 import { expect, test } from './fixtures';
+import { toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -7,6 +8,7 @@ test('the host page’s link opens the form with the name filled in', async ({ v
     const me = await addPlayer(db, 'Me');
     await addLeague(db, me, { name: 'First League' });
     const page = await visit('/create?name=Bite%20Club%20%26%20Friends', me);
+    await toPage(page.getByRole('dialog'), 'Name your league');
     await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue('Bite Club & Friends');
     // The address is gone, so a refresh or Back doesn't open the form again.
     await expect(page).not.toHaveURL(/create/);
@@ -14,11 +16,13 @@ test('the host page’s link opens the form with the name filled in', async ({ v
 
 test('someone with no league can use it too, with no name', async ({ visit, db }) => {
     const page = await visit('/create', await addPlayer(db, 'New'));
+    await toPage(page.getByRole('dialog'), 'Name your league');
     await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue('');
 });
 
 test('a name that’s too long is cut to what fits', async ({ visit, db }) => {
     const page = await visit(`/create?name=${'W'.repeat(60)}`, await addPlayer(db, 'New'));
+    await toPage(page.getByRole('dialog'), 'Name your league');
     await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue('W'.repeat(28));
 });
 
@@ -50,9 +54,11 @@ test('a name left from before doesn’t replace the new one', async ({ visit, db
     const page = await visit('/updates', me);
     await page.evaluate(() => localStorage.setItem('gymcord_pending_create', 'Old Name'));
     await page.goto('/fantasy/#/create?name=New%20Name');
+    await toPage(page.getByRole('dialog'), 'Name your league');
     await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue('New Name');
     await expect(page).not.toHaveURL(/create/);
     await page.waitForTimeout(500);
+    await toPage(page.getByRole('dialog'), 'Name your league');
     await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue('New Name');
 });
 
@@ -63,6 +69,7 @@ test('after the login, the form opens once', async ({ visit, db }) => {
     await page.evaluate(() => localStorage.setItem('gymcord_pending_create', 'Bite Club'));
     // Discord sends everyone back to the front page.
     await page.goto('/fantasy/');
+    await toPage(page.getByRole('dialog'), 'Name your league');
     await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue('Bite Club');
     expect(await page.evaluate(() => localStorage.getItem('gymcord_pending_create'))).toBeNull();
 });

@@ -1,5 +1,6 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { expect, pickColors, test, joinLeague } from './fixtures';
+import { createLeague } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -7,16 +8,7 @@ test('a host starts a league and a friend joins from the invite link', async ({ 
     const [host, friend] = [await addPlayer(db, 'Host'), await addPlayer(db, 'Friend')];
     const page = await visit('/join', host);
     await page.getByRole('button', { name: 'Start a league' }).click();
-    const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Chalk Club');
-    await wizard.getByLabel('Team name').fill('Host Hawks');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Live draft/ }).click();
-    await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByRole('heading', { name: 'Chalk Club is ready' })).toBeVisible();
+    await createLeague(page, 'Chalk Club');
 
     const { rows } = await db.query('select id, join_code from leagues where commissioner_id = $1', [host.id]);
     expect(rows).toHaveLength(1);

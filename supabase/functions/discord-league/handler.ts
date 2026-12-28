@@ -5,7 +5,7 @@
 //                                                                           channel. draftAt is for drafts outside the site.
 //   { action: 'remove', leagueId }                                            league host or the site owner
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
-//   { action: 'channel', leagueId }                                           league host only: the private channel a slow draft needs
+//   { action: 'channel', leagueId }                                           league host only: a private channel without a post. A slow draft needs one
 //   { action: 'turns' }                                                       every minute while a slow draft has news: mention whoever is up
 //   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
 //   { action: 'remind_drafts' }                                               on a schedule: drafts about to start. The database says which ones, and when
@@ -108,7 +108,7 @@ export function makeHandler(cfg: Config) {
     const where = async () => (place ??= await findPlace(discord, cfg.testChannelId));
 
     /** Makes the league's private channel. Only the bot can see it until people are let in. */
-    async function makeChannel(s: LeagueState): Promise<string> {
+    async function makeChannel(s: LeagueState, posting: boolean): Promise<string> {
         const { guildId, categoryId } = await where();
         if (!categoryId) {
             place = null; // look again next time
@@ -130,7 +130,7 @@ export function makeHandler(cfg: Config) {
             throw full
                 ? new Problem(s.slow
                     ? 'Discord has no room for another league channel right now, and a slow draft needs one. Ask a Gymcord admin to clear out old ones.'
-                    : `Discord has no room for another league channel right now${s.discord.post_message_id ? '' : ", so your league wasn't posted"}. Pick No for the channel, or ask a Gymcord admin to clear out old ones.`)
+                    : `Discord has no room for another league channel right now${posting && !s.discord.post_message_id ? ", so your league wasn't posted" : ''}. Leave out the private channel, or ask a Gymcord admin to clear out old ones.`)
                 : e;
         });
         // Saved right away, so a later failure can't leave a second channel behind.
@@ -294,7 +294,7 @@ export function makeHandler(cfg: Config) {
                 });
             }
             // A slow draft always has a channel: it's where people are told it's their turn.
-            if (!s.discord.channel_id && (b.channel !== false || s.slow)) await makeChannel(s);
+            if (!s.discord.channel_id && (b.channel !== false || s.slow)) await makeChannel(s, true);
             await syncPeople(s);
             await syncRules(s);
             if (s.discord.post_message_id) {
@@ -311,11 +311,11 @@ export function makeHandler(cfg: Config) {
         return { ok: true };
     }
 
-    /** A slow draft's private channel, for leagues that weren't posted too. */
+    /** A private channel for a league that isn't posted. */
     async function openChannel(user: string, test: boolean, leagueId: number): Promise<void> {
         const s: LeagueState = await rpc('discord_begin_channel', { p_league: leagueId, p_user: user, p_test: test });
         try {
-            if (!s.discord.channel_id) await makeChannel(s);
+            if (!s.discord.channel_id) await makeChannel(s, false);
             await syncPeople(s);
             await syncRules(s);
         } finally {

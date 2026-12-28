@@ -225,6 +225,12 @@ const SMALLEST_TEAM = 5;
 /** About as many gymnasts as someone in a lot of leagues has. */
 const ON_OTHER_TEAMS = 200;
 
+/** Why this pool is too small, and what to change. */
+export function poolProblem(limit: PoolLimit, check: PoolCheck): string {
+    const p = partsOf(limit);
+    return `${check.text} ${p.only ? (p.onePerSchool ? 'Add gymnasts from more schools' : 'Add more') : 'Let more gymnasts in'}${check.fits ? `, or have ${check.fits} or fewer gymnasts per team` : ''}.`;
+}
+
 /** Whether a limit leaves enough gymnasts. The database refuses one that's too small as well. */
 export function checkPool(limit: PoolLimit, everyone: Gymnast[] | null, league: { rosterSize: number; countScore: number; teams: number }): PoolCheck {
     if (!limit || !everyone) return { ok: true, text: null, count: null, warning: null, fits: null };

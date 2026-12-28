@@ -9,6 +9,8 @@ export interface PostDetails {
     beginners: boolean;
     maxTeams: number;
     draftAt: Date | null;
+    /** The league has a private channel, or gets one with this post. */
+    privateChannel: boolean;
     /** Seconds a pick, in a live draft. */
     seconds?: number;
 }
@@ -18,11 +20,18 @@ function slowPlan(start: Date, picks: number) {
     return { finish_by: end.toISOString(), seconds: slowSeconds(start, end, picks) };
 }
 
+/** What the post says about a league. The form that creates one has all of it before the league exists. */
+export type PostedLeague = Pick<
+    League,
+    | 'name' | 'themeText' | 'draftStyle' | 'draftOrder' | 'randomDraftOrder' | 'poolLimit' | 'autodraftStartAt' | 'rosterSize' | 'upCount' | 'countScore' | 'tradeMode' | 'waiverProcessDay'
+    | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft'
+>;
+
 /** The post exactly as the bot would write it: both use the same file, so the preview can't drift from the real thing. */
-export function previewPost(league: League, teams: number, hostName: string, post: PostDetails) {
+export function previewPost(league: PostedLeague, teams: number, hostName: string, post: PostDetails) {
     const state: LeagueState = {
         league: {
-            id: league.id,
+            id: 0, // not in the post
             name: league.name,
             join_code: '',
             theme_text: league.themeText,
@@ -65,9 +74,10 @@ export function previewPost(league: League, teams: number, hostName: string, pos
             beginners: post.beginners,
             post_channel_id: null,
             post_message_id: null,
-            channel_id: null,
+            channel_id: post.privateChannel ? 'preview' : null,
             given_access: [],
-            draft_at: post.draftAt?.toISOString() ?? null
+            draft_at: post.draftAt?.toISOString() ?? null,
+            answered: true
         }
     };
     return announcement(state, '', null);

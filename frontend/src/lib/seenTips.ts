@@ -26,6 +26,7 @@ export type Tip =
     | `group-card:${number}-${number}` // your partner or side on the Draft tab, by membership id, then the partner's or the side's number
     | `draft-confetti:${number}` // confetti on the finished live draft, by membership id
     | `announce-card:${number}` // "Looking for players?", by league id
+    | `has-players:${number}` // the host said they have all their players, by league id: no "Looking for players?" in that league
     | `whats-new:${string}` // the What's new pop-up, by news id
     | `whats-new-beta:${string}`; // the test site can announce different things
 

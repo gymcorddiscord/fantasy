@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
+import { createLeague } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -19,16 +20,7 @@ test('a new host is shown League settings once, and the switchers wait for the n
     const page = await visit('/join', host);
     await open(page, db, host, []);
     await page.getByRole('button', { name: 'Start a league' }).click();
-    const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Chalk Club');
-    await wizard.getByLabel('Team name').fill('Host Hawks');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByText('Autodraft', { exact: true }).first().click();
-    await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByRole('heading', { name: 'Chalk Club is ready' })).toBeVisible();
+    await createLeague(page, 'Chalk Club', { way: 'Autodraft' });
     await page.waitForTimeout(1500);
     await expect(tip(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Go to my draft list' }).click();

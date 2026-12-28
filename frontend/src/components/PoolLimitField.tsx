@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { ChevronDownIcon } from 'gymcord-design-system';
-import { conferencesOf, inSchools, joinParts, LimitParts, partsOf, PoolCheck, PoolLimit, poolShort, schoolName, schoolsOf, schoolsShort } from '../lib/draftPool';
+import { conferencesOf, inSchools, joinParts, LimitParts, partsOf, PoolCheck, PoolLimit, poolShort, schoolName, schoolsOf, schoolsShort, poolProblem } from '../lib/draftPool';
 import { byConference, lineAbove } from '../lib/conferences';
 import type { Gymnast } from '../lib/api';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
@@ -16,7 +16,8 @@ export function PoolLimitField({
     everyone,
     check,
     draftsOnSite,
-    onPending
+    onPending,
+    flat = false
 }: {
     value: PoolLimit;
     onChange: (limit: PoolLimit) => void;
@@ -28,6 +29,8 @@ export function PoolLimitField({
     draftsOnSite: boolean;
     /** Pasted names aren't on the list yet: don't let the host save or go on without them. */
     onPending: (pending: boolean) => void;
+    /** A page of its own: nothing to open, and "Anyone" is a choice too. */
+    flat?: boolean;
 }) {
     // Names still in the box.
     const [pasting, setPasting] = useState(false);
@@ -46,6 +49,7 @@ export function PoolLimitField({
     const schoolBox = useRef<HTMLInputElement>(null);
     function tickSchools(on: boolean) {
         setPicking(on);
+        if (on) onOpen();
         set({ schools: on ? kept.current.schools : [], ...(on && { only: null }) });
     }
     function donePicking() {
@@ -57,13 +61,72 @@ export function PoolLimitField({
     const set = (change: Partial<LimitParts>) => onChange(joinParts({ ...p, ...change }));
     const enough = check.text && (
         <p className={`cl-deadline${check.ok ? '' : ' cl-deadline--error'}`} role="status">
-            {check.text}
-            {!check.ok && ` ${p.only ? (p.onePerSchool ? 'Add gymnasts from more schools' : 'Add more') : 'Let more gymnasts in'}${check.fits ? `, or have ${check.fits} or fewer gymnasts per team` : ''}.`}
+            {check.ok ? check.text : poolProblem(value, check)}
         </p>
     );
     // Ticked, with nobody on it yet.
     const empty = p.only?.size === 0;
     const short = !empty && !check.ok;
+    const choices = (
+        <div className={`pool-limit pl${flat ? ' pl--flat' : ''}`}>
+            {flat ? (
+                <>
+                    <Tick
+                        label="Anyone"
+                        on={value === null && !picking}
+                        onChange={() => {
+                            setPicking(false);
+                            setPending(false);
+                            onChange(null);
+                        }}
+                    />
+                    <p className="cl-deadline">Or set limits. Pick up to one from each group:</p>
+                </>
+            ) : (
+                <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each group, or none for anyone.'}</p>
+            )}
+            <SchoolsMenu
+                tick={<Tick box={schoolBox} label="Only some schools" note="By division, conference or school" on={bySchool} onChange={tickSchools} />}
+                on={bySchool}
+                open={picking}
+                setOpen={(open) => (open ? setPicking(true) : donePicking())}
+                value={p.schools}
+                everyone={everyone}
+                count={check.count}
+                short={!check.ok}
+                onChange={(schools) => set({ schools })}
+            />
+            <div className="pl__part">
+                <Tick
+                    label="Only gymnasts on my list"
+                    note={p.only?.size ? undefined : 'Paste their names'}
+                    on={p.only !== null}
+                    onChange={(on) => {
+                        setPicking(false);
+                        set(on ? { only: kept.current.only, schools: [] } : { only: null });
+                    }}
+                />
+                {p.only && <PoolList ids={p.only} everyone={everyone} says={enough} onChange={(only) => set({ only })} onPending={setPending} />}
+                {empty && !pasting && <p className="ls-fine">Add at least one name, or take this off.</p>}
+            </div>
+            <div className="pl__also">
+                <Tick label="Freshmen only" on={p.freshmen} onChange={(freshmen) => set({ freshmen, onePerSchool: false })} />
+                <Tick label="Only one gymnast per school on each team" on={p.onePerSchool} onChange={(onePerSchool) => set({ onePerSchool, freshmen: false })} />
+            </div>
+            <div className="pl__also">
+                <Tick label="Leftover league" note="Players can only draft from gymnasts they don’t already have in other Gymcord Fantasy teams" on={p.leftovers} onChange={(leftovers) => set({ leftovers })} />
+            </div>
+            {!p.only && enough}
+            {check.warning && <p className="ls-warn">{check.warning}</p>}
+            <p className="ls-fine">
+                Waivers and trades follow this too. You can change it until {draftsOnSite ? 'the draft starts' : 'Week 1 locks'}. Don’t see what you want?{' '}
+                <a className="pool-limit__ask" href="#/feedback" target="_blank" rel="noreferrer">
+                    Request it in feedback
+                </a>
+            </p>
+        </div>
+    );
+    if (flat) return choices;
     return (
         <MoreOptions
             title="Who can be drafted"
@@ -77,48 +140,7 @@ export function PoolLimitField({
                 else if (empty && !pasting) set({ only: null });
             }}
         >
-            <div className="pool-limit pl">
-                <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each group, or none for anyone.'}</p>
-                <SchoolsMenu
-                    tick={<Tick box={schoolBox} label="Only some schools" note="By division, conference or school" on={bySchool} onChange={tickSchools} />}
-                    on={bySchool}
-                    open={picking}
-                    setOpen={(open) => (open ? setPicking(true) : donePicking())}
-                    value={p.schools}
-                    everyone={everyone}
-                    count={check.count}
-                    short={!check.ok}
-                    onChange={(schools) => set({ schools })}
-                />
-                <div className="pl__part">
-                    <Tick
-                        label="Only gymnasts on my list"
-                        note={p.only?.size ? undefined : 'Paste their names'}
-                        on={p.only !== null}
-                        onChange={(on) => {
-                            setPicking(false);
-                            set(on ? { only: kept.current.only, schools: [] } : { only: null });
-                        }}
-                    />
-                    {p.only && <PoolList ids={p.only} everyone={everyone} says={enough} onChange={(only) => set({ only })} onPending={setPending} />}
-                    {empty && !pasting && <p className="ls-fine">Add at least one name, or take this off.</p>}
-                </div>
-                <div className="pl__also">
-                    <Tick label="Freshmen only" on={p.freshmen} onChange={(freshmen) => set({ freshmen, onePerSchool: false })} />
-                    <Tick label="Only one gymnast per school on each team" on={p.onePerSchool} onChange={(onePerSchool) => set({ onePerSchool, freshmen: false })} />
-                </div>
-                <div className="pl__also">
-                    <Tick label="Leftover league" note="Players can only draft from gymnasts they don’t already have in other Gymcord Fantasy teams" on={p.leftovers} onChange={(leftovers) => set({ leftovers })} />
-                </div>
-                {!p.only && enough}
-                {check.warning && <p className="ls-warn">{check.warning}</p>}
-                <p className="ls-fine">
-                    Waivers and trades follow this too. You can change it until {draftsOnSite ? 'the draft starts' : 'Week 1 locks'}. Don’t see what you want?{' '}
-                    <a className="pool-limit__ask" href="#/feedback" target="_blank" rel="noreferrer">
-                        Request it in feedback
-                    </a>
-                </p>
-            </div>
+            {choices}
         </MoreOptions>
     );
 }

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, test } from './fixtures';
+import { toPage } from './wizard';
 
 const popUp = (page: Page) => page.getByRole('dialog');
 const at = (page: Page, path: string | RegExp) => expect(page).toHaveURL(typeof path === 'string' ? new RegExp(`#${path.replace('?', '\\?')}$`) : path);
@@ -139,6 +140,7 @@ test('the feedback form and the create league form close on Back, and the league
     await at(page, '/faq');
     await page.evaluate(() => (location.hash = '#/join'));
     await page.getByRole('button', { name: 'Start a league' }).click();
+    await toPage(popUp(page), 'Name your league');
     await popUp(page).getByLabel('League name').fill('Back Button League');
     await page.goBack();
     await expect(popUp(page)).toHaveCount(0);

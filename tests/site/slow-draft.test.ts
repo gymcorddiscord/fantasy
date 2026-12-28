@@ -1,5 +1,6 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
+import { finish, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -20,12 +21,8 @@ test('a host starts a slow draft league and sees the time for each pick', async 
     const asked = await bot(page);
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Tuesday Tumblers');
-    await wizard.getByLabel('Team name').fill('Host Hawks');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Slow draft/ }).click();
+    await pickDraft(wizard, 'Slow draft');
+    await toPage(wizard, 'When does the slow draft start?');
 
     const time = wizard.locator('.sd-time');
     await expect(time).toContainText(/No more than .+ per pick/);
@@ -44,9 +41,7 @@ test('a host starts a slow draft league and sees the time for each pick', async 
     await expect(time).toContainText('No more than 12m per pick');
     await setTeams('10');
     await expect(time).toContainText('10 teams');
-    await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByRole('heading', { name: 'Tuesday Tumblers is ready' })).toBeVisible();
+    await finish(wizard, page, 'Tuesday Tumblers');
 
     const { rows } = await db.query('select id, draft_style, slow_draft, max_teams from leagues where commissioner_id = $1', [host.id]);
     expect(rows[0]).toMatchObject({ draft_style: 'live', slow_draft: true, max_teams: 10 });

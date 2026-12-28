@@ -103,7 +103,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li><strong>Autodraft:</strong> you rank the gymnasts you want, and the site drafts every team from those lists.</li>
                                 {LIVE_DRAFTS && <li><strong>Live draft:</strong> everyone comes to the site at the same time and takes turns picking on a clock.</li>}
                                 {LIVE_DRAFTS && <li><strong>Slow draft:</strong> {SLOW_DRAFT}</li>}
-                                <li><strong>Draft somewhere else:</strong> your league drafts on Discord or anywhere you like, then each player adds the gymnasts they drafted. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
+                                <li><strong>Google Sheet:</strong> your league takes turns in a sheet your league host makes, then each player adds the gymnasts they drafted. It works the same if you drafted before the league was created. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
                             </ul>
                             <p>In drafts on this site, the team order is drawn at random unless your league host sets it.</p>
                             <p>Two teams in the same league can’t have the same gymnast.</p>
@@ -356,8 +356,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'How do I start a league?',
                     a: (
                         <p>
-                            Choose <strong>Create a league</strong> from the menu at the top. You pick the scoring, the draft and how teams can change, then send your players the invite link. You can
-                            host without playing. Looking for players? Tap <strong>Preview my Discord post</strong> on League info. You see the post first, then our bot puts it in the Gymcord Discord. Any league host can do this.
+                            Choose <strong>Create a league</strong> from the menu at the top. You pick the draft, the scoring and how teams can change, and check it all on the last page. Then send your players the invite link. You can
+                            host without playing. If you don’t have all your players yet, our bot can post your league in the Gymcord Discord. It writes the post from your answers, and you see it before it goes up. To post it later, go to League info. Any league host can do this.
                             Never hosted before? See <a href="https://gymcorddiscord.github.io/host/" target="_blank" rel="noopener noreferrer">what hosts do</a>.
                         </p>
                     )
@@ -380,7 +380,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li><strong>Florida:</strong> 20 gymnasts, 15 up, 5 count.</li>
                             </ul>
                             <p>
-                                Next, choose {LIVE_DRAFTS ? 'an autodraft, a live draft or a draft somewhere else' : 'an autodraft or a draft somewhere else'}.
+                                Next, choose {LIVE_DRAFTS ? 'an autodraft, a live draft, a slow draft or a draft in your own Google Sheet' : 'an autodraft or a draft in your own Google Sheet'}. If you already drafted, you can say that too.
                             </p>
                             <p>
                                 After the draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday to Thursday Eastern time, and the week they start.

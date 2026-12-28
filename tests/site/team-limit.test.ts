@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
+import { finish, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 const LABEL = 'Teams in the league';
@@ -8,11 +9,7 @@ const LABEL = 'Teams in the league';
 async function toFormatStep(page: Page) {
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Room Club');
-    await wizard.getByLabel('Team name').fill('Host Hawks');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    await wizard.getByRole('button', { name: /^Next/ }).click();
+    await toPage(wizard, 'What kind of league is it?');
     return wizard;
 }
 
@@ -36,9 +33,9 @@ test('the host picks how many teams while creating a league', async ({ visit, db
     await wizard.getByRole('radio', { name: /^Versus/ }).click();
     await expect(teams).toHaveCount(0);
     await wizard.getByRole('radio', { name: /^Solo/ }).click();
-    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByText('Up to 12')).toBeVisible();
+    await toPage(wizard, 'Check your league');
+    await expect(wizard.getByText('Solo, up to 12 teams')).toBeVisible();
+    await finish(wizard, page, 'Chalk Club');
     expect((await db.query('select max_teams from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ max_teams: 12 }]);
 });
 
@@ -108,12 +105,11 @@ test('a small draft pool makes room for fewer teams in a new league', async ({ v
     const host = await addPlayer(db, 'Host');
     const page = await visit('/join', host);
     const wizard = await toFormatStep(page);
-    for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.locator('summary', { hasText: 'Who can be drafted' }).click();
+    await wizard.getByRole('button', { name: /Back/ }).click();
     await wizard.getByRole('checkbox', { name: 'Freshmen only' }).check();
     await expect(wizard.getByText('75 freshmen, enough for 3 teams of 20.')).toBeVisible();
-    await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByText('Up to 3')).toBeVisible();
+    await toPage(wizard, 'Check your league');
+    await expect(wizard.getByText('Solo, up to 3 teams')).toBeVisible();
+    await finish(wizard, page, 'Chalk Club');
     expect((await db.query('select max_teams from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ max_teams: 3 }]);
 });

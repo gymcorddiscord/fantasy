@@ -37,6 +37,14 @@ export interface LeagueDiscord {
     channelId: string | null;
     /** When a league that drafts outside the site holds its draft, if the host said. */
     draftAt: string | null;
+    /** The league's Google Sheet, for people in the league. */
+    draftLink: string | null;
+    /** The draft was over before the league was created. */
+    alreadyDrafted: boolean;
+    /** The host has filled in the details above, so posting doesn't have to ask. */
+    answered: boolean;
+    /** It has been on Discord at some point. */
+    wasPosted: boolean;
 }
 
 /** Leagues that draft on this site can be posted until they draft. Ones that draft elsewhere, until the season starts. */
@@ -60,7 +68,11 @@ export async function fetchLeagueDiscord(leagueId: number): Promise<LeagueDiscor
         postUrl: data.post_message_id ? `https://discord.com/channels/${data.guild_id}/${data.post_channel_id}/${data.post_message_id}` : null,
         guildId: data.guild_id,
         channelId: data.channel_id,
-        draftAt: data.draft_at ?? null
+        draftAt: data.draft_at ?? null,
+        draftLink: data.draft_link ?? null,
+        alreadyDrafted: data.already_drafted === true,
+        answered: data.answered === true,
+        wasPosted: Boolean(data.posted_at)
     };
 }
 
@@ -72,6 +84,32 @@ async function callBot(body: Record<string, unknown>): Promise<void> {
     const reply = await (error as { context?: Response }).context?.json?.().catch(() => null);
     throw new Error(reply?.error ?? "Couldn't reach Discord. Try again in a minute.");
 }
+
+/** What the host says about a league once, when they create it. Only what's in here changes. */
+export interface LeagueDetails {
+    pitch?: string;
+    timeCommitment?: TimeCommitment;
+    beginners?: boolean;
+    draftAt?: Date | null;
+    draftLink?: string;
+    alreadyDrafted?: boolean;
+}
+export async function saveLeagueDetails(leagueId: number, d: LeagueDetails): Promise<void> {
+    const patch = {
+        pitch: d.pitch,
+        time_commitment: d.timeCommitment,
+        beginners: d.beginners,
+        draft_at: d.draftAt === undefined ? undefined : (d.draftAt?.toISOString() ?? ''),
+        draft_link: d.draftLink,
+        already_drafted: d.alreadyDrafted
+    };
+    const { error } = await supabase.rpc('save_league_details', { p_league: leagueId, p_patch: patch, p_test: IS_TEST_SITE });
+    if (error) throw error;
+}
+
+/** Null when a Google Sheets link is fine, or there isn't one. */
+export const sheetLinkError = (link: string): string | null =>
+    !link.trim() || (/^https:\/\/docs\.google\.com\/spreadsheets\/(u\/\d+\/)?d\/[\w-]+([/?#][^\s<>"]*)?$/.test(link.trim()) && !link.includes('..') && link.trim().length <= 500) ? null : 'Paste a Google Sheets link. It starts with https://docs.google.com/spreadsheets';
 
 export interface LeaguePost {
     pitch: string;
@@ -87,7 +125,7 @@ export const postLeague = (leagueId: number, p: LeaguePost) => callBot({ action:
 
 export const removePost = (leagueId: number) => callBot({ action: 'remove', leagueId });
 
-/** Makes the private channel a slow draft needs, if the league doesn't have one. */
+/** Makes the league's private channel without posting the league. A slow draft always needs one. */
 export const openLeagueChannel = (leagueId: number) => callBot({ action: 'channel', leagueId });
 
 /** After someone joins or leaves, or the rules change: the bot updates the post and the league's channel. Never holds up the page. */
