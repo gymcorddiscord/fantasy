@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, LoadingIndicator } from 'gymcord-design-system';
+import { Button, GearIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { LoadRun, useLoad } from '../lib/refresh';
@@ -75,7 +75,7 @@ export function LeagueInfo() {
     const [managing, setManaging] = useState<LeagueTeam | null>(null);
     const [discord, setDiscord] = useState<LeagueDiscord | null>(null);
     const discordOn = useDiscordPosting();
-    const [cardClosed, closeCard] = useAnnounceCardClosed(membership?.leagueId);
+    const [cardClosed, closeCard] = useAnnounceCardClosed();
 
     // Only the newest load counts: an older one can answer last, from before a change.
     const newest = useRef(0);
@@ -176,6 +176,11 @@ export function LeagueInfo() {
                         {league.themeText && <> · {league.themeText}</>}
                     </p>
                 </div>
+                {isHost && (
+                    <Button variant="secondary" icon={<GearIcon size={18} />} onClick={() => openSettings('league')}>
+                        Edit league settings
+                    </Button>
+                )}
             </header>
 
             {(channelUrl || mayAnnounce) && (

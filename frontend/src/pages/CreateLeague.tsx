@@ -220,7 +220,7 @@ export function CreateLeague() {
     const activePresetLabel = PRESETS.find((p) => p.rosterSize === rosterSize && p.upCount === upCount && p.countScore === countScore)?.label;
 
     const discordOn = useDiscordPosting();
-    const [cardClosed, closeCard] = useAnnounceCardClosed(createdLeague?.id);
+    const [cardClosed, closeCard] = useAnnounceCardClosed();
     // Null until the host picks one. Live draft is the default while there's still time for a draft on the site.
     const [pickedDraftStyle, setDraftStyle] = useState<DraftStyle | null>(null);
     const autodraftClosed = season.now.getTime() >= autodraftDeadline().getTime();

@@ -109,6 +109,37 @@ test('the Draft page reminds the host until they close it, on every page', async
     await expect(card).toHaveCount(0);
 });
 
+test('closing Looking for players? in one league keeps it closed in the host’s other leagues', async ({ visit, db }) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const draft = { draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() };
+    const host = await addPlayer(db, 'Host');
+    const one = await addLeague(db, host, { name: 'First League', ...draft });
+    const two = await addLeague(db, host, { name: 'Second League', ...draft });
+    const page = await visit(`/leagues/${one.host.id}/info`, host);
+    const card = page.getByRole('region', { name: 'Looking for players?' });
+    await card.getByRole('button', { name: /^Close/ }).click();
+    await expect(card).toHaveCount(0);
+    const saved = async () => (await db.query('select seen_tips from profiles where id = $1', [host.id])).rows[0].seen_tips;
+    await expect.poll(saved).toContain('announce-card');
+
+    const stillClosed = async () => {
+        await page.goto('/fantasy/favicon.png');
+        await page.goto(`/fantasy/#/leagues/${two.host.id}/info`);
+        await expect(page.getByRole('heading', { name: 'Second League' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Preview my Discord post' })).toBeVisible();
+        await expect(card).toHaveCount(0);
+        await page.goto(`/fantasy/#/leagues/${two.host.id}`);
+        await expect(page.getByRole('region', { name: 'Live draft' })).toBeVisible();
+        await page.waitForTimeout(800);
+        await expect(card).toHaveCount(0);
+    };
+    await stillClosed();
+    // Closed in one league before one X counted for all of them.
+    await page.goto('/fantasy/favicon.png');
+    await seeTips(db, host, ['switcher-tour', 'live-draft-guide', 'host-settings', 'share-team', `announce-card:${one.id}`]);
+    await stillClosed();
+});
+
 test('a host alone in the league can delete it from the card, until someone joins', async ({ visit, db }) => {
     await db.query('update discord_settings set live_on = true, test_on = true');
     const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'Quiet League', draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() });
@@ -168,6 +199,34 @@ test('League info has the same space under the league name as between its cards'
     await expect(card).toHaveCount(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-info-space-closed.png` });
     expect(await gaps(button)).toEqual([20, 20, 20]);
+});
+
+test('League info has an Edit league settings button at the top, for the host only', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'The Very Long Uneven Bars Appreciation League', draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() });
+    const guest = await addTeam(db, league, await addPlayer(db, 'Guest'), 'Guest Team');
+    const page = await visit(`/leagues/${league.host.id}/info`, league.host.player);
+    const button = page.locator('.li-head').getByRole('button', { name: 'Edit league settings' });
+    await expect(button).toBeVisible();
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    await fitsAcross(page);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-edit-settings.png` });
+    await button.click();
+    await expect(page.getByRole('dialog', { name: 'League settings' })).toBeVisible();
+
+    const other = await visit(`/leagues/${guest.id}/info`, guest.player);
+    await expect(other.getByRole('heading', { name: 'The Very Long Uneven Bars Appreciation League' })).toBeVisible();
+    await expect(other.getByRole('button', { name: 'Edit league settings' })).toHaveCount(0);
+});
+
+test('a host who isn’t playing gets the Edit league settings button too', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'Floor Party', draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() });
+    await addTeam(db, league, await addPlayer(db, 'Guest'), 'Guest Team');
+    await db.query(`set session_replication_role = replica; update league_members set is_playing = false where id = ${league.host.id}; set session_replication_role = origin`);
+    const page = await visit(`/leagues/${league.host.id}/info`, league.host.player);
+    await page.locator('.li-head').getByRole('button', { name: 'Edit league settings' }).click();
+    await expect(page.getByRole('dialog', { name: 'League settings' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-edit-settings-hosting.png` });
 });
 
 /** Writes down every guide or tour that opens from here on, also one that's only there for a moment. */

@@ -19,7 +19,7 @@ export function AnnounceReminder({ membership }: { membership: LeagueMembership 
     const toast = useToast();
     const [deleting, setDeleting] = useState(false);
     const [notPosted, setNotPosted] = useState(false);
-    const [closed, close] = useAnnounceCardClosed(league.id);
+    const [closed, close] = useAnnounceCardClosed();
     const mayAsk = discordOn && !closed && user?.id === league.commissionerId && league.draftStyle !== 'previously_drafted' && canAnnounce(league, season.now);
 
     useEffect(() => {

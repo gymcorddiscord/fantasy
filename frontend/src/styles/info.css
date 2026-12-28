@@ -55,7 +55,7 @@
     .li-numbers > div { padding: 12px; }
     .li-rule { grid-template-columns: minmax(0, 1fr); gap: 2px; }
     .li-title { font-size: 1.35rem; }
-    .li-head .gds-button { display: none; } /* the gear in the nav does this on phones */
+    .li-head__text { flex-basis: calc(100% - 62px); } /* beside the badge, with the host's button below */
 }
 
 .li-badge { width: 48px; height: 48px; border-radius: 14px; overflow: hidden; flex-shrink: 0; display: inline-flex; }
