@@ -11,7 +11,7 @@ import { useClubHighs } from '../lib/clubHighs';
 import { needsSeasonStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
-import { inPool, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
+import { inPool, limitedOnlyByTeams, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
@@ -55,6 +55,12 @@ function useGymcordList(poolLimit: PoolLimit): number[] {
 /** Said once above a list that holds gymnasts the league can't draft, usually because the host changed the limit. They stay saved. */
 function OutsidePool({ count, poolLimit }: { count: number; poolLimit: PoolLimit }) {
     if (count === 0) return null;
+    if (limitedOnlyByTeams(poolLimit))
+        return (
+            <p className="dls__sub">
+                {count === 1 ? '1 gymnast on your list is on another of your teams, so the draft skips her.' : `${count} gymnasts on your list are on your other teams, so the draft skips them.`}
+            </p>
+        );
     return (
         <p className="dls__sub">
             This league’s draft pool is {poolWho(poolLimit)}, so {count === 1 ? '1 gymnast from your list isn’t' : `${count} gymnasts from your list aren’t`} shown. The draft skips {count === 1 ? 'her' : 'them'}.

@@ -18,6 +18,7 @@ import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog
 import { GroupCard, UnevenNote } from '../components/GroupSetup';
 import { RosterList } from '../components/RosterList';
 import { freshmenOnly } from '../lib/draftPool';
+import { usePoolFor } from '../lib/otherTeams';
 import { RosterPotential } from '../components/RosterPotential';
 import { DraftWaiting } from '../components/DraftWaiting';
 import { ShareDraftLink } from '../components/ShareDraftLink';
@@ -245,6 +246,7 @@ export function ViewLeague() {
         }
     }
 
+    const myPool = usePoolFor(membership?.league.poolLimit ?? null, membership?.leagueId, membership?.userId);
 
     if (loading || !membership) {
         return (
@@ -271,7 +273,7 @@ export function ViewLeague() {
             <DraftListSummary
                 key={draftListVersion}
                 memberId={membership.id}
-                poolLimit={league.poolLimit}
+                poolLimit={myPool}
                 offerGymcordList
                 onEdit={() => setDraftListOpen(true)}
                 live={liveDraft}
@@ -465,7 +467,7 @@ export function ViewLeague() {
                     memberId={membership.id}
                     leagueId={membership.leagueId}
                     rosterSize={league.rosterSize}
-                    poolLimit={league.poolLimit}
+                    poolLimit={myPool}
                     offerGymcordList
                     onClose={() => {
                         setDraftListOpen(false);

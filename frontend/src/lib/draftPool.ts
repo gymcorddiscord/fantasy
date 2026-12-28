@@ -7,9 +7,11 @@ import { EVENTS } from './lineups';
 /**
  * Who a league can draft, as saved in leagues.pool_limit. Null is everyone. Otherwise it's its parts joined by "+": 'freshmen',
  * any number of 'division:I', 'conference:SEC' and 'school:Utah' (a school in any of them counts), and 'one_per_school', where a team can't have
- * two gymnasts from the same school. For example 'freshmen+conference:SEC+conference:Big Ten'.
+ * two gymnasts from the same school, and 'leftovers', where nobody can add someone who's on one of their other teams. For example 'freshmen+conference:SEC+conference:Big Ten'.
  * 'only:12,34,56' leaves in just the gymnasts with those ids. 'only:' is a list nobody is on yet, which can't be saved.
- * The database checks every pick, claim and move itself (fits_pool), so keep the two the same.
+ * The database checks every pick, claim and move itself (fits_pool and leftover_taken), so keep the two the same.
+ *
+ * On a page, a leftover league's limit also gets 'not:12,34': who this player has on other teams (lib/otherTeams.ts). That part is never saved.
  */
 export type PoolLimit = string | null;
 
@@ -20,21 +22,37 @@ export interface LimitParts {
     onePerSchool: boolean;
     /** The only gymnasts in the pool, by id. Null when there's no list. */
     only: Set<number> | null;
+    /** A leftover league: each player's other teams are out of their own pool. */
+    leftovers: boolean;
 }
 
-// A list is long and gets asked about for every gymnast, so the last one stays read.
-let lastList: { part: string; ids: Set<number> } | null = null;
-function readList(part: string | undefined): Set<number> | null {
+// A list is long and gets asked about for every gymnast, so the last one of each kind stays read.
+const lastLists: Record<string, { part: string; ids: Set<number> }> = {};
+function readList(limit: PoolLimit, kind: 'only:' | 'not:'): Set<number> | null {
+    const part = limit?.split('+').find((x) => x.startsWith(kind));
     if (!part) return null;
-    if (lastList?.part !== part) lastList = { part, ids: new Set(part.slice(5).split(',').filter(Boolean).map(Number)) };
-    return lastList.ids;
+    if (lastLists[kind]?.part !== part) lastLists[kind] = { part, ids: new Set(part.slice(kind.length).split(',').filter(Boolean).map(Number)) };
+    return lastLists[kind].ids;
 }
 
 export function partsOf(limit: PoolLimit): LimitParts {
     const parts = (limit ?? '').split('+');
-    return { freshmen: parts.includes('freshmen'), onePerSchool: parts.includes('one_per_school'), schools: parts.filter((x) => /^(division|conference|school):/.test(x)), only: readList(parts.find((x) => x.startsWith('only:'))) };
+    return { freshmen: parts.includes('freshmen'), onePerSchool: parts.includes('one_per_school'), schools: parts.filter((x) => /^(division|conference|school):/.test(x)), only: readList(limit, 'only:'), leftovers: parts.includes('leftovers') };
 }
-export const joinParts = (p: LimitParts): PoolLimit => [p.freshmen && 'freshmen', ...p.schools, p.onePerSchool && 'one_per_school', p.only && `only:${[...p.only].join(',')}`].filter(Boolean).join('+') || null;
+export const joinParts = (p: LimitParts): PoolLimit => [p.freshmen && 'freshmen', ...p.schools, p.onePerSchool && 'one_per_school', p.only && `only:${[...p.only].join(',')}`, p.leftovers && 'leftovers'].filter(Boolean).join('+') || null;
+
+/** A leftover league: nobody can add someone who's on one of their other teams. */
+export const isLeftover = (limit: PoolLimit) => partsOf(limit).leftovers;
+/** A leftover league with nothing else that leaves gymnasts out. */
+export const limitedOnlyByTeams = (limit: PoolLimit) => isLeftover(limit) && sharedWho(limit) === 'everyone';
+/** The limit for one player, without everyone on their other teams. */
+export const without = (limit: PoolLimit, ids: Iterable<number>): PoolLimit => {
+    const list = [...ids].join(',');
+    return isLeftover(limit) && list ? `${limit}+not:${list}` : limit;
+};
+/** Everyone this player can't add because of their other teams. */
+export const onOtherTeams = (limit: PoolLimit): ReadonlySet<number> => readList(limit, 'not:') ?? NOBODY;
+const NOBODY: ReadonlySet<number> = new Set();
 
 export const oneEach = (limit: PoolLimit) => partsOf(limit).onePerSchool;
 /** Whether some gymnasts are left out altogether. One per school by itself leaves everyone in. */
@@ -49,6 +67,7 @@ export const freshmenOnly = (limit: PoolLimit) => partsOf(limit).freshmen;
 
 export function inPool(g: Gymnast, limit: PoolLimit): boolean {
     const p = partsOf(limit);
+    if (onOtherTeams(limit).has(g.id)) return false;
     // Redshirts (R-FR) count with their class.
     if (p.only && !p.only.has(g.id)) return false;
     if (p.freshmen && !/^(R-)?FR$/i.test(g.classYear ?? '')) return false;
@@ -73,8 +92,8 @@ export function schoolsLabel(schools: string[]): string {
 /** "SEC freshmen", or "freshmen from 12 schools" when the schools are only counted. */
 const people = (p: LimitParts, noun: string) => (tooManyToName(p.schools) ? `${noun || 'gymnasts'} from ${schoolsLabel(p.schools)}` : [schoolsLabel(p.schools), noun].filter(Boolean).join(' '));
 
-/** Who's in the pool, in the middle of a sentence: "everyone", "freshmen only", "SEC and Big Ten freshmen only", "gymnasts from 12 schools only", "a list of 305 gymnasts". */
-export function poolWho(limit: PoolLimit): string {
+/** Who's in everyone's pool, in the middle of a sentence: "everyone", "freshmen only", "SEC and Big Ten freshmen only", "gymnasts from 12 schools only", "a list of 305 gymnasts". */
+function sharedWho(limit: PoolLimit): string {
     const p = partsOf(limit);
     const who = people(p, p.freshmen ? 'freshmen' : '');
     const list = p.only && `a list of ${p.only.size} gymnasts`;
@@ -82,11 +101,18 @@ export function poolWho(limit: PoolLimit): string {
     return who ? `${who} only` : 'everyone';
 }
 
+/** The same for one player, so a leftover league leaves out their other teams: "anyone who isn't on your other teams", "SEC only, minus anyone on your other teams". */
+export function poolWho(limit: PoolLimit, whose = 'your'): string {
+    const who = sharedWho(limit);
+    if (!isLeftover(limit)) return who;
+    return who === 'everyone' ? `anyone who isn’t on ${whose} other teams` : `${who}, minus anyone on ${whose} other teams`;
+}
+
 /** All of it in the middle of a sentence: "freshmen only", "SEC only, with one gymnast per school". */
 export const poolWords = (limit: PoolLimit) => (!oneEach(limit) ? poolWho(limit) : leavesOut(limit) ? `${poolWho(limit)}, with one gymnast per school` : 'one gymnast per school');
 
 /** By itself: "Everyone", "Freshmen only", "SEC only" or "One gymnast per school". */
-export const poolLabel = (limit: PoolLimit) => poolWords(limit).replace(/^./, (c) => c.toUpperCase());
+export const poolLabel = (limit: PoolLimit) => (isLeftover(limit) ? `Leftover league: ${poolWords(limit)}` : poolWords(limit).replace(/^./, (c) => c.toUpperCase()));
 
 /** For a button or a line in a form: "Utah", "SEC and Utah", "8 schools", "SEC and 3 more". */
 export const schoolsShort = (schools: string[]) => (schools.length < 3 ? schoolsLabel(schools) : schools.every(single) ? `${schools.length} schools` : `${schoolName(schools[0])} and ${schools.length - 1} more`);
@@ -97,7 +123,7 @@ const SHORT = 24;
 /** As short as it gets, for a line in a form: "Anyone", "Freshmen, SEC", "8 schools, 1 per school", "SEC +3, 1 per school". */
 export function poolShort(limit: PoolLimit): string {
     const p = partsOf(limit);
-    const all = (schools: string) => [p.only && `list of ${p.only.size}`, p.freshmen && 'freshmen', schools, p.onePerSchool && '1 per school'].filter(Boolean).join(', ') || 'anyone';
+    const all = (schools: string) => [p.only && `list of ${p.only.size}`, p.freshmen && 'freshmen', schools, p.onePerSchool && '1 per school', p.leftovers && 'leftovers'].filter(Boolean).join(', ') || 'anyone';
     let text = all(schoolsShort(p.schools));
     if (text.length > SHORT && p.schools.length > 1) text = all(p.schools.every(single) ? `${p.schools.length} schools` : `${schoolName(p.schools[0])} +${p.schools.length - 1}`);
     return text.replace(/^./, (c) => c.toUpperCase());
@@ -105,10 +131,11 @@ export function poolShort(limit: PoolLimit): string {
 
 /** The limit as the reason for something, in the middle of a sentence. */
 export const poolLimitReason = (limit: PoolLimit) =>
-    [leavesOut(limit) && `the draft pool is ${poolWho(limit)}`, oneEach(limit) && 'each team can have one gymnast per school'].filter(Boolean).join(', and ');
+    // Everyone's other teams are different, so they aren't why a league is small.
+    [sharedWho(limit) !== 'everyone' && `the draft pool is ${sharedWho(limit)}`, oneEach(limit) && 'each team can have one gymnast per school'].filter(Boolean).join(', and ');
 
 /** The limit as a sentence, without its full stop. */
-export const poolRule = (limit: PoolLimit) => (leavesOut(limit) ? `This league’s draft pool is ${poolWho(limit)}${oneEach(limit) ? ', and each team can have one gymnast per school' : ''}` : 'Each team can have one gymnast per school');
+export const poolRule = (limit: PoolLimit, whose = 'your') => (limitedOnlyByTeams(limit) && !oneEach(limit) ? `Leftover league: gymnasts on ${whose} other teams are hidden` : leavesOut(limit) ? `This league’s draft pool is ${poolWho(limit, whose)}${oneEach(limit) ? ', and each team can have one gymnast per school' : ''}` : 'Each team can have one gymnast per school');
 
 /** Who on a team is from this gymnast's school, when the league allows one. */
 export const schoolmate = (limit: PoolLimit, g: Gymnast, team: Gymnast[]) => (oneEach(limit) ? team.find((x) => x.id !== g.id && x.team.id === g.team.id) : undefined);
@@ -195,6 +222,8 @@ export interface PoolCheck {
 }
 
 const SMALLEST_TEAM = 5;
+/** About as many gymnasts as someone in a lot of leagues has. */
+const ON_OTHER_TEAMS = 200;
 
 /** Whether a limit leaves enough gymnasts. The database refuses one that's too small as well. */
 export function checkPool(limit: PoolLimit, everyone: Gymnast[] | null, league: { rosterSize: number; countScore: number; teams: number }): PoolCheck {
@@ -227,10 +256,12 @@ export function checkPool(limit: PoolLimit, everyone: Gymnast[] | null, league: 
     const playing = league.teams > 0 ? teams : room;
     return {
         ok: true,
-        text: leavesOut(limit) ? `${who}, ${enough}.` : `Enough schools for ${Math.min(50, room)} teams of ${rosterSize}.`,
+        text: p.leftovers && !p.onePerSchool ? `Up to ${who}, fewer for anyone with other teams.` : !p.onePerSchool || sharedWho(limit) !== 'everyone' ? `${who}, ${enough}.` : `Enough schools for ${Math.min(50, room)} teams of ${rosterSize}.`,
         count: `${who}, ${enough.replace(/ of \d+$/, '')}`,
         warning:
-            league.teams > 0 && !p.onePerSchool && left < teams * 2
+            p.leftovers && !p.onePerSchool && left < ON_OTHER_TEAMS
+                ? 'This is a small draft pool, so someone in a lot of leagues could run out of gymnasts to pick.'
+                : league.teams > 0 && !p.onePerSchool && left < teams * 2
                 ? `That leaves ${left === 0 ? 'nobody' : `only ${left}`} to pick up on waivers.`
                 : // Freshmen have no college scores to go by.
                   (p.schools.length > 0 || p.only) && !p.freshmen && scored.n < playing * countScore

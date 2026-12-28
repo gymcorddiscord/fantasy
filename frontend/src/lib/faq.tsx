@@ -375,6 +375,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 After the draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday to Thursday Eastern time, and the week they start.
                             </p>
                             <p>You can also give your league a theme, or limit the draft: freshmen only, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you have your own list of gymnasts, paste their names.</p>
+                            <p>In a leftover league, nobody can draft or add a gymnast who’s on one of their other teams, so everyone has their own draft pool. If you add her to another team later, you keep her on both.</p>
                             <p>
                                 The first week is practice and each team’s lowest week is dropped, unless you turn that off under Scoring in League settings.
                             </p>

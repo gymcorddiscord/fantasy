@@ -64,6 +64,7 @@ import '../styles/trades.css';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
+import { poolFor, usePoolFor } from '../lib/otherTeams';
 import { inPool, oneEach, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { isSchoolSearch, rankBySearch, searchGone } from '../lib/search';
@@ -332,9 +333,9 @@ export function Trades() {
     async function downloadPool() {
         setSavingPool(true);
         try {
-            const [{ gymnasts }, taken] = await Promise.all([api.gymnasts({}), api.rosterForLeague(league.id)]);
+            const [{ gymnasts }, taken, myPool] = await Promise.all([api.gymnasts({}), api.rosterForLeague(league.id), poolFor(league.poolLimit, league.id, membership!.userId)]);
             const gone = new Set(taken.map((r) => r.gymnastId));
-            const free = gymnasts.filter((g) => !gone.has(g.id) && inPool(g, league.poolLimit)).sort((a, b) => eventTotal(b) - eventTotal(a) || gymcordRank(a) - gymcordRank(b));
+            const free = gymnasts.filter((g) => !gone.has(g.id) && inPool(g, myPool)).sort((a, b) => eventTotal(b) - eventTotal(a) || gymcordRank(a) - gymcordRank(b));
             const saved = await saveSpreadsheet([league.name, 'draft pool'], [[...GYMNAST_HEADINGS, ...EVENTS.map((e) => `${EVENT_SHORT[e]} Avg`)], ...free.map((g) => [...gymnastCells(g), ...EVENTS.map((e) => g.eventAverages[e])])]);
             if (saved) toast(saved, 'success');
         } catch {
@@ -820,7 +821,8 @@ export function FreeAgentPicker({
     drafting,
     onSave,
     draftedBy,
-    myTeam
+    myTeam,
+    whose
 }: {
     rostered: Map<number, number>;
     /** The league's limit on who can be drafted, if it has one. */
@@ -854,6 +856,8 @@ export function FreeAgentPicker({
     draftedBy?: ReadonlyMap<number, string>;
     /** Who's on the team, where nobody leaves to make room. With one gymnast per school, their schools are left out. */
     myTeam?: Gymnast[];
+    /** Whose other teams a leftover league leaves out, when it isn't you: "this player's". */
+    whose?: string;
 }) {
     const everyoneFree = useFreeAgents(rostered, poolLimit, pool);
     const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? [])) ?? null, [everyoneFree, poolLimit, myTeam]);
@@ -946,7 +950,7 @@ export function FreeAgentPicker({
             {statsHidden && <p className="tr-fine">{HARD_MODE_NOTE}</p>}
             {poolLimit && (
                 <p className="tr-fine">
-                    {poolRule(poolLimit)}
+                    {poolRule(poolLimit, whose)}
                     {oneEach(poolLimit) && myTeam && myTeam.length > 0 ? ', so schools you already have are hidden' : ''}.
                 </p>
             )}
@@ -1195,6 +1199,7 @@ function ClaimDialog({
     const [step, setStep] = useState<1 | 2>(1);
     const stats = useGymnastSheet();
     const feedback = useDialogFeedback('waiver claim');
+    const myPool = usePoolFor(membership.league.poolLimit, membership.leagueId, membership.userId);
     useEffect(() => {
         document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
     }, [step]);
@@ -1255,7 +1260,7 @@ function ClaimDialog({
             <ClaimSteps step={step} second="Drop" ready={Boolean(add)} onStep={setStep} />
             {/* Kept in place so a search or filter is still there when you come back. */}
             <div hidden={step !== 1}>
-                <FreeAgentPicker rostered={rostered} poolLimit={membership.league.poolLimit} selected={new Set(add ? [add.id] : [])} onToggle={(g) => setAdd((cur) => (cur?.id === g.id ? null : g))} onOpen={stats.open} />
+                <FreeAgentPicker rostered={rostered} poolLimit={myPool} selected={new Set(add ? [add.id] : [])} onToggle={(g) => setAdd((cur) => (cur?.id === g.id ? null : g))} onOpen={stats.open} />
             </div>
             {step === 2 && (
                 <>
@@ -1637,6 +1642,8 @@ function MoveDialog({
     const [a, setA] = useState<number>(teams[0]?.memberId ?? 0);
     const stats = useGymnastSheet();
     const feedback = useDialogFeedback('host move');
+    // The team's own pool: in a leftover league, everyone's is different.
+    const teamPool = usePoolFor(poolLimit, leagueId, teams.find((t) => t.memberId === a)?.userId);
     // One part at a time, so there's only ever one list to scroll.
     const [part, setPart] = useState<'drop' | 'add' | 'note'>('drop');
     useEffect(() => {
@@ -1763,7 +1770,7 @@ function MoveDialog({
                     <p className="tr-kicker">Draft pool</p>
                     <p className="tr-fine">{b === FREE ? `Pick who joins ${aName}.` : `Pick who leaves ${bName}.`}</p>
                     {b === FREE ? (
-                        <FreeAgentPicker rostered={rostered} poolLimit={poolLimit} selected={new Set(fromB.keys())} onToggle={toggleB} onOpen={stats.open} multi />
+                        <FreeAgentPicker rostered={rostered} poolLimit={teamPool} whose="this player’s" selected={new Set(fromB.keys())} onToggle={toggleB} onOpen={stats.open} multi />
                     ) : (
                         <ul className="tr-pick-list tr-pick-list--short">
                             {rosterB.map((g) => (

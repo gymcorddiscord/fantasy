@@ -10,7 +10,8 @@ import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
 import { HARD_MODE_NOTE, hidesStats, StatsHiddenProvider, useStatsHidden } from '../lib/hardMode';
 import { groupLabel, leagueGroups, sideTeam } from '../lib/groups';
-import { inPool, oneEach, PoolLimit, schoolClash, schoolmate, siteChoice } from '../lib/draftPool';
+import { poolFor } from '../lib/otherTeams';
+import { inPool, onOtherTeams, oneEach, PoolLimit, schoolClash, schoolmate, siteChoice } from '../lib/draftPool';
 import {
     bestAvailable,
     shuffled,
@@ -83,12 +84,16 @@ const BESIDE_TABS = (['pick', 'list', 'teams'] as const).map((v) => TABS.find((t
 interface Setup {
     membership: LeagueMembership | null;
     pool: Gymnast[];
+    /** The league's limit for you: in a leftover league, without everyone on your other teams. */
+    myPool: PoolLimit;
     /** Every gymnast, also the ones this league can't draft. */
     everyone: Gymnast[];
     myTeamId: number;
     upCount: number;
     countScore: number;
     fresh: DraftState;
+    /** Your saved draft list, also with anyone on it who's on another of your teams. */
+    savedList: number[];
 }
 
 const storageKey = (membershipId?: string) => `gymcord-practice-draft:${membershipId ?? 'sample'}`;
@@ -175,11 +180,15 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
             const pool = everyone.filter((g) => inPool(g, m?.league.poolLimit ?? null));
             let teams: DraftTeam[] = [{ id: YOU_SAMPLE, name: 'You', color1: '#249e6b', color2: '#f5f5fa' }];
             let list: number[] = [];
+            let myPool = m?.league.poolLimit ?? null;
             if (m) {
-                const [ts, saved] = await Promise.all([
+                const [ts, saved, mine] = await Promise.all([
                     fetchLeagueTeams(m.leagueId),
-                    loadDraftListIds(m.id)
+                    loadDraftListIds(m.id),
+                    // Only hides them. The database still refuses the pick, so the draft opens without it.
+                    poolFor(myPool, m.leagueId, m.userId).catch(() => m.league.poolLimit)
                 ]);
+                myPool = mine;
                 teams = ts.map(toDraftTeam);
                 list = saved;
             }
@@ -187,13 +196,17 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
             const missing = m && !practice ? 0 : Math.max(0, PRACTICE_TEAMS - teams.length);
             teams = [...teams, ...FILLERS.slice(0, missing).map((f, i) => ({ ...f, id: -1 - i }))];
             const active = new Set(pool.map((g) => g.id));
+            const savedList = list.filter((id) => active.has(id));
+            const others = onOtherTeams(myPool);
             setSetup({
                 membership: m,
                 pool,
+                myPool,
                 everyone,
                 myTeamId: m ? m.id : YOU_SAMPLE,
                 upCount: m?.league.upCount ?? 10,
                 countScore: m?.league.countScore ?? 5,
+                savedList,
                 fresh: {
                     v: 1,
                     phase: 'lobby',
@@ -205,7 +218,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                     picks: [],
                     endsAt: null,
                     pausedMs: null,
-                    list: list.filter((id) => active.has(id)),
+                    list: savedList.filter((id) => !others.has(id)),
                     autopick: false
                 }
             });
@@ -239,11 +252,13 @@ export function PracticeLiveDraft() {
 /** The real thing: everyone in the league picks in the same draft. */
 function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMembership }) {
     const toast = useToast();
+    const hidden = useMemo(() => onOtherTeams(setup.myPool), [setup.myPool]);
     const draft = useSharedDraft({
         leagueId: membership.leagueId,
         myTeamId: setup.myTeamId,
         initialTeams: setup.fresh.teams,
-        initialList: setup.fresh.list,
+        initialList: setup.savedList,
+        hidden,
         grouped: membership.league.format !== 'solo',
         onError: useCallback((message: string) => toast(message, 'warning'), [toast])
     });
@@ -274,7 +289,7 @@ const isHurt = (g: Gymnast) => Boolean(g.injuryStatus && g.injuryStatus !== 'hea
 
 /** Practice: this browser runs the draft, and the other teams pick on their own. */
 function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
-    const { pool, myTeamId, fresh } = setup;
+    const { pool, myPool, myTeamId, fresh } = setup;
     const [s, dispatch] = useReducer(draftReducer, fresh, (f) => loadSaved(saveKey, f));
 
     useEffect(() => {
@@ -305,9 +320,10 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
             const ids = new Set(picks.flatMap((p) => (p.teamId === teamId ? p.gymnastId : [])));
             const team = pool.filter((g) => ids.has(g.id));
             for (const g of pool) if (schoolmate(poolLimit, g, team)) gone.add(g.id);
+            if (teamId === myTeamId) for (const id of onOtherTeams(myPool)) gone.add(id);
             return gone;
         },
-        [pool, poolLimit]
+        [pool, poolLimit, myPool, myTeamId]
     );
 
     /** Who the site would pick for a team right now. Practice teams vary a little so drafts don't all look alike. */
@@ -374,7 +390,7 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
 }
 
 function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | PracticeControls }) {
-    const { membership, pool, myTeamId, upCount, countScore } = setup;
+    const { membership, pool, myPool, myTeamId, upCount, countScore } = setup;
     const { s, practice, busy } = draft;
     const { user } = useAuth();
     const toast = useToast();
@@ -421,7 +437,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
     const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
-    const gymcordRanked = useMemo(() => gymcordList((id) => byId.has(id) && !isHurt(byId.get(id)!)), [byId]);
+    const gymcordRanked = useMemo(() => gymcordList((id) => byId.has(id) && !isHurt(byId.get(id)!) && inPool(byId.get(id)!, myPool)), [byId, myPool]);
 
     const teamById = useMemo(() => new Map(s.teams.map((t) => [t.id, t])), [s.teams]);
     const draftedBy = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId === myTeamId ? 'you' : teamById.get(p.teamId)?.name ?? 'another team'])), [s.picks, teamById, myTeamId]);
@@ -835,7 +851,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const picker = (
         <FreeAgentPicker
             pool={pool}
-            poolLimit={poolLimit}
+            poolLimit={myPool}
             inRoom
             drafts
             draftList={listIds}
@@ -863,7 +879,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             list={s.list}
             taken={taken}
             fullSchools={fullSchools}
-            poolLimit={poolLimit}
+            poolLimit={myPool}
             byId={byId}
             practice={practice}
             alone={s.teams.length === 1}
