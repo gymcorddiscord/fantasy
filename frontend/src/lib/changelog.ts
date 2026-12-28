@@ -120,6 +120,13 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.257', date: '2026-12-28', changes: [
         'To play Week 1, finish your league\u2019s draft by noon Eastern on Thursday, January 7. A message now tells everyone once, in their own time zone, and can add it to your calendar.'
     ] },
+    { version: 'v0.3.256', date: '2026-12-28', changes: [
+        'If you have two picks in a row in a slow draft, the bot waits until you\u2019ve made both. Then it posts them together and tags the next person.',
+        'When you create a league, Autodraft now comes first and is already picked. Live draft, Slow draft and drafting on your own come after it.',
+        'On phones, the choices in the create league form use the whole width, so they take less scrolling.'
+    ], fixes: [
+        'If someone picked in the first minute of a slow draft, the bot didn\u2019t say who they picked. Now it does.'
+    ] },
     { version: 'v0.3.255', date: '2026-12-28', changes: [
         'In a slow draft, the bot now posts on Discord right after each pick. Before, it could take up to a minute.',
         'The clock in a slow draft now shows the hours, minutes and seconds left for each pick.'
@@ -145,7 +152,7 @@ export const RELEASES: Release[] = [
         'If you were the only one in a league when it drafted on this site, it stayed under \u201cNeeds players\u201d in your league list until Week 1 locked. Now it moves to \u201cDrafted\u201d right after the draft.'
     ] },
     { version: 'v0.3.249', date: '2026-12-28', changes: [
-        'New kind of draft: Slow draft. Teams take turns over several days, and the bot tags you on Discord when it\u2019s your turn.',
+        'New kind of draft: Slow draft. Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it\u2019s your turn. If you miss it, the site picks from your draft list.',
         'The site works out how long each pick gets, so the draft ends before Week 1.'
     ] },
     { version: 'v0.3.248', date: '2026-12-28', changes: [

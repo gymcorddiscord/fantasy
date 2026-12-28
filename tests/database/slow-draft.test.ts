@@ -215,6 +215,51 @@ describe('what the bot says', () => {
         expect((await say()).again).toBe(true);
     });
 
+    it('waits for both picks when someone has two in a row, then says them together', async () => {
+        await job();
+        await say();
+        for (let n = 0; n < 3; n++) await call(host, 'live_draft_pick', league.id, n, 10 + n);
+        await say();
+        await call(host, 'live_draft_pick', league.id, 3, 13);
+        expect(await say()).toBeNull();
+        // Still reminded about the second one, and the first isn't lost.
+        await t.setNow(new Date(Date.parse((await draft()).turn_ends_at) - 0.5 * HOUR).toISOString());
+        expect(await say()).toMatchObject({ kind: 'reminder', n: 4 });
+        expect(await say()).toBeNull();
+        await call(host, 'live_draft_pick', league.id, 4, 14);
+        const both = await say();
+        expect(both).toMatchObject({ kind: 'turn', n: 5, again: false });
+        expect(both.picks).toHaveLength(2);
+        expect(both.picks[0].by).toEqual(both.picks[1].by);
+        expect(both.up).not.toEqual(both.picks[1].by);
+    });
+
+    it('doesn’t wait after a pick the site made, or after an undo', async () => {
+        await job();
+        await say();
+        for (let n = 0; n < 3; n++) await call(host, 'live_draft_pick', league.id, n, 10 + n);
+        await say();
+        await t.setNow(new Date(Date.parse((await draft()).auto_at) + 11_000).toISOString());
+        await job();
+        const missed = await say();
+        expect(missed).toMatchObject({ n: 4, picks: [{ timed_out: true }] });
+        expect(missed.up).toEqual(missed.picks[0].by);
+        await call(host, 'live_draft_pick', league.id, 4, 14);
+        await say();
+        await call(host, 'live_draft_undo', league.id, 5);
+        await call(host, 'live_draft_pause', league.id, false);
+        expect(await say()).toMatchObject({ n: 4, undone: true });
+    });
+
+    it('says the last two picks with the end of the draft', async () => {
+        await setUp({ roster_size: 5 });
+        await job();
+        for (let n = 0; n < 19; n++) await call(host, 'live_draft_pick', league.id, n, 10 + n);
+        await say();
+        await call(host, 'live_draft_pick', league.id, 19, 30);
+        expect(await say()).toMatchObject({ kind: 'done', n: 20 });
+    });
+
     it('reminds once, halfway through the turn', async () => {
         await job();
         await say();

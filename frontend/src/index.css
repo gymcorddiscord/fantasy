@@ -2518,6 +2518,14 @@ html { overscroll-behavior-y: none; }
 .cl-choices .choice-card__icon { grid-row: 1 / 3; align-self: center; }
 .cl-choices .choice-card__title { font-size: 16px; }
 .cl-choices .choice-card__desc { font-size: 14px; line-height: 1.4; }
+@media (max-width: 480px) {
+    /* The description gets the card's whole width, so it takes fewer lines. The check mark sits beside the title. */
+    .cl-choices .choice-card { padding: 12px 14px; }
+    .cl-choices .choice-card--selected { padding: 11px 13px; }
+    .cl-choices .choice-card__icon { grid-row: 1; }
+    .cl-choices .choice-card__title { padding-right: 26px; }
+    .cl-choices .choice-card__desc { grid-column: 1 / -1; margin-top: 2px; }
+}
 
 .cl-more { border-top: 1px solid var(--border-subtle); }
 .cl-more > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; font-size: 14px; font-weight: 400; list-style: none; cursor: pointer; }

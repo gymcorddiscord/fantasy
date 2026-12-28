@@ -3,6 +3,7 @@ import { WEEK_1_DRAFTS_BY } from './draftDeadline';
 import { downloadFile } from './spreadsheet';
 import { supabase } from './supabase';
 import type { DraftView } from './useSharedDraft';
+import { SLOW_DRAFT } from './slowDraft';
 
 export interface CalendarEntry {
     /** The same for a league's draft every time, so adding it again updates the first one. */
@@ -41,7 +42,7 @@ export function draftEntry(league: DraftLeague, startAt: number, { live, playing
             uid: `draft-${league.id}@gymcord-fantasy`,
             title: `Slow draft starts: ${league.name}`,
             details: [
-                "Your league's slow draft on Gymcord Fantasy starts now, and teams take turns over several days. You don't need to be online. The bot tags you in your league's Discord channel when it's your turn.",
+                `Your league's slow draft on Gymcord Fantasy starts now. You don't need to be online. ${SLOW_DRAFT}`,
                 url,
                 "If the draft time changes, this entry won't update. The Draft tab always has the current time."
             ].join('\n\n'),

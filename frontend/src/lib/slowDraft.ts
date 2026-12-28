@@ -7,6 +7,12 @@ import { autodraftDeadline } from './season';
  * db/migrations/20270323_slow_drafts.sql), which has the last word.
  */
 
+/** What a slow draft is, the same words everywhere. The bot has its own copy in discord-league/message.ts. */
+export const SLOW_DRAFT = 'Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it’s your turn. If you miss it, the site picks from your draft list.';
+
+/** The short one, for the create league form: two lines, also on phones. */
+export const SLOW_DRAFT_SHORT = 'More time (up to 12 hours) per pick. Discord bot mentions you when it’s your turn.';
+
 /** The longest a turn gets, and the shortest that still makes sense as a slow draft (seconds). */
 export const LONGEST_TURN = 12 * 3600;
 export const SHORTEST_TURN = 600;

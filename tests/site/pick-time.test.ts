@@ -21,6 +21,7 @@ test('the host picks the time for each pick while creating a live draft league',
     const host = await addPlayer(db, 'Host');
     const page = await visit('/join', host);
     const wizard = await toDraftStep(page);
+    await wizard.getByRole('button', { name: /^Live draft/ }).click();
     await expect(wizard.getByRole('tab', { name: '1 min' })).toHaveAttribute('aria-selected', 'true');
     // Only live drafts have a clock.
     await wizard.getByRole('button', { name: /^Autodraft/ }).click();
@@ -49,6 +50,7 @@ test('the host picks the time for each pick while creating a live draft league',
 test('a league is still made when the time for each pick can’t be saved', async ({ visit, db }, info) => {
     const page = await visit('/join', await addPlayer(db, 'Host'));
     const wizard = await toDraftStep(page);
+    await wizard.getByRole('button', { name: /^Live draft/ }).click();
     await wizard.getByRole('tab', { name: '2 min' }).click();
     await wizard.getByRole('button', { name: /^Next/ }).click();
     await page.route('**/rpc/live_draft_settings', (route) => route.abort());

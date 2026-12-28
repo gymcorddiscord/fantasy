@@ -112,7 +112,7 @@ export function makeHandler(cfg: Config) {
         const { guildId, categoryId } = await where();
         if (!categoryId) {
             place = null; // look again next time
-            throw new Problem("The bot can't find the Fantasy Leagues 3/3 category on Discord. Ask Christa to let it in there.");
+            throw new Problem("The bot can't find the Fantasy Leagues 3/3 category on Discord. Ask a Gymcord admin to let it in there.");
         }
         botId ??= (await discord('GET', '/users/@me')).id as string;
         const channel = await discord('POST', `/guilds/${guildId}/channels`, {
@@ -462,7 +462,7 @@ export function makeHandler(cfg: Config) {
         } catch (e) {
             if (e instanceof Problem) return answer({ error: e.message }, e.status);
             console.error(e);
-            if (e instanceof DiscordError && e.code === 50013) return answer({ error: "The bot doesn't have permission to do that on Discord. Ask Christa to check its role." }, 502);
+            if (e instanceof DiscordError && e.code === 50013) return answer({ error: "The bot doesn't have permission to do that on Discord. Ask a Gymcord admin to check its role." }, 502);
             return answer({ error: "Couldn't reach Discord. Try again in a minute." }, 502);
         }
     };

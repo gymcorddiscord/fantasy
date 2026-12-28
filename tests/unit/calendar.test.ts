@@ -57,5 +57,5 @@ test('a slow draft only marks its start, because nobody has to be there', () => 
     const e = draftEntry({ ...league, slowDraft: true }, start, { live: { teams: 8, seconds: 5400 } });
     expect(minutes(e)).toBe(15);
     expect(e.title).toBe('Slow draft starts: Beam, Queens; & Co');
-    expect(e.details).toContain('The bot tags you');
+    expect(e.details).toContain('The Discord bot mentions you when it’s your turn.');
 });

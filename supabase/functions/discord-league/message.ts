@@ -98,9 +98,9 @@ export function turnLength(seconds: number): string {
     return [h && `${h} hour${h === 1 ? '' : 's'}`, (m || !h) && `${m} minute${m === 1 ? '' : 's'}`].filter(Boolean).join(' ');
 }
 
-function draftText(s: LeagueState, forPost: boolean): string {
+function draftText(s: LeagueState): string {
     const limit = s.league.pool_limit;
-    const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
+    const how = howDrafted(s) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
     // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
     const parts = (limit ?? '').split('+');
     const schools = parts.flatMap((x) => (x.startsWith('division:') ? `Division ${x.slice(9)}` : x.startsWith('conference:') ? x.slice(11) : [])).map((x) => plain(x, 60));
@@ -114,14 +114,17 @@ function draftText(s: LeagueState, forPost: boolean): string {
     return how + (pool ? `\n**Draft pool:** ${pool}` : '');
 }
 
-function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: boolean): string {
+/** What a slow draft is, in the same words as the site (frontend/src/lib/slowDraft.ts). */
+export const SLOW_DRAFT = "Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it's your turn. If you miss it, the site picks from your draft list.";
+
+function howDrafted({ league, seconds, slow, discord }: LeagueState): string {
     if (league.draft_style === 'previously_drafted') {
         return `This league holds its own draft outside the site. After it, you add your gymnasts on the site.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
     }
     const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}${league.random_draft_order ? ', teams in random order' : ''}` : '';
     const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : 'Draft time not set yet.';
     if (league.slow_draft && slow) {
-        return `Slow draft on Gymcord Fantasy${order}. Teams take turns over several days, and the bot tags you in ${forPost ? "the league's channel" : 'this channel'} when it's your turn.\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. When people pick quickly, the limit goes up for later picks. The clock runs day and night.\nIf you miss your turn, the site picks from your draft list.`;
+        return `Slow draft on Gymcord Fantasy${order}. ${SLOW_DRAFT}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. When people pick quickly, the limit goes up for later picks. The clock runs day and night.`;
     }
     if (league.draft_style === 'live') {
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
@@ -182,7 +185,7 @@ export function leagueEmbed(s: LeagueState, forPost: boolean) {
     const format = formatText(s);
     const fields = [
         ...(format ? [{ name: '🤝 League format', value: format }] : []),
-        { name: '📋 Draft', value: draftText(s, forPost) },
+        { name: '📋 Draft', value: draftText(s) },
         { name: '🔁 Trades', value: tradeText(s) },
         { name: '🤸 Team format', value: `${league.roster_size} gymnasts per team\n${league.up_count} up / ${league.count_score} count` }
     ];
@@ -323,13 +326,27 @@ function pickLine(p: TurnState['picks'][number]): string {
     return p.auto ? `${who(p.by)} is on autopick and got ${gymnast}.` : `${who(p.by)} picked ${gymnast}.`;
 }
 
+/** One line for each pick. Two in a row by the same person share one: "Hana picked Ada Archer and Bea Bell." */
+function pickLines(picks: TurnState['picks']): string[] {
+    const chose = (p?: TurnState['picks'][number]) => p != null && !p.auto && !p.timed_out && !p.away;
+    const lines: string[] = [];
+    for (let i = 0; i < picks.length; i++) {
+        const [p, next] = [picks[i], picks[i + 1]];
+        if (chose(p) && chose(next) && p.by?.discord_id != null && p.by.discord_id === next.by?.discord_id) {
+            lines.push(`${who(p.by)} picked ${plain(p.gymnast, 80)} and ${plain(next.gymnast, 80)}.`);
+            i++;
+        } else lines.push(pickLine(p));
+    }
+    return lines;
+}
+
 const easternDay = (ms: number) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York' });
 
 /** One message in the league's channel: who was picked, and who is up now. */
 export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
     const room = `[draft room](<${draftUrl}>)`;
     const hidden = t.picks.length - PICKS_SHOWN;
-    const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...t.picks.slice(-PICKS_SHOWN).map(pickLine)];
+    const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...pickLines(t.picks.slice(-PICKS_SHOWN))];
     if (t.kind === 'done') {
         return { content: [...picks, `That's the last pick, so the draft is done! Thanks for drafting, everyone. See all the teams here: ${room}`].join('\n'), allowed_mentions: { parse: [] } };
     }
@@ -339,13 +356,13 @@ export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
     const choose = `Choose your gymnast here: ${room}`;
     const time = `You have until ${by}.`;
     const twice = t.again ? ' You get two picks in a row.' : '';
-    const only = t.picks.length === 1 ? t.picks[0] : null;
-    // The second of two picks in a row: the same person was just named.
-    const same = only?.by?.discord_id != null && only.by.discord_id === t.up?.discord_id;
+    const last = t.picks[t.picks.length - 1];
+    // The site picked for them, and they have the next pick too.
+    const same = last?.by?.discord_id != null && last.by.discord_id === t.up?.discord_id;
     const news =
         t.kind === 'reminder' ? `Gentle nudge ${who(t.up)}, it's still your turn. ${choose} The site will pick ${t.has_list ? 'from your draft list' : 'for you'} if you don't pick before ${by}`
-        : t.started ? `The slow draft is starting on Gymcord Fantasy! ${who(t.up)}, you're up first.${twice} ${choose} ${time}`
+        : t.started && !last ? `The slow draft is starting on Gymcord Fantasy! ${who(t.up)}, you're up first.${twice} ${choose} ${time}`
         : t.undone ? `The league host took back the last pick. ${who(t.up)}, you're up again.${twice} ${choose} ${time}`
-        : `${picks.join('\n')}${only ? ' ' : '\n'}${who(t.up)}, you're up ${same ? 'again' : 'next'}.${twice} ${choose} ${time}`;
+        : `${t.started ? 'The slow draft is starting on Gymcord Fantasy!\n' : ''}${picks.join('\n')}${picks.length === 1 ? ' ' : '\n'}${who(t.up)}, you're up ${same ? 'again' : 'next'}.${twice} ${choose} ${time}`;
     return { content: news.trim(), allowed_mentions: { parse: [], users: t.up?.discord_id ? [t.up.discord_id] : [] } };
 }

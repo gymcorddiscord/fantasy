@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LIVE_DRAFTS } from './liveDraft';
 import { autodraftDeadline, formatLock, lockAt, lockDayTime, SeasonState } from './season';
+import { SLOW_DRAFT } from './slowDraft';
 
 /**
  * Questions and answers on #/faq. Describe what the site does today, and
@@ -101,7 +102,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <ul>
                                 <li><strong>Autodraft:</strong> you rank the gymnasts you want, and the site drafts every team from those lists.</li>
                                 {LIVE_DRAFTS && <li><strong>Live draft:</strong> everyone comes to the site at the same time and takes turns picking on a clock.</li>}
-                                {LIVE_DRAFTS && <li><strong>Slow draft:</strong> teams take turns on this site over several days. The bot tags you in your league’s Discord channel when it’s your turn, with a link to the draft room.</li>}
+                                {LIVE_DRAFTS && <li><strong>Slow draft:</strong> {SLOW_DRAFT}</li>}
                                 <li><strong>Draft somewhere else:</strong> your league drafts on Discord or anywhere you like, then each player adds the gymnasts they drafted. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
                             </ul>
                             <p>In drafts on this site, the team order is drawn at random unless your league host sets it.</p>

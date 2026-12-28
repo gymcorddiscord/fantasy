@@ -3,6 +3,7 @@ import { formatSummary } from '../lib/groups';
 import { hidesStats } from '../lib/hardMode';
 import { oneEach, poolLabel } from '../lib/draftPool';
 import { formatIn, formatLock } from '../lib/season';
+import { SLOW_DRAFT } from '../lib/slowDraft';
 import { tradeRulesSummary, waiverDayLabel } from '../lib/trades';
 import { SeePool } from './PoolList';
 import '../styles/info.css';
@@ -32,7 +33,7 @@ function draftText(l: League): string {
     if (l.placeholders) return 'The draft is finished. Ask the league host to add your gymnasts.';
     if (l.draftStyle === 'previously_drafted') return 'Your league drafts outside this site, and then you add your gymnasts here.';
     if (l.autodraftCompletedAt) return `This league had ${l.slowDraft ? 'a slow draft' : l.draftStyle === 'live' ? 'a live draft' : 'an autodraft'}, and it’s finished.`;
-    if (l.slowDraft) return 'Slow draft. Teams take turns picking on the site over several days. The bot tags you on Discord when it’s your turn, with a link to the draft room.';
+    if (l.slowDraft) return `Slow draft. ${SLOW_DRAFT}`;
     if (l.draftStyle === 'live') return 'Live draft. Everyone comes to the site and takes turns picking.';
     return 'Autodraft. You rank the gymnasts you want, and the site picks for every team.';
 }

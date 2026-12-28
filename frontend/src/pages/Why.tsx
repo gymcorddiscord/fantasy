@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { SignInWithDiscordButton } from 'gymcord-design-system';
 import { useAuth } from '../lib/AuthContext';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
+import { SLOW_DRAFT } from '../lib/slowDraft';
 import { LoginHelp } from '../components/LoginHelp';
 
 /**
@@ -119,6 +120,11 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
     {
         title: 'Fits your league',
         items: [
+            {
+                icon: 'auto',
+                title: 'Autodraft',
+                text: 'Rank the gymnasts you want whenever you have time. The site drafts every team from those lists.',
+            },
             ...(LIVE_DRAFTS
                 ? [
                       {
@@ -129,15 +135,10 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
                       {
                           icon: 'live' as const,
                           title: 'Slow draft',
-                          text: 'No time when everyone is free? Take turns over several days. The bot tags you on Discord when you’re up.',
+                          text: `No time when everyone is free? ${SLOW_DRAFT}`,
                       },
                   ]
                 : []),
-            {
-                icon: 'auto',
-                title: 'Autodraft',
-                text: 'Rank the gymnasts you want whenever you have time. The site drafts every team from those lists.',
-            },
             {
                 icon: 'elsewhere',
                 title: 'Draft somewhere else',

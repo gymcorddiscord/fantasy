@@ -30,6 +30,7 @@ import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedErro
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, now } from '../lib/season';
+import { SLOW_DRAFT_SHORT } from '../lib/slowDraft';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
@@ -224,10 +225,10 @@ export function CreateLeague() {
 
     const discordOn = useDiscordPosting();
     const [cardClosed, closeCard] = useAnnounceCardClosed(createdLeague?.id);
-    // Null until the host picks one. Live draft is the default while there's still time for a draft on the site.
+    // Null until the host picks one. Autodraft is the default while there's still time for a draft on the site.
     const [pickedDraftStyle, setDraftStyle] = useState<DraftStyle | null>(null);
     const autodraftClosed = season.now.getTime() >= autodraftDeadline().getTime();
-    const draftStyle: DraftStyle = pickedDraftStyle ?? (LIVE_DRAFTS && !autodraftClosed ? 'live' : 'previously_drafted');
+    const draftStyle: DraftStyle = pickedDraftStyle ?? (autodraftClosed ? 'previously_drafted' : 'autodraft');
     const [slowPicked, setSlowPicked] = useState(false);
     const slow = slowPicked && draftStyle === 'live';
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
@@ -758,6 +759,14 @@ export function CreateLeague() {
                             <>
                                 <div className="panel">
                                     <div className="card-grid cl-choices">
+                                        <ChoiceCard
+                                            selected={draftStyle === 'autodraft'}
+                                            icon={<MagicWandIcon size={22} />}
+                                            title="Autodraft"
+                                            desc={autodraftClosed ? `Closed for this season. It had to run by ${formatLock(autodraftDeadline())}.` : 'Each player ranks the gymnasts they want. At the time you set, the site drafts every team from those lists.'}
+                                            disabled={autodraftClosed}
+                                            onClick={() => setDraftStyle('autodraft')}
+                                        />
                                         {LIVE_DRAFTS && (
                                             <ChoiceCard
                                                 selected={draftStyle === 'live' && !slow}
@@ -776,7 +785,7 @@ export function CreateLeague() {
                                                 selected={slow}
                                                 icon={<ChatIcon size={22} />}
                                                 title="Slow draft"
-                                                desc={autodraftClosed ? `Closed for this season. It had to be by ${formatLock(autodraftDeadline())}.` : 'Players get more time to pick, up to 12 hours. Our bot tags you on Discord when it’s your turn, and if you miss it, the site picks from your draft list.'}
+                                                desc={autodraftClosed ? `Closed for this season. It had to be by ${formatLock(autodraftDeadline())}.` : SLOW_DRAFT_SHORT}
                                                 disabled={autodraftClosed}
                                                 onClick={() => {
                                                     setDraftStyle('live');
@@ -784,14 +793,6 @@ export function CreateLeague() {
                                                 }}
                                             />
                                         )}
-                                        <ChoiceCard
-                                            selected={draftStyle === 'autodraft'}
-                                            icon={<MagicWandIcon size={22} />}
-                                            title="Autodraft"
-                                            desc={autodraftClosed ? `Closed for this season. It had to run by ${formatLock(autodraftDeadline())}.` : 'Each player ranks the gymnasts they want. At the time you set, the site drafts every team from those lists.'}
-                                            disabled={autodraftClosed}
-                                            onClick={() => setDraftStyle('autodraft')}
-                                        />
                                         <ChoiceCard
                                             selected={draftStyle === 'previously_drafted'}
                                             icon={<ClipboardTextIcon size={22} />}

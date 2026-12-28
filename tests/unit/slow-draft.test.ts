@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { POLL, pollWait } from '../../frontend/src/lib/draftPolling';
-import { slowDraftFinish, slowSeconds, SHORTEST_TURN, turnEnds, turnLeft, turnLength } from '../../frontend/src/lib/slowDraft';
-import { turnMessage, type TurnState } from '../../supabase/functions/discord-league/message.ts';
+import { SLOW_DRAFT, slowDraftFinish, slowSeconds, SHORTEST_TURN, turnEnds, turnLeft, turnLength } from '../../frontend/src/lib/slowDraft';
+import { SLOW_DRAFT as BOT_SLOW_DRAFT, turnMessage, type TurnState } from '../../supabase/functions/discord-league/message.ts';
 
 const at = (iso: string) => new Date(iso);
 
@@ -44,6 +44,10 @@ describe('checking for new picks in a slow draft', () => {
     });
 });
 
+it('the bot and the site describe a slow draft in the same words', () => {
+    expect(BOT_SLOW_DRAFT).toBe(SLOW_DRAFT.replaceAll('’', "'"));
+});
+
 describe('what the bot writes', () => {
     const person = (n: number) => ({ name: `Player ${n}`, discord_id: `90${n}` });
     const turn: TurnState = {
@@ -74,6 +78,20 @@ describe('what the bot writes', () => {
             "Gentle nudge <@901>, it's still your turn. Choose your gymnast here: [draft room](<https://site.test/>) The site will pick from your draft list if you don't pick before <t:1798480800:t>"
         );
         expect(say({ up: person(3) }).content).toContain("<@903>, you're up again.");
+    });
+
+    it('says two picks in a row together', () => {
+        const [first, second] = [turn.picks[0], { ...turn.picks[0], gymnast: 'Bea Bell' }];
+        expect(say({ picks: [first, second] }).content).toBe(
+            "<@903> picked Ada Archer and Bea Bell. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>) You have until <t:1798480800:t>."
+        );
+        expect(say({ picks: [first, { ...second, timed_out: true }] }).content).toContain('<@903> picked Ada Archer.\n<@903> ran out of time, so we picked Bea Bell from their draft list.\n<@901>');
+        expect(say({ picks: [first, { ...second, by: person(4) }] }).content).toContain('<@903> picked Ada Archer.\n<@904> picked Bea Bell.\n<@901>');
+    });
+
+    it('a pick made before the first message isn’t lost', () => {
+        expect(say({ started: true, picks: [] }).content).toContain("The slow draft is starting on Gymcord Fantasy! <@901>, you're up first.");
+        expect(say({ started: true }).content).toContain("The slow draft is starting on Gymcord Fantasy!\n<@903> picked Ada Archer. <@901>, you're up next.");
     });
 
     it('explains picks nobody made', () => {

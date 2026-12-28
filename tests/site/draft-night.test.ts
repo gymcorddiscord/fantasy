@@ -14,9 +14,13 @@ test('a host starts a live draft league from Create League', async ({ visit, db 
     await wizard.getByRole('button', { name: 'Blue' }).click();
     await wizard.getByRole('button', { name: 'White' }).click();
     for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    // Live draft is first and already chosen, so the host only has to go on.
-    await expect(wizard.locator('.choice-card__title')).toHaveText(['Live draft', 'Slow draft', 'Autodraft', 'We draft ourselves']);
-    await expect(wizard.getByRole('button', { name: /^Live draft/ })).toHaveAttribute('aria-pressed', 'true');
+    // Autodraft is first and already chosen.
+    await expect(wizard.locator('.choice-card__title')).toHaveText(['Autodraft', 'Live draft', 'Slow draft', 'We draft ourselves']);
+    await expect(wizard.getByRole('button', { name: /^Autodraft/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(wizard.getByText(/^Autodraft time/)).toBeVisible();
+    const lines = await wizard.getByText('More time (up to 12 hours) per pick.').evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
+    expect(Math.round(lines), 'lines in the slow draft card').toBeLessThanOrEqual(2);
+    await wizard.getByRole('button', { name: /^Live draft/ }).click();
     await expect(wizard.getByText(/^Live draft time/)).toBeVisible();
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-draft-step.png` });
     await wizard.getByRole('button', { name: /^Next/ }).click();
