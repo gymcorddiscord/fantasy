@@ -5,15 +5,13 @@
 .ac p { color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
 .ac .ls-fine { font-size: 12px; }
 .ac__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.ac__delete { align-self: flex-start; min-height: 44px; margin: 4px 0 -12px; padding: 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ac__delete { align-self: flex-start; min-height: 44px; margin: -8px 0 -12px; padding: 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ac__delete:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 .ac__close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
 .ac__close svg { width: var(--x-close); height: var(--x-close); }
 .ac:has(.ac__close) h2 { padding-right: 32px; }
 .create-success .ac { background: var(--bg-2); }
 .create-success .ac .ac__actions > * { flex: 1; }
-.li .ac, .roster-page > .ac { margin-top: 12px; }
-.draft-page > .ac.ac { margin-top: 0; } /* The page already spaces its cards. */
 
 /* Looks like Discord in both themes, because that's what it's a picture of. */
 .dp { display: flex; gap: 12px; padding: 14px; border-radius: var(--radius-md); background: #313338; color: #dbdee1; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.4; text-align: left; }
