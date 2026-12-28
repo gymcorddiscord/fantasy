@@ -824,7 +824,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         : prep
           ? `${s.list.length === 0 ? 'Tap a bookmark to add someone.' : 'Changes save as you go.'} The draft opens here when ${isHost ? 'you start it' : 'your league host starts it'}.`
         : paused && s.autoPaused
-          ? `The draft paused itself, so nobody misses a turn. ${isHost || playing ? "Tap Resume when everyone's back." : ''}`
+          ? s.teams.length === 1 ? 'The draft paused itself while you were away. Tap Resume to keep going.' : `The draft paused itself, so nobody misses a turn. ${isHost || playing ? "Tap Resume when everyone's back." : ''}`
         : myTurn && paused
           ? "You're next when it resumes"
           : s.autopick
@@ -866,6 +866,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             poolLimit={poolLimit}
             byId={byId}
             practice={practice}
+            alone={s.teams.length === 1}
             autopick={s.autopick}
             onAutopick={draft.setAutopick}
             onChange={draft.setList}
@@ -1276,6 +1277,7 @@ function TurnClock({ endsAt, pausedMs, seconds, mine }: { endsAt: number | null;
 /** The next turns in order. The team on the clock is always first, so the row moves along as picks are made. */
 function UpNext({ s, myTeamId, autopickers }: { s: DraftState; myTeamId: number; autopickers: Set<number> }) {
     const n = s.picks.length;
+    if (s.teams.length === 1) return null; // Drafting alone, every turn is yours.
     const count = Math.min(s.teams.length * 2, totalPicks(s) - n);
     return (
         <ol className="ld-next" aria-label="Upcoming turns">
@@ -1319,6 +1321,7 @@ function MyList({
     poolLimit,
     byId,
     practice,
+    alone,
     autopick,
     onAutopick,
     onChange,
@@ -1349,6 +1352,8 @@ function MyList({
     poolLimit: PoolLimit;
     byId: Map<number, Gymnast>;
     practice: boolean;
+    /** The only team in the draft. Missed turns pause it. */
+    alone: boolean;
     autopick: boolean;
     onAutopick: (on: boolean) => void;
     onChange: (list: number[]) => void;
@@ -1483,7 +1488,7 @@ function MyList({
                     </Switch>
                     <HelpTip label="What is autopick?">
                         On your turn, the site picks the top gymnast left on your draft list. If your list is empty, you get {siteChoice(poolLimit, statsHidden)}.
-                        {!practice && ' It also turns on if you miss two turns in a row.'}
+                        {!practice && !alone && ' It also turns on if you miss two turns in a row.'}
                     </HelpTip>
                     {/* An easter egg: nothing on screen says what it does until it's on. */}
                     {onHelp && !pasting && gymnasts.length > 0 && (

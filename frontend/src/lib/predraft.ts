@@ -6,9 +6,9 @@ export function isPreDraft(league: Pick<League, 'draftStyle' | 'autodraftComplet
     return Boolean(league && league.draftStyle !== 'previously_drafted' && !league.autodraftCompletedAt);
 }
 
-/** You host it, nobody else is in it, and it hasn't started: there's still time to find players. */
+/** You host it, nobody else is in it, and it hasn't drafted yet. A league that drafted somewhere else counts until its first week locks. */
 export function needsPlayers(m: LeagueMembership, now: Date): boolean {
-    return m.alone && m.league.commissionerId === m.userId && (isPreDraft(m.league) || now.getTime() < lockAt(seasonFor(now), m.league.firstWeek).getTime());
+    return m.alone && m.league.commissionerId === m.userId && (isPreDraft(m.league) || (m.league.draftStyle === 'previously_drafted' && now.getTime() < lockAt(seasonFor(now), m.league.firstWeek).getTime()));
 }
 
 /** The league switcher's groups, in the order they show. Each group keeps its order. */

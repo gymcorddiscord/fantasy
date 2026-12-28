@@ -260,7 +260,7 @@ export function Leaderboard() {
                                                     </span>
                                                     <span className="lb-team__owner">
                                                         {row.team.ownerName}{grouped && ` · ${groupName(row.team.memberId)}`}
-                                                        {row.weeklyWins > 0 && ` · ${row.weeklyWins} weekly win${row.weeklyWins === 1 ? '' : 's'}`}
+                                                        {row.weeklyWins > 0 && teams.length > 1 && ` · ${row.weeklyWins} weekly win${row.weeklyWins === 1 ? '' : 's'}`}
                                                         {row.droppedWeek !== null && ` · drops Week ${row.droppedWeek}`}
                                                     </span>
                                                 </span>
@@ -273,7 +273,7 @@ export function Leaderboard() {
                                         ))}
                                         <td className="lb-col-num lb-num">
                                             {row.week ? fmtScore(row.week.total) : <span className="muted">0.000</span>}
-                                            {row.weekRank === 1 && (row.week?.total ?? 0) > 0 && (
+                                            {row.weekRank === 1 && teams.length > 1 && (row.week?.total ?? 0) > 0 && (
                                                 <span className="lb-weekwin" title={`Top score of Week ${week}`}>
                                                     <TrophyIcon size={13} />
                                                 </span>
@@ -309,7 +309,7 @@ export function Leaderboard() {
                         : status === 'live' && ` Week ${week} can be dropped once it ends.`}
                 </p>
             )}
-            <p className="lb-foot">If teams tie, the one with more weekly wins ranks higher, then the one with the better score in the latest week.</p>
+            {teams.length > 1 && <p className="lb-foot">If teams tie, the one with more weekly wins ranks higher, then the one with the better score in the latest week.</p>}
         </main>
     );
 }

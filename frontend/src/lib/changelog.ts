@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.250', date: '2026-12-28', changes: [
+        'You can now play in a league by yourself. If nobody else has joined your league, you can start the live draft alone and set lineups every week as usual. This works in the Solo format, because Versus and Duel need at least two players.'
+    ], fixes: [
+        'If you were the only one in a league when it drafted on this site, it stayed under \u201cNeeds players\u201d in your league list until Week 1 locked. Now it moves to \u201cDrafted\u201d right after the draft.'
+    ] },
     { version: 'v0.3.248', date: '2026-12-28', changes: [
         'League hosts can now change how many teams can join, in League settings under Basics. If your league is posted on Discord, the post updates too.',
         'When you create a league, you now choose how many teams can join.'

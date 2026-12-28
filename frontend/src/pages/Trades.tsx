@@ -579,7 +579,7 @@ function WaiverPanel({
                                 in {formatCountdown(nextRun.getTime() - now.getTime())}
                             </span>
                         )}
-                        {myPos >= 0 && <span>You're {ordinal(myPos + 1)} in line</span>}
+                        {myPos >= 0 && order.length > 1 && <span>You're {ordinal(myPos + 1)} in line</span>}
                     </span>
                 </summary>
                 <div className="tr-order" aria-label="Waiver order, round 1">
@@ -616,7 +616,7 @@ function WaiverPanel({
                 </div>
                 {pending.length === 0 ? (
                     <p className="tr-muted">
-                        No claims yet. A claim asks for a gymnast from the draft pool, and who you'd drop for her. Nothing changes until waivers run, and other teams can't see your claims.
+                        No claims yet. A claim asks for a gymnast from the draft pool, and who you'd drop for her. Nothing changes until waivers run{order.length > 1 && ', and other teams can\'t see your claims'}.
                     </p>
                 ) : (
                     <ol className="tr-claim-list">
