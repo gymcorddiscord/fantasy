@@ -94,13 +94,16 @@ export function mergeView(prev: DraftView | null, next: DraftView): DraftView | 
     return { ...next, from: 0, picks: [...prev.picks.slice(0, next.from), ...next.picks] };
 }
 
+const NOBODY: ReadonlySet<number> = new Set();
+
 /**
  * The draft room leaves drafted gymnasts off your list. They keep their place in the saved one,
  * so it's whole again if a pick is taken back or the draft is canceled.
+ * Gymnasts in `hidden` keep theirs too: a leftover league leaves out your other teams, and those can still change.
  */
-export function keepTaken(before: number[], shown: number[], view: Pick<DraftView, 'picks'> | null): number[] {
+export function keepTaken(before: number[], shown: number[], view: Pick<DraftView, 'picks'> | null, hidden: ReadonlySet<number> = NOBODY): number[] {
     if (shown.length === 0) return [];
-    const taken = new Set((view?.picks ?? []).map(([, g]) => g));
+    const taken = new Set([...hidden, ...(view?.picks ?? []).map(([, g]) => g)]);
     const out = shown.filter((id) => !taken.has(id));
     before.forEach((id, i) => {
         if (!taken.has(id)) return;
@@ -116,6 +119,7 @@ export function useSharedDraft({
     myTeamId,
     initialTeams,
     initialList,
+    hidden = NOBODY,
     grouped,
     startAt,
     onError
@@ -124,6 +128,8 @@ export function useSharedDraft({
     myTeamId: number;
     initialTeams: DraftTeam[];
     initialList: number[];
+    /** Who's on that list but can't be picked, so the room doesn't show them. Has to stay the same set. */
+    hidden?: ReadonlySet<number>;
     /** A Versus or Duel league, so teams have sides or partners. */
     grouped: boolean;
     /** Planned start (ms), so waiting for it days ahead asks less often. */
@@ -326,13 +332,13 @@ export function useSharedDraft({
         }
     }, [myTeamId]);
     const setList = useCallback((shown: number[]) => {
-        const ids = keepTaken(fullList.current, shown, latest.current);
+        const ids = keepTaken(fullList.current, shown, latest.current, hidden);
         fullList.current = ids;
         setListState(ids);
         unsaved.current = ids;
         window.clearTimeout(listTimer.current);
         listTimer.current = window.setTimeout(saveList, 500);
-    }, [saveList]);
+    }, [saveList, hidden]);
     useEffect(() => {
         const flush = () => {
             if (document.hidden) saveList();
@@ -362,11 +368,11 @@ export function useSharedDraft({
             endsAt: view.ends_at == null ? null : view.ends_at - skew.current.ms,
             pausedMs: view.paused_ms,
             autoPaused: view.auto_paused ?? false,
-            list: list.filter((id) => !taken.has(id)),
+            list: list.filter((id) => !taken.has(id) && !hidden.has(id)),
             autopick: view.autopick,
             ...(view.phase === 'lobby' ? patch : {})
         };
-    }, [view, teams, list, patch]);
+    }, [view, teams, list, patch, hidden]);
     const here = useMemo(() => new Set(view?.here ?? []), [view]);
     const autopickers = useMemo(() => new Set(view?.autopickers ?? []), [view]);
 

@@ -20,6 +20,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useModals } from '../lib/ModalsContext';
 import { useToast } from '../components/Toast';
 import { tradeErrorMessage } from '../lib/trades';
+import { poolFor } from '../lib/otherTeams';
 import { inPool, leavesOut, oneEach, poolRule, schoolmate } from '../lib/draftPool';
 import { FreeAgentPicker } from './Trades';
 
@@ -87,9 +88,11 @@ export function AddGymnasts() {
                 return;
             }
             setMembership(m);
-            setAllGymnasts(catalog.gymnasts.filter((g) => inPool(g, m.league.poolLimit)));
-            const rows = await api.rosterForLeague(m.leagueId);
+            const [rows, pool] = await Promise.all([api.rosterForLeague(m.leagueId), poolFor(m.league.poolLimit, m.leagueId, m.userId).catch(() => m.league.poolLimit)]);
             if (cancelled) return;
+            // Someone already on this team stays, whoever's on the others.
+            const here = new Set(rows.flatMap((r) => (r.leagueMemberId === m.id ? r.gymnastId : [])));
+            setAllGymnasts(catalog.gymnasts.filter((g) => here.has(g.id) || inPool(g, pool)));
             const map = new Map<number, RosterEntry>();
             for (const r of rows) map.set(r.gymnastId, { leagueMemberId: r.leagueMemberId, teamName: r.teamName });
             setRoster(map);

@@ -8,7 +8,7 @@ import { MoreOptions } from './MoreOptions';
 import { PoolList } from './PoolList';
 import { FullScreen, PickPage, useCloseMenu, type PickOption } from './PickPage';
 
-/** One line that says who can be drafted. Opened, it's two pairs, with one or neither picked from each: some schools or the host's own list, then freshmen only or one per school. It says if that's enough gymnasts. */
+/** One line that says who can be drafted. Opened, it's two pairs, with one or neither picked from each: some schools or the host's own list, then freshmen only or one per school. A leftover league goes with any of them. It says if that's enough gymnasts. */
 export function PoolLimitField({
     value,
     onChange,
@@ -78,7 +78,7 @@ export function PoolLimitField({
             }}
         >
             <div className="pool-limit pl">
-                <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each pair, or none for anyone.'}</p>
+                <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each group, or none for anyone.'}</p>
                 <SchoolsMenu
                     tick={<Tick box={schoolBox} label="Only some schools" note="By division, conference or school" on={bySchool} onChange={tickSchools} />}
                     on={bySchool}
@@ -106,6 +106,9 @@ export function PoolLimitField({
                 <div className="pl__also">
                     <Tick label="Freshmen only" on={p.freshmen} onChange={(freshmen) => set({ freshmen, onePerSchool: false })} />
                     <Tick label="Only one gymnast per school on each team" on={p.onePerSchool} onChange={(onePerSchool) => set({ onePerSchool, freshmen: false })} />
+                </div>
+                <div className="pl__also">
+                    <Tick label="Leftover league" note="Players can only draft from gymnasts they don’t already have in other Gymcord Fantasy teams" on={p.leftovers} onChange={(leftovers) => set({ leftovers })} />
                 </div>
                 {!p.only && enough}
                 {check.warning && <p className="ls-warn">{check.warning}</p>}

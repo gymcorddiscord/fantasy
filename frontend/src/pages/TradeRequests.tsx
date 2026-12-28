@@ -8,6 +8,7 @@ import { Button, SwapIcon, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
 import { Gymnast, LeagueMembership } from '../lib/api';
 import { schoolClash, schoolmate } from '../lib/draftPool';
+import { usePoolFor } from '../lib/otherTeams';
 import { fmtScore } from '../lib/lineups';
 import { effectiveWeek, formatLock, formatWhen, now as clockNow } from '../lib/season';
 import { LeagueTeam } from '../lib/standings';
@@ -171,6 +172,7 @@ export function RequestDialog({
     const [step, setStep] = useState<1 | 2>(1);
     const stats = useGymnastSheet();
     const feedback = useDialogFeedback('trade request');
+    const myPool = usePoolFor(membership.league.poolLimit, membership.leagueId, membership.userId);
     useEffect(() => {
         document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
     }, [step]);
@@ -262,7 +264,7 @@ export function RequestDialog({
                     </p>
                 )}
                 {addClash && <p className="tr-error">{addClash}</p>}
-                <FreeAgentPicker rostered={rostered} poolLimit={membership.league.poolLimit} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
+                <FreeAgentPicker rostered={rostered} poolLimit={myPool} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
             </div>
             {step === 2 && (
                 <>

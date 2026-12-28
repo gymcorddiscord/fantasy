@@ -17,13 +17,14 @@ const post = (pool_limit: string | null) =>
 const line = (limit: string | null) => /\*\*Draft pool:\*\* (.*?)(\\n|")/.exec(post(limit))?.[1] ?? null;
 
 it('the Discord post says every kind of draft limit', () => {
-    expect([null, 'freshmen', 'conference:SEC', 'one_per_school', 'freshmen+division:I+conference:Big Ten+one_per_school', 'only:12,34,56+one_per_school'].map(line)).toEqual([
+    expect([null, 'freshmen', 'conference:SEC', 'one_per_school', 'freshmen+division:I+conference:Big Ten+one_per_school', 'only:12,34,56+one_per_school', 'conference:SEC+leftovers'].map(line)).toEqual([
         null,
         'Freshmen only.',
         'SEC only.',
         'One gymnast per school on each team.',
         'Division I and Big Ten freshmen only. One gymnast per school on each team.',
-        "The host's own list of 3 gymnasts. One gymnast per school on each team."
+        "The host's own list of 3 gymnasts. One gymnast per school on each team.",
+        "SEC only. Leftover league: players can only draft from gymnasts they don't already have in other Gymcord Fantasy teams."
     ]);
 });
 
