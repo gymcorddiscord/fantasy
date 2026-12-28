@@ -23,15 +23,31 @@ test('Lineups shows a projected total that follows every change', async ({ visit
     await vault.first().click();
     await expect(projected.locator('.lu-proj__change')).toContainText('−');
 
-    // It goes by averages, whatever the menu shows.
+    // It goes by the score picked in the menu, and picking one isn't shown as a change to the lineup.
     await vault.first().click();
     await expect.poll(number).toBe(one);
-    await page.locator('.lu-toolbar .gds-dropdown__trigger').click();
-    await page.getByRole('option', { name: 'Season high', exact: true }).click();
+    await expect(projected.locator('.lu-proj__change')).toHaveCSS('opacity', '0', { timeout: 6000 });
+    const explained = async (text: string) => {
+        await page.getByRole('button', { name: 'About your projected total' }).click();
+        await expect(page.getByRole('tooltip')).toContainText(text);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('tooltip')).toHaveCount(0);
+    };
+    // Most recent is the first choice once Week 1 is in.
+    await explained('This is a guess from most recent scores. We add up the best 2 on each event');
+    const pick = async (name: string) => {
+        await page.locator('.lu-toolbar .gds-dropdown__trigger').click();
+        await page.getByRole('option', { name, exact: true }).click();
+    };
+    await pick('Season high');
+    await expect.poll(number).toBeGreaterThanOrEqual(one);
+    await expect(projected.locator('.lu-proj__change')).toHaveCSS('opacity', '0');
+    await explained('This adds up season highs, so most weeks will come in lower.');
+    await pick('Average');
+    await expect.poll(number).not.toBe(one);
+    await explained('This is a guess from averages.');
+    await pick('Most recent');
     await expect.poll(number).toBe(one);
-
-    await page.getByRole('button', { name: 'About your projected total' }).click();
-    await expect(page.getByRole('tooltip')).toContainText('This is a guess from averages. We add up the best 2 on each event');
 });
 
 test('The projected total stays on screen while scrolling, and fits', async ({ visit, db, isMobile }) => {
@@ -74,6 +90,21 @@ test.describe('before the season', () => {
         const page = await visit(`/leagues/${host.id}/lineups`, host.player);
         await page.getByRole('button', { name: 'About your projected total' }).click();
         await expect(page.getByRole('tooltip')).toContainText('from last season’s averages');
+    });
+
+    test('With NQS picked, it says who has none', async ({ visit, db }) => {
+        const { host } = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 5, up_count: 3, count_score: 2 });
+        const [one, two, none] = [221, 222, 223];
+        await db.query('update gymnasts set vault_nqs = 9.8 where id = any($1)', [[one, two]]);
+        await addGymnasts(db, host, [one, two, none]);
+        await putUp(db, host, 1, 'vault', [one, two, none]);
+        const page = await visit(`/leagues/${host.id}/lineups`, host.player);
+        await page.locator('.lu-toolbar .gds-dropdown__trigger').click();
+        await page.getByRole('option', { name: 'NQS (last season)', exact: true }).click();
+        await expect(page.locator('.lu-proj__num')).toHaveText('19.60');
+        await page.getByRole('button', { name: 'About your projected total' }).click();
+        await expect(page.getByRole('tooltip')).toContainText('This is a guess from last season’s NQS.');
+        await expect(page.getByRole('tooltip')).toContainText('One gymnast you’ve put up is missing an NQS on an event she’s up on, so she adds nothing there.');
     });
 
     test('A league of freshmen goes by Level 10 highs', async ({ visit, db }) => {

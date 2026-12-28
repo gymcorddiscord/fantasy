@@ -649,17 +649,17 @@ export function Lineups() {
     // Only a league of freshmen needs these, until their first college scores.
     const freshmenLeague = freshmenOnly(league?.poolLimit ?? null);
     const clubHighs = useClubHighs(freshmenLeague && editable);
-    const projection = useMemo(
-        () =>
-            projectTotal({
-                able: roster.filter(({ gymnast: g }) => g.injuryStatus !== 'long_term' && !statusFor(g).bye).map((r) => r.gymnastId),
-                selections,
-                metrics,
-                countScore,
-                clubHighs: freshmenLeague ? clubHighs : undefined
-            }),
-        [roster, statusFor, selections, metrics, countScore, freshmenLeague, clubHighs]
-    );
+    const projection = useMemo(() => {
+        const able = new Map(roster.filter(({ gymnast: g }) => g.injuryStatus !== 'long_term' && !statusFor(g).bye).map((r) => [r.gymnastId, r.gymnast]));
+        return projectTotal({
+            able: [...able.keys()],
+            selections,
+            shown: (id, e) => valueOf(able.get(id)!, e),
+            metrics,
+            countScore,
+            clubHighs: freshmenLeague ? clubHighs : undefined
+        });
+    }, [roster, statusFor, selections, valueOf, metrics, countScore, freshmenLeague, clubHighs]);
 
     const hasTrends = useMemo(() => [...recent.values()].some((s) => s.length >= 2), [recent]);
 
@@ -728,8 +728,8 @@ export function Lineups() {
     const hasAny = [...selections.values()].some((s) => s.size > 0);
     const totalUp = EVENTS.reduce((a, e) => a + counts[e], 0);
     const hiddenPicks = !isOwnTeam && !locked;
-    // A new one for each lineup, and once Level 10 highs load, so only the player's own changes show as a change.
-    const projected = editable ? <ProjectedTotal key={`${viewing.id}:${viewedWeek}:${clubHighs.size}`} projection={projection} countScore={countScore} /> : null;
+    // A new one for each lineup and score picked, and once Level 10 highs load, so only the player's own changes show as a change.
+    const projected = editable ? <ProjectedTotal key={`${viewing.id}:${viewedWeek}:${clubHighs.size}:${metric}`} projection={projection} metric={metric} countScore={countScore} /> : null;
     // A second tap on a heading goes back to the team's own order.
     const ownOrder = isMobile && isOwnTeam && !results && myOrder;
     const sortBy = (key: SortKey) => setSortKey((cur) => (cur === key ? 'custom' : key));
@@ -772,7 +772,7 @@ export function Lineups() {
             )}
 
             {isOwnTeam && !isPreDraft(league) && roster.length > 0 && (
-                <DraftedCard key={membership.id} memberId={membership.id} league={league} rosterIds={roster.map((r) => r.gymnastId)} />
+                <DraftedCard key={membership.id} memberId={membership.id} league={league} />
             )}
 
             {isOwnTeam && inactive.of(viewing.id)?.removed === null && (

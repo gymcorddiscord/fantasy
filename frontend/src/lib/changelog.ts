@@ -37,6 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.259', date: '2026-12-28', changes: [
+        'On Lineups, your projected total now goes by the score you pick in the menu, like Average, Season high or Last 3 meets.',
+        'The \u201cYour team is drafted\u201d card no longer counts how many of your top picks you got.'
+    ] },
     { version: 'v0.3.257', date: '2026-12-28', changes: [
         'To play Week 1, finish your league\u2019s draft by noon Eastern on Thursday, January 7. A message now tells everyone once, in their own time zone, and can add it to your calendar.'
     ] },

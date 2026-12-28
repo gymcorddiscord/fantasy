@@ -91,6 +91,7 @@ test('after an autodraft, each player is shown the picture of their team once', 
     await popupsClosed(page);
     await page.reload();
     await expect(page.getByRole('region', { name: 'Your team is drafted' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your team is drafted' })).toContainText('Next, set your lineup below.');
     await page.waitForTimeout(2000);
     await expect(tip(page)).toHaveCount(0);
 });

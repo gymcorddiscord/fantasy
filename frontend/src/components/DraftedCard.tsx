@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CloseIcon } from 'gymcord-design-system';
 import type { League } from '../lib/api';
-import { loadDraftListIds } from '../lib/draftList';
 import { groupLabel, leagueGroups } from '../lib/groups';
 import { useSeason } from '../lib/SeasonContext';
 import { justDrafted } from '../lib/predraft';
@@ -10,31 +9,24 @@ import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { fetchLeagueTeams } from '../lib/standings';
 
 /** Shown on Lineups after the draft until its player closes it. Then it's gone for good, on every device. */
-export function DraftedCard({ memberId, league, rosterIds }: { memberId: number; league: League; rosterIds: number[] }) {
+export function DraftedCard({ memberId, league }: { memberId: number; league: League }) {
     const season = useSeason();
     const [open, setOpen] = useState(
         () =>
             justDrafted(league, season.now) &&
             !tipSeen(`drafted:${memberId}`)
     );
-    const [top, setTop] = useState<number[] | null>(null);
     /** Your partner or side, which may have been drawn when the draft started. */
     const [withWhom, setWithWhom] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!open) return;
-        // Without the list the card still works, just without the count.
-        loadDraftListIds(memberId)
-            .then((ids) => setTop(ids.slice(0, league.rosterSize)))
+        if (!open || league.format === 'solo') return;
+        fetchLeagueTeams(league.id)
+            .then((teams) => {
+                const label = groupLabel(leagueGroups(league, teams), teams, memberId);
+                if (label) setWithWhom(league.format === 'duel' ? `Your partner is ${label.replace(/^with /, '')}.` : `You’re on ${label}.`);
+            })
             .catch(() => {});
-        if (league.format !== 'solo') {
-            fetchLeagueTeams(league.id)
-                .then((teams) => {
-                    const label = groupLabel(leagueGroups(league, teams), teams, memberId);
-                    if (label) setWithWhom(league.format === 'duel' ? `Your partner is ${label.replace(/^with /, '')}.` : `You’re on ${label}.`);
-                })
-                .catch(() => {});
-        }
     }, [open, memberId, league]);
 
     function close() {
@@ -43,7 +35,6 @@ export function DraftedCard({ memberId, league, rosterIds }: { memberId: number;
     }
 
     if (!open) return null;
-    const got = top?.filter((id) => rosterIds.includes(id)).length ?? 0;
     return (
         <section className="drafted" aria-label="Your team is drafted">
             <button type="button" className="drafted__close" aria-label="Close" onClick={close}>
@@ -51,10 +42,7 @@ export function DraftedCard({ memberId, league, rosterIds }: { memberId: number;
             </button>
             <h2>Your team is drafted</h2>
             {withWhom && <p>{withWhom}</p>}
-            <p>
-                {top !== null && top.length > 0 && `You got ${got} of your top ${top.length}. `}
-                Next, set your lineup below.
-            </p>
+            <p>Next, set your lineup below.</p>
             <Link to={`/leagues/${memberId}/draft-results`}>See draft results</Link>
         </section>
     );
