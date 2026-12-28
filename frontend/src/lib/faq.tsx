@@ -57,6 +57,16 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: <p>Ask the league host for the invite link and open it. If you only have a code, <Link to="/join">enter it here</Link>. If the league is posted in the Fantasy channel on Discord, you can also tap <strong>Join league</strong> on the post. Then pick a team name and colors.</p>
                 },
                 {
+                    q: 'Can I play by myself?',
+                    also: 'alone solo single one person nobody joined',
+                    a: (
+                        <p>
+                            Yes. Create a league with the Solo format and don’t invite anyone. You draft a team and set lineups every week. You can also swap gymnasts with the draft pool if your
+                            league’s settings allow it. Versus and Duel need at least two players.
+                        </p>
+                    )
+                },
+                {
                     q: 'Can I be in more than one league?',
                     a: <p>Yes. You have a separate team in each one. Switch between them from the menu at the top of the page.</p>
                 },
@@ -150,7 +160,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 {LIVE_DRAFTS && (
                                     <>
                                         {' '}
-                                        A live draft needs at least two teams, and it only starts when the league host taps <strong>Start draft</strong>. The host can wait for someone who’s late, or start early.
+                                        A live draft only starts when the league host taps <strong>Start draft</strong>. The host can wait for someone who’s late, or start early.
                                     </>
                                 )}
                             </p>

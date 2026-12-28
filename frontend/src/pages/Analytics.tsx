@@ -127,6 +127,8 @@ export function Analytics() {
     }, [membershipId, season.season, latestLocked]);
 
     const latestLive = latestLocked >= 1 && weekStatus(season.season, latestLocked, season.now) === 'live';
+    // One team in the league: there's no place or league average to show.
+    const alone = teams.length === 1;
     const data = useMemo(() => {
         if (!membership || latestLocked < 1 || teams.length === 0) return null;
         const weekNums = Array.from({ length: latestLocked }, (_, i) => i + 1);
@@ -175,7 +177,7 @@ export function Analytics() {
         // The week being played isn't finished, so it doesn't say how the team is doing yet.
         const trend = trendOf(you.map((v, i) => (latestLive && i === you.length - 1 ? null : v)));
         const whose = view === 'all' ? 'Your scores' : `Your ${EVENT_LONG[view].toLowerCase()} scores`;
-        let summary = 'Your score compared with the league average.';
+        let summary = alone ? 'Your score each week.' : 'Your score compared with the league average.';
         if (trend) {
             const by = fmtScore(Math.abs(trend.perWeek));
             summary = Number(by) === 0 ? `${whose} are holding steady.` : `${whose} are going ${trend.perWeek > 0 ? 'up' : 'down'} by about ${by} a week.`;
@@ -234,16 +236,18 @@ export function Analytics() {
                 <GroupAnalytics g={g} league={membership.league} teams={teams} weeks={weeks} week={latestLocked} season={season.season} live={latestLive} me={membership.id} />
             ) : (
                 <>
-            <section className="an-tiles" aria-label="Season summary">
-                <div className="an-tile">
-                    <span className="an-tile__label">Place</span>
-                    <span className="an-tile__value">{ordinal(me.rank)}</span>
-                    <span className="an-tile__sub">of {teams.length}</span>
-                </div>
+            <section className={`an-tiles${alone ? ' an-tiles--alone' : ''}`} aria-label="Season summary">
+                {!alone && (
+                    <div className="an-tile">
+                        <span className="an-tile__label">Place</span>
+                        <span className="an-tile__value">{ordinal(me.rank)}</span>
+                        <span className="an-tile__sub">of {teams.length}</span>
+                    </div>
+                )}
                 <div className="an-tile">
                     <span className="an-tile__label">Season total</span>
                     <span className="an-tile__value">{fmtScore(me.total)}</span>
-                    <span className="an-tile__sub">{me.behind > 0 ? `${fmtScore(me.behind)} behind 1st` : '1st place'}</span>
+                    {!alone && <span className="an-tile__sub">{me.behind > 0 ? `${fmtScore(me.behind)} behind 1st` : '1st place'}</span>}
                 </div>
                 <div className="an-tile">
                     <span className="an-tile__label">Average week</span>
@@ -285,7 +289,7 @@ export function Analytics() {
                     weeks={weekNums}
                     series={[
                         { key: 'you', label: 'You', className: 'wlc-s1', values: chart.you },
-                        { key: 'avg', label: 'League avg', className: 'wlc-s2', values: chart.avg },
+                        ...(alone ? [] : [{ key: 'avg', label: 'League avg', className: 'wlc-s2', values: chart.avg }]),
                         ...(chart.trend ? [{ key: 'trend', label: 'Your trend', className: 'wlc-s1', values: chart.trend.values, guide: true }] : []),
                         ...(showBest ? [{ key: 'best', label: 'Best possible', className: 'wlc-s3', values: chart.best, shadeTo: 'you' }] : [])
                     ]}
@@ -298,7 +302,7 @@ export function Analytics() {
             <div className="an-two">
                 <section className="an-card">
                     <h2 className="an-h2">By event</h2>
-                    <p className="an-sub">Your points compared with the league average. Tap an event to see who scored them.</p>
+                    <p className="an-sub">{alone ? 'Your points on each event.' : 'Your points compared with the league average.'} Tap an event to see who scored them.</p>
                     <ul className="an-events">
                         {EVENTS.map((e) => {
                             const d = byEvent[e].mine - byEvent[e].avg;
@@ -308,15 +312,17 @@ export function Analytics() {
                                 <li key={e} className={open ? 'is-open' : undefined}>
                                     <button
                                         type="button"
-                                        className="an-events__row"
+                                        className={`an-events__row${alone ? ' an-events__row--alone' : ''}`}
                                         aria-expanded={open}
                                         onClick={() => setOpenEvent(open ? null : e)}
                                     >
                                         <span className="an-events__name">{EVENT_LONG[e]}</span>
                                         <span className="an-events__val">{fmtScore(byEvent[e].mine)}</span>
-                                        <span className={`an-delta an-delta--${d >= 0 ? 'up' : 'down'}`}>
-                                            {fmtScore(Math.abs(d))} {d >= 0 ? 'above' : 'below'} average
-                                        </span>
+                                        {!alone && (
+                                            <span className={`an-delta an-delta--${d >= 0 ? 'up' : 'down'}`}>
+                                                {fmtScore(Math.abs(d))} {d >= 0 ? 'above' : 'below'} average
+                                            </span>
+                                        )}
                                         <ChevronDownIcon size={14} className="an-events__caret" />
                                     </button>
                                     {open && (

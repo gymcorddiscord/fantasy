@@ -4,7 +4,7 @@ import { Button, ClockIcon, DateTimePicker } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import type { League, LeagueMembership } from '../lib/api';
 import { syncDiscord } from '../lib/discord';
-import { groupLabel, leagueGroups } from '../lib/groups';
+import { formatName, groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { autodraftDeadline, formatCountdownClock, formatLock, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
@@ -60,6 +60,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     // The host can change the time while this page is open.
     const startAt = draft?.startAt === undefined ? plannedAt : draft.startAt;
     const [timing, setTiming] = useState(false);
+    /** The host tapped Start and is being asked if they're sure. */
+    const [sure, setSure] = useState(false);
     const off = draft?.canceled;
     const phase = draft?.s.phase;
     useEffect(() => {
@@ -117,10 +119,11 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     </p>
                 </section>
             )}
-            <DraftHero league={league} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} onSetTime={() => setTiming(true)} />
+            <DraftHero league={league} mine={membership.isPlaying} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} sure={sure} setSure={setSure} onSetTime={() => setTiming(true)} />
             {league.commissionerId === membership.userId && startAt !== null && <StartSound startAt={startAt} />}
             {timing && <DraftTimeDialog leagueId={league.id} onClose={() => setTiming(false)} onSaved={() => (setTiming(false), syncDiscord(league.id), onDone())} />}
-            {group}
+            {/* Someone about to draft alone isn't looking for players. */}
+            {!(sure && total < 2) && group}
             <div className="dw">
                 {membership.isPlaying && (
                     <div className="dw__list">
@@ -181,9 +184,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
 }
 
 /** Time left and who's here, first thing on the page. The league host starts the draft from here. */
-function DraftHero({ league, startAt, here, total, draft, isHost, reveal, onSetTime }: { league: League; startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null; onSetTime: () => void }) {
+function DraftHero({ league, mine, startAt, here, total, draft, isHost, reveal, sure, setSure, onSetTime }: { league: League; mine: boolean; startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null; sure: boolean; setSure: (on: boolean) => void; onSetTime: () => void }) {
     const season = useSeason();
-    const [sure, setSure] = useState(false);
     const time = useNow();
     const left = startAt === null ? null : startAt - time;
     const due = left !== null && left <= 0;
@@ -205,7 +207,7 @@ function DraftHero({ league, startAt, here, total, draft, isHost, reveal, onSetT
                 {!isHost ? (startAt === null ? 'Your league host can set a time, or start when everyone is here.' : due ? 'Keep this page open. The draft opens automatically as soon as your league host starts it.' : 'Keep this page open, and the draft opens automatically when your league host starts it.') : !sure && total > 1 && (canSetTime ? `Set a time so everyone knows when to be here, or start ${draft?.canceled ? 'again ' : ''}now.` : "You can start the draft whenever you're ready.")}
                 {reveal && !sure && !(isHost && total < 2) && ` That's when you'll see ${reveal}.`}
             </p>
-            {isHost && draft && <StartDraft league={league} draft={draft} here={here ?? 0} early={left !== null && left > 0} sure={sure} setSure={setSure} onSetTime={canSetTime ? onSetTime : undefined} />}
+            {isHost && draft && <StartDraft league={league} mine={mine} draft={draft} here={here ?? 0} early={left !== null && left > 0} sure={sure} setSure={setSure} onSetTime={canSetTime ? onSetTime : undefined} />}
         </section>
     );
 }
@@ -225,18 +227,48 @@ function StartSound({ startAt }: { startAt: number }) {
     return null;
 }
 
-function StartDraft({ league, draft, here, early, sure, setSure, onSetTime }: { league: League; draft: DraftControls; here: number; early: boolean; sure: boolean; setSure: (on: boolean) => void; onSetTime?: () => void }) {
+function StartDraft({ league, mine, draft, here, early, sure, setSure, onSetTime }: { league: League; mine: boolean; draft: DraftControls; here: number; early: boolean; sure: boolean; setSure: (on: boolean) => void; onSetTime?: () => void }) {
     const { s, busy } = draft;
     const away = s.teams.length - here;
-    if (s.teams.length < 2)
+    if (s.teams.length < 2) {
+        // Versus and Duel can't be played by one person.
+        const alone = mine && s.teams.length === 1 && league.format === 'solo';
+        if (alone && sure)
+            return (
+                <>
+                    <p className="tr-meta">
+                        You have {s.seconds} seconds for each pick, and you can pause anytime. No one can join the league while you draft.
+                    </p>
+                    <div className="ld-actions">
+                        <Button disabled={busy} onClick={draft.start}>
+                            Start now
+                        </Button>
+                        <Button variant="tertiary" onClick={() => setSure(false)}>
+                            Wait
+                        </Button>
+                    </div>
+                </>
+            );
         return (
             <>
-                <p className="tr-meta">You need at least two teams to draft. Invite your players first.</p>
+                <p className="tr-meta">
+                    {alone
+                        ? "You're the only one in this league. Invite players, or draft now and play by yourself."
+                        : mine && league.format !== 'solo'
+                          ? `${formatName(league.format)} needs at least two players. To play by yourself, change the format to Solo in League settings.`
+                          : 'You need at least two players to draft. Invite them first.'}
+                </p>
                 <div className="ld-actions">
                     <ShareDraftLink league={league} primary />
+                    {alone && (
+                        <Button variant="secondary" onClick={() => setSure(true)}>
+                            Draft by myself
+                        </Button>
+                    )}
                 </div>
             </>
         );
+    }
     if (sure && (away > 0 || early))
         return (
             <>

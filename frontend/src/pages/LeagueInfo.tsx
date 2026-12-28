@@ -251,7 +251,7 @@ export function LeagueInfo() {
                                 If you leave an event empty when the week locks, the site puts up your top healthy gymnasts who have a meet. It won’t add to an event where you already picked someone. No team is removed for missing lineups.
                             </Rule>
                         )}
-                        {league.format === 'solo' && league.removeInactive && league.tradeMode !== 'none' && (
+                        {league.format === 'solo' && league.removeInactive && league.tradeMode !== 'none' && !(drafted && teams.length === 1) && (
                             <Rule label="Missed weeks">
                                 A team with no lineup 3 weeks in a row is removed, and its gymnasts go back to the draft pool. Only the league host can bring it back.
                             </Rule>
