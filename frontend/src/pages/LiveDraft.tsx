@@ -647,7 +647,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }
 
     const back = membership ? (
-        <Link to={`/leagues/${membership.id}`} className="ld-back">
+        // During the draft, the Draft tab only leads back here. League info has the menu to everything else.
+        <Link to={`/leagues/${membership.id}${!practice && s.phase === 'live' ? '/info' : ''}`} className="ld-back">
             ‹ {membership.league.name}
         </Link>
     ) : (

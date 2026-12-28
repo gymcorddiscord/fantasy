@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.252', date: '2026-12-28', changes: [
+        'When your league\u2019s live draft is on, the Draft tab opens the draft room right away.'
+    ], fixes: [
+        'You can leave the draft room during a live draft. Back and the league name at the top used to bring you right back in.'
+    ] },
     { version: 'v0.3.251', date: '2026-12-28', changes: [
         'League hosts can now make a leftover league, where you can only draft or add gymnasts who aren\u2019t on any of your other teams.'
     ] },

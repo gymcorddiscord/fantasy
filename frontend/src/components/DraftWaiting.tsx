@@ -69,7 +69,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const slow = draft?.s.slow ?? league.slowDraft;
     const pickTime = draft?.s.slow ? slowTime(draft.s, startAt, league) : null;
     useEffect(() => {
-        if (phase === 'live') navigate(`/leagues/${membership.id}/draft`);
+        // In this page's place, or Back from the draft room would open the room again.
+        if (phase === 'live') navigate(`/leagues/${membership.id}/draft`, { replace: true });
         if (phase === 'done') onDone();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase]);

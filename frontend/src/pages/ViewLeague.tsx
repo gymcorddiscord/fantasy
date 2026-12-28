@@ -30,6 +30,7 @@ import { LoadRun, useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { formatCountdown, formatLock, now } from '../lib/season';
 import { useNow } from '../lib/useNow';
+import { draftIsOn } from '../lib/useSharedDraft';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
@@ -184,11 +185,17 @@ export function ViewLeague() {
         }
         // The draft ran since this page loaded.
         if (run.refresh && waitingId === m.id && !isPreDraft(m.league)) return showDrafted();
+        const [count, roster, on] = await Promise.all([
+            api.leagueMemberCount(m.leagueId),
+            api.rosterForMember(m.id),
+            m.league.draftStyle === 'live' && isPreDraft(m.league) && !run.refresh ? draftIsOn(m.leagueId) : false
+        ]);
+        if (run.stale) return;
+        // Straight to the draft room, in this page's place so Back doesn't return here and open it again.
+        if (on) return navigate(`/leagues/${m.id}/draft`, { replace: true });
         setMembership(m);
         setEditTeamName(m.teamName);
         setEditColors([m.teamColor1, m.teamColor2].filter((c): c is string => Boolean(c)));
-        const [count, roster] = await Promise.all([api.leagueMemberCount(m.leagueId), api.rosterForMember(m.id)]);
-        if (run.stale) return;
         setMemberCount(count);
         setRosterRows(roster);
         setLoading(false);
