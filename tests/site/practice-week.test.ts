@@ -16,8 +16,8 @@ async function league(db: any, settings = {}) {
 }
 const shot = (page: any, name: string, info: any) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}-${info.project.name}.png`, fullPage: true });
 
-test('the host turns the practice week off, and every week counts', async ({ visit, db }, info) => {
-    const { league: l, mine } = await league(db);
+test('the season total leaves out the practice week, and League settings has no switch for it', async ({ visit, db }, info) => {
+    const { mine } = await league(db);
     const page = await visit(`/leagues/${mine.id}/leaderboard`, mine.player);
     await expect(page.getByText(/leave out Week 1 \(practice\)/)).toBeVisible();
     // Week 3 is still being played, so only one counting week has finished.
@@ -35,22 +35,17 @@ test('the host turns the practice week off, and every week counts', async ({ vis
 
     await page.goto(`/fantasy/#/leagues/${mine.id}/info?settings=league`);
     await page.getByRole('dialog').getByText('Scoring', { exact: true }).click();
-    const box = page.getByRole('checkbox', { name: /Week 1 is practice/ });
-    await expect(box).toBeChecked();
-    await box.uncheck();
-    await expect(page.getByText(/changes everyone’s season total right away/)).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Gymnasts per team', { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog').getByText(/practice/)).toHaveCount(0);
+    await fitsAcross(page);
     await shot(page, 'settings', info);
-    await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect.poll(async () => (await db.query('select practice_and_drop from leagues where id = $1', [l.id])).rows[0].practice_and_drop).toBe(false);
-    await expect(page.getByText('Each team’s lowest week')).toHaveCount(0);
+});
 
+test('every week counts in a league without a practice week', async ({ visit, db }) => {
+    const { mine } = await league(db, { practice_and_drop: false });
     const { rows } = await db.query('select sum(total)::numeric(8,3)::text as total from team_week_scores where league_member_id = $1', [mine.id]);
-    await page.goto(`/fantasy/#/leagues/${mine.id}/leaderboard`);
+    const page = await visit(`/leagues/${mine.id}/leaderboard`, mine.player);
     await expect(page.getByText(rows[0].total).first()).toBeVisible();
-
-    await page.goto(`/fantasy/#/leagues/${mine.id}/trades`);
-    await page.getByRole('tab', { name: 'History' }).click();
-    await expect(page.getByText(/made every week count/)).toBeVisible();
 });
 
 test('League info and the FAQ explain it', async ({ visit, db }, info) => {
