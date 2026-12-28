@@ -66,20 +66,30 @@ describe('waiver order with a practice week and a dropped week', () => {
     });
 });
 
-describe('the host’s switch', () => {
-    const save = (who: Person, league: any, on: boolean) => t.as(who, 'select update_league_settings($1, $2)', [league.id, { practice_and_drop: on }]);
-    it('is on for a new league, and only the host can change it', async () => {
+describe('after a league is created', () => {
+    const save = (who: Person, league: any, patch: object) => t.as(who, 'select update_league_settings($1, $2)', [league.id, patch]);
+    const setting = (league: any) => t.value('select practice_and_drop from leagues where id = $1', [league.id]);
+    const REFUSED = 'can\'t change after a league is created';
+    it('stays on, before and after the season starts', async () => {
         const { league } = await leagueWith({ host: [], player: [] });
-        expect(await t.as(player, 'select practice_and_drop from leagues where id = $1', [league.id])).toEqual([{ practice_and_drop: true }]);
-        await expect(save(player, league, false)).rejects.toThrow('Only the league host');
-        await save(host, league, false);
-        expect(await t.value('select practice_and_drop from leagues where id = $1', [league.id])).toBe(false);
-        await t.as(host, 'select update_league_settings($1, $2)', [league.id, { name: 'New name' }]);
-        expect(await t.value('select practice_and_drop from leagues where id = $1', [league.id])).toBe(false);
+        for (const at of ['2026-12-28T17:00:00Z', TUESDAY_AFTER_WEEK(2)]) {
+            await t.setNow(at);
+            await expect(save(player, league, { practice_and_drop: false })).rejects.toThrow('Only the league host');
+            await expect(save(host, league, { practice_and_drop: false })).rejects.toThrow(REFUSED);
+            expect(await setting(league)).toBe(true);
+        }
     });
-    it('shows in League History', async () => {
+    it('stays off in a league that has it off', async () => {
+        const { league } = await leagueWith({ host: [], player: [] }, { practice_and_drop: false });
+        await expect(save(host, league, { practice_and_drop: true })).rejects.toThrow(REFUSED);
+        expect(await setting(league)).toBe(false);
+    });
+    it('leaves the other settings alone, also with the same value or an empty one', async () => {
         const { league } = await leagueWith({ host: [], player: [] });
-        await save(host, league, false);
-        expect(await t.value(`select changes from league_transactions where league_id = $1 and kind = 'rules'`, [league.id])).toEqual([{ what: 'practice_and_drop', from: true, to: false }]);
+        await t.db.query('update leagues set practice_and_drop = null where id = $1', [league.id]);
+        await save(host, league, { name: 'New name', practice_and_drop: true });
+        expect(await t.value('select name from leagues where id = $1', [league.id])).toBe('New name');
+        await expect(save(host, league, { name: 'Other name', practice_and_drop: false })).rejects.toThrow(REFUSED);
+        expect(await t.value('select name from leagues where id = $1', [league.id])).toBe('New name');
     });
 });

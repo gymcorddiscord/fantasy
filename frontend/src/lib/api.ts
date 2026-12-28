@@ -160,7 +160,7 @@ export interface League {
     removeInactive: boolean;
     /** The season week this league starts in. */
     firstWeek: number;
-    /** The league's first week is practice and each team's lowest week after it is dropped. On unless the host turns it off. */
+    /** The league's first week is practice and each team's lowest week after it is dropped. Hosts can't change it. */
     practiceAndDrop: boolean;
     /** Stats are hidden on the draft pages until the draft ends (lib/hardMode.ts). */
     hardMode: boolean;

@@ -211,7 +211,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <>
                             <p>
-                                In a Solo league, a week with no lineup scores 0, though most leagues drop your lowest week. Lineups don’t carry over by themselves, so set one early and use <strong>Copy to later weeks</strong>, behind the three dots on
+                                In a Solo league, a week with no lineup scores 0, though your lowest week is dropped. Lineups don’t carry over by themselves, so set one early and use <strong>Copy to later weeks</strong>, behind the three dots on
                                 Lineups. You can still change each week until it locks.
                             </p>
                             <p>
@@ -248,14 +248,13 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'Does every week count?',
                     a: (
                         <>
-                            <p>Not in most leagues. Unless your league host turns it off:</p>
+                            <p>No. Every league works like this:</p>
                             <ul>
                                 <li><strong>Your league’s first week is practice.</strong> You see your score, but it doesn’t go toward your season total.</li>
                                 <li>
                                     <strong>Your lowest week is dropped.</strong> The practice week isn’t part of this, and dropping starts once two more weeks have ended. In a Solo league, a week you missed counts as a 0, so it can be the one dropped.
                                 </li>
                             </ul>
-                            <p>League info, in your league’s menu, says what your league does.</p>
                         </>
                     )
                 },
@@ -284,7 +283,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     also: 'playoffs postseason',
                     a: (
                         <p>
-                            Every meet after Week 1 locks, through the conference championships. Earlier meets, regionals and nationals don’t count. In most leagues, the first week is only practice. Each week runs from one lock to the next.
+                            Every meet after Week 1 locks, through the conference championships. Earlier meets, regionals and nationals don’t count. The first week is only practice. Each week runs from one lock to the next.
                         </p>
                     )
                 },
@@ -388,7 +387,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>You can also give your league a theme, or limit the draft: freshmen only, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you have your own list of gymnasts, paste their names.</p>
                             <p>In a leftover league, nobody can draft or add a gymnast who’s on one of their other teams, so everyone has their own draft pool. If you add her to another team later, you keep her on both.</p>
                             <p>
-                                The first week is practice and each team’s lowest week is dropped, unless you turn that off under Scoring in League settings.
+                                The first week is practice and each team’s lowest week is dropped. Every league works this way, and you can’t change it.
                             </p>
                         </>
                     )
@@ -463,8 +462,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li>The format (Solo, Versus or Duel) is set once Week 1 locks.</li>
                             </ul>
                             <p>
-                                New Up and Count numbers never change weeks that have already locked. Turning the practice week and dropped lowest week on or off changes season totals right away. Your
-                                players can see what changed in History, on the Trades page.
+                                New Up and Count numbers never change weeks that have already locked. The practice week and dropped lowest week can’t change in any league. On the Trades page,
+                                your players can open History to see what you changed.
                             </p>
                         </>
                     )

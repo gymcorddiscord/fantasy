@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.262', date: '2026-12-28', changes: [
+        'In every league, the first week is practice and each team\u2019s lowest week is dropped. League hosts can no longer turn this off.'
+    ] },
     { version: 'v0.3.261', date: '2026-12-28', changes: [
         'League hosts now have an \u201cEdit league settings\u201d button at the top of League info.'
     ], fixes: [
