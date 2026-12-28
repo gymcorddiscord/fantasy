@@ -1,22 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from 'gymcord-design-system';
-import { tipThisVisit } from './FirstTimeTips';
 import { Dialog } from './Dialog';
 import { useAuth } from '../lib/AuthContext';
-import { useModals } from '../lib/ModalsContext';
+import { useCalmOpen } from '../lib/calmOpen';
+import { deadlinePending } from '../lib/draftDeadline';
 import { LEAGUE_ICON_COMPONENTS } from '../lib/leagueIcons';
 import { TEAM_COLOR_SWATCHES } from '../lib/teamColors';
-import { draftIsOn, markNewsSeen, NEWS, newsPage, newsPending } from '../lib/whatsNew';
+import { markNewsSeen, NEWS, newsPending } from '../lib/whatsNew';
 import '../styles/whats-new.css';
-
-/** Let the page settle first, so it doesn't open over something that's still loading. */
-const SETTLE_MS = 1200;
-/** How often it looks again while their league is drafting. */
-const DRAFT_CHECK_MS = 60_000;
-/** Another pop-up, a guide, or a draft that's on comes first. */
-const BUSY = '.gds-dialog, .tour, .full-page-loader, [data-guide-next], [data-draft-on]';
 
 const hex = (label: string) => TEAM_COLOR_SWATCHES.find((s) => s.label === label)!.hex;
 const day = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(NEWS.date));
@@ -87,40 +80,11 @@ export function WhatsNewDialog({ onClose, onUpdates }: { onClose: () => void; on
     );
 }
 
-/** Opens What's new once per person, on a calm page, with nothing else open. Never while they're in a live draft (Christa's rule). */
+/** Opens What's new once per person, on a calm page (lib/calmOpen.ts). The draft deadline goes first, because it runs out. */
 export function WhatsNew() {
     const { user } = useAuth();
-    const { createLeagueOpen, rosterMembershipId } = useModals();
-    const { pathname, search } = useLocation();
     const navigate = useNavigate();
-    const [open, setOpen] = useState(false);
-
-    // With ?settings= the page is about to open a form, like the Discord post.
-    const busy = createLeagueOpen || rosterMembershipId !== null || new URLSearchParams(search).has('settings');
-    useEffect(() => {
-        if (!user || open || busy || !newsPage(pathname) || !newsPending(user)) return;
-        const calm = () => !document.hidden && !tipThisVisit(user.id) && !document.querySelector(BUSY);
-        let stopped = false;
-        let t = 0;
-        const look = async () => {
-            // Closed on another device in the meantime.
-            if (!newsPending(user)) return;
-            let wait = SETTLE_MS;
-            if (calm()) {
-                // If it can't tell, it waits too.
-                const drafting = await draftIsOn(user.id).catch(() => true);
-                if (stopped) return;
-                if (!drafting && calm()) return setOpen(true);
-                if (drafting) wait = DRAFT_CHECK_MS;
-            }
-            t = window.setTimeout(look, wait);
-        };
-        t = window.setTimeout(look, SETTLE_MS);
-        return () => {
-            stopped = true;
-            window.clearTimeout(t);
-        };
-    }, [user, open, busy, pathname]);
+    const [open, setOpen] = useCalmOpen((u) => newsPending(u) && !deadlinePending());
 
     if (!open || !user) return null;
     const close = () => {

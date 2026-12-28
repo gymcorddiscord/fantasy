@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.257', date: '2026-12-28', changes: [
+        'To play Week 1, finish your league\u2019s draft by noon Eastern on Thursday, January 7. A message now tells everyone once, in their own time zone, and can add it to your calendar.'
+    ] },
     { version: 'v0.3.254', date: '2026-12-28', designFixes: [
         'On phones, names on Gymnast stats were split in the middle of a word. Now each name is on its own line, with the scores under it.',
         'The hint in the Gymnast stats search box was cut off on phones.'

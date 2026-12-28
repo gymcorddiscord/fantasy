@@ -37,7 +37,7 @@ export const test = base.extend<Fixtures>({
             // First-time tips stay out of the way. Their own tests bring them back.
             if (who && !met.has(who.id)) {
                 met.add(who.id);
-                turn = turn.then(() => seeTips(db, who, ['switcher-tour', 'league-list-lineups', 'league-list-place', 'live-draft-guide', 'host-settings', 'share-team', 'draft-list-order']));
+                turn = turn.then(() => seeTips(db, who, ['switcher-tour', 'league-list-lineups', 'league-list-place', 'live-draft-guide', 'host-settings', 'share-team', 'draft-list-order', 'draft-deadline:2027']));
             }
             await turn;
             await context.addInitScript(

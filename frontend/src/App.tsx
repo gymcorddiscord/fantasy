@@ -8,6 +8,7 @@ import { ToastProvider } from './components/Toast';
 import { TestSiteBanner } from './components/TestSiteBanner';
 import { AppHeader } from './components/AppHeader';
 import { FirstTimeTips } from './components/FirstTimeTips';
+import { DraftDeadline } from './components/DraftDeadline';
 import { WhatsNew } from './components/WhatsNew';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
@@ -278,6 +279,7 @@ function Shell() {
                 <ShellModals />
             </PageErrorBoundary>
             {!closed && <FirstTimeTips />}
+            {!closed && <DraftDeadline />}
             {!closed && <WhatsNew />}
             {loading ? (
                 <PageLoader />

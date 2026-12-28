@@ -17,6 +17,7 @@ export type Tip =
     | 'draft-list-order' // reordering your draft list and the menu of scores, on the Draft tab once there's a list
     | 'draft-list-guide' // the draft list pop-up, the first time it opens
     | 'live-draft-guide' // how a live draft works, the first time someone opens a Draft tab with one ahead
+    | 'draft-deadline:2027' // the pop-up about finishing the draft in time for Week 1
     | 'practice-week' // the note on the Leaderboard that the practice week doesn't count
     | 'lineup-menus' // the glow on the two Lineups menus
     | 'team-lineup-hint' // "Tap a team to see its lineup", on the Leaderboard on phones
