@@ -461,3 +461,48 @@ test('every meet is green, and nothing below it is', async ({ visit, db, isMobil
     await expect(cells.first()).toBeVisible();
     for (const [text, green] of await cells.evaluateAll((all: Element[]) => all.slice(0, 200).map((e) => [e.textContent!.replace('%', ''), e.classList.contains('st-n--top')] as const))) expect(green, text).toBe(text === '100');
 });
+
+test('on phones a long name stays whole, above its scores, and the search hint fits', async ({ visit, db, isMobile }) => {
+    test.skip(!isMobile, 'computers have room for both on one line');
+    const { rows: [{ id }] } = await db.query(`select gymnast_id as id from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
+        where m.season_year = 2026 and m.event = 'beam' and g.active and g.injury_status is distinct from 'long_term' order by gymnast_id desc limit 1`);
+    const { rows: [was] } = await db.query('select first_name, last_name from gymnasts where id = $1', [id]);
+    const name = 'Emma Witterstaetter';
+    await db.query('update gymnasts set first_name = $2, last_name = $3 where id = $1', [id, ...name.split(' ')]);
+    try {
+        const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+        const search = page.getByRole('searchbox');
+        await expect(search).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const hint = await search.evaluate((el: HTMLInputElement) => {
+            const style = getComputedStyle(el);
+            const words = document.body.appendChild(document.createElement('span'));
+            words.textContent = el.placeholder;
+            words.style.cssText = `position: absolute; white-space: nowrap; font: ${style.font}; letter-spacing: ${style.letterSpacing}`;
+            const width = words.getBoundingClientRect().width;
+            words.remove();
+            return width - (el.getBoundingClientRect().width - 2 - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+        });
+        expect(hint, 'the search hint is cut off').toBeLessThanOrEqual(0);
+        await search.fill(name);
+        const her = row(page, name);
+        for (const event of ['All', 'BB']) {
+            await openEvent(page, event);
+            for (const width of [360, 320, 412]) {
+                await page.setViewportSize({ width, height: 700 });
+                await expect(her).toBeVisible();
+                const lines = await her.locator('.gt-g__name').evaluate((el: HTMLElement) => {
+                    const text = document.createRange();
+                    text.selectNodeContents(el);
+                    return { tops: new Set([...text.getClientRects()].map((r) => Math.round(r.top))).size, bottom: text.getBoundingClientRect().bottom };
+                });
+                expect(lines.tops, `${event} at ${width}: her name is on one line`).toBe(1);
+                const scores = await her.locator('.st-n').evaluateAll((all) => all.map((s) => s.getBoundingClientRect().top));
+                expect(Math.min(...scores), `${event} at ${width}: the scores are under her name`).toBeGreaterThanOrEqual(lines.bottom - 1);
+                await fitsAcross(page);
+            }
+        }
+    } finally {
+        await db.query('update gymnasts set first_name = $2, last_name = $3 where id = $1', [id, was.first_name, was.last_name]);
+    }
+});

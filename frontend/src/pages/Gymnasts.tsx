@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeftIcon, ClipboardTextIcon, CloseIcon, DownloadSimpleIcon, Dropdown, InfoIcon, InjuryIcon, LoadingIndicator, SegmentedToggle, type DropdownOption } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
@@ -603,7 +603,7 @@ export function Gymnasts() {
 
             {error && <div className="form-error" data-load-failed>{error}</div>}
 
-            {list.length > 0 && <table className={`st-table st-table--${event === 'all' ? `all${columns.length > 2 ? ' st-table--many' : ''}` : 'one'}${columns[0] === 'improving' ? ' st-table--count' : ''}`}>
+            {list.length > 0 && <table className={`st-table st-table--${event === 'all' ? `all${columns.length > 2 ? ' st-table--many' : ''}` : 'one'}${columns[0] === 'improving' ? ' st-table--count' : ''}`} style={phone ? ({ '--st-numbers': `${'var(--st-col) '.repeat(event === 'all' ? 4 : columns.length - 1)}var(--st-last)` } as CSSProperties) : undefined}>
                 <thead>
                     {!phone && event === 'all' && (
                         <tr className="st-blocks">

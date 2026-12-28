@@ -36,7 +36,7 @@
 .st-table tbody tr { cursor: pointer; }
 .st-table tbody tr:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .st-table .gt-g { gap: 10px; padding-right: 0; }
-.st-table .gt-g__name { font-size: 14px; font-weight: 400; color: var(--text-primary); }
+.st-table .gt-g__name { overflow-wrap: break-word; font-size: 14px; font-weight: 400; color: var(--text-primary); }
 
 .st-th { width: 100%; min-height: 44px; padding: 0 8px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: right; cursor: pointer; }
 .st-who .st-th { padding: 0; text-align: left; }
@@ -212,3 +212,36 @@
 @media (max-width: 760px) { .cv--phone .cv__foot:has(p) { min-height: 44px; } }
 /* The headings stay under the header while the list scrolls. */
 .st-table thead { position: sticky; top: var(--sticky-offset, var(--test-banner-h, 0px)); z-index: 5; background: var(--bg); box-shadow: 0 1px 0 var(--border); }
+
+/* Phones: her name has the row to itself and the numbers sit under it, so names stay whole
+   and each number keeps its own column. Every cell shares one grid row; the name leaves the last 24px to the scores. */
+@media (max-width: 480px) {
+  .st-page .st-table { --st-place: 27px; --st-col: 43px; --st-last: 58px; }
+  .st-page .st-table--one { --st-col: 58px; --st-last: 58px; }
+  .st-page .st-table, .st-page .st-table :is(thead, tbody) { display: block; }
+  .st-page .st-table tr { display: grid; grid-template-columns: var(--st-place) minmax(0, 1fr) var(--st-numbers); align-items: end; border-bottom: 1px solid var(--border-soft); }
+  .st-page .st-table thead tr { align-items: center; border-bottom-color: var(--border); }
+  .st-page .st-table tbody tr { min-height: 59px; padding: 7px 0; }
+  .st-page .st-table tr > :is(th, td), .st-page .st-table .st-facts > td { width: auto; max-width: none; height: auto; padding: 0; border: 0; }
+  .st-page .st-table tr > .st-place { padding-right: 5px; }
+  .st-page .st-table tbody .st-place { align-self: center; }
+  .st-page .st-table tr > * { grid-row: 1; }
+  .st-page .st-table tr > .st-who { grid-column: 2; }
+  .st-page .st-table tbody tr > .st-who { grid-column: 2 / -1; align-self: stretch; }
+  .st-page .st-table tr > :nth-child(3) { grid-column: 3; }
+  .st-page .st-table tr > :nth-child(4) { grid-column: 4; }
+  .st-page .st-table tr > :nth-child(5) { grid-column: 5; }
+  .st-page .st-table tr > :nth-child(6) { grid-column: 6; }
+  .st-page .st-table tr > :nth-child(7) { grid-column: 7; }
+  .st-page .st-table .gt-g { height: 100%; padding: 0; }
+  /* What's said about her follows her name, and goes under it when both don't fit. */
+  .st-page .st-table .gt-g__text { flex: 1; flex-flow: row wrap; align-self: stretch; align-items: baseline; align-content: flex-start; gap: 0 8px; padding: 2px 0 24px; }
+  .st-page .st-table .st-facts .st-who { position: static; }
+  .st-page .st-table .st-about { position: static; width: auto; max-width: 100%; min-width: 0; }
+  .st-page .st-table .st-n { min-width: 0; padding: 0 3px; line-height: 20px; }
+}
+@media (max-width: 350px) {
+  .st-page .st-table { --st-place: 0px; }
+  .st-page .st-table--all { --st-col: 40px; --st-last: 57px; }
+  .st-page .st-table--one { --st-col: 66px; --st-last: 66px; }
+}
