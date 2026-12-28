@@ -383,7 +383,7 @@ export function ViewLeague() {
                         <div className="lg-draft">
                             <div>
                                 <span className="lg-kicker">Autodraft</span>
-                                <p>{!league.autodraftStartAt ? "The league host hasn't set a draft time yet." : 'Everyone here already? You can run the draft early.'}</p>
+                                <p>{!league.autodraftStartAt ? "The league host hasn't set a draft time yet." : 'All draft lists already done? You can start the draft early.'}</p>
                             </div>
                             {isCommish && (
                                 <div className="lg-draft__actions">

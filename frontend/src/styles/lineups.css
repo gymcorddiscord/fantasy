@@ -692,18 +692,20 @@
 .lu-key__corner { border-top: 8px solid var(--text-tertiary); border-left: 8px solid transparent; }
 .lu-empty {
     text-align: center;
-    padding: 56px 16px;
+    padding: 20px 16px;
     border: 1px dashed var(--border-default);
     border-radius: var(--radius-lg);
 }
 .lu-empty h2 {
     margin: 0 0 8px;
     font-size: 20px;
+    line-height: 1.2;
 }
 .lu-empty p {
     color: var(--text-secondary);
-    margin: 0 0 20px;
+    margin: 0 0 16px;
 }
+.lu-empty p:last-child { margin-bottom: 0; }
 
 /* ---- mobile ---- */
 .page.lu--mobile {
