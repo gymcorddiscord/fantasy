@@ -25,7 +25,7 @@ export type Tip =
     | `standings:${number}-${number}` // the Leaderboard's rows moving to their new places, by membership id, then the week
     | `group-card:${number}-${number}` // your partner or side on the Draft tab, by membership id, then the partner's or the side's number
     | `draft-confetti:${number}` // confetti on the finished live draft, by membership id
-    | `announce-card:${number}` // "Looking for players?", by league id
+    | 'announce-card' // "Looking for players?", once for all of a host's leagues
     | `has-players:${number}` // the host said they have all their players, by league id: no "Looking for players?" in that league
     | `whats-new:${string}` // the What's new pop-up, by news id
     | `whats-new-beta:${string}`; // the test site can announce different things
@@ -36,6 +36,9 @@ let known = false;
 let seen = new Set<string>();
 
 export const tipSeen = (tip: Tip): boolean => !known || seen.has(tip);
+
+/** True once this tip was seen, or was seen for any one league or team back when it was kept per league or team. */
+export const tipSeenAnywhere = (tip: Tip): boolean => tipSeen(tip) || [...seen].some((t) => t.startsWith(`${tip}:`));
 
 export function markTipSeen(tip: Tip) {
     if (!person || seen.has(tip)) return;

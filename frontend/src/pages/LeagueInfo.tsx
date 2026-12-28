@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, LoadingIndicator } from 'gymcord-design-system';
+import { Button, GearIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { LoadRun, useLoad } from '../lib/refresh';
@@ -180,6 +180,11 @@ export function LeagueInfo() {
                         {league.themeText && <> · {league.themeText}</>}
                     </p>
                 </div>
+                {isHost && (
+                    <Button variant="secondary" icon={<GearIcon size={18} />} onClick={() => openSettings('league')}>
+                        Edit league settings
+                    </Button>
+                )}
             </header>
 
             {(channelUrl || mayAnnounce || discord?.draftLink) && (

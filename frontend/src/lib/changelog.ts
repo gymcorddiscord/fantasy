@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.261', date: '2026-12-28', changes: [
+        'League hosts now have an \u201cEdit league settings\u201d button at the top of League info.'
+    ], fixes: [
+        'If you closed \u201cLooking for players?\u201d in one league, it came back in your other leagues. Now closing it once closes it for good.'
+    ] },
     { version: 'v0.3.260', date: '2026-12-28', changes: [
         'Best events is back on Gymnast stats. It adds up a gymnast\u2019s best 3, best 2 or best 1 event averages. On the All tab, pick it under Change view, or in the menu above the table on phones.',
         'Gymnast stats has a hit rate, which shows how steady a gymnast is. A score is a hit if it\u2019s no more than 0.15 below her own median on that event. She needs 5 scores on an event to get one.',
