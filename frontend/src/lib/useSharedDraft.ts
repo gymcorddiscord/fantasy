@@ -400,6 +400,15 @@ export function useSharedDraft({
     };
 }
 
+/** True if the draft is under way. Not knowing in time counts as no: the Draft tab keeps asking, and opens the draft room when it hears. */
+export async function draftIsOn(leagueId: number, waitMs = 3000): Promise<boolean> {
+    const asked = Promise.resolve(supabase.rpc('live_draft_sync', { p_league: leagueId, p_have: null, p_undos: null })).then(
+        ({ data }) => (data as DraftView | null)?.phase === 'live',
+        () => false
+    );
+    return Promise.race([asked, new Promise<boolean>((done) => window.setTimeout(() => done(false), waitMs))]);
+}
+
 /** The draft room calls everyone by their Discord username, not their team's name. */
 export function toDraftTeam(t: { memberId: number; color1: string | null; color2: string | null; ownerName: string; group: number | null }): DraftTeam {
     return { id: t.memberId, name: t.ownerName, color1: t.color1, color2: t.color2, group: t.group };

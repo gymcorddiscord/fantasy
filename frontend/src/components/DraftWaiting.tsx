@@ -65,7 +65,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const off = draft?.canceled;
     const phase = draft?.s.phase;
     useEffect(() => {
-        if (phase === 'live') navigate(`/leagues/${membership.id}/draft`);
+        // In this page's place, or Back from the draft room would open the room again.
+        if (phase === 'live') navigate(`/leagues/${membership.id}/draft`, { replace: true });
         if (phase === 'done') onDone();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [phase]);
