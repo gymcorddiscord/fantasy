@@ -10,5 +10,6 @@
 /* Something the host has to sort out before a slow draft can work. */
 .ld-slowno { margin: 0; padding: 10px 12px; border-left: 3px solid var(--warning); border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 14%, transparent); font-size: 0.92rem; }
 @media (max-width: 760px) {
-    .ld-clock--slow { font-size: 1.3rem; }
+    /* Room for "11h 59m 59s" beside the date the draft ends, and beside the turn in a gymnast's pop-up. */
+    .ld-clock--slow, .ld-pin--small .ld-clock--slow, .ld-sheettop .ld-clock--slow { font-size: 1.1rem; }
 }

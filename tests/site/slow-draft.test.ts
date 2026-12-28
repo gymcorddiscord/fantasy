@@ -61,6 +61,7 @@ test('the link from Discord opens your own draft page, ready to pick', async ({ 
 
     // Before it starts, nobody is asked to wait there.
     const hana = await visit(`/league/${league.id}/draft`, league.host.player);
+    const asked = await bot(hana);
     await expect(hana.getByRole('heading', { name: 'Slow draft' })).toBeVisible();
     await expect(hana.getByRole('link', { name: 'Open your league’s channel' })).toHaveAttribute('href', 'https://discord.com/channels/1/9');
     await expect(hana.getByText(/players are here/)).toHaveCount(0);
@@ -70,12 +71,17 @@ test('the link from Discord opens your own draft page, ready to pick', async ({ 
 
     const clock = hana.getByRole('region', { name: 'On the clock' });
     await expect(clock.getByText('Your pick')).toBeVisible();
+    await expect(clock).toContainText(/\d+h \d\dm \d\ds left/);
     await expect(clock).toContainText(/until/);
+    // The bot is asked to say so right away, without naming a league.
+    await expect.poll(() => asked).toEqual([{ action: 'turns' }]);
     await hana.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first().click();
     await hana.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
     await expect.poll(picks).toBe(1);
+    await expect.poll(() => asked).toEqual([{ action: 'turns' }, { action: 'turns' }]);
 
     const jo = await visit(`/league/${league.id}/draft`, other.player);
+    await bot(jo);
     await expect(jo).toHaveURL(new RegExp(`/leagues/${other.id}/draft`));
     await expect(jo.getByRole('region', { name: 'On the clock' }).getByText('Your pick')).toBeVisible();
     await fitsAcross(jo);

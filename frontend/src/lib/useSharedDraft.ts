@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftOrder } from './api';
+import { tellTurnNow } from './discord';
 import type { DraftState, DraftTeam } from './liveDraft';
 import { pollWait } from './draftPolling';
 import { useRefresh } from './refresh';
@@ -385,6 +386,12 @@ export function useSharedDraft({
 
     if (!s) return null;
     const n = s.picks.length;
+    /** For what changes whose turn it is. In a slow draft, the bot says so on Discord. */
+    const turn = async (fn: string, args: Record<string, unknown> = {}, delta = true) => {
+        const ok = await act(fn, args, delta);
+        if (ok && s.slow) tellTurnNow();
+        return ok;
+    };
     return {
         s,
         practice: false,
@@ -393,11 +400,11 @@ export function useSharedDraft({
         here,
         autopickers,
         settings,
-        start: () => void savePatch().then(() => act('live_draft_start', {}, false)),
-        pick: (gymnastId) => act('live_draft_pick', { p_n: n, p_gymnast: gymnastId }),
+        start: () => void savePatch().then(() => turn('live_draft_start', {}, false)),
+        pick: (gymnastId) => turn('live_draft_pick', { p_n: n, p_gymnast: gymnastId }),
         pause: () => void act('live_draft_pause', { p_paused: true }),
         resume: () => void act('live_draft_pause', { p_paused: false }),
-        undo: () => void act('live_draft_undo', { p_n: n }, false),
+        undo: () => void turn('live_draft_undo', { p_n: n }, false),
         cancel: () => act('live_draft_cancel', { p_n: n }, false),
         canceled: view?.canceled,
         startAt: view?.start_at,

@@ -94,3 +94,8 @@ export const openLeagueChannel = (leagueId: number) => callBot({ action: 'channe
 export function syncDiscord(leagueId: number): void {
     callBot({ action: 'sync', leagueId }).catch(() => {});
 }
+
+/** After a pick in a slow draft: the bot says who's up next right away. If this call gets lost, its check every minute says it. */
+export function tellTurnNow(): void {
+    callBot({ action: 'turns' }).catch(() => {});
+}

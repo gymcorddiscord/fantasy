@@ -120,6 +120,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.257', date: '2026-12-28', changes: [
         'To play Week 1, finish your league\u2019s draft by noon Eastern on Thursday, January 7. A message now tells everyone once, in their own time zone, and can add it to your calendar.'
     ] },
+    { version: 'v0.3.255', date: '2026-12-28', changes: [
+        'In a slow draft, the bot now posts on Discord right after each pick. Before, it could take up to a minute.',
+        'The clock in a slow draft now shows the hours, minutes and seconds left for each pick.'
+    ] },
     { version: 'v0.3.254', date: '2026-12-28', designFixes: [
         'On phones, names on Gymnast stats were split in the middle of a word. Now each name is on its own line, with the scores under it.',
         'The hint in the Gymnast stats search box was cut off on phones.'

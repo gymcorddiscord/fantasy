@@ -42,10 +42,11 @@ export function turnEnds(at: number, today = Date.now()): string {
     return new Intl.DateTimeFormat('en-US', { ...(!sameDay && { weekday: 'short' }), hour: 'numeric', minute: '2-digit' }).format(d);
 }
 
-/** Time left in a long turn, short enough for the clock: "1h 20m", "45m", then "4:59". */
+/** Time left in a long turn, down to the second: "1d 2h 05m 09s", "6h 01m 43s", "4m 59s", "9s". */
 export function turnLeft(ms: number): string {
     const s = Math.max(0, Math.ceil(ms / 1000));
-    if (s < 600) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    const minutes = Math.floor(s / 60);
-    return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+    const parts: [number, string][] = [[Math.floor(s / 86400), 'd'], [Math.floor(s / 3600) % 24, 'h'], [Math.floor(s / 60) % 60, 'm'], [s % 60, 's']];
+    const first = parts.findIndex(([n]) => n > 0);
+    // Two digits after the first part, so the clock doesn't jump around as it counts.
+    return parts.slice(first < 0 ? 3 : first).map(([n, unit], i) => `${i > 0 && unit !== 'h' ? String(n).padStart(2, '0') : n}${unit}`).join(' ');
 }

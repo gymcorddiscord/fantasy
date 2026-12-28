@@ -27,7 +27,7 @@ describe('time for each pick', () => {
 
     it('is written out in words', () => {
         expect([60, 2700, 3600, 4800, 7260].map(turnLength)).toEqual(['1 minute', '45 minutes', '1 hour', '1 hour 20 minutes', '2 hours 1 minute']);
-        expect([4_800_000, 2_700_000, 299_000, -5].map(turnLeft)).toEqual(['1h 20m', '45m', '4:59', '0:00']);
+        expect([93_909_000, 86_400_000, 21_703_000, 2_700_000, 299_000, 9_000, -5].map(turnLeft)).toEqual(['1d 2h 05m 09s', '1d 0h 00m 00s', '6h 01m 43s', '45m 00s', '4m 59s', '9s', '0s']);
         const noon = new Date(2026, 11, 29, 12).getTime();
         expect(turnEnds(noon, noon - 3600_000)).toBe('12:00 PM');
         expect(turnEnds(noon, noon - 86400_000)).toBe('Tue 12:00 PM');
