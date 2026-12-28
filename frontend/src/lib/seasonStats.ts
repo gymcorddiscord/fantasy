@@ -1,7 +1,7 @@
 import type { Gymnast } from './api';
 import type { ClubHighs } from './clubHighs';
 import type { ClubSeason } from './clubSeason';
-import { change, schoolDates2026, summarizeScores, type EventSummary } from './gymnastScores';
+import { change, hits, last3, schoolDates2026, summarizeScores, type EventSummary } from './gymnastScores';
 import { EVENTS } from './lineups';
 import { supabase } from './supabase';
 
@@ -83,12 +83,17 @@ export async function seasonHasScores(season: number): Promise<boolean> {
 }
 
 /** Everything the stats page can show for one gymnast on one event. */
-export type Stat = 'average' | 'nqs' | 'median' | 'mostRecent' | 'high' | 'n99' | 'n995' | 'rank' | 'meets' | 'training' | 'improving' | 'teamRank';
+export type Stat = 'average' | 'nqs' | 'median' | 'mostRecent' | 'high' | 'n99' | 'n995' | 'rank' | 'meets' | 'training' | 'improving' | 'teamRank' | 'best' | 'hit' | 'last3';
+
+/** The columns of 'best': her best three, two and one event averages added up. They stand where the events do for other stats. */
+export const BEST_OF = [3, 2, 1];
 
 /** Numbers that count something, so they add up even without all four events. */
 export const isCount = (s: Stat) => s === 'n99' || s === 'n995';
+/** Shares of something, up to 100. */
+export const isPercent = (s: Stat) => s === 'meets' || s === 'hit';
 /** Stats whose last column isn't an all-around score. */
-export const isTotal = (s: Stat) => isCount(s) || s === 'meets' || s === 'training' || s === 'improving';
+export const isTotal = (s: Stat) => isCount(s) || isPercent(s) || s === 'training' || s === 'improving';
 /** Places, where the lowest is the best. */
 export const isPlace = (s: Stat) => s === 'rank' || s === 'teamRank';
 /** Months from the start of fall, so January comes after December. */
@@ -98,7 +103,7 @@ export interface StatsRow {
     g: Gymnast;
     /** Her last club season, if she has no college scores to show. */
     club: ClubSeason | undefined;
-    /** By event, in the order of EVENTS. */
+    /** By event, in the order of EVENTS. 'best' goes by BEST_OF instead. */
     values: Record<Stat, (number | null)[]>;
     /** The last column when every event shows: all-around for scores, a total for counts, all events together for the rest. */
     all: Record<Stat, number | null>;
@@ -111,6 +116,9 @@ const known = (list: (number | null)[]) => list.filter((v): v is number => v != 
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 /** Sums of rounded scores pick up tiny errors, which would split ties. */
 const exact = (n: number) => Math.round(n * 10_000) / 10_000;
+
+/** A percentage. 100 means all of them, so nearly all rounds down to 99. */
+const share = (some: number | null, of: number) => (some == null ? null : some === of ? 100 : Math.min(99, Math.round((some / of) * 100)));
 
 export function buildRows(
     gymnasts: Gymnast[],
@@ -131,21 +139,32 @@ export function buildRows(
             nqs: club ? EVENTS.map((e) => club.events[e].nqs) : nqs,
             median: pick((e) => e.median),
             mostRecent: club ? EVENTS.map((e) => club.events[e].last) : pick((e) => e.last),
+            last3: pick((e) => last3(e.scores)),
             high: club ? EVENTS.map((e) => clubHighs.get(g.id)?.events[e] ?? null) : pick((e) => e.high),
             n99: pick((e) => e.scores.filter((x) => x >= 9.9).length),
             n995: pick((e) => e.scores.filter((x) => x >= 9.95).length),
             meets: s?.teamMeets ? pick((e) => Math.min(100, Math.round((e.scores.length / s.teamMeets!) * 100))) : NONE,
+            hit: pick((e) => share(hits(e.scores), e.scores.length)),
             rank: NONE,
             // Someone getting worse shows the same dash as someone we can't tell about.
             improving: pick((e) => change(e.scores)).map((c) => (c != null && c >= 0 ? c : null)),
             teamRank: NONE,
-            training: training.get(g.id) ?? NONE
+            training: training.get(g.id) ?? NONE,
+            best: NONE
         };
+        // Without that many events there's no total: a smaller sum would pass for a low score.
+        const averages = known(values.average).sort((a, b) => b - a);
+        values.best = BEST_OF.map((n) => (averages.length >= n ? exact(sum(averages.slice(0, n))) : null));
         const all = Object.fromEntries(
             (Object.keys(values) as Stat[]).map((stat) => {
                 const have = known(values[stat]);
                 if (stat === 'training') return [stat, have.length || null];
                 if (stat === 'meets') return [stat, s?.teamMeets ? Math.min(100, Math.round((s.days / s.teamMeets) * 100)) : null];
+                if (stat === 'hit') {
+                    // Each score against her median on its own event, over the events that have a rate.
+                    const rated = (s?.events ?? []).filter((e): e is EventSummary => e != null && hits(e.scores) != null);
+                    return [stat, rated.length ? share(sum(rated.map((e) => hits(e.scores)!)), sum(rated.map((e) => e.scores.length))) : null];
+                }
                 if (stat === 'improving') return [stat, have.filter((c) => c > 0).length || null];
                 if (isCount(stat)) return [stat, have.length ? sum(have) : null];
                 return [stat, have.length === 4 ? exact(sum(have)) : null];
@@ -201,6 +220,12 @@ export function sortRows(rows: StatsRow[], { stat, event, dir }: StatsSort): Sta
     const by = stat === 'rank' ? 'average' : stat;
     const keyed = rows.map((r) => {
         const group = r.club && by !== 'training' ? 1 : 0;
+        // Too few events for this total? Then they come after everyone who has one, by the events they do have.
+        if (by === 'best') {
+            const v = r.values.best[event === 'all' ? 0 : event];
+            const averages = known(r.values.average);
+            return { r, key: [averages.length ? 0 : 1, group, v == null ? 1 : 0, way * (v ?? 0), -averages.length, -exact(sum(averages))] };
+        }
         if (event !== 'all') {
             const raw = r.values[by][event];
             const v = raw != null && by === 'training' ? sinceAugust(raw) : raw;

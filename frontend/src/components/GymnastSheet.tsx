@@ -26,7 +26,7 @@ const EXTRAS = [
     { value: '9.9', label: '9.9+ scores' },
     { value: '9.95', label: '9.95+ scores' },
     { value: 'meets', label: 'Meets competed %' },
-    { value: 'rank', label: 'Team rank' }
+    { value: 'rank', label: 'Rank on team' }
 ] as const;
 type Extra = (typeof EXTRAS)[number]['value'];
 // Kept while the site is open, so looking at one gymnast after another shows the same thing.
@@ -288,7 +288,7 @@ function EventNumbers({ gymnast, stats, summaries, isThisSeason }: { gymnast: Gy
                 ))}
             </tbody>
         </table>
-        {extra === 'rank' && stats.school && <p className="gsheet__note">Team rank compares her with {gymnast.team.shortName}'s gymnasts.</p>}
+        {extra === 'rank' && stats.school && <p className="gsheet__note">Rank on team compares her with {gymnast.team.shortName}'s gymnasts.</p>}
         </>
     );
 }

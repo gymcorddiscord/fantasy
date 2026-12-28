@@ -92,7 +92,7 @@ test('Gymnast stats has last season one tap away, and her place on her team', as
             from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
             where m.event = 'vault' and m.season_year = 2026 and g.active and g.ncaa_team_id = (select ncaa_team_id from gymnasts where id = 7)) t
         where gymnast_id = 7`);
-    await pickColumn(page, '9.9+ scores', 'Team rank');
+    await pickColumn(page, '9.9+ scores', 'Rank on team');
     await expect(row(page, 'VT')).toContainText(new RegExp(`${rows[0].place}(st|nd|rd|th) of ${rows[0].of}`));
     await fitsInPopUp(page);
 });

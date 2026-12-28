@@ -160,7 +160,12 @@
 .cv input:disabled { opacity: 0.45; }
 .cv__foot { display: flex; align-items: center; gap: 16px; height: 32px; white-space: nowrap; }
 .cv__foot p { margin: 0; font-size: 14px; color: var(--text-secondary); }
-@media (max-width: 1419px) { .cv__groups { grid-template-columns: auto; } }
+@media (max-width: 1599px) { .cv__groups { grid-template-columns: auto; } }
+/* The last row is short, so the links fit beside it. */
+@media (min-width: 1120px) and (max-width: 1599px) { .cv { position: relative; } .cv__foot { position: absolute; right: 16px; bottom: 8px; } }
+/* Small tablets: a long row goes on under itself, beside its name. */
+@media (min-width: 761px) and (max-width: 940px) { .cv__groups > div { position: relative; flex-wrap: wrap; padding-left: 86px; } .cv h2 { position: absolute; left: 0; top: 0; line-height: 32px; } }
+@media (min-width: 761px) and (max-width: 940px) and (pointer: coarse) { .cv h2 { line-height: 44px; } }
 .st-blockname { font-size: 14px; color: var(--text-primary); }
 @media (min-width: 761px) {
   .st-table--many .st-n { min-width: 0; padding-inline: 4px; }
@@ -200,13 +205,13 @@
   .cv--phone label { min-height: 44px; font-size: 16px; gap: 10px; }
   .cv--phone input { width: 22px; height: 22px; }
   .cv--phone .cv__foot { justify-content: space-between; height: auto; }
+  .cv--phone .cv__foot { flex-wrap: wrap; gap: 0 16px; }
+  .cv--phone .cv__foot p { order: 1; flex: 0 0 100%; padding-bottom: 12px; line-height: 32px; }
   .cv--phone .cv__foot:empty { display: none; }
 }
 @media (max-width: 350px) { .cv--phone label { font-size: 14px; } }
-@media (min-width: 1420px) {
-  .cv__foot { flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 0; height: auto; }
-  .cv__foot p { line-height: 32px; }
-}
+.cv__explain { display: inline-flex; align-items: center; gap: 6px; }
+.cv__reset:disabled { color: var(--text-tertiary); text-decoration: none; cursor: default; }
 .cv__foot .cv__full { color: var(--text-primary); }
 @media (min-width: 761px) and (pointer: coarse) { .cv label, .cv__foot .dl-link { min-height: 44px; } }
 @media (max-width: 760px) { .cv--phone .cv__foot:has(p) { min-height: 44px; } }
@@ -217,7 +222,7 @@
    and each number keeps its own column. Every cell shares one grid row; the name leaves the last 24px to the scores. */
 @media (max-width: 480px) {
   .st-page .st-table { --st-place: 27px; --st-col: 43px; --st-last: 58px; }
-  .st-page .st-table--one { --st-col: 58px; --st-last: 58px; }
+  .st-page :is(.st-table--one, .st-table--best) { --st-col: 58px; --st-last: 58px; }
   .st-page .st-table, .st-page .st-table :is(thead, tbody) { display: block; }
   .st-page .st-table tr { display: grid; grid-template-columns: var(--st-place) minmax(0, 1fr) var(--st-numbers); align-items: end; border-bottom: 1px solid var(--border-soft); }
   .st-page .st-table thead tr { align-items: center; border-bottom-color: var(--border); }

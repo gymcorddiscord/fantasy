@@ -397,7 +397,7 @@ test('Change view only takes what fits, keeps the order explained, and resets', 
     else await page.setViewportSize({ width: 1440, height: 900 });
     const view = await changeView(page);
     const box = (name: string) => view.getByRole('checkbox', { name, exact: true });
-    if (!isMobile) for (const name of ['Meets competed', 'School rank']) await box(name).check();
+    if (!isMobile) for (const name of ['Meets competed', 'Rank on team']) await box(name).check();
     await expect(view.getByText(/^4 of 4\. /)).toBeVisible();
     await expect(box('Median')).toBeDisabled();
     await fitsAcross(page);
@@ -406,10 +406,70 @@ test('Change view only takes what fits, keeps the order explained, and resets', 
     await expect(box('Median')).toBeEnabled();
     const sorted = page.locator('th[aria-sort]');
     await expect(sorted).toHaveCount(1);
-    await view.getByRole('button', { name: 'Reset view' }).click();
+    const reset = view.getByRole('button', { name: 'Reset to default' });
+    await reset.click();
     await expect(box('Average')).toBeChecked();
-    await expect(view.getByRole('button', { name: 'Reset view' })).toHaveCount(0);
+    await expect(reset).toBeDisabled();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(box('Average')).not.toBeChecked();
+    await reset.click();
+    await expect(box('Average')).toBeChecked();
     if (!isMobile) await expect(page.locator('.st-blocks th')).toHaveText(['Average', 'NQS']);
+});
+
+test('the best event totals add up her highest averages, sort, and go away with a reset', async ({ visit, db, isMobile }) => {
+    const { rows } = await db.query(`select g.id, array_agg(m.average_score::float order by m.average_score desc) as averages
+        from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
+        where m.season_year = 2026 and m.event <> 'aa' and g.active and g.injury_status is distinct from 'long_term' group by g.id`);
+    const best = (n: number) => Math.max(...rows.filter((r: any) => r.averages.length >= n).map((r: any) => r.averages.slice(0, n).reduce((a: number, b: number) => a + b, 0)));
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    if (isMobile) await pick(page, 'Best events', true);
+    else {
+        await (await changeView(page)).getByRole('checkbox', { name: 'Best events', exact: true }).check();
+        await expect(page.locator('.st-blocks th')).toHaveText(['Average', 'Best events', 'NQS']);
+    }
+    for (const n of [3, 2, 1]) {
+        const head = heading(page, `Best ${n}`);
+        // On phones the list already starts with the best three.
+        if (!isMobile || n < 3) await head.getByRole('button').click();
+        await expect(head).toHaveAttribute('aria-sort', 'descending');
+        const shown = await page.locator('tbody tr').first().locator('td').filter({ has: page.locator('.st-n--by') }).textContent();
+        expect(Math.abs(Number(shown) - best(n)), `Best ${n}`).toBeLessThan(0.006);
+    }
+    await fitsAcross(page);
+    // One event has nothing to add up.
+    await openEvent(page, 'BB');
+    await expect(heading(page, 'Best 3')).toHaveCount(0);
+    const view = isMobile ? await changeView(page) : page.getByRole('region', { name: 'Change view' });
+    await expect(view.getByRole('checkbox', { name: 'Best events' })).toHaveCount(0);
+    // What each stat means is one tap away, and closing it leaves Change view open.
+    await view.getByRole('button', { name: 'What these mean' }).click();
+    const about = page.getByRole('dialog', { name: 'About these stats' });
+    for (const stat of ['Best events', 'NQS', 'Median', 'Last 3 meets', 'Hit rate %', 'Meets competed %', 'National rank', 'Rank on team', 'Improving']) await expect(about.getByRole('term').filter({ hasText: new RegExp(`^${stat}$`) })).toBeVisible();
+    await fitsAcross(page);
+    await page.keyboard.press('Escape');
+    await expect(about).toHaveCount(0);
+    await expect(view).toBeVisible();
+    await view.getByRole('button', { name: 'What these mean' }).click();
+    await about.getByRole('button', { name: 'Close' }).click();
+    await expect(about).toHaveCount(0);
+    await expect(view).toBeVisible();
+    // A reset covers every tab.
+    await view.getByRole('button', { name: 'Reset to default' }).click();
+    if (isMobile) await view.getByRole('button', { name: 'Done' }).click();
+    await openEvent(page, 'All');
+    await expect(heading(page, 'Best 3')).toHaveCount(0);
+    await expect(heading(page, 'Vault').first()).toBeVisible();
+});
+
+test('last 3 meets is the same number Lineups shows', async ({ visit, db, isMobile }) => {
+    const { rows: [top] } = await db.query(`select m.gymnast_id as id, m.rolling3_score::float as score from gymnast_event_season_metrics m join gymnasts g on g.id = m.gymnast_id
+        where m.season_year = 2026 and m.event = 'beam' and g.active and g.injury_status is distinct from 'long_term' order by m.rolling3_score desc limit 1`);
+    const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
+    await pick(page, 'Last 3 meets', isMobile);
+    await heading(page, 'Beam').first().getByRole('button').click();
+    await expect(page.locator('tbody tr').first().locator('.st-n--by')).toHaveText(isMobile ? /^\d+\.\d\d$/ : top.score.toFixed(3));
+    expect(Math.abs(Number(await page.locator('tbody tr').first().locator('.st-n--by').textContent()) - top.score)).toBeLessThan(0.006);
 });
 
 test('on computers the view fits at every width', async ({ visit, db, isMobile }) => {

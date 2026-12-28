@@ -21,9 +21,9 @@ import { EVENTS, EVENT_SHORT, fmtScore, isTopScore, type Event } from '../lib/li
 import { useLoad } from '../lib/refresh';
 import { rankBySearch } from '../lib/search';
 import { useSeason } from '../lib/SeasonContext';
-import { buildRows, isCount, isPlace, isTotal, LAST_SEASON, loadSeason, refreshSeasons, seasonHasScores, sortRows, type SeasonStats, type Stat, type StatsRow, type StatsSort } from '../lib/seasonStats';
+import { BEST_OF, buildRows, isCount, isPercent, isPlace, isTotal, LAST_SEASON, loadSeason, refreshSeasons, seasonHasScores, sortRows, type SeasonStats, type Stat, type StatsRow, type StatsSort } from '../lib/seasonStats';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
-import { loadViews, roomFor, saveViews, VIEW_ORDER, type Fact, type View } from '../lib/statsView';
+import { loadViews, roomFor, saveViews, START_VIEWS, VIEW_ORDER, type Fact, type View } from '../lib/statsView';
 import { loadTaken, saveTaken } from '../lib/takenList';
 import { transfersOf } from '../lib/transfers';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
@@ -39,23 +39,32 @@ const icon = (value: string) => SCORE_CHOICES.find((c) => c.value === value)?.ic
 /** Every stat, in the order the menus list them. `col` is its heading when one event shows. */
 const STATS: (DropdownOption<Stat> & { col: string; short?: string })[] = [
     { value: 'average', label: 'Average', col: 'Average', short: 'Avg', icon: icon('average') },
+    { value: 'best', label: 'Best events', col: 'Best events', icon: <LineupIcon name="sum" /> },
     { value: 'nqs', label: 'NQS', col: 'NQS', icon: icon('nqs') },
     { value: 'median', label: 'Median', col: 'Median', icon: icon('median') },
     { value: 'mostRecent', label: 'Most recent', col: 'Most recent', short: 'Most\nrecent', icon: icon('mostRecent') },
+    { value: 'last3', label: 'Last 3 meets', col: 'Last 3 meets', short: 'Last 3', icon: icon('rolling3') },
     { value: 'high', label: 'Season high', col: 'Season high', short: 'High', icon: icon('high') },
     { value: 'n99', label: '9.9+ scores', col: '9.9+', icon: <LineupIcon name="star" /> },
     { value: 'n995', label: '9.95+ scores', col: '9.95+', icon: <LineupIcon name="shootingStar" /> },
+    { value: 'hit', label: 'Hit rate %', col: 'Hit rate\u00a0%', short: 'Hit\nrate', icon: <LineupIcon name="hit" /> },
     { value: 'rank', label: 'National rank', col: 'National rank', short: 'National\nrank', icon: <LineupIcon name="rank" /> },
     { value: 'meets', label: 'Meets competed %', col: 'Meets competed\u00a0%', short: 'Meets', icon: <LineupIcon name="competed" /> },
     { value: 'training', label: 'Spotted training', col: 'Spotted training', short: 'Seen', icon: <LineupIcon name="spotted" /> },
     { value: 'improving', label: 'Improving', col: 'Improving', icon: <LineupIcon name="improving" /> },
-    { value: 'teamRank', label: 'School rank', col: 'School rank', short: 'School\nrank', icon: <LineupIcon name="teamRank" /> }
+    { value: 'teamRank', label: 'Rank on team', col: 'Rank on team', short: 'Rank on\nteam', icon: <LineupIcon name="teamRank" /> }
 ];
 const statOf = (s: Stat) => STATS.find((x) => x.value === s)!;
 const EVENT_NAMES: Record<Event, string> = { vault: 'Vault', bars: 'Bars', beam: 'Beam', floor: 'Floor' };
 /** Headings that wrap onto two lines, so their columns stay narrow. */
-const NARROW: Stat[] = ['rank', 'high', 'mostRecent', 'meets', 'training', 'teamRank'];
-const lastColumn = (s: Stat) => (s === 'meets' ? 'Overall' : s === 'improving' ? 'Events' : isTotal(s) || s === 'high' || s === 'median' || s === 'mostRecent' ? 'Total' : 'AA');
+const NARROW: Stat[] = ['rank', 'high', 'mostRecent', 'last3', 'hit', 'meets', 'training', 'teamRank'];
+const lastColumn = (s: Stat) => (isPercent(s) ? 'Overall' : s === 'improving' ? 'Events' : isTotal(s) || s === 'high' || s === 'median' || s === 'mostRecent' || s === 'last3' ? 'Total' : 'AA');
+
+/** The columns a stat has when every event shows: the four events and a last one, or the three totals. */
+const partsOf = (s: Stat): { at: number | 'all'; head: string; name: string }[] =>
+    s === 'best'
+        ? BEST_OF.map((n, at) => ({ at, head: `Best ${n}`, name: `Best ${n}` }))
+        : [...EVENTS.map((e, at) => ({ at, head: EVENT_SHORT[e], name: EVENT_NAMES[e] })), { at: 'all', head: lastColumn(s), name: lastColumn(s) }];
 
 const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const classOf = (g: Gymnast) => CLASSES.find((c) => c.value === g.classYear?.toUpperCase().replace(/^R-/, ''))?.short ?? '';
@@ -73,11 +82,14 @@ const SOURCES: { what: string; who: string; only?: 'training' }[] = [
 /** What a stat means, where its name doesn't say. */
 const MEANS: Partial<Record<Stat, string>> = {
     nqs: 'National Qualifying Score: her six best scores, at least three of them away, without the highest one, averaged.',
+    best: 'Her three, two or one highest event averages added up. A dash means she has fewer events than that.',
     median: 'Her middle score. Half were higher and half were lower.',
+    last3: 'The average of her 3 most recent scores on that event.',
+    hit: 'The share of her scores on an event that were no more than 0.15 below her median there. A great score always counts. It shows how steady she is, not how high she scores. She needs 5 scores on an event. Overall counts all her events together.',
     meets: `The share of her team\u2019s meets she competed in. Overall counts a meet on any event.`,
     training: 'The latest month she was seen training. A dash means not spotted yet.',
     rank: `Her place among everyone, by ${LAST_SEASON} average.`,
-    teamRank: `Her place on her school\u2019s ${LAST_SEASON + 1} roster by ${LAST_SEASON} average, from 3 scores up. Six compete on each event. Freshmen aren\u2019t ranked yet.`,
+    teamRank: `Her place on her school\u2019s ${LAST_SEASON + 1} roster by ${LAST_SEASON} average. She needs 3 scores on an event to be ranked there. Six compete on each event. Freshmen aren\u2019t ranked yet.`,
     improving: 'How much higher her average was in the second half of her meets than in the first.'
 };
 
@@ -104,7 +116,9 @@ const EXTRAS: Extra[] = ['improving', 'teamRank', 'elite', 'home', 'transfer', '
 /** The best numbers get a hint of green, by the number itself: a score from 9.9, every meet, a top 10 rank, a place in the lineup. */
 function shade(row: StatsRow, stat: Stat, value: number | null, digits: number): string {
     if (value == null || row.club || stat === 'training') return '';
-    if (stat === 'meets') return value === 100 ? ' st-n--top' : '';
+    // Two or three events added up aren't out of 10.
+    if (stat === 'best' && value > 10) return '';
+    if (isPercent(stat)) return value === 100 ? ' st-n--top' : '';
     // By the number on screen, so two 9.90s never look different.
     const seen = Number(fmtScore(value, digits));
     const top = stat === 'rank' ? value <= 10 : stat === 'teamRank' ? value <= 6 : stat === 'improving' ? Number(value.toFixed(2)) >= 0.1 : isCount(stat) ? value >= 10 : isTopScore(seen, stat === 'high');
@@ -116,7 +130,7 @@ function show(value: number | null, stat: Stat, digits: number, percent: boolean
     if (stat === 'training') return MONTHS[value];
     if (isPlace(stat)) return `#${value}`;
     if (stat === 'improving') return value ? `+${digits === 2 ? value.toFixed(2).slice(1) : value.toFixed(2)}` : digits === 2 ? '=' : 'Steady';
-    if (stat === 'meets') return percent ? `${value}%` : String(value);
+    if (isPercent(stat)) return percent ? `${value}%` : String(value);
     return isCount(stat) ? String(value) : fmtScore(value, digits);
 }
 
@@ -164,8 +178,8 @@ const Row = memo(function Row({ row, place, event, stats, sort, phone, showClass
         const value = at === 'all' ? row.all[stat] : row.values[stat][at];
         const sorted = (sort.stat === stat || (stat === 'rank' && sort.stat === 'average' && !stats.includes('average'))) && sort.event === at;
         // An all-around score is out of 40, so only its rank gets a color.
-        const green = at === 'all' && !isPlace(stat) && stat !== 'meets' ? '' : shade(row, stat, value, digits);
-        const seenOn = isTotal(stat) && !isCount(stat) && stat !== 'meets' && at === 'all';
+        const green = at === 'all' && !isPlace(stat) && !isPercent(stat) ? '' : shade(row, stat, value, digits);
+        const seenOn = isTotal(stat) && !isCount(stat) && !isPercent(stat) && at === 'all';
         return (
             <td key={key} className={className}>
                 <span className={`st-n${green}${value || (stat === 'improving' && value === 0) ? '' : ' st-n--none'}${stat === 'improving' && value === 0 && digits === 3 ? ' st-n--word' : ''}${sorted ? ' st-n--by' : ''}`}>
@@ -205,7 +219,7 @@ const Row = memo(function Row({ row, place, event, stats, sort, phone, showClass
             </td>
             {!phone && showClass && <td className="st-class">{classOf(g)}</td>}
             {event === 'all'
-                ? stats.flatMap((stat, i) => [...EVENTS.map((e, at) => cell(stat, at, `${i}${e}`, at === 0 ? 'st-first' : undefined)), cell(stat, 'all', `${i}all`)])
+                ? stats.flatMap((stat, i) => partsOf(stat).map(({ at }) => cell(stat, at, `${i}${at}`, at === 0 ? 'st-first' : undefined)))
                 : stats.map((stat) => cell(stat, event, stat))}
             {event !== 'all' && !phone && showTrend && <td className="st-trend">{(row.scores[event]?.length ?? 0) > 1 && <Trend scores={row.scores[event]!} by={row.values.improving[event]} />}</td>}
         </tr>
@@ -283,10 +297,12 @@ export function Gymnasts() {
     );
     /** Rank and average are the same order. */
     const orderOf = (stat: Stat) => (stat === 'rank' ? 'average' : stat);
-    const [sort, setSort] = useState<StatsSort>(() => ({ stat: orderOf(columns[0]), event: 'all', dir: 'desc' }));
+    /** Best first by a stat's last column, or by the best three events. */
+    const bestFirst = (stat: Stat, at: number | 'all'): StatsSort => ({ stat: orderOf(stat), event: stat === 'best' ? 0 : at, dir: 'desc' });
+    const [sort, setSort] = useState<StatsSort>(() => bestFirst(columns[0], 'all'));
     // The list is always in the order of a column on screen, so its arrow says why.
     useEffect(() => {
-        if (sort.stat !== 'name' && !columns.some((s) => orderOf(s) === sort.stat)) setSort({ stat: orderOf(columns[0]), event, dir: 'desc' });
+        if (sort.stat !== 'name' && !columns.some((s) => orderOf(s) === sort.stat)) setSort(bestFirst(columns[0], event));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [columns]);
     // Each of these on the page can be filtered by.
@@ -298,6 +314,19 @@ export function Gymnasts() {
         // What leaves the page takes its filter along.
         const stays = (e: Extra) => (e === 'improving' || e === 'teamRank' ? next.all.includes(e) || next.one.includes(e) : next.about.includes(e));
         setMoreFilter((now) => Object.fromEntries(Object.entries(now).filter(([e]) => stays(e as Extra))));
+    }
+    /** Puts back what this screen shows at first, on every tab, and its order. The search stays, and so do the filters, except for what leaves the page. */
+    function resetView() {
+        const before = { views, sort, moreFilter };
+        const start = START_VIEWS[screen];
+        changeView(start);
+        setSort(bestFirst(columnsOf(start, event)[0], event));
+        toast('Back to the default view', 'info', { label: 'Undo', onClick: () => {
+            setViews(before.views);
+            saveViews(before.views);
+            setSort(before.sort);
+            setMoreFilter(before.moreFilter);
+        } });
     }
     const wantFacts = extras.some((e) => e === 'elite' || e === 'home' || e === 'major');
     const [facts, setFacts] = useState<ReadonlyMap<number, PageFacts>>(new Map());
@@ -320,7 +349,7 @@ export function Gymnasts() {
         const plain = (list: string[]) => list.map((v) => ({ value: v, name: v }));
         const all: Record<Extra, Pick<ExtraFilter, 'label' | 'options' | 'kind'>> = {
             improving: { label: 'Improving', kind: 'any', options: [{ value: 'up', short: 'Going up', name: 'Improving' }, { value: 'steady', short: 'Steady', name: 'Steady' }] },
-            teamRank: { label: 'School rank', kind: 'one', options: ['3', '6'].map((v) => ({ value: v, short: `Top ${v}`, name: `Top ${v} at her school` })) },
+            teamRank: { label: 'Rank on team', kind: 'one', options: ['3', '6'].map((v) => ({ value: v, short: `Top ${v}`, name: `Top ${v} on her team` })) },
             elite: { label: 'Elite', kind: 'any', options: [{ value: 'yes', short: 'Yes', name: 'Elite' }] },
             home: { label: 'Home state or country', kind: 'list', options: plain([...homes(false), ...homes(true)]) },
             transfer: { label: 'Transfer', kind: 'any', options: [{ value: 'yes', short: 'Yes', name: 'Transfers' }] },
@@ -450,12 +479,13 @@ export function Gymnasts() {
     }
     function pickEvent(next: number | 'all') {
         setEvent(next);
-        setSort({ stat: orderOf(columnsOf(view, next)[0]), event: next, dir: 'desc' });
+        setSort(bestFirst(columnsOf(view, next)[0], next));
     }
     /** Phones show one stat for every event, picked in the menu above the table. */
     function pickStat(stat: Stat) {
         // Picking the same one again turns the order around, like tapping a heading twice.
-        setSort((now) => ({ stat: orderOf(stat), event, dir: stat === columns[0] && now.stat === orderOf(stat) && now.event === event && now.dir === 'desc' ? 'asc' : 'desc' }));
+        const next = bestFirst(stat, event);
+        setSort((now) => ({ ...next, dir: stat === columns[0] && now.stat === next.stat && now.event === next.event && now.dir === 'desc' ? 'asc' : 'desc' }));
         changeView({ ...view, all: [stat] });
     }
 
@@ -463,10 +493,10 @@ export function Gymnasts() {
     async function download() {
         const cols = STATS.filter((s) => s.value !== 'training');
         const saved = await saveSpreadsheet(['gymnast stats', String(season)], [
-            [...GYMNAST_HEADINGS, ...cols.flatMap((s) => [...EVENTS.map((e) => `${EVENT_SHORT[e]} ${s.label}`), `${lastColumn(s.value)} ${s.label}`]), 'Scores from'],
+            [...GYMNAST_HEADINGS, ...cols.flatMap((s) => partsOf(s.value).map((p) => (s.value === 'best' ? p.head : `${p.head} ${s.label}`))), 'Scores from'],
             ...list.map((r) => {
                 const from = r.club ? `Level ${r.club.level} club, ${r.club.season}` : r.values.nqs.concat(r.values.average).some((v) => v != null) ? `College, ${season}` : null;
-                return [...gymnastCells(r.g), ...cols.flatMap((s) => [...r.values[s.value], r.all[s.value]]), from];
+                return [...gymnastCells(r.g), ...cols.flatMap((s) => partsOf(s.value).map(({ at }) => (at === 'all' ? r.all[s.value] : r.values[s.value][at]))), from];
             })
         ]);
         if (saved) toast(saved, 'success');
@@ -570,7 +600,9 @@ export function Gymnasts() {
                 </div>
             </div>
 
-            {viewOpen && <ChangeView view={view} shown={columns} event={event} room={room} phone={phone} training={hasTraining} onChange={changeView} onClose={() => {
+            {viewOpen && <ChangeView view={view} shown={columns} event={event} room={room} phone={phone} training={hasTraining} onChange={changeView} onReset={resetView} onExplain={() => setSourcesOpen(true)} onClose={() => {
+                // On phones both are pop-ups, and Escape reaches both: only the one on top closes.
+                if (sourcesOpen) return;
                 // The menu goes away, so the keyboard goes back to its button.
                 if (document.activeElement?.closest('.cv')) viewButton.current?.focus();
                 setViewOpen(false);
@@ -603,13 +635,13 @@ export function Gymnasts() {
 
             {error && <div className="form-error" data-load-failed>{error}</div>}
 
-            {list.length > 0 && <table className={`st-table st-table--${event === 'all' ? `all${columns.length > 2 ? ' st-table--many' : ''}` : 'one'}${columns[0] === 'improving' ? ' st-table--count' : ''}`} style={phone ? ({ '--st-numbers': `${'var(--st-col) '.repeat(event === 'all' ? 4 : columns.length - 1)}var(--st-last)` } as CSSProperties) : undefined}>
+            {list.length > 0 && <table className={`st-table st-table--${event === 'all' ? `all${columns.length > 2 ? ' st-table--many' : ''}` : 'one'}${columns[0] === 'improving' ? ' st-table--count' : ''}${event === 'all' && columns[0] === 'best' ? ' st-table--best' : ''}`} style={phone ? ({ '--st-numbers': `${'var(--st-col) '.repeat((event === 'all' ? partsOf(columns[0]).length : columns.length) - 1)}var(--st-last)` } as CSSProperties) : undefined}>
                 <thead>
                     {!phone && event === 'all' && (
                         <tr className="st-blocks">
                             <td colSpan={view.about.includes('class') ? 3 : 2} />
                             {columns.map((s, i) => (
-                                <th key={i} colSpan={5} scope="colgroup" className="st-first">
+                                <th key={i} colSpan={partsOf(s).length} scope="colgroup" className="st-first">
                                     <span className="st-blockname" title={MEANS[s]}>{statOf(s).label}</span>
                                 </th>
                             ))}
@@ -620,15 +652,13 @@ export function Gymnasts() {
                         <SortHeading className="st-who" on={sort.stat === 'name' && !bestMatchFirst} dir={sort.dir} onClick={() => sortBy('name', 'all')}>Gymnast</SortHeading>
                         {!phone && view.about.includes('class') && <th scope="col" className="st-class">Class</th>}
                         {event === 'all'
-                            ? columns.flatMap((s, i) => [
-                                  ...EVENTS.map((e, at) => (
-                                      <SortHeading key={`${i}${e}`} className={at === 0 ? 'st-first' : undefined} on={isOn(s, at, i)} dir={sort.dir} onClick={() => sortBy(s, at)}>
-                                          <span aria-hidden="true">{EVENT_SHORT[e]}</span>
-                                          <span className="sr-only">{EVENT_NAMES[e]}</span>
+                            ? columns.flatMap((s, i) =>
+                                  partsOf(s).map(({ at, head, name }) => (
+                                      <SortHeading key={`${i}${at}`} className={at === 0 ? 'st-first' : undefined} on={isOn(s, at, i)} dir={sort.dir} onClick={() => sortBy(s, at)}>
+                                          {head === name && !(phone && isPercent(s)) ? head : <><span aria-hidden="true">{phone && at === 'all' && isPercent(s) ? 'All' : head}</span><span className="sr-only">{name}</span></>}
                                       </SortHeading>
-                                  )),
-                                  <SortHeading key={`${i}all`} on={isOn(s, 'all', i)} dir={sort.dir} onClick={() => sortBy(s, 'all')}>{lastColumn(s)}</SortHeading>
-                              ])
+                                  ))
+                              )
                             : columns.map((s, i) => (
                                   <SortHeading key={s} className={!phone && NARROW.includes(s) ? 'st-narrow' : undefined} title={MEANS[s]} on={isOn(s, event, i)} dir={sort.dir} onClick={() => sortBy(s, event)}>
                                       {phone ? <><span aria-hidden="true">{statOf(s).short ?? statOf(s).col}</span><span className="sr-only">{statOf(s).label}</span></> : statOf(s).col}
@@ -692,7 +722,7 @@ export function Gymnasts() {
                     </div>
                     <div>
                         <dt>Green</dt>
-                        <dd>A score of 9.9 or higher, a season high from 9.95, 10 or more 9.9+ or 9.95+ scores, every meet, a top 10 national rank, a top 6 school rank, or an improvement of 0.10 or more.</dd>
+                        <dd>A score of 9.9 or higher, a season high from 9.95, 10 or more 9.9+ or 9.95+ scores, every meet, a 100% hit rate, a top 10 national rank, a top 6 rank on her team, or an improvement of 0.10 or more.</dd>
                     </div>
                 </dl>
                 <h3 className="st-sources__title">Where they come from</h3>
