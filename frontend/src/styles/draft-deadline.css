@@ -1,0 +1,21 @@
+/* The Week 1 draft deadline pop-up: one sentence beside the X, no title, and a quiet drop-down for calendars. */
+.deadline .gds-dialog { position: relative; gap: 12px; }
+.deadline .gds-dialog:focus { outline: none; }
+.deadline .gds-dialog__head { position: absolute; top: 12px; right: 12px; z-index: 1; }
+.deadline .gds-dialog__close { margin: 0; }
+.deadline p { margin: 0; padding-right: 32px; font-size: 18px; line-height: 1.45; color: var(--text-secondary); text-wrap: pretty; }
+.deadline strong { color: var(--text-primary); }
+.deadline__calendar { margin: 4px 0; }
+.deadline__add { width: 100%; padding: 0 12px; }
+.deadline__choices { overflow: hidden; margin-top: 6px; border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+.deadline__choices .gds-dropdown__item { width: 100%; min-height: 44px; box-sizing: border-box; border-radius: 0; padding-left: 40px; font-size: 14px; text-decoration: none; }
+.deadline__choices .gds-dropdown__item + .gds-dropdown__item { border-top: 1px solid var(--border-default); }
+.deadline__saved { display: block; margin-top: 8px; color: var(--text-secondary); font-size: 14px; }
+.deadline__saved:empty { display: none; }
+/* On phones it fills the screen like every pop-up, so the sentence sits in the middle. */
+@media (max-width: 600px) {
+    .deadline .gds-dialog__head { top: 6px; right: 6px; }
+    .deadline .gds-dialog__body { justify-content: center; }
+    .deadline p { padding: 0; font-size: 20px; }
+}
+@media (max-width: 340px) { .deadline .deadline__add { gap: 6px; padding: 0 8px; font-size: 13px; } }

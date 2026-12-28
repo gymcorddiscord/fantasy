@@ -1,4 +1,5 @@
 import { api, type League, type LeagueMembership } from './api';
+import { WEEK_1_DRAFTS_BY } from './draftDeadline';
 import { downloadFile } from './spreadsheet';
 import { supabase } from './supabase';
 import type { DraftView } from './useSharedDraft';
@@ -69,6 +70,20 @@ export async function freshDraftEntry({ id, league, isPlaying: playing }: League
     return draftEntry(league, draft.start_at ?? new Date(at!).getTime(), { live: { teams: draft.teams.length, seconds: draft.seconds }, playing });
 }
 
+/** The last moment to draft in time for Week 1. */
+export function deadlineEntry(): CalendarEntry {
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}`;
+    return {
+        uid: 'week-1-draft-deadline-2027@gymcord-fantasy',
+        title: 'Gymcord Fantasy: finish drafting for Week 1',
+        details: ['Leagues that want to play Week 1 should finish drafting by this time, so everyone can set a lineup before it locks.', url].join('\n\n'),
+        url,
+        start: WEEK_1_DRAFTS_BY,
+        end: new Date(WEEK_1_DRAFTS_BY.getTime() + QUARTER),
+        remind: 24 * 60
+    };
+}
+
 /** 20270105T010000Z. In UTC, so it's the right moment in every time zone. */
 const stamp = (d: Date) => d.toISOString().replace(/[-:]|\.\d+/g, '');
 
@@ -131,8 +146,8 @@ const isIos = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/
  * Hands over the calendar file. Returns what to tell the person, or null when their device already shows them.
  * On iPhones only Safari itself opens the file, so other browsers and the home screen version use the share menu.
  */
-export async function saveCalendarFile(e: CalendarEntry): Promise<string | null> {
-    const file = new File([calendarFile(e, new Date())], 'draft.ics', { type: 'text/calendar' });
+export async function saveCalendarFile(e: CalendarEntry, what: 'draft' | 'deadline' = 'draft'): Promise<string | null> {
+    const file = new File([calendarFile(e, new Date())], `${what}.ics`, { type: 'text/calendar' });
     const safari = !(navigator as { standalone?: boolean }).standalone && !/CriOS|FxiOS|EdgiOS|GSA/.test(navigator.userAgent);
     if (isIos() && !safari && navigator.canShare?.({ files: [file] })) {
         try {
@@ -144,5 +159,5 @@ export async function saveCalendarFile(e: CalendarEntry): Promise<string | null>
         }
     }
     downloadFile(file, file.name);
-    return isIos() ? null : 'Calendar file saved. Open it to add the draft.';
+    return isIos() ? null : `Calendar file saved. Open it to add the ${what}.`;
 }
