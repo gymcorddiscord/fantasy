@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.253', date: '2026-12-28', designFixes: [
+        'Boxes like \u201cYou\u2019re hosting, not playing\u201d and \u201cNo team yet\u201d had too much empty space in them. Everything on the Draft tab is closer together too.'
+    ] },
     { version: 'v0.3.252', date: '2026-12-28', changes: [
         'When your league\u2019s live draft is on, the Draft tab opens the draft room right away.'
     ], fixes: [

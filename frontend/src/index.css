@@ -1264,7 +1264,7 @@ a.credits-item:hover {
 .roster-page {
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 20px;
 }
 
 .roster-header {
@@ -2398,6 +2398,9 @@ html:has(.gds-dialog-backdrop) body { overflow: hidden; }
 
 /* League page: draft timing sits on its own, no double box */
 .lg-panel[aria-label="Draft"] { background: none; border: 0; padding: 0; box-shadow: none; }
+.roster-page > .lg-panel { margin-top: 0; } /* the page already spaces its parts */
+/* Still 44px to tap, but its empty room reaches into the card's edge instead of making the card taller. */
+.lg-draft__actions .dl-link { margin-block: -12px; }
 .league-summary--bare { justify-content: flex-end; }
 
 /* Autodraft countdown on the league page: one quiet line */
