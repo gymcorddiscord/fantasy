@@ -2538,9 +2538,9 @@ html { overscroll-behavior-y: none; }
 .cl-stepper__label small { display: block; font-size: 14px; font-weight: 400; color: var(--text-secondary); }
 .cl-stepper button { width: 44px; height: 44px; border: 1px solid var(--border-default); border-radius: 10px; background: var(--bg-2); color: var(--text-primary); font-size: 20px; cursor: pointer; }
 .cl-stepper button:disabled { opacity: 0.4; cursor: default; }
-.create-league input.cl-stepper__input { width: 48px; height: 44px; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: 16px; font-weight: 400; text-align: center; }
-.create-league input.cl-stepper__input:hover { border-color: var(--border-default); }
-.create-league input.cl-stepper__input:focus { border-color: var(--brand-primary); outline: none; }
+:is(.create-league, .ls) input.cl-stepper__input { width: 48px; height: 44px; min-height: 0; padding: 0; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: 16px; font-weight: 400; text-align: center; }
+:is(.create-league, .ls) input.cl-stepper__input:hover { border-color: var(--border-default); }
+:is(.create-league, .ls) input.cl-stepper__input:focus { border-color: var(--brand-primary); outline: none; }
 
 .create-league .cl-foot { position: sticky; bottom: 0; z-index: 5; flex-wrap: wrap; margin: 0; padding: 12px 0 4px; border-top: 1px solid var(--border-subtle); background: var(--bg-2); }
 .cl-foot .form-error { flex-basis: 100%; }

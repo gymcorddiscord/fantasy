@@ -9,8 +9,8 @@ import { League, LeagueIcon, WaiverPriority } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
-import { WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
-import { checkPool, PoolLimit, poolLabel, useDraftPool } from '../lib/draftPool';
+import { NumberStepper, WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
+import { checkPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from './HardModeField';
 import { PoolLimitField } from './PoolLimitField';
 import { TeamBadge } from './TeamBadge';
@@ -97,6 +97,9 @@ export function LeagueSettingsDialog({
     const [format, setFormat] = useState(savedFormat);
     const formatDirty = formatChanged(format, savedFormat, teams);
     const formatError = formatDirty ? formatProblem(format, league, teams, season.phase === 'preseason') : null;
+    // Null until the host changes it. No limit of the host's own means the site's 50.
+    const [pickedTeams, setPickedTeams] = useState<number | null>(null);
+    const savedTeams = league.maxTeams ?? 50;
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
@@ -114,6 +117,15 @@ export function LeagueSettingsDialog({
     const everyone = useDraftPool(null, limiting || poolLimit !== null);
     const [pasting, setPasting] = useState(false);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
+    // Sides and partners need an even number. A side that's fuller than the other needs as much room on both.
+    const teamStep = format.format === 'solo' ? 1 : 2;
+    const fullestSide = format.format === 'versus' ? Math.max(...[1, 2].map((s) => teams.filter((t) => format.of[t.memberId] === s).length)) : 0;
+    const fewestTeams = Math.max(2, Math.ceil(teams.length / teamStep) * teamStep, fullestSide * 2);
+    const fits = poolLimit && everyone ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
+    const mostTeams = Math.max(fewestTeams, fits - (fits % teamStep));
+    const maxTeams = Math.min(mostTeams, Math.max(fewestTeams, Math.ceil((pickedTeams ?? savedTeams) / teamStep) * teamStep));
+    // A new format can need more room than the league had, so that saves too.
+    const maxTeamsChanged = (pickedTeams !== null || (formatDirty && fewestTeams > savedTeams)) && maxTeams !== savedTeams;
     const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
     const draftDeadline = autodraftDeadline();
     // Without a time, the picker shows the deadline. That isn't a choice until it's touched.
@@ -165,7 +177,7 @@ export function LeagueSettingsDialog({
         return p;
     }, [name, icon, rosterSize, up, count, practiceAndDrop, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders;
+    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders || maxTeamsChanged;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -186,6 +198,11 @@ export function LeagueSettingsDialog({
             }
             if (formatDirty) {
                 await saveFormat(league.id, format.format, format.format === 'versus' ? sideLabels(format.names) : null, format.placedBy, movedTeams(format, savedFormat, teams));
+            }
+            // After the format, which decides whether an odd number works.
+            if (maxTeamsChanged) {
+                const { error: e } = await supabase.rpc('set_team_limit', { p_league: league.id, p_teams: maxTeams });
+                if (e) throw e;
             }
             if (removeInactive !== league.removeInactive) {
                 const { error: e } = await supabase.rpc('set_remove_inactive', { p_league: league.id, p_on: removeInactive });
@@ -247,7 +264,20 @@ export function LeagueSettingsDialog({
                 {section === 'basics' && (
                     <div className="ls-section">
                         <TextField label="League name" value={name} onChange={(v) => setName(limitName(v, name))} helperText={nameCount(name)} />
-                        <span className="ls-label">Icon</span>
+                        <NumberStepper
+                            label="Teams in the league"
+                            hint={[
+                                `${teams.length} ${teams.length === 1 ? 'has' : 'have'} joined`,
+                                teamStep === 2 && 'Even numbers only',
+                                fits < 50 && maxTeams === mostTeams && `No more than ${mostTeams}, because ${poolLimitReason(poolLimit)}`
+                            ].filter(Boolean).join('. ')}
+                            value={maxTeams}
+                            min={fewestTeams}
+                            max={mostTeams}
+                            step={teamStep}
+                            onChange={setPickedTeams}
+                        />
+                        <span className="ls-label" style={{ marginTop: 8 }}>Icon</span>
                         <LeagueIconList value={icon} onChange={setIcon} />
                         <div className="ls-delete">
                             <span className="ls-label">Delete this league</span>

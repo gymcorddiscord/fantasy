@@ -452,6 +452,7 @@ export function ViewLeague() {
                     onDelete={() => navigate(`/leagues/${membership.id}/info?settings=delete`)}
                     onClose={() => setLeagueSettingsOpen(false)}
                     onSaved={() => {
+                        syncDiscord(league.id);
                         setLeagueSettingsOpen(false);
                         toast('League settings saved', 'success');
                         reloadMembership();

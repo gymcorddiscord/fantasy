@@ -3,7 +3,7 @@ import { DiscordPreview } from '../components/DiscordPreview';
 import { canAnnounce, useDiscordPosting } from '../lib/discord';
 import { previewPost } from '../lib/discordPreview';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { launchConfetti } from '../lib/confetti';
@@ -39,12 +39,13 @@ import { LeagueIconList, LeagueIconRow } from '../components/LeagueIconPicker';
 import { ChoiceList } from '../components/ChoiceList';
 import '../styles/groups.css';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
-import { checkPool, PoolLimit, useDraftPool } from '../lib/draftPool';
+import { checkPool, PoolLimit, useDraftPool, teamsFitting } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
 import { MoreOptions } from '../components/MoreOptions';
 import { DEFAULT_PICK_SECONDS, PickTimeToggle } from '../components/PickTimeToggle';
 import { PoolLimitField } from '../components/PoolLimitField';
 import { limitName, nameCount } from '../lib/names';
+import { USUAL_TEAMS } from '../lib/calendar';
 
 const STEP_TITLES = ['Name your league', 'Pick a format', 'How do teams score?', 'How are you drafting?', 'How do rosters change after the draft?'];
 
@@ -101,16 +102,19 @@ interface NumberStepperProps {
     value: number;
     min: number;
     max: number;
+    /** 2 when only even numbers work. */
+    step?: number;
     onChange: (n: number) => void;
 }
 
 /** Minus and plus around a number you can also type. Typing only takes effect when you leave the box, so "15" isn't corrected after the "1". */
-function NumberStepper({ label, hint, value, min, max, onChange }: NumberStepperProps) {
+export function NumberStepper({ label, hint, value, min, max, step = 1, onChange }: NumberStepperProps) {
     const [typed, setTyped] = useState<string | null>(null);
+    const hintId = useId();
 
     function commit() {
         if (typed !== null && typed.trim() !== '') {
-            const n = clamp(Number(typed), min, max);
+            const n = clamp(Math.ceil(Number(typed) / step) * step, min, max);
             if (n !== value) onChange(n);
         }
         setTyped(null);
@@ -120,9 +124,9 @@ function NumberStepper({ label, hint, value, min, max, onChange }: NumberStepper
         <div className="cl-stepper">
             <span className="cl-stepper__label">
                 {label}
-                {hint && <small>{hint}</small>}
+                {hint && <small id={hintId}>{hint}</small>}
             </span>
-            <button type="button" aria-label={`Fewer: ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>
+            <button type="button" aria-label={`Fewer: ${label}`} disabled={value <= min} onClick={() => onChange(value - step)}>
                 −
             </button>
             <input
@@ -130,13 +134,14 @@ function NumberStepper({ label, hint, value, min, max, onChange }: NumberStepper
                 inputMode="numeric"
                 className="cl-stepper__input"
                 aria-label={label}
+                aria-describedby={hint ? hintId : undefined}
                 value={typed ?? value}
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => setTyped(e.target.value.replace(/\D/g, '').slice(0, 2))}
                 onBlur={commit}
                 onKeyDown={(e) => e.key === 'Enter' && commit()}
             />
-            <button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>
+            <button type="button" aria-label={`More: ${label}`} disabled={value >= max} onClick={() => onChange(value + step)}>
                 +
             </button>
         </div>
@@ -200,6 +205,7 @@ export function CreateLeague() {
     const [format, setFormat] = useState<LeagueFormat>('solo');
     const [sideNames, setSideNames] = useState(['', '']);
     const [perSide, setPerSide] = useState(6);
+    const [teamTotal, setTeamTotal] = useState(USUAL_TEAMS);
     const [placedBy, setPlacedBy] = useState<PlacedBy>('players');
     const [mySide, setMySide] = useState(1);
     const sides = sideLabels(sideNames);
@@ -235,6 +241,11 @@ export function CreateLeague() {
     const everyone = useDraftPool(null, limiting || poolLimit !== null);
     const [pasting, setPasting] = useState(false);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: format === 'versus' ? perSide * 2 : 0 });
+
+    // A small draft pool has room for fewer teams. The draft step says how many.
+    const fits = poolLimit && everyone && poolCheck.ok ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
+    const mostTeams = format === 'duel' ? fits - (fits % 2) : fits;
+    const teams = format === 'versus' ? perSide * 2 : Math.min(teamTotal, mostTeams);
 
     const [tradeMode, setTradeMode] = useState<TradeChoice>('waiver');
     const [waiverStart, setWaiverStart] = useState('2');
@@ -326,7 +337,7 @@ export function CreateLeague() {
                 format,
                 sideNames: format === 'versus' ? sides : null,
                 placedBy,
-                maxTeams: format === 'versus' ? perSide * 2 : null,
+                maxTeams: teams,
                 side: picksOwnSide ? mySide : null,
                 savedLeague
             });
@@ -401,6 +412,7 @@ export function CreateLeague() {
         setFormat('solo');
         setSideNames(['', '']);
         setPerSide(6);
+        setTeamTotal(USUAL_TEAMS);
         setPlacedBy('players');
         setMySide(1);
         setIconPickerOpen(false);
@@ -508,6 +520,12 @@ export function CreateLeague() {
                                 <dt>Format</dt>
                                 <dd>{format === 'versus' ? `Versus: ${sides[0]} against ${sides[1]}` : format === 'duel' ? 'Duel: teams of two' : formatName(format)}</dd>
                             </div>
+                            {createdLeague.maxTeams && (
+                                <div className="summary-card__row">
+                                    <dt>Teams</dt>
+                                    <dd>Up to {createdLeague.maxTeams}</dd>
+                                </div>
+                            )}
                             <div className="summary-card__row">
                                 <dt>Draft</dt>
                                 <dd>
@@ -628,12 +646,19 @@ export function CreateLeague() {
                             <>
                                 <div className="gr-formats" role="radiogroup" aria-label="League format">
                                     {FORMATS.map((f) => (
-                                        <button key={f.value} type="button" role="radio" aria-checked={format === f.value} className="gr-format" onClick={() => setFormat(f.value)}>
+                                        <button key={f.value} type="button" role="radio" aria-checked={format === f.value} className="gr-format" onClick={() => {
+                                                setFormat(f.value);
+                                                // Partners need an even number of teams.
+                                                if (f.value === 'duel') setTeamTotal((n) => n + (n % 2));
+                                            }}>
                                             <strong>{f.name}</strong>
                                             <span>{f.text}</span>
                                         </button>
                                     ))}
                                 </div>
+                                {format !== 'versus' && (
+                                    <NumberStepper label="Teams in the league" hint={format === 'duel' ? 'Even numbers only' : 'Change it anytime'} value={teams} min={2} max={mostTeams} step={format === 'duel' ? 2 : 1} onChange={setTeamTotal} />
+                                )}
                                 {format === 'versus' && (
                                     <>
                                         <div className="gr-names">
