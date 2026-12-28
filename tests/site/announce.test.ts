@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
 
@@ -147,6 +147,27 @@ test('a host alone in the league can delete it from the card, until someone join
     await dialog.getByRole('button', { name: 'Delete league' }).click();
     await expect(page.getByText('Quiet League was deleted')).toBeVisible();
     expect((await db.query('select 1 from leagues where id = $1', [league.id])).rows).toEqual([]);
+});
+
+test('League info has the same space under the league name as between its cards', async ({ visit, db }, info) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'Even Spaces', draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() });
+    const page = await visit(`/leagues/${league.host.id}/info`, league.host.player);
+    const card = page.getByRole('region', { name: 'Looking for players?' });
+    const gaps = async (below: Locator) => {
+        const [head, first, numbers, rules] = await Promise.all([page.locator('.li-head'), below, page.getByRole('region', { name: 'League at a glance' }), page.locator('.li-grid')].map(async (at) => (await at.boundingBox())!));
+        return [first.y - head.y - head.height, numbers.y - first.y - first.height, rules.y - numbers.y - numbers.height].map(Math.round);
+    };
+    await expect(card).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-info-space.png` });
+    expect(await gaps(card)).toEqual([20, 20, 20]);
+
+    // Closing the card leaves a button in its place.
+    await card.getByRole('button', { name: /^Close/ }).click();
+    const button = page.getByRole('button', { name: 'Preview my Discord post' });
+    await expect(card).toHaveCount(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-info-space-closed.png` });
+    expect(await gaps(button)).toEqual([20, 20, 20]);
 });
 
 /** Writes down every guide or tour that opens from here on, also one that's only there for a moment. */

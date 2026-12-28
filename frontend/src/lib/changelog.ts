@@ -105,6 +105,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.247', date: '2026-12-27', designFixes: [
+        'On League info, the gap under the league name is now the same as the gaps between the cards below it.',
+        'Delete league sits closer to the text above it on the \u201cLooking for players?\u201d card.'
+    ] },
     { version: 'v0.3.246', date: '2026-12-27', designFixes: [
         'The white outline around school logos is now the same width on every side.'
     ] },
