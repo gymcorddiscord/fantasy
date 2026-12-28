@@ -113,6 +113,10 @@ export const RELEASES: Release[] = [
     ], fixes: [
         'If you were the only one in a league when it drafted on this site, it stayed under \u201cNeeds players\u201d in your league list until Week 1 locked. Now it moves to \u201cDrafted\u201d right after the draft.'
     ] },
+    { version: 'v0.3.249', date: '2026-12-28', changes: [
+        'New kind of draft: Slow draft. Teams take turns over several days, and the bot tags you on Discord when it\u2019s your turn.',
+        'The site works out how long each pick gets, so the draft ends before Week 1.'
+    ] },
     { version: 'v0.3.248', date: '2026-12-28', changes: [
         'League hosts can now change how many teams can join, in League settings under Basics. If your league is posted on Discord, the post updates too.',
         'When you create a league, you now choose how many teams can join.'

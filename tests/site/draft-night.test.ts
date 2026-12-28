@@ -15,7 +15,7 @@ test('a host starts a live draft league from Create League', async ({ visit, db 
     await wizard.getByRole('button', { name: 'White' }).click();
     for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
     // Live draft is first and already chosen, so the host only has to go on.
-    await expect(wizard.locator('.choice-card__title')).toHaveText(['Live draft', 'Autodraft', 'We draft ourselves']);
+    await expect(wizard.locator('.choice-card__title')).toHaveText(['Live draft', 'Slow draft', 'Autodraft', 'We draft ourselves']);
     await expect(wizard.getByRole('button', { name: /^Live draft/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(wizard.getByText(/^Live draft time/)).toBeVisible();
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-draft-step.png` });

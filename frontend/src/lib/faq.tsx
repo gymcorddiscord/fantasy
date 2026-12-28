@@ -101,6 +101,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <ul>
                                 <li><strong>Autodraft:</strong> you rank the gymnasts you want, and the site drafts every team from those lists.</li>
                                 {LIVE_DRAFTS && <li><strong>Live draft:</strong> everyone comes to the site at the same time and takes turns picking on a clock.</li>}
+                                {LIVE_DRAFTS && <li><strong>Slow draft:</strong> teams take turns on this site over several days. The bot tags you in your league’s Discord channel when it’s your turn, with a link to the draft room.</li>}
                                 <li><strong>Draft somewhere else:</strong> your league drafts on Discord or anywhere you like, then each player adds the gymnasts they drafted. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
                             </ul>
                             <p>In drafts on this site, the team order is drawn at random unless your league host sets it.</p>
@@ -147,6 +148,15 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                       </p>
                                       <p>If nobody is in the room, the draft pauses until a player comes back and resumes it.</p>
                                   </>
+                              )
+                          },
+                          {
+                              q: 'How long do I get to pick in a slow draft?',
+                              a: (
+                                  <p>
+                                      The site divides the time left before Week 1 by the picks left, so the draft always ends in time. When people pick quickly, the limit goes up for later picks. The bot reminds you halfway through your turn. If your time runs out, the site picks
+                                      the top gymnast left on your draft list. After three missed turns in a row, autopick turns on until you turn it off. The clock runs day and night, so keep your draft list up to date before you go to sleep.
+                                  </p>
                               )
                           }
                       ]

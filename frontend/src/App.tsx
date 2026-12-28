@@ -365,6 +365,14 @@ function Shell() {
                                 }
                             />
                             <Route
+                                path="/league/:leagueId/draft"
+                                element={
+                                    <MembersOrVisitors>
+                                        <LeagueLink />
+                                    </MembersOrVisitors>
+                                }
+                            />
+                            <Route
                                 path="/leagues/:membershipId"
                                 element={
                                     <RequireAuth>

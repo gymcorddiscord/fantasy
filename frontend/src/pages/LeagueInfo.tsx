@@ -47,6 +47,7 @@ function howDrafted(league: League): string {
     const done = Boolean(league.autodraftCompletedAt);
     const order = league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : '';
     if (league.draftStyle === 'autodraft') return `Autodraft. The site ${done ? 'picked' : 'picks'} for every team from the players' draft lists${order}.`;
+    if (league.slowDraft) return `Slow draft. Teams ${done ? 'took' : 'take'} turns picking on Gymcord Fantasy over several days${order}.${done ? '' : ` The bot tags you on Discord when it’s your turn. The clock runs day and night. If a team's time runs out, it gets the top gymnast left on its draft list.`}`;
     if (league.draftStyle === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.${done ? '' : " If a team's time runs out, it gets the top gymnast left on its draft list."}`;
     return 'On Discord, or anywhere else outside this site. Each player then adds the gymnasts they drafted.';
 }

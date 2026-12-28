@@ -41,6 +41,9 @@ export interface DraftView {
     paused_ms: number | null;
     /** Missing until the database step for this is applied. */
     auto_paused?: boolean;
+    /** Missing until the database step for slow drafts is applied. */
+    slow?: boolean;
+    finish_by?: number | null;
     autopick: boolean;
     /** Before the start: the last time the league host canceled this draft. Missing until the database step for this is applied. */
     canceled?: CanceledDraft | null;
@@ -83,6 +86,8 @@ export interface DraftControls {
     startAt?: number | null;
     setList: (list: number[]) => void;
     setAutopick: (on: boolean) => void;
+    /** Host, before a real draft: slow or ordinary. */
+    slowSettings?: (patch: { slow: boolean }) => void;
 }
 
 /** Applies a reply to what we already have, or returns null if we've seen a newer one. */
@@ -233,7 +238,7 @@ export function useSharedDraft({
     }, [grouped, started, view == null, settled, loadTeams]);
 
     // Keep the phone awake while the draft is on.
-    const live = view?.phase === 'live';
+    const live = view?.phase === 'live' && !view.slow;
     useEffect(() => {
         if (!live || !('wakeLock' in navigator)) return;
         let lock: WakeLockSentinel | null = null;
@@ -364,6 +369,8 @@ export function useSharedDraft({
             random: view.random ?? false,
             rounds: view.rounds,
             seconds: view.seconds,
+            slow: view.slow ?? false,
+            finishBy: view.finish_by ?? null,
             picks,
             endsAt: view.ends_at == null ? null : view.ends_at - skew.current.ms,
             pausedMs: view.paused_ms,
@@ -395,6 +402,7 @@ export function useSharedDraft({
         canceled: view?.canceled,
         startAt: view?.start_at,
         setList,
+        slowSettings: (p) => void act('slow_draft_settings', { p_slow: p.slow }, false),
         // The list goes first: turning autopick on can use it seconds later.
         setAutopick: (on) => void saveList().then(() => act('live_draft_set_autopick', { p_on: on }))
     };

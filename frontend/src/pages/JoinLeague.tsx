@@ -136,7 +136,7 @@ export function JoinLeague() {
     const readOn = () => window.scrollBy({ top: window.innerHeight * 0.6, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
     // They're in the draft now, so a form mustn't make them miss it.
-    const draftIn = league?.draftStyle === 'live' && isPreDraft(league) && league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() - time : Infinity;
+    const draftIn = league?.draftStyle === 'live' && !league.slowDraft && isPreDraft(league) && league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() - time : Infinity;
     const draftSoon = draftIn > 60 * 60_000 ? null : draftIn > 0 ? `The live draft starts ${formatIn(draftIn)}.` : 'It’s time for the live draft. You can finish this later.';
 
     // Someone who opens an invite link has already given us the code. Signed

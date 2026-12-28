@@ -5,6 +5,8 @@
 //                                                                           channel. draftAt is for drafts outside the site.
 //   { action: 'remove', leagueId }                                            league host or the site owner
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
+//   { action: 'channel', leagueId }                                           league host only: the private channel a slow draft needs
+//   { action: 'turns' }                                                       every minute while a slow draft has news: mention whoever is up
 //   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
 //   { action: 'remind_drafts' }                                               on a schedule: drafts about to start. The database says which ones, and when
 //   { action: 'spots_left' }                                                  on a schedule: leagues with open spots minutes before their draft
@@ -12,7 +14,7 @@
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, draftReminder, fullMessage, rulesMessage, spotsMessage, RULES_LINE, type DraftReminder, type LeagueState } from './message.ts';
+import { announcement, channelName, draftReminder, fullMessage, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type LeagueState, type TurnState } from './message.ts';
 import { checkSetup, findEmoji, findPlace, REMINDER_EMOJI, type Place } from './server.ts';
 
 export interface Config {
@@ -126,7 +128,9 @@ export function makeHandler(cfg: Config) {
             const full = e instanceof DiscordError && (e.code === 30013 || /MAX_CHANNELS/.test(e.details));
             place = null; // in case the category was replaced: look again next time
             throw full
-                ? new Problem(`Discord has no room for another league channel right now${s.discord.post_message_id ? '' : ", so your league wasn't posted"}. Pick No for the channel, or ask a Gymcord admin to clear out old ones.`)
+                ? new Problem(s.slow
+                    ? 'Discord has no room for another league channel right now, and a slow draft needs one. Ask a Gymcord admin to clear out old ones.'
+                    : `Discord has no room for another league channel right now${s.discord.post_message_id ? '' : ", so your league wasn't posted"}. Pick No for the channel, or ask a Gymcord admin to clear out old ones.`)
                 : e;
         });
         // Saved right away, so a later failure can't leave a second channel behind.
@@ -289,7 +293,8 @@ export function makeHandler(cfg: Config) {
                     throw gone(e) ? new Problem('Join the Gymcord server on Discord first, then try again') : e;
                 });
             }
-            if (!s.discord.channel_id && b.channel !== false) await makeChannel(s);
+            // A slow draft always has a channel: it's where people are told it's their turn.
+            if (!s.discord.channel_id && (b.channel !== false || s.slow)) await makeChannel(s);
             await syncPeople(s);
             await syncRules(s);
             if (s.discord.post_message_id) {
@@ -304,6 +309,40 @@ export function makeHandler(cfg: Config) {
             await save(s.league.id, { busy: false });
         }
         return { ok: true };
+    }
+
+    /** A slow draft's private channel, for leagues that weren't posted too. */
+    async function openChannel(user: string, test: boolean, leagueId: number): Promise<void> {
+        const s: LeagueState = await rpc('discord_begin_channel', { p_league: leagueId, p_user: user, p_test: test });
+        try {
+            if (!s.discord.channel_id) await makeChannel(s);
+            await syncPeople(s);
+            await syncRules(s);
+        } finally {
+            await save(leagueId, { busy: false });
+        }
+    }
+
+    async function tellTurn(league: number): Promise<void> {
+        const t: TurnState | null = await rpc('slow_draft_next_message', { p_league: league });
+        if (!t) return;
+        try {
+            await discord('POST', `/channels/${t.channel_id}/messages`, turnMessage(t, `${cfg.siteUrl}${t.test ? 'beta/' : ''}#/league/${league}/draft`));
+        } catch (e) {
+            await rpc('slow_draft_not_said', { p_league: league, p_message: t });
+            // Someone deleted the channel. The host can make a new one from the Draft tab.
+            if (e instanceof DiscordError && e.code === 10003) await save(league, { channel_id: null, given_access: [], rules_message_id: null, rules_text: null });
+            throw e;
+        }
+    }
+
+    /** Says what's new in every slow draft that has news. The database marks each message as said before it's sent, so nobody is pinged twice. */
+    async function tellTurns(): Promise<void> {
+        const due: { league_id: number }[] = (await rpc('slow_draft_turns_due', {})) ?? [];
+        for (const { league_id } of due.slice(0, 20)) {
+            // One league's trouble never holds up another's.
+            await tellTurn(league_id).catch((e) => console.warn(`League ${league_id}: couldn't say whose turn it is.`, String(e)));
+        }
     }
 
     async function sync(leagueId: number, removePost = false): Promise<void> {
@@ -403,10 +442,15 @@ export function makeHandler(cfg: Config) {
                 await spotsLeft();
                 return answer({ ok: true });
             }
+            if (b.action === 'turns') {
+                await tellTurns();
+                return answer({ ok: true });
+            }
             const user = await signedIn(req);
             if (!Number.isInteger(b.leagueId)) throw new Problem('Which league?');
             let result: unknown = { ok: true };
             if (b.action === 'post') result = await post(user, req.headers.get('x-gymcord-site') === 'test', b);
+            else if (b.action === 'channel') await openChannel(user, req.headers.get('x-gymcord-site') === 'test', b.leagueId);
             else if (b.action === 'remove') {
                 const s = await rpc('discord_league_state', { p_league: b.leagueId });
                 if (!s || (s.league.commissioner_id !== user && (await rpc('is_site_owner', { p_user: user })) !== true)) throw new Problem('Only the league host can take the post down', 403);

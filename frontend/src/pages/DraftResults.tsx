@@ -118,7 +118,7 @@ export function DraftResults() {
                         : membership.league.draftStyle === 'autodraft'
                           ? "The autodraft hasn't run yet. Every pick shows here once it does."
                           : live
-                            ? "The live draft hasn't happened yet. Every pick shows here once it's done."
+                            ? `The ${membership.league.slowDraft ? 'slow' : 'live'} draft hasn't happened yet. Every pick shows here once it's done.`
                             : "This league didn't draft on this site, so there are no picks to show."}
                 </p>
             </main>
@@ -155,7 +155,7 @@ export function DraftResults() {
             <header className="dr-head">
                 <div>
                     <h1 className="tr-title">Draft results</h1>
-                    <p className="tr-meta">{live ? 'Live draft,' : 'Autodrafted'} {formatLock(new Date(results.draftedAt))}</p>
+                    <p className="tr-meta">{membership.league.slowDraft ? 'Slow draft, started' : live ? 'Live draft,' : 'Autodrafted'} {formatLock(new Date(results.draftedAt))}</p>
                 </div>
                 <div className="dr-tools">
                     {!asBoard && !phone && (

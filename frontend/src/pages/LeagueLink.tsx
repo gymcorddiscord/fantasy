@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Heading, LoadingIndicator, SignInWithDiscordButton, Text } from 'gymcord-design-system';
-import { api } from '../lib/api';
+import { api, type LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { setPendingLeague } from '../lib/pendingJoin';
 import { leagueStartPage } from '../lib/predraft';
 import { LoginHelp } from '../components/LoginHelp';
+import { now } from '../lib/season';
+
+/** A league that doesn't draft in turns has no draft page. */
+const draftPage = (m: LeagueMembership) => (m.league.draftStyle === 'live' ? `/leagues/${m.id}/draft` : leagueStartPage(m));
+/** Someone who had to log in first comes back without the /draft part, so a slow draft that's on goes there too. */
+const slowDraftOn = ({ league: l }: LeagueMembership) => l.slowDraft && !l.autodraftCompletedAt && Boolean(l.autodraftStartAt) && Date.parse(l.autodraftStartAt!) <= now().getTime();
 
 /**
  * Where the link in a league's Discord channel goes. Team pages have a
@@ -13,6 +19,8 @@ import { LoginHelp } from '../components/LoginHelp';
  */
 export function LeagueLink() {
     const { leagueId } = useParams<{ leagueId: string }>();
+    /** The bot's "Make your pick" button. */
+    const toDraft = useLocation().pathname.endsWith('/draft');
     const id = /^\d{1,15}$/.test(leagueId ?? '') ? Number(leagueId) : null;
     const { user, signInWithDiscord } = useAuth();
     const navigate = useNavigate();
@@ -30,7 +38,7 @@ export function LeagueLink() {
         api.getMembership(id)
             .then((mine) => {
                 if (cancelled) return;
-                if (mine) navigate(leagueStartPage(mine), { replace: true });
+                if (mine) navigate(toDraft || slowDraftOn(mine) ? draftPage(mine) : leagueStartPage(mine), { replace: true });
                 else setProblem('not-in');
             })
             .catch(() => {
@@ -39,7 +47,7 @@ export function LeagueLink() {
         return () => {
             cancelled = true;
         };
-    }, [id, user?.id, attempt, navigate]);
+    }, [id, user?.id, attempt, navigate, toDraft]);
 
     if (user && !problem) {
         return (

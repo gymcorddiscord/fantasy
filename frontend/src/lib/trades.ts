@@ -259,6 +259,8 @@ function changeText({ what, from, to, picks }: LeagueChange): string {
             return `changed the draft time ${fromTo(formatWhen)}`;
         case 'draft_order':
             return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
+        case 'slow_draft':
+            return to ? 'made it a slow draft, with turns that last longer' : 'made it an ordinary live draft';
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
         case 'draft_canceled':

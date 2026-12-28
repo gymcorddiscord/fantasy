@@ -403,7 +403,7 @@ export function LeagueSettingsDialog({
                     <div className="ls-section">
                         {canSetDraftTime && (
                             <div className="ls-field">
-                                <DateTimePicker label={league.draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={draftAt} onChange={setDraftAt} />
+                                <DateTimePicker label={league.slowDraft ? 'Slow draft starts' : league.draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={draftAt} onChange={setDraftAt} />
                                 <p className={`cl-deadline${draftTooLate || draftInPast ? ' cl-deadline--error' : ''}`} role={draftTooLate || draftInPast ? 'alert' : undefined}>
                                     {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(draftDeadline)}.
                                 </p>
@@ -451,7 +451,7 @@ export function LeagueSettingsDialog({
                         )}
                         <p className="ls-fine">
                             {randomOrder
-                                ? `The site draws the team order when ${league.draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}.`
+                                ? `The site draws the team order when ${league.slowDraft ? 'the draft starts' : league.draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}.`
                                 : canRandomize
                                 ? 'The first team here picks first.'
                                 : 'Draft order. Waivers follow the standings, and this only breaks ties: the lower team here goes first.'}

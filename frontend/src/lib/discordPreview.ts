@@ -1,6 +1,7 @@
 import { announcement, type LeagueState } from '../../../supabase/functions/discord-league/message';
 import type { League } from './api';
 import type { TimeCommitment } from './discord';
+import { slowDraftFinish, slowSeconds } from './slowDraft';
 
 export interface PostDetails {
     pitch: string;
@@ -10,6 +11,11 @@ export interface PostDetails {
     draftAt: Date | null;
     /** Seconds a pick, in a live draft. */
     seconds?: number;
+}
+
+function slowPlan(start: Date, picks: number) {
+    const end = slowDraftFinish();
+    return { finish_by: end.toISOString(), seconds: slowSeconds(start, end, picks) };
 }
 
 /** The post exactly as the bot would write it: both use the same file, so the preview can't drift from the real thing. */
@@ -39,8 +45,10 @@ export function previewPost(league: League, teams: number, hostName: string, pos
             format: league.format,
             side_names: league.sideNames,
             placed_by: league.placedBy,
-            max_teams: post.maxTeams
+            max_teams: post.maxTeams,
+            slow_draft: league.slowDraft
         },
+        slow: league.slowDraft && league.autodraftStartAt ? slowPlan(new Date(league.autodraftStartAt), league.rosterSize * post.maxTeams) : null,
         host_name: hostName,
         host_discord_id: null,
         seconds: post.seconds ?? 60,

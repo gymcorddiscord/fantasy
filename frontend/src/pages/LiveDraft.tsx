@@ -24,8 +24,10 @@ import {
     totalPicks
 } from '../lib/liveDraft';
 import { POTENTIAL_SCORES, sidePotential, teamTotals, type TeamTotal } from '../lib/potential';
+import { formatLock } from '../lib/season';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
+import { turnEnds, turnLeft } from '../lib/slowDraft';
 import { fetchLeagueTeams } from '../lib/standings';
 import { DraftControls, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { usePinned } from '../lib/usePinned';
@@ -57,6 +59,7 @@ import { EventHeads, FreeAgentPicker, GymnastLine } from './Trades';
 import '../styles/league.css';
 import '../styles/trades.css';
 import '../styles/live-draft.css';
+import '../styles/slow-draft.css';
 
 /** Practice drafts are topped up to this many teams, so there's a rotation to see. */
 const PRACTICE_TEAMS = 6;
@@ -285,6 +288,9 @@ interface PracticeControls extends DraftControls {
     startOver: () => void;
 }
 
+/** "Thu, Jan 7" */
+const dayOf = (ms: number) => new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(ms);
+
 const isHurt = (g: Gymnast) => Boolean(g.injuryStatus && g.injuryStatus !== 'healthy');
 
 /** Practice: this browser runs the draft, and the other teams pick on their own. */
@@ -510,7 +516,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
     // Your turn: play a sound, buzz the phone, bring up gymnasts to pick from, and say so in the browser tab.
     // With two picks in a row, each one gets its own.
-    const announced = useRef<number | null>(null);
+    // Someone opening a slow draft from Discord knows it's their turn, so only a turn that starts while they're here makes a sound.
+    const announced = useRef<number | null>(s.slow && myTurn ? n : null);
     useEffect(() => {
         const now = myTurn && !paused;
         if (now && announced.current !== n && !s.autopick) {
@@ -701,7 +708,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                 {back}
                 <section className="tr-card ld-done">
                     <div className="ld-done__say">
-                        <span className="tr-kicker">{practice ? 'Practice draft' : 'Live draft'}</span>
+                        <span className="tr-kicker">{practice ? 'Practice draft' : s.slow ? 'Slow draft' : 'Live draft'}</span>
                         <h1 className="tr-title">Draft finished</h1>
                         <p className="tr-meta">
                             All {totalPicks(s)} picks are in. {practice ? 'This was practice, so no real rosters changed.' : playing ? 'Your team is ready.' : 'Every team is set.'}
@@ -838,14 +845,14 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const newsLine = draft.offline
         ? 'Connection lost. Trying again.'
         : prep
-          ? `${s.list.length === 0 ? 'Tap a bookmark to add someone.' : 'Changes save as you go.'} The draft opens here when ${isHost ? 'you start it' : 'your league host starts it'}.`
+          ? `${s.list.length === 0 ? 'Tap a bookmark to add someone.' : 'Changes save as you go.'} The draft opens here when ${s.slow ? 'it starts' : isHost ? 'you start it' : 'your league host starts it'}.`
         : paused && s.autoPaused
           ? s.teams.length === 1 ? 'The draft paused itself while you were away. Tap Resume to keep going.' : `The draft paused itself, so nobody misses a turn. ${isHost || playing ? "Tap Resume when everyone's back." : ''}`
         : myTurn && paused
           ? "You're next when it resumes"
           : s.autopick
             ? 'Autopick is on.'
-            : lastLine ?? (myTurn ? 'Tap Draft beside a gymnast' : practice ? 'The other teams pick on their own.' : 'The draft is on.');
+            : lastLine ?? (myTurn ? 'Tap Draft beside a gymnast' : practice ? 'The other teams pick on their own.' : s.slow && onClock ? `${onClock.name} is picking now.` : 'The draft is on.');
     const onList = selected ? s.list.includes(selected.id) : false;
 
     const picker = (
@@ -883,6 +890,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             byId={byId}
             practice={practice}
             alone={s.teams.length === 1}
+            missLimit={s.slow ? 'three' : 'two'}
             autopick={s.autopick}
             onAutopick={draft.setAutopick}
             onChange={draft.setList}
@@ -908,7 +916,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             top={
                 <div className={`ld-sheettop${turnClass}`}>
                     <strong>{turnLine}</strong>
-                    <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
+                    <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} slow={s.slow} />
                 </div>
             }
             actions={
@@ -994,6 +1002,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                         <span className="tr-kicker">
                                             Round {Math.floor(n / s.teams.length) + 1} of {s.rounds}
                                         </span>
+                                        {s.slow && s.finishBy != null && <span className="ld-top__left">{phone ? `Draft ends by ${dayOf(s.finishBy)}` : `Draft ends by ${formatLock(new Date(s.finishBy))}`}</span>}
                                         {timeLeft != null && <span className="ld-top__left">{phone ? `Ends in ${formatTimeLeft(timeLeft).replace('about ', '~')}` : `Draft ends in ${formatTimeLeft(timeLeft)}`}</span>}
                                     </span>
                                 )}
@@ -1018,7 +1027,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                     Done
                                 </Button>
                             ) : (
-                                <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} />
+                                <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={myTurn} slow={s.slow} />
                             )}
                         </div>
                         {nextUp && (
@@ -1271,13 +1280,23 @@ function Lobby({
     );
 }
 
-function TurnClock({ endsAt, pausedMs, seconds, mine }: { endsAt: number | null; pausedMs: number | null; seconds: number; mine: boolean }) {
+function TurnClock({ endsAt, pausedMs, seconds, mine, slow = false }: { endsAt: number | null; pausedMs: number | null; seconds: number; mine: boolean; slow?: boolean }) {
     const [, tick] = useState(0);
     useEffect(() => {
         if (endsAt == null) return;
         const id = window.setInterval(() => tick((x) => x + 1), 250);
         return () => window.clearInterval(id);
     }, [endsAt]);
+    if (slow) {
+        // Time until the turn ends on a real clock, because that's how long they have.
+        const left = Math.max(0, endsAt != null ? endsAt - Date.now() : pausedMs ?? 0);
+        return (
+            <div className="ld-clock ld-clock--slow" role="timer">
+                <span>{turnLeft(left)}<span className="sr-only"> left</span></span>
+                {endsAt != null && <small>until {turnEnds(endsAt)}</small>}
+            </div>
+        );
+    }
     const ms = Math.min(seconds * 1000, Math.max(0, endsAt != null ? endsAt - Date.now() : pausedMs ?? 0));
     const secs = Math.ceil(ms / 1000);
     return (
@@ -1338,6 +1357,7 @@ function MyList({
     byId,
     practice,
     alone,
+    missLimit,
     autopick,
     onAutopick,
     onChange,
@@ -1370,6 +1390,8 @@ function MyList({
     practice: boolean;
     /** The only team in the draft. Missed turns pause it. */
     alone: boolean;
+    /** Missed turns in a row that turn on autopick. */
+    missLimit: string;
     autopick: boolean;
     onAutopick: (on: boolean) => void;
     onChange: (list: number[]) => void;
@@ -1504,7 +1526,7 @@ function MyList({
                     </Switch>
                     <HelpTip label="What is autopick?">
                         On your turn, the site picks the top gymnast left on your draft list. If your list is empty, you get {siteChoice(poolLimit, statsHidden)}.
-                        {!practice && !alone && ' It also turns on if you miss two turns in a row.'}
+                        {!practice && !alone && ` It also turns on if you miss ${missLimit} turns in a row.`}
                     </HelpTip>
                     {/* An easter egg: nothing on screen says what it does until it's on. */}
                     {onHelp && !pasting && gymnasts.length > 0 && (

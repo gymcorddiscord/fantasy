@@ -1,0 +1,301 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { slowSeconds } from '../../frontend/src/lib/slowDraft';
+import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
+import { useDatabase, type Person } from './db';
+
+const t = useDatabase();
+let host: Person, league: any, teams: any[];
+// Mon Dec 28, noon Eastern. The draft has to end by Thu Jan 7, noon Eastern.
+const START = '2026-12-28T17:00:00Z';
+const HOUR = 3_600_000;
+const at = (hours: number, from = START) => t.setNow(new Date(Date.parse(from) + hours * HOUR).toISOString());
+
+const call = async (who: Person, fn: string, ...args: unknown[]) => (await t.as(who, `select ${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as v`, args))[0].v;
+const draft = async () => (await t.db.query('select * from live_drafts where league_id = $1', [league.id])).rows[0];
+const job = () => t.value('select process_live_drafts()');
+const say = () => t.value('select slow_draft_next_message($1)', [league.id]) as Promise<any>;
+
+async function setUp(settings = {}) {
+    await t.setNow(START);
+    await t.db.query(`update discord_settings set live_on = true, test_on = true, live_channel_id = '300'`);
+    host = await addPlayer(t.db, 'Host');
+    league = await addLeague(t.db, host, { draft_style: 'live', slow_draft: true, draft_order: 'snake', roster_size: 20, autodraft_start_at: '2026-12-28T16:59:00Z', ...settings });
+    teams = [league.host];
+    for (const name of ['Bo', 'Cy', 'Di']) teams.push(await addTeam(t.db, league, await addPlayer(t.db, name)));
+    await t.db.query(`insert into league_discord (league_id, status, channel_id) values ($1, 'closed', 'chan')`, [league.id]);
+}
+beforeEach(() => setUp());
+
+describe('time for each pick', () => {
+    it('is the same in the database as on the site', async () => {
+        const moments = ['2026-12-28T17:00:00Z', '2026-12-29T04:59:00Z', '2026-12-29T08:00:00Z', '2027-01-02T13:00:00Z', '2027-03-13T20:00:00Z'];
+        for (const from of moments) for (const days of [-1, 0.01, 0.3, 1, 9.97, 11]) {
+            const to = new Date(Date.parse(from) + days * 24 * HOUR);
+            const { rows } = await t.db.query('select slow_draft_seconds($1, $2, 400) s', [from, to]);
+            expect(rows[0].s, `${from} for ${days} days`).toBe(slowSeconds(new Date(from), to, 400));
+        }
+    });
+
+    it('a round of quick picks gives everyone more time, never less', async () => {
+        await job();
+        let before = (await draft()).seconds;
+        expect(before).toBe(3 * 3600); // ten days for 80 picks
+        for (let n = 0; n < 8; n++) {
+            await call(host, 'live_draft_pick', league.id, n, 20 + n);
+            const now = (await draft()).seconds;
+            expect(now).toBeGreaterThanOrEqual(before);
+            before = now;
+        }
+        expect(before).toBeGreaterThan(3 * 3600);
+    });
+});
+
+describe('a slow draft', () => {
+    it('starts by itself at its time, not before', async () => {
+        await setUp({ autodraft_start_at: '2026-12-28T18:00:00Z' });
+        await job();
+        expect(await draft()).toBeUndefined();
+        await at(1.01);
+        await job();
+        expect(await draft()).toMatchObject({ phase: 'live', slow: true });
+    });
+
+    it('doesn’t start when a pick would get under 10 minutes, and says why', async () => {
+        await setUp({ autodraft_start_at: '2027-01-07T16:00:00Z' });
+        await t.setNow('2027-01-07T16:00:30Z');
+        await job();
+        expect((await draft())?.phase ?? 'lobby').toBe('lobby');
+        await expect(call(host, 'live_draft_start', league.id)).rejects.toThrow(/enough time/);
+        // Turning it into an ordinary live draft gets it going.
+        await call(host, 'slow_draft_settings', league.id, false);
+        expect((await call(host, 'live_draft_start', league.id)).seconds).toBe(60);
+    });
+
+    it('waits for a second team, and one person can make it a live draft instead', async () => {
+        await t.db.query('delete from league_members where league_id = $1 and id <> $2', [league.id, league.host.id]);
+        await job();
+        expect((await draft())?.phase ?? 'lobby').toBe('lobby');
+        await expect(call(host, 'live_draft_start', league.id)).rejects.toThrow('A slow draft needs at least two teams. To draft by yourself, make it a live draft.');
+        await call(host, 'slow_draft_settings', league.id, false);
+        await call(host, 'live_draft_start', league.id);
+        expect(await draft()).toMatchObject({ phase: 'live', slow: false, seconds: 60 });
+    });
+
+    it('ends on time even if nobody ever shows up', async () => {
+        await setUp({ roster_size: 5 });
+        // Five rounds of four, all missed. Autopick is kept off so every turn runs its full time.
+        await job();
+        for (let i = 0; i < 20; i++) {
+            const d = await draft();
+            await t.setNow(new Date(Date.parse(d.auto_at) + 61_000).toISOString());
+            await t.db.query('update live_draft_seats set missed = 0, autopick = false');
+            await job();
+        }
+        const d = await draft();
+        expect(d.phase).toBe('done');
+        expect(+d.completed_at).toBeLessThan(+d.finish_by + 30 * 60_000);
+        for (const x of teams) expect(await roster(t.db, x)).toHaveLength(5);
+    });
+
+    it('keeps going with nobody on the page, and stops waiting for someone after three missed turns', async () => {
+        await setUp({ roster_size: 10 });
+        await job();
+        for (let missed = 1; missed <= 3; missed++) {
+            for (;;) {
+                const up = Number(await t.value('select live_draft_team(d, d.n) from live_drafts d where league_id = $1', [league.id]));
+                const n = (await draft()).n;
+                if (up !== teams[1].id) await call(host, 'live_draft_pick', league.id, n, 20 + n);
+                else break;
+            }
+            expect((await draft()).paused_ms).toBeNull();
+            await t.setNow(new Date(Date.parse((await draft()).auto_at) + 11_000).toISOString());
+            await job();
+            expect(await t.value('select autopick from live_draft_seats where league_member_id = $1', [teams[1].id])).toBe(missed === 3);
+        }
+    });
+
+    it('the clock runs all night', async () => {
+        await setUp({ autodraft_start_at: '2026-12-29T04:29:00Z' }); // 11:30 PM Eastern
+        await t.setNow('2026-12-29T04:30:00Z');
+        await job();
+        const d = await draft();
+        expect(+d.turn_ends_at).toBeCloseTo(Date.parse('2026-12-29T04:30:00Z') + d.seconds * 1000, -4);
+    });
+
+    it('a pause keeps the time left, and a long one shortens the turns so it still ends on time', async () => {
+        await job();
+        await at(1);
+        await call(host, 'live_draft_pause', league.id, true);
+        expect((await draft()).paused_ms).toBeCloseTo(2 * HOUR, -4);
+        await at(24 * 5);
+        await call(host, 'live_draft_pause', league.id, false);
+        const d = await draft();
+        expect(d.seconds).toBeLessThan(5500);
+        expect(d.seconds).toBeGreaterThan(4500);
+    });
+
+    it('goes on by itself after the site was closed, and tells whoever is up the new time', async () => {
+        const admin = await addPlayer(t.db, 'Admin', { admin: true });
+        await job();
+        await say();
+        await at(1.55);
+        await say(); // the halfway reminder
+        await call(admin, 'set_site_closed', true);
+        expect((await draft()).paused_ms).not.toBeNull();
+        expect(await say()).toBeNull();
+        await at(5);
+        await call(admin, 'set_site_closed', false);
+        await job();
+        const d = await draft();
+        expect(d).toMatchObject({ n: 0, paused_ms: null, auto_paused: false });
+        expect(+d.turn_ends_at - Date.parse(START) - 5 * HOUR).toBeCloseTo(d.seconds * 1000, -4);
+        await at(6.6);
+        expect(await say()).toMatchObject({ kind: 'reminder', n: 0 });
+        // A pause by the host stays.
+        await call(host, 'live_draft_pause', league.id, true);
+        await job();
+        expect((await draft()).paused_ms).not.toBeNull();
+    });
+
+    it('only the host changes how it runs, and only before it starts', async () => {
+        await expect(call(teams[1].player, 'slow_draft_settings', league.id, false)).rejects.toThrow(/Only the league host/);
+        const view = await call(host, 'slow_draft_settings', league.id, false);
+        expect(view).toMatchObject({ slow: false });
+        await call(host, 'slow_draft_settings', league.id, true);
+        await job();
+        await expect(call(host, 'slow_draft_settings', league.id, true)).rejects.toThrow(/already started/);
+    });
+
+    it('a canceled one starts over, and can become an ordinary live draft', async () => {
+        await job();
+        await say();
+        for (let n = 0; n < 5; n++) await call(host, 'live_draft_pick', league.id, n, 10 + n);
+        await say();
+        await call(host, 'live_draft_pause', league.id, true);
+        await call(host, 'live_draft_cancel', league.id, 5);
+        await job();
+        expect(await draft()).toMatchObject({ phase: 'lobby', slow: false, finish_by: null, told_n: null });
+        expect(await say()).toBeNull();
+        // Starting again is news, not a pick taken back.
+        await call(host, 'live_draft_start', league.id);
+        expect(await say()).toMatchObject({ kind: 'turn', n: 0, started: true, undone: false, picks: [] });
+        await call(host, 'live_draft_pause', league.id, true);
+        await call(host, 'live_draft_cancel', league.id, 0);
+        expect(await call(host, 'slow_draft_settings', league.id, false)).toMatchObject({ slow: false, seconds: 60 });
+        expect(await call(host, 'live_draft_start', league.id)).toMatchObject({ slow: false, seconds: 60 });
+    });
+
+    it('an ordinary live draft is unchanged', async () => {
+        await setUp({ slow_draft: false });
+        await job();
+        expect(await draft()).toBeUndefined();
+        const view = await call(host, 'live_draft_start', league.id);
+        expect(view).toMatchObject({ seconds: 60, slow: false, finish_by: null });
+        await expect(call(host, 'live_draft_settings', league.id, null, null, 5000)).rejects.toThrow();
+    });
+});
+
+describe('what the bot says', () => {
+    it('mentions each turn once, with the picks since the last one', async () => {
+        await job();
+        const first = await say();
+        expect(first).toMatchObject({ kind: 'turn', n: 0, total: 80, started: true, picks: [], channel_id: 'chan' });
+        expect(first.up.discord_id).toBeTruthy();
+        expect(await say()).toBeNull();
+        await call(host, 'live_draft_pick', league.id, 0, 10);
+        await call(host, 'live_draft_pick', league.id, 1, 11);
+        const second = await say();
+        expect(second).toMatchObject({ kind: 'turn', n: 2, started: false, undone: false });
+        expect(second.picks).toHaveLength(2);
+    });
+
+    it('says when someone has two picks in a row', async () => {
+        await job();
+        for (let n = 0; n < 3; n++) await call(host, 'live_draft_pick', league.id, n, 10 + n);
+        expect((await say()).again).toBe(true);
+    });
+
+    it('reminds once, halfway through the turn', async () => {
+        await job();
+        await say();
+        await at(1.4);
+        expect(await say()).toBeNull();
+        await at(1.55);
+        expect(await say()).toMatchObject({ kind: 'reminder', picks: [] });
+        expect(await say()).toBeNull();
+    });
+
+    it('tags people at night too, because players are in different time zones', async () => {
+        await setUp({ autodraft_start_at: '2026-12-29T04:29:00Z' });
+        await t.setNow('2026-12-29T04:30:00Z');
+        await job();
+        await say();
+        await t.setNow('2026-12-29T05:30:00Z'); // 12:30 AM Eastern
+        await call(host, 'live_draft_pick', league.id, 0, 10);
+        expect(await say()).toMatchObject({ kind: 'turn', n: 1 });
+    });
+
+    it('skips teams on autopick, says who ran out of time, and says when it’s over', async () => {
+        await setUp({ roster_size: 5, draft_order: 'fixed' });
+        await job();
+        const order = (await draft()).team_ids.map(Number);
+        const team = (id: number) => teams.find((x) => x.id === id);
+        await say();
+        await call(team(order[1]).player, 'live_draft_set_autopick', league.id, true);
+        await t.setNow(new Date(Date.parse((await draft()).auto_at) + 11_000).toISOString());
+        await job();
+        const m = await say();
+        expect(m.n).toBe(2);
+        expect(m.picks.map((p: any) => p.timed_out)).toEqual([true, false]);
+        for (const id of order) await call(team(id).player, 'live_draft_set_autopick', league.id, true);
+        await t.setNow(new Date(Date.parse((await draft()).auto_at) + 11_000).toISOString());
+        await job();
+        expect(await say()).toMatchObject({ kind: 'done', n: 20 });
+        expect(await say()).toBeNull();
+    });
+
+    it('says it again after an undo, and later if Discord refused it', async () => {
+        await job();
+        await say();
+        await call(host, 'live_draft_pick', league.id, 0, 10);
+        const refused = await say();
+        await t.value('select slow_draft_not_said($1, $2)', [league.id, JSON.stringify(refused)]);
+        expect(await say()).toBeNull();
+        await at(0.1);
+        expect(await say()).toMatchObject({ n: 1, picks: [{ timed_out: false }] });
+        await call(host, 'live_draft_undo', league.id, 1);
+        expect(await say()).toBeNull(); // paused until the host resumes
+        await call(host, 'live_draft_pause', league.id, false);
+        expect(await say()).toMatchObject({ n: 0, undone: true, picks: [] });
+    });
+
+    it('makes a channel only for the host of a slow draft, and browsers can’t reach any of this', async () => {
+        const begin = (who: Person) => t.value('select discord_begin_channel($1, $2, true)', [league.id, who.id]);
+        await t.db.query('delete from league_discord where league_id = $1', [league.id]);
+        await expect(begin(teams[1].player)).rejects.toThrow(/Only the league host/);
+        expect(await begin(host)).toMatchObject({ slow: { seconds: expect.any(Number) }, discord: { status: 'closed', channel_id: null } });
+        // It counts toward the day's limit on new channels, like posting a league.
+        expect(Number(await t.value('select count(*) from league_discord_channels where league_id = $1', [league.id]))).toBe(1);
+        for (const sql of ['select live_draft_begin($1)', 'select slow_draft_next_message($1)', 'select slow_draft_tune($1)', 'select discord_begin_channel($1, null, true)']) {
+            await expect(t.as(host, sql, [league.id]), sql).rejects.toThrow(/permission denied/);
+        }
+    });
+});
+
+it('a league copy from before slow drafts still restores, as an ordinary live draft', async () => {
+    await setUp({ slow_draft: false });
+    await call(host, 'live_draft_start', league.id);
+    await t.db.query('select league_backups.take($1)', [league.id]);
+    await t.db.query(`update league_backups.copies set data = data #- '{leagues,0,slow_draft}' #- '{live_drafts,0,slow}'`);
+    await t.db.query('select league_backups.restore($1)', [league.id]);
+    await job();
+    expect((await draft())?.slow ?? false).toBe(false);
+});
+
+it('says nothing while the bot is switched off', async () => {
+    await job();
+    await t.db.query('update discord_settings set live_on = false, test_on = false');
+    expect(await say()).toBeNull();
+    await t.db.query('update discord_settings set live_on = true, test_on = true');
+    expect(await say()).toMatchObject({ kind: 'turn' });
+});

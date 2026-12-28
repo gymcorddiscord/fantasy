@@ -1,0 +1,14 @@
+/* Slow drafts: the time for each pick, worked out from the league's settings. */
+.sd-time { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-2); }
+.sd-time strong { font-size: 1.15rem; }
+.sd-time--no { border-color: var(--danger); }
+.sd-time--no strong { color: var(--danger); }
+/* A long turn needs the time it ends, not only a countdown. */
+.ld-clock--slow { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 1.45rem; white-space: nowrap; }
+.ld-clock--slow small { font-size: 0.8rem; font-weight: 500; color: var(--text-secondary); }
+.ld-sheettop .ld-clock--slow small { display: none; }
+/* Something the host has to sort out before a slow draft can work. */
+.ld-slowno { margin: 0; padding: 10px 12px; border-left: 3px solid var(--warning); border-radius: var(--radius-md); background: color-mix(in srgb, var(--warning) 14%, transparent); font-size: 0.92rem; }
+@media (max-width: 760px) {
+    .ld-clock--slow { font-size: 1.3rem; }
+}

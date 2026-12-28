@@ -86,6 +86,7 @@ export async function draftIsOn(userId: string): Promise<boolean> {
         .select('league_id, leagues!inner(autodraft_start_at)')
         .eq('user_id', userId)
         .eq('leagues.draft_style', 'live')
+        .not('leagues.slow_draft', 'is', true) // runs for days, and nobody waits on the page
         .is('leagues.autodraft_completed_at', null);
     if (error) throw error;
     const drafts = data.map((r: any) => ({ id: r.league_id as number, wait: r.leagues.autodraft_start_at ? Date.parse(r.leagues.autodraft_start_at) - now().getTime() : Infinity }));

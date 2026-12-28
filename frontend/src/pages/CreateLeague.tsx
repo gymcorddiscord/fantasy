@@ -1,6 +1,6 @@
 import { AnnounceCard, useAnnounceCardClosed } from '../components/AnnounceCard';
 import { DiscordPreview } from '../components/DiscordPreview';
-import { canAnnounce, useDiscordPosting } from '../lib/discord';
+import { canAnnounce, openLeagueChannel, useDiscordPosting } from '../lib/discord';
 import { previewPost } from '../lib/discordPreview';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
 import { startTransition, useEffect, useId, useRef, useState } from 'react';
@@ -38,6 +38,8 @@ import { FORMATS, formatName, LeagueFormat, placeChoices, PlacedBy, SIDE_NAME_MA
 import { LeagueIconList, LeagueIconRow } from '../components/LeagueIconPicker';
 import { ChoiceList } from '../components/ChoiceList';
 import '../styles/groups.css';
+import '../styles/slow-draft.css';
+import { planSlowDraft, SlowDraftTime } from '../components/SlowDraftTime';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, PoolLimit, useDraftPool, teamsFitting } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
@@ -76,10 +78,11 @@ export const WAIVER_PRIORITY_OPTIONS: { value: WaiverPriority; label: string }[]
     { value: 'reverse_fixed', label: 'Fixed: same every round' }
 ];
 
-/** 20 minutes from now for a live draft, 4 days for an autodraft, to the next 5 minutes and never past the deadline. */
-function defaultDraftStart(style: DraftStyle): Date {
+/** 20 minutes from now for a live draft, a day for a slow draft, 4 days for an autodraft, to the next 5 minutes and never past the deadline. */
+function defaultDraftStart(style: DraftStyle, slow: boolean): Date {
     const d = now();
-    if (style === 'live') d.setMinutes(d.getMinutes() + 20);
+    if (slow) d.setDate(d.getDate() + 1);
+    else if (style === 'live') d.setMinutes(d.getMinutes() + 20);
     else d.setDate(d.getDate() + 4);
     d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
     const latest = autodraftDeadline();
@@ -225,11 +228,13 @@ export function CreateLeague() {
     const [pickedDraftStyle, setDraftStyle] = useState<DraftStyle | null>(null);
     const autodraftClosed = season.now.getTime() >= autodraftDeadline().getTime();
     const draftStyle: DraftStyle = pickedDraftStyle ?? (LIVE_DRAFTS && !autodraftClosed ? 'live' : 'previously_drafted');
+    const [slowPicked, setSlowPicked] = useState(false);
+    const slow = slowPicked && draftStyle === 'live';
     const [draftOrder, setDraftOrder] = useState<DraftOrder>('snake');
     const [firstPick, setFirstPick] = useState<'joined' | 'random'>('random');
     // Null until the host picks a time, so the default follows the draft type and the clock.
     const [pickedDraftStart, setPickedDraftStart] = useState<Date | null>(null);
-    const autodraftStart = pickedDraftStart ?? defaultDraftStart(draftStyle);
+    const autodraftStart = pickedDraftStart ?? defaultDraftStart(draftStyle, slow);
 
     const [pickSeconds, setPickSeconds] = useState(DEFAULT_PICK_SECONDS);
     const [pickSecondsSaved, setPickSecondsSaved] = useState(true);
@@ -277,6 +282,8 @@ export function CreateLeague() {
     const autodraftTooLate = draftsOnSite && autodraftStart.getTime() > autodraftDeadline().getTime();
     const autodraftInPast = draftsOnSite && autodraftStart.getTime() <= season.now.getTime();
     const badDraftTime = autodraftTooLate || autodraftInPast;
+    const slowPlan = { start: autodraftStart, teams, rosterSize };
+    const slowFits = !slow || planSlowDraft(slowPlan).fits;
     const step0Valid =
         leagueName.trim().length > 0 &&
         (!hostPlaying || (teamName.trim().length > 0 && teamColors.length === 2));
@@ -322,7 +329,7 @@ export function CreateLeague() {
                 draftStyle,
                 draftOrder: draftsOnSite ? draftOrder : null,
                 autodraftStartAt: draftsOnSite ? autodraftStart : null,
-                pickSeconds: pickSeconds === DEFAULT_PICK_SECONDS ? null : pickSeconds,
+                pickSeconds: slow || pickSeconds === DEFAULT_PICK_SECONDS ? null : pickSeconds,
                 randomDraftOrder: draftsOnSite && firstPick === 'random',
                 tradeMode: tradeMode === 'both' ? 'waiver' : tradeMode,
                 manualInjuryTrades: tradeMode === 'both' || manualInjuryTrades,
@@ -338,10 +345,13 @@ export function CreateLeague() {
                 sideNames: format === 'versus' ? sides : null,
                 placedBy,
                 maxTeams: teams,
+                slowDraft: slow,
                 side: picksOwnSide ? mySide : null,
                 savedLeague
             });
             setCreatedLeague(result.league);
+            // The bot tags people there. If this fails, the draft page lets the host try again.
+            if (slow) openLeagueChannel(result.league.id).catch(() => {});
             setCreatedMembership(result.membership);
             setPickSecondsSaved(result.pickSecondsSaved);
             setCreated(true);
@@ -421,6 +431,7 @@ export function CreateLeague() {
         setCountScore(5);
         setDraftStyle(null);
         setDraftOrder('snake');
+        setSlowPicked(false);
         setFirstPick('random');
         setPickedDraftStart(null);
         setPickSeconds(DEFAULT_PICK_SECONDS);
@@ -531,7 +542,7 @@ export function CreateLeague() {
                                 <dd>
                                     {createdLeague.draftStyle === 'previously_drafted' || !createdLeague.autodraftStartAt
                                         ? 'We draft ourselves'
-                                        : `${createdLeague.draftStyle === 'live' ? 'Live draft' : 'Autodraft'}, ${formatWhen(createdLeague.autodraftStartAt)}`}
+                                        : `${createdLeague.slowDraft ? 'Slow draft, starts' : createdLeague.draftStyle === 'live' ? 'Live draft,' : 'Autodraft,'} ${formatWhen(createdLeague.autodraftStartAt)}`}
                                 </dd>
                             </div>
                             <div className="summary-card__row">
@@ -749,12 +760,28 @@ export function CreateLeague() {
                                     <div className="card-grid cl-choices">
                                         {LIVE_DRAFTS && (
                                             <ChoiceCard
-                                                selected={draftStyle === 'live'}
+                                                selected={draftStyle === 'live' && !slow}
                                                 icon={<ClockIcon size={22} />}
                                                 title="Live draft"
                                                 desc={autodraftClosed ? `Closed for this season. It had to be by ${formatLock(autodraftDeadline())}.` : 'Everyone comes to the site at the time you set and takes turns picking on a clock.'}
                                                 disabled={autodraftClosed}
-                                                onClick={() => setDraftStyle('live')}
+                                                onClick={() => {
+                                                    setDraftStyle('live');
+                                                    setSlowPicked(false);
+                                                }}
+                                            />
+                                        )}
+                                        {LIVE_DRAFTS && (
+                                            <ChoiceCard
+                                                selected={slow}
+                                                icon={<ChatIcon size={22} />}
+                                                title="Slow draft"
+                                                desc={autodraftClosed ? `Closed for this season. It had to be by ${formatLock(autodraftDeadline())}.` : 'Players get more time to pick, up to 12 hours. Our bot tags you on Discord when it’s your turn, and if you miss it, the site picks from your draft list.'}
+                                                disabled={autodraftClosed}
+                                                onClick={() => {
+                                                    setDraftStyle('live');
+                                                    setSlowPicked(true);
+                                                }}
                                             />
                                         )}
                                         <ChoiceCard
@@ -780,11 +807,14 @@ export function CreateLeague() {
 
                                     {draftsOnSite && (
                                         <>
-                                            <DateTimePicker label={`${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setPickedDraftStart} />
-                                            <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
+                                            <DateTimePicker label={slow ? `Slow draft starts (your time, ${zoneName(autodraftStart)})` : `${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setPickedDraftStart} />
+                                            {(!slow || badDraftTime) && (
+                                                <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
                                                 {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(autodraftDeadline())}.
-                                            </p>
-                                            {draftStyle === 'live' && (
+                                                </p>
+                                            )}
+                                            {slow && !badDraftTime && <SlowDraftTime plan={slowPlan} />}
+                                            {draftStyle === 'live' && !slow && (
                                                 <div className="toggle-block">
                                                     <Text size="caption" tone="secondary">
                                                         Time for each pick
@@ -830,7 +860,7 @@ export function CreateLeague() {
                                                     />
                                                     <Text size="caption" tone="secondary">
                                                         {firstPick === 'random'
-                                                            ? `The site draws the team order when ${draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}. You can change it in League settings.`
+                                                            ? `The site draws the team order when ${slow ? 'the draft starts' : draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}. You can change it in League settings.`
                                                             : 'Teams pick in the order they join. You can change it in League settings.'}
                                                     </Text>
                                                 </div>
@@ -961,7 +991,7 @@ export function CreateLeague() {
                                     {submitting ? 'Creating' : savedLeague ? 'Try again' : 'Create league'}
                                 </Button>
                             ) : (
-                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 1 && Boolean(sideError)) || (step === 3 && (badDraftTime || !poolCheck.ok || pasting))}>
+                                <Button onClick={goNext} disabled={(step === 0 && !step0Valid) || (step === 1 && Boolean(sideError)) || (step === 3 && (badDraftTime || !slowFits || !poolCheck.ok || pasting))}>
                                     Next →
                                 </Button>
                             )}

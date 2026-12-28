@@ -87,6 +87,9 @@ export const postLeague = (leagueId: number, p: LeaguePost) => callBot({ action:
 
 export const removePost = (leagueId: number) => callBot({ action: 'remove', leagueId });
 
+/** Makes the private channel a slow draft needs, if the league doesn't have one. */
+export const openLeagueChannel = (leagueId: number) => callBot({ action: 'channel', leagueId });
+
 /** After someone joins or leaves, or the rules change: the bot updates the post and the league's channel. Never holds up the page. */
 export function syncDiscord(leagueId: number): void {
     callBot({ action: 'sync', leagueId }).catch(() => {});

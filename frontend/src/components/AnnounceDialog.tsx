@@ -82,8 +82,8 @@ export function AnnounceDialog({
     useEffect(() => {
         mostTeams(league).then(setMost, () => {});
     }, [league]);
-    // Only asked while there's no channel, so a post that's up without one means the host said no.
-    const [channel, setChannel] = useState(kept?.channel ?? !isUp);
+    // Only asked while there's no channel, so a post that's up without one means the host said no. A slow draft always gets one.
+    const [channel, setChannel] = useState(league.slowDraft || (kept?.channel ?? !isUp));
     // The site knows the draft time, unless the league drafts somewhere else.
     const draftsElsewhere = league.draftStyle === 'previously_drafted';
     const [hasDraftTime, setHasDraftTime] = useState(kept?.hasDraftTime ?? (discord?.draftAt ? 'Pick a time' : 'Not set yet'));
@@ -267,7 +267,7 @@ export function AnnounceDialog({
                             onChange={(v) => setTeams(v.replace(/\D/g, '').slice(0, 2))}
                             error={teams && !teamsOk && evenOnly && total % 2 === 1 && total >= fewest && total <= most ? `${formatName(league.format)} needs an even number of teams.` : teams && !teamsOk ? `${fewest > most ? `There's no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
                         />
-                        {!discord?.channelId && (
+                        {!discord?.channelId && !league.slowDraft && (
                             <label className="ls-check">
                                 <input type="checkbox" checked={channel} onChange={(e) => setChannel(e.target.checked)} />
                                 <span>

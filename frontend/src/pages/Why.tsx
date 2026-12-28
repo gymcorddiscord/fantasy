@@ -126,6 +126,11 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
                           title: 'Live draft',
                           text: 'Take turns picking on a clock. You can practice first, and autopick covers for you if you can’t be there.',
                       },
+                      {
+                          icon: 'live' as const,
+                          title: 'Slow draft',
+                          text: 'No time when everyone is free? Take turns over several days. The bot tags you on Discord when you’re up.',
+                      },
                   ]
                 : []),
             {

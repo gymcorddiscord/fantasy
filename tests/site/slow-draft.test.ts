@@ -1,0 +1,118 @@
+import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
+import { expect, fitsAcross, test } from './fixtures';
+
+test.use({ moment: 'preseason' });
+
+/** The site asks the bot for a channel. Nothing here reaches Discord. */
+const bot = async (page: any) => {
+    const asked: any[] = [];
+    await page.route('**/functions/v1/discord-league', (route: any) => {
+        asked.push(route.request().postDataJSON());
+        return route.fulfill({ json: { ok: true } });
+    });
+    return asked;
+};
+const slow = { draft_style: 'live', slow_draft: true, draft_order: 'fixed', random_draft_order: false, roster_size: 20, up_count: 10, count_score: 5 };
+
+test('a host starts a slow draft league and sees the time for each pick', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    const asked = await bot(page);
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    const wizard = page.getByRole('dialog');
+    await wizard.getByLabel('League name').fill('Tuesday Tumblers');
+    await wizard.getByLabel('Team name').fill('Host Hawks');
+    await wizard.getByRole('button', { name: 'Blue' }).click();
+    await wizard.getByRole('button', { name: 'White' }).click();
+    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    await wizard.getByRole('button', { name: /^Slow draft/ }).click();
+
+    const time = wizard.locator('.sd-time');
+    await expect(time).toContainText(/No more than .+ per pick/);
+    await expect(time).toContainText('8 teams with 20 gymnasts each is 160 picks');
+    await expect(wizard.getByText('Time for each pick')).toHaveCount(0);
+
+    // More teams means less time for each pick.
+    const setTeams = async (n: string) => {
+        for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /Back/ }).click();
+        const teams = wizard.getByRole('textbox', { name: /^Teams/ });
+        await teams.fill(n);
+        await teams.blur();
+        for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    };
+    await setTeams('50');
+    await expect(time).toContainText('No more than 12m per pick');
+    await setTeams('10');
+    await expect(time).toContainText('10 teams');
+    await wizard.getByRole('button', { name: /^Next/ }).click();
+    await wizard.getByRole('button', { name: /^Create/ }).click();
+    await expect(page.getByRole('heading', { name: 'Tuesday Tumblers is ready' })).toBeVisible();
+
+    const { rows } = await db.query('select id, draft_style, slow_draft, max_teams from leagues where commissioner_id = $1', [host.id]);
+    expect(rows[0]).toMatchObject({ draft_style: 'live', slow_draft: true, max_teams: 10 });
+    await expect.poll(() => asked).toContainEqual({ action: 'channel', leagueId: Number(rows[0].id) });
+});
+
+test('the link from Discord opens your own draft page, ready to pick', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...slow, autodraft_start_at: '2026-12-28T17:30:00Z' });
+    const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+    await db.query(`insert into league_discord (league_id, status, channel_id, guild_id) values ($1, 'closed', '9', '1')`, [league.id]);
+    const picks = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);
+
+    // Before it starts, nobody is asked to wait there.
+    const hana = await visit(`/league/${league.id}/draft`, league.host.player);
+    await expect(hana.getByRole('heading', { name: 'Slow draft' })).toBeVisible();
+    await expect(hana.getByRole('link', { name: 'Open your league’s channel' })).toHaveAttribute('href', 'https://discord.com/channels/1/9');
+    await expect(hana.getByText(/players are here/)).toHaveCount(0);
+    await fitsAcross(hana);
+    await hana.getByRole('button', { name: 'Start early' }).click();
+    await hana.getByRole('button', { name: 'Start now' }).click();
+
+    const clock = hana.getByRole('region', { name: 'On the clock' });
+    await expect(clock.getByText('Your pick')).toBeVisible();
+    await expect(clock).toContainText(/until/);
+    await hana.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first().click();
+    await hana.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
+    await expect.poll(picks).toBe(1);
+
+    const jo = await visit(`/league/${league.id}/draft`, other.player);
+    await expect(jo).toHaveURL(new RegExp(`/leagues/${other.id}/draft`));
+    await expect(jo.getByRole('region', { name: 'On the clock' }).getByText('Your pick')).toBeVisible();
+    await fitsAcross(jo);
+    await jo.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first().click();
+    await jo.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
+    await expect.poll(picks).toBe(2);
+});
+
+test('a slow draft without a channel tells the host, who can make one', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...slow, autodraft_start_at: '2026-12-29T17:00:00Z' });
+    const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    const asked = await bot(page);
+    await page.getByRole('button', { name: 'Make the channel' }).click();
+    await expect.poll(() => asked).toEqual([{ action: 'channel', leagueId: league.id }]);
+    const jo = await visit(`/leagues/${other.id}/draft`, other.player);
+    await expect(jo.getByRole('heading', { name: 'Slow draft' })).toBeVisible();
+    await expect(jo.getByRole('button', { name: 'Make the channel' })).toHaveCount(0);
+});
+
+test('alone in a slow draft league, the host can make it a live draft and draft alone', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const league = await addLeague(db, host, { ...slow, autodraft_start_at: null });
+    const page = await visit(`/leagues/${league.host.id}/draft-list`, host);
+    await bot(page);
+    await expect(page.getByText("You're the only one in this league.")).toBeVisible();
+    await fitsAcross(page);
+    await page.getByRole('button', { name: 'Make it a live draft' }).click();
+    await expect(page.getByRole('button', { name: 'Draft by myself' })).toBeVisible();
+});
+
+test('too little time left: the host can make it a live draft', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...slow, autodraft_start_at: '2027-01-07T15:00:00Z' });
+    await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await expect(page.getByText('There isn’t enough time left.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start early' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Make it a live draft' }).click();
+    await expect(page.getByRole('heading', { name: 'Players here' })).toBeVisible();
+});

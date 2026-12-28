@@ -1,7 +1,7 @@
 import { beforeAll, expect, test, vi } from 'vitest';
 import { calendarFile, draftEntry, googleCalendarUrl, liveDraftLength } from '../../frontend/src/lib/calendar';
 
-const league = { id: 7, name: 'Beam, Queens; & Co', draftStyle: 'live' as const, maxTeams: 8, rosterSize: 20 };
+const league = { id: 7, name: 'Beam, Queens; & Co', draftStyle: 'live' as const, slowDraft: false, maxTeams: 8, rosterSize: 20 };
 const start = Date.UTC(2027, 0, 5, 1, 0);
 const minutes = (e: { start: Date; end: Date }) => (e.end.getTime() - e.start.getTime()) / 60_000;
 
@@ -51,4 +51,11 @@ test('Google gets the same times, and Android phones open the app or fall back t
     expect(intent).toMatch(/^intent:\/\/calendar\.google\.com\/.*#Intent;scheme=https;/);
     expect(intent.match(/#/g)).toHaveLength(1);
     expect(decodeURIComponent(intent.match(/browser_fallback_url=([^;]*);end$/)![1])).toBe(googleCalendarUrl(e, false));
+});
+
+test('a slow draft only marks its start, because nobody has to be there', () => {
+    const e = draftEntry({ ...league, slowDraft: true }, start, { live: { teams: 8, seconds: 5400 } });
+    expect(minutes(e)).toBe(15);
+    expect(e.title).toBe('Slow draft starts: Beam, Queens; & Co');
+    expect(e.details).toContain('The bot tags you');
 });
