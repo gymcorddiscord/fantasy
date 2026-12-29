@@ -13,7 +13,7 @@ test('an invite link shows the league’s rules before joining, with nothing to 
     const page = await visit(`/join/${league.join_code}`, jo);
     const numbers = page.getByRole('region', { name: 'League at a glance' });
     await expect(numbers).toContainText('20gymnasts per team10go up on each event5best scores count');
-    for (const text of [/^Live draft\./, /Mon, Jan 4|Tue, Jan 5/, '1 of 8 spots taken', /^You can claim gymnasts|need the league host’s OK/, /^Week 1 is practice/, 'A team with no lineup 3 weeks in a row is removed.', 'Be nice in the channel.', 'Leap year'])
+    for (const text of [/^Live draft\./, /Mon, Jan 4|Tue, Jan 5/, '1 of 8 spots taken', /^You can add gymnasts|need the league host’s OK/, /^Week 1 is practice/, 'A team with no lineup 3 weeks in a row is removed.', 'Be nice in the channel.', 'Leap year'])
         await expect(page.locator('.join-rules dd').filter({ hasText: text })).toBeVisible();
     await expect(page.getByText('Each week you put up to 10 gymnasts up on each event, and your 5 best scores on each one count.')).toBeVisible();
     // The numbers and the type of draft are there without scrolling.

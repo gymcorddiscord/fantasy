@@ -93,14 +93,14 @@ export const rankRoom = (count: number) => ({ '--digits': Math.max(2, String(cou
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 
 /** A gymnast's place in the list. Tap it to type a new one. */
-export function RankNumber({ rank, count, name, onMove }: { rank: number; count: () => number; name: string; onMove: (to: number, byKeyboard: boolean) => void }) {
+export function RankNumber({ rank, first = 1, count, name, onMove }: { rank: number; /** The list's first number, when it carries on from another one. */ first?: number; count: () => number; name: string; onMove: (to: number, byKeyboard: boolean) => void }) {
     const [draft, setDraft] = useState<string | null>(null);
     // After the keyboard closes the box without a move, focus goes back to the number.
     const refocusRef = useRef(false);
 
     function commit(byKeyboard: boolean) {
         const typed = parseInt(draft ?? '', 10);
-        const to = Number.isNaN(typed) ? rank : Math.min(count(), Math.max(1, typed));
+        const to = Number.isNaN(typed) ? rank : Math.min(count(), Math.max(first, typed));
         refocusRef.current = byKeyboard && to === rank;
         setDraft(null);
         if (to !== rank) onMove(to, byKeyboard);
@@ -121,7 +121,7 @@ export function RankNumber({ rank, count, name, onMove }: { rank: number; count:
             enterKeyHint="done"
             maxLength={4}
             autoFocus
-            aria-label={`New spot for ${name}, 1 to ${count()}`}
+            aria-label={`New spot for ${name}, ${first} to ${count()}`}
             value={draft}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}

@@ -10,7 +10,7 @@ import { SLOW_DRAFT } from './slowDraft';
  * out from the season calendar, so they show in the reader's own time zone.
  *
  * Answers that repeat rules set elsewhere:
- *  - "Changing your team": trade choices and when claims open (lib/trades.ts, CreateLeague.tsx).
+ *  - "Changing your team": trade choices and when trade lists open (lib/trades.ts, CreateLeague.tsx).
  *  - "Scores": when the Road to Nationals loader runs (database job gymcord-rtn-nightly).
  *  - "What if I miss the live draft?": autopick rules (LiveDraft.tsx).
  *  - "Can we draft before the league is full?": live_draft_start and join_league in the database.
@@ -28,6 +28,8 @@ export interface Question {
     a: ReactNode;
     /** Words people may search for that aren't in the question. */
     also?: string;
+    /** For links that open this question: #/faq?open=waivers */
+    id?: string;
 }
 
 export interface QuestionGroup {
@@ -316,13 +318,13 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             </p>
                             <p>After Week 1 locks, it depends on your league. A league can use the waiver wire, host-approved trades or both. League info, in your league’s menu, says what yours does.</p>
                             <ul>
-                                <li><strong>Waiver wire:</strong> you claim gymnasts from the draft pool, which is everyone your league can draft who’s not on a team.</li>
+                                <li><strong>Waiver wire:</strong> you list the gymnasts you want from the draft pool, which is everyone your league can draft who’s not on a team.</li>
                                 <li><strong>Host-approved trades:</strong> you ask the league host to swap one of your gymnasts for someone in the draft pool.</li>
                                 <li><strong>No trades:</strong> you keep the same team all season.</li>
                             </ul>
                             <p>In a Duel league with trades, partners can also swap gymnasts with each other, unless the league host turns that off.</p>
                             <p>
-                                Trade requests open when Week 1 locks. Waivers start in the week your league host picked: if that’s Week 3, claims open when Week 2 locks.
+                                Trade requests open when Week 1 locks. Waivers start in the week your league host picked: if that’s Week 3, you can start your trade list when Week 2 locks.
                             </p>
                         </>
                     )
@@ -345,18 +347,20 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     )
                 },
                 {
-                    q: 'How do waivers work?',
+                    id: 'waivers',
+                    q: 'How do waiver wire trades work?',
+                    also: 'waivers claim claims list priority',
                     a: (
                         <>
                             <p>
-                                On Trades, pick the gymnast you want and who you’d drop for her. If your roster has room, you don’t have to drop anyone. If you make several claims, put the one you
-                                want most first.
+                                On Trades, pick the gymnasts you want and who you’d drop for them. The site lists every trade that could happen, and you put the ones you want most first. If your roster
+                                has room, you don’t have to drop anyone.
                             </p>
                             <p>
-                                Claims are settled once a week, at 11:59 PM Eastern time on the day your league host chose, or earlier if the host runs them. The team lowest in the standings goes
-                                first. If nobody has a season total yet, the last team in the draft order goes first.
+                                Trade lists are settled once a week, at 11:59 PM Eastern time on the day your league host chose, or earlier if the host runs them. The team lowest in the standings goes
+                                first, and each team gets one trade per turn. If nobody has a season total yet, the last team in the draft order goes first.
                             </p>
-                            <p>Other teams can’t see your claims. Your league host can see how many you have, but not who they’re for.</p>
+                            <p>Other teams can’t see your list. Your league host can see how many trades are on it, but not who they’re for.</p>
                         </>
                     )
                 },
@@ -368,7 +372,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'What can I do if my gymnast gets hurt?',
                     a: (
                         <p>
-                            Take her out of any week that hasn’t locked. To replace her, claim someone on waivers or ask your league host for a swap, whichever your league allows. Injury
+                            Take her out of any week that hasn’t locked. To replace her, add someone on the waiver wire or ask your league host for a swap, whichever your league allows. Injury
                             icons are updated by hand, so they can be behind the news.
                         </p>
                     )
@@ -516,7 +520,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     also: 'delete account',
                     a: (
                         <>
-                            <p>Some of it. Other players can’t see your email address, your draft list, your waiver claims before they’re settled, or your lineup before it locks.</p>
+                            <p>Some of it. Other players can’t see your email address, your draft list, your trade list before waivers run, or your lineup before it locks.</p>
                             <p>
                                 Your Discord name, team name, leagues, roster and locked lineups aren’t private, so don’t put anything personal in a team name. To have your data
                                 deleted, message an admin in the Gymcord Discord. {TERMS} lists everything we store.

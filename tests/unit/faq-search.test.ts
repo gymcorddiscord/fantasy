@@ -12,7 +12,8 @@ const FORGOT = 'What if I forget to set a lineup?';
 
 describe('searching the FAQ', () => {
     it.each([
-        ['waivers', 'How do waivers work?'],
+        ['waivers', 'How do waiver wire trades work?'],
+        ['claims', 'How do waiver wire trades work?'],
         ['When do lineups lock?', 'When do lineups lock?'],
         ['lock time', 'When do lineups lock?'],
         ['tiebreaker', 'What happens if teams tie?'],

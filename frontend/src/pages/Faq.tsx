@@ -1,6 +1,6 @@
 import { SearchBar } from 'gymcord-design-system';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { faqGroups, Question } from '../lib/faq';
 import { searchFaq } from '../lib/faqSearch';
 import { useSeason } from '../lib/SeasonContext';
@@ -9,6 +9,8 @@ export function Faq() {
     const season = useSeason();
     const [query, setQuery] = useState('');
     const groups = faqGroups(season);
+    /** A link can open one question: #/faq?open=waivers */
+    const asked = useSearchParams()[0].get('open');
     const searching = query.trim() !== '';
     const found = searching ? searchFaq(groups, query) : [];
 
@@ -28,7 +30,7 @@ export function Faq() {
                         <section key={group.title}>
                             <h2 className="faq__group">{group.title}</h2>
                             {group.items.map((item) => (
-                                <Item key={item.q} item={item} />
+                                <Item key={item.q} item={item} asked={item.id !== undefined && item.id === asked} />
                             ))}
                         </section>
                     ))}
@@ -49,9 +51,13 @@ export function Faq() {
     );
 }
 
-function Item({ item, open = false }: { item: Question; open?: boolean }) {
+function Item({ item, open = false, asked = false }: { item: Question; open?: boolean; /** Someone followed a link to it. */ asked?: boolean }) {
+    const ref = useRef<HTMLDetailsElement>(null);
+    useEffect(() => {
+        if (asked) ref.current?.scrollIntoView({ block: 'center' });
+    }, []);
     return (
-        <details className="cl-more faq__item" open={open}>
+        <details ref={ref} className="cl-more faq__item" open={open || asked}>
             <summary>{item.q}</summary>
             <div className="faq__answer">{item.a}</div>
         </details>

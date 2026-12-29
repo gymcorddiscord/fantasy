@@ -390,7 +390,7 @@ export function LeagueSettingsDialog({
                             </label>
                         )}
                         {league.tradeMode === 'waiver' && !usesWaivers && (
-                            <p className="ls-warn">If you turn off the waiver wire, every pending claim is canceled.</p>
+                            <p className="ls-warn">If you turn off the waiver wire, everyone’s trade list is cleared.</p>
                         )}
                         {!takesRequests && tradeRequestsOpen(league) && (
                             <p className="ls-warn">Trade requests you haven't answered are canceled.</p>
@@ -412,7 +412,7 @@ export function LeagueSettingsDialog({
                             {tradeMode === 'waiver'
                                 ? 'You can also move gymnasts yourself, from the Host tab in Trades.'
                                 : tradeMode === 'both'
-                                ? 'Teams can also ask you for a swap for any reason. Approve or decline them on the Host tab in Trades. An approved swap happens right away, before any waiver claim for the same gymnast.'
+                                ? 'Teams can also ask you for a swap for any reason. Approve or decline them on the Host tab in Trades. An approved swap happens right away, before any waiver wire trade for the same gymnast.'
                                 : tradeMode === 'none'
                                 ? `${noTradesLockText(league.draftStyle, placeholders)}. You can still move a gymnast yourself, to fix a mistake, from the Host tab in Trades.`
                                 : 'Teams ask you for swaps with the draft pool. Approve or decline them on the Host tab in Trades.'}

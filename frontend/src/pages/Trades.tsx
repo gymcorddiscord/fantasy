@@ -17,7 +17,6 @@ import {
     commissionerMove,
     fetchHistory,
     fetchMyClaims,
-    fileClaim,
     lastWaiverRun,
     LastRun,
     nextWaiverRun,
@@ -48,6 +47,8 @@ function hostsHere(m: LeagueMembership, user: Pick<User, 'id' | 'role'> | null):
 
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
 export const ContribContext = createContext<Map<number, number>>(new Map());
+import { LIST_LIMIT, results } from '../lib/tradeList';
+import { TradeListDialog } from './TradeListDialog';
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { DraftIcon } from '../components/DraftIcons';
 import { injuryLabel } from '../lib/injury';
@@ -448,7 +449,7 @@ export function Trades() {
                     <section className="tr-card tr-empty">
                         <h2>Waivers start in Week {league.waiverStartWeek}</h2>
                         <p>
-                            You can put in claims once Week {league.waiverStartWeek - 1} locks, {formatLock(claimsOpenAt)}.
+                            You can start your trade list once Week {league.waiverStartWeek - 1} locks, {formatLock(claimsOpenAt)}.
                             {nextRun && ` The first waivers run ${formatLock(nextRun)}.`}
                         </p>
                     </section>
@@ -500,15 +501,15 @@ export function Trades() {
             )}
 
             {claimOpen && (
-                <ClaimDialog
+                <TradeListDialog
                     membership={membership}
                     myRoster={myRoster}
                     rostered={rostered}
-                    nextRank={claims.pending.length + 1}
+                    saved={claims.pending}
                     onClose={() => setClaimOpen(false)}
-                    onFiled={() => {
+                    onSubmitted={() => {
                         setClaimOpen(false);
-                        toast('Claim saved', 'success');
+                        toast('Trade list submitted', 'success');
                         refresh();
                     }}
                 />
@@ -563,6 +564,7 @@ function WaiverPanel({
     const [editing, setEditing] = useState<WaiverClaim | null>(null);
     const myPos = order.indexOf(membership.id);
     const pending = claims.pending;
+    const recent = useMemo(() => results(claims.recent).slice(0, 12), [claims.recent]);
 
     async function move(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -584,7 +586,7 @@ function WaiverPanel({
         setBusy(c.id);
         try {
             await cancelClaim(c.id);
-            toast('Claim canceled');
+            toast('Trade removed');
             onChanged();
         } catch (e) {
             toast(tradeErrorMessage(e), 'warning');
@@ -621,28 +623,29 @@ function WaiverPanel({
                     })}
                 </div>
                 <p className="tr-fine">
-                    If two teams claim the same gymnast, the team higher in line gets her. Each team can win one claim per round, starting
-                    with its first choice. {PRIORITY_NOTE[membership.league.waiverPriority ?? 'reverse_fixed']}
+                    If two teams want the same gymnast, the team higher in line gets her. Each team gets one trade per round, starting
+                    from the top of its list. {PRIORITY_NOTE[membership.league.waiverPriority ?? 'reverse_fixed']}
                 </p>
             </details>
 
             <section className="tr-card tr-claims">
                 <div className="tr-card__head">
                     <div>
-                        <h2>Your claims</h2>
+                        <h2>Your trade list</h2>
                         {nextRun && (
                             <p className="tr-fine tr-eff">
                                 {effectiveWeek(nextRun) > lastWeek
-                                    ? 'Waivers run after the last lineups lock, so new claims won’t count this season.'
+                                    ? 'Waivers run after the last lineups lock, so new trades won’t count this season.'
                                     : `Gymnasts you win can go in your Week ${effectiveWeek(nextRun)} lineup.`}
                             </p>
                         )}
                     </div>
-                    <Button onClick={onNew}>New claim</Button>
+                    <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>Add trades</Button>
                 </div>
+                {pending.length >= LIST_LIMIT && <p className="tr-fine">Your list is full at {LIST_LIMIT} trades. Remove one to add another.</p>}
                 {pending.length === 0 ? (
                     <p className="tr-muted">
-                        No claims yet. A claim asks for a gymnast from the draft pool, and who you'd drop for her. Nothing changes until waivers run{order.length > 1 && ', and other teams can\'t see your claims'}.
+                        No trades on your list yet. Choose gymnasts you want from the draft pool and who you’d drop for them. Your roster won’t change until waivers run{order.length > 1 && ', and other teams can’t see your list'}.
                     </p>
                 ) : (
                     <ol className="tr-claim-list">
@@ -656,13 +659,13 @@ function WaiverPanel({
                                         <span className="tr-sign tr-sign--add" aria-label="Add">
                                             +
                                         </span>
-                                        <GymnastLine g={c.add} onOpen={onOpen} />
+                                        <GymnastLine g={c.add} injuryIcon onOpen={onOpen} />
                                     </div>
                                     <div className="tr-claim__row tr-claim__row--drop">
                                         <span className="tr-sign tr-sign--drop" aria-label="Drop">
                                             −
                                         </span>
-                                        {c.drop ? <GymnastLine g={c.drop} onOpen={onOpen} /> : <span className="tr-muted">Open roster spot</span>}
+                                        {c.drop ? <GymnastLine g={c.drop} injuryIcon onOpen={onOpen} /> : <span className="tr-muted">Nobody (open spot)</span>}
                                     </div>
                                 </div>
                                 <div className="tr-claim__actions">
@@ -682,7 +685,7 @@ function WaiverPanel({
                                         Change drop
                                     </button>
                                     <button type="button" className="tr-text-btn tr-text-btn--danger" disabled={busy !== null} onClick={() => cancel(c)}>
-                                        Cancel claim
+                                        Remove
                                     </button>
                                 </div>
                             </li>
@@ -691,11 +694,11 @@ function WaiverPanel({
                 )}
             </section>
 
-            {claims.recent.length > 0 && (
+            {recent.length > 0 && (
                 <section className="tr-card">
                     <h2 className="tr-h2">Recent results</h2>
                     <ul className="tr-results">
-                        {claims.recent.map((c) => (
+                        {recent.map((c) => (
                             <li key={c.id}>
                                 <span className={`tr-chip tr-chip--${c.status}`}>{c.status === 'won' ? 'Won' : c.status === 'lost' ? 'Lost' : 'Not possible'}</span>
                                 <span>
@@ -705,7 +708,7 @@ function WaiverPanel({
                                 {c.status === 'won' ? (
                                     <span className="tr-muted tr-results__why">Counts from Week {effectiveWeek(c.updatedAt)}</span>
                                 ) : (
-                                    c.resultNote && <span className="tr-muted tr-results__why">{c.resultNote}</span>
+                                    c.note && <span className="tr-muted tr-results__why">{c.note}</span>
                                 )}
                             </li>
                         ))}
@@ -726,7 +729,7 @@ function WaiverPanel({
                         try {
                             await updateClaim(editing.id, { drop_gymnast_id: dropId });
                             setEditing(null);
-                            toast('Claim updated', 'success');
+                            toast('Trade updated', 'success');
                             onChanged();
                         } catch (e) {
                             toast(tradeErrorMessage(e), 'warning');
@@ -1203,8 +1206,8 @@ function DropList({ roster, canSkip, placeholders, value, onChange, onOpen }: { 
     );
 }
 
-/** The two steps of a claim or request. Tap either to go there; the second opens once someone is chosen. */
-export function ClaimSteps({ step, second, ready, onStep }: { step: 1 | 2; second: string; ready: boolean; onStep: (step: 1 | 2) => void }) {
+/** The two steps of a trade request. Tap either to go there; the second opens once someone is chosen. */
+export function RequestSteps({ step, second, ready, onStep }: { step: 1 | 2; second: string; ready: boolean; onStep: (step: 1 | 2) => void }) {
     return (
         <div className="tr-steps" role="group" aria-label="Steps">
             <button type="button" className={step === 1 ? 'on' : undefined} aria-current={step === 1 ? 'step' : undefined} onClick={() => onStep(1)}>
@@ -1214,117 +1217,6 @@ export function ClaimSteps({ step, second, ready, onStep }: { step: 1 | 2; secon
                 <span>2 {second}</span>
             </button>
         </div>
-    );
-}
-
-function ClaimDialog({
-    membership,
-    myRoster,
-    rostered,
-    nextRank,
-    onClose,
-    onFiled
-}: {
-    membership: LeagueMembership;
-    myRoster: Gymnast[];
-    rostered: Map<number, number>;
-    nextRank: number;
-    onClose: () => void;
-    onFiled: () => void;
-}) {
-    const [step, setStep] = useState<1 | 2>(1);
-    const stats = useGymnastSheet();
-    const feedback = useDialogFeedback('waiver claim');
-    const myPool = usePoolFor(membership.league.poolLimit, membership.leagueId, membership.userId);
-    useEffect(() => {
-        document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
-    }, [step]);
-    const [add, setAdd] = useState<Gymnast | null>(null);
-    const mate = add ? schoolmate(membership.league.poolLimit, add, myRoster) : undefined;
-    const [picked, setDrop] = useState<number | null>(null);
-    const drop = mate?.id ?? picked;
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const canSkip = !mate && myRoster.length < membership.league.rosterSize;
-    const dropG = myRoster.find((g) => g.id === drop) ?? null;
-
-    async function submit() {
-        if (!add) return;
-        setBusy(true);
-        setError(null);
-        try {
-            await fileClaim(membership.leagueId, membership.id, add.id, drop, nextRank);
-            onFiled();
-        } catch (e) {
-            setError(tradeErrorMessage(e));
-            setBusy(false);
-        }
-    }
-
-    return (
-        <>
-        <Dialog
-            open
-            size="lg"
-            onClose={feedback.under(stats.under(onClose))}
-            title={step === 1 ? 'Who do you want?' : 'Who would you drop?'}
-            actions={
-                <>
-                    {feedback.button}
-                    {step === 1 ? (
-                        <>
-                            <Button variant="tertiary" onClick={onClose}>
-                                Cancel
-                            </Button>
-                            <Button disabled={!add} onClick={() => setStep(2)}>
-                                Next
-                            </Button>
-                        </>
-                    ) : (
-                        <>
-                            <Button variant="tertiary" onClick={() => setStep(1)}>
-                                Back
-                            </Button>
-                            <Button disabled={busy || (drop === null && !canSkip)} onClick={submit}>
-                                {busy ? 'Saving' : 'Make claim'}
-                            </Button>
-                        </>
-                    )}
-                </>
-            }
-        >
-            <ClaimSteps step={step} second="Drop" ready={Boolean(add)} onStep={setStep} />
-            {/* Kept in place so a search or filter is still there when you come back. */}
-            <div hidden={step !== 1}>
-                <FreeAgentPicker rostered={rostered} poolLimit={myPool} selected={new Set(add ? [add.id] : [])} onToggle={(g) => setAdd((cur) => (cur?.id === g.id ? null : g))} onOpen={stats.open} />
-            </div>
-            {step === 2 && (
-                <>
-                    <div className="tr-swap">
-                        <div className="tr-swap__side tr-swap__side--add">
-                            <span className="tr-kicker">Add</span>
-                            {add && <GymnastLine g={add} />}
-                        </div>
-                        <span className="tr-swap__arrow" aria-hidden="true">
-                            ⇄
-                        </span>
-                        <div className="tr-swap__side tr-swap__side--drop">
-                            <span className="tr-kicker">Drop</span>
-                            {dropG ? <GymnastLine g={dropG} /> : <span className="tr-muted">{canSkip ? (membership.league.placeholders ? 'Placeholder' : 'Open spot') : 'Pick someone below'}</span>}
-                        </div>
-                    </div>
-                    {mate && <SameSchool mate={mate} />}
-                    <DropList roster={mate ? [mate] : myRoster} canSkip={canSkip} placeholders={membership.league.placeholders} value={drop} onChange={setDrop} onOpen={stats.open} />
-                    <p className="tr-fine">
-                        {nextRank > 1 ? `This will be your number ${nextRank} choice. You can reorder your claims later. ` : ''}Your roster only changes if you win the claim.
-                    </p>
-                    {error && <p className="tr-error">{error}</p>}
-                </>
-            )}
-        </Dialog>
-        {stats.sheet}
-        {feedback.form}
-        </>
     );
 }
 
@@ -1553,7 +1445,7 @@ function CommishPanel({
         try {
             const r = await processWaiversNow(league.id, requestId.current);
             toast(
-                r.repeat ? 'Those waivers already ran.' : r.awarded === 0 ? 'Waivers ran. Nobody won a claim.' : `Waivers ran. ${r.awarded} claim${r.awarded === 1 ? '' : 's'} won.`,
+                r.repeat ? 'Those waivers already ran.' : r.awarded === 0 ? 'Waivers ran. No trades went through.' : `Waivers ran. ${r.awarded} trade${r.awarded === 1 ? '' : 's'} went through.`,
                 'success'
             );
             setConfirm(false);
@@ -1582,7 +1474,7 @@ function CommishPanel({
             {league.tradeMode === 'waiver' && phase !== 'postseason' && !waiversOpen && (
                 <section className="tr-card">
                     <h2 className="tr-h2">Waivers</h2>
-                    <p className="tr-muted">Claims open when Week {league.waiverStartWeek - 1} locks, {formatLock(waiversOpenAt(league, season))}.</p>
+                    <p className="tr-muted">Trade lists open when Week {league.waiverStartWeek - 1} locks, {formatLock(waiversOpenAt(league, season))}.</p>
                 </section>
             )}
             {league.tradeMode === 'waiver' && phase !== 'postseason' && waiversOpen && (
@@ -1600,9 +1492,9 @@ function CommishPanel({
                         </Button>
                     </div>
                     <p className="tr-muted">
-                        {totalPending} pending claim{totalPending === 1 ? '' : 's'}.{' '}
+                        {totalPending} trade{totalPending === 1 ? ' is' : 's are'} waiting.{' '}
                         {last?.finishedAt
-                            ? `Last run ${formatWhen(last.finishedAt)}${last.manual ? ' by the league host' : ''}: ${last.awarded} won.`
+                            ? `${last.manual ? 'The league host last ran waivers' : 'Waivers last ran'} ${formatWhen(last.finishedAt)}, and ${last.awarded} trade${last.awarded === 1 ? '' : 's'} went through.`
                             : "Waivers haven't run yet."}
                     </p>
                     <ul className="tr-counts">
@@ -1614,7 +1506,7 @@ function CommishPanel({
                             </li>
                         ))}
                     </ul>
-                    <p className="tr-fine">You can see how many claims each team has, but not who they're for.</p>
+                    <p className="tr-fine">You can see how many trades are on each team's list, but not who they're for.</p>
                 </section>
             )}
 
@@ -1634,7 +1526,7 @@ function CommishPanel({
                 }
             >
                 <p>
-                    {totalPending === 0 ? 'There are no pending claims, so nothing will change.' : `This settles ${totalPending === 1 ? 'the 1 pending claim' : `all ${totalPending} pending claims`} now, in waiver order. Rosters change right away and you can't undo it.`}
+                    {totalPending === 0 ? 'Nobody has a trade waiting, so nothing will change.' : `This settles everyone's trade list now, in waiver order. Rosters change right away and you can't undo it.`}
                 </p>
             </Dialog>
 

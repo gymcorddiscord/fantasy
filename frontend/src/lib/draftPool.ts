@@ -9,7 +9,7 @@ import { EVENTS } from './lineups';
  * any number of 'division:I', 'conference:SEC' and 'school:Utah' (a school in any of them counts), and 'one_per_school', where a team can't have
  * two gymnasts from the same school, and 'leftovers', where nobody can add someone who's on one of their other teams. For example 'freshmen+conference:SEC+conference:Big Ten'.
  * 'only:12,34,56' leaves in just the gymnasts with those ids. 'only:' is a list nobody is on yet, which can't be saved.
- * The database checks every pick, claim and move itself (fits_pool and leftover_taken), so keep the two the same.
+ * The database checks every pick, trade and move itself (fits_pool and leftover_taken), so keep the two the same.
  *
  * On a page, a leftover league's limit also gets 'not:12,34': who this player has on other teams (lib/otherTeams.ts). That part is never saved.
  */

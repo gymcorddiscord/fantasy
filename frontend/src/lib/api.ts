@@ -137,7 +137,7 @@ export interface League {
     seasonEndingOnly: boolean;
     /** In a waiver league that takes requests: any reason is fine, not just injuries. */
     anyReasonSwaps: boolean;
-    /** First week waivers count for. 2 means claims open when Week 1 locks. */
+    /** First week waivers count for. 2 means trade lists open when Week 1 locks. */
     waiverStartWeek: number;
     regularSeasonTrades: boolean;
     otherTradeRules: string | null;

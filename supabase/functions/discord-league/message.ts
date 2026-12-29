@@ -151,7 +151,7 @@ function tradeText({ league }: LeagueState): string {
     const lines: string[] = [];
     if (league.trade_mode === 'waiver') {
         const day = DAY[(league.waiver_process_day ?? 'wed').slice(0, 3)] ?? 'Wednesday';
-        lines.push(`Waiver wire. Put in claims during the week, and the site hands them out ${day}s at 11:59 PM ET.`);
+        lines.push(`Waiver wire. List the trades you want during the week, and they go through ${day}s at 11:59 PM ET.`);
         if ((league.waiver_start_week ?? 2) > 2) lines.push(`Waivers start in Week ${league.waiver_start_week}.`);
         if (league.manual_injury_trades && league.any_reason_swaps) lines.push('You can also ask the host for a swap with the draft pool.');
         else if (league.manual_injury_trades) lines.push(league.season_ending_only ? 'You can ask the host for a swap after a season-ending injury.' : 'You can ask the host for an injury swap.');

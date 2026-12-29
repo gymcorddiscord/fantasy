@@ -79,6 +79,6 @@ test.describe('during the season', () => {
         await expect(page.getByText('Your score each week.')).toBeVisible();
         await expect(page.getByText(/League avg|above average|^Place$/)).toHaveCount(0);
         await page.goto(`/fantasy/#/leagues/${league.host.id}/trades`);
-        await expect(page.getByRole('button', { name: /claim/i }).first()).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Add trades' }).first()).toBeVisible();
     });
 });

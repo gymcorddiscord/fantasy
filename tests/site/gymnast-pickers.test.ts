@@ -68,12 +68,12 @@ async function pickAndSort(page: Page, picker: Locator, shot: (name: string) => 
 test.describe('in the season', () => {
     test.use({ moment: 'season' });
 
-    test('a waiver claim', async ({ visit, db }, info) => {
+    test('a trade list', async ({ visit, db }, info) => {
         const league = await addLeague(db, await addPlayer(db, 'Host'), { trade_mode: 'waiver' });
         const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
-        await page.getByRole('button', { name: /claim/i }).first().click();
+        await page.getByRole('button', { name: 'Add trades' }).first().click();
         const picker = page.getByRole('dialog').locator('.tr-fa');
-        await pickAndSort(page, picker, (n) => SHOTS && page.screenshot({ path: `${SHOTS}/${info.project.name}-claim-${n}.png` }));
+        await pickAndSort(page, picker, (n) => SHOTS && page.screenshot({ path: `${SHOTS}/${info.project.name}-trades-${n}.png` }));
 
         // Phones draw the scroll bar over the menu's right edge, so nothing sits there.
         const { width, height } = page.viewportSize()!;

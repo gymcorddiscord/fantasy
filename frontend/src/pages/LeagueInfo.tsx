@@ -313,11 +313,11 @@ export function LeagueInfo() {
                         {isWaiver ? (
                             <>
                                 <Rule label="How it works">
-                                    After Week {league.waiverStartWeek - 1} locks, you can claim gymnasts from the draft pool. If your roster is full, you pick who to drop.
+                                    After Week {league.waiverStartWeek - 1} locks, you can add gymnasts from the draft pool. If your roster is full, you pick who to drop.
                                 </Rule>
                                 <Rule label="Start">Waivers start in Week {league.waiverStartWeek}.</Rule>
                                 <Rule label="When">
-                                    Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Claims you win count from the
+                                    Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Gymnasts you win count from the
                                     next week that hasn't locked.
                                 </Rule>
                                 <Rule label="Order">
@@ -339,7 +339,7 @@ export function LeagueInfo() {
                                 You can ask the league host to swap a gymnast for someone from the draft pool
                                 {choice === 'both' ? ' for any reason once Week 1 locks' : league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
                                 The host approves each one.
-                                {choice === 'both' && ' An approved swap happens right away, before any waiver claim for the same gymnast.'}
+                                {choice === 'both' && ' An approved swap happens right away, before any waiver wire trade for the same gymnast.'}
                             </Rule>
                         )}
                         {partnerSwapsOn(league) && (

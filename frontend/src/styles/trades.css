@@ -343,3 +343,49 @@
 /* What the draft pool is sorted by: between regular and bold (on purpose, not 400 or 700). The tag above the list says what the total is, so phones leave the words out. */
 .tr-pick-list .tr-g .tr-g__aa--best { font-weight: 500; color: var(--text-primary) !important; } /* Beats the pickers' own gray. */
 @media (max-width: 760px) { .tr-g__aaword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* A chosen gymnast to drop, where several can be chosen: a check mark, like the ones to add. */
+.tr-pick--on.tr-pick--drop .tr-pick__mark--box { background: var(--danger) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%2314141F' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; }
+
+/* Trade list: the numbered list of every possible trade (TradeListDialog). Rows, dots, numbers and X are the draft list's. */
+.tl-how { font-size: 14px; }
+.tl-faq { margin: 0; font-size: 14px; }
+.tl-faq a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.tl-note { margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
+.tl-note + .tr-error { margin-top: 0; }
+.tl-rows { margin: 0 0 24px; }
+/* Stays in view while someone scrolls down to remove trades. */
+.tr-error.tl-over { position: sticky; top: 0; z-index: 2; margin: 0 0 8px; padding-block: 8px; background: var(--bg-2); }
+/* The number can be tapped, so it looks like a box. */
+.tl-rows .dl-rank:not(.dl-rank--edit) { position: relative; width: calc(var(--digits, 2) * 1ch + 12px); height: 36px; padding: 0; text-align: center; border-color: var(--border-default); }
+.tl-rows .dl-rank::after { content: ''; position: absolute; inset: -5px; }
+/* The steps stay on one line, also on the narrowest phones. */
+@media (max-width: 350px) {
+    .tr-steps button { letter-spacing: 0; white-space: nowrap; }
+    .tr-steps button > span { padding-inline: 8px; }
+    .tl-nologo { display: none; }
+}
+.tl-rows li { padding-block: 8px; }
+.tl-rows .dl-remove { flex: none; }
+.tl-rows .dls__grip:focus-visible { outline-offset: -2px; border-radius: var(--radius-md); }
+.tl-swap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.tl-line { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 22px; font-size: 14px; }
+/* Keeps "Nobody" in line with the names. */
+.tl-nologo { flex: none; width: 22px; }
+.tl-verb { flex: none; width: 32px; color: var(--text-secondary); }
+.tl-who { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.tl-who .tr-g__marks { margin-left: 5px; }
+.tl-rows .tl-swap { margin-left: 4px; }
+@media (max-width: 760px) {
+    .tl-rows .tl-swap { margin-right: -8px; }
+    .tl-rows .dl-remove { margin-right: -10px; }
+}
+@media (max-width: 760px), (pointer: coarse) { .tl-rows .dls__grip.dls__grip { margin-right: 0; padding-right: 0; width: 44px; } }
+
+.tl-removed { margin: 4px 0 20px; }
+.tl-removed h3 { margin: 0; font-size: 16px; font-weight: 400; line-height: 1.4; }
+.tl-removed ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tl-removed li { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-2); }
+.tl-removed .tl-verb, .tl-removed .tl-who { color: var(--text-tertiary); }
+.tl-removed .tl-who { text-decoration: line-through; }
+.tl-removed .tr-text-btn { flex: none; min-height: 44px; color: var(--text-secondary); }

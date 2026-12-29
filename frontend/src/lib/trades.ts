@@ -19,9 +19,11 @@ export interface WaiverClaim {
     add: Gymnast;
     drop: Gymnast | null;
     updatedAt: string;
+    /** The waiver run that settled it. */
+    runId: number | null;
 }
 
-const CLAIM_SELECT = `id, rank, status, result_note, updated_at,
+const CLAIM_SELECT = `id, rank, status, result_note, updated_at, run_id,
     add:gymnasts!waiver_claims_add_gymnast_id_fkey ( ${GYMNAST_SELECT} ),
     drop:gymnasts!waiver_claims_drop_gymnast_id_fkey ( ${GYMNAST_SELECT} )`;
 
@@ -33,7 +35,8 @@ function toClaim(r: any): WaiverClaim {
         resultNote: r.result_note,
         add: toGymnast(r.add),
         drop: r.drop ? toGymnast(r.drop) : null,
-        updatedAt: r.updated_at
+        updatedAt: r.updated_at,
+        runId: r.run_id
     };
 }
 
@@ -46,17 +49,19 @@ export async function fetchMyClaims(memberId: number): Promise<{ pending: Waiver
             .eq('league_member_id', memberId)
             .in('status', ['won', 'lost', 'invalid'])
             .order('updated_at', { ascending: false })
-            .limit(12)
+            // Three full lists: the page shows one line per gymnast, not one per trade.
+            .limit(45)
     ]);
     if (pending.error) throw pending.error;
     if (recent.error) throw recent.error;
     return { pending: (pending.data ?? []).map(toClaim), recent: (recent.data ?? []).map(toClaim) };
 }
 
-export async function fileClaim(leagueId: number, memberId: number, addId: number, dropId: number | null, rank: number) {
+/** Adds trades to the end of a team's list, in this order. One insert, so either all of them are saved or none. */
+export async function fileClaims(leagueId: number, memberId: number, trades: { addId: number; dropId: number | null }[], firstRank: number) {
     const { error } = await supabase
         .from('waiver_claims')
-        .insert({ league_id: leagueId, league_member_id: memberId, add_gymnast_id: addId, drop_gymnast_id: dropId, rank });
+        .insert(trades.map((t, i) => ({ league_id: leagueId, league_member_id: memberId, add_gymnast_id: t.addId, drop_gymnast_id: t.dropId, rank: firstRank + i })));
     if (error) throw error;
 }
 
@@ -68,7 +73,7 @@ export async function updateClaim(id: number, patch: { rank?: number; drop_gymna
 export async function cancelClaim(id: number) {
     const { error, count } = await supabase.from('waiver_claims').delete({ count: 'exact' }).eq('id', id);
     if (error) throw error;
-    if (count === 0) throw new Error('That claim was already processed.');
+    if (count === 0) throw new Error('Waivers already ran for that trade.');
 }
 
 /** Rewrites ranks 1..n in the given order. */
@@ -320,11 +325,23 @@ export function changeSummary(t: Transaction, hostId: string): { text: string; l
 }
 
 /** Friendly copy for database rule errors. */
+/** The database still says "commissioner" and "claim". The site says "league host" and "trade". */
+const SITE_WORDS: [RegExp, string][] = [
+    [/Commissioner/g, 'League host'],
+    [/commissioner/g, 'league host'],
+    [/^You can have up to 15 pending claims$/, 'You can have up to 15 trades on your list.'],
+    [/^This claim was already processed$/, 'Waivers already ran for that trade.'],
+    [/^You can only file claims for your own team$/, 'You can only add trades for your own team.'],
+    [/^Waiver claims open when/, 'Waivers open when'],
+    // From a swap between Duel partners.
+    [/in a waiver claim\. Change that claim first\.$/, 'in a trade on your list. Change that trade first.']
+];
+const siteWords = (message?: string) => message && SITE_WORDS.reduce((m, [from, to]) => m.replace(from, to), message);
+
 export function tradeErrorMessage(err: unknown): string {
     const raw = err as { code?: string; message?: string };
-    // The database still says "commissioner"; the site calls the role "league host".
-    const e = { ...raw, message: raw?.message?.replace(/Commissioner/g, 'League host').replace(/commissioner/g, 'league host') };
-    if (e?.code === '23505') return 'You already have that exact claim pending.';
+    const e = { ...raw, message: siteWords(raw?.message) };
+    if (e?.code === '23505') return 'That trade is already on your list.';
     if (e?.message && (e.code === '23514' || e.code === '42501' || e.code === 'P0001')) return e.message;
     if (e?.message && !/fetch|network/i.test(e.message)) return e.message;
     return "Couldn't save that. Check your connection and try again.";
@@ -475,7 +492,7 @@ export function toggleTrades(c: TradeChoice, kind: 'waiver' | 'no_trades'): Trad
     return waivers && host ? 'both' : waivers ? 'waiver' : host ? 'no_trades' : 'none';
 }
 
-/** When a waiver league starts taking claims: the week before its start week locks. */
+/** When a waiver league opens: the week before its start week locks. */
 export function waiversOpenAt(league: Pick<League, 'waiverStartWeek'>, season: number): Date {
     return lockAt(season, league.waiverStartWeek - 1);
 }
