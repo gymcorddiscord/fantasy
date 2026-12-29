@@ -8,7 +8,7 @@ import { EventAverages } from './EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine, hasScores } from '../pages/Trades';
 import type { PickHelp } from '../lib/pickHelp';
 import { useClubHighs } from '../lib/clubHighs';
-import { isMoreStat, moreRow, needsSeasonStats, rowStats, RowStats, useMoreStats, useSeasonStats } from '../lib/poolStats';
+import { isBestSort, isMoreStat, moreRow, needsSeasonStats, rowStats, RowStats, useMoreStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { inPool, limitedOnlyByTeams, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
@@ -257,7 +257,7 @@ export function useListView(list: Gymnast[] | null) {
     const clubHighs = useClubHighs(scores === 'club');
     const loadingScores = (needsSeason && !season) || (isMoreStat(scores) && !more);
     /** A score other than averages. While it loads, the rows still hold averages. */
-    const stat = scores === 'scores' || scores === 'name' || loadingScores ? null : scores;
+    const stat = scores === 'scores' || scores === 'name' || isBestSort(scores) || loadingScores ? null : scores;
 
     /** On phones, a longer name on the menu beside it cuts off the words in the search box. */
     const roomy = !phone || scores === 'scores' || scores === 'nqs' || scores === 'median';
