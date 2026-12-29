@@ -128,7 +128,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
     const evScores = (stats ? EVENTS.filter((e) => scores[e] != null || (g.events[e] && stats.unit)) : g.events.allAround || total != null ? EVENTS : EVENTS.filter((e) => g.events[e])).map((e) => [e, scores[e]] as const);
     const columns = event === 'all' && evScores.length > 0 && (stats ? !stats.single : !oneScore);
     // By the number on screen, so two 9.900s never look different. Level 10 highs (no unit) are scored differently, so they stay gray.
-    const isTop = (v: number | null, digits = 3) => Boolean(green) && v != null && stats?.unit !== '' && isTopScore(Number(fmtScore(v, digits)), stats?.unit === STAT_WORDS.high.unit);
+    const isTop = (v: number | null, digits = 3) => Boolean(green) && v != null && stats?.unit !== '' && (stats?.top ? stats.top(v) : isTopScore(Number(fmtScore(v, digits)), stats?.unit === STAT_WORDS.high.unit));
     /** The one score shown while an event is picked. Averages have two decimals there. */
     const topAvg = event !== 'all' && (stats ? isTop(statScore) : isTop(gymnastAvg(g, event), 2));
     // The icons follow the last word, also when a long name takes two lines.
@@ -200,7 +200,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                     {evScores.map(([e, v]) => (
                         <span key={e} className={`tr-g__ev tr-g__ev--${e}`}>
                             <span className="tr-g__evk">{EVENT_SHORT[e]}</span>
-                            <span className={`tr-g__evv${isTop(v) ? ' tr-g__evv--top' : ''}`}>{v == null ? '–' : fmtScore(v)}</span>
+                            <span className={`tr-g__evv${isTop(v) ? ' tr-g__evv--top' : ''}`}>{v == null ? '–' : (stats?.fmt ?? fmtScore)(v)}</span>
                         </span>
                     ))}
                 </span>

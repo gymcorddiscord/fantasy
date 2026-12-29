@@ -1,5 +1,5 @@
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Button, Dropdown, LoadingIndicator, SearchBar, Text } from 'gymcord-design-system';
+import { Button, LoadingIndicator, SearchBar, Text } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import { api, Gymnast } from '../lib/api';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
@@ -8,7 +8,7 @@ import { EventAverages } from './EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine, hasScores } from '../pages/Trades';
 import type { PickHelp } from '../lib/pickHelp';
 import { useClubHighs } from '../lib/clubHighs';
-import { needsSeasonStats, rowStats, RowStats, useSeasonStats } from '../lib/poolStats';
+import { isMoreStat, moreRow, needsSeasonStats, rowStats, RowStats, useMoreStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { inPool, limitedOnlyByTeams, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
@@ -25,7 +25,8 @@ import { CopyListDialog } from './CopyListDialog';
 import { PasteListDialog } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
-import { LIST_SCORES, PoolSort } from './PoolFilters';
+import type { ListScore } from './PoolFilters';
+import { ScoreMenu } from './ScoreMenu';
 import { useToast } from './Toast';
 import { DragIcon, RemoveIcon } from './RowIcons';
 
@@ -232,7 +233,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, stats, canDrag, l
 });
 
 /** The scores last picked for your own list, on the Draft tab or in a live draft, until the site is reloaded. */
-let lastScores: PoolSort = 'scores';
+let lastScores: ListScore = 'scores';
 
 /**
  * The list, or the part of it that's searched for, each with their place on the full list.
@@ -241,34 +242,40 @@ let lastScores: PoolSort = 'scores';
 export function useListView(list: Gymnast[] | null) {
     const toast = useToast();
     const statsHidden = useStatsHidden();
+    const phone = useMediaQuery(MOBILE_QUERY);
     const [query, setQuery] = useState('');
-    const [picked, setPicked] = useState<PoolSort>(lastScores);
+    const [picked, setPicked] = useState<ListScore>(lastScores);
     const scores = statsHidden ? 'scores' : picked;
-    const showScores = (s: PoolSort) => setPicked((lastScores = s));
+    const showScores = (s: ListScore) => setPicked((lastScores = s));
     const needsSeason = needsSeasonStats(scores);
-    const season = useSeasonStats(needsSeason, () => {
+    const failed = () => {
         showScores('scores');
         toast("Those scores didn't load. Check your connection and try again.", 'warning');
-    });
+    };
+    const season = useSeasonStats(needsSeason, failed);
+    const more = useMoreStats(isMoreStat(scores), failed);
     const clubHighs = useClubHighs(scores === 'club');
-    const loadingScores = needsSeason && !season;
+    const loadingScores = (needsSeason && !season) || (isMoreStat(scores) && !more);
     /** A score other than averages. While it loads, the rows still hold averages. */
     const stat = scores === 'scores' || scores === 'name' || loadingScores ? null : scores;
+
+    /** On phones, a longer name on the menu beside it cuts off the words in the search box. */
+    const roomy = !phone || scores === 'scores' || scores === 'nqs' || scores === 'median';
 
     const all = list ?? [];
     /** Only part of the list is on screen. */
     const partial = Boolean(query.trim());
     const rows = useMemo(() => {
         const found = partial ? new Set(rankBySearch(all, query)) : null;
-        return all.flatMap((g, index) => (found && !found.has(g) ? [] : [{ g, index, stats: stat ? rowStats(g, stat, 'all', season, clubHighs.get(g.id), hasScores(g)) : undefined }]));
-    }, [list, query, partial, stat, season, clubHighs]);
+        return all.flatMap((g, index) => (found && !found.has(g) ? [] : [{ g, index, stats: stat && isMoreStat(stat) ? moreRow(g, stat, more, hasScores(g)) : stat ? rowStats(g, stat, 'all', season, clubHighs.get(g.id), hasScores(g)) : undefined }]));
+    }, [list, query, partial, stat, season, more, clubHighs]);
 
     const box = (partial || all.length > (statsHidden ? SEARCH_FROM : 1)) && (
         <div className="dl-search">
-            <SearchBar value={query} onChange={setQuery} placeholder="Search your list" />
+            <SearchBar value={query} onChange={setQuery} placeholder={roomy ? 'Search your list' : 'Search'} />
             {!statsHidden && (
                 <div className="dl-scores" role="group" aria-label="Scores to show on your list">
-                    <Dropdown options={LIST_SCORES} value={scores} onChange={showScores} />
+                    <ScoreMenu value={scores} onChange={showScores} />
                 </div>
             )}
         </div>
