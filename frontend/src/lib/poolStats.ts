@@ -12,6 +12,20 @@ type CollegeSort = Exclude<StatSort, 'club'>;
 /** These load apart from the gymnasts, so only when they're wanted. */
 export const needsSeasonStats = (s: string) => s === 'median' || s === 'high' || s === 'mostRecent';
 
+/** Sorting the draft pool by this many of her best events. */
+export type BestCount = 1 | 2 | 3;
+const BEST_COUNT = { best1: 1, best2: 2, best3: 3 } as const;
+export type BestSort = keyof typeof BEST_COUNT;
+export const isBestSort = (s: string): s is BestSort => s in BEST_COUNT;
+export const bestCount = (s: BestSort): BestCount => BEST_COUNT[s];
+
+/** Her best one, two or three event averages added up, and the event if it's one. Null with fewer. */
+export function bestOf(g: Gymnast, n: BestCount): { total: number; event: Event } | null {
+    const have = EVENTS.flatMap((e) => (g.eventAverages[e] == null ? [] : [{ e, v: g.eventAverages[e]! }])).sort((a, b) => b.v - a.v);
+    // Sums of averages pick up tiny errors, which would split ties.
+    return have.length < n ? null : { total: Math.round(have.slice(0, n).reduce((sum, { v }) => sum + v, 0) * 10_000) / 10_000, event: have[0].e };
+}
+
 /** The rest of what your own draft list can show, worked out as on Gymnast stats. */
 export type MoreStat = 'last3' | 'hit' | 'meets' | 'n995' | 'n99' | 'teamRank';
 const MORE_WORDS: Record<MoreStat, string> = { last3: 'last 3 meets', hit: 'hit rate', meets: 'meets competed', n995: '9.95+ scores', n99: '9.9+ scores', teamRank: 'rank on team' };

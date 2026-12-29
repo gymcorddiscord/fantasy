@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.272', date: '2026-12-29', changes: [
+        'When you pick gymnasts in a draft or for your draft list, Sort by has three new choices: Best 3 total, Best 2 total and Highest single event. They go by a gymnast\u2019s best event averages, so you can find great gymnasts who don\u2019t compete all four events.'
+    ] },
     { version: 'v0.3.271', date: '2026-12-29', changes: [
         'Your draft list can show more numbers. Open the score menu beside its search box and tap More for most recent, last 3 meets, hit rate, meets competed, 9.95+ scores, 9.9+ scores and rank on team. Your list stays in the order you put it in.'
     ] },

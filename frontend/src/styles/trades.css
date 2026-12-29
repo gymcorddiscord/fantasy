@@ -288,6 +288,8 @@
     .gds-dialog .tr-fa .tr-g:has(.tr-g__aa) .tr-g__line { padding-right: 62px; }
     .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) .tr-g__school { grid-area: 2 / 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
     .gds-dialog .tr-fa .tr-g:has(.tr-g__evs) .tr-g__aa { grid-area: 1 / 3; justify-self: end; font-size: 12px; color: var(--text-secondary); }
+    /* The tag above says what the total is; the words would run into long names. */
+    .gds-dialog .tr-fa .tr-g__aaword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .gds-dialog .tr-fa .tr-g__dot { display: none; }
     .gds-dialog .tr-fa .tr-g .tr-g__evs { grid-area: 2 / 3; }
     .gds-dialog .tr-fa .tr-g__evv { font-size: 12px; }
@@ -338,3 +340,6 @@
 .ps-ticket .tr-g__ev--bars { grid-area: 1 / 2; }
 .ps-ticket .tr-g__ev--beam { grid-area: 1 / 3; }
 .ps-ticket .tr-g__ev--floor { grid-area: 1 / 4; }
+/* What the draft pool is sorted by: between regular and bold (on purpose, not 400 or 700). The tag above the list says what the total is, so phones leave the words out. */
+.tr-pick-list .tr-g .tr-g__aa--best { font-weight: 500; color: var(--text-primary) !important; } /* Beats the pickers' own gray. */
+@media (max-width: 760px) { .tr-g__aaword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

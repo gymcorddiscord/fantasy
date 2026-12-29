@@ -4,8 +4,8 @@ import { expect, fitsAcross, seeTips, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 const SHOTS = process.env.SHOTS;
-// The Lineups drop-down's order, without most recent, last 3 meets, home and away.
-const SORTS = ['Average', 'NQS', 'Median', 'Season high', 'Level 10 high FR only'];
+// The Lineups drop-down's order, without most recent, last 3 meets, home and away, and with the best events after average.
+const SORTS = ['Average', 'Best 3 total', 'Best 2 total', 'Highest single event', 'NQS', 'Median', 'Season high', 'Level 10 high FR only'];
 
 /** Changes what this page loads, not the database other tests share: some NQS, and freshmen with club scores only. */
 async function withScores(page: Page) {
@@ -196,4 +196,62 @@ test('the short filter buttons are circles, and the sort lines up with its label
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-round-${width}.png` });
         await page.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
     }
+});
+
+test('sort by a gymnast’s best 3, best 2 or single best event', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'live', draft_order: 'snake', random_draft_order: false, autodraft_start_at: '2027-01-05T01:00:00Z' });
+    await addTeam(db, league, await addPlayer(db, 'Player'));
+    const page = await visit('/', league.host.player);
+    // 7 is great on three events, 11 on two and 13 on one. Everyone else keeps four lower ones.
+    const only: Record<number, Record<string, number>> = { 7: { vault: 9.96, bars: 9.96, beam: 9.96 }, 11: { bars: 9.97, floor: 9.96 }, 13: { beam: 9.98 } };
+    await page.route('**/rest/v1/gymnasts?*', async (route) => {
+        const response = await route.fetch();
+        const rows = await response.json();
+        if (!Array.isArray(rows)) return route.fulfill({ response });
+        for (const g of rows) {
+            if (!only[g.id]) continue;
+            for (const e of ['vault', 'bars', 'beam', 'floor']) Object.assign(g, { [`${e}_avg`]: only[g.id][e] ?? null, [`competes_${e}`]: only[g.id][e] != null });
+            g.is_all_around = false;
+        }
+        await route.fulfill({ response, json: rows });
+    });
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/draft`);
+    await page.reload();
+    await page.getByRole('button', { name: /^Start/ }).click();
+    await page.getByRole('button', { name: 'Start now' }).click();
+    const named = async (id: number) => (await db.query(`select first_name || ' ' || last_name as name from gymnasts where id = $1`, [id])).rows[0].name;
+    const picker = page.locator('.tr-fa');
+    const first = picker.locator('.tr-pick').first();
+    const sortBy = async (sort: string) => {
+        await picker.getByRole('button', { name: /^Sort and filters/ }).click();
+        await page.getByRole('button', { name: /^Sort by / }).click();
+        await page.locator('.pf__sorts').getByRole('button', { name: sort }).click();
+        await page.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
+        await fitsAcross(page);
+    };
+    for (const [sort, id, total, words] of [
+        ['Best 3 total', 7, '29.88', 'Sorted by best 3 event averages added up.'],
+        ['Best 2 total', 11, '19.93', 'Sorted by best 2 event averages added up.'],
+        ['Highest single event', 13, 'BB 9.980', 'Sorted by highest event average.']
+    ] as const) {
+        await sortBy(sort);
+        await expect(first.locator('.tr-g__name')).toHaveText(await named(id));
+        await expect(first.locator('.tr-g__aa')).toContainText(total);
+        await expect(picker.getByText(words)).toBeVisible();
+        await expect(picker.getByRole('button', { name: `Stop sorting by ${sort[0].toLowerCase()}${sort.slice(1)}` })).toHaveText(sort);
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-${sort}.png` });
+    }
+    // One event goes by its average, says so, and doesn't offer totals.
+    await picker.getByRole('tab', { name: 'VT' }).click();
+    await expect(first.locator('.tr-g__name')).toHaveText(await named(7));
+    await expect(picker.getByText(/^Sorted by VT average/)).toBeVisible();
+    await expect(picker.getByRole('button', { name: /^Stop sorting/ })).toHaveCount(0);
+    await picker.getByRole('button', { name: /^Sort and filters/ }).click();
+    await page.getByRole('button', { name: 'Sort by Average' }).click();
+    await expect(page.locator('.pf__sorts').getByRole('button')).toHaveText(SORTS.filter((s) => !/total|single/.test(s)));
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: /^Show [\d,]+ gymnasts?$/ }).click();
+    // And back to All, the total is still on.
+    await picker.getByRole('tab', { name: 'All' }).click();
+    await expect(first.locator('.tr-g__name')).toHaveText(await named(13));
 });

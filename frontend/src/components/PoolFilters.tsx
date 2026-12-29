@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon } from 'gymcord-design-system';
+import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon, MedalIcon } from 'gymcord-design-system';
 import type { Gymnast, InjuryStatus } from '../lib/api';
 import { byConference, lineAbove } from '../lib/conferences';
-import type { MoreStat, StatSort } from '../lib/poolStats';
+import { isBestSort, type BestSort, type MoreStat, type StatSort } from '../lib/poolStats';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { LineupIcon } from './LineupIcons';
 import { FullScreen, PickPage, PageHead, PickRow, pickedText, useCloseMenu, type PickGroup } from './PickPage';
@@ -27,7 +27,7 @@ export interface PoolFilter {
     hiddenInjuries: Injury[];
 }
 /** Best averages first, by last name, your own order on a draft list, or by another score where the page offers it. */
-export type PoolSort = 'scores' | 'name' | StatSort;
+export type PoolSort = 'scores' | 'name' | BestSort | StatSort;
 
 interface SortOption {
     value: PoolSort;
@@ -36,19 +36,28 @@ interface SortOption {
     note?: string;
     icon: ReactNode;
 }
+/** Only when every event shows. */
+const BEST_SORTS: SortOption[] = [
+    { value: 'best3', label: 'Best 3 total', icon: <LineupIcon name="sum" /> },
+    { value: 'best2', label: 'Best 2 total', icon: <LineupIcon name="sum" /> },
+    { value: 'best1', label: 'Highest single event', icon: <MedalIcon size={18} /> }
+];
 /** For drafting: the scores on Lineups that sum up a season, in the same order, and freshmen's Level 10 highs. */
 export const DRAFT_SORTS: SortOption[] = SCORE_CHOICES.flatMap(({ value, label, icon }): SortOption[] => {
-    if (value === 'average') return [{ value: 'scores', label, icon }];
+    if (value === 'average') return [{ value: 'scores', label, icon }, ...BEST_SORTS];
     // Every score here is from last season, so NQS doesn't need to say so.
     if (value === 'nqs') return [{ value, label: 'NQS', icon }];
     if (value === 'median' || value === 'high') return [{ value, label, icon }];
     return [];
 }).concat({ value: 'club', label: 'Level 10 high', note: 'FR only', icon: <GraduationCapIcon size={18} /> });
 
+/** The ones that also work for a single event. */
+export const EVENT_SORTS = DRAFT_SORTS.filter((s) => !isBestSort(s.value));
+
 /** What your own draft list can show. None of it changes the list's order. */
 export type ListScore = PoolSort | MoreStat;
 type ListOption = { value: ListScore; label: string; icon: ReactNode };
-export const LIST_SCORES: ListOption[] = DRAFT_SORTS.map(({ value, label, icon }) => ({ value, label, icon }));
+export const LIST_SCORES: ListOption[] = EVENT_SORTS.map(({ value, label, icon }) => ({ value, label, icon }));
 /** Under More in the same menu. */
 export const MORE_LIST_SCORES: ListOption[] = [
     ...SCORE_CHOICES.flatMap(({ value, label, icon }): ListOption[] => (value === 'mostRecent' ? [{ value, label, icon }] : value === 'rolling3' ? [{ value: 'last3', label, icon }] : [])),
@@ -329,7 +338,7 @@ export function PoolFilters({
     const firstSort = sort?.options?.[0].value ?? 'scores';
     const byName = sort?.value === 'name' && !sort.options;
     const statSort = sort && !byName && sort.value !== firstSort ? sort.options?.find((o) => o.value === sort.value) : undefined;
-    const statTag = statSort && `Sorted by ${sentence(statSort.label)}`;
+    const statTag = statSort?.label;
     const label = sort ? 'Sort and filters' : 'More filters';
     const nowShown = start.hiddenInjuries.filter((i) => !value.hiddenInjuries.includes(i));
     const nowHidden = value.hiddenInjuries.filter((i) => !start.hiddenInjuries.includes(i));
