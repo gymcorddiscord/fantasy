@@ -16,6 +16,7 @@ import { useNoStrayClose } from '../lib/useNoStrayClose';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
+import { nameIdea, themeIdea } from '../lib/leagueIdeas';
 import { launchConfetti } from '../lib/confetti';
 import { announceLeaguesChanged, queueSwitcherTour } from '../lib/firstRun';
 import { markTipSeen } from '../lib/seenTips';
@@ -56,6 +57,8 @@ import { planSlowDraft, SlowDraftTime } from '../components/SlowDraftTime';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, PoolLimit, poolLabel, poolLimitReason, useDraftPool, teamsFitting, poolProblem } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
+import { PitchField } from '../components/PitchField';
+import { supabase } from '../lib/supabase';
 import { MoreOptions } from '../components/MoreOptions';
 import { DEFAULT_PICK_SECONDS, PickTimeToggle } from '../components/PickTimeToggle';
 import { PoolLimitField } from '../components/PoolLimitField';
@@ -246,12 +249,12 @@ export function CreateLeague() {
     const [linkCopied, setLinkCopied] = useState(false);
     const [codeCopied, setCodeCopied] = useState(false);
 
-    const [leagueName, setLeagueName] = useState('');
+    const [typedName, setLeagueName] = useState<string | null>(null); // null until the host types one
     // From the host page, where people try out a name first.
     useEffect(() => {
         if (createLeagueOpen && createLeagueName) setLeagueName(limitName(createLeagueName, ''));
     }, [createLeagueOpen, createLeagueName]);
-    const [themeText, setThemeText] = useState('');
+    const [typedTheme, setThemeText] = useState<string | null>(null);
     const [pitch, setPitch] = useState('');
     const [hostPlaying, setHostPlaying] = useState(true);
     const [teamName, setTeamName] = useState('');
@@ -299,6 +302,22 @@ export function CreateLeague() {
 
     // Off (null) until the host limits who can be drafted.
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(null);
+    /** Names of the leagues this person hosts, so the filled-in name isn't one of them. */
+    const [hosted, setHosted] = useState<string[]>([]);
+    const hostId = user?.id;
+    useEffect(() => {
+        if (!createLeagueOpen || !hostId) return;
+        let gone = false;
+        void supabase.from('leagues').select('name').eq('commissioner_id', hostId).then(({ data }) => {
+            if (!gone && data) setHosted(data.map((l) => l.name as string));
+        });
+        return () => {
+            gone = true;
+        };
+    }, [createLeagueOpen, hostId]);
+    // Filled in from the rules, and they follow the rules until the host types their own.
+    const leagueName = typedName ?? nameIdea(user?.displayName ?? '', poolLimit, format, hosted);
+    const themeText = typedTheme ?? themeIdea(poolLimit);
     const [hardMode, setHardMode] = useState(false);
     const [limiting, setLimiting] = useState(false);
     const everyone = useDraftPool(null, limiting || poolLimit !== null);
@@ -405,7 +424,8 @@ export function CreateLeague() {
         if (p === 'pool' || p === 'score') return poolCheck.ok && !pasting;
         if (p === 'sides') return !sideError;
         if (p === 'when') return draftsOnSite ? !badDraftTime && slowFits : !linkError && !sheetTimeError;
-        if (p === 'name') return leagueName.trim().length > 0 && pitchLeft >= 0;
+        if (p === 'name') return leagueName.trim().length > 0;
+        if (p === 'players') return hasPlayers || pitchLeft >= 0;
         if (p === 'team') return !hostPlaying || (teamName.trim().length > 0 && teamColors.length === 2);
         return true;
     };
@@ -502,10 +522,10 @@ export function CreateLeague() {
 
     /** Saved with the league, so posting it later doesn't ask again. The post saves most of it too, but not the link to the sheet. */
     async function saveDetails(league: League) {
-        const lost = usesSheet && sheetLink.trim() ? 'We couldn’t save the link to your sheet. Add it in League settings, under Draft.' : posting ? null : 'We couldn’t save what you wrote about your league.';
+        const lost = usesSheet && sheetLink.trim() ? 'The link to your sheet wasn’t saved. Add it in League settings, under Draft.' : posting ? null : 'Your pitch and league details weren’t saved.';
         try {
             await saveLeagueDetails(league.id, {
-                pitch: pitch.trim(),
+                pitch: pitch.trim().slice(0, PITCH_MAX), // too long only if they stopped looking for players
                 timeCommitment: commitment,
                 beginners,
                 ...(usesSheet && { draftLink: sheetLink.trim(), draftAt: sheetAt }),
@@ -585,7 +605,7 @@ export function CreateLeague() {
             if (e instanceof LeagueTeamNotSavedError) {
                 setSavedLeague(e.league);
                 setFormError(
-                    hostPlaying ? "Your league was saved, but your team wasn't. Try again to add it." : "Your league was saved, but we couldn't finish setting it up. Try again."
+                    hostPlaying ? "Your league was saved, but your team wasn't. Try again to add it." : "Your league was saved, but setup didn't finish. Try again."
                 );
             } else {
                 setFormError("Couldn't create your league. Try again.");
@@ -634,8 +654,8 @@ export function CreateLeague() {
         setCreatedMembership(null);
         setLinkCopied(false);
         setCodeCopied(false);
-        setLeagueName('');
-        setThemeText('');
+        setLeagueName(null);
+        setThemeText(null);
         setHostPlaying(true);
         setTeamName('');
         setTeamColors([]);
@@ -744,13 +764,14 @@ export function CreateLeague() {
             label: 'Waivers',
             says: [`${waiverDayLabel(waiverProcessDay).split(',')[0]}s, from Week ${waiverStartWeek}`, `${waiverOrderNow} order${tradeMode === 'waiver' ? `, ${injuryNow}` : ''}`]
         },
-        { page: 'name', label: 'Name', says: [leagueName.trim(), themeText.trim() && `Theme: ${themeText.trim()}`, pitch.trim(), !themeText.trim() || !pitch.trim() ? (themeText.trim() ? 'No description' : pitch.trim() ? 'No theme' : 'No theme, no description') : null] },
+        { page: 'name', label: 'Name', says: [leagueName.trim(), themeText.trim() ? `Theme: ${themeText.trim()}` : 'No theme'] },
         { page: 'team', label: 'Your team', says: [hostPlaying ? teamName.trim() : 'You’re not playing'] },
         {
             page: 'players',
             label: 'Players',
             says: [
                 hasPlayers ? 'You have all your players' : 'Looking for players',
+                !hasPlayers && (pitch.trim() || 'No pitch'),
                 !hasPlayers && `${commitment} time, ${beginners ? 'good' : 'not'} for beginners`,
                 isPrivate ? 'Private Discord channel' : 'No private Discord channel'
             ]
@@ -1258,16 +1279,6 @@ export function CreateLeague() {
                                     colors={hostPlaying ? teamColors : []}
                                     disabled={submitting}
                                 />
-                                <TextField
-                                    label="Describe your league (optional)"
-                                    value={pitch}
-                                    onChange={setPitch}
-                                    multiline
-                                    rows={2}
-                                    placeholder="What makes your league fun?"
-                                    error={pitchLeft < 0 ? `${-pitchLeft} characters too long` : undefined}
-                                    disabled={submitting}
-                                />
                                 <MoreOptions title="Theme" current={themeText.trim() || 'None'}>
                                     <TextField label="Theme" value={themeText} onChange={setThemeText} placeholder="e.g. Academic Baddies Only" disabled={submitting} />
                                 </MoreOptions>
@@ -1308,10 +1319,11 @@ export function CreateLeague() {
                                 <Text tone="secondary">
                                     {hasPlayers
                                         ? 'You’ll get an invite link to send them as soon as your league is created.'
-                                        : `Our bot can post your league in ${DISCORD_CHANNEL} so Gymcord members can join. You’ll see the post before it goes up.`}
+                                        : `The bot can post your league in ${DISCORD_CHANNEL}. You’ll see the post before it goes up.`}
                                 </Text>
                                 {!hasPlayers && (
                                     <>
+                                        <PitchField value={pitch} onChange={setPitch} left={pitchLeft} limit={poolLimit} disabled={submitting} />
                                         <div className="toggle-block">
                                             <Text size="caption" tone="secondary">
                                                 Time commitment
@@ -1325,7 +1337,7 @@ export function CreateLeague() {
                                     </>
                                 )}
                                 {slow ? (
-                                    <p className="cl-note">Your league gets a private Discord channel. The bot adds people when they join, and mentions each person when it’s their turn.</p>
+                                    <p className="cl-note">Your league gets a private Discord channel, where the bot mentions each person when it’s their turn.</p>
                                 ) : (
                                     <label className="ls-check">
                                         <input type="checkbox" checked={isPrivate} onChange={(e) => setChannel(e.target.checked)} />

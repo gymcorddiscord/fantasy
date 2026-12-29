@@ -14,6 +14,7 @@ import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
 import type { DraftView } from '../lib/useSharedDraft';
 import { DiscordPreview } from './DiscordPreview';
+import { PitchField } from './PitchField';
 
 const PITCH_MAX = 500;
 
@@ -232,15 +233,7 @@ export function AnnounceDialog({
                 )}
                 {showForm && (
                     <div className="ls-section">
-                        <TextField
-                            label="Describe your league (optional)"
-                            value={pitch}
-                            onChange={setPitch}
-                            multiline
-                            rows={3}
-                            placeholder="What makes your league fun?"
-                            error={pitchLeft < 0 ? `${-pitchLeft} characters too long` : undefined}
-                        />
+                        <PitchField value={pitch} onChange={setPitch} left={pitchLeft} limit={league.poolLimit} />
                         <div className="ls-field">
                             <span className="ls-label">Time commitment</span>
                             <SegmentedToggle

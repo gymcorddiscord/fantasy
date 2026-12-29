@@ -14,10 +14,11 @@ test('the host page’s link opens the form with the name filled in', async ({ v
     await expect(page).not.toHaveURL(/create/);
 });
 
-test('someone with no league can use it too, with no name', async ({ visit, db }) => {
-    const page = await visit('/create', await addPlayer(db, 'New'));
+test('someone with no league can use it too, with a name filled in', async ({ visit, db }) => {
+    const me = await addPlayer(db, 'New');
+    const page = await visit('/create', me);
     await toPage(page.getByRole('dialog'), 'Name your league');
-    await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue('');
+    await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue(`${me.name}’s League`);
 });
 
 test('a name that’s too long is cut to what fits', async ({ visit, db }) => {

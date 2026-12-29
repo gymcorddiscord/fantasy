@@ -383,7 +383,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <p>
                             Choose <strong>Create a league</strong> from the menu at the top. You pick the draft, the scoring and how teams can change, and check it all on the last page. Then send your players the invite link. You can
-                            host without playing. If you don’t have all your players yet, our bot can post your league in the Gymcord Discord. It writes the post from your answers, and you see it before it goes up. To post it later, go to League info. Any league host can do this.
+                            host without playing. If you don’t have all your players yet, the bot can post your league in the Gymcord Discord. It writes the post from your answers, and you see it before it goes up. To post it later, go to League info. Any league host can do this.
                             Never hosted before? See <a href="https://gymcorddiscord.github.io/host/" target="_blank" rel="noopener noreferrer">what hosts do</a>.
                         </p>
                     )
@@ -411,7 +411,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>
                                 After the draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday to Thursday Eastern time, and the week they start.
                             </p>
-                            <p>You can also give your league a theme, or limit the draft: freshmen only, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you have your own list of gymnasts, paste their names.</p>
+                            <p>You can also limit the draft: freshmen only, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you have your own list of gymnasts, paste their names.</p>
+                            <p>The name and theme are filled in from the rules you picked, and you can change both. If you still need players, you can write a pitch that says why people should join. It goes in your Discord post.</p>
                             <p>In a leftover league, nobody can draft or add a gymnast who’s on one of their other teams, so everyone has their own draft pool. If you add her to another team later, you keep her on both.</p>
                             <p>
                                 The first week is practice and each team’s lowest week is dropped. Every league works this way, and you can’t change it.

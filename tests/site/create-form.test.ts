@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addPlayer } from '../lib/world.mjs';
+import { addLeague, addPlayer } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
 import { finish, heading, next, pickDraft, toPage, type Way } from './wizard';
 
@@ -126,4 +126,83 @@ test('every checkbox is level with the first line of its words, and its outline 
         }
     }
     expect(seen).toBeGreaterThanOrEqual(11);
+});
+
+test('the name and theme follow the rules until the host types their own, and the pitch’s example is never posted', async ({ visit, db }, info) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const host = await addPlayer(db, 'Mo');
+    const page = await visit('/join', host);
+    const wizard = await open(page);
+    const name = wizard.getByLabel('League name');
+    await pickDraft(wizard, 'Live draft');
+    await toPage(wizard, 'Who can be drafted?');
+    await wizard.getByRole('checkbox', { name: 'Freshmen only' }).check();
+    const goOn = async (to: string) => {
+        for (let i = 0; i < 12 && (await wizard.getByRole('heading', { level: 1 }).textContent()) !== to; i++) {
+            const at = (await wizard.getByRole('heading', { level: 1 }).textContent())!;
+            await next(wizard);
+            await expect(wizard.getByRole('heading', { level: 1 })).not.toHaveText(at);
+        }
+    };
+    await goOn('Name your league');
+    await expect(name).toHaveValue(`${host.name}’s Freshmen League`);
+    await expect(wizard.getByText('Freshmen only')).toBeVisible();
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/274-${info.project.name}-name.png` });
+    await next(wizard);
+    await wizard.getByRole('checkbox', { name: /playing in this league/ }).uncheck();
+    await goOn('Do you have all your players?');
+    const pitch = wizard.getByLabel('Your pitch (optional)');
+    await expect(pitch).toHaveValue('');
+    await expect(pitch).toHaveAttribute('placeholder', /finding the next big star/);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/274-${info.project.name}-pitch.png` });
+    await fitsAcross(page);
+    // Too long stops here, unless they don't need players after all.
+    await pitch.fill('x'.repeat(2000));
+    await expect(wizard.getByRole('button', { name: /^Next/ })).toBeDisabled();
+    await expect(wizard.getByRole('alert')).toContainText('too long');
+    await wizard.getByRole('button', { name: 'Yes', exact: true }).click();
+    await expect(pitch).toHaveCount(0);
+    await expect(wizard.getByRole('button', { name: /^Next/ })).toBeEnabled();
+    await wizard.getByRole('button', { name: 'Not yet' }).click();
+    await pitch.fill('');
+    await next(wizard);
+
+    // A changed rule changes both.
+    const row = (label: string) => wizard.getByRole('button', { name: new RegExp(`^${label}`) });
+    await expect(row('Players')).toContainText('No pitch');
+    await row('Draft pool').click();
+    await wizard.getByRole('checkbox', { name: 'Anyone' }).check();
+    await next(wizard);
+    await heading(wizard, 'Check your league');
+    await expect(row('Name')).toContainText(`${host.name}’s League`);
+    await expect(row('Name')).toContainText('No theme');
+    // Typed words stay.
+    await row('Name').click();
+    await name.fill('Chalk Talk');
+    await wizard.locator('summary', { hasText: 'Theme' }).click();
+    await wizard.getByLabel('Theme').fill('Chalk');
+    await next(wizard);
+    await row('Draft pool').click();
+    await wizard.getByRole('checkbox', { name: 'Freshmen only' }).check();
+    await next(wizard);
+    await expect(row('Name')).toContainText('Chalk Talk');
+    await expect(row('Name')).toContainText('Theme: Chalk');
+    await wizard.getByRole('button', { name: 'See my post' }).click();
+    const post = wizard.getByRole('group', { name: 'Preview of your Discord post' });
+    await expect(post).toContainText('Chalk Talk');
+    await expect(post).not.toContainText('A friendly league');
+});
+
+test('a theme that came from the draft pool changes with it in League settings, a typed one doesn’t', async ({ visit, db }) => {
+    for (const [theme, after] of [['Freshmen only', null], ['Baby Vaulters', 'Baby Vaulters']] as const) {
+        const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', pool_limit: 'freshmen', theme_text: theme });
+        const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
+        const settings = page.getByRole('dialog');
+        await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
+        await settings.getByText('Who can be drafted').click();
+        await settings.getByRole('checkbox', { name: 'Freshmen only' }).uncheck();
+        await settings.getByRole('button', { name: 'Save changes' }).click();
+        await expect(settings).toHaveCount(0);
+        expect((await db.query('select pool_limit, theme_text from leagues where id = $1', [league.id])).rows).toEqual([{ pool_limit: null, theme_text: after }]);
+    }
 });

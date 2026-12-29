@@ -2560,6 +2560,14 @@ html { overscroll-behavior-y: none; }
 .create-league .cl-foot::before { content: ''; position: absolute; inset: -33px 0 auto; height: 32px; background: linear-gradient(transparent, var(--bg-2)); pointer-events: none; opacity: 0; animation: cl-more linear; animation-timeline: scroll(nearest); }
 @keyframes cl-more { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
 .cl-note { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
+/* Boxes in a row belong together. */
+.create-league .ls-check + :is(.ls-check, .cl-note) { margin-top: -16px; }
+/* The example shows before anyone taps the field, in gray. */
+.cl-pitch { display: grid; gap: 6px; color: var(--text-secondary); font-size: 14px; }
+.cl-pitch textarea { box-sizing: border-box; width: 100%; min-height: 66px; padding: 10px 12px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; font-size: 16px; line-height: 22px; resize: none; field-sizing: content; max-height: 132px; }
+.cl-pitch textarea::placeholder { color: var(--text-secondary); opacity: 1; }
+.cl-pitch textarea[aria-invalid='true'] { border-color: var(--error); }
+.cl-pitch p { margin: 0; color: var(--injury-text); }
 .cl-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cl-answers button { height: 48px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: none; color: var(--text-primary); font: inherit; font-weight: 700; cursor: pointer; }
 .cl-answers button[aria-pressed='true'] { background: var(--selected); border-color: var(--text-primary); }

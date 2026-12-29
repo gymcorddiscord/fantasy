@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
 import { NumberStepper, WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
+import { themeIdea } from '../lib/leagueIdeas';
 import { checkPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from './HardModeField';
 import { PoolLimitField } from './PoolLimitField';
@@ -191,7 +192,11 @@ export function LeagueSettingsDialog({
         }
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
         // An empty value turns the limit off.
-        if (poolLimit !== league.poolLimit) p.pool_limit = poolLimit ?? '';
+        if (poolLimit !== league.poolLimit) {
+            p.pool_limit = poolLimit ?? '';
+            // A theme that was filled in from the limit goes along with it. One the host typed stays.
+            if (league.themeText && league.themeText === themeIdea(league.poolLimit)) p.theme_text = themeIdea(poolLimit);
+        }
         if (hardMode !== league.hardMode) p.hard_mode = hardMode;
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;

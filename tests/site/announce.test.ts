@@ -42,9 +42,8 @@ test('a new league is created and posted in one go, from the answers in the form
     const asked = await pretendBot(page, db, host);
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
-    await toPage(wizard, 'Name your league');
-    await wizard.getByLabel('Describe your league (optional)').fill('Come *play* with us');
     await toPage(wizard, 'Do you have all your players?');
+    await wizard.getByLabel('Your pitch (optional)').fill('Come *play* with us');
     await expect(wizard.getByRole('button', { name: 'Not yet' })).toHaveAttribute('aria-pressed', 'true');
     await expect(wizard.getByRole('checkbox', { name: 'Good for beginners' })).toBeChecked();
     await expect(wizard.getByRole('checkbox', { name: /^Make a private Discord channel/ })).toBeChecked();
@@ -191,7 +190,7 @@ test('the Draft page reminds the host until they close it, on every page', async
     const card = page.getByRole('region', { name: 'Looking for players?' });
     await card.getByRole('button', { name: 'Preview my Discord post' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Describe your league (optional)').fill('Hello');
+    await dialog.getByLabel('Your pitch (optional)').fill('Hello');
     const next = dialog.getByRole('button', { name: 'See my post' });
     if (await next.isVisible()) await next.click();
     await expect(dialog.getByRole('group', { name: 'Preview of your Discord post' })).toContainText('90 seconds a pick');
@@ -373,10 +372,10 @@ test('no guide opens over a new league or its Discord post, and the draft guide 
     await page.getByRole('button', { name: 'Preview my Discord post' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Change something' }).click();
-    await dialog.getByLabel('Describe your league (optional)').fill('Come play with us');
+    await dialog.getByLabel('Your pitch (optional)').fill('Come play with us');
     await page.waitForTimeout(2000);
     expect(await guides(page)).toEqual([]);
-    await expect(dialog.getByLabel('Describe your league (optional)')).toHaveValue('Come play with us');
+    await expect(dialog.getByLabel('Your pitch (optional)')).toHaveValue('Come play with us');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
     // Back on the Draft tab, one at a time.
