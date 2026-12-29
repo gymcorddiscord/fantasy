@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { autodraftDeadline, currentLineupWeek, effectiveWeek, formatCountdown, isWeekLocked, lockAt, meetWhenLocal, now, seasonFor, seasonState, setClockOffset, waiverRunLocal, weekOneScored, weekRangeShort, weekStatus } from '../../frontend/src/lib/season';
+import { autodraftDeadline, currentLineupWeek, effectiveWeek, formatCountdown, isWeekLocked, lockAt, meetWhenLocal, now, seasonFor, seasonState, setClockOffset, waiverRunLocal, weekFinished, weekOneScored, weekRangeShort, weekStatus } from '../../frontend/src/lib/season';
 
 const at = (iso: string) => new Date(iso);
 
@@ -85,5 +85,20 @@ describe('dates in words', () => {
         expect(meetWhenLocal('2027-01-09', '7:00 PM ET')).toMatch(/^Sat, Jan 9, 7:00\sPM EST$/);
         expect(meetWhenLocal('2027-01-09', 'TBA')).toBe('Sat, Jan 9, TBA');
         expect(waiverRunLocal('wed_2359', 2027)).toMatch(/^Wednesday\D+11:59\sPM EST$/);
+    });
+});
+
+describe('when a week is finished', () => {
+    it('Monday 9 AM Eastern after a normal weekend', () => {
+        expect(weekFinished(2027, 1, '2027-01-10', at('2027-01-11T13:59:00Z'))).toBe(false);
+        expect(weekFinished(2027, 1, '2027-01-10', at('2027-01-11T14:00:00Z'))).toBe(true);
+        // Everyone competed on Friday: still Monday, when the scores have loaded.
+        expect(weekFinished(2027, 1, '2027-01-08', at('2027-01-09T15:00:00Z'))).toBe(false);
+    });
+    it('the morning after a later meet', () => {
+        expect(weekFinished(2027, 2, '2027-01-19', at('2027-01-19T23:00:00Z'))).toBe(false);
+        expect(weekFinished(2027, 2, '2027-01-19', at('2027-01-20T14:00:00Z'))).toBe(true);
+        // Over the end of a month.
+        expect(weekFinished(2027, 4, '2027-01-31', at('2027-02-01T14:00:00Z'))).toBe(true);
     });
 });

@@ -27,7 +27,7 @@ import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { loadSeasonMetrics, metricFor, SeasonMetrics } from '../lib/metrics';
 import { useTurnedOn } from '../lib/motion';
-import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekOneScored, weekStatus, WeekStatus, meetDayLocal } from '../lib/season';
+import { formatCountdown, formatLock, isWeekLocked, lockAt, now, weekOneScored, weekScored, weekStatus, WeekStatus, meetDayLocal } from '../lib/season';
 import {
     EVENTS,
     EVENT_LONG,
@@ -64,6 +64,8 @@ import { SchoolLogo } from '../components/SchoolLogo';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { ShareRosterButton } from '../components/ShareRosterButton';
 import { ShareWeekButton } from '../components/ShareWeekButton';
+import { WeekScoreCard } from '../components/WeekScoreCard';
+import { fetchWeekScore, type WeekScore } from '../lib/playedWeek';
 import { ShareRosterDialog } from '../components/ShareRosterDialog';
 import { ProjectedTotal } from '../components/ProjectedTotal';
 import { LineupIcon } from '../components/LineupIcons';
@@ -196,6 +198,7 @@ export function Lineups() {
     // Each gymnast's scores over the last few weeks, by cellKey, for the trend lines.
     const [recent, setRecent] = useState<Map<string, number[]>>(new Map());
     const [lastWeekResults, setLastWeekResults] = useState<WeekBreakdown | null>(null);
+    const [lastWeekScore, setLastWeekScore] = useState<WeekScore | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -297,7 +300,9 @@ export function Lineups() {
             const ids = rosterRows.map((r) => r.gymnastId);
             const prevWeek = viewedWeek - 1;
             const showPrev = prevWeek >= 1 && isWeekLocked(season.season, prevWeek) && !locked;
-            const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores, filled] = await Promise.all([
+            // From Monday until the next lock. Loaded with the lineup, so nothing moves down under a finger later.
+            const showScore = showPrev && target.id === m.id && viewedWeek === season.week && weekScored(season.season, prevWeek) && !tipSeen(`week-score:${m.id}-${prevWeek}`);
+            const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores, filled, prevScore] = await Promise.all([
                 loadSeasonMetrics(ids, season.season),
                 fetchMeetSchedule(ids, season.season, viewedWeek),
                 fetchScheduledTeamIds(season.season),
@@ -306,7 +311,9 @@ export function Lineups() {
                 showPrev ? fetchSelections(target.id, season.season, prevWeek) : Promise.resolve(new Map() as SelectionMap),
                 locked ? Promise.resolve([]) : fetchScoresBetween(ids, season.season, Math.max(1, season.week - TREND_WEEKS), prevWeek),
                 locked ? fetchScoresIn(rosterRows.map((r) => r.gymnast.team.id), season.season, viewedWeek) : Promise.resolve(null),
-                locked && target.league.format !== 'solo' ? fetchFilledEvents(target.id, season.season, viewedWeek) : Promise.resolve([])
+                locked && target.league.format !== 'solo' ? fetchFilledEvents(target.id, season.season, viewedWeek) : Promise.resolve([]),
+                // An extra: without it the lineup still shows.
+                showScore ? fetchWeekScore(m, season.season, prevWeek).catch(() => null) : null
             ]);
             if (run.stale) return;
             const keepEdits = run.refresh && (saving || edits.current !== editsBefore);
@@ -318,6 +325,7 @@ export function Lineups() {
             if (!keepEdits) setSelections(sel);
             setScoresIn(loadedScores);
             setFilledEvents(filled);
+            setLastWeekScore(prevScore);
             setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, lockedCount) : null);
             const prevScores = recentScores.filter((s) => s.week === prevWeek);
             setLastWeekResults(showPrev ? computeWeekBreakdown(ids, prevSel, prevScores, target.league.countScore) : null);
@@ -775,6 +783,10 @@ export function Lineups() {
                 <DraftedCard key={membership.id} memberId={membership.id} league={league} />
             )}
 
+            {editable && lastWeekScore && (
+                <WeekScoreCard key={`${membership.id}-${lastWeekScore.week}`} membership={membership} season={season.season} score={lastWeekScore} />
+            )}
+
             {isOwnTeam && inactive.of(viewing.id)?.removed === null && (
                 <p className="lu-inactive" role="status">
                     <strong>You missed {inactive.of(viewing.id)!.missed} weeks in a row.</strong> Save a Week {season.week} lineup{' '}
@@ -834,7 +846,9 @@ export function Lineups() {
                                     <ShareWeekButton
                                         membership={viewing}
                                         season={season.season}
-                                        played={{ week: viewedWeek, live: status === 'live', countScore, roster: roster.map((r) => r.gymnast), results, pending: (g, e) => Boolean(selections.get(g.id)?.has(e)) && notInYet(g, e) }}
+                                        week={viewedWeek}
+                                        total={results.total}
+                                        load={() => ({ week: viewedWeek, live: status === 'live', countScore, roster: roster.map((r) => r.gymnast), results, pending: (g, e) => Boolean(selections.get(g.id)?.has(e)) && notInYet(g, e) })}
                                     />
                                 ) : (
                                     <ShareRosterButton membership={viewing} />

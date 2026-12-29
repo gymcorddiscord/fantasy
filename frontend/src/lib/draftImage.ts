@@ -14,8 +14,8 @@ export interface DraftImage {
     total?: { score: string; rank?: number; /** After the medal, such as "of 8 this week". */ note?: string };
     /** What the scores are: "by NQS". */
     scoreName?: string;
-    highlights: { label: string; name: string; detail: string; team?: NcaaTeam; stripe?: string; rank?: number }[];
-    events: { name: string; score?: string; rank?: number; gymnasts: { name: string; detail: string; stripe: string }[]; /** The details are words, not scores. */ words?: boolean }[];
+    highlights: { label: string; name: string; detail: string; /** The score the detail starts with, if it gets a hint of green. */ topScore?: string; team?: NcaaTeam; stripe?: string; rank?: number }[];
+    events: { name: string; score?: string; rank?: number; gymnasts: { name: string; detail: string; stripe: string; /** Her score gets a hint of green. */ top?: boolean }[]; /** The details are words, not scores. */ words?: boolean }[];
     /** Everyone with her school's logo. The events are then only their totals, on one line. */
     roster?: { name: string; team: NcaaTeam }[];
     /** Small line under the total. */
@@ -23,7 +23,7 @@ export interface DraftImage {
 }
 
 // Always the dark look, whatever the page is set to, so every shared image matches.
-const INK = { page: '#0a0a13', box: '#1c1c2e', pill: '#27273d', text: '#f5f5fa', soft: '#a3a3bf' };
+const INK = { page: '#0a0a13', box: '#1c1c2e', pill: '#27273d', text: '#f5f5fa', soft: '#a3a3bf', /** --top-score in the dark look. */ topScore: '#9ccfb8' };
 const MEDALS: Record<number, [string, string, string]> = { 1: ['#ffe08a', '#f5b400', '#3a2a00'], 2: ['#eef1f6', '#aeb6c4', '#20242c'], 3: ['#f0b98a', '#b8703a', '#2e1600'] };
 const WORDS = '"M PLUS 1p", sans-serif';
 const NUMBERS = '"Space Mono", monospace';
@@ -163,7 +163,8 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
         const side = h.rank ? PILL.w + 16 : img ? 76 : 0;
         text(h.label, x + 30, ty + 34, { size: 24, color: INK.soft, max: tileW - 54 - side });
         text(h.name, x + 30, ty + 80, { size: 34, min: 24, weight: 800, max: tileW - 54 - side });
-        text(h.detail, x + 30, ty + 124, { size: 24, color: INK.soft, max: tileW - 54 });
+        const green = h.topScore ? text(h.topScore, x + 30, ty + 124, { size: 24, color: INK.topScore }) : 0;
+        text(h.detail.slice(h.topScore?.length ?? 0), x + 30 + green, ty + 124, { size: 24, min: 20, color: INK.soft, max: tileW - 54 - green });
         if (h.rank) medal(h.rank, x + tileW - 20 - PILL.w, ty + 18);
         else if (img) logo(img, x + tileW - 20 - 60, ty + 18, 60);
     });
@@ -217,7 +218,7 @@ export async function drawDraftImage(d: DraftImage): Promise<Blob> {
                 fill(INK.box, gx, gy, w, 88);
                 fill(g.stripe, gx, gy + 82, w, 6);
                 text(g.name, gx + 12, gy + 28, { size: 24, min: 17, weight: 800, max: w - 20 });
-                text(g.detail, gx + 12, gy + 58, { size: 22, color: INK.soft, family: e.words ? WORDS : NUMBERS, max: w - 20 });
+                text(g.detail, gx + 12, gy + 58, { size: 22, color: g.top ? INK.topScore : INK.soft, family: e.words ? WORDS : NUMBERS, max: w - 20 });
             })
         );
         y += eventHeights[i];
