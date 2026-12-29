@@ -14,7 +14,7 @@ async function open(page: Page) {
 const scrolls = (page: Page) => page.locator('.gds-dialog__body').evaluate((b) => b.scrollHeight - b.clientHeight);
 
 const TITLES: Record<Way, string[]> = {
-    Autodraft: ['How will you draft?', 'Who can be drafted?', 'What kind of league is it?', 'How do teams score?', 'When is the autodraft?', 'How do rosters change after the draft?', 'How do waivers work?', 'Name your league', 'Your team', 'Do you have all your players?', 'Check your league', 'Your Discord post'],
+    Autodraft: ['How will you draft?', 'Who can be drafted?', 'What kind of league is it?', 'How do teams score?', 'When is the autodraft?', 'How do rosters change after the draft?', 'How do waiver wire trades work?', 'Name your league', 'Your team', 'Do you have all your players?', 'Check your league', 'Your Discord post'],
     'Live draft': [], 'Slow draft': [], 'We already drafted': []
 };
 TITLES['Live draft'] = TITLES.Autodraft.map((t) => t.replace('the autodraft', 'the live draft'));
@@ -100,4 +100,30 @@ test('a small draft pool sets the most teams, and bigger teams lower it', async 
     await size.blur();
     await expect(wizard.getByRole('alert')).toContainText('There are only 75 freshmen, and 2 teams of 40 need 80.');
     await expect(wizard.getByRole('button', { name: /^Next/ })).toBeDisabled();
+});
+
+test('every checkbox is level with the first line of its words, and its outline isn’t cut off', async ({ visit, db }) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const page = await visit('/join', await addPlayer(db, 'Morgan'));
+    const wizard = await open(page);
+    let seen = 0;
+    for (const title of ['Who can be drafted?', 'What kind of league is it?', 'How do waiver wire trades work?', 'Your team', 'Do you have all your players?']) {
+        await toPage(wizard, title);
+        if (title.startsWith('How do waiver')) await wizard.getByRole('checkbox', { name: /injury swap/ }).check();
+        for (const row of await wizard.locator('.ls-check:visible').all()) {
+            seen++;
+            const { off, room } = await row.evaluate((r) => {
+                const words = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+                while (words.nextNode() && !words.currentNode.textContent!.trim());
+                const line = document.createRange();
+                line.selectNodeContents(words.currentNode);
+                const mid = (b: DOMRect) => b.top + b.height / 2;
+                const box = r.querySelector('input')!.getBoundingClientRect();
+                return { off: Math.abs(mid(box) - mid(line.getClientRects()[0])), room: box.left - r.closest('.gds-dialog__body')!.getBoundingClientRect().left };
+            });
+            expect(off, `${title} ${await row.textContent()}`).toBeLessThanOrEqual(1);
+            expect(room, title).toBeGreaterThanOrEqual(3);
+        }
+    }
+    expect(seen).toBeGreaterThanOrEqual(11);
 });

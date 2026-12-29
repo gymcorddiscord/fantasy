@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.273', date: '2026-12-29', changes: [
+        'When you create a league, the waivers page is now called \u201cHow do waiver wire trades work?\u201d'
+    ], designFixes: [
+        'The checkboxes in the create league form, like Hard mode, sat too high beside their words, and the outline around the one you tapped was cut off.'
+    ] },
     { version: 'v0.3.272', date: '2026-12-29', changes: [
         'When you pick gymnasts in a draft or for your draft list, Sort by has three new choices: Best 3 total, Best 2 total and Highest single event. They go by a gymnast\u2019s best event averages, so you can find great gymnasts who don\u2019t compete all four events.'
     ] },

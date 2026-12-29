@@ -427,7 +427,7 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 
 /* Class, schools and one per school. The list opens in place, so the pop-up scrolls to it instead of cutting it off. */
 .pool-limit.pl { gap: 12px; }
-.gds-dialog__body:has(.pool-limit) { margin-left: -4px; padding-left: 4px; } /* room for the ring around a choice */
+.gds-dialog__body:has(.pool-limit, .create-league) { margin-left: -4px; padding-left: 4px; } /* room for the ring around a choice */
 .pool-limit .ls-check, .create-league .ls-check { box-sizing: border-box; min-height: 44px; padding-block: 12px; line-height: 20px; color: var(--text-primary); } /* the box is level with the first line */
 .pool-limit .ls-check small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-secondary); }
 .pl--flat.pl { gap: 4px; margin-top: -12px; } /* all of it on one phone screen */
@@ -470,8 +470,8 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pp__opt small { flex: none; margin-left: auto; color: var(--text-secondary); font-size: 12px; }
 .pp__opt input, .pool-limit .ls-check input, .create-league .ls-check input { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: inherit; }
 .pp__opt input:checked, .pool-limit .ls-check input:checked, .create-league .ls-check input:checked { border-color: var(--text-primary); background: var(--text-primary); }
-.create-league .ls-check input { margin-top: -1px; }
-.pool-limit .ls-check input { margin-top: 1px; border-radius: 50%; } /* round: one of each pair */
+:is(.pool-limit, .create-league) .ls-check input { margin-top: 1px; } /* 18px in a pop-up, beside a 20px line */
+.pool-limit .ls-check input { border-radius: 50%; } /* round: one of each pair */
 .pp__opt--in { color: var(--text-secondary); cursor: default; }
 .pp__opt--in > svg { flex: none; width: 22px; padding: 0 3px; box-sizing: border-box; }
 .gds-dialog .pp__opt--in > svg { width: 18px; padding: 0 1px; }

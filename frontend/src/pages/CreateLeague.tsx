@@ -393,7 +393,7 @@ export function CreateLeague() {
         score: 'How do teams score?',
         when: WAYS[way].when,
         trades: 'How do rosters change after the draft?',
-        waivers: 'How do waivers work?',
+        waivers: 'How do waiver wire trades work?',
         name: 'Name your league',
         team: 'Your team',
         players: 'Do you have all your players?',
