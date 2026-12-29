@@ -60,6 +60,22 @@ test('Trades downloads the draft pool without anyone on a team', async ({ visit,
     await fitsAcross(page);
 });
 
+test('Lineups downloads your roster, only names and schools, in your own order', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 5, up_count: 3, count_score: 2 });
+    const rival = await addTeam(db, league, await addPlayer(db, 'Rival'), 'Rival Team');
+    await addGymnasts(db, league.host, [13, 11, 12]);
+    await addGymnasts(db, rival, [14]);
+    const { rows } = await db.query(`select g.first_name || ' ' || g.last_name as name, t.short_name as school from gymnasts g join ncaa_teams t on t.id = g.ncaa_team_id where g.id in (11, 12, 13) order by array_position(array[13, 11, 12], g.id::int)`);
+    const page = await visit(`/leagues/${league.host.id}/lineups`, league.host.player);
+    await page.getByRole('button', { name: 'Lineup options' }).click();
+    const file = await download(page, 'Download roster', 'menuitem');
+    expect(file.fileName).toMatch(/-roster-\d{4}-\d\d-\d\d\.csv$/);
+    expect(file.head).toEqual(['Name', 'School']);
+    expect(file.rows).toEqual(rows.map((r) => [r.name, r.school]));
+    await expect(page.getByText('Saved 3 gymnasts as a spreadsheet')).toBeVisible();
+    await fitsAcross(page);
+});
+
 test.describe('before the draft', () => {
     test.use({ moment: 'preseason' });
     test('the draft list downloads in your order', async ({ visit, db }) => {
