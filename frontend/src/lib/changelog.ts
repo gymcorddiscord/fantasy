@@ -125,6 +125,7 @@ export const RELEASES: Release[] = [
     ] },
     { version: 'v0.3.269', date: '2026-12-29', changes: [
         'Waiver wire trades are quicker to set up. Pick everyone you want and everyone you\u2019d drop, and the site lists every trade that could happen. Then put them in the order you want and remove any you don\u2019t.',
+        'Your trade list no longer stops at 15. To move a trade a long way, tap its number and type a new one.',
         'Waiver claims are now called trades, and the ones you\u2019re waiting on are your trade list.',
         'Recent results on Trades show one line for each gymnast you wanted.',
         'Trade lists and trade requests show the injury icon beside a gymnast who\u2019s hurt.'

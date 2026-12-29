@@ -54,8 +54,11 @@
 /* claims */
 .tr-claim-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .tr-claim { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px; border-radius: var(--radius-md); background: var(--bg-2); border: 1px solid var(--border-subtle); }
-.tr-claim__rank { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 400; font-family: 'Space Mono', ui-monospace, monospace; background: var(--bg-3); }
-.tr-claim:first-child .tr-claim__rank { background: var(--selected); color: var(--text-primary); }
+/* The number is a box, the same size while someone types in it, so nothing beside it moves. */
+.tr-claim-list .dl-rank, .tr-claim-list li > input[type='text'].dl-rank.dl-rank--edit { position: relative; width: calc(var(--digits, 2) * 1ch + 12px); height: 36px; margin: 0; padding: 0; text-align: center; }
+.tr-claim-list .dl-rank:not(.dl-rank--edit) { border-color: var(--border-default); }
+.tr-claim-list .dl-rank::after { content: ''; position: absolute; inset: -5px; }
+.tr-claims__all { align-self: center; min-height: 44px; padding-inline: 16px; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
 .tr-claim__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .tr-claim__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tr-claim__row--drop { opacity: 0.85; }

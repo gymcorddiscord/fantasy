@@ -53,7 +53,7 @@ it('shows one result for each gymnast wanted, the best one', () => {
 
 it('never says claim, whatever the database says', () => {
     const notes = ['You already got this gymnast with another claim', 'Claimed by Team', 'Roster was full and the claim had no drop', 'That drop was used by a claim that won'];
-    const errors = ['You can have up to 15 pending claims', 'This claim was already processed', 'You can only file claims for your own team', 'Waiver claims open when the season starts. Until Week 1 locks, change your roster from your roster page.', "She's the one you'd drop in a waiver claim. Change that claim first."];
+    const errors = ['This claim was already processed', 'You can only file claims for your own team', 'Waiver claims open when the season starts. Until Week 1 locks, change your roster from your roster page.', "She's the one you'd drop in a waiver claim. Change that claim first."];
     for (const n of notes) expect(resultWords(n)).not.toMatch(/claim/i);
     for (const message of errors) expect(tradeErrorMessage({ code: '23514', message })).not.toMatch(/claim/i);
     expect(tradeErrorMessage({ code: '23505', message: 'duplicate key' })).toBe('That trade is already on your list.');

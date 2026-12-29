@@ -27,6 +27,7 @@ import {
     Transaction,
     TxKind,
     tradeErrorMessage,
+    fileClaims,
     updateClaim,
     waiverBaseOrder,
     WaiverClaim,
@@ -48,7 +49,8 @@ function hostsHere(m: LeagueMembership, user: Pick<User, 'id' | 'role'> | null):
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
 export const ContribContext = createContext<Map<number, number>>(new Map());
 import { LIST_LIMIT, results } from '../lib/tradeList';
-import { TradeListDialog } from './TradeListDialog';
+import { rankRoom, RankNumber } from '../components/DraftListDialog';
+import { swapName, TradeListDialog } from './TradeListDialog';
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { DraftIcon } from '../components/DraftIcons';
 import { injuryLabel } from '../lib/injury';
@@ -535,6 +537,9 @@ export function Trades() {
 
 // ---------------------------------------------------------------------------
 
+/** A longer list starts with this many, so the page isn't endless. */
+const SHOWN_TRADES = 10;
+
 function WaiverPanel({
     membership,
     claims,
@@ -562,23 +567,61 @@ function WaiverPanel({
     const { lastWeek } = useSeason();
     const [busy, setBusy] = useState<number | null>(null);
     const [editing, setEditing] = useState<WaiverClaim | null>(null);
+    /** Someone asked for the whole of a long list. */
+    const [all, setAll] = useState(false);
     const myPos = order.indexOf(membership.id);
-    const pending = claims.pending;
+    // A new order shows right away, and until the page has loaded it back, so quick taps don't move the wrong trade.
+    const [ids, setIds] = useState<number[] | null>(null);
+    const pending = useMemo(() => {
+        const at = (c: WaiverClaim) => (ids?.includes(c.id) ? ids.indexOf(c.id) : ids?.length ?? 0);
+        return ids ? [...claims.pending].sort((a, b) => at(a) - at(b) || a.rank - b.rank) : claims.pending;
+    }, [claims.pending, ids]);
+    useEffect(() => {
+        if (ids && pending.every((c, i) => c.id === claims.pending[i].id)) setIds(null);
+    }, [claims.pending]);
     const recent = useMemo(() => results(claims.recent).slice(0, 12), [claims.recent]);
 
-    async function move(i: number, dir: -1 | 1) {
-        const j = i + dir;
-        if (j < 0 || j >= pending.length) return;
-        const ids = pending.map((c) => c.id);
-        [ids[i], ids[j]] = [ids[j], ids[i]];
+    // Trades added to a long list go at the end, so the end has to show.
+    const before = useRef<number[]>([]);
+    useEffect(() => {
+        const last = claims.pending[claims.pending.length - 1]?.id;
+        if (before.current.length >= SHOWN_TRADES && last && !before.current.includes(last)) setAll(true);
+        before.current = claims.pending.map((c) => c.id);
+    }, [claims.pending]);
+    const listRef = useRef<HTMLOListElement>(null);
+    function toggleAll() {
+        setAll(!all);
+        // Thirty cards above the button are about to go, so the page has to follow.
+        if (all) requestAnimationFrame(() => listRef.current?.lastElementChild?.scrollIntoView({ block: 'center' }));
+    }
+    const shown = all || pending.length <= SHOWN_TRADES + 2 ? pending : pending.slice(0, SHOWN_TRADES);
+
+    /** `say` tells where it went, for when it may be out of sight. */
+    async function move(i: number, to: number, say = to >= shown.length) {
+        if (busy !== null || to < 0 || to >= pending.length) return;
+        const next = pending.map((c) => c.id);
+        next.splice(to, 0, ...next.splice(i, 1));
+        setIds(next);
         setBusy(pending[i].id);
         try {
-            await reorderClaims(ids);
+            await reorderClaims(membership.id, next);
+            if (say) toast(`Moved ${swapName(pending[i])} to number ${to + 1}`);
             onChanged();
         } catch (e) {
+            setIds(null);
             toast(tradeErrorMessage(e), 'warning');
         } finally {
             setBusy(null);
+        }
+    }
+
+    /** Undo. The number she had is still free, so she goes back to the same spot. */
+    async function putBack(c: WaiverClaim) {
+        try {
+            await fileClaims(membership.leagueId, membership.id, [{ addId: c.add.id, dropId: c.drop?.id ?? null }], c.rank);
+            onChanged();
+        } catch (e) {
+            toast(tradeErrorMessage(e), 'warning');
         }
     }
 
@@ -586,7 +629,8 @@ function WaiverPanel({
         setBusy(c.id);
         try {
             await cancelClaim(c.id);
-            toast('Trade removed');
+            // Named, so removing several leaves each its own Undo.
+            toast(`Removed ${swapName(c)}`, 'info', { label: 'Undo', onClick: () => putBack(c) });
             onChanged();
         } catch (e) {
             toast(tradeErrorMessage(e), 'warning');
@@ -648,12 +692,10 @@ function WaiverPanel({
                         No trades on your list yet. Choose gymnasts you want from the draft pool and who you’d drop for them. Your roster won’t change until waivers run{order.length > 1 && ', and other teams can’t see your list'}.
                     </p>
                 ) : (
-                    <ol className="tr-claim-list">
-                        {pending.map((c, i) => (
+                    <ol className="tr-claim-list" ref={listRef} style={rankRoom(pending.length)}>
+                        {shown.map((c, i) => (
                             <li key={c.id} className="tr-claim">
-                                <span className="tr-claim__rank" aria-label={`Choice ${i + 1}`}>
-                                    {i + 1}
-                                </span>
+                                <RankNumber rank={i + 1} count={() => pending.length} name={swapName(c)} onMove={(to) => move(i, to - 1, true)} />
                                 <div className="tr-claim__body">
                                     <div className="tr-claim__row tr-claim__row--add">
                                         <span className="tr-sign tr-sign--add" aria-label="Add">
@@ -669,14 +711,14 @@ function WaiverPanel({
                                     </div>
                                 </div>
                                 <div className="tr-claim__actions">
-                                    <button type="button" className="tr-icon-btn" disabled={i === 0 || busy !== null} onClick={() => move(i, -1)} aria-label="Move up">
+                                    <button type="button" className="tr-icon-btn" disabled={i === 0 || busy !== null} onClick={() => move(i, i - 1)} aria-label="Move up">
                                         ↑
                                     </button>
                                     <button
                                         type="button"
                                         className="tr-icon-btn"
                                         disabled={i === pending.length - 1 || busy !== null}
-                                        onClick={() => move(i, 1)}
+                                        onClick={() => move(i, i + 1)}
                                         aria-label="Move down"
                                     >
                                         ↓
@@ -691,6 +733,11 @@ function WaiverPanel({
                             </li>
                         ))}
                     </ol>
+                )}
+                {(shown.length < pending.length || (all && pending.length > SHOWN_TRADES + 2)) && (
+                    <button type="button" className="tr-text-btn tr-claims__all" aria-expanded={all} onClick={toggleAll}>
+                        {all ? 'Show fewer' : `Show all ${pending.length} trades`}
+                    </button>
                 )}
             </section>
 

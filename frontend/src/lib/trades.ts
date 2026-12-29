@@ -5,6 +5,7 @@ import { firstWaiverRun, formatWhen, lockAt, waiverRunLocal } from './season';
  * enforced in the database; this file only shapes data for the Trades page.
  */
 import { supabase } from './supabase';
+import { LIST_LIMIT } from './tradeList';
 import { PoolLimit, poolWords } from './draftPool';
 import { formatName, LeagueFormat, PlacedBy } from './groups';
 import { Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
@@ -23,38 +24,35 @@ export interface WaiverClaim {
     runId: number | null;
 }
 
-const CLAIM_SELECT = `id, rank, status, result_note, updated_at, run_id,
-    add:gymnasts!waiver_claims_add_gymnast_id_fkey ( ${GYMNAST_SELECT} ),
-    drop:gymnasts!waiver_claims_drop_gymnast_id_fkey ( ${GYMNAST_SELECT} )`;
-
-function toClaim(r: any): WaiverClaim {
-    return {
-        id: r.id,
-        rank: r.rank,
-        status: r.status,
-        resultNote: r.result_note,
-        add: toGymnast(r.add),
-        drop: r.drop ? toGymnast(r.drop) : null,
-        updatedAt: r.updated_at,
-        runId: r.run_id
-    };
-}
+const CLAIM_SELECT = 'id, rank, status, result_note, updated_at, run_id, add_gymnast_id, drop_gymnast_id';
 
 export async function fetchMyClaims(memberId: number): Promise<{ pending: WaiverClaim[]; recent: WaiverClaim[] }> {
+    const mine = () => supabase.from('waiver_claims').select(CLAIM_SELECT).eq('league_member_id', memberId);
     const [pending, recent] = await Promise.all([
-        supabase.from('waiver_claims').select(CLAIM_SELECT).eq('league_member_id', memberId).eq('status', 'pending').order('rank').order('id'),
-        supabase
-            .from('waiver_claims')
-            .select(CLAIM_SELECT)
-            .eq('league_member_id', memberId)
+        mine().eq('status', 'pending').order('rank').order('id'),
+        mine()
             .in('status', ['won', 'lost', 'invalid'])
             .order('updated_at', { ascending: false })
-            // Three full lists: the page shows one line per gymnast, not one per trade.
-            .limit(45)
+            .order('id', { ascending: false })
+            // Three lists as long as they can be: the page shows one line per gymnast, not one per trade.
+            .limit(3 * LIST_LIMIT)
     ]);
     if (pending.error) throw pending.error;
     if (recent.error) throw recent.error;
-    return { pending: (pending.data ?? []).map(toClaim), recent: (recent.data ?? []).map(toClaim) };
+    // A long list has the same few gymnasts over and over, so each one is loaded once.
+    const ids = [...new Set([...pending.data, ...recent.data].flatMap((r) => [r.add_gymnast_id, r.drop_gymnast_id]).filter((id): id is number => id !== null))];
+    const people = new Map<number, Gymnast>();
+    if (ids.length) {
+        const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', ids);
+        if (error) throw error;
+        for (const r of data) people.set((r as any).id, toGymnast(r as any));
+    }
+    const toClaim = (r: any): WaiverClaim[] => {
+        const add = people.get(r.add_gymnast_id);
+        const drop = r.drop_gymnast_id === null ? null : people.get(r.drop_gymnast_id);
+        return add && drop !== undefined ? [{ id: r.id, rank: r.rank, status: r.status, resultNote: r.result_note, add, drop, updatedAt: r.updated_at, runId: r.run_id }] : [];
+    };
+    return { pending: pending.data.flatMap(toClaim), recent: recent.data.flatMap(toClaim) };
 }
 
 /** Adds trades to the end of a team's list, in this order. One insert, so either all of them are saved or none. */
@@ -65,7 +63,7 @@ export async function fileClaims(leagueId: number, memberId: number, trades: { a
     if (error) throw error;
 }
 
-export async function updateClaim(id: number, patch: { rank?: number; drop_gymnast_id?: number | null }) {
+export async function updateClaim(id: number, patch: { drop_gymnast_id: number | null }) {
     const { error } = await supabase.from('waiver_claims').update(patch).eq('id', id);
     if (error) throw error;
 }
@@ -76,9 +74,10 @@ export async function cancelClaim(id: number) {
     if (count === 0) throw new Error('Waivers already ran for that trade.');
 }
 
-/** Rewrites ranks 1..n in the given order. */
-export async function reorderClaims(ids: number[]) {
-    await Promise.all(ids.map((id, i) => updateClaim(id, { rank: i + 1 })));
+/** Puts a team's whole list in this order. */
+export async function reorderClaims(memberId: number, ids: number[]) {
+    const { error } = await supabase.rpc('order_trade_list', { p_member: memberId, p_ids: ids });
+    if (error) throw error;
 }
 
 export async function nextWaiverRun(leagueId: number): Promise<Date | null> {
@@ -329,7 +328,6 @@ export function changeSummary(t: Transaction, hostId: string): { text: string; l
 const SITE_WORDS: [RegExp, string][] = [
     [/Commissioner/g, 'League host'],
     [/commissioner/g, 'league host'],
-    [/^You can have up to 15 pending claims$/, 'You can have up to 15 trades on your list.'],
     [/^This claim was already processed$/, 'Waivers already ran for that trade.'],
     [/^You can only file claims for your own team$/, 'You can only add trades for your own team.'],
     [/^Waiver claims open when/, 'Waivers open when'],

@@ -18,6 +18,10 @@ async function team(db: any, settings = {}, roster = [11, 12, 13, 14, 15]) {
     return league.host;
 }
 
+/** A long list that was saved earlier: gymnasts 16 and up, for each of the five on the team. */
+const fill = (db: any, mine: any, count: number) =>
+    db.query(`insert into waiver_claims (league_id, league_member_id, add_gymnast_id, drop_gymnast_id, rank) select $1, $2, 16 + (i - 1) / 5, 11 + (i - 1) % 5, i from generate_series(1, $3::int) i`, [mine.leagueId, mine.id, count]);
+
 async function open(page: Page) {
     await page.getByRole('button', { name: 'Add trades' }).click();
     const dialog = page.getByRole('dialog');
@@ -123,8 +127,9 @@ test('dragging the dots moves a trade', async ({ visit, db, isMobile }) => {
     await expect.poll(t.read).toEqual([b, x, a, x]);
 });
 
-test('with an open spot nobody has to go, and more than 15 trades can’t be submitted', async ({ visit, db }) => {
+test('with an open spot nobody has to go, and only a safety stop at 100 ends a list', async ({ visit, db }) => {
     const mine = await team(db, { roster_size: 6 });
+    await fill(db, mine, 90);
     const page = await visit(`/leagues/${mine.id}/trades`, mine.player);
     const t = await open(page);
     for (const id of [1, 2, 3]) await t.want(await nameOf(db, id));
@@ -133,14 +138,68 @@ test('with an open spot nobody has to go, and more than 15 trades can’t be sub
     for (const id of [11, 12, 13, 14, 15]) await t.drop(await nameOf(db, id));
     await t.next();
     await expect(t.rows()).toHaveCount(18);
-    await expect(t.dialog.getByText('That’s 3 too many. Your list can hold up to 15 trades. Remove some here, or go back and pick fewer gymnasts.')).toBeVisible();
+    await expect(t.dialog.getByText('That’s 8 too many. Your list can hold up to 100 trades, counting the 90 you already have. Remove some here, or go back and pick fewer gymnasts.')).toBeVisible();
     await expect(t.dialog.getByRole('button', { name: 'Submit list' })).toBeDisabled();
-    for (let i = 0; i < 3; i++) await t.dialog.locator('.tl-rows .dl-remove').last().click();
+    for (let i = 0; i < 8; i++) await t.dialog.locator('.tl-rows .dl-remove').last().click();
     await t.dialog.getByRole('button', { name: 'Submit list' }).click();
-    await expect.poll(async () => (await savedList(db, mine)).length).toBe(15);
-    expect((await savedList(db, mine)).slice(0, 4)).toEqual([[1, null], [2, null], [3, null], [1, 11]]);
-    await expect(page.getByText('Your list is full at 15 trades. Remove one to add another.')).toBeVisible();
+    await expect.poll(async () => (await savedList(db, mine)).length).toBe(100);
+    expect((await savedList(db, mine)).slice(90, 94)).toEqual([[1, null], [2, null], [3, null], [1, 11]]);
+    await expect(page.getByText('Your list is full at 100 trades. Remove one to add another.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add trades' })).toBeDisabled();
+});
+
+test('a long saved list starts short, and a typed number moves a trade a long way', async ({ visit, db }, info) => {
+    const mine = await team(db);
+    await fill(db, mine, 40);
+    const was = await savedList(db, mine);
+    const page = await visit(`/leagues/${mine.id}/trades`, mine.player);
+    const cards = page.locator('.tr-claim');
+    await expect(cards).toHaveCount(10);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-long-saved.png`, fullPage: true });
+    await page.getByRole('button', { name: 'Show all 40 trades' }).click();
+    await expect(cards).toHaveCount(40);
+    expect(await problems(page, 'a long list')).toEqual([]);
+
+    // One request saves the whole order.
+    let saves = 0;
+    page.on('request', (r) => { if (r.method() !== 'GET' && /waiver_claims|order_trade_list/.test(r.url()) && r.method() !== 'OPTIONS') saves++; });
+    await cards.last().getByRole('button', { name: /^Number 40,/ }).click();
+    await page.getByRole('textbox', { name: /^New spot for/ }).fill('1');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => savedList(db, mine)).toEqual([was[39], ...was.slice(0, 39)]);
+    await expect(page.locator('.toast', { hasText: /^Moved .+ to number 1$/ })).toBeVisible();
+    expect(saves).toBe(1);
+
+    await cards.first().getByRole('button', { name: 'Move down' }).click();
+    await expect.poll(() => savedList(db, mine)).toEqual([was[0], was[39], ...was.slice(1, 39)]);
+    await page.getByRole('button', { name: 'Show fewer' }).click();
+    await expect(cards).toHaveCount(10);
+    await expect(cards.last()).toBeInViewport();
+
+    // Moved out of sight, it says where it went. The box to type in doesn't push the card aside.
+    await cards.last().getByRole('button', { name: 'Move down' }).click();
+    await expect(page.locator('.toast', { hasText: /^Moved .+ to number 11$/ })).toBeVisible();
+    const x = async () => (await cards.first().locator('.tr-claim__body').boundingBox())!.x;
+    const rest = await x();
+    await cards.first().getByRole('button', { name: /^Number 1,/ }).click();
+    expect(await x()).toBe(rest);
+    await page.keyboard.press('Escape');
+
+    // Undo puts a removed trade back where it was.
+    const now = await savedList(db, mine);
+    await cards.nth(2).getByRole('button', { name: 'Remove' }).click();
+    await expect.poll(() => savedList(db, mine)).toEqual(now.filter((_: any, i: number) => i !== 2));
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => savedList(db, mine)).toEqual(now);
+
+    // New ones go at the end, so the whole list opens.
+    const t = await open(page);
+    await t.want(await nameOf(db, 1));
+    await t.next();
+    await t.drop(await nameOf(db, 15));
+    await t.next();
+    await t.dialog.getByRole('button', { name: 'Submit list' }).click();
+    await expect(cards).toHaveCount(41);
 });
 
 test('a list that doesn’t save says so, and is still there to submit again', async ({ visit, db }) => {

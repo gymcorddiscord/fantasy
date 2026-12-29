@@ -228,7 +228,7 @@ export function TradeListDialog({
 }
 
 /** "Ada Archer for Opal Archer", for screen readers. */
-const swapName = (p: Pairing) => (p.drop ? `${fullName(p.add)} for ${fullName(p.drop)}` : `${fullName(p.add)} for an open spot`);
+export const swapName = (p: Pick<Pairing, 'add' | 'drop'>) => (p.drop ? `${fullName(p.add)} for ${fullName(p.drop)}` : `${fullName(p.add)} for an open spot`);
 
 /** The numbered list. Drag the dots, use the arrow keys on them, or type a new number. */
 function Priorities({ before, openSpot, list, rest, onOrder, onRemove }: { /** Trades already on the saved list. The numbers carry on from there. */ before: number; openSpot: string; list: Pairing[]; /** Removed ones, which keep their place after these. */ rest: Pairing[]; onOrder: (keys: string[]) => void; onRemove: (key: string) => void }) {
