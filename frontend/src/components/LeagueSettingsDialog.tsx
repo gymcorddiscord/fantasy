@@ -119,7 +119,8 @@ export function LeagueSettingsDialog({
     // Sides and partners need an even number. A side that's fuller than the other needs as much room on both.
     const teamStep = format.format === 'solo' ? 1 : 2;
     const fullestSide = format.format === 'versus' ? Math.max(...[1, 2].map((s) => teams.filter((t) => format.of[t.memberId] === s).length)) : 0;
-    const fewestTeams = Math.max(2, Math.ceil(teams.length / teamStep) * teamStep, fullestSide * 2);
+    // One player can have a Solo league to themselves.
+    const fewestTeams = Math.max(format.format === 'solo' ? 1 : 2, Math.ceil(teams.length / teamStep) * teamStep, fullestSide * 2);
     const fits = poolLimit && everyone ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
     const mostTeams = Math.max(fewestTeams, fits - (fits % teamStep));
     const maxTeams = Math.min(mostTeams, Math.max(fewestTeams, Math.ceil((pickedTeams ?? savedTeams) / teamStep) * teamStep));

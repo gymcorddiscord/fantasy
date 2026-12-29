@@ -61,7 +61,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     also: 'alone solo single one person nobody joined',
                     a: (
                         <p>
-                            Yes. Create a league with the Solo format and don’t invite anyone. You draft a team and set lineups every week. You can also swap gymnasts with the draft pool if your
+                            Yes. Create a league with the Solo format and set <strong>Teams in the league</strong> to 1. You draft a team and set lineups every week. You can also swap gymnasts with the draft pool if your
                             league’s settings allow it. Versus and Duel need at least two players.
                         </p>
                     )

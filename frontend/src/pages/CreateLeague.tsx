@@ -30,6 +30,7 @@ import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedErro
 import { StepIndicator } from '../components/StepIndicator';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, now } from '../lib/season';
+import { justYou } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
@@ -464,7 +465,9 @@ export function CreateLeague() {
 
     if (created && createdLeague) {
         // Leagues that draft on the site usually need players, so posting comes first. One that drafts elsewhere often has them already.
-        const mayAnnounce = Boolean(createdMembership) && discordOn && canAnnounce(createdLeague, season.now);
+        // Room for one team, and it's yours: nobody to invite.
+        const onlyMe = createdMembership !== null && justYou({ ...createdMembership, league: createdLeague });
+        const mayAnnounce = !onlyMe && Boolean(createdMembership) && discordOn && canAnnounce(createdLeague, season.now);
         const announceFirst = mayAnnounce && createdLeague.draftStyle !== 'previously_drafted';
         const announceCard = mayAnnounce && (
             <AnnounceCard title={announceFirst ? 'Next, find your players' : 'Need more players?'} onOpen={handleAnnounce} onDismiss={announceFirst ? undefined : closeCard} quiet={!announceFirst}>
@@ -488,19 +491,23 @@ export function CreateLeague() {
                             {"The time for each pick didn't save. It's set to 1\u00a0minute, and you can change it on the Draft\u00a0tab."}
                         </p>
                     )}
-                    {announceFirst ? (
-                        announceCard
-                    ) : (
-                        <Text tone="secondary">Send this link to your players. They'll log in with Discord{placedBy !== 'players' || format === 'solo' ? ' and set up a team.' : format === 'versus' ? ', set up a team and pick a side.' : ', set up a team and find a partner.'}</Text>
-                    )}
+                    {!onlyMe && (
+                        <>
+                            {announceFirst ? (
+                                announceCard
+                            ) : (
+                                <Text tone="secondary">Send this link to your players. They'll log in with Discord{placedBy !== 'players' || format === 'solo' ? ' and set up a team.' : format === 'versus' ? ', set up a team and pick a side.' : ', set up a team and find a partner.'}</Text>
+                            )}
 
-                    <Button variant={announceFirst ? 'secondary' : 'primary'} onClick={copyInviteLink} style={{ width: '100%' }}>
-                        {linkCopied ? 'Link copied' : 'Copy invite link'}
-                    </Button>
-                    <button type="button" className="copy-btn cl-code" onClick={copyInviteCode}>
-                        {codeCopied ? 'Code copied' : 'Or share the code'} <strong>{createdLeague.joinCode}</strong>
-                        {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-                    </button>
+                            <Button variant={announceFirst ? 'secondary' : 'primary'} onClick={copyInviteLink} style={{ width: '100%' }}>
+                                {linkCopied ? 'Link copied' : 'Copy invite link'}
+                            </Button>
+                            <button type="button" className="copy-btn cl-code" onClick={copyInviteCode}>
+                                {codeCopied ? 'Code copied' : 'Or share the code'} <strong>{createdLeague.joinCode}</strong>
+                                {codeCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+                            </button>
+                        </>
+                    )}
 
                     {!announceFirst && !cardClosed && announceCard}
 
@@ -523,7 +530,7 @@ export function CreateLeague() {
                             {createdLeague.maxTeams && (
                                 <div className="summary-card__row">
                                     <dt>Teams</dt>
-                                    <dd>Up to {createdLeague.maxTeams}</dd>
+                                    <dd>{createdLeague.maxTeams === 1 ? 'Just you' : `Up to ${createdLeague.maxTeams}`}</dd>
                                 </div>
                             )}
                             <div className="summary-card__row">
@@ -548,7 +555,7 @@ export function CreateLeague() {
 
                         <div className="wizard-footer wizard-footer--stacked">
                             {createdMembership?.isPlaying && (
-                                <Button variant="secondary" onClick={handleNextStep} style={{ width: '100%' }}>
+                                <Button variant={onlyMe ? 'primary' : 'secondary'} onClick={handleNextStep} style={{ width: '100%' }}>
                                     {createdLeague.draftStyle !== 'previously_drafted' ? 'Go to my draft list' : addsRoster ? 'Add my gymnasts' : 'Go to my league'}
                                 </Button>
                             )}
@@ -657,7 +664,7 @@ export function CreateLeague() {
                                     ))}
                                 </div>
                                 {format !== 'versus' && (
-                                    <NumberStepper label="Teams in the league" hint={format === 'duel' ? 'Even numbers only' : 'Change it anytime'} value={teams} min={2} max={mostTeams} step={format === 'duel' ? 2 : 1} onChange={setTeamTotal} />
+                                    <NumberStepper label="Teams in the league" hint={format === 'duel' ? 'Even numbers only' : teams === 1 ? 'Just you. Change it anytime' : 'Change it anytime'} value={teams} min={format === 'solo' ? 1 : 2} max={mostTeams} step={format === 'duel' ? 2 : 1} onChange={setTeamTotal} />
                                 )}
                                 {format === 'versus' && (
                                     <>

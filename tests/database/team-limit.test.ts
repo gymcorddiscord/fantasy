@@ -26,13 +26,24 @@ it('only the host or a site admin can change it', async () => {
     expect(await max()).toBe(9);
 });
 
-it('2 to 50, and never fewer than the teams already in', async () => {
-    for (const n of [null, 0, 1, 51]) await expect(set(host, n)).rejects.toThrow('between 2 and 50');
+it('1 to 50, and never fewer than the teams already in', async () => {
+    for (const n of [null, 0, 51]) await expect(set(host, n)).rejects.toThrow('between 1 and 50');
     await expect(set(host, 2)).rejects.toThrow('already has 3 teams');
     await set(host, 3);
     await expect(join(await addPlayer(t.db))).rejects.toThrow('This league is full');
     await set(host, 4);
     await join(await addPlayer(t.db));
+});
+
+it('a Solo league can be for one team, and nobody else gets in', async () => {
+    await start({}, 0);
+    await set(host, 1);
+    expect(await max()).toBe(1);
+    await expect(join(await addPlayer(t.db))).rejects.toThrow('This league is full');
+    // Versus and Duel need two, so a new format makes room.
+    await t.db.query(`update leagues set format = 'duel' where id = $1`, [league.id]);
+    expect(await max()).toBe(2);
+    await expect(set(host, 1)).rejects.toThrow('even number');
 });
 
 it('someone joining at the same moment can’t end up over the limit', async () => {
@@ -74,5 +85,17 @@ it('the undo file works', async () => {
     await run('20270320_team_limit_UNDO.sql');
     await expect(set(host, 9)).rejects.toThrow('does not exist');
     await run('20270320_team_limit.sql');
+    await run('20270330_one_team_limit.sql');
     await set(host, 9);
+});
+
+it('the undo file for one team works', async () => {
+    const run = (f: string) => t.db.query(readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), 'utf8'));
+    await start({}, 0);
+    await set(host, 1);
+    await run('20270330_one_team_limit_UNDO.sql');
+    expect(await max()).toBe(2);
+    await expect(set(host, 1)).rejects.toThrow('between 2 and 50');
+    await run('20270330_one_team_limit.sql');
+    await set(host, 1);
 });

@@ -4,6 +4,7 @@ import { Button, GearIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { LoadRun, useLoad } from '../lib/refresh';
+import { justYou } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, lockDayTime } from '../lib/season';
 import { fetchDisplayName, fetchLeagueTeams, LeagueTeam } from '../lib/standings';
@@ -189,7 +190,7 @@ export function LeagueInfo() {
                         <Button variant="secondary" onClick={() => openSettings('announce')}>
                             Edit Discord post
                         </Button>
-                    ) : cardClosed ? (
+                    ) : justYou(membership) ? null : cardClosed ? (
                         <Button variant="secondary" onClick={() => openSettings('announce')}>
                             Preview my Discord post
                         </Button>
