@@ -7,8 +7,8 @@ import type { WaiverClaim } from './trades';
  * waiver claim, and it stays that way; only the words on the site are different.
  */
 
-/** The database takes this many waiting trades per team (validate_waiver_claim). */
-export const LIST_LIMIT = 15;
+/** A safety stop, not a rule of the game: the database takes no more waiting trades than this per team (validate_waiver_claim). */
+export const LIST_LIMIT = 100;
 
 /** One trade: who comes in, and who goes. Null for an open roster spot. */
 export interface Pairing {
