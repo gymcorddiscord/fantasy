@@ -275,6 +275,8 @@ export function ViewLeague() {
     const gymnasts = rosterRows.map((r) => r.gymnast);
     const rosterReady = membership.isPlaying && !draftPending;
 
+    const autodraft = !liveDraft && teams.length > 0 ? { teams: Math.max(league.maxTeams ?? 0, teams.length), upTo: (league.maxTeams ?? 0) > teams.length, rosterSize: league.rosterSize } : undefined;
+
     const draftList = (foot?: ReactNode) => (
         <StatsHiddenProvider value={hidesStats(league)}>
             <DraftListSummary
@@ -284,6 +286,7 @@ export function ViewLeague() {
                 offerGymcordList
                 onEdit={() => setDraftListOpen(true)}
                 live={liveDraft}
+                autodraft={autodraft}
                 foot={foot}
             />
         </StatsHiddenProvider>
@@ -476,6 +479,7 @@ export function ViewLeague() {
                     rosterSize={league.rosterSize}
                     poolLimit={myPool}
                     offerGymcordList
+                    autodraft={autodraft}
                     onClose={() => {
                         setDraftListOpen(false);
                         setDraftListVersion((v) => v + 1);
