@@ -123,6 +123,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.270', date: '2026-12-29', changes: [
         'Before an autodraft, your Draft tab now suggests how many gymnasts to put on your list. The number depends on how many teams are in your league and how many gymnasts each one drafts. The note goes away once your list is long enough.'
     ] },
+    { version: 'v0.3.269', date: '2026-12-29', changes: [
+        'Waiver wire trades are quicker to set up. Pick everyone you want and everyone you\u2019d drop, and the site lists every trade that could happen. Then put them in the order you want and remove any you don\u2019t.',
+        'Waiver claims are now called trades, and the ones you\u2019re waiting on are your trade list.',
+        'Recent results on Trades show one line for each gymnast you wanted.',
+        'Trade lists and trade requests show the injury icon beside a gymnast who\u2019s hurt.'
+    ] },
     { version: 'v0.3.268', date: '2026-12-29', fixes: [
         'Solo leagues can be set to 1 team, so you can play by yourself. The lowest you could pick was 2.'
     ] },

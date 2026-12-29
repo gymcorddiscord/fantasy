@@ -49,7 +49,7 @@ test('a removed team, and the host bringing it back', async ({ visit, db }, info
     await theirs.screenshot({ path: info.outputPath('removed-lineups.png') });
     await theirs.goto(`/fantasy/#/leagues/${gone.id}/trades`);
     await expect(theirs.getByText(/Ask your league host to bring it back/)).toBeVisible();
-    await expect(theirs.getByRole('button', { name: 'New claim' })).toHaveCount(0);
+    await expect(theirs.getByRole('button', { name: 'Add trades' })).toHaveCount(0);
     await expect(theirs.getByRole('button', { name: 'Bring back' })).toHaveCount(0);
 
     const page = await visit(`/leagues/${host.id}/leaderboard`, host.player);

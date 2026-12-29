@@ -24,7 +24,7 @@ import { useDialogFeedback } from '../components/DialogFeedback';
 import { TeamBadge } from '../components/TeamBadge';
 import { useToast } from '../components/Toast';
 import { useGymnastSheet } from '../components/GymnastSheet';
-import { FreeAgentPicker, ClaimSteps, GymnastLine, PickRow } from './Trades';
+import { FreeAgentPicker, RequestSteps, GymnastLine, PickRow } from './Trades';
 
 const STATUS_LABEL: Record<RequestStatus, string> = {
     pending: 'Waiting on league host',
@@ -44,7 +44,7 @@ function RequestTicket({ req, onOpen, stack }: { req: TradeRequest; onOpen?: (g:
                 {req.drop.length === 0 ? (
                     <span className="tr-muted">Nobody (open spot)</span>
                 ) : (
-                    req.drop.map((g) => <GymnastLine key={g.id} g={g} onOpen={onOpen} />)
+                    req.drop.map((g) => <GymnastLine key={g.id} g={g} injuryIcon onOpen={onOpen} />)
                 )}
             </div>
             <span className="tq-arrow" aria-hidden="true">
@@ -53,7 +53,7 @@ function RequestTicket({ req, onOpen, stack }: { req: TradeRequest; onOpen?: (g:
             <div className="tq-side tq-side--in">
                 <span className="tq-side__label">Joins from the draft pool</span>
                 {req.add.map((g) => (
-                    <GymnastLine key={g.id} g={g} onOpen={onOpen} />
+                    <GymnastLine key={g.id} g={g} injuryIcon onOpen={onOpen} />
                 ))}
             </div>
         </div>
@@ -255,7 +255,7 @@ export function RequestDialog({
             {membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps && membership.league.seasonEndingOnly && (
                 <p className="tr-rule-note">In this league, swaps are only for season-ending injuries or gymnasts who've left their school's roster.</p>
             )}
-            <ClaimSteps step={step} second="Drop and reason" ready={add.size > 0 && !addClash} onStep={setStep} />
+            <RequestSteps step={step} second="Drop and reason" ready={add.size > 0 && !addClash} onStep={setStep} />
             {/* Kept in place so a search or filter is still there when you come back. */}
             <div hidden={step !== 1}>
                 {add.size > 0 && (
@@ -313,7 +313,7 @@ export function ReviewQueue({
 }: {
     /** When teams can start asking, or null once they can. */
     opensAt: Date | null;
-    /** The league has waivers too, so approving can take a gymnast someone has claimed. */
+    /** The league has waivers too, so approving can take a gymnast on someone's trade list. */
     beatsWaivers: boolean;
     requests: TradeRequest[];
     teamById: Map<number, LeagueTeam>;
@@ -356,7 +356,7 @@ export function ReviewQueue({
                 </h2>
             </div>
             {beatsWaivers && requests.length > 0 && (
-                <p className="tr-muted">An approved swap happens right away, before any waiver claim for the same gymnast.</p>
+                <p className="tr-muted">An approved swap happens right away, before any waiver wire trade for the same gymnast.</p>
             )}
             {requests.length === 0 ? (
                 <p className="tr-muted">{opensAt ? `Teams can send requests once Week 1 locks, ${formatLock(opensAt)}.` : 'No requests waiting for you.'}</p>

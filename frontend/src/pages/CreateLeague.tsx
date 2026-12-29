@@ -1174,7 +1174,7 @@ export function CreateLeague() {
                                         selected={isWaiver}
                                         icon={<SwapIcon size={22} />}
                                         title="Waiver wire"
-                                        desc="Teams put in claims during the week. Once a week the site hands them out in order."
+                                        desc="During the week, teams list the trades they want. Then the site goes through everyone’s list on waiver day."
                                         onClick={() => setTradeMode(toggleTrades(tradeMode, 'waiver'))}
                                     />
                                     <ChoiceCard

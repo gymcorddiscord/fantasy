@@ -67,26 +67,13 @@ test('the Leaderboard arrows are green for up and red for down', async ({ visit,
     expect(await problems(page, 'arrows')).toEqual([]);
 });
 
-test('a waiver claim is filed', async ({ visit, db }) => {
-    const { mine } = await league(db);
-    const page = await visit(`/leagues/${mine.id}/trades`, mine.player);
-    await page.getByRole('button', { name: 'New claim' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByPlaceholder(/search/i).fill('Ada Archer');
-    await dialog.locator('.tr-pick', { hasText: 'Ada Archer' }).click();
-    await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-    await dialog.locator('.tr-pick', { hasText: 'Opal Archer' }).click();
-    await dialog.getByRole('button', { name: /claim/i }).last().click();
-    await expect.poll(async () => (await db.query('select add_gymnast_id::int as add, drop_gymnast_id::int as drop, status from waiver_claims where league_member_id = $1', [mine.id])).rows).toEqual([{ add: 1, drop: 15, status: 'pending' }]);
-});
-
 test('the host runs waivers, and the league sees who got whom', async ({ visit, db }) => {
     const { league: l, mine, rival } = await league(db);
     await putUp(db, mine, 1, 'vault', [11, 12, 13]); // the host leads, so the rival claims first
     for (const team of [mine, rival]) await db.query('insert into waiver_claims (league_id, league_member_id, add_gymnast_id, drop_gymnast_id, rank) values ($1, $2, 1, $3, 1)', [l.id, team.id, team === mine ? 15 : 25]);
     const page = await visit(`/leagues/${mine.id}/trades`, mine.player);
     await page.getByRole('tab', { name: /^Host/ }).click();
-    await expect(page.getByText('2 pending claims.')).toBeVisible();
+    await expect(page.getByText('2 trades are waiting.')).toBeVisible();
     await page.getByRole('button', { name: 'Run now' }).click();
     await page.getByRole('button', { name: 'Run waivers' }).click();
     await expect.poll(() => roster(db, rival)).toContain(1);

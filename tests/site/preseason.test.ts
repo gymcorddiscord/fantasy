@@ -100,7 +100,7 @@ test('each trade option says when it opens', async ({ visit, db }) => {
     await expect(page.getByRole('heading', { name: 'Trade requests open after Week 1 locks' })).toBeVisible();
     await page.getByRole('tab', { name: 'Host' }).click();
     await expect(page.getByText(/Teams can send requests once Week 1 locks/)).toBeVisible();
-    await expect(page.getByText(/Claims open when Week 4 locks/)).toBeVisible();
+    await expect(page.getByText(/Trade lists open when Week 4 locks/)).toBeVisible();
 });
 
 test('a Versus league lists teams under their side', async ({ visit, db }) => {

@@ -45,11 +45,11 @@ test('scores sit under VT, UB, BB and FX at every width', async ({ visit, db, is
 
 test.describe('in the season', () => {
     test.use({ moment: 'season' });
-    test('scores in a waiver claim sit under their events, also in a short window', async ({ visit, db, isMobile }) => {
+    test('scores in a trade list sit under their events, also in a short window', async ({ visit, db, isMobile }) => {
         test.skip(isMobile, 'only a computer has a scroll bar that takes room');
         const league = await addLeague(db, await addPlayer(db, 'Host'), { trade_mode: 'waiver' });
         const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
-        await page.getByRole('button', { name: /claim/i }).first().click();
+        await page.getByRole('button', { name: 'Add trades' }).first().click();
         await expect(page.getByRole('dialog').locator('.tr-fa .tr-g__evs').first()).toBeVisible();
         for (const height of [900, 600, 480]) {
             await page.setViewportSize({ width: 1280, height });

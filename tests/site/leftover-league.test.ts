@@ -104,7 +104,7 @@ test.describe('before the season', () => {
 test.describe('during the season', () => {
     test.use({ moment: 'season' });
 
-    test('waiver claims leave out your other teams, and host moves go by the team’s player', async ({ visit, db }, info) => {
+    test('trade lists leave out your other teams, and host moves go by the team’s player', async ({ visit, db }, info) => {
         const { host, player } = await people(db);
         const league = await addLeague(db, host, { ...LEFT, draft_style: 'previously_drafted', trade_mode: 'waiver', roster_size: 5 });
         const second = await addTeam(db, league, player);
@@ -112,13 +112,13 @@ test.describe('during the season', () => {
         await addGymnasts(db, second, [13, 14]);
         const [mine, theirs] = [await nameOf(db, 1), await nameOf(db, 6)];
         const page = await visit(`/leagues/${league.host.id}/trades`, host);
-        await page.getByRole('button', { name: 'New claim' }).click();
-        const claim = page.getByRole('dialog');
-        await expect(claim.getByText('gymnasts on your other teams are hidden')).toBeVisible();
-        await claim.getByPlaceholder(/search/i).fill(mine);
-        await expect(claim.getByText(/No match in the draft pool/)).toBeVisible();
-        await claim.getByPlaceholder(/search/i).fill(theirs);
-        await expect(claim.getByRole('button', { name: new RegExp(`${theirs}$`) }).first()).toBeVisible();
+        await page.getByRole('button', { name: 'Add trades' }).click();
+        const wanted = page.getByRole('dialog');
+        await expect(wanted.getByText('gymnasts on your other teams are hidden')).toBeVisible();
+        await wanted.getByPlaceholder(/search/i).fill(mine);
+        await expect(wanted.getByText(/No match in the draft pool/)).toBeVisible();
+        await wanted.getByPlaceholder(/search/i).fill(theirs);
+        await expect(wanted.getByRole('button', { name: new RegExp(`${theirs}$`) }).first()).toBeVisible();
 
         const hosting = await visit(`/leagues/${league.host.id}/trades?tab=host`, host);
         await hosting.getByRole('button', { name: 'Make a move' }).click();

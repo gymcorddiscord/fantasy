@@ -126,18 +126,19 @@ test.describe('during the season', () => {
         return { l, mine: l.host, rival };
     }
 
-    test('a claim swaps her for the gymnast from the same school', async ({ visit, db }, info) => {
+    test('a trade list swaps her for the gymnast from the same school', async ({ visit, db }, info) => {
         const { mine } = await league(db, {});
         const page = await visit(`/leagues/${mine.id}/trades`, mine.player);
-        await page.getByRole('button', { name: 'New claim' }).click();
+        await page.getByRole('button', { name: 'Add trades' }).click();
         const dialog = page.getByRole('dialog');
         await dialog.getByPlaceholder(/search/i).fill('Ada Archer');
         await dialog.locator('.tr-pick', { hasText: 'Ada Archer' }).click();
         await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-        await expect(dialog.getByText('She’s the one who would go.')).toBeVisible();
+        await expect(dialog.getByText(/^Each team can have one gymnast per school. Ada Archer can only replace /)).toBeVisible();
         await expect(dialog.locator('.tr-pick').filter({ visible: true })).toHaveCount(1);
-        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-3-claim.png` });
-        await dialog.getByRole('button', { name: 'Make claim' }).click();
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-3-trades.png` });
+        await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Submit list' }).click();
         await expect.poll(async () => (await db.query('select add_gymnast_id::int as add, drop_gymnast_id::int as drop from waiver_claims where league_member_id = $1', [mine.id])).rows).toEqual([{ add: 1, drop: 11 }]);
     });
 
