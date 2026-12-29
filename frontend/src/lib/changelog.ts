@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.277', date: '2026-12-29', changes: [
+        'You can download your roster as a spreadsheet with your gymnasts\u2019 names and schools. On Lineups, open the \u2022\u2022\u2022 menu and tap Download roster.'
+    ] },
     { version: 'v0.3.275', date: '2026-12-29', changes: [
         'Pick a stat for your draft list, and the bottom of your Draft tab now tells you what it means. The FAQ explains all 12.'
     ] },
