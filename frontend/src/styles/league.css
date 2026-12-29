@@ -229,6 +229,8 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .dls .tr-g__avg { display: none; }
 :is(.dls__list--wait, .dl-rows--wait) :is(.tr-g__evs, .tr-g__aa, .tr-g__avg) { visibility: hidden; } /* Averages, while another score loads */
 .dls .tr-g__club .tr-g__avg { display: inline; } /* Her only score: it isn't in the columns. */
+.dls__goal { margin-bottom: 6px; max-width: none; }
+.dl-hint--goal { margin-bottom: 14px; }
 .dls__empty { gap: 16px; padding: 8px 0; }
 .draft-side { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .draft-side p { margin: 0; }

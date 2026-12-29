@@ -125,6 +125,14 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     )
                 },
                 {
+                    q: 'How long should my draft list be?',
+                    a: (
+                        <p>
+                            Before an autodraft, your Draft tab suggests a number. It goes by how many teams are in your league and how many gymnasts each one drafts. You don’t have to reach it, and it’s an estimate, so a list that long can still run out. If yours does, the site picks for you.
+                        </p>
+                    )
+                },
+                {
                     q: 'What is hard mode?',
                     a: (
                         <p>

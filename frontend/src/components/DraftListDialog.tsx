@@ -12,6 +12,7 @@ import { needsSeasonStats, rowStats, RowStats, useSeasonStats } from '../lib/poo
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { inPool, limitedOnlyByTeams, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
+import { listGoal } from '../lib/listGoal';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
@@ -66,6 +67,23 @@ function OutsidePool({ count, poolLimit }: { count: number; poolLimit: PoolLimit
             This league’s draft pool is {poolWho(poolLimit)}, so {count === 1 ? '1 gymnast from your list isn’t' : `${count} gymnasts from your list aren’t`} shown. The draft skips {count === 1 ? 'her' : 'them'}.
         </p>
     );
+}
+
+/** The size of a league that autodrafts, to tell how long a draft list should be. */
+export interface DraftSize {
+    /** The most teams that can join, or the teams in it now if there's no limit. */
+    teams: number;
+    /** More teams could still join. */
+    upTo: boolean;
+    rosterSize: number;
+}
+
+/** "With up to 10 teams, a list of about 120 gymnasts should be enough." It can still run out. Null once the list is long enough. */
+function useListGoal(size: DraftSize | undefined, poolLimit: PoolLimit, count: number): string | null {
+    const pool = useDraftPool(poolLimit, Boolean(size && poolLimit));
+    if (!size || (poolLimit && !pool)) return null;
+    const goal = listGoal(size.teams, size.rosterSize, poolLimit, pool && pool.length);
+    return goal === null || count >= goal ? null : `With ${size.upTo ? 'up to ' : ''}${size.teams} teams, a list of about ${goal} gymnasts should be enough.`;
 }
 
 /** Room for the list's longest number (.dl-rank). */
@@ -283,6 +301,7 @@ export function DraftListDialog({
     rosterSize,
     poolLimit,
     offerGymcordList: mayOfferGymcord,
+    autodraft,
     onClose
 }: {
     memberId: number;
@@ -292,6 +311,8 @@ export function DraftListDialog({
     poolLimit: PoolLimit;
     /** Offer the community's ranking to start from. For leagues that draft on the site. */
     offerGymcordList: boolean;
+    /** For an autodraft: the size of the league. */
+    autodraft?: DraftSize;
     onClose: () => void;
 }) {
     const season = useSeason();
@@ -397,6 +418,7 @@ export function DraftListDialog({
     }
 
     const hasList = Boolean(list && list.length > 0);
+    const goal = useListGoal(autodraft, poolLimit, list?.length ?? 0);
     const view = useListView(list);
     const rowActions = useRowActions({
         count: () => listRef.current.length,
@@ -547,11 +569,12 @@ export function DraftListDialog({
                                 </button>
                             )}
                         </div>
+                        {hasList && goal && <p className="dl-hint dl-hint--goal">{goal}</p>}
                         {averages}
                         <OutsidePool count={outside} poolLimit={poolLimit} />
                         {list.length === 0 ? (
                             <>
-                                <p className="dl-hint">The draft takes the highest gymnast on your list who isn't taken yet. {offerGymcordList ? 'Start with the Gymcord list, or add your own.' : 'Add gymnasts one by one, or paste a list.'}</p>
+                                <p className="dl-hint">The draft takes the highest gymnast on your list who isn't taken yet. {offerGymcordList ? 'Start with the Gymcord list, or add your own.' : 'Add gymnasts one by one, or paste a list.'}{goal && ` ${goal}`}</p>
                                 {offerGymcordList && <div className="dl-gcl">
                                     <div>
                                         <strong>Gymcord list</strong>
@@ -632,6 +655,7 @@ export function DraftListSummary({
     offerGymcordList: mayOfferGymcord,
     onEdit,
     live = false,
+    autodraft,
     foot
 }: {
     memberId: number;
@@ -642,6 +666,8 @@ export function DraftListSummary({
     onEdit: () => void;
     /** A live draft, where you pick for yourself. */
     live?: boolean;
+    /** For an autodraft: the size of the league. */
+    autodraft?: DraftSize;
     /** Something more at the bottom of the card. */
     foot?: ReactNode;
 }) {
@@ -743,6 +769,7 @@ export function DraftListSummary({
     }
 
     const hasList = Boolean(list && list.length > 0);
+    const goal = useListGoal(autodraft, poolLimit, list?.length ?? 0);
     const view = useListView(list);
     const rowActions = useRowActions({
         count: () => listRef.current.length,
@@ -847,13 +874,14 @@ export function DraftListSummary({
                 )}
             </div>
             {statsHidden && <p className="dls__sub">{HARD_MODE_NOTE}</p>}
+            {hasList && goal && <p className="dls__sub dls__goal">{goal}</p>}
             <OutsidePool count={outside} poolLimit={poolLimit} />
             {!list ? (
                 loadFailed ? <p className="dls__sub">Your list didn't load. Refresh the page to try again.</p> : <LoadingIndicator />
             ) : list.length === 0 ? (
                 <div className="dls__empty">
                     {bar}
-                    <p className="dls__sub">{live ? "Rank the gymnasts you want, so they're easy to find when it's your turn." : "Rank the gymnasts you want. The draft gives you the highest one who isn't taken yet."}</p>
+                    <p className="dls__sub">{live ? "Rank the gymnasts you want, so they're easy to find when it's your turn." : "Rank the gymnasts you want. The draft gives you the highest one who isn’t taken yet."}{goal && ` ${goal}`}</p>
                     <div className="dls__starts">
                         <Button onClick={() => edit()}>
                             Pick my own
@@ -872,7 +900,7 @@ export function DraftListSummary({
                             {openingCopy ? 'Loading your lists' : 'Copy a list from another team'}
                         </button>
                     )}
-                    <p className="dls__sub">{live ? "If you run out of time without a list, you'll get" : "No list by draft time? Each turn you'll get"} {siteChoice(poolLimit, statsHidden)}.</p>
+                    <p className="dls__sub">{live ? "If you run out of time without a list, you'll get" : "If you have no list, or it runs out, each turn you’ll get"} {siteChoice(poolLimit, statsHidden)}.</p>
                 </div>
             ) : (
                 <>

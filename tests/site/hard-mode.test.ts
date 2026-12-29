@@ -40,7 +40,7 @@ test('an autodraft league hides stats from everyone until it has run', async ({ 
     // The host is treated the same.
     const host = await visit(`/leagues/${league.host.id}`, league.host.player);
     await expect(host.getByText(NOTE)).toBeVisible();
-    await expect(host.getByText('Each turn you\'ll get a random healthy gymnast.')).toBeVisible();
+    await expect(host.getByText('If you have no list, or it runs out, each turn you’ll get a random healthy gymnast.')).toBeVisible();
     await noScores(host);
 
     const page = await visit(`/leagues/${team.id}`, team.player);

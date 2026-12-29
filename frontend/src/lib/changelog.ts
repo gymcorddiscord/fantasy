@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.270', date: '2026-12-29', changes: [
+        'Before an autodraft, your Draft tab now suggests how many gymnasts to put on your list. The number depends on how many teams are in your league and how many gymnasts each one drafts. The note goes away once your list is long enough.'
+    ] },
     { version: 'v0.3.268', date: '2026-12-29', fixes: [
         'Solo leagues can be set to 1 team, so you can play by yourself. The lowest you could pick was 2.'
     ] },
