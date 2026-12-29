@@ -2,6 +2,7 @@ import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
+const MORE_SCORES = ['Most recent', 'Last 3 meets', 'Hit rate %', 'Meets competed %', '9.95+ scores', '9.9+ scores', 'Rank on team'];
 
 test('every FAQ answer opens and fits the screen', async ({ visit, db }, info) => {
     const page = await visit('/faq', await addPlayer(db, 'Reader'));
@@ -46,4 +47,12 @@ test('someone in a league who only has a code can enter it from the FAQ', async 
     await page.getByText('How do I join a league?').click();
     await page.getByRole('link', { name: 'enter it here' }).click();
     await expect(page.getByLabel('Invite link or code')).toBeVisible();
+});
+
+test('the FAQ explains every score a draft list can show', async ({ visit, db }) => {
+    const page = await visit('/faq', await addPlayer(db, 'Reader'));
+    await page.getByPlaceholder('Search the FAQ').fill('hit rate');
+    await expect(page.locator('.faq__item')).toHaveCount(1);
+    await expect(page.locator('.faq__item dt')).toHaveText(['Average', 'NQS', 'Median', 'Season high', 'Level 10 high', ...MORE_SCORES]);
+    await fitsAcross(page);
 });

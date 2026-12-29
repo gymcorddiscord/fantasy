@@ -9,6 +9,7 @@ import { GymnastSheet } from '../components/GymnastSheet';
 import { LineupIcon } from '../components/LineupIcons';
 import { CLASSES, DRAFT_ROOM_FILTER, hiddenByInjury, InjuredButton, InjuredMatches, NO_POOL_FILTER, passesPoolFilter, PoolFilters, type ExtraFilter, type PoolFilter } from '../components/PoolFilters';
 import { SCORE_CHOICES } from '../components/scoreChoices';
+import { meansOf } from '../lib/statMeanings';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useToast } from '../components/Toast';
 import { api, refreshGymnastPool, type Gymnast } from '../lib/api';
@@ -81,15 +82,15 @@ const SOURCES: { what: string; who: string; only?: 'training' }[] = [
 
 /** What a stat means, where its name doesn't say. */
 const MEANS: Partial<Record<Stat, string>> = {
-    nqs: 'National Qualifying Score: her six best scores, at least three of them away, without the highest one, averaged.',
+    nqs: meansOf('nqs'),
     best: 'Her three, two or one highest event averages added up. A dash means she has fewer events than that.',
-    median: 'Her middle score. Half were higher and half were lower.',
-    last3: 'The average of her 3 most recent scores on that event.',
-    hit: 'The share of her scores on an event that were no more than 0.15 below her median there. A great score always counts. It shows how steady she is, not how high she scores. She needs 5 scores on an event. Overall counts all her events together.',
-    meets: `The share of her team\u2019s meets she competed in. Overall counts a meet on any event.`,
+    median: meansOf('median'),
+    last3: meansOf('last3'),
+    hit: `${meansOf('hit')} Overall counts all her events together.`,
+    meets: `${meansOf('meets')} Overall counts a meet on any event.`,
     training: 'The latest month she was seen training. A dash means not spotted yet.',
     rank: `Her place among everyone, by ${LAST_SEASON} average.`,
-    teamRank: `Her place on her school\u2019s ${LAST_SEASON + 1} roster by ${LAST_SEASON} average. She needs 3 scores on an event to be ranked there. Six compete on each event. Freshmen aren\u2019t ranked yet.`,
+    teamRank: meansOf('teamRank'),
     improving: 'How much higher her average was in the second half of her meets than in the first.'
 };
 

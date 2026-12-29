@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.275', date: '2026-12-29', changes: [
+        'Pick a stat for your draft list, and the bottom of your Draft tab now tells you what it means. The FAQ explains all 12.'
+    ] },
     { version: 'v0.3.274', date: '2026-12-29', changes: [
         'New kind of draft: Slow draft. Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it\u2019s your turn. If you miss it, the site picks from your draft list.',
         'Creating a league now asks one thing on each page, starting with how you\u2019ll draft. The last page shows all your answers, and Edit takes you to the one you want to change.',

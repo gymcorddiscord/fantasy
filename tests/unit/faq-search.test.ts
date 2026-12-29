@@ -8,6 +8,7 @@ const find = (query: string) => searchFaq(groups, query).map((x) => x.q);
 
 const TEAM = 'Can I change my team after the draft?';
 const HURT = 'What can I do if my gymnast gets hurt?';
+const LIST = 'What do the stats on my draft list mean?';
 const FORGOT = 'What if I forget to set a lineup?';
 
 describe('searching the FAQ', () => {
@@ -35,7 +36,10 @@ describe('searching the FAQ', () => {
         ['partner', 'How do players get a side or a partner?'],
         ['change team name', 'Can I remove a team, or hand my league to someone else?'],
         ['delete my account', 'Is my data private?'],
-        ['roster size', 'What types of leagues can I run?']
+        ['roster size', 'What types of leagues can I run?'],
+        ['nqs', LIST],
+        ['what does median mean', LIST],
+        ['hit rate', LIST]
     ])('“%s” finds “%s” first', (query, question) => expect(find(query)[0]).toBe(question));
 
     it('knows the words other fantasy sites use', () => {

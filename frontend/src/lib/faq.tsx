@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { LIVE_DRAFTS } from './liveDraft';
 import { autodraftDeadline, formatLock, lockAt, lockDayTime, SeasonState } from './season';
 import { SLOW_DRAFT } from './slowDraft';
+import { LIST_STATS } from './statMeanings';
 
 /**
  * Questions and answers on #/faq. Describe what the site does today, and
@@ -15,6 +16,7 @@ import { SLOW_DRAFT } from './slowDraft';
  *  - "What if I miss the live draft?": autopick rules (LiveDraft.tsx).
  *  - "Can we draft before the league is full?": live_draft_start and join_league in the database.
  *  - "What types of leagues can I run?": PRESETS in CreateLeague.tsx.
+ *  - "What do the stats on my draft list mean?": the words are in lib/statMeanings.ts.
  *  - "Privacy and security": must match the Terms & Privacy page (gymcord-home, terms.html).
  */
 const TERMS = (
@@ -132,6 +134,24 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                         <p>
                             Before an autodraft, your Draft tab suggests a number. It goes by how many teams are in your league and how many gymnasts each one drafts. You don’t have to reach it, and it’s an estimate, so a list that long can still run out. If yours does, the site picks for you.
                         </p>
+                    )
+                },
+                {
+                    q: 'What do the stats on my draft list mean?',
+                    also: 'statistics numbers definitions glossary',
+                    a: (
+                        <>
+                            <p>Your list shows averages until you pick something else in the menu beside its search box. Picking one only changes the numbers, never the order of your list.</p>
+                            <dl>
+                                {LIST_STATS.map((s) => (
+                                    <div key={s.value}>
+                                        <dt>{s.label}</dt>
+                                        <dd>{s.means}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                            <p>The strongest numbers are green, except Level 10 highs, which are scored differently from college. In hard mode, stats are hidden until the draft ends.</p>
+                        </>
                     )
                 },
                 {
