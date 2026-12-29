@@ -1,5 +1,6 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
+import { LIST_STATS } from '../../frontend/src/lib/statMeanings';
 import { expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
@@ -275,7 +276,14 @@ test('the Draft tab’s score choice changes what shows, never the order', async
         await shot(`menu-${name}`);
         await bar.getByRole('option', { name, exact: true }).click();
     };
+    // The bottom of the tab says what the one that's picked means, in the FAQ's words.
+    const meaning = page.locator('.dls__meaning');
+    const means = async (name: string) => {
+        const { label, means: words } = LIST_STATS.find((s) => s.label === name)!;
+        await expect(meaning).toHaveText(`${label}${words}`);
+    };
     await expect(rows.first()).toBeVisible();
+    await means('Average');
     const [names, averages] = [await order(), await scores(0)];
     await shot('average');
 
@@ -300,6 +308,7 @@ test('the Draft tab’s score choice changes what shows, never the order', async
     for (const name of ['Median', 'Most recent', 'Season high']) {
         await pick(name);
         await expect(bar.locator('.dl-scores button')).toHaveText(name);
+        await means(name);
         expect(await order()).toEqual(names);
         await expect.poll(async () => (await scores(0)).join()).not.toBe(seen.at(-1));
         seen.push((await scores(0)).join());
@@ -314,6 +323,7 @@ test('the Draft tab’s score choice changes what shows, never the order', async
     for (const [name, written] of [['Last 3 meets', /^\d+\.\d{3}$/], ['Hit rate %', /^\d+%$/], ['Meets competed %', /^\d+%$/], ['9.95+ scores', /^\d+$/], ['9.9+ scores', /^\d+$/], ['Rank on team', /^#\d+$/]] as const) {
         await pick(name);
         await expect(bar.locator('.dl-scores button')).toHaveText(name);
+        await means(name);
         await expect(rows.first().locator('.tr-g__evs')).toBeVisible();
         const all = (await page.locator('.dls__list .tr-g__evv').allTextContents()).filter((t) => t !== '–');
         // The made-up schools have no meets to be a share of.
@@ -368,6 +378,7 @@ test('hard mode has no scores to pick on the Draft tab', async ({ visit, db }) =
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
     await expect(page.getByRole('button', { name: 'Clear list' })).toBeVisible();
     await expect(page.locator('.dls .dl-scores')).toHaveCount(0);
+    await expect(page.locator('.dls__meaning')).toHaveCount(0);
 });
 
 /** Nobody on event e for some gymnasts, and an NQS for only some. */

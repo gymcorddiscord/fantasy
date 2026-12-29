@@ -16,6 +16,7 @@ import { listGoal } from '../lib/listGoal';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
+import { statMeaning } from '../lib/statMeanings';
 import { OtherList, useOtherLists } from '../lib/otherLists';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
@@ -289,6 +290,8 @@ export function useListView(list: Gymnast[] | null) {
         /** Scores other than averages are picked. */
         otherScores: scores !== 'scores',
         showAverages: () => showScores('scores'),
+        /** What the scores on screen mean. Nothing in hard mode, which has none. */
+        meaning: statsHidden ? undefined : statMeaning(scores),
         /** The places on the full list for moving a row on screen: right after the row it went down past, or right before the one it went up past. */
         places: (from: number, to: number): [number, number] | null => (rows[from] && rows[to] ? [rows[from].index, rows[to].index] : null),
         box,
@@ -947,6 +950,12 @@ export function DraftListSummary({
                             </button>
                         )}
                     </div>
+                    {view.meaning && shown.length > 0 && (
+                        <p className="dls__meaning">
+                            <strong>{view.meaning.label}</strong>
+                            {view.meaning.means}
+                        </p>
+                    )}
                 </>
             )}
             {foot}

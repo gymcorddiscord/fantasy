@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.275', date: '2026-12-29', changes: [
+        'Pick a stat for your draft list, and the bottom of your Draft tab now tells you what it means. The FAQ explains all 12.'
+    ] },
     { version: 'v0.3.274', date: '2026-12-29', changes: [
         'When you create a league, its name and theme are now filled in from the rules you picked, like \u201cMorgan\u2019s SEC League\u201d. You can change both.',
         '\u201cDescribe your league\u201d is now \u201cYour pitch\u201d, with an example of what to write. The form only asks for it if you still need players.'

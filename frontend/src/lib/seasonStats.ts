@@ -2,11 +2,11 @@ import type { Gymnast } from './api';
 import type { ClubHighs } from './clubHighs';
 import type { ClubSeason } from './clubSeason';
 import { change, hits, last3, schoolDates2026, summarizeScores, type EventSummary } from './gymnastScores';
+import { LAST_SEASON } from './lastSeason';
 import { EVENTS } from './lineups';
 import { supabase } from './supabase';
 
-/** The last finished season. Its NQS is saved with each gymnast, because its scores don't say home or away. */
-export const LAST_SEASON = 2026;
+export { LAST_SEASON };
 
 /** One gymnast's season. The lists have one entry per event, in the order of EVENTS. */
 export interface GymnastSeason {
