@@ -16,6 +16,7 @@ import { PoolLimitField } from './PoolLimitField';
 import { TeamBadge } from './TeamBadge';
 import { formatChanged, formatDraft, formatProblem, FormatSettings, movedTeams } from './FormatSettings';
 import { saveFormat, sideLabels } from '../lib/groups';
+import { setPartnerSwaps } from '../lib/partnerSwaps';
 import { tradeErrorMessage } from '../lib/trades';
 import { limitName, nameCount } from '../lib/names';
 import { fetchLeagueDiscord, saveLeagueDetails, sheetLinkError } from '../lib/discord';
@@ -90,11 +91,13 @@ export function LeagueSettingsDialog({
     const [lateAdds, setLateAdds] = useState(league.lateRosterAdds);
     const [injuryTrades, setInjuryTrades] = useState(league.manualInjuryTrades && !league.anyReasonSwaps);
     const takesRequests = tradeMode === 'no_trades' || tradeMode === 'both' || (tradeMode === 'waiver' && injuryTrades);
+    const [partnerSwaps, setPartnerSwapsOn] = useState(league.partnerSwaps);
     const [rules, setRules] = useState(league.otherTradeRules ?? '');
     const [removeInactive, setRemoveInactive] = useState(league.removeInactive);
     // What the league had when this opened, to tell what the host changed.
     const [savedFormat] = useState(() => formatDraft(league, teams));
     const [format, setFormat] = useState(savedFormat);
+    const swapsChanged = format.format === 'duel' && partnerSwaps !== league.partnerSwaps;
     const formatDirty = formatChanged(format, savedFormat, teams);
     const formatError = formatDirty ? formatProblem(format, league, teams, season.phase === 'preseason') : null;
     // Null until the host changes it. No limit of the host's own means the site's 50.
@@ -194,7 +197,7 @@ export function LeagueSettingsDialog({
         return p;
     }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
+    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -226,6 +229,7 @@ export function LeagueSettingsDialog({
                 const { error: e } = await supabase.rpc('set_remove_inactive', { p_league: league.id, p_on: removeInactive });
                 if (e) throw e;
             }
+            if (swapsChanged) await setPartnerSwaps(league.id, partnerSwaps);
             if (placeholders !== league.placeholders) {
                 const { error: e } = await supabase.rpc('set_placeholders', { p_league: league.id, p_on: placeholders });
                 if (e) throw e;
@@ -385,6 +389,12 @@ export function LeagueSettingsDialog({
                         )}
                         {!takesRequests && tradeRequestsOpen(league) && (
                             <p className="ls-warn">Trade requests you haven't answered are canceled.</p>
+                        )}
+                        {tradeMode !== 'none' && format.format === 'duel' && (
+                            <label className="ls-check">
+                                <input type="checkbox" checked={partnerSwaps} onChange={(e) => setPartnerSwapsOn(e.target.checked)} />
+                                Let partners swap one gymnast for another, once a week. They both have to say yes.
+                            </label>
                         )}
                         {tradeMode !== 'none' && format.format === 'solo' && (
                             <label className="ls-check">

@@ -27,6 +27,7 @@ import { oneEach, poolLabel } from '../lib/draftPool';
 import { LeagueNumbers } from '../components/LeagueRules';
 import { SeePool } from '../components/PoolList';
 import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
+import { partnerSwapsOn } from '../lib/partnerSwaps';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
@@ -339,6 +340,11 @@ export function LeagueInfo() {
                                 {choice === 'both' ? ' for any reason once Week 1 locks' : league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
                                 The host approves each one.
                                 {choice === 'both' && ' An approved swap happens right away, before any waiver claim for the same gymnast.'}
+                            </Rule>
+                        )}
+                        {partnerSwapsOn(league) && (
+                            <Rule label="Partner swaps">
+                                After Week 1 locks, partners can swap one gymnast for another, once a week. They both have to say yes, and the league host doesn’t have to approve it. A gymnast who just joined either team can be swapped after the next lock.
                             </Rule>
                         )}
                         {league.otherTradeRules && <Rule label="House rules">{league.otherTradeRules}</Rule>}

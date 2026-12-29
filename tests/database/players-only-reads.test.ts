@@ -58,6 +58,7 @@ it('can be undone', async () => {
     expect(await def()).toContain('may_read_leagues');
     const fns = () => t.value(`select string_agg(pg_get_functiondef(p.oid), '') from pg_proc p where proname in ('live_draft_sync', 'waiver_base_order')`);
     expect(await fns()).toContain('may_read_leagues');
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270328_partner_swaps_UNDO.sql', import.meta.url), 'utf8'));
     // Gymnast facts, earlier seasons and stats use may_read_leagues() too, so they go first.
     await t.db.query(readFileSync(new URL('../../db/migrations/20270318_earlier_seasons_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270210_gymnast_facts_UNDO.sql', import.meta.url), 'utf8'));
