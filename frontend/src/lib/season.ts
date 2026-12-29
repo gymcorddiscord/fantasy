@@ -101,6 +101,11 @@ export function isWeekLocked(season: number, week: number, at: Date = now()): bo
 export function weekScored(season: number, week: number, at: Date = now()): boolean {
     return at.getTime() >= easternInstant(season, 0, firstFridayDay(season) + (week - 1) * 7 + 3, 9).getTime();
 }
+/** True from 9 AM Eastern the morning after the week's last meet, and never before Monday's. */
+export function weekFinished(season: number, week: number, lastMeetDate: string, at: Date = now()): boolean {
+    const [y, m, d] = lastMeetDate.split('-').map(Number);
+    return weekScored(season, week, at) && at.getTime() >= easternInstant(y, m - 1, d + 1, 9).getTime();
+}
 export const weekOneScored = (season: number, at: Date = now()) => weekScored(season, 1, at);
 
 /** The week whose lineups are open right now (the first week not yet locked). */

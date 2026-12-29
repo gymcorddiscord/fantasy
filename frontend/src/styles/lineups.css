@@ -919,6 +919,18 @@
 /* As big and as gray as the text beside it. The button around it stays finger-sized. */
 .drafted__close svg { width: 14px; height: 14px; }
 
+/* Last week's score, from Monday until the next lock. As tall as its buttons. */
+.ws { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 8px 4px 8px 16px; border: 1px solid var(--border-default); border-radius: var(--radius-lg, 16px); background: var(--bg-1); }
+.ws__score { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; min-height: 44px; color: var(--text-primary); text-decoration: none; }
+.ws__label { color: var(--text-secondary); font-size: 14px; }
+.ws__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; color: var(--text-secondary); font-size: 14px; }
+.ws__line strong { color: var(--text-primary); font-family: var(--font-mono, 'Space Mono', monospace); font-size: 20px; }
+.ws__place { display: inline-flex; align-items: center; gap: 4px; }
+.ws__place svg { color: var(--text-tertiary); }
+.ws__score:hover .ws__place, .ws__score:hover .ws__place svg { color: var(--text-primary); }
+.ws__close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text-primary); cursor: pointer; }
+.ws__close svg { width: var(--x-close); height: var(--x-close); }
+
 /* Desktop headings: tap to sort by that column, tap again for your own order. */
 .lu-sort { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; border: 0; background: none; color: var(--text-secondary); font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .lu-sort:hover, .lu-sort--on { color: var(--text-primary); }

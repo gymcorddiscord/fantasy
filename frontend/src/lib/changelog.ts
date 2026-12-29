@@ -108,6 +108,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.268', date: '2026-12-29', fixes: [
         'Solo leagues can be set to 1 team, so you can play by yourself. The lowest you could pick was 2.'
     ] },
+    { version: 'v0.3.265', date: '2026-12-29', changes: [
+        'From Monday until lineups lock on Friday, Lineups shows how your team scored last week and where you placed. Tap the share button to get a picture of it for Discord. Scores of 9.9 and up are light green in the picture, which now shows your MVP of the Week, your top freshman, and your lineup accuracy: how many of your roster\u2019s best scores you put up and counted.'
+    ], fixes: [
+        'The picture of your week said \u201cScore so far\u201d until Friday, even after the last meet. Now it says \u201cWeek score\u201d once every meet that week is over and its scores are in.'
+    ] },
     { version: 'v0.3.262', date: '2026-12-28', changes: [
         'In every league, the first week is practice and each team\u2019s lowest week is dropped. League hosts can no longer turn this off.'
     ] },
