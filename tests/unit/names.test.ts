@@ -46,8 +46,9 @@ describe('a pasted draft list', () => {
         const pool = Array.from({ length: 2200 }, (_, i) => g(`Name${i}`, 'Walker'));
         const start = Date.now();
         for (const text of [Array.from({ length: 20000 }, (_, i) => `Nobody Number${i}`).join('\n'), 'x'.repeat(200000), '('.repeat(200000), '\n'.repeat(300000), `${'a\t'.repeat(50000)}`]) matchPaste(text, pool);
-        expect(Date.now() - start).toBeLessThan(8000);
-    });
+        // About 2 seconds here. GitHub's computers can take three times as long, and a real slowdown takes minutes.
+        expect(Date.now() - start).toBeLessThan(15000);
+    }, 20000);
     it('leaves out the other columns of a spreadsheet, even with school names we don’t know', () => {
         const pool = [g('Ava', 'Green'), g('Grace', 'Walker'), g('Mia', 'Stone')];
         // The misspelled one stays, so someone gets to look at it.
