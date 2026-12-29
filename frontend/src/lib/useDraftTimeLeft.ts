@@ -34,7 +34,8 @@ export function useDraftTimeLeft(s: DraftState): number | null {
         return () => window.clearInterval(id);
     }, [live, paused]);
 
-    if (!live) return null;
+    // A slow draft shows when it ends instead.
+    if (!live || s.slow) return null;
     if (paused && held.current != null) return held.current;
     const guess = s.teams.length;
     const each = (guess * s.seconds * 500 + pace.current.ms) / (guess + pace.current.picks);

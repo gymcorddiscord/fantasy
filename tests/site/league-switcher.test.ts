@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam, putUp } from '../lib/world.mjs';
 import { expect, fitsAcross, seeTipsAgain, test } from './fixtures';
+import { toPage } from './wizard';
 
 const WEEK = 4; // The open week in the "season" copy.
 
@@ -98,7 +99,7 @@ test.describe('on a phone', () => {
         await expect(page.locator('.gds-league-switcher')).toBeFocused();
         await openSwitcher(page);
         await sheet(page).getByRole('button', { name: 'Create a league' }).click();
-        await expect(page.getByLabel('League name')).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'How will you draft?' })).toBeVisible();
     });
 });
 
@@ -269,6 +270,7 @@ test('league and team names stop at 28 characters', async ({ visit, db }) => {
     await expect(page.locator('.gds-league-switcher')).toContainText('Host Team');
     await openSwitcher(page);
     await page.getByText('Create a league').click();
+    await toPage(page.getByRole('dialog'), 'Name your league');
     const name = page.getByLabel('League name');
     await name.fill('Leaping Llamas Live Draft League');
     await expect(name).toHaveValue('Leaping Llamas Live Draft Le');

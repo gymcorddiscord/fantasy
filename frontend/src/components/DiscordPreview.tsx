@@ -22,31 +22,25 @@ function formatted(text: string): ReactNode[] {
     });
 }
 
-/** What the league's post looks like on Discord. `short` shows only the top and the Join button. */
-export function DiscordPreview({ post, pitchHint, short = false }: { post: ReturnType<typeof previewPost>; pitchHint?: string; short?: boolean }) {
+/** What the league's post looks like on Discord. */
+export function DiscordPreview({ post }: { post: ReturnType<typeof previewPost> }) {
     const embed = post.embeds[0];
-    const [pitch, ...facts] = embed.description.split('\n\n');
     return (
-        <div className={`dp${short ? ' dp--short' : ''}`} role="group" aria-label="Preview of your Discord post">
+        <div className="dp" role="group" aria-label="Preview of your Discord post">
             <img className="dp__avatar" src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" />
             <div className="dp__main">
                 <p className="dp__name">Fantasy Bot <span className="dp__app">APP</span></p>
                 <p>{formatted(post.content)}</p>
                 <div className="dp__embed">
                     <p className="dp__title">{formatted(embed.title)}</p>
-                    {pitch ? <p>{formatted(pitch)}</p> : pitchHint && <p className="dp__hint">{pitchHint}</p>}
-                    {!short && (
-                        <>
-                            <p>{formatted(facts.join('\n\n'))}</p>
-                            {embed.fields.map((f) => (
-                                <div key={f.name}>
-                                    <strong>{f.name}</strong>
-                                    <p>{formatted(f.value)}</p>
-                                </div>
-                            ))}
-                            {embed.footer && <p className="dp__footer">{embed.footer.text}</p>}
-                        </>
-                    )}
+                    {embed.description.split('\n\n').map((text, i) => <p key={i}>{formatted(text)}</p>)}
+                    {embed.fields.map((f) => (
+                        <div key={f.name}>
+                            <strong>{f.name}</strong>
+                            <p>{formatted(f.value)}</p>
+                        </div>
+                    ))}
+                    {embed.footer && <p className="dp__footer">{embed.footer.text}</p>}
                 </div>
                 <span className="dp__button">Join league</span>
             </div>

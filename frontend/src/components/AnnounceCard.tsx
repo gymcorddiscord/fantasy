@@ -1,14 +1,14 @@
-import { Button, SignInWithDiscordButton } from 'gymcord-design-system';
-import { ReactNode, useState } from 'react';
+import { SignInWithDiscordButton } from 'gymcord-design-system';
+import { useState } from 'react';
 import { DISCORD_CHANNEL } from '../lib/discord';
-import { markTipSeen, tipSeenAnywhere } from '../lib/seenTips';
+import { markTipSeen, tipSeen, tipSeenAnywhere } from '../lib/seenTips';
 import { ThinCloseIcon } from './RowIcons';
 
-/** Closing the card once closes it for good: on every page, and in every league they host now or later. */
-export function useAnnounceCardClosed(): [boolean, () => void] {
+/** Closing the card once closes it for good: on every page, and in every league they host now or later. A league that has all its players never shows it. */
+export function useAnnounceCardClosed(leagueId: number | undefined): [boolean, () => void] {
     const [, redraw] = useState(0);
     return [
-        tipSeenAnywhere('announce-card'),
+        tipSeenAnywhere('announce-card') || (leagueId !== undefined && tipSeen(`has-players:${leagueId}`)),
         () => {
             markTipSeen('announce-card');
             redraw((n) => n + 1);
@@ -17,7 +17,7 @@ export function useAnnounceCardClosed(): [boolean, () => void] {
 }
 
 /** Invites a league host to post their league, and answers what stops people: may I, and what will it look like? */
-export function AnnounceCard({ title, onOpen, onDismiss, onDelete, quiet = false, children }: { title: string; /** Gray button, for when something else on the page comes first. */ quiet?: boolean; onOpen: () => void; onDismiss?: () => void; /** Set while nobody else is in the league. */ onDelete?: () => void; children?: ReactNode }) {
+export function AnnounceCard({ title, onOpen, onDismiss, onDelete }: { title: string; onOpen: () => void; onDismiss?: () => void; /** Set while nobody else is in the league. */ onDelete?: () => void }) {
     return (
         <section className="ac" aria-label={title}>
             {onDismiss && (
@@ -27,15 +27,8 @@ export function AnnounceCard({ title, onOpen, onDismiss, onDelete, quiet = false
             )}
             <h2>{title}</h2>
             <p>Post your league in {DISCORD_CHANNEL} so Gymcord members can join. Any league host can, with no training or special role.</p>
-            {children}
             <div className="ac__actions">
-                {quiet ? (
-                    <Button variant="secondary" onClick={onOpen}>
-                        Preview my Discord post
-                    </Button>
-                ) : (
-                    <SignInWithDiscordButton label="Preview my Discord post" onClick={onOpen} />
-                )}
+                <SignInWithDiscordButton label="Preview my Discord post" onClick={onOpen} />
             </div>
             <p className="ls-fine">Nothing is posted until you say so.</p>
             {onDelete && (

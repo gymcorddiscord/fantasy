@@ -247,3 +247,13 @@ it('browsers can’t set it off through the database', async () => {
         for (const sql of ['select draft_reminders_claim()', 'select * from draft_reminders_due()', `select draft_reminder_sent(1, now(), 'x')`, `select draft_reminder_gone(1, 'x')`])
             await expect(t.as(who, sql)).rejects.toThrow('permission denied');
 });
+
+it('a slow draft: a day before, even if the league was never posted, and it says nobody has to be online', async () => {
+    await q('update leagues set slow_draft = true, created_at = $2 where id = $1', [league, '2026-12-26T12:00:00Z']);
+    await announcedAt(null);
+    expect(await at('2026-12-27T19:59:00Z')).toBe(0);
+    expect(await at('2026-12-27T20:00:00Z', '2026-12-28T19:00:00Z', '2026-12-28T19:50:00Z', '2026-12-28T20:01:00Z')).toBe(1);
+    expect(sent[0].body.content).toContain('slow draft starts <t:');
+    expect(sent[0].body.content).toContain("You don't need to be online");
+    expect(sent[0].body.content).not.toContain('live draft');
+});

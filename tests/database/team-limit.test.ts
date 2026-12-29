@@ -46,6 +46,12 @@ it('a Solo league can be for one team, and nobody else gets in', async () => {
     await expect(set(host, 1)).rejects.toThrow('even number');
 });
 
+it('a slow draft needs two teams', async () => {
+    await start({ draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2027-01-05T17:00:00Z', slow_draft: true }, 0);
+    await expect(set(host, 1)).rejects.toThrow('A slow draft needs at least two teams');
+    await set(host, 2);
+});
+
 it('someone joining at the same moment can’t end up over the limit', async () => {
     await set(host, 4);
     const joiner = await addPlayer(t.db);

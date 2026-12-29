@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LIVE_DRAFTS } from './liveDraft';
 import { autodraftDeadline, formatLock, lockAt, lockDayTime, SeasonState } from './season';
+import { SLOW_DRAFT } from './slowDraft';
 
 /**
  * Questions and answers on #/faq. Describe what the site does today, and
@@ -101,7 +102,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <ul>
                                 <li><strong>Autodraft:</strong> you rank the gymnasts you want, and the site drafts every team from those lists.</li>
                                 {LIVE_DRAFTS && <li><strong>Live draft:</strong> everyone comes to the site at the same time and takes turns picking on a clock.</li>}
-                                <li><strong>Draft somewhere else:</strong> your league drafts on Discord or anywhere you like, then each player adds the gymnasts they drafted. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
+                                {LIVE_DRAFTS && <li><strong>Slow draft:</strong> {SLOW_DRAFT}</li>}
+                                <li><strong>Google Sheet:</strong> your league takes turns in a sheet your league host makes, then each player adds the gymnasts they drafted. It works the same if you drafted before the league was created. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
                             </ul>
                             <p>In drafts on this site, the team order is drawn at random unless your league host sets it.</p>
                             <p>Two teams in the same league can’t have the same gymnast.</p>
@@ -155,6 +157,15 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                       </p>
                                       <p>If nobody is in the room, the draft pauses until a player comes back and resumes it.</p>
                                   </>
+                              )
+                          },
+                          {
+                              q: 'How long do I get to pick in a slow draft?',
+                              a: (
+                                  <p>
+                                      The site divides the time left before Week 1 by the picks left, so the draft always ends in time. When people pick quickly, the limit goes up for later picks. The bot reminds you halfway through your turn. If your time runs out, the site picks
+                                      the top gymnast left on your draft list. After three missed turns in a row, autopick turns on until you turn it off. The clock runs day and night, so keep your draft list up to date before you go to sleep.
+                                  </p>
                               )
                           }
                       ]
@@ -371,8 +382,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'How do I start a league?',
                     a: (
                         <p>
-                            Choose <strong>Create a league</strong> from the menu at the top. You pick the scoring, the draft and how teams can change, then send your players the invite link. You can
-                            host without playing. Looking for players? Tap <strong>Preview my Discord post</strong> on League info. You see the post first, then our bot puts it in the Gymcord Discord. Any league host can do this.
+                            Choose <strong>Create a league</strong> from the menu at the top. You pick the draft, the scoring and how teams can change, and check it all on the last page. Then send your players the invite link. You can
+                            host without playing. If you don’t have all your players yet, the bot can post your league in the Gymcord Discord. It writes the post from your answers, and you see it before it goes up. To post it later, go to League info. Any league host can do this.
                             Never hosted before? See <a href="https://gymcorddiscord.github.io/host/" target="_blank" rel="noopener noreferrer">what hosts do</a>.
                         </p>
                     )
@@ -395,12 +406,13 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li><strong>Florida:</strong> 20 gymnasts, 15 up, 5 count.</li>
                             </ul>
                             <p>
-                                Next, choose {LIVE_DRAFTS ? 'an autodraft, a live draft or a draft somewhere else' : 'an autodraft or a draft somewhere else'}.
+                                Next, choose {LIVE_DRAFTS ? 'an autodraft, a live draft, a slow draft or a draft in your own Google Sheet' : 'an autodraft or a draft in your own Google Sheet'}. If you already drafted, you can say that too.
                             </p>
                             <p>
                                 After the draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday to Thursday Eastern time, and the week they start.
                             </p>
-                            <p>You can also give your league a theme, or limit the draft: freshmen only, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you have your own list of gymnasts, paste their names.</p>
+                            <p>You can also limit the draft: freshmen only, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you have your own list of gymnasts, paste their names.</p>
+                            <p>The name and theme are filled in from the rules you picked, and you can change both. If you still need players, you can write a pitch that says why people should join. It goes in your Discord post.</p>
                             <p>In a leftover league, nobody can draft or add a gymnast who’s on one of their other teams, so everyone has their own draft pool. If you add her to another team later, you keep her on both.</p>
                             <p>
                                 The first week is practice and each team’s lowest week is dropped. Every league works this way, and you can’t change it.

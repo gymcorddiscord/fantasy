@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { addPlayer } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
+import { toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -42,16 +43,7 @@ test('conferences: the four picked most, a line, then A to Z, in draft limits an
 
     await page.goto(page.url().replace(/#.*/, '#/create'));
     const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Rookie Club');
-    await wizard.getByLabel('Team name').fill('Host Hawks');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    const next = wizard.getByRole('button', { name: /^Next/ });
-    await next.click();
-    await next.click();
-    await next.click();
-    await wizard.getByRole('button', { name: /^Autodraft/ }).click();
-    await wizard.getByText('Who can be drafted').click();
+    await toPage(wizard, 'Who can be drafted?');
     await wizard.getByRole('checkbox', { name: /^Only some schools/ }).click();
     await page.locator('.pp').getByRole('tab', { name: 'Conference' }).click();
     const limits = page.getByRole('group', { name: 'Conferences' });

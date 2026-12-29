@@ -7,6 +7,7 @@ import { LoadRun, useLoad } from '../lib/refresh';
 import { justYou } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, lockDayTime } from '../lib/season';
+import { SLOW_DRAFT } from '../lib/slowDraft';
 import { fetchDisplayName, fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { LeagueBadge } from '../components/LeagueBadge';
 import { TeamBadge } from '../components/TeamBadge';
@@ -45,12 +46,15 @@ const DRAFT_ORDER: Record<string, string> = {
 const SHOW_WAIT_MS = 3000;
 
 /** Where and how the league drafts, starting with the kind of draft. */
-function howDrafted(league: League): string {
+function howDrafted(league: League, alreadyDrafted = false): string {
     const done = Boolean(league.autodraftCompletedAt);
     const order = league.draftOrder ? `, in ${DRAFT_ORDER[league.draftOrder] ?? league.draftOrder}` : '';
     if (league.draftStyle === 'autodraft') return `Autodraft. The site ${done ? 'picked' : 'picks'} for every team from the players' draft lists${order}.`;
+    if (league.slowDraft && done) return `Slow draft. Teams took turns picking on Gymcord Fantasy over several days${order}.`;
+    if (league.slowDraft) return `Slow draft on Gymcord Fantasy${order}. ${SLOW_DRAFT} The clock runs day and night.`;
     if (league.draftStyle === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.${done ? '' : " If a team's time runs out, it gets the top gymnast left on its draft list."}`;
-    return 'On Discord, or anywhere else outside this site. Each player then adds the gymnasts they drafted.';
+    if (alreadyDrafted) return 'Before the league was created. Each player adds the gymnasts they drafted.';
+    return 'Outside Gymcord Fantasy, usually in a Google Sheet. Each player then adds the gymnasts they drafted.';
 }
 
 function Rule({ label, children }: { label: string; children: ReactNode }) {
@@ -77,7 +81,7 @@ export function LeagueInfo() {
     const [managing, setManaging] = useState<LeagueTeam | null>(null);
     const [discord, setDiscord] = useState<LeagueDiscord | null>(null);
     const discordOn = useDiscordPosting();
-    const [cardClosed, closeCard] = useAnnounceCardClosed();
+    const [cardClosed, closeCard] = useAnnounceCardClosed(membership?.leagueId);
 
     // Only the newest load counts: an older one can answer last, from before a change.
     const newest = useRef(0);
@@ -147,7 +151,7 @@ export function LeagueInfo() {
     const host = teams.find((t) => t.userId === league.commissionerId);
     const which = params.get('settings');
     // A post that's up can still be changed or taken down when announcing is switched off.
-    const mayAnnounce = isHost && (discordOn || Boolean(discord?.isUp)) && canAnnounce(league, season.now);
+    const mayAnnounce = isHost && (discordOn || Boolean(discord?.isUp)) && !discord?.alreadyDrafted && canAnnounce(league, season.now);
     const announceOpen = mayAnnounce && which === 'announce';
     const channelUrl = discordChannelUrl(discord);
     const teamOpen = which === 'team';
@@ -185,7 +189,7 @@ export function LeagueInfo() {
                 )}
             </header>
 
-            {(channelUrl || mayAnnounce) && (
+            {(channelUrl || mayAnnounce || discord?.draftLink) && (
                 <div className="li-discord">
                     {mayAnnounce && (discord?.isUp ? (
                         <Button variant="secondary" onClick={() => openSettings('announce')}>
@@ -199,8 +203,13 @@ export function LeagueInfo() {
                         <AnnounceCard title="Looking for players?" onOpen={() => openSettings('announce')} onDismiss={closeCard} onDelete={membership.alone ? () => openSettings('delete') : undefined} />
                     ))}
                     {channelUrl && (
-                        <a className="gds-button gds-button--secondary" href={channelUrl} target="_blank" rel="noreferrer">
-                            Open league channel
+                        <a className="gds-button gds-button--tertiary" href={channelUrl} target="_blank" rel="noreferrer">
+                            Open your league’s channel
+                        </a>
+                    )}
+                    {discord?.draftLink && (
+                        <a className="gds-button gds-button--tertiary" href={discord.draftLink} target="_blank" rel="noreferrer">
+                            Open the Google Sheet
                         </a>
                     )}
                 </div>
@@ -269,7 +278,7 @@ export function LeagueInfo() {
                 <section className="li-card">
                     <h2>Draft and roster</h2>
                     <dl>
-                        <Rule label="Draft">{howDrafted(league)}</Rule>
+                        <Rule label="Draft">{howDrafted(league, discord?.alreadyDrafted)}</Rule>
                         {drafted ? (
                             <Rule label="Drafted">
                                 {formatLock(new Date(league.autodraftCompletedAt!))}. <Link to={`/leagues/${membership.id}/draft-results`}>Draft results</Link>

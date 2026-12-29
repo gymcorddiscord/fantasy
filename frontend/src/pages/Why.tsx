@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { SignInWithDiscordButton } from 'gymcord-design-system';
 import { useAuth } from '../lib/AuthContext';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
+import { SLOW_DRAFT } from '../lib/slowDraft';
 import { LoginHelp } from '../components/LoginHelp';
 
 /**
@@ -119,6 +120,11 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
     {
         title: 'Fits your league',
         items: [
+            {
+                icon: 'auto',
+                title: 'Autodraft',
+                text: 'Rank the gymnasts you want whenever you have time. The site drafts every team from those lists.',
+            },
             ...(LIVE_DRAFTS
                 ? [
                       {
@@ -126,13 +132,13 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
                           title: 'Live draft',
                           text: 'Take turns picking on a clock. You can practice first, and autopick covers for you if you can’t be there.',
                       },
+                      {
+                          icon: 'live' as const,
+                          title: 'Slow draft',
+                          text: `No time when everyone is free? ${SLOW_DRAFT}`,
+                      },
                   ]
                 : []),
-            {
-                icon: 'auto',
-                title: 'Autodraft',
-                text: 'Rank the gymnasts you want whenever you have time. The site drafts every team from those lists.',
-            },
             {
                 icon: 'elsewhere',
                 title: 'Draft somewhere else',
@@ -151,7 +157,7 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
             {
                 icon: 'announce',
                 title: 'Easy to announce',
-                text: 'Any host can post their league in the Gymcord Discord. You see the post first, then our bot puts it up with a Join button.',
+                text: 'Any host can post their league in the Gymcord Discord. You see the post first, then the bot puts it up with a Join button.',
             },
         ],
     },

@@ -3,7 +3,7 @@ import { LEAGUE_ICON_COUNT, LEAGUE_ICON_GROUPS, leagueIconComponent } from '../l
 import { iconOn } from '../lib/teamColors';
 
 /** Shown right away when creating a league. An icon picked from the full list takes the first spot. */
-const QUICK: LeagueIcon[] = ['star', 'beam', 'hair-bow', 'perfect-10', 'unicorn'];
+const QUICK: LeagueIcon[] = ['star', 'beam', 'hair-bow', 'perfect-10', 'unicorn', 'trophy', 'leotard', 'crown', 'fire', 'butterfly', 'heart'];
 
 const LABELS = Object.fromEntries(LEAGUE_ICON_GROUPS.flatMap((g) => g.icons).map((i) => [i.value, i.label])) as Record<LeagueIcon, string>;
 

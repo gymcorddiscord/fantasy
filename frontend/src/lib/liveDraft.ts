@@ -42,6 +42,10 @@ export interface DraftState {
     random?: boolean;
     rounds: number;
     seconds: number;
+    /** Turns last hours, and the bot mentions whoever is up on Discord. */
+    slow?: boolean;
+    /** When a slow draft has to be over (ms). */
+    finishBy?: number | null;
     picks: DraftPick[];
     /** When the current turn ends (ms). Null while paused or not started. */
     endsAt: number | null;

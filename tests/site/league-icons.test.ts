@@ -1,5 +1,6 @@
 import { addLeague, addPlayer } from '../lib/world.mjs';
 import { expect, pickColors, test, joinLeague } from './fixtures';
+import { finish, next, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -8,10 +9,9 @@ test('a host picks an icon from the full list', async ({ visit, db }) => {
     const page = await visit('/join', host);
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
+    await toPage(wizard, 'Name your league');
     await wizard.getByLabel('League name').fill('Chalk Club');
     await expect(wizard.getByRole('button', { name: 'Star', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    // All of step 1 fits on a taller screen. A short one scrolls a little.
-    if (page.viewportSize()!.height < 844) await page.setViewportSize({ width: page.viewportSize()!.width, height: 844 });
     await expect.poll(() => page.locator('.gds-dialog__body').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
     await wizard.getByRole('button', { name: /^See all/ }).click();
     await expect(wizard.getByRole('group', { name: 'Conferences' })).toBeVisible();
@@ -21,14 +21,13 @@ test('a host picks an icon from the full list', async ({ visit, db }) => {
     await wizard.getByRole('button', { name: /^See all/ }).click();
     await wizard.getByRole('button', { name: 'Hair bow' }).click();
     await expect(wizard.getByRole('button', { name: 'Hair bow' })).toHaveAttribute('aria-pressed', 'true');
+    await next(wizard);
     await wizard.getByLabel('Team name').fill('Host Hawks');
     await wizard.getByRole('button', { name: 'Navy' }).click();
     await wizard.getByRole('button', { name: /^More colors/ }).click();
     await wizard.getByRole('button', { name: 'Tan' }).click();
-    const steps = Number((await wizard.getByText(/step 1 of \d/).innerText()).match(/of (\d)/)![1]);
-    for (let i = 1; i < steps; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByRole('heading', { name: 'Chalk Club is ready' })).toBeVisible();
+    await next(wizard);
+    await finish(wizard, page, 'Chalk Club');
     const { rows } = await db.query('select league_icon from leagues where commissioner_id = $1', [host.id]);
     expect(rows[0].league_icon).toBe('hair-bow');
 });

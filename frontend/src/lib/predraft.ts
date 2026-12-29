@@ -41,10 +41,11 @@ export function leagueStartPage(m: Pick<LeagueMembership, 'id' | 'isPlaying' | '
 }
 
 /** One short sentence on when the draft happens, in the viewer's time zone. */
-export function draftWhen(league: Pick<League, 'draftStyle' | 'autodraftStartAt'>, at: Date): string {
+export function draftWhen(league: Pick<League, 'draftStyle' | 'autodraftStartAt' | 'slowDraft'>, at: Date): string {
     if (!league.autodraftStartAt) return "The league host hasn't set a draft time yet.";
     const start = new Date(league.autodraftStartAt);
     const due = start.getTime() <= at.getTime();
+    if (league.slowDraft) return due ? 'The slow draft is on. The bot tags you on Discord when it’s your turn.' : `The slow draft starts ${formatLock(start)}.`;
     if (league.draftStyle === 'live') return due ? "It's draft time. Your league host starts the live draft." : `The live draft is ${formatLock(start)}.`;
     return due ? 'The autodraft is running now. Check back in a few minutes.' : `The autodraft runs ${formatLock(start)}.`;
 }

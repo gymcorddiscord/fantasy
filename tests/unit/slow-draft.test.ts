@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { POLL, pollWait } from '../../frontend/src/lib/draftPolling';
+import { SLOW_DRAFT, slowDraftFinish, slowSeconds, SHORTEST_TURN, turnEnds, turnLeft, turnLength } from '../../frontend/src/lib/slowDraft';
+import { SLOW_DRAFT as BOT_SLOW_DRAFT, turnMessage, type TurnState } from '../../supabase/functions/discord-league/message.ts';
+
+const at = (iso: string) => new Date(iso);
+
+describe('time for each pick', () => {
+    const start = at('2026-12-28T17:00:00Z');
+    const finish = slowDraftFinish(2027);
+
+    it('ends at noon Eastern the day before Week 1 locks', () => {
+        expect(finish.toISOString()).toBe('2027-01-07T17:00:00.000Z');
+    });
+
+    it('is the time left shared between every pick', () => {
+        expect(slowSeconds(start, finish, 8 * 20)).toBe(90 * 60);
+        // Ten days, 20 teams of 20: 240 hours for 400 picks.
+        expect(slowSeconds(start, finish, 400)).toBe(36 * 60);
+    });
+
+    it('is never more than 12 hours, and too many picks shows as too little time', () => {
+        expect(slowSeconds(start, finish, 4)).toBe(12 * 3600);
+        expect(slowSeconds(start, finish, 100 * 20)).toBeLessThan(SHORTEST_TURN);
+        expect(slowSeconds(finish, start, 10)).toBeLessThan(SHORTEST_TURN);
+    });
+
+    it('is written out in words', () => {
+        expect([60, 2700, 3600, 4800, 7260].map(turnLength)).toEqual(['1 minute', '45 minutes', '1 hour', '1 hour 20 minutes', '2 hours 1 minute']);
+        expect([93_909_000, 86_400_000, 21_703_000, 2_700_000, 299_000, 9_000, -5].map(turnLeft)).toEqual(['1d 2h 05m 09s', '1d 0h 00m 00s', '6h 01m 43s', '45m 00s', '4m 59s', '9s', '0s']);
+        const noon = new Date(2026, 11, 29, 12).getTime();
+        expect(turnEnds(noon, noon - 3600_000)).toBe('12:00 PM');
+        expect(turnEnds(noon, noon - 86400_000)).toBe('Tue 12:00 PM');
+    });
+});
+
+describe('checking for new picks in a slow draft', () => {
+    const view = { phase: 'live', teams: [1, 2], order: 'snake', rounds: 5, n: 0, ends_at: 5_000_000, slow: true } as Parameters<typeof pollWait>[0];
+    it('is rare, but right on time when a turn ends', () => {
+        expect(pollWait(view, 1, false, 0)).toBe(POLL.slow);
+        expect(pollWait(view, 1, true, 0)).toBe(POLL.slowHidden);
+        expect(pollWait(view, 1, false, 4_990_000)).toBe(11_050);
+        expect(pollWait({ ...view!, slow: false }, 1, false, 0)).toBe(POLL.near);
+    });
+});
+
+it('the bot and the site describe a slow draft in the same words', () => {
+    expect(BOT_SLOW_DRAFT).toBe(SLOW_DRAFT.replaceAll('’', "'"));
+});
+
+describe('what the bot writes', () => {
+    const person = (n: number) => ({ name: `Player ${n}`, discord_id: `90${n}` });
+    const turn: TurnState = {
+        kind: 'turn', n: 9, total: 80, teams: 4, rounds: 20, seconds: 3600, ends_at: '2026-12-28T18:00:00Z', started: false, undone: false, channel_id: '1', test: false,
+        up: person(1), again: false, has_list: true, picks: [{ by: person(3), gymnast: 'Ada Archer', timed_out: false, auto: false, away: false, from_list: true }]
+    };
+    const say = (t: Partial<TurnState> = {}) => turnMessage({ ...turn, ...t }, 'https://site.test/', at('2026-12-28T15:00:00Z').getTime());
+
+    it('says who went, who’s up, where to pick and until when', () => {
+        const { content } = say();
+        expect(content).toBe(
+            "<@903> picked Ada Archer. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>) You have until <t:1798480800:t>."
+        );
+    });
+
+    it('gives the date only when it isn’t today', () => {
+        expect(say({ ends_at: '2026-12-29T18:00:00Z' }).content).toContain('until <t:1798567200:f>');
+    });
+
+    it('tags nobody but the person who’s up', () => {
+        for (const kind of ['turn', 'reminder'] as const) expect(say({ kind }).allowed_mentions).toEqual({ parse: [], users: ['901'] });
+        expect(say({ kind: 'done' }).allowed_mentions).toEqual({ parse: [] });
+        expect(say({ up: { name: '@everyone', discord_id: null } }).allowed_mentions).toEqual({ parse: [], users: [] });
+    });
+
+    it('reminds gently, and says when the same person is up again', () => {
+        expect(say({ kind: 'reminder' }).content).toBe(
+            "Gentle nudge <@901>, it's still your turn. Choose your gymnast here: [draft room](<https://site.test/>) The site will pick from your draft list if you don't pick before <t:1798480800:t>"
+        );
+        expect(say({ up: person(3) }).content).toContain("<@903>, you're up again.");
+    });
+
+    it('says two picks in a row together', () => {
+        const [first, second] = [turn.picks[0], { ...turn.picks[0], gymnast: 'Bea Bell' }];
+        expect(say({ picks: [first, second] }).content).toBe(
+            "<@903> picked Ada Archer and Bea Bell. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>) You have until <t:1798480800:t>."
+        );
+        expect(say({ picks: [first, { ...second, timed_out: true }] }).content).toContain('<@903> picked Ada Archer.\n<@903> ran out of time, so we picked Bea Bell from their draft list.\n<@901>');
+        expect(say({ picks: [first, { ...second, by: person(4) }] }).content).toContain('<@903> picked Ada Archer.\n<@904> picked Bea Bell.\n<@901>');
+    });
+
+    it('a pick made before the first message isn’t lost', () => {
+        expect(say({ started: true, picks: [] }).content).toContain("The slow draft is starting on Gymcord Fantasy! <@901>, you're up first.");
+        expect(say({ started: true }).content).toContain("The slow draft is starting on Gymcord Fantasy!\n<@903> picked Ada Archer. <@901>, you're up next.");
+    });
+
+    it('explains picks nobody made', () => {
+        const pick = turn.picks[0];
+        expect(say({ picks: [{ ...pick, timed_out: true }] }).content).toBe(
+            "<@903> ran out of time, so we picked Ada Archer from their draft list. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>) You have until <t:1798480800:t>."
+        );
+        expect(say({ picks: [{ ...pick, timed_out: true, from_list: false }] }).content).toContain('we picked Ada Archer for them.');
+        expect(say({ kind: 'reminder', has_list: false }).content).toContain("The site will pick for you if you don't pick before <t:1798480800:t>");
+        expect(say({ picks: [{ ...pick, timed_out: true, away: true }] }).content).toContain('has been away for a few turns');
+        expect(say({ picks: [{ ...pick, auto: true }] }).content).toContain('on autopick');
+        expect(say({ undone: true }).content).toContain('took back the last pick');
+    });
+});

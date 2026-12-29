@@ -14,6 +14,7 @@ import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
 import type { DraftView } from '../lib/useSharedDraft';
 import { DiscordPreview } from './DiscordPreview';
+import { PitchField } from './PitchField';
 
 const PITCH_MAX = 500;
 
@@ -53,7 +54,7 @@ function usePickSeconds(league: League): number | undefined {
     return seconds;
 }
 
-/** Posts a league on Discord. The rules come from the league, so the host only adds what the site can't know. */
+/** Posts a league on Discord. The host said everything when they created it, so this opens on the finished post. Older leagues, and posts that are up, start with the form. */
 export function AnnounceDialog({
     league,
     teamCount,
@@ -76,21 +77,23 @@ export function AnnounceDialog({
     const kept = drafts.get(draftKey);
     const [pitch, setPitch] = useState(kept?.pitch ?? discord?.pitch ?? '');
     const [time, setTime] = useState<TimeCommitment>(kept?.time ?? discord?.timeCommitment ?? 'Normal');
-    const [beginners, setBeginners] = useState(kept?.beginners ?? Boolean(discord?.beginners));
+    const [beginners, setBeginners] = useState(kept?.beginners ?? (!discord?.answered || discord.beginners));
     const [teams, setTeams] = useState(kept && kept.maxTeams === league.maxTeams ? kept.teams : String(league.maxTeams ?? 8));
     const [most, setMost] = useState(50);
     useEffect(() => {
         mostTeams(league).then(setMost, () => {});
     }, [league]);
-    // Only asked while there's no channel, so a post that's up without one means the host said no.
-    const [channel, setChannel] = useState(kept?.channel ?? !isUp);
+    // Only asked while there's no channel, so a post that's up without one means the host said no. A slow draft always gets one.
+    const [channel, setChannel] = useState(league.slowDraft || (kept?.channel ?? !isUp));
     // The site knows the draft time, unless the league drafts somewhere else.
     const draftsElsewhere = league.draftStyle === 'previously_drafted';
     const [hasDraftTime, setHasDraftTime] = useState(kept?.hasDraftTime ?? (discord?.draftAt ? 'Pick a time' : 'Not set yet'));
     const [draftAt, setDraftAt] = useState(() => kept?.draftAt ?? (discord?.draftAt ? new Date(discord.draftAt) : nextEvening(season.now)));
     const phone = useMediaQuery(MOBILE_QUERY);
-    // On a phone the preview is its own step, so nobody posts without seeing it. A bigger screen shows both at once.
-    const [previewing, setPreviewing] = useState(false);
+    const written = !isUp && Boolean(discord?.answered);
+    // Only the finished post. While it's being changed, a phone shows the form by itself and a bigger screen shows both.
+    const [previewing, setPreviewing] = useState(written && !kept);
+    const [formSeen, setFormSeen] = useState(!previewing);
     const [postedAs, setPostedAs] = useState<LeagueDiscord | null>(null);
     const [posted, setPosted] = useState(false);
     const seconds = usePickSeconds(league);
@@ -118,9 +121,10 @@ export function AnnounceDialog({
             : null;
     const pitchLeft = PITCH_MAX - pitch.trim().length;
 
-    const ready = Boolean(pitch.trim()) && pitchLeft >= 0 && teamsOk && !draftTimeError;
-    useBackCloses(phone && previewing && !posted, () => !busy && setPreviewing(false));
-    const showForm = !phone || !previewing;
+    const ready = pitchLeft >= 0 && teamsOk && !draftTimeError;
+    // From the finished post, Back closes this. From the form, it goes back to the form.
+    useBackCloses(phone && previewing && formSeen && !posted, () => !busy && setPreviewing(false));
+    const showForm = !previewing;
     const showPreview = !phone || previewing;
     const makesChannel = !discord?.channelId && channel;
 
@@ -174,12 +178,15 @@ export function AnnounceDialog({
             open
             size="lg"
             onClose={busy ? () => {} : onClose}
-            title={isUp ? 'Edit Discord post' : phone && previewing ? 'Your Discord post' : `Post in ${DISCORD_CHANNEL}`}
+            title={isUp ? 'Edit Discord post' : previewing ? 'Your Discord post' : `Post in ${DISCORD_CHANNEL}`}
             actions={
                 <>
-                    {phone && previewing ? (
-                        <Button variant="tertiary" disabled={busy} onClick={() => setPreviewing(false)}>
-                            Back
+                    {previewing ? (
+                        <Button variant="tertiary" disabled={busy} onClick={() => {
+                                setPreviewing(false);
+                                setFormSeen(true);
+                            }}>
+                            {isUp ? 'Back' : 'Change something'}
                         </Button>
                     ) : isUp ? (
                         <Button variant="tertiary" disabled={busy} onClick={() => run(() => removePost(league.id), 'Post taken down')}>
@@ -218,7 +225,7 @@ export function AnnounceDialog({
                 </>
             }
         >
-            <div className="af">
+            <div className={previewing ? 'af af--one' : 'af'}>
                 {!isUp && showForm && (
                     <p className="af__intro">
                         <strong>You're allowed to post here.</strong> Any league host can, with no training or special role. Nothing goes up until you tap Post to {DISCORD_CHANNEL}.
@@ -226,15 +233,7 @@ export function AnnounceDialog({
                 )}
                 {showForm && (
                     <div className="ls-section">
-                        <TextField
-                            label="Your pitch"
-                            value={pitch}
-                            onChange={setPitch}
-                            multiline
-                            rows={3}
-                            placeholder={draftsElsewhere ? 'What makes your league fun, and where will you draft?' : 'What makes your league fun?'}
-                            error={pitchLeft < 0 ? `${-pitchLeft} characters too long` : undefined}
-                        />
+                        <PitchField value={pitch} onChange={setPitch} left={pitchLeft} limit={league.poolLimit} />
                         <div className="ls-field">
                             <span className="ls-label">Time commitment</span>
                             <SegmentedToggle
@@ -267,7 +266,7 @@ export function AnnounceDialog({
                             onChange={(v) => setTeams(v.replace(/\D/g, '').slice(0, 2))}
                             error={teams && !teamsOk && evenOnly && total % 2 === 1 && total >= fewest && total <= most ? `${formatName(league.format)} needs an even number of teams.` : teams && !teamsOk ? `${fewest > most ? `There's no room for more teams: ${poolLimitReason(league.poolLimit)}.` : `Pick ${fewest} to ${most}${most < 50 ? `, because ${poolLimitReason(league.poolLimit)}` : ''}.`} ${teamCount} ${teamCount === 1 ? 'team has' : 'teams have'} joined.` : undefined}
                         />
-                        {!discord?.channelId && (
+                        {!discord?.channelId && !league.slowDraft && (
                             <label className="ls-check">
                                 <input type="checkbox" checked={channel} onChange={(e) => setChannel(e.target.checked)} />
                                 <span>
@@ -282,10 +281,7 @@ export function AnnounceDialog({
                 {showPreview && (
                     <div className="af__preview">
                         <span className="ls-label">What people in {DISCORD_CHANNEL} will see</span>
-                        <DiscordPreview
-                            pitchHint="Your pitch goes here"
-                            post={previewPost(league, teamCount, hostName, { pitch: pitch.trim(), timeCommitment: time, beginners, maxTeams: total, draftAt: draftTime, seconds })}
-                        />
+                        <DiscordPreview post={previewPost(league, teamCount, hostName, { pitch: pitch.trim(), timeCommitment: time, beginners, maxTeams: teamsOk ? total : league.maxTeams ?? 8, draftAt: draftTime, seconds, privateChannel: Boolean(discord?.channelId) || makesChannel })} />
                         <ul className="af__what">
                             <li>It doesn't ping anyone.</li>
                             {makesChannel && <li>Your league gets a private channel. People are added when they join.</li>}

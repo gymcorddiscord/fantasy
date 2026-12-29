@@ -87,9 +87,8 @@ describe('announcing a league on Discord', () => {
         await expect(begin(other, { id })).rejects.toThrow('posting is paused');
     });
 
-    it('needs a pitch, open spots and a draft time before Week 1 locks', async () => {
-        await expect(begin(host, { pitch: '  ' })).rejects.toThrow('Write a pitch');
-        await expect(begin(host, { pitch: 'x'.repeat(501) })).rejects.toThrow('Write a pitch');
+    it('needs open spots and a draft time before Week 1 locks', async () => {
+        await expect(begin(host, { pitch: 'x'.repeat(501) })).rejects.toThrow('up to 500 characters');
         await addTeam(t.db, league, await addPlayer(t.db));
         await expect(begin(host, { maxTeams: 2 })).rejects.toThrow('already has 2 teams');
         await expect(begin(host, { draftAt: '2026-12-28T16:00:00Z' })).rejects.toThrow('hasn\'t passed');

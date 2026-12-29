@@ -4,8 +4,10 @@ import type { DraftOrder } from '../lib/api';
 import { DraftState, shuffled, teamForPick } from '../lib/liveDraft';
 import type { DraftControls, SettingsPatch } from '../lib/useSharedDraft';
 import { DRAFT_ORDER_OPTIONS } from '../pages/CreateLeague';
+import { turnShort } from '../lib/slowDraft';
 import { DraftIcon } from './DraftIcons';
 import { PickTimeToggle } from './PickTimeToggle';
+import { SlowTimeField, type SlowTime } from './SlowDraftWaiting';
 import { TeamBadge } from './TeamBadge';
 
 /** The two cards shown before a live draft starts, on the Draft tab and in practice: who's here, and the rules. */
@@ -28,7 +30,8 @@ export function DraftPlayers({ draft, myTeamId, isHost, withWhom, drawn, open = 
         [next[i], next[i + dir]] = [next[i + dir], next[i]];
         onSettings({ teams: next });
     }
-    const isHere = (id: number) => id === myTeamId || Boolean(here?.has(id));
+    // Nobody has to be here for a slow draft, so it doesn't say who is.
+    const isHere = (id: number) => s.slow || id === myTeamId || Boolean(here?.has(id));
     const missing = drawn && s.teams.some((t) => !withWhom.get(t.id));
     return (
         <section className="tr-card lw-who">
@@ -52,7 +55,7 @@ export function DraftPlayers({ draft, myTeamId, isHost, withWhom, drawn, open = 
                             {t.id === myTeamId ? 'You' : t.name}
                             {withWhom.get(t.id) && <small className="ld-with">{withWhom.get(t.id)}</small>}
                         </span>
-                        {!practice && isHere(t.id) && (
+                        {!practice && !s.slow && isHere(t.id) && (
                             <span className="lw-here" title="Here">
                                 <DraftIcon name="check" />
                                 <span className="sr-only">Here</span>
@@ -76,7 +79,7 @@ export function DraftPlayers({ draft, myTeamId, isHost, withWhom, drawn, open = 
         </section>    );
 }
 
-export function DraftRules({ draft, myTeamId, isHost, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; children?: ReactNode }) {
+export function DraftRules({ draft, myTeamId, isHost, slowTime, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; /** Slow drafts: the time is worked out, not set. */ slowTime?: SlowTime | null; children?: ReactNode }) {
     const { s } = draft;
     const onSettings = (patch: SettingsPatch) => draft.settings(patch);
     return (
@@ -95,17 +98,21 @@ export function DraftRules({ draft, myTeamId, isHost, children }: { draft: Draft
                                 { value: 'set', label: 'Set it myself' }
                             ]}
                         />
-                        {s.random && <p className="tr-fine">Drawn when you start the draft.</p>}
+                        {s.random && <p className="tr-fine">{slowTime ? 'Drawn when the draft starts.' : 'Drawn when you start the draft.'}</p>}
                     </div>
                     <div className="ls-field">
                         <span className="ls-label">Turn order</span>
                         <Dropdown options={DRAFT_ORDER_OPTIONS} value={s.order} onChange={(v) => onSettings({ order: v as DraftOrder })} />
                     </div>
                     {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
-                    <div className="ls-field">
-                        <span className="ls-label">Time for each pick</span>
-                        <PickTimeToggle seconds={s.seconds} onChange={(seconds) => onSettings({ seconds })} />
-                    </div>
+                    {slowTime ? (
+                        <SlowTimeField s={s} time={slowTime} />
+                    ) : (
+                        <div className="ls-field">
+                            <span className="ls-label">Time for each pick</span>
+                            <PickTimeToggle seconds={s.seconds} onChange={(seconds) => onSettings({ seconds })} />
+                        </div>
+                    )}
                 </>
             ) : (
                 <>
@@ -119,8 +126,8 @@ export function DraftRules({ draft, myTeamId, isHost, children }: { draft: Draft
                             <dd>{DRAFT_ORDER_OPTIONS.find((o) => o.value === s.order)?.label}</dd>
                         </div>
                         <div>
-                            <dt>Time for each pick</dt>
-                            <dd>{s.seconds} seconds</dd>
+                            <dt>{slowTime ? 'Time per pick' : 'Time for each pick'}</dt>
+                            <dd>{slowTime ? `No more than ${turnShort(slowTime.seconds)}` : `${s.seconds} seconds`}</dd>
                         </div>
                         <div>
                             <dt>Rounds</dt>

@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
 import { NumberStepper, WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
+import { themeIdea } from '../lib/leagueIdeas';
 import { checkPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from './HardModeField';
 import { PoolLimitField } from './PoolLimitField';
@@ -19,6 +20,7 @@ import { saveFormat, sideLabels } from '../lib/groups';
 import { setPartnerSwaps } from '../lib/partnerSwaps';
 import { tradeErrorMessage } from '../lib/trades';
 import { limitName, nameCount } from '../lib/names';
+import { fetchLeagueDiscord, saveLeagueDetails, sheetLinkError } from '../lib/discord';
 
 type Section = 'basics' | 'format' | 'scoring' | 'trades' | 'order';
 
@@ -102,6 +104,23 @@ export function LeagueSettingsDialog({
     // Null until the host changes it. No limit of the host's own means the site's 50.
     const [pickedTeams, setPickedTeams] = useState<number | null>(null);
     const savedTeams = league.maxTeams ?? 50;
+    // The link to the league's Google Sheet. Null while loading, and for leagues without a draft in one.
+    const [savedSheet, setSavedSheet] = useState<string | null>(null);
+    const [sheetLink, setSheetLink] = useState('');
+    useEffect(() => {
+        if (league.draftStyle !== 'previously_drafted') return;
+        let gone = false;
+        fetchLeagueDiscord(league.id).then((d) => {
+            if (gone || d?.alreadyDrafted) return;
+            setSavedSheet(d?.draftLink ?? '');
+            setSheetLink(d?.draftLink ?? '');
+        });
+        return () => {
+            gone = true;
+        };
+    }, [league.id, league.draftStyle]);
+    const sheetChanged = savedSheet !== null && sheetLink.trim() !== savedSheet;
+    const sheetError = sheetChanged ? sheetLinkError(sheetLink) : null;
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
@@ -122,8 +141,8 @@ export function LeagueSettingsDialog({
     // Sides and partners need an even number. A side that's fuller than the other needs as much room on both.
     const teamStep = format.format === 'solo' ? 1 : 2;
     const fullestSide = format.format === 'versus' ? Math.max(...[1, 2].map((s) => teams.filter((t) => format.of[t.memberId] === s).length)) : 0;
-    // One player can have a Solo league to themselves.
-    const fewestTeams = Math.max(format.format === 'solo' ? 1 : 2, Math.ceil(teams.length / teamStep) * teamStep, fullestSide * 2);
+    // One player can have a Solo league to themselves, but not a slow draft: that needs someone to take turns with.
+    const fewestTeams = Math.max(format.format === 'solo' && !league.slowDraft ? 1 : 2, Math.ceil(teams.length / teamStep) * teamStep, fullestSide * 2);
     const fits = poolLimit && everyone ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
     const mostTeams = Math.max(fewestTeams, fits - (fits % teamStep));
     const maxTeams = Math.min(mostTeams, Math.max(fewestTeams, Math.ceil((pickedTeams ?? savedTeams) / teamStep) * teamStep));
@@ -173,13 +192,17 @@ export function LeagueSettingsDialog({
         }
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
         // An empty value turns the limit off.
-        if (poolLimit !== league.poolLimit) p.pool_limit = poolLimit ?? '';
+        if (poolLimit !== league.poolLimit) {
+            p.pool_limit = poolLimit ?? '';
+            // A theme that was filled in from the limit goes along with it. One the host typed stays.
+            if (league.themeText && league.themeText === themeIdea(league.poolLimit)) p.theme_text = themeIdea(poolLimit);
+        }
         if (hardMode !== league.hardMode) p.hard_mode = hardMode;
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
     }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, draftTimeChanged, draftAt]);
 
-    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged;
+    const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
     function moveTeam(i: number, dir: -1 | 1) {
         const j = i + dir;
@@ -198,6 +221,7 @@ export function LeagueSettingsDialog({
                 const { error: e } = await supabase.rpc('update_league_settings', { p_league: league.id, p_patch: patch });
                 if (e) throw e;
             }
+            if (sheetChanged) await saveLeagueDetails(league.id, { draftLink: sheetLink.trim() });
             if (formatDirty) {
                 await saveFormat(league.id, format.format, format.format === 'versus' ? sideLabels(format.names) : null, format.placedBy, movedTeams(format, savedFormat, teams));
             }
@@ -244,7 +268,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose} disabled={busy}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || Boolean(formatError)} onClick={save}>
+                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || Boolean(formatError) || Boolean(sheetError)} onClick={save}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -400,11 +424,21 @@ export function LeagueSettingsDialog({
                     <div className="ls-section">
                         {canSetDraftTime && (
                             <div className="ls-field">
-                                <DateTimePicker label={league.draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={draftAt} onChange={setDraftAt} />
+                                <DateTimePicker label={league.slowDraft ? 'Slow draft starts' : league.draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={draftAt} onChange={setDraftAt} />
                                 <p className={`cl-deadline${draftTooLate || draftInPast ? ' cl-deadline--error' : ''}`} role={draftTooLate || draftInPast ? 'alert' : undefined}>
                                     {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(draftDeadline)}.
                                 </p>
                             </div>
+                        )}
+                        {savedSheet !== null && (
+                            <TextField
+                                label="Link to your Google Sheet (optional)"
+                                value={sheetLink}
+                                onChange={setSheetLink}
+                                placeholder="https://docs.google.com/spreadsheets/..."
+                                error={sheetError ?? undefined}
+                                helperText="Only people in your league see it, on League info and in your private Discord channel."
+                            />
                         )}
                         {canFillSpots && (
                             <div className="ls-field">
@@ -448,7 +482,7 @@ export function LeagueSettingsDialog({
                         )}
                         <p className="ls-fine">
                             {randomOrder
-                                ? `The site draws the team order when ${league.draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}.`
+                                ? `The site draws the team order when ${league.slowDraft ? 'the draft starts' : league.draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}.`
                                 : canRandomize
                                 ? 'The first team here picks first.'
                                 : 'Draft order. Waivers follow the standings, and this only breaks ties: the lower team here goes first.'}

@@ -1,31 +1,25 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, test } from './fixtures';
+import { finish, pickDraft, toPage, type Way } from './wizard';
 
 test.use({ moment: 'preseason' });
 const SHOTS = process.env.SHOTS;
 
-for (const style of ['Autodraft', 'Live draft']) {
+for (const style of ['Autodraft', 'Live draft'] as Way[]) {
     test(`a new league starts with a random order: ${style}`, async ({ visit, db }, info) => {
         const host = await addPlayer(db, 'Host');
         const page = await visit('/join', host);
         await page.getByRole('button', { name: 'Start a league' }).click();
         const wizard = page.getByRole('dialog');
-        const next = wizard.getByRole('button', { name: /^Next/ });
-        await wizard.getByLabel('League name').fill('Random Club');
-        await wizard.getByLabel('Team name').fill('Host Hawks');
-        await wizard.getByRole('button', { name: 'Blue' }).click();
-        await wizard.getByRole('button', { name: 'White' }).click();
-        for (let i = 0; i < 3; i++) await next.click();
-        await wizard.getByRole('button', { name: new RegExp(`^${style}`) }).click();
+        await pickDraft(wizard, style);
+        await toPage(wizard, /^When/);
         await wizard.getByText('Snake, teams in random order').click();
         await expect(wizard.getByRole('tab', { name: 'Random' })).toHaveAttribute('aria-selected', 'true');
         if (SHOTS) {
             await wizard.getByText('The site draws the team order').scrollIntoViewIfNeeded();
             await page.screenshot({ path: `${SHOTS}/${info.project.name}-r1-${style.slice(0, 4)}.png` });
         }
-        await next.click();
-        await wizard.getByRole('button', { name: /^Create/ }).click();
-        await expect(page.getByRole('heading', { name: 'Random Club is ready' })).toBeVisible();
+        await finish(wizard, page, 'Random Club');
         expect((await db.query('select random_draft_order from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ random_draft_order: true }]);
     });
 }

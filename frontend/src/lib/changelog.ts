@@ -37,6 +37,15 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.274', date: '2026-12-29', changes: [
+        'New kind of draft: Slow draft. Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it\u2019s your turn. If you miss it, the site picks from your draft list.',
+        'Creating a league now asks one thing on each page, starting with how you\u2019ll draft. The last page shows all your answers, and Edit takes you to the one you want to change.',
+        'The form fills in your league\u2019s name and theme from the rules you picked, like \u201cMorgan\u2019s SEC League\u201d. You can change both.',
+        'If you still need players, the form writes your Discord post from your answers. You see it before it goes up, and your league is created and posted in one go.',
+        'Discord posts now start with the type of draft, like [Autodraft], and say where the draft, the chat and the league happen. You can add a pitch that says why people should join.',
+        'If you draft in a Google Sheet, you can add its link. Only people in your league see it, on League info and in your Discord channel.',
+        'You can get a private Discord channel for any league, also without a post.'
+    ] },
     { version: 'v0.3.272', date: '2026-12-29', changes: [
         'When you pick gymnasts in a draft or for your draft list, Sort by has three new choices: Best 3 total, Best 2 total and Highest single event. They go by a gymnast\u2019s best event averages, so you can find great gymnasts who don\u2019t compete all four events.'
     ] },

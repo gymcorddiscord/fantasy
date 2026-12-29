@@ -8,6 +8,7 @@ import { formatName, groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { autodraftDeadline, formatCountdownClock, formatLock, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
+import { SHORTEST_TURN, slowSeconds } from '../lib/slowDraft';
 import { useTurnSound } from '../lib/turnSound';
 import { useNow } from '../lib/useNow';
 import { useModals } from '../lib/ModalsContext';
@@ -18,6 +19,7 @@ import type { LeagueTeam } from '../lib/standings';
 import { DraftControls, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { DraftIcon } from './DraftIcons';
 import { DraftPlayers, DraftRules } from './DraftLobby';
+import { SlowDraftGuide, SlowDraftHero, slowTime } from './SlowDraftWaiting';
 import { ShareDraftLink } from './ShareDraftLink';
 import { Switch } from './Switch';
 import { useToast } from './Toast';
@@ -64,6 +66,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const [sure, setSure] = useState(false);
     const off = draft?.canceled;
     const phase = draft?.s.phase;
+    const slow = draft?.s.slow ?? league.slowDraft;
+    const pickTime = draft?.s.slow ? slowTime(draft.s, startAt, league) : null;
     useEffect(() => {
         // In this page's place, or Back from the draft room would open the room again.
         if (phase === 'live') navigate(`/leagues/${membership.id}/draft`, { replace: true });
@@ -81,6 +85,12 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     function closeGuide() {
         markTipSeen('live-draft-guide');
         setGuide(null);
+    }
+    function makeList() {
+        // One lesson is enough: the list opens without its own guide.
+        markTipSeen('draft-list-guide');
+        closeGuide();
+        onMakeList();
     }
 
     const withWhom = useMemo(() => {
@@ -120,9 +130,11 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     </p>
                 </section>
             )}
-            <DraftHero league={league} mine={membership.isPlaying} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} sure={sure} setSure={setSure} onSetTime={() => setTiming(true)} />
-            {league.commissionerId === membership.userId && startAt !== null && <StartSound startAt={startAt} />}
-            {timing && <DraftTimeDialog leagueId={league.id} onClose={() => setTiming(false)} onSaved={() => (setTiming(false), syncDiscord(league.id), onDone())} />}
+            {slow ? (
+                draft && <SlowDraftHero league={league} mine={membership.isPlaying} startAt={startAt} draft={draft} isHost={isHost} onSetTime={() => setTiming(true)} />
+            ) : <DraftHero league={league} mine={membership.isPlaying} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} sure={sure} setSure={setSure} onSetTime={() => setTiming(true)} />}
+            {!slow && league.commissionerId === membership.userId && startAt !== null && <StartSound startAt={startAt} />}
+            {timing && <DraftTimeDialog leagueId={league.id} slowPicks={pickTime?.picks} onClose={() => setTiming(false)} onSaved={() => (setTiming(false), syncDiscord(league.id), onDone())} />}
             {/* Someone about to draft alone isn't looking for players. */}
             {!(sure && total < 2) && group}
             <div className="dw">
@@ -132,7 +144,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                             draft && (
                                 <div className="dw__auto">
                                     <Switch on={draft.s.autopick} disabled={draft.busy} onChange={draft.setAutopick}>
-                                        Can’t make it? Autopick for me
+                                        {slow ? 'Autopick for me' : 'Can’t make it? Autopick for me'}
                                     </Switch>
                                 </div>
                             )
@@ -149,7 +161,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                             drawn={league.format === 'solo' ? null : league.format === 'versus' ? 'a side' : 'a partner'}
                             open={league.maxTeams ? Math.max(0, league.maxTeams - total) : 0}
                         />
-                        <DraftRules draft={draft} myTeamId={membership.id} isHost={isHost}>
+                        <DraftRules draft={draft} myTeamId={membership.id} isHost={isHost} slowTime={pickTime}>
                             <div className="dw__links">
                                 <button type="button" className="dl-link" onClick={() => setGuide('again')}>
                                     How it works
@@ -165,21 +177,24 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                 )}
             </div>
             {guide && !draft && <span data-guide-next hidden />}
-            {guide && draft && !createLeagueOpen && (
+            {guide && draft && !createLeagueOpen && (slow ? (
+                <SlowDraftGuide
+                    title={joined && guide === 'first' ? `You're in ${league.name}` : 'How the slow draft works'}
+                    startAt={startAt === null ? null : new Date(startAt)}
+                    seconds={pickTime?.seconds ?? draft.s.seconds}
+                    onMakeList={makeList}
+                    onClose={closeGuide}
+                />
+            ) : (
                 <LiveDraftGuide
                     title={joined && guide === 'first' ? `You're in ${league.name}` : 'How the live draft works'}
                     startAt={startAt === null ? null : new Date(startAt)}
                     soon={startAt !== null && startAt - season.now.getTime() < 3600_000}
                     seconds={draft.s.seconds}
-                    onMakeList={() => {
-                        // One lesson is enough: the list opens without its own guide.
-                        markTipSeen('draft-list-guide');
-                        closeGuide();
-                        onMakeList();
-                    }}
+                    onMakeList={makeList}
                     onClose={closeGuide}
                 />
-            )}
+            ))}
         </>
     );
 }
@@ -307,7 +322,7 @@ function StartDraft({ league, mine, draft, here, early, sure, setSure, onSetTime
 }
 
 /** A new time for a draft that doesn't have one. */
-function DraftTimeDialog({ leagueId, onClose, onSaved }: { leagueId: number; onClose: () => void; onSaved: () => void }) {
+function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: number; /** Picks in a slow draft, which needs days. */ slowPicks?: number; onClose: () => void; onSaved: () => void }) {
     const season = useSeason();
     const deadline = autodraftDeadline();
     // Tomorrow at this hour, unless that's too late.
@@ -318,7 +333,7 @@ function DraftTimeDialog({ leagueId, onClose, onSaved }: { leagueId: number; onC
     });
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const problem = at <= season.now ? 'Pick a time that hasn’t passed. ' : at > deadline ? 'Too late. ' : '';
+    const problem = at <= season.now ? 'Pick a time that hasn’t passed. ' : at > deadline ? 'Too late. ' : slowPicks && slowSeconds(at, deadline, slowPicks) < SHORTEST_TURN ? 'Too late for a slow draft. Pick an earlier time. ' : '';
     async function save() {
         setBusy(true);
         const { error: e } = await supabase.rpc('update_league_settings', { p_league: leagueId, p_patch: { autodraft_start_at: at.toISOString() } });
@@ -342,9 +357,9 @@ function DraftTimeDialog({ leagueId, onClose, onSaved }: { leagueId: number; onC
                 </>
             }
         >
-            <DateTimePicker label="Live draft time" value={at} onChange={setAt} />
+            <DateTimePicker label={slowPicks ? 'Slow draft starts' : 'Live draft time'} value={at} onChange={setAt} />
             <p className={`cl-deadline${problem ? ' cl-deadline--error' : ''}`} role={problem ? 'alert' : undefined}>
-                {problem}The draft has to be by {formatLock(deadline)}.
+                {problem}The draft has to be {slowPicks ? 'done ' : ''}by {formatLock(deadline)}.
             </p>
             {error && <p className="tr-error" role="alert">{error}</p>}
         </Dialog>

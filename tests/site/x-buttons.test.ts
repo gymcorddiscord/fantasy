@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, test } from './fixtures';
+import { expect, popupsClosed, test } from './fixtures';
 
 // Made-up data: the draft is days away, so the draft list can still change.
 test.use({ moment: 'preseason' });
@@ -48,6 +48,7 @@ test('X buttons are easy to see', async ({ visit, db }, info) => {
     await shot(page, '4-gymnast');
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();
 
+    await popupsClosed(page);
     await page.goto('/fantasy/#/gymnasts');
     await page.getByLabel('Search gymnasts or schools').fill('Archer');
     await check(page.getByRole('button', { name: 'Clear search' }));
@@ -55,7 +56,7 @@ test('X buttons are easy to see', async ({ visit, db }, info) => {
     await shot(page, '5-stats-search');
     await page.goto('/fantasy/#/join');
     await page.getByRole('button', { name: 'Start a league' }).click();
-    await expect(dialog.getByLabel('League name')).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'How will you draft?' })).toBeVisible();
     await check(dialog.getByRole('button', { name: 'Close', exact: true }), { close: true });
     await shot(page, '6-create');
 });

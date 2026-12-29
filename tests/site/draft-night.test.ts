@@ -1,6 +1,7 @@
 import { devices } from '@playwright/test';
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
+import { finish, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -9,19 +10,19 @@ test('a host starts a live draft league from Create League', async ({ visit, db 
     const page = await visit('/join', host);
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
-    await wizard.getByLabel('League name').fill('Draft Night');
-    await wizard.getByLabel('Team name').fill('Host Hawks');
-    await wizard.getByRole('button', { name: 'Blue' }).click();
-    await wizard.getByRole('button', { name: 'White' }).click();
-    for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
-    // Live draft is first and already chosen, so the host only has to go on.
-    await expect(wizard.locator('.choice-card__title')).toHaveText(['Live draft', 'Autodraft', 'We draft ourselves']);
-    await expect(wizard.getByRole('button', { name: /^Live draft/ })).toHaveAttribute('aria-pressed', 'true');
+    // Autodraft is first and already chosen.
+    await expect(wizard.locator('.choice-card__title')).toHaveText(['Autodraft', 'Live draft', 'Slow draft', 'We already drafted']);
+    await expect(wizard.getByRole('button', { name: /^Autodraft/ })).toHaveAttribute('aria-pressed', 'true');
+    const lines = await wizard.getByText('More time (up to 12 hours) per pick.').evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight));
+    expect(Math.round(lines), 'lines in the slow draft card').toBeLessThanOrEqual(2);
+    await toPage(wizard, 'When is the autodraft?');
+    await expect(wizard.getByText(/^Autodraft time/)).toBeVisible();
+    for (let i = 0; i < 4; i++) await wizard.getByRole('button', { name: /Back/ }).click();
+    await pickDraft(wizard, 'Live draft');
+    await toPage(wizard, 'When is the live draft?');
     await expect(wizard.getByText(/^Live draft time/)).toBeVisible();
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-draft-step.png` });
-    await wizard.getByRole('button', { name: /^Next/ }).click();
-    await wizard.getByRole('button', { name: /^Create/ }).click();
-    await expect(page.getByRole('heading', { name: 'Draft Night is ready' })).toBeVisible();
+    await finish(wizard, page, 'Draft Night');
     const { rows } = await db.query('select l.draft_style, m.id from leagues l join league_members m on m.league_id = l.id where l.commissioner_id = $1', [host.id]);
     expect(rows).toMatchObject([{ draft_style: 'live' }]);
     await page.goto(`/fantasy/#/leagues/${rows[0].id}`);
@@ -121,16 +122,11 @@ test('phones and laptops in one draft: a pause, an undo, a reload and a no-show'
 
 test.describe('after the last day to draft on the site', () => {
     test.use({ moment: 'season' });
-    test('Create League starts on drafting ourselves', async ({ visit, db }) => {
+    test('Create League starts on We already drafted', async ({ visit, db }) => {
         const page = await visit('/join', await addPlayer(db, 'Host'));
         await page.getByRole('button', { name: 'Start a league' }).click();
         const wizard = page.getByRole('dialog');
-        await wizard.getByLabel('League name').fill('Late Start');
-        await wizard.getByLabel('Team name').fill('Host Hawks');
-        await wizard.getByRole('button', { name: 'Blue' }).click();
-        await wizard.getByRole('button', { name: 'White' }).click();
-        for (let i = 0; i < 3; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
         await expect(wizard.getByRole('button', { name: /^Live draft/ })).toBeDisabled();
-        await expect(wizard.getByRole('button', { name: /^We draft ourselves/ })).toHaveAttribute('aria-pressed', 'true');
+        await expect(wizard.getByRole('button', { name: /^We already drafted/ })).toHaveAttribute('aria-pressed', 'true');
     });
 });

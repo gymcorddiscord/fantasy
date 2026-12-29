@@ -19,14 +19,14 @@ export function AnnounceReminder({ membership }: { membership: LeagueMembership 
     const toast = useToast();
     const [deleting, setDeleting] = useState(false);
     const [notPosted, setNotPosted] = useState(false);
-    const [closed, close] = useAnnounceCardClosed();
+    const [closed, close] = useAnnounceCardClosed(league.id);
     const mayAsk = discordOn && !closed && user?.id === league.commissionerId && league.draftStyle !== 'previously_drafted' && canAnnounce(league, season.now);
 
     useEffect(() => {
         if (!mayAsk) return;
         let gone = false;
         Promise.all([fetchLeagueDiscord(league.id), fetchLeagueTeams(league.id)])
-            .then(([post, teams]) => !gone && setNotPosted(!post && (league.maxTeams == null || teams.length < league.maxTeams)))
+            .then(([post, teams]) => !gone && setNotPosted(!post?.wasPosted && (league.maxTeams == null || teams.length < league.maxTeams)))
             .catch(() => {});
         return () => {
             gone = true;

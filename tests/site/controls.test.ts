@@ -1,5 +1,6 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
+import { toPage } from './wizard';
 
 const SHOTS = process.env.SHOTS;
 
@@ -8,14 +9,18 @@ test('create league asks yes or no with checkboxes, and No trades has a box like
     const page = await visit('/join', await addPlayer(db, 'Host'));
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
+    await toPage(wizard, 'Your team');
     const playing = wizard.getByRole('checkbox', { name: 'I’m playing in this league too' });
     await expect(playing).toBeChecked();
-    await expect(wizard.getByRole('heading', { name: 'Your team' })).toBeVisible();
+    await expect(wizard.getByLabel('Team name')).toBeVisible();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-create-1.png` });
     await playing.uncheck();
-    await expect(wizard.getByRole('heading', { name: 'Your team' })).toHaveCount(0);
-    await wizard.getByLabel('League name').fill('Made-up league');
-    for (let i = 0; i < 4; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
+    await expect(wizard.getByLabel('Team name')).toHaveCount(0);
+    // Unticking stays on the page, so a slip can be put right.
+    await expect(wizard.getByRole('heading', { name: 'Your team' })).toBeVisible();
+    await toPage(wizard, 'Check your league');
+    await expect(wizard.getByRole('button', { name: /^Your team/ })).toContainText('You’re not playing');
+    await wizard.getByRole('button', { name: /^Trades/ }).click();
     const none = wizard.getByRole('checkbox', { name: /^No trades/ });
     const waivers = wizard.getByRole('checkbox', { name: /^Waiver wire/ });
     await none.click();
@@ -24,7 +29,8 @@ test('create league asks yes or no with checkboxes, and No trades has a box like
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-create-none.png` });
     await waivers.click();
     await expect(none).not.toBeChecked();
-    await wizard.getByText('Waiver order and injuries').click();
+    await wizard.getByRole('button', { name: 'Done' }).click();
+    await wizard.getByRole('button', { name: /^Waivers/ }).click();
     const onlyEnding = wizard.getByRole('checkbox', { name: /^Only for season-ending injuries/ });
     await expect(onlyEnding).toHaveCount(0);
     await wizard.getByRole('checkbox', { name: /^Let teams ask me for an injury swap/ }).check();
