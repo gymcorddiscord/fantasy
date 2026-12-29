@@ -48,6 +48,9 @@ export const RELEASES: Release[] = [
     ], fixes: [
         'The picture of your week said \u201cScore so far\u201d until Friday, even after the last meet. Now it says \u201cWeek score\u201d once every meet that week is over and its scores are in.'
     ] },
+    { version: 'v0.3.263', date: '2026-12-29', changes: [
+        'In Duel leagues with trades, partners can swap one gymnast for another, once a week, after Week 1 locks. Ask on the Partner tab in Trades. You both have to say yes. League hosts can turn this off in League settings, under Trades.'
+    ] },
     { version: 'v0.3.262', date: '2026-12-28', changes: [
         'In every league, the first week is practice and each team\u2019s lowest week is dropped. League hosts can no longer turn this off.'
     ] },

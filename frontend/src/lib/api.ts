@@ -166,6 +166,8 @@ export interface League {
     poolLimit: string | null;
     /** For drafts held elsewhere: open roster spots show as "Placeholder", and nobody can add or drop gymnasts themselves. */
     placeholders: boolean;
+    /** Duel: partners can swap one gymnast for another, once a week. */
+    partnerSwaps: boolean;
     /** Every team for itself, two sides, or teams of two (lib/groups.ts). */
     format: LeagueFormat;
     /** Versus only: what the two sides are called. */
@@ -261,6 +263,7 @@ function toLeague(row: any, joinCode: string | null = null): League {
         poolLimit: row.pool_limit ?? null,
         hardMode: row.hard_mode === true,
         placeholders: row.placeholders === true,
+        partnerSwaps: row.partner_swaps ?? true,
         format: row.format ?? 'solo',
         sideNames: row.side_names ?? null,
         placedBy: row.placed_by ?? 'players'
@@ -353,7 +356,7 @@ const LEAGUE_COLUMNS = `
     late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
-    first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by
+    first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by, partner_swaps
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS}, league_members (count))`;

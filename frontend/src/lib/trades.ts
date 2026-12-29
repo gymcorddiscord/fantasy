@@ -247,6 +247,8 @@ function changeText({ what, from, to, picks }: LeagueChange): string {
             return `turned ${to ? 'on' : 'off'} injury swaps`;
         case 'any_reason_swaps':
             return `turned ${to ? 'on' : 'off'} host-approved trades beside waivers`;
+        case 'partner_swaps':
+            return `turned ${to ? 'on' : 'off'} swaps between partners`;
         case 'team_name':
             return `renamed a team to “${to}”`;
         case 'host':

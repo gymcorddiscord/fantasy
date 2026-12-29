@@ -309,8 +309,26 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li><strong>Host-approved trades:</strong> you ask the league host to swap one of your gymnasts for someone in the draft pool.</li>
                                 <li><strong>No trades:</strong> you keep the same team all season.</li>
                             </ul>
+                            <p>In a Duel league with trades, partners can also swap gymnasts with each other, unless the league host turns that off.</p>
                             <p>
                                 Trade requests open when Week 1 locks. Waivers start in the week your league host picked: if that’s Week 3, claims open when Week 2 locks.
+                            </p>
+                        </>
+                    )
+                },
+                {
+                    q: 'Can Duel teams swap gymnasts with each other?',
+                    also: 'trade pair duo',
+                    a: (
+                        <>
+                            <p>
+                                Partners can, unless your league has no trades or the league host turns partner swaps off in League settings, under Trades. Open the Partner tab on Trades, pick who you want and who you’re sending back, and tell your partner to look there. Nobody moves until they say yes.
+                            </p>
+                            <p>
+                                It’s one gymnast for one, and one swap a week for each pair. If your partner says no, you can ask again. If they don’t answer before the next lock, the swap is off.
+                            </p>
+                            <p>
+                                Swaps start once Week 1 locks. A gymnast who joined either team this week has to wait for the next lock. Weeks that have already locked don’t change.
                             </p>
                         </>
                     )

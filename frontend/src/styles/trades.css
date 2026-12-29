@@ -320,3 +320,21 @@
 .dl-list .tr-g .tr-g__sub--who { display: block; grid-area: 2 / 2 / 3 / 4; }
 /* The logo says the school on phones, so only her class year is written out. */
 @media (max-width: 760px) { .tr-g__hidden-school { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+
+/* ---- Partner swaps (Duel) ----------------------------------------------- */
+.ps { max-width: 640px; }
+.ps p { margin: 0; }
+.ps-note { padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg-2); }
+/* Scores go under the name, in the same four columns on both sides, so the two line up. */
+.ps-ticket { align-items: stretch; gap: 6px; }
+.ps-ticket .tq-arrow { align-self: center; }
+.ps-ticket .tq-side { align-content: start; }
+.ps-ticket .tr-g { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; }
+.ps-ticket .tr-g > :first-child { grid-row: 1 / 3; }
+.ps-ticket .tr-g .tr-g__text { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ps-ticket .tr-g .tr-g__evs { width: auto; padding-left: 0; grid-column: 2; grid-template-columns: repeat(4, 2.9rem); gap: 8px; justify-content: start; }
+.ps-ticket .tr-g__ev { align-items: flex-start; }
+.ps-ticket .tr-g__ev--vault { grid-area: 1 / 1; }
+.ps-ticket .tr-g__ev--bars { grid-area: 1 / 2; }
+.ps-ticket .tr-g__ev--beam { grid-area: 1 / 3; }
+.ps-ticket .tr-g__ev--floor { grid-area: 1 / 4; }

@@ -39,7 +39,7 @@ describe('changing a lineup', () => {
     });
     it('is refused for another team, for a gymnast you don’t have, and when logged out', async () => {
         await expect(putUpAs(host, theirs, 21, 5)).rejects.toThrow(/row-level security/);
-        await expect(putUpAs(host, mine, 21, 5)).rejects.toThrow(/row-level security/);
+        await expect(putUpAs(host, mine, 21, 5)).rejects.toThrow('Your team just changed');
         await expect(putUpAs(null, mine, 11, 6)).rejects.toThrow(/permission denied/);
     });
     it('stops at the league’s limit on each event', async () => {

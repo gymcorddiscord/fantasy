@@ -2,6 +2,7 @@ import { League } from '../lib/api';
 import { formatSummary } from '../lib/groups';
 import { hidesStats } from '../lib/hardMode';
 import { oneEach, poolLabel } from '../lib/draftPool';
+import { partnerSwapsOn } from '../lib/partnerSwaps';
 import { formatIn, formatLock } from '../lib/season';
 import { tradeRulesSummary, waiverDayLabel } from '../lib/trades';
 import { SeePool } from './PoolList';
@@ -38,6 +39,9 @@ function draftText(l: League): string {
 
 /** How a team can change after the draft. */
 function changesText(l: League): string {
+    return partnerSwapsOn(l) ? `${poolChanges(l)} Partners can also swap one gymnast for another, once a week.` : poolChanges(l);
+}
+function poolChanges(l: League): string {
     if (l.tradeMode !== 'waiver') return `${tradeRulesSummary(l).replaceAll(' · ', '. ').replace(/\.$/, '')}.`;
     const start = l.waiverStartWeek > 2 ? `, starting in Week ${l.waiverStartWeek}` : '';
     const swaps = !l.manualInjuryTrades ? '' : ` You can also ask the league host for a swap${l.anyReasonSwaps ? '' : l.seasonEndingOnly ? ' for a season-ending injury' : ' for an injury'}.`;

@@ -6,7 +6,7 @@ import { api, AVERAGES_SEASON, Gymnast, LeagueMembership, User } from '../lib/ap
 import { useAuth } from '../lib/AuthContext';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
-import { effectiveWeek, firstWaiverRun, formatCountdown, formatLock, formatWhen, lockAt } from '../lib/season';
+import { effectiveWeek, firstWaiverRun, formatCountdown, formatLock, formatWhen, lockAt, now as clockNow } from '../lib/season';
 import { EVENT_SHORT, EVENTS, Event, fmtScore, isTopScore, ordinal } from '../lib/lineups';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import {
@@ -61,6 +61,8 @@ import { Switch } from '../components/Switch';
 import { useToast } from '../components/Toast';
 import { classLabel, GymnastSheet, SheetPick, useGymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
+import { PartnerPanel } from './PartnerSwaps';
+import { fetchPartnerSwap, PARTNER_SWAP, partnerOf, PartnerSwap, partnerSwapsOn } from '../lib/partnerSwaps';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
@@ -73,7 +75,7 @@ import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { compareStats, RowStats, rowStats, STAT_WORDS, useSeasonStats } from '../lib/poolStats';
 import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
 
-type Tab = 'waivers' | 'requests' | 'history' | 'commish';
+type Tab = 'waivers' | 'requests' | 'partner' | 'history' | 'commish';
 type EventPick = 'all' | Event;
 
 const PRIORITY_NOTE: Record<string, string> = {
@@ -239,6 +241,7 @@ export function Trades() {
     const [requests, setRequests] = useState<TradeRequest[]>([]);
     const [queue, setQueue] = useState<TradeRequest[]>([]);
     const [requestOpen, setRequestOpen] = useState(false);
+    const [swap, setSwap] = useState<PartnerSwap | null>(null);
     const [savingPool, setSavingPool] = useState(false);
     const [contrib, setContrib] = useState<Map<number, number>>(new Map());
     const seasonYear = season.season;
@@ -255,7 +258,7 @@ export function Trades() {
 
     const reload = useCallback(async (m: LeagueMembership, commish: boolean, wanted: () => boolean = () => true) => {
         const reqOpen = tradeRequestsOpen(m.league);
-        const [t, roster, leagueRoster, c, o, nr, h, mine, q, contrib] = await Promise.all([
+        const [t, roster, leagueRoster, c, o, nr, h, mine, q, contrib, sw] = await Promise.all([
             fetchLeagueTeams(m.leagueId),
             api.rosterForMember(m.id),
             api.rosterForLeague(m.leagueId),
@@ -265,9 +268,11 @@ export function Trades() {
             fetchHistory(m.leagueId),
             reqOpen ? fetchMyRequests(m.id) : Promise.resolve([] as TradeRequest[]),
             reqOpen && commish ? fetchPendingRequests(m.leagueId) : Promise.resolve([] as TradeRequest[]),
-            fetchContributions(m.id, seasonYear).catch(() => new Map<number, number>())
+            fetchContributions(m.id, seasonYear).catch(() => new Map<number, number>()),
+            m.isPlaying && partnerSwapsOn(m.league) ? fetchPartnerSwap(m.id, seasonYear, effectiveWeek(clockNow())) : Promise.resolve(null)
         ]);
         if (!wanted()) return;
+        setSwap(sw);
         setContrib(contrib);
         setRequests(mine);
         setQueue(q);
@@ -351,9 +356,12 @@ export function Trades() {
     // A host who isn't playing has no team, and a removed team can't make moves, so only History and the League host tab apply.
     const playing = membership.isPlaying && !myTeamRemoved;
     const shown = !playing && tab !== 'commish' ? 'history' : tab;
+    const partner = partnerSwapsOn(league) ? partnerOf(membership.id, teams) : undefined;
+    const askedOfMe = swap?.status === 'pending' && !swap.mine;
     const tabs = [
         ...(playing && (isWaiver || !reqOpen) ? [{ value: 'waivers' as Tab, label: isWaiver ? 'Waivers' : 'Trades' }] : []),
         ...(playing && reqOpen ? [{ value: 'requests' as Tab, label: isWaiver && !league.anyReasonSwaps ? 'Injury trades' : 'Requests' }] : []),
+        ...(playing && partner ? [{ value: 'partner' as Tab, label: askedOfMe ? 'Partner (1)' : 'Partner' }] : []),
         { value: 'history' as Tab, label: 'History' },
         ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `Host (${queue.length})` : 'Host' }] : [])
     ];
@@ -463,6 +471,16 @@ export function Trades() {
                     onChanged={refresh}
                     onOpen={setSheet}
                 />
+            )}
+
+            {shown === 'partner' && partner && !rostersLocked && (
+                <PreseasonCard membership={membership} title="Partner swaps open after Week 1 locks" at={requestsOpenAt}>
+                    Then you and {partner.ownerName} can swap one gymnast for another, once a week. You both have to say yes.
+                </PreseasonCard>
+            )}
+            {shown === 'partner' && partner && seasonOver && seasonOverCard}
+            {shown === 'partner' && partner && rostersLocked && !seasonOver && (
+                <PartnerPanel membership={membership} partner={partner} myRoster={myRoster} swap={swap} onChanged={refresh} onOpen={setSheet} />
             )}
 
             {shown === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} hostId={membership.league.commissionerId} />}
@@ -763,6 +781,7 @@ export function PickRow({
     club,
     stats,
     green,
+    logoOnly,
     onToggle,
     onOpen
 }: {
@@ -783,6 +802,8 @@ export function PickRow({
     stats?: RowStats;
     /** The best scores get a hint of green. */
     green?: boolean;
+    /** Leave the school's name out: the logo says it. */
+    logoOnly?: boolean;
     onToggle: () => void;
     onOpen: (g: Gymnast, pick?: SheetPick) => void;
 }) {
@@ -790,7 +811,7 @@ export function PickRow({
         <li className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}${on && drop ? ' tr-pick--drop' : ''}`}>
             <button type="button" className="tr-pick__hit" aria-pressed={on} aria-label={`${verb} ${g.firstName} ${g.lastName}`} onClick={onToggle} />
             {mark !== 'draft' && <span className={`tr-pick__mark${mark === 'box' ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
-            <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} stats={stats} green={green} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
+            <GymnastLine g={g} event={event} aaTotal logoOnly={logoOnly} injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} stats={stats} green={green} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
             {mark === 'draft' && (
                 <span className="tr-pick__draft" aria-hidden="true">
                     Draft
@@ -1348,11 +1369,12 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                             const k = `${i.memberId ?? 'x'}|${i.teamName}`;
                             byTeam.set(k, [...(byTeam.get(k) ?? []), i]);
                         }
+                        const partnerSwap = t.kind === 'trade' && t.note === PARTNER_SWAP && byTeam.size === 2;
                         const change = t.changes.length > 0 ? changeSummary(t, hosts.get(t.id) ?? hostId) : null;
                         return (
                             <li key={t.id} className={`tr-tx tr-tx--${t.kind}`}>
                                 <div className="tr-tx__head">
-                                    <span className={`tr-chip tr-chip--${t.kind}`}>{t.kind === 'autodraft' && t.note ? t.note : KIND_LABEL[t.kind]}</span>
+                                    <span className={`tr-chip tr-chip--${t.kind}`}>{partnerSwap ? PARTNER_SWAP : t.kind === 'autodraft' && t.note ? t.note : KIND_LABEL[t.kind]}</span>
                                     <time className="tr-muted">{formatWhen(t.createdAt)}</time>
                                     {t.kind !== 'draft_canceled' && (t.items.length > 0 || t.changes.some((c) => c.what === 'up_count' || c.what === 'count_score')) && (
                                         <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
@@ -1391,7 +1413,7 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                                         );
                                     })}
                                 </div>}
-                                {t.note && t.kind !== 'autodraft' && <p className="tr-tx__note">“{t.note}”</p>}
+                                {t.note && t.kind !== 'autodraft' && !partnerSwap && <p className="tr-tx__note">“{t.note}”</p>}
                             </li>
                         );
                     })}
