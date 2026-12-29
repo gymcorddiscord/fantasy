@@ -150,7 +150,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                     </div>
                                 ))}
                             </dl>
-                            <p>The strongest numbers are green, except Level 10 highs, which are scored differently from college. In hard mode, stats are hidden until the draft ends.</p>
+                            <p>Lineups has the same stats, plus home and away averages. On Lineups, each one changes to this season’s number once a gymnast has one, except NQS, Level 10 high and rank on team.</p>
+                            <p>On your draft list, the strongest numbers are green, except Level 10 highs, which are scored differently from college. In hard mode, stats are hidden until the draft ends.</p>
                         </>
                     )
                 },

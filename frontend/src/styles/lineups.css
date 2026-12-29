@@ -978,8 +978,19 @@
 .gymnast-order.league-sheet .dl-rows { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-right: 0; padding-right: 0; }
 .gymnast-order .dl-rows li { background: none; padding: 6px 0 6px 4px; }
 .gymnast-order .dl-rows .tr-g__sub { font-size: 12px; }
-.lu-toolbar .gds-dropdown__item:has(.lu-own-order) { margin-top: 8px; position: relative; }
+.lu-toolbar .dl-scores__more { margin-top: 0; }
+.lu-toolbar .dl-scores__more::before { display: none; }
+.lu-toolbar .gds-dropdown__item:has(.lu-own-order) { position: relative; margin-top: 8px; }
 .lu-toolbar .gds-dropdown__item:has(.lu-own-order)::before { content: ''; position: absolute; inset: -5px 8px auto; border-top: 1px solid var(--border-default); }
+.lu-toolbar .gds-dropdown__menu { width: max-content; min-width: 220px; scroll-margin-bottom: 12px; }
+.dl-scores__note { margin-left: auto; padding-left: 12px; color: var(--text-tertiary); font-size: 12px; }
+@media (hover: none) { .lu-toolbar .gds-dropdown__item:not(.gds-dropdown__item--selected):hover { background: transparent; } }
+.lu-pick__level { color: var(--text-tertiary); font-size: 12px; }
+/* On computers it hangs after the score, so the checkboxes stay in one line. */
+.lu-matrix .lu-pick__score { position: relative; }
+.lu-matrix .lu-pick__level { position: absolute; left: 100%; top: 1px; margin-left: 5px; }
+.lu-footnote .lu-meaning { max-width: 60ch; margin: 0 0 16px; color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
+.lu-meaning strong { display: block; color: var(--text-primary); font-weight: 700; }
 /* On computers it's a pop-up, and long lists scroll inside it. */
 .gymnast-order:not(.league-sheet) .dl-rows { min-height: 0; }
 /* The lines between rows start under the title, like the dots. */

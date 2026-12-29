@@ -267,7 +267,11 @@ test('the Draft tab’s score choice changes what shows, never the order', async
         // With one of More's picked, the menu opens there.
         const [back, on] = [bar.getByRole('button', { name: 'More, back to the first scores' }), bar.getByRole('button', { name: 'More', exact: true })];
         if (more && (await on.count())) await on.click();
-        if (!more && (await back.count())) await back.click();
+        if (!more && (await back.count())) {
+            await back.click();
+            // Tapping the same place again right away counts as a double tap.
+            await page.waitForTimeout(450);
+        }
         await expect(more ? back : on).toBeVisible();
         // All of it is on screen, wherever the page was.
         await expect(options.last()).toBeInViewport({ ratio: 1 });

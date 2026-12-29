@@ -26,7 +26,7 @@ import { CopyListDialog } from './CopyListDialog';
 import { PasteListDialog } from './DraftListPaste';
 import { GymnastSheet } from './GymnastSheet';
 import { SpotlightTour, TourStep } from './SpotlightTour';
-import type { ListScore } from './PoolFilters';
+import { LIST_SCORES, MORE_LIST_SCORES, type ListScore } from './PoolFilters';
 import { ScoreMenu } from './ScoreMenu';
 import { useToast } from './Toast';
 import { DragIcon, RemoveIcon } from './RowIcons';
@@ -276,7 +276,7 @@ export function useListView(list: Gymnast[] | null) {
             <SearchBar value={query} onChange={setQuery} placeholder={roomy ? 'Search your list' : 'Search'} />
             {!statsHidden && (
                 <div className="dl-scores" role="group" aria-label="Scores to show on your list">
-                    <ScoreMenu value={scores} onChange={showScores} />
+                    <ScoreMenu options={LIST_SCORES} more={MORE_LIST_SCORES} value={scores} onChange={showScores} />
                 </div>
             )}
         </div>

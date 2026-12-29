@@ -78,8 +78,11 @@ import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useInactiveTeams } from '../lib/inactiveTeams';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
-import { SCORE_CHOICES, type ViewMetric } from '../components/scoreChoices';
+import { isLineupStat, isNumberStat, LINEUP_STATS, lineupStatLabel, MORE_LINEUP_STATS, type LineupStat, type NumberStat, type ScoreOption } from '../components/scoreChoices';
+import { ScoreMenu } from '../components/ScoreMenu';
 import { useClubHighs } from '../lib/clubHighs';
+import { useLineupNumbers, writeNumber } from '../lib/lineupNumbers';
+import { statMeaning } from '../lib/statMeanings';
 import { freshmenOnly } from '../lib/draftPool';
 import { projectTotal } from '../lib/projected';
 import { fetchLockedRoster } from '../lib/bestPossible';
@@ -103,13 +106,25 @@ interface GymnastStatus {
     known: boolean;
 }
 
+type ScoreStat = Exclude<LineupStat, NumberStat>;
+
 /** Whether a gymnast competes an event. 'unknown': we have no events for her at all yet, like most freshmen before their first meet. */
 type EventUse = 'yes' | 'no' | 'unknown';
 
 interface ShownValue {
     value: number | null;
     fromLastSeason: boolean;
+    /** How it's written, if it isn't a score out of 10. */
+    text?: string;
+    /** For screen readers, in place of `text`. */
+    spoken?: string;
+    /** Marks a high from Level 9. */
+    levelNine?: boolean;
 }
+
+const MY_ORDER: ScoreOption<'myOrder'> = { value: 'myOrder', label: 'My order', icon: <DotsSixIcon size={18} className="lu-own-order" /> };
+/** The ones whose name doesn't say what they are. The line under the list does. */
+const EXPLAINED: Partial<Record<LineupStat, string>> = { nqs: 'nqs', club: 'club', rolling3: 'last3', hit: 'hit', meets: 'meets', teamRank: 'teamRank' };
 
 const METRIC_KEY = 'gymcord-lineup-metric';
 const TRENDS_KEY = 'gymcord-lineup-trends';
@@ -125,10 +140,10 @@ function readMyOrder(membershipId?: string): boolean {
 }
 
 /** What this person last picked, or null if they never have. */
-function readMetric(): ViewMetric | null {
+function readMetric(): LineupStat | null {
     try {
         const v = window.localStorage.getItem(METRIC_KEY);
-        if (v && SCORE_CHOICES.some((o) => o.value === v)) return v as ViewMetric;
+        if (v && isLineupStat(v)) return v;
     } catch {
         // ignore
     }
@@ -204,11 +219,11 @@ export function Lineups() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [pickedMetric, setMetricState] = useState<ViewMetric | null>(readMetric);
+    const [pickedMetric, setMetricState] = useState<LineupStat | null>(readMetric);
     // Until someone picks, it's Average, then Most recent once Week 1's scores are in.
     const weekOneIn = weekOneScored(season.season) && Object.values(metrics.current).some((byEvent) => Object.values(byEvent).some((m) => m?.mostRecent != null));
-    const metric = pickedMetric ?? (weekOneIn ? 'mostRecent' : 'average');
-    const setMetric = (m: ViewMetric) => {
+    const metric: LineupStat = pickedMetric ?? (weekOneIn ? 'mostRecent' : 'average');
+    const setMetric = (m: LineupStat) => {
         setMetricState(m);
         try {
             window.localStorage.setItem(METRIC_KEY, m);
@@ -358,12 +373,49 @@ export function Lineups() {
         return c;
     }, [selections]);
 
-    const valueOf = useCallback(
-        (g: Gymnast, e: Event): ShownValue => {
-            if (metric === 'nqs') return { value: g.eventNqs[e], fromLastSeason: g.eventNqs[e] != null };
-            return metricFor(metrics, g.id, e, metric);
+    // Only a league of freshmen adds these up, until their first college scores.
+    const freshmenLeague = freshmenOnly(league?.poolLimit ?? null);
+    const clubHighs = useClubHighs(metric === 'club' || (freshmenLeague && editable));
+    // Numbers like a hit rate load only once one is picked.
+    const seasonStarted = useMemo(() => Object.values(metrics.current).some((byEvent) => EVENTS.some((e) => byEvent[e]?.average != null)), [metrics]);
+    const numbers = useLineupNumbers(isNumberStat(metric) && !loading && !locked, season.season, seasonStarted, () => {
+        setMetricState('average');
+        toast("Those stats didn't load, so you're seeing averages. Check your connection and try again.", 'warning');
+    });
+    /**
+     * What Select top and the projected total go by. A hit rate or a count can't be added up, and only freshmen
+     * have a Level 10 high, so with those picked it's averages.
+     */
+    const byAverage = isNumberStat(metric) || (metric === 'club' && !freshmenLeague);
+    const totalBy: ScoreStat = isNumberStat(metric) || byAverage ? 'average' : metric;
+
+    const statOf = useCallback(
+        (g: Gymnast, e: Event, stat: LineupStat): ShownValue => {
+            if (stat === 'nqs') return { value: g.eventNqs[e], fromLastSeason: g.eventNqs[e] != null };
+            if (stat === 'club') {
+                const high = clubHighs.get(g.id);
+                const value = high?.events[e] ?? null;
+                return { value, fromLastSeason: false, levelNine: value != null && high!.level !== '10' };
+            }
+            if (isNumberStat(stat)) {
+                if (!numbers) return { value: null, fromLastSeason: false, text: '\u2026', spoken: 'loading' };
+                const { value, fromLastSeason } = numbers(g.id, e, stat);
+                return { value, fromLastSeason, ...(value != null && writeNumber(stat, value)) };
+            }
+            return metricFor(metrics, g.id, e, stat);
         },
-        [metrics, metric]
+        [metrics, clubHighs, numbers]
+    );
+    const valueOf = useCallback((g: Gymnast, e: Event) => statOf(g, e, metric), [statOf, metric]);
+    /** Highest goes first: by what's on screen, then by average. A Level 9 high comes after every Level 10 one, and no number after them all. */
+    const orderOf = useCallback(
+        (g: Gymnast, e: Event): number => {
+            const { value, levelNine } = valueOf(g, e);
+            const tie = (metricFor(metrics, g.id, e, 'average').value ?? 0) / 1000;
+            if (value == null) return -400 + tie;
+            return (metric === 'teamRank' ? -value : levelNine ? value - 200 : value) + (isNumberStat(metric) ? tie : 0);
+        },
+        [valueOf, metrics, metric]
     );
 
     const statusFor = useCallback(
@@ -405,14 +457,13 @@ export function Lineups() {
             const key = sortKey === 'event' ? mobileEvent : sortKey;
             const score = (r: RosterRow) => {
                 if (results) return results.cells.get(cellKey(r.gymnastId, key))?.score ?? -1;
-                const value = valueOf(r.gymnast, key).value ?? -1;
                 // Anyone who probably won't score this week goes below everyone who can.
-                return unlikelyToScore(r.gymnast) ? value - 100 : value;
+                return orderOf(r.gymnast, key) - (unlikelyToScore(r.gymnast) ? 1000 : 0);
             };
             list.sort((a, b) => score(b) - score(a));
         }
         return list;
-    }, [roster, sortKey, mobileEvent, valueOf, results, unlikelyToScore]);
+    }, [roster, sortKey, mobileEvent, orderOf, results, unlikelyToScore]);
 
     // Events with someone up who is injured or on a bye week, for the dot on the phone's event tabs.
     const flaggedEvents = useMemo(() => {
@@ -581,7 +632,11 @@ export function Lineups() {
         const before: Partial<Record<Event, number[]>> = {};
         for (const e of topEvents) {
             const top = everyoneFits ? roster.map((r) => r.gymnastId) : topPicks(
-                ready.filter((g) => eventsOf(g)[e] !== 'no').map((g) => ({ gymnastId: g.id, value: valueOf(g, e).value })),
+                ready.filter((g) => eventsOf(g)[e] !== 'no').map((g) => {
+                    const { value, levelNine } = statOf(g, e, totalBy);
+                    // Level 9 is scored more easily, so those come after Level 10.
+                    return { gymnastId: g.id, value: value != null && levelNine ? value - 10 : value };
+                }),
                 upCount
             );
             // Nobody to put up: leave that event as it is.
@@ -600,7 +655,7 @@ export function Lineups() {
             return;
         }
 
-        const by = metric === 'nqs' ? 'NQS' : SCORE_CHOICES.find((o) => o.value === metric)!.label.toLowerCase();
+        const by = lineupStatLabel(totalBy).replace(/^[A-Z](?=[a-z])(?!evel)/, (c) => c.toLowerCase());
         const full = picked.length === topEvents.length && picked.every((e) => picks[e]!.length === upCount);
         const message = everyoneFits
             ? 'Everyone is up on all four events.'
@@ -656,20 +711,23 @@ export function Lineups() {
         [allLastSeason, valueOf]
     );
 
-    // Only a league of freshmen needs these, until their first college scores.
-    const freshmenLeague = freshmenOnly(league?.poolLimit ?? null);
-    const clubHighs = useClubHighs(freshmenLeague && editable);
     const projection = useMemo(() => {
         const able = new Map(roster.filter(({ gymnast: g }) => g.injuryStatus !== 'long_term' && !statusFor(g).bye).map((r) => [r.gymnastId, r.gymnast]));
         return projectTotal({
             able: [...able.keys()],
             selections,
-            shown: (id, e) => valueOf(able.get(id)!, e),
+            shown: (id, e) => statOf(able.get(id)!, e, totalBy),
             metrics,
             countScore,
-            clubHighs: freshmenLeague ? clubHighs : undefined
+            clubHighs: freshmenLeague ? clubHighs : undefined,
+            byClub: totalBy === 'club'
         });
-    }, [roster, statusFor, selections, valueOf, metrics, countScore, freshmenLeague, clubHighs]);
+    }, [roster, statusFor, selections, statOf, totalBy, metrics, countScore, freshmenLeague, clubHighs]);
+
+    /** Marks the key under the list has to explain. */
+    const marks = useMemo(() => roster.flatMap((r) => EVENTS.map((e) => shownValue(r.gymnast, e))), [roster, shownValue]);
+    const marked = metric !== 'nqs' && marks.some((v) => v.fromLastSeason);
+    const levelNineShown = marks.some((v) => v.levelNine);
 
     const hasTrends = useMemo(() => [...recent.values()].some((s) => s.length >= 2), [recent]);
 
@@ -745,7 +803,8 @@ export function Lineups() {
     const totalUp = EVENTS.reduce((a, e) => a + counts[e], 0);
     const hiddenPicks = !isOwnTeam && !locked;
     // A new one for each lineup and score picked, and once Level 10 highs load, so only the player's own changes show as a change.
-    const projected = editable ? <ProjectedTotal key={`${viewing.id}:${viewedWeek}:${clubHighs.size}:${metric}`} projection={projection} metric={metric} countScore={countScore} /> : null;
+    const projected = editable ? <ProjectedTotal key={`${viewing.id}:${viewedWeek}:${clubHighs.size}:${metric}`} projection={projection} metric={totalBy} picked={byAverage ? metric : undefined} countScore={countScore} /> : null;
+    const explained = EXPLAINED[metric] ? statMeaning(EXPLAINED[metric]) : undefined;
     // A second tap on a heading goes back to the team's own order.
     const ownOrder = isMobile && isOwnTeam && !results && myOrder;
     const sortBy = (key: SortKey) => setSortKey((cur) => (cur === key ? 'custom' : key));
@@ -828,8 +887,11 @@ export function Lineups() {
                             />
                         ) : (
                             <div className={glow.scores ? 'lu-glow' : undefined} onClick={() => glowOver('scores')} onAnimationEnd={() => glowOver('scores')}>
-                                <Dropdown<ViewMetric | 'myOrder'>
-                                    options={isOwnTeam ? [...SCORE_CHOICES, { value: 'myOrder', label: 'My order', icon: <DotsSixIcon size={18} className="lu-own-order" /> }] : SCORE_CHOICES}
+                                <ScoreMenu<LineupStat | 'myOrder'>
+                                    options={LINEUP_STATS}
+                                    more={MORE_LINEUP_STATS}
+                                    last={isOwnTeam ? MY_ORDER : undefined}
+                                    opensOnPicked={false}
                                     value={ownOrder ? 'myOrder' : metric}
                                     onChange={(v) => {
                                         if (v === 'myOrder') return setOrdering(true);
@@ -841,7 +903,7 @@ export function Lineups() {
                         )}
                         {!results && (ownOrder || (allLastSeason && metric !== 'nqs')) && (
                             <span className="lu-toolbar__note">
-                                {ownOrder && <span>{metric === 'nqs' ? 'NQS' : SCORE_CHOICES.find((o) => o.value === metric)!.label}</span>}
+                                {ownOrder && <span>{lineupStatLabel(metric)}</span>}
                                 {(allLastSeason || metric === 'nqs') && <span>Last season</span>}
                             </span>
                         )}
@@ -868,7 +930,7 @@ export function Lineups() {
                                     onGlowOver={() => glowOver('options')}
                                     items={[
                                         ...(editable
-                                            ? [{ icon: <LineupIcon name="selectTop" />, label: everyoneFits ? 'Put everyone up' : `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}`, disabled: bulkBusy || saving, onSelect: selectTop }]
+                                            ? [{ icon: <LineupIcon name="selectTop" />, label: everyoneFits ? 'Put everyone up' : `Select top ${upCount} on ${isMobile ? EVENT_LONG[mobileEvent].toLowerCase() : 'every event'}${byAverage ? ' by average' : ''}`, disabled: bulkBusy || saving, onSelect: selectTop }]
                                             : []),
                                         ...(ownOrder ? [{ icon: <DotsSixIcon size={18} />, label: 'Edit my order', disabled: false, onSelect: () => setOrdering(true) }] : []),
                                         { icon: <LineupIcon name="trends" />, label: showTrends ? 'Hide trend lines' : 'Show trend lines', disabled: false, onSelect: toggleTrends },
@@ -913,6 +975,7 @@ export function Lineups() {
                             lastWeek={lastWeekResults}
                             recent={showTrends ? recent : NO_TRENDS}
                             valueOf={shownValue}
+                            orderOf={orderOf}
                             statusFor={statusFor}
                             editable={editable}
                             hidePicks={hiddenPicks}
@@ -1047,12 +1110,26 @@ export function Lineups() {
                     {!results && (
                         <div className="lu-footnote">
                             <p>Tap a name for her schedule and stats.</p>
+                            {explained && (
+                                <p className="lu-meaning">
+                                    <strong>{explained.label}</strong> {explained.means}
+                                </p>
+                            )}
                             <ul className="lu-key">
-                                {metric === 'nqs' ? (
-                                    <li>NQS is last season’s official National Qualifying Score.</li>
-                                ) : allLastSeason ? null : (
+                                {levelNineShown && (
                                     <li>
-                                        <b>9.850’</b> last season’s score, until she competes that event this year
+                                        <b>L9</b> from Level 9, listed after Level 10
+                                    </li>
+                                )}
+                                {!marked ? null : (
+                                    <li>
+                                        {metric === 'hit' ? (
+                                            <><b>90%’</b> last season’s hit rate, until she has 5 scores on that event this year</>
+                                        ) : isNumberStat(metric) ? (
+                                            <><b>{metric === 'meets' ? '90%' : '2'}’</b> last season’s number, until she competes that event this year</>
+                                        ) : (
+                                            <><b>9.850’</b> last season’s score, until she competes that event this year</>
+                                        )}
                                     </li>
                                 )}
                                 {showTrends && hasTrends && (
@@ -1417,7 +1494,7 @@ function PickCell(props: {
 
     const disabled = !editable || (!checked && atCap);
     const trend = recent && recent.length >= 2 ? `Last ${recent.length} scores: ${recent.map((s) => fmtScore(s)).join(', ')}` : null;
-    const label = `${g.firstName} ${g.lastName}, ${EVENT_LONG[event]}${value.value != null ? `, ${value.value.toFixed(3)}` : ''}${trend ? `. ${trend}` : ''}`;
+    const label = `${g.firstName} ${g.lastName}, ${EVENT_LONG[event]}${value.spoken ? `, ${value.spoken}` : value.value != null ? `, ${value.value.toFixed(3)}${value.levelNine ? ' in Level 9' : ''}` : ''}${trend ? `. ${trend}` : ''}`;
     return (
         <button
             type="button"
@@ -1434,7 +1511,8 @@ function PickCell(props: {
             </span>
             <span className="lu-pick__form">
                 <span className={`lu-pick__score${value.fromLastSeason ? ' lu-pick__score--prev' : ''}`}>
-                    {fmtScore(value.value)}
+                    {value.levelNine && <span className="lu-pick__level" title="From Level 9">L9 </span>}
+                    {value.text ?? fmtScore(value.value)}
                     {value.fromLastSeason && <span className="lu-pick__prev-mark">’</span>}
                 </span>
                 {trend && (
@@ -1498,6 +1576,8 @@ function MobileList(props: {
     lastWeek: WeekBreakdown | null;
     recent: Map<string, number[]>;
     valueOf: (g: Gymnast, e: Event) => ShownValue;
+    /** Highest first. */
+    orderOf: (g: Gymnast, e: Event) => number;
     statusFor: (g: Gymnast) => GymnastStatus;
     editable: boolean;
     hidePicks: boolean;
@@ -1510,7 +1590,7 @@ function MobileList(props: {
     /** In the player's own order, instead of best scores first. */
     ownOrder: boolean;
 }) {
-    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen, projected, ownOrder } = props;
+    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, orderOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen, projected, ownOrder } = props;
     // Every event starts from its first gymnast, not from wherever the last one was scrolled to.
     const listRef = useRef<HTMLDivElement>(null);
     const openEvent = (e: Event) => {
@@ -1524,13 +1604,13 @@ function MobileList(props: {
     const groups = useMemo(() => {
         if (results) return [{ key: 'all', title: null, rows }];
         // Best score first, so the gymnasts to put up are at the top of every event. Anyone who doesn't usually compete it goes last.
-        const rank = (r: RosterRow) => (eventsOf(r.gymnast)[event] === 'no' ? -2 : ownOrder ? 0 : valueOf(r.gymnast, event).value ?? -1);
+        const rank = (r: RosterRow) => (eventsOf(r.gymnast)[event] === 'no' ? -500 : ownOrder ? 0 : orderOf(r.gymnast, event));
         const best = [...rows].sort((a, b) => rank(b) - rank(a));
         return [
             { key: 'ready', title: null, rows: best.filter((r) => !unlikelyToScore(r.gymnast)) },
             { key: 'unlikely', title: 'Injured or bye week', rows: best.filter((r) => unlikelyToScore(r.gymnast)) }
         ].filter((g) => g.rows.length > 0);
-    }, [rows, event, results, valueOf, eventsOf, unlikelyToScore, ownOrder]);
+    }, [rows, event, results, orderOf, eventsOf, unlikelyToScore, ownOrder]);
 
     const row = ({ gymnast: g }: RosterRow) => {
         const use = eventsOf(g)[event];

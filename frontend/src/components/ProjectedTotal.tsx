@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Projection } from '../lib/projected';
 import { HelpTip } from './HelpTip';
-import type { ViewMetric } from './scoreChoices';
+import { lineupStatLabel, type LineupStat, type NumberStat } from './scoreChoices';
+
+type ScoreStat = Exclude<LineupStat, NumberStat>;
 
 const CLUB = 'Freshmen don’t have college scores yet, so this is a guess from their Level 10 highs.';
 
 /** Where the guess comes from, for each score in the menu, and what to call the ones a gymnast can be missing on an event she's done. */
-const STATS: Record<ViewMetric, { thisSeason: string; lastSeason: string; name?: string }> = {
+const STATS: Record<ScoreStat, { thisSeason: string; lastSeason: string; name?: string }> = {
     average: { thisSeason: 'This is a guess from averages.', lastSeason: 'This is a guess from last season’s averages.' },
     nqs: { thisSeason: 'This is a guess from last season’s NQS.', lastSeason: 'This is a guess from last season’s NQS.', name: 'an NQS' },
     median: { thisSeason: 'This is a guess from median scores.', lastSeason: 'This is a guess from last season’s median scores.' },
@@ -14,7 +16,8 @@ const STATS: Record<ViewMetric, { thisSeason: string; lastSeason: string; name?:
     high: { thisSeason: 'This adds up season highs, so most weeks will come in lower.', lastSeason: 'This adds up last season’s highs, so most weeks will come in lower.' },
     rolling3: { thisSeason: 'This is a guess from averages over the last 3 meets.', lastSeason: 'This is a guess from averages over the last 3 meets of last season.' },
     avgHome: { thisSeason: 'This is a guess from home averages.', lastSeason: 'This is a guess from last season’s home averages.', name: 'a home average' },
-    avgAway: { thisSeason: 'This is a guess from away averages.', lastSeason: 'This is a guess from last season’s away averages.', name: 'an away average' }
+    avgAway: { thisSeason: 'This is a guess from away averages.', lastSeason: 'This is a guess from last season’s away averages.', name: 'an away average' },
+    club: { thisSeason: 'This is a guess from Level 10 highs.', lastSeason: 'This is a guess from Level 10 highs.' }
 };
 
 function missing({ from, noScore, noStat }: Projection, stat = 'a score'): string {
@@ -26,7 +29,7 @@ function missing({ from, noScore, noStat }: Projection, stat = 'a score'): strin
 }
 
 /** What a lineup would score if everyone got the score picked in the menu. After a change it shows for a moment how much that changed. */
-export function ProjectedTotal({ projection, metric, countScore }: { projection: Projection; metric: ViewMetric; countScore: number }) {
+export function ProjectedTotal({ projection, metric, picked, countScore }: { projection: Projection; metric: ScoreStat; /** What the page shows, if that can't be added up. */ picked?: LineupStat; countScore: number }) {
     const { total, from } = projection;
     const before = useRef(total);
     const [change, setChange] = useState(0);
@@ -53,7 +56,8 @@ export function ProjectedTotal({ projection, metric, countScore }: { projection:
             <span>Projected</span>
             <span className="lu-proj__num">{total > 0 ? total.toFixed(2) : '–'}</span>
             <HelpTip label="About your projected total" quiet>
-                {from === 'club' ? CLUB : STATS[metric][from]} We add up the best {countScore === 1 ? 'score' : countScore} on each event from the gymnasts you’ve put up. Anyone out long-term or on a bye week doesn’t count.
+                {from !== 'club' ? STATS[metric][from] : metric === 'club' ? STATS.club.thisSeason : CLUB}
+                {picked && from !== 'club' && ` It doesn’t use ${picked === 'club' ? 'Level 10 highs because only freshmen have them' : `\u201c${lineupStatLabel(picked)}\u201d because that can’t be added up as a score`}.`} The site adds up the best {countScore === 1 ? 'score' : countScore} on each event from the gymnasts you’ve put up. Anyone out long-term or on a bye week doesn’t count.
                 {missing(projection, STATS[metric].name)}
             </HelpTip>
             <span className={`lu-proj__change${showChange ? ' is-on' : ''}`} aria-hidden="true">

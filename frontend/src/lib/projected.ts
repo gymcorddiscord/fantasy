@@ -18,9 +18,9 @@ export interface Projection {
  * is everyone on the roster who can score that week. In a league of freshmen it's their Level 10 highs until the first
  * college scores are in. Two kinds of score are never added up together.
  */
-export function projectTotal({ able, selections, shown, metrics, countScore, clubHighs }: { able: number[]; selections: SelectionMap; shown: (id: number, e: Event) => Pick<MetricValue, 'value' | 'fromLastSeason'>; metrics: SeasonMetrics; countScore: number; /** Only for a league of freshmen. */ clubHighs?: ReadonlyMap<number, ClubHighs> }): Projection {
+export function projectTotal({ able, selections, shown, metrics, countScore, clubHighs, byClub = false }: { able: number[]; selections: SelectionMap; shown: (id: number, e: Event) => Pick<MetricValue, 'value' | 'fromLastSeason'>; metrics: SeasonMetrics; countScore: number; /** Only for a league of freshmen. */ clubHighs?: ReadonlyMap<number, ClubHighs>; /** Level 10 highs are picked, so they stay after the first college scores too. */ byClub?: boolean }): Projection {
     const started = Object.values(metrics.current).some((byEvent) => EVENTS.some((e) => byEvent[e]?.average != null));
-    const club = Boolean(clubHighs) && !started;
+    const club = Boolean(clubHighs) && (byClub || !started);
     const scoreOf = (id: number, e: Event): { value: number | null; fromLastSeason: boolean } => {
         if (!club) return shown(id, e);
         const high = clubHighs!.get(id);
