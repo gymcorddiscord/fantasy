@@ -237,6 +237,8 @@ test('Clear list is at the top of the Draft tab’s list, and Show all shows the
     await expect.poll(() => listed(db, league.host.id)).toBe(120);
 });
 
+const MORE_SCORES = ['Most recent', 'Last 3 meets', 'Hit rate %', 'Meets competed %', '9.95+ scores', '9.9+ scores', 'Rank on team'];
+
 test('the Draft tab’s score choice changes what shows, never the order', async ({ visit, db }, info) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 60) g', [league.host.id]);
@@ -260,10 +262,18 @@ test('the Draft tab’s score choice changes what shows, never the order', async
     const pick = async (name: string) => {
         await bar.locator('.dl-scores button').first().click();
         const options = bar.getByRole('option');
-        await expect(options).toHaveText(['Average', 'NQS', 'Median', 'Most recent', 'Season high', 'Level 10 high']);
+        const more = MORE_SCORES.includes(name);
+        // With one of More's picked, the menu opens there.
+        const [back, on] = [bar.getByRole('button', { name: 'More, back to the first scores' }), bar.getByRole('button', { name: 'More', exact: true })];
+        if (more && (await on.count())) await on.click();
+        if (!more && (await back.count())) await back.click();
+        await expect(more ? back : on).toBeVisible();
+        // All of it is on screen, wherever the page was.
+        await expect(options.last()).toBeInViewport({ ratio: 1 });
+        await expect(options).toHaveText(more ? MORE_SCORES : ['Average', 'NQS', 'Median', 'Season high', 'Level 10 high']);
         await fitsAcross(page);
         await shot(`menu-${name}`);
-        await options.filter({ hasText: name }).click();
+        await bar.getByRole('option', { name, exact: true }).click();
     };
     await expect(rows.first()).toBeVisible();
     const [names, averages] = [await order(), await scores(0)];
@@ -296,6 +306,22 @@ test('the Draft tab’s score choice changes what shows, never the order', async
         // Loaded once, for all of them.
         loaded ||= loads;
         expect(loads).toBe(loaded);
+        await shot(name);
+    }
+    // The rest comes from Gymnast stats, also loaded once.
+    let seasons = 0;
+    page.on('request', (r: any) => r.url().includes('rpc/gymnast_season_scores') && seasons++);
+    for (const [name, written] of [['Last 3 meets', /^\d+\.\d{3}$/], ['Hit rate %', /^\d+%$/], ['Meets competed %', /^\d+%$/], ['9.95+ scores', /^\d+$/], ['9.9+ scores', /^\d+$/], ['Rank on team', /^#\d+$/]] as const) {
+        await pick(name);
+        await expect(bar.locator('.dl-scores button')).toHaveText(name);
+        await expect(rows.first().locator('.tr-g__evs')).toBeVisible();
+        const all = (await page.locator('.dls__list .tr-g__evv').allTextContents()).filter((t) => t !== '–');
+        // The made-up schools have no meets to be a share of.
+        if (name !== 'Meets competed %') expect(all.length).toBeGreaterThan(0);
+        for (const t of all) expect(t).toMatch(written);
+        expect(await order()).toEqual(names);
+        expect(seasons).toBe(1);
+        await fitsAcross(page);
         await shot(name);
     }
     // Only the numbers changed, never the order, and the rows can still be dragged.

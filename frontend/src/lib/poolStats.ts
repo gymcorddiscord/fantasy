@@ -3,6 +3,7 @@ import { api, type Gymnast } from './api';
 import { ClubHighs, clubHighLabel, compareClubHighs } from './clubHighs';
 import { Event, EVENTS } from './lineups';
 import type { Category, MetricSet } from './scoreMetrics';
+import { buildRows, isPercent, LAST_SEASON, loadSeason, type StatsRow } from './seasonStats';
 import type { ViewMetric } from '../components/scoreChoices';
 
 /** What a list of gymnasts can be sorted by, or show, besides averages. */
@@ -10,6 +11,13 @@ export type StatSort = Extract<ViewMetric, 'nqs' | 'median' | 'mostRecent' | 'hi
 type CollegeSort = Exclude<StatSort, 'club'>;
 /** These load apart from the gymnasts, so only when they're wanted. */
 export const needsSeasonStats = (s: string) => s === 'median' || s === 'high' || s === 'mostRecent';
+
+/** The rest of what your own draft list can show, worked out as on Gymnast stats. */
+export type MoreStat = 'last3' | 'hit' | 'meets' | 'n995' | 'n99' | 'teamRank';
+const MORE_WORDS: Record<MoreStat, string> = { last3: 'last 3 meets', hit: 'hit rate', meets: 'meets competed', n995: '9.95+ scores', n99: '9.9+ scores', teamRank: 'rank on team' };
+export const isMoreStat = (s: string): s is MoreStat => s in MORE_WORDS;
+export type MoreStats = ReadonlyMap<number, StatsRow>;
+
 export type SeasonStats = Record<number, Partial<Record<Category, MetricSet>>>;
 
 /** After a single score, in the line under the list, and when she doesn't have one. */
@@ -31,6 +39,9 @@ export interface RowStats {
     none: string;
     /** One labeled score in place of the columns. */
     single?: { score: string; label: string };
+    /** For numbers that aren't scores: how they're written, and which ones get a hint of green. */
+    fmt?: (v: number) => string;
+    top?: (v: number) => boolean;
 }
 
 const added = (events: Record<Event, number | null>) => EVENTS.reduce((sum, e) => sum + (events[e] ?? 0), 0);
@@ -50,6 +61,38 @@ export function useSeasonStats(wanted: boolean, onError: () => void): SeasonStat
         };
     }, [wanted]);
     return stats;
+}
+
+/** The numbers behind MoreStat, loaded only once one of them is picked. Null until then. */
+export function useMoreStats(wanted: boolean, onError: () => void): MoreStats | null {
+    const [stats, setStats] = useState<MoreStats | null>(null);
+    useEffect(() => {
+        if (!wanted || stats) return;
+        let cancelled = false;
+        // Everyone, not only the list: her rank is among all the gymnasts at her school.
+        api.gymnasts({})
+            .then(async ({ gymnasts }) => buildRows(gymnasts, LAST_SEASON, await loadSeason(LAST_SEASON, new Map(gymnasts.map((g) => [g.id, g.team.id]))), new Map(), new Map()))
+            .then(
+                (rows) => !cancelled && setStats(rows),
+                () => !cancelled && onError()
+            );
+        return () => {
+            cancelled = true;
+        };
+    }, [wanted]);
+    return stats;
+}
+
+/** What her row shows for one of these. Written, and green, as on Gymnast stats. Undefined leaves the row as it always is, for gymnasts with no college scores. */
+export function moreRow(g: Gymnast, stat: MoreStat, more: MoreStats | null, hasScores: boolean): RowStats | undefined {
+    if (!hasScores) return undefined;
+    const row = more?.get(g.id);
+    const [vault = null, bars = null, beam = null, floor = null] = row?.values[stat] ?? [];
+    const shared = { unit: MORE_WORDS[stat], events: { vault, bars, beam, floor }, aa: null, none: `No ${MORE_WORDS[stat]}` };
+    if (stat === 'last3') return { ...shared, aa: row?.all.last3 ?? null };
+    if (stat === 'teamRank') return { ...shared, fmt: (v) => `#${v}`, top: (v) => v <= 6 };
+    if (isPercent(stat)) return { ...shared, fmt: (v) => `${v}%`, top: (v) => v === 100 };
+    return { ...shared, fmt: String, top: (v) => v >= 10 };
 }
 
 /** Her score on each event. */

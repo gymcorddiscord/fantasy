@@ -5,14 +5,13 @@ import type { LeagueMembership } from '../lib/api';
 import { MORE_MENU } from '../lib/firstRun';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
 import { now } from '../lib/season';
-import { LineupIcon } from './LineupIcons';
+import { DOTS_BOLD, LineupIcon } from './LineupIcons';
 
 const DraftCalendarChoices = lazyPage<'DraftCalendarChoices', { membership: LeagueMembership; onDone: () => void }>(() => import('./DraftCalendarChoices'), 'DraftCalendarChoices');
 /** This close to the draft, a calendar entry has nothing left to remind you of. */
 const TOO_CLOSE_MS = 10 * 60_000;
 
-// Phosphor "DotsThree", which the design system doesn't have: bold, and filled for when the tab is open.
-const DOTS_BOLD = 'M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z';
+// Phosphor "DotsThree", which the design system doesn't have: bold (LineupIcons.tsx), and filled for when the tab is open.
 const DOTS_FILL =
     'M224,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V96A16,16,0,0,0,224,80ZM60,140a12,12,0,1,1,12-12A12,12,0,0,1,60,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,196,140Z';
 
