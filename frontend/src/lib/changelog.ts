@@ -105,6 +105,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.278', date: '2026-12-29', changes: [
+        'Lineups can show more about each gymnast. In the score menu, tap More to pick Level 10 high for freshmen, hit rate, meets competed, 9.95+ scores, 9.9+ scores or rank on team.',
+        'Hit rates, counts and ranks can\u2019t be added up like scores, so with one picked, Select top and your projected total use averages. They do the same for Level 10 highs, unless your league drafts only freshmen.',
+        'Most recent and Last 3 meets moved under More.'
+    ] },
     { version: 'v0.3.277', date: '2026-12-29', changes: [
         'You can download your roster as a spreadsheet with your gymnasts\u2019 names and schools. On Lineups, open the \u2022\u2022\u2022 menu and tap Download roster.'
     ] },

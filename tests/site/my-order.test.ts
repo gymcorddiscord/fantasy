@@ -104,6 +104,6 @@ test('Only your own team has My order', async ({ visit, db }) => {
     const other = await addTeam(db, { id: host.leagueId }, await addPlayer(db, 'Rival'), 'Rival');
     const page = await visit(`/leagues/${other.id}/lineups?team=${host.id}`, other.player);
     await menu(page).click();
-    await expect(page.getByRole('option')).toHaveCount(8);
+    await expect(page.getByRole('option')).toHaveCount(6);
     await expect(page.getByRole('option', { name: 'My order' })).toHaveCount(0);
 });

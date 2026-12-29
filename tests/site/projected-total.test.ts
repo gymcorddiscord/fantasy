@@ -34,7 +34,7 @@ test('Lineups shows a projected total that follows every change', async ({ visit
         await expect(page.getByRole('tooltip')).toHaveCount(0);
     };
     // Most recent is the first choice once Week 1 is in.
-    await explained('This is a guess from most recent scores. We add up the best 2 on each event');
+    await explained('This is a guess from most recent scores. The site adds up the best 2 on each event');
     const pick = async (name: string) => {
         await page.locator('.lu-toolbar .gds-dropdown__trigger').click();
         await page.getByRole('option', { name, exact: true }).click();
@@ -46,7 +46,9 @@ test('Lineups shows a projected total that follows every change', async ({ visit
     await pick('Average');
     await expect.poll(number).not.toBe(one);
     await explained('This is a guess from averages.');
-    await pick('Most recent');
+    await page.locator('.lu-toolbar .gds-dropdown__trigger').click();
+    await page.locator('.lu-toolbar').getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('option', { name: 'Most recent', exact: true }).click();
     await expect.poll(number).toBe(one);
 });
 

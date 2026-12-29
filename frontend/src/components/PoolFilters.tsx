@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CheckIcon, CloseIcon, GraduationCapIcon, InjuryIcon, MedalIcon } from 'gymcord-design-system';
+import { CheckIcon, CloseIcon, InjuryIcon, MedalIcon } from 'gymcord-design-system';
 import type { Gymnast, InjuryStatus } from '../lib/api';
 import { byConference, lineAbove } from '../lib/conferences';
 import { isBestSort, type BestSort, type MoreStat, type StatSort } from '../lib/poolStats';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { LineupIcon } from './LineupIcons';
 import { FullScreen, PickPage, PageHead, PickRow, pickedText, useCloseMenu, type PickGroup } from './PickPage';
-import { SCORE_CHOICES } from './scoreChoices';
+import { CLUB_CHOICE, NUMBER_CHOICES, SCORE_CHOICES } from './scoreChoices';
 
 type Injury = Exclude<InjuryStatus, 'healthy'>;
 /** Most injuries come with no timeline and are saved as short term, so the choice says so. */
@@ -49,7 +49,7 @@ export const DRAFT_SORTS: SortOption[] = SCORE_CHOICES.flatMap(({ value, label, 
     if (value === 'nqs') return [{ value, label: 'NQS', icon }];
     if (value === 'median' || value === 'high') return [{ value, label, icon }];
     return [];
-}).concat({ value: 'club', label: 'Level 10 high', note: 'FR only', icon: <GraduationCapIcon size={18} /> });
+}).concat(CLUB_CHOICE);
 
 /** The ones that also work for a single event. */
 export const EVENT_SORTS = DRAFT_SORTS.filter((s) => !isBestSort(s.value));
@@ -61,11 +61,7 @@ export const LIST_SCORES: ListOption[] = EVENT_SORTS.map(({ value, label, icon }
 /** Under More in the same menu. */
 export const MORE_LIST_SCORES: ListOption[] = [
     ...SCORE_CHOICES.flatMap(({ value, label, icon }): ListOption[] => (value === 'mostRecent' ? [{ value, label, icon }] : value === 'rolling3' ? [{ value: 'last3', label, icon }] : [])),
-    { value: 'hit', label: 'Hit rate %', icon: <LineupIcon name="hit" /> },
-    { value: 'meets', label: 'Meets competed %', icon: <LineupIcon name="competed" /> },
-    { value: 'n995', label: '9.95+ scores', icon: <LineupIcon name="shootingStar" /> },
-    { value: 'n99', label: '9.9+ scores', icon: <LineupIcon name="star" /> },
-    { value: 'teamRank', label: 'Rank on team', icon: <LineupIcon name="teamRank" /> }
+    ...NUMBER_CHOICES
 ];
 
 /** A filter only one page has, for something it was asked to show. */
