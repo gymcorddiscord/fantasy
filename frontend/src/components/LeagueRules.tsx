@@ -69,7 +69,7 @@ export function LeagueRules({ league, now, teams, partnerName }: { league: Leagu
     const startsIn = drafts ? formatIn(drafts - now) : '';
     const rows: [string, React.ReactNode][] = [['Draft', draftText(league)]];
     if (drafting) rows.push(['Draft time', drafts ? `${formatLock(new Date(drafts))}${startsIn && ` (${startsIn.replaceAll(' ', '\u00a0')})`}` : 'Not set yet']);
-    if (member) rows.push(['Teams', league.maxTeams ? `${teams} of ${league.maxTeams} spots taken` : `${teams} so far`]);
+    if (member) rows.push(['Teams', league.maxTeams ? `${teams} of ${league.maxTeams} ${league.maxTeams === 1 ? 'spot' : 'spots'} taken` : `${teams} so far`]);
     if (league.format !== 'solo') rows.push(['Format', partnerName ? `Duel: teams of two. You’ll be partners with ${partnerName}, and your scores add up.` : formatSummary(member ? league : { ...league, sideNames: null })]);
     if (hidesStats(league)) rows.push(['Hard mode', 'Gymnasts’ stats are hidden until the draft ends.']);
     if (league.poolLimit) rows.push(['Draft pool', <>{poolLabel(league.poolLimit)}{oneEach(league.poolLimit) ? ' on each team' : ''} {member && <SeePool limit={league.poolLimit} />}</>]);

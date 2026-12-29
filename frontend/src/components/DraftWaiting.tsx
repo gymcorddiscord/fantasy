@@ -249,11 +249,13 @@ function StartDraft({ league, mine, draft, here, early, sure, setSure, onSetTime
     if (s.teams.length < 2) {
         // Versus and Duel can't be played by one person.
         const alone = mine && s.teams.length === 1 && league.format === 'solo';
+        // The league has room for one team, so there's nobody to invite.
+        const onlyMe = alone && league.maxTeams === 1;
         if (alone && sure)
             return (
                 <>
                     <p className="tr-meta">
-                        You have {s.seconds} seconds for each pick, and you can pause anytime. No one can join the league while you draft.
+                        You have {s.seconds} seconds for each pick, and you can pause anytime.{!onlyMe && ' No one can join the league while you draft.'}
                     </p>
                     <div className="ld-actions">
                         <Button disabled={busy} onClick={draft.start}>
@@ -268,17 +270,19 @@ function StartDraft({ league, mine, draft, here, early, sure, setSure, onSetTime
         return (
             <>
                 <p className="tr-meta">
-                    {alone
+                    {onlyMe
+                        ? 'This league is just you, so you can draft whenever you’re ready.'
+                        : alone
                         ? "You're the only one in this league. Invite players, or draft now and play by yourself."
                         : mine && league.format !== 'solo'
                           ? `${formatName(league.format)} needs at least two players. To play by yourself, change the format to Solo in League settings.`
                           : 'You need at least two players to draft. Invite them first.'}
                 </p>
                 <div className="ld-actions">
-                    <ShareDraftLink league={league} primary />
+                    {!onlyMe && <ShareDraftLink league={league} primary />}
                     {alone && (
-                        <Button variant="secondary" onClick={() => setSure(true)}>
-                            Draft by myself
+                        <Button variant={onlyMe ? 'primary' : 'secondary'} onClick={() => setSure(true)}>
+                            {onlyMe ? 'Start draft' : 'Draft by myself'}
                         </Button>
                     )}
                 </div>

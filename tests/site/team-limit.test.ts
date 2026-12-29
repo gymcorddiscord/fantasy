@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
-import { finish, toPage } from './wizard';
+import { finish, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 const LABEL = 'Teams in the league';
@@ -112,4 +112,73 @@ test('a small draft pool makes room for fewer teams in a new league', async ({ v
     await expect(wizard.getByText('Solo, up to 3 teams')).toBeVisible();
     await finish(wizard, page, 'Chalk Club');
     expect((await db.query('select max_teams from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ max_teams: 3 }]);
+});
+
+test('one team: no invite, no Discord post, and straight to a draft alone', async ({ visit, db }, info) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    const wizard = page.getByRole('dialog');
+    await pickDraft(wizard, 'Live draft');
+    await toPage(wizard, 'What kind of league is it?');
+    const teams = wizard.getByLabel(LABEL, { exact: true });
+    await teams.fill('1');
+    await teams.blur();
+    await expect(teams).toHaveValue('1');
+    await expect(wizard.getByRole('button', { name: `Fewer: ${LABEL}` })).toBeDisabled();
+    await page.screenshot({ path: info.outputPath('one-1-create.png') });
+    // Partners need two.
+    await wizard.getByRole('radio', { name: /^Duel/ }).click();
+    await expect(teams).toHaveValue('2');
+    await wizard.getByRole('radio', { name: /^Solo/ }).click();
+    await teams.fill('1');
+    await teams.blur();
+    await toPage(wizard, 'Check your league');
+    await expect(wizard.getByText('Solo, 1 team')).toBeVisible();
+    await expect(wizard.getByRole('button', { name: /^Players/ })).toHaveCount(0);
+    await fitsAcross(page);
+    await wizard.getByRole('button', { name: 'Create league' }).click();
+    await expect(page.getByRole('heading', { name: 'Chalk Club is ready' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy invite link' })).toHaveCount(0);
+    await fitsAcross(page);
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: info.outputPath('one-2-ready.png') });
+    expect((await db.query('select max_teams from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ max_teams: 1 }]);
+});
+
+test('the Draft tab of a one-team league doesn’t ask for players', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', draft_order: 'snake', max_teams: 1, autodraft_start_at: '2027-01-05T20:00:00Z' });
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    const top = page.getByRole('region', { name: 'Live draft' });
+    await expect(top.getByText('This league is just you')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Share link' })).toHaveCount(0);
+    await expect(page.getByText('Looking for players?')).toHaveCount(0);
+    await fitsAcross(page);
+    await page.screenshot({ path: info.outputPath('one-3-draft.png') });
+    await top.getByRole('button', { name: 'Start draft' }).click();
+    await expect(top.getByText(/No one can join/)).toHaveCount(0);
+    await top.getByRole('button', { name: 'Start now' }).click();
+    await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
+});
+
+test('a slow draft stays at two teams or more', async ({ visit, db }) => {
+    const page = await visit('/join', await addPlayer(db, 'Host'));
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    const wizard = page.getByRole('dialog');
+    await pickDraft(wizard, 'Slow draft');
+    await toPage(wizard, 'What kind of league is it?');
+    const teams = wizard.getByLabel(LABEL, { exact: true });
+    await teams.fill('1');
+    await teams.blur();
+    await expect(teams).toHaveValue('2');
+});
+
+test('League settings go down to one team while nobody else is in', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { max_teams: 2 });
+    const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: `Fewer: ${LABEL}` }).click();
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('League settings saved')).toBeVisible();
+    expect((await db.query('select max_teams from leagues where id = $1', [league.id])).rows[0].max_teams).toBe(1);
 });

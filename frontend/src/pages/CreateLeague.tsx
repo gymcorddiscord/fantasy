@@ -40,6 +40,7 @@ import { Dialog } from '../components/Dialog';
 import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverPriority } from '../lib/api';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, lockAt, now } from '../lib/season';
+import { justYou } from '../lib/predraft';
 import { SLOW_DRAFT_SHORT, turnShort } from '../lib/slowDraft';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
@@ -307,7 +308,10 @@ export function CreateLeague() {
     // A small draft pool has room for fewer teams, and so do bigger teams. Whatever sets the limit says so on its page.
     const fits = poolLimit && everyone && poolCheck.ok ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
     const mostTeams = format === 'solo' ? fits : fits - (fits % 2);
-    const wantedTeams = format === 'versus' ? perSide * 2 : teamTotal;
+    // One player can have a Solo league to themselves, but a slow draft needs someone to take turns with.
+    const fewestTeams = format === 'solo' && !slow ? 1 : 2;
+    const wantedTeams = format === 'versus' ? perSide * 2 : Math.max(teamTotal, fewestTeams);
+    const oneTeam = wantedTeams === 1;
     const teams = Math.min(wantedTeams, mostTeams);
     const poolSmall = mostTeams < 50 ? `No more than ${mostTeams} teams fit, because ${poolLimitReason(poolLimit)}.` : null;
 
@@ -318,7 +322,7 @@ export function CreateLeague() {
     const [pickedChannel, setChannel] = useState<boolean | null>(null);
     const discordOn = useDiscordPosting();
     // A league that drafts elsewhere can be posted until the season starts. A league that has drafted has its players.
-    const canPost = discordOn && !alreadyDrafted && (draftsOnSite || season.phase === 'preseason');
+    const canPost = discordOn && !alreadyDrafted && !oneTeam && (draftsOnSite || season.phase === 'preseason');
     const posting = canPost && !hasPlayers;
     // Hosts who already have their players usually have a chat too. A slow draft needs the channel to tell people it's their turn.
     const isPrivate = discordOn && (slow || (canPost && (pickedChannel ?? posting)));
@@ -715,7 +719,7 @@ export function CreateLeague() {
     const answers: { page: Page; label: string; says: (string | false | null)[] }[] = [
         { page: 'draft', label: 'Draft', says: [way === 'own' ? (draftDone ? 'We already drafted' : 'Google Sheet') : WAYS[way].name] },
         { page: 'pool', label: 'Draft pool', says: [poolLimit ? poolLabel(poolLimit) : 'Anyone can be drafted'] },
-        { page: 'kind', label: 'League', says: [`${formatName(format)}, up to ${teams} teams`, draftsOnSite && `Hard mode ${hardMode ? 'on' : 'off'}`] },
+        { page: 'kind', label: 'League', says: [oneTeam ? `${formatName(format)}, 1 team` : `${formatName(format)}, up to ${teams} teams`, draftsOnSite && `Hard mode ${hardMode ? 'on' : 'off'}`] },
         {
             page: 'sides',
             label: format === 'versus' ? 'Sides' : 'Partners',
@@ -758,6 +762,8 @@ export function CreateLeague() {
     if (created && createdLeague) {
         const channelUrl = discordChannelUrl(posted);
         const goOn = createdMembership?.isPlaying ? (draftsOnSite ? 'Go to my draft list' : addsRoster && draftDone ? 'Add my gymnasts' : 'Go to my league') : 'Go to my league';
+        // Room for one team, and it's yours: nobody to invite or chat with.
+        const onlyMe = createdMembership !== null && justYou({ ...createdMembership, league: createdLeague });
         const chat = problem ? 'Discord' : isPrivate ? 'Your private channel on Discord' : 'Discord, wherever you like';
         const copyLink = (
             <Button variant={isPosted || problem?.what === 'post' ? 'tertiary' : 'primary'} onClick={copyInviteLink} style={{ width: '100%' }}>
@@ -803,7 +809,7 @@ export function CreateLeague() {
                                 </a>
                             )}
                         </>
-                    ) : (
+                    ) : onlyMe ? null : (
                         <>
                             <Text tone="secondary">Send this link to your players. They'll log in with Discord{placedBy !== 'players' || format === 'solo' ? ' and set up a team.' : format === 'versus' ? ', set up a team and pick a side.' : ', set up a team and find a partner.'}</Text>
                             {copyLink}
@@ -814,31 +820,36 @@ export function CreateLeague() {
                         </>
                     )}
 
-                    <dl className="cl-where" aria-label="Where everything happens">
-                        <div>
-                            <dt>Draft</dt>
-                            <dd>{draftsOnSite ? 'Gymcord Fantasy' : draftDone ? 'Already done' : 'Your Google Sheet'}</dd>
-                        </div>
-                        <div>
-                            <dt>Chat</dt>
-                            <dd>
-                                {channelUrl ? (
-                                    <a href={channelUrl} target="_blank" rel="noreferrer">
-                                        {chat}
-                                    </a>
-                                ) : (
-                                    chat
-                                )}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>League</dt>
-                            <dd>Gymcord Fantasy</dd>
-                        </div>
-                    </dl>
+                    {/* Alone on this site, every row would say the same. */}
+                    {!(onlyMe && draftsOnSite) && (
+                        <dl className="cl-where" aria-label="Where everything happens">
+                            <div>
+                                <dt>Draft</dt>
+                                <dd>{draftsOnSite ? 'Gymcord Fantasy' : draftDone ? 'Already done' : 'Your Google Sheet'}</dd>
+                            </div>
+                            {!onlyMe && (
+                                <div>
+                                    <dt>Chat</dt>
+                                    <dd>
+                                        {channelUrl ? (
+                                            <a href={channelUrl} target="_blank" rel="noreferrer">
+                                                {chat}
+                                            </a>
+                                        ) : (
+                                            chat
+                                        )}
+                                    </dd>
+                                </div>
+                            )}
+                            <div>
+                                <dt>League</dt>
+                                <dd>Gymcord Fantasy</dd>
+                            </div>
+                        </dl>
+                    )}
 
                     <div className="wizard-footer wizard-footer--stacked">
-                        <Button variant="secondary" onClick={createdMembership?.isPlaying ? handleNextStep : handleClose} style={{ width: '100%' }}>
+                        <Button variant={onlyMe ? 'primary' : 'secondary'} onClick={createdMembership?.isPlaying ? handleNextStep : handleClose} style={{ width: '100%' }}>
                             {goOn}
                         </Button>
                         {isPosted && copyLink}
@@ -926,7 +937,7 @@ export function CreateLeague() {
                                 {format === 'versus' ? (
                                     <NumberStepper label="Players on each side" hint={`${teams} players in the league`} value={teams / 2} min={Math.min(2, mostTeams / 2)} max={mostTeams / 2} onChange={setPerSide} />
                                 ) : (
-                                    <NumberStepper label="Teams in the league" hint={format === 'duel' ? 'Even numbers only' : 'Change it anytime'} value={teams} min={2} max={mostTeams} step={format === 'duel' ? 2 : 1} onChange={setTeamTotal} />
+                                    <NumberStepper label="Teams in the league" hint={format === 'duel' ? 'Even numbers only' : oneTeam ? 'Just you. Change it anytime' : 'Change it anytime'} value={teams} min={fewestTeams} max={mostTeams} step={format === 'duel' ? 2 : 1} onChange={setTeamTotal} />
                                 )}
                                 {poolSmall && <p className="cl-deadline">{poolSmall}</p>}
                                 {draftsOnSite && <HardModeField value={hardMode} onChange={setHardMode} />}

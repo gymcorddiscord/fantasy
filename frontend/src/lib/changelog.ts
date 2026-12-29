@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.268', date: '2026-12-29', fixes: [
+        'Solo leagues can be set to 1 team, so you can play by yourself. The lowest you could pick was 2.'
+    ] },
     { version: 'v0.3.262', date: '2026-12-28', changes: [
         'In every league, the first week is practice and each team\u2019s lowest week is dropped. League hosts can no longer turn this off.'
     ] },
