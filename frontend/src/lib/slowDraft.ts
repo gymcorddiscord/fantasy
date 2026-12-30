@@ -1,4 +1,5 @@
 import { autodraftDeadline } from './season';
+import { missedTurn, type Wheel } from './wheel';
 
 /**
  * Slow drafts: a live draft with turns that last hours. The time for each pick
@@ -9,6 +10,8 @@ import { autodraftDeadline } from './season';
 
 /** What a slow draft is, the same words everywhere. The bot has its own copy in discord-league/message.ts. */
 export const SLOW_DRAFT = 'Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it’s your turn. If you miss it, the site picks from your draft list.';
+
+export const slowDraft = (wheel?: Wheel | null) => SLOW_DRAFT.replace(missedTurn(null), missedTurn(wheel));
 
 /** The short one, for the create league form: two lines, also on phones. */
 export const SLOW_DRAFT_SHORT = 'More time (up to 12 hours) per pick. Discord bot mentions you when it’s your turn.';

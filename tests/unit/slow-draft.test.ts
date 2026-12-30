@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { POLL, pollWait } from '../../frontend/src/lib/draftPolling';
 import { SLOW_DRAFT, slowDraftFinish, slowSeconds, SHORTEST_TURN, turnEnds, turnLeft, turnLength } from '../../frontend/src/lib/slowDraft';
-import { SLOW_DRAFT as BOT_SLOW_DRAFT, turnMessage, type TurnState } from '../../supabase/functions/discord-league/message.ts';
+import { missedTurn, WHEEL_RULE } from '../../frontend/src/lib/wheel';
+import { missedTurn as botMissedTurn, SLOW_DRAFT as BOT_SLOW_DRAFT, turnMessage, WHEEL_RULE as BOT_WHEEL_RULE, type TurnState } from '../../supabase/functions/discord-league/message.ts';
 
 const at = (iso: string) => new Date(iso);
 
@@ -45,7 +46,10 @@ describe('checking for new picks in a slow draft', () => {
 });
 
 it('the bot and the site describe a slow draft in the same words', () => {
-    expect(BOT_SLOW_DRAFT).toBe(SLOW_DRAFT.replaceAll('’', "'"));
+    const plain = (text: string) => text.replaceAll('’', "'");
+    expect(BOT_SLOW_DRAFT).toBe(plain(SLOW_DRAFT));
+    for (const wheel of ['school', 'gymnast'] as const) expect(BOT_WHEEL_RULE[wheel]).toBe(plain(WHEEL_RULE[wheel]));
+    for (const wheel of [null, 'school', 'gymnast'] as const) expect(botMissedTurn(wheel)).toBe(plain(missedTurn(wheel)));
 });
 
 describe('what the bot writes', () => {
@@ -92,6 +96,32 @@ describe('what the bot writes', () => {
     it('a pick made before the first message isn’t lost', () => {
         expect(say({ started: true, picks: [] }).content).toContain("The slow draft is starting on Gymcord Fantasy! <@901>, you're up first.");
         expect(say({ started: true }).content).toContain("The slow draft is starting on Gymcord Fantasy!\n<@903> picked Ada Archer. <@901>, you're up next.");
+    });
+
+    describe('in a wheelie draft', () => {
+        const [first, second] = [{ ...turn.picks[0], spun: 'UCLA' }, { ...turn.picks[0], gymnast: 'Bea Bell', spun: 'LSU' }];
+        const school = (...picks: TurnState['picks']) => say({ wheel: 'school', picks }).content;
+        const gymnast = (...picks: TurnState['picks']) => say({ wheel: 'gymnast', picks }).content;
+
+        it('puts the spin and the pick in one message', () => {
+            expect(school(first)).toBe("<@903> spun UCLA and picked Ada Archer. <@901>, you're up next. Spin the wheel here: [draft room](<https://site.test/>) You have until <t:1798480800:t>.");
+            expect(school(first, second)).toContain('<@903> spun UCLA and picked Ada Archer, then spun LSU and picked Bea Bell. <@901>');
+            expect(gymnast(first)).toContain('<@903> spun the wheel and got Ada Archer. <@901>');
+            expect(gymnast(first, second)).toContain('<@903> spun the wheel twice and got Ada Archer and Bea Bell. <@901>');
+        });
+
+        it('says when the site had to spin', () => {
+            expect(school({ ...first, timed_out: true })).toContain('<@903> ran out of time. The wheel landed on UCLA, and the site picked Ada Archer from their draft list.');
+            expect(school({ ...first, timed_out: true, from_list: false })).toContain('The wheel landed on UCLA, and the site picked Ada Archer for them.');
+            expect(gymnast({ ...first, timed_out: true })).toContain('<@903> ran out of time. The site spun for them, and they got Ada Archer.');
+            expect(gymnast({ ...first, timed_out: true, away: true })).toContain('The site spun for them, and they got Ada Archer. Autopick is on now');
+            expect(school({ ...first, auto: true })).toContain('<@903> is on autopick. The wheel landed on UCLA, and the site picked Ada Archer.');
+        });
+
+        it('reminds people to spin', () => {
+            expect(say({ kind: 'reminder', wheel: 'school' }).content).toContain("Take your turn here: [draft room](<https://site.test/>) The site will finish your turn for you if you don't pick before");
+            expect(say({ kind: 'reminder', wheel: 'gymnast' }).content).toContain("The site will spin for you if you don't spin before");
+        });
     });
 
     it('explains picks nobody made', () => {

@@ -3,6 +3,7 @@ import type { DraftOrder } from './api';
 import { tellTurnNow } from './discord';
 import type { DraftState, DraftTeam } from './liveDraft';
 import { pollWait } from './draftPolling';
+import type { Spin, Wheel } from './wheel';
 import { useRefresh } from './refresh';
 import { fetchLeagueTeams } from './standings';
 import { supabase } from './supabase';
@@ -25,6 +26,21 @@ export interface CanceledDraft {
     times: number;
 }
 
+/** The newest spin, as the database sends it. `ago` is how long since it was spun (ms). */
+export interface SpinView {
+    n: number;
+    team: number | null;
+    school: number;
+    gymnast: number | null;
+    options: number[];
+    choices: number;
+    ago: number;
+}
+
+/** `at` is when it was spun by this device's clock, whose difference to the database's is `skew` (ms). */
+export const toSpin = (s: SpinView | null | undefined, now: number, skew: number): Spin | null =>
+    s ? { n: s.n, teamId: s.team, schoolId: s.school, gymnastId: s.gymnast, options: s.options, choices: s.choices, at: now - s.ago - skew } : null;
+
 /** What the live_draft_* database functions return. */
 export interface DraftView {
     /** Database clock (ms), so a wrong clock on someone's phone doesn't matter. */
@@ -36,6 +52,9 @@ export interface DraftView {
     random?: boolean;
     rounds: number;
     seconds: number;
+    /** Missing until the database step for wheels is applied. */
+    wheel?: Wheel | null;
+    spin?: SpinView | null;
     n: number;
     undos: number;
     ends_at: number | null;
@@ -61,7 +80,7 @@ export interface DraftView {
     picks: [number | null, number | null, boolean][];
 }
 
-export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams'>>;
+export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams' | 'wheel'>>;
 
 export interface DraftControls {
     s: DraftState;
@@ -79,6 +98,8 @@ export interface DraftControls {
     start: () => void;
     /** Resolves to false if the pick didn't go through. */
     pick: (gymnastId: number) => Promise<boolean>;
+    /** On a wheelie draft, spins for your turn. A gymnast wheel picks at the same time. */
+    spin: () => void;
     pause: () => void;
     resume: () => void;
     undo: () => void;
@@ -308,7 +329,8 @@ export function useSharedDraft({
                     const { error } = await supabase.rpc('use_random_draft_order', { p_league: leagueId });
                     if (error) throw error;
                 }
-                await call(
+                if ('wheel' in p) await call('wheel_settings', { p_wheel: p.wheel ?? null }, false);
+                if (p.order || p.random !== undefined || p.seconds || p.teams) await call(
                     'live_draft_settings',
                     // Saving an order also turns the random draw off.
                     { p_member_ids: p.random ? null : p.teams?.map((t) => t.id) ?? null, p_order: p.order ?? null, p_seconds: p.seconds ?? null },
@@ -381,6 +403,8 @@ export function useSharedDraft({
             seconds: view.seconds,
             slow: view.slow ?? false,
             finishBy: view.finish_by ?? null,
+            wheel: view.wheel,
+            spin: toSpin(view.spin, view.now, skew.current.ms),
             picks,
             endsAt: view.ends_at == null ? null : view.ends_at - skew.current.ms,
             pausedMs: view.paused_ms,
@@ -411,6 +435,8 @@ export function useSharedDraft({
         settings,
         start: () => void savePatch().then(() => turn('live_draft_start', {}, false)),
         pick: (gymnastId) => turn('live_draft_pick', { p_n: n, p_gymnast: gymnastId }),
+        // On a school wheel it's still their turn, so there's nothing new for Discord.
+        spin: () => void (s.wheel === 'gymnast' ? turn : act)('live_draft_spin', { p_n: n }),
         pause: () => void act('live_draft_pause', { p_paused: true }),
         resume: () => void act('live_draft_pause', { p_paused: false }),
         undo: () => void turn('live_draft_undo', { p_n: n }, false),

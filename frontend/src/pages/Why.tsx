@@ -9,7 +9,7 @@ import { LoginHelp } from '../components/LoginHelp';
 /**
  * #/why: what's good about Gymcord Fantasy. Say only what the site does today;
  * anything not built yet goes under "Coming soon" and moves up when it ships.
- *  - What other fantasy sites don't have comes first (Christa's rule), ordinary features after.
+ *  - What other fantasy sites don't have comes first, ordinary features after.
  *  - Privacy and security lines must match the FAQ (lib/faq.tsx) and terms.html.
  *  - The Discord is private: no invite link, and don't suggest joining it.
  */
@@ -136,6 +136,11 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
                           icon: 'live' as const,
                           title: 'Slow draft',
                           text: `No time when everyone is free? ${SLOW_DRAFT}`,
+                      },
+                      {
+                          icon: 'live' as const,
+                          title: 'Wheelie draft',
+                          text: 'Let a wheel decide. Spin it for a school to pick from, or for a gymnast, in a live or slow draft.',
                       },
                   ]
                 : []),
