@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Gymnast, NcaaTeam } from './api';
+import { AVERAGES_SEASON, type Gymnast, type NcaaTeam } from './api';
 
 /**
  * Wheelie drafts: a live or slow draft where a wheel decides which school you pick from, or who you get.
@@ -39,6 +39,18 @@ export const WHEEL_RULE: Record<Wheel, string> = {
 /** With theme rounds, when the wheel isn't the same in every round. */
 export const WHEEL_MIXED = 'On your turn, spin the wheel. In some rounds it gives you a school to pick from, and in others it gives you a gymnast.';
 
+/**
+ * A gymnast wheel without injured gymnasts and anyone who sat out last season. New ones start like that, until the host changes it.
+ * A school wheel only skips schools where nobody else is left. People can pick anyone at the school it lands on.
+ */
+export const readyOnly = (league: { draftWheel?: Wheel | null; wheelReadyOnly?: boolean }) => Boolean(league.draftWheel === 'gymnast' && league.wheelReadyOnly);
+
+/** The host's choice, for a checkbox or a switch. */
+export const LEAVE_OUT = `Leave out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}`;
+
+/** Who isn't on that wheel, the same words everywhere. */
+export const WHEEL_LEAVES_OUT = `Injured gymnasts and anyone who sat out ${AVERAGES_SEASON} are left out. Healthy freshmen stay in.`;
+
 /** The same, short enough for a row of rules. */
 export const WHEEL_SHORT: Record<Wheel, string> = { school: 'Spin a wheel for a school', gymnast: 'Spin a wheel for a gymnast' };
 
@@ -47,8 +59,8 @@ export const missedTurn = (wheel: Wheel | null | undefined) =>
     wheel === 'gymnast' ? 'the site spins for you' : wheel ? 'the site spins for you and picks from your draft list' : 'the site picks from your draft list';
 
 /** How long the wheel turns, and how long it then shows where it landed (ms). The database adds 6 seconds to the clock for it. */
-export const TURN_MS = 4000;
-export const LANDED_MS = 1800;
+export const TURN_MS = 4500;
+export const LANDED_MS = 1300;
 /** A spin older than this was over before this page heard about it, so it doesn't turn again. */
 const FRESH_MS = 9000;
 
@@ -63,13 +75,13 @@ export interface SpinShow {
 }
 
 /** Plays each new spin once: turning, landed, then null again. `on` is false when the pick has already been made, so there's nothing to wait for. */
-export function useSpinShow(spin: Spin | null | undefined, on: boolean): SpinShow | null {
+export function useSpinShow(spin: Spin | null | undefined, on: boolean, fresh = FRESH_MS): SpinShow | null {
     const [seen, setSeen] = useState(() => (spin && Date.now() - spin.at > FRESH_MS ? keyOf(spin) : null));
     const [show, setShow] = useState<SpinShow | null>(null);
     // While drawing the page, not after it, so where it lands never shows for a moment before the wheel turns.
     if (spin && !show && keyOf(spin) !== seen) {
         setSeen(keyOf(spin));
-        if (on && Date.now() - spin.at < FRESH_MS) setShow({ spin, landed: still(), from: Date.now() });
+        if (on && Date.now() - spin.at < fresh) setShow({ spin, landed: still(), from: Date.now() });
     }
     useEffect(() => {
         if (!show) return;
@@ -81,9 +93,14 @@ export function useSpinShow(spin: Spin | null | undefined, on: boolean): SpinSho
 
 export const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Who can come up: everyone given, without anyone out for the season while there's someone else. The database does the same. */
-export function onWheel(free: Gymnast[]): Gymnast[] {
-    const well = free.filter((g) => g.injuryStatus !== 'long_term');
+/** Injured, or on a roster last season without a score from it. Freshmen weren't on one. wheel_sits_out() in the database says the same. */
+export const sitsOut = (g: Pick<Gymnast, 'injuryStatus' | 'classYear' | 'eventAverages'>) =>
+    (g.injuryStatus ?? 'healthy') !== 'healthy' ||
+    (!/^(R-)?FR$/i.test(g.classYear ?? '') && [g.eventAverages.vault, g.eventAverages.bars, g.eventAverages.beam, g.eventAverages.floor].every((x) => x == null));
+
+/** Who can come up: everyone given, without anyone who sits out while there's someone else. When the host lets them in, only anyone out for the season is left out. The database does the same. */
+export function onWheel(free: Gymnast[], ready: boolean): Gymnast[] {
+    const well = free.filter((g) => (ready ? !sitsOut(g) : g.injuryStatus !== 'long_term'));
     return well.length > 0 ? well : free;
 }
 
@@ -93,8 +110,8 @@ export function schoolsOf(gymnasts: Gymnast[]): NcaaTeam[] {
 }
 
 /** A practice draft's own spin. Every school (or gymnast) has the same chance. */
-export function practiceSpin(wheel: Wheel, n: number, teamId: number, free: Gymnast[]): Spin | null {
-    const wheelOf = onWheel(free);
+export function practiceSpin(wheel: Wheel, n: number, teamId: number, free: Gymnast[], ready: boolean): Spin | null {
+    const wheelOf = onWheel(free, ready);
     if (wheelOf.length === 0) return null;
     const one = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
     if (wheel === 'gymnast') {

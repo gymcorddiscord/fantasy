@@ -1,17 +1,17 @@
 import { Button } from 'gymcord-design-system';
 import { roundsRule } from '../lib/roundThemes';
-import { WHEEL_MIXED, WHEEL_RULE, type Wheel } from '../lib/wheel';
+import { WHEEL_LEAVES_OUT, WHEEL_MIXED, WHEEL_RULE, type Wheel } from '../lib/wheel';
 import { DraftIcon } from './DraftIcons';
 
 /** What the "How it works" pop-ups of a live and a slow draft share. */
 
-export function WheelStep({ wheel, mixed }: { wheel: Wheel; /** Not the same wheel in every round. */ mixed?: boolean }) {
+export function WheelStep({ wheel, mixed, readyOnly }: { wheel: Wheel; /** Not the same wheel in every round. */ mixed?: boolean; readyOnly?: boolean }) {
     return (
         <li>
             <DraftIcon name="wheel" size={24} />
             <div>
                 <strong>It’s a wheelie draft</strong>
-                <p>{mixed ? WHEEL_MIXED : WHEEL_RULE[wheel]}</p>
+                <p>{mixed ? WHEEL_MIXED : WHEEL_RULE[wheel]}{!mixed && wheel === 'gymnast' && readyOnly && ` ${WHEEL_LEAVES_OUT}`}</p>
             </div>
         </li>
     );

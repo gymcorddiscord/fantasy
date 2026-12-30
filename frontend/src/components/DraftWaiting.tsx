@@ -74,6 +74,14 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const phase = draft?.s.phase;
     const slow = draft?.s.slow ?? league.slowDraft;
     const wheel = draft ? draft.s.wheel : league.draftWheel;
+    // Turning a wheel on can change the draft pool too, and the rest of this page goes by the league as it was loaded.
+    const stale = Boolean(draft && phase === 'lobby' && draft.s.wheel !== undefined && ((draft.s.wheel ?? null) !== league.draftWheel || (draft.s.readyOnly !== undefined && Boolean(draft.s.wheel) && draft.s.readyOnly !== league.wheelReadyOnly)));
+    useEffect(() => {
+        if (!stale) return;
+        const id = window.setTimeout(onDone, 1500);
+        return () => window.clearTimeout(id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [stale, league]);
     const pickTime = draft?.s.slow ? slowTime(draft.s, startAt, league) : null;
     useEffect(() => {
         // In this page's place, or Back from the draft room would open the room again.
@@ -177,7 +185,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                             drawn={league.format === 'solo' ? null : league.format === 'versus' ? 'a side' : 'a partner'}
                             open={league.maxTeams ? Math.max(0, league.maxTeams - total) : 0}
                         />
-                        <DraftRules draft={draft} myTeamId={membership.id} isHost={isHost} slowTime={pickTime} noWheel={Boolean(league.everyTeam)}>
+                        <DraftRules draft={draft} myTeamId={membership.id} isHost={isHost} slowTime={pickTime} noWheel={Boolean(league.everyTeam)} poolLimit={stale ? undefined : league.poolLimit}>
                             <div className="dw__links">
                                 <button type="button" className="dl-link" onClick={() => setGuide('again')}>
                                     How it works
@@ -200,6 +208,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     seconds={pickTime?.seconds ?? draft.s.seconds}
                     {...guideWheel({ wheel, themes })}
                     spun={themes ? Boolean(league.themesSpun) : null}
+                    readyOnly={draft.s.readyOnly}
                     onMakeList={makeList}
                     onClose={closeGuide}
                 />
@@ -211,6 +220,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     seconds={draft.s.seconds}
                     {...guideWheel({ wheel, themes })}
                     spun={themes ? Boolean(league.themesSpun) : null}
+                    readyOnly={draft.s.readyOnly}
                     onMakeList={makeList}
                     onClose={closeGuide}
                 />
@@ -388,7 +398,7 @@ function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: 
 }
 
 /** Shown once per person, and again from "How it works". */
-function LiveDraftGuide({ wheel, mixed, spun, title, startAt, soon, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; soon: boolean; seconds: number; wheel?: Wheel | null; mixed?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
+function LiveDraftGuide({ wheel, mixed, readyOnly, spun, title, startAt, soon, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; soon: boolean; seconds: number; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
@@ -400,7 +410,7 @@ function LiveDraftGuide({ wheel, mixed, spun, title, startAt, soon, seconds, onM
         >
             <ol className="dw-guide">
                 {spun !== null && <ThemeStep spun={spun} />}
-                {wheel && <WheelStep wheel={wheel} mixed={mixed} />}
+                {wheel && <WheelStep wheel={wheel} mixed={mixed} readyOnly={readyOnly} />}
                 {wheel !== 'gymnast' && <li>
                     <DraftIcon name="bookmark" size={24} />
                     <div>

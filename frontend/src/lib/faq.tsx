@@ -4,6 +4,7 @@ import { LIVE_DRAFTS } from './liveDraft';
 import { autodraftDeadline, formatLock, lockAt, lockDayTime, SeasonState } from './season';
 import { SLOW_DRAFT } from './slowDraft';
 import { LIST_STATS } from './statMeanings';
+import { AVERAGES_SEASON } from './api';
 
 /**
  * Questions and answers on #/faq. Describe what the site does today, and
@@ -239,7 +240,13 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                           <strong>gymnast wheel</strong> gives you a gymnast, and she joins your team.
                                       </p>
                                       <p>
-                                          Only gymnasts in your league’s draft pool are on the wheel, so you can have a wheel with just the Big Ten. Every school or gymnast on it has the same chance. Anyone who’s out for the season stays off it unless nobody else is left.
+                                          Only gymnasts in your league’s draft pool are on the wheel. A new wheelie league starts with Division I. The league host can choose others, like just the Big Ten, until the draft starts. Every school or gymnast on the wheel has the same chance.
+                                      </p>
+                                      <p>
+                                          When the wheel lands on a school, you can pick anyone left there, including gymnasts who are injured or sat out {AVERAGES_SEASON}. Sitting out means she was on a college roster but has no scores. The wheel skips a school if those are the only gymnasts left, unless every school is like that. If your time runs out, the site picks someone healthy who competed, or a healthy freshman, if it can.
+                                      </p>
+                                      <p>
+                                          A gymnast wheel leaves out injured gymnasts and anyone who sat out {AVERAGES_SEASON}. Healthy freshmen stay in. The site checks this at every spin, so in a slow draft a gymnast can drop out or come back. The league host can let them in on the Draft tab until the draft starts. Gymnasts out for the season still stay off the wheel unless nobody else is left.
                                       </p>
                                       <p>
                                           You get one spin each turn. If your time runs out, the site spins for you. On a school wheel, it then picks the top gymnast from that school on your draft list. If your list has nobody from there, the site chooses someone from that school for you.

@@ -105,6 +105,13 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.292', date: '2026-12-30', changes: [
+        'New wheelie leagues start with only Division I in the draft pool. League hosts can change that until the draft starts.',
+        'When the wheel lands on a school, you can pick anyone left there, including gymnasts who are injured or sat out 2026.',
+        'A wheel that picks gymnasts now leaves out injured gymnasts and anyone who sat out 2026. Healthy freshmen stay in, and league hosts can let the others in until the draft starts.',
+        'The wheel turns more gently, and a wheel with lots of schools or gymnasts goes all the way around at least twice.',
+        'Everyone in the draft room can now watch the wheel turn, whoever is spinning. So can people in spec mode.'
+    ] },
     { version: 'v0.3.290', date: '2026-12-30', changes: [
         'Download roster moved from the \u2022\u2022\u2022 menu on Lineups to the More menu, so you can use it from any page in your league, also after lineups lock.'
     ] },

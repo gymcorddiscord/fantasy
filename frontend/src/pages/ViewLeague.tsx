@@ -18,13 +18,14 @@ import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog';
 import { GroupCard, UnevenNote } from '../components/GroupSetup';
 import { RosterList } from '../components/RosterList';
-import { freshmenOnly } from '../lib/draftPool';
+import { forWheel, freshmenOnly } from '../lib/draftPool';
 import { usePoolFor } from '../lib/otherTeams';
 import { RosterPotential } from '../components/RosterPotential';
 import { DraftWaiting } from '../components/DraftWaiting';
 import { ShareDraftLink } from '../components/ShareDraftLink';
 import { hidesStats, StatsHiddenProvider } from '../lib/hardMode';
 import { isPreDraft, justYou } from '../lib/predraft';
+import { readyOnly } from '../lib/wheel';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { LoadRun, useLoad } from '../lib/refresh';
@@ -261,7 +262,8 @@ export function ViewLeague() {
         }
     }
 
-    const myPool = usePoolFor(membership?.league.poolLimit ?? null, membership?.leagueId, membership?.userId);
+    const ownPool = usePoolFor(membership?.league.poolLimit ?? null, membership?.leagueId, membership?.userId);
+    const myPool = forWheel(ownPool, Boolean(membership && isPreDraft(membership.league) && readyOnly(membership.league)));
 
     if (loading || !membership) {
         return (

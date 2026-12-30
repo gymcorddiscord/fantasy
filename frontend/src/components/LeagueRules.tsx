@@ -7,7 +7,7 @@ import { oneOfEach } from '../lib/everyTeam';
 import { formatIn, formatLock } from '../lib/season';
 import { slowDraft } from '../lib/slowDraft';
 import { tradeRulesSummary, waiverDayLabel } from '../lib/trades';
-import { WHEEL_RULE } from '../lib/wheel';
+import { readyOnly, WHEEL_LEAVES_OUT, WHEEL_RULE } from '../lib/wheel';
 import { SeePool } from './PoolList';
 import { SeeRounds } from './DraftRounds';
 import { ROUNDS_TRADES, roundsRule } from '../lib/roundThemes';
@@ -38,7 +38,7 @@ function draftText(l: League): string {
     if (l.placeholders) return 'The draft is finished. Ask the league host to add your gymnasts.';
     if (l.draftStyle === 'previously_drafted') return 'Your league drafts outside this site, and then you add your gymnasts here.';
     if (l.autodraftCompletedAt) return `This league had ${l.slowDraft ? 'a slow draft' : l.draftStyle === 'live' ? 'a live draft' : 'an autodraft'}, and it’s finished.`;
-    if (l.draftWheel) return `${l.slowDraft ? 'Slow' : 'Live'} wheelie draft. ${WHEEL_RULE[l.draftWheel]} ${l.slowDraft ? slowDraft(l.draftWheel) : 'Everyone comes to the site and takes turns.'}`;
+    if (l.draftWheel) return `${l.slowDraft ? 'Slow' : 'Live'} wheelie draft. ${WHEEL_RULE[l.draftWheel]} ${readyOnly(l) ? `${WHEEL_LEAVES_OUT} ` : ''}${l.slowDraft ? slowDraft(l.draftWheel) : 'Everyone comes to the site and takes turns.'}`;
     if (l.slowDraft) return `Slow draft. ${slowDraft()}`;
     if (l.draftStyle === 'live') return 'Live draft. Everyone comes to the site and takes turns picking.';
     return 'Autodraft. You rank the gymnasts you want, and the site picks for every team.';

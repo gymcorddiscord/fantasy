@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sitsOut } from '../../frontend/src/lib/wheel';
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { useDatabase, type Person } from './db';
 
@@ -110,6 +111,7 @@ describe('a school wheel', () => {
             await expect(t.as(who, 'update live_draft_spins set ncaa_team_id = 1')).rejects.toThrow(/permission denied/);
             await expect(t.as(who, 'select live_draft_draw($1, false)', [league.id])).rejects.toThrow(/permission denied/);
             await expect(t.as(who, 'select live_draft_spin_view($1, 0)', [league.id])).rejects.toThrow(/permission denied/);
+            await expect(t.as(who, "select wheel_pool_problem('freshmen', 5, 2)")).rejects.toThrow(/permission denied/);
             await expect(t.as(who, 'select * from wheel_gymnasts($1, $2)', [league.id, a.id])).rejects.toThrow(/permission denied/);
         }
         await expect(t.as(null, 'select live_draft_spin($1, 0)', [league.id])).rejects.toThrow(/permission denied/);
@@ -145,20 +147,119 @@ describe('who is on the wheel', () => {
         expect((await spin(host, 3)).spin.options).not.toContain(school);
     });
 
-    it('nobody who’s out for the season, unless nobody else is left', async () => {
-        const [x] = (await t.db.query('select t.id, t.short_name from ncaa_teams t where (select count(*) from gymnasts g where g.ncaa_team_id = t.id and g.active) >= 5 order by t.id limit 1')).rows;
-        const all = (await t.db.query('select id, injury_status from gymnasts where ncaa_team_id = $1 and active order by id', [x.id])).rows;
-        const well = Number(all[0].id);
-        await t.db.query(`update gymnasts set injury_status = 'long_term' where ncaa_team_id = $1 and id <> $2`, [x.id, well]);
-        await t.db.query(`update gymnasts set injury_status = 'healthy' where id = $1`, [well]);
-        try {
-            await setUp('gymnast', { pool_limit: `school:${x.short_name}` });
-            expect((await spin(host, 0)).picks).toEqual([[a.id, well, false]]);
-            expect((await spins())[0].choices).toBe(1);
-            expect((await spin(b.player, 1)).spin.choices).toBe(all.length - 1);
-        } finally {
-            for (const g of all) await t.db.query('update gymnasts set injury_status = $2 where id = $1', [g.id, g.injury_status]);
-        }
+    describe('injured gymnasts, and anyone but a freshman without a score', () => {
+        let x: any, all: any[], ids: number[];
+        /** Everyone at one school sits out, a different reason for each, except the first two: a senior with scores and a freshman without. */
+        beforeEach(async () => {
+            [x] = (await t.db.query('select t.id, t.short_name from ncaa_teams t where (select count(*) from gymnasts g where g.ncaa_team_id = t.id and g.active) >= 12 order by t.id limit 1')).rows;
+            all = (await t.db.query('select * from gymnasts where ncaa_team_id = $1 and active order by id', [x.id])).rows;
+            ids = all.map((g) => Number(g.id));
+            const none = 'vault_avg = null, bars_avg = null, beam_avg = null, floor_avg = null';
+            await t.db.query(`update gymnasts set class_year = 'SR', injury_status = 'healthy' where ncaa_team_id = $1`, [x.id]);
+            await t.db.query(`update gymnasts set class_year = 'FR', ${none} where id = $1`, [ids[1]]);
+            await t.db.query(`update gymnasts set injury_status = 'short_term' where id = $1`, [ids[2]]);
+            await t.db.query(`update gymnasts set injury_status = 'long_term' where id = $1`, [ids[3]]);
+            await t.db.query(`update gymnasts set class_year = 'FR', injury_status = 'short_term', ${none} where id = $1`, [ids[4]]);
+            await t.db.query(`update gymnasts set class_year = case when id % 2 = 0 then 'R-SO' else 'JR' end, ${none} where id = any ($1)`, [ids.slice(5)]);
+        });
+        afterEach(async () => {
+            for (const g of all)
+                await t.db.query('update gymnasts set injury_status = $2, class_year = $3, vault_avg = $4, bars_avg = $5, beam_avg = $6, floor_avg = $7 where id = $1', [g.id, g.injury_status, g.class_year, g.vault_avg, g.bars_avg, g.beam_avg, g.floor_avg]);
+        });
+        /** A pool the host already had before they got hurt. */
+        const small = async (wheel: string, ready: boolean | null = true) => {
+            await setUp(wheel, { wheel_ready_only: ready }, false);
+            await t.db.query('alter table leagues disable trigger leagues_pool_limit');
+            await t.db.query('update leagues set pool_limit = $2, slow_draft = true where id = $1', [league.id, `school:${x.short_name}`]);
+            await t.db.query('alter table leagues enable trigger leagues_pool_limit');
+            await t.db.query('select live_draft_begin($1)', [league.id]);
+        };
+
+        it('aren’t on a gymnast wheel, unless nobody else is left', async () => {
+            await small('gymnast');
+            const first = (await spin(host, 0)).picks[0][1];
+            const second = (await spin(b.player, 1)).picks[1][1];
+            expect([first, second].sort((p, q) => p - q)).toEqual(ids.slice(0, 2));
+            expect((await spins()).map((s: any) => s.choices)).toEqual([2, 1]);
+            expect((await spin(b.player, 2)).spin.choices).toBe(all.length - 2);
+        });
+
+        it('can be picked by you when the wheel lands on their school, but the site picks someone else while it can', async () => {
+            await small('school');
+            await call(host, 'save_draft_list', a.id, [ids[2], ids[6], ids[1], ids[0]]);
+            await spin(host, 0);
+            await timeOut();
+            expect(await roster(t.db, a)).toEqual([ids[1]]);
+            await spin(b.player, 1);
+            await expect(pick(b.player, 1, ids[1])).rejects.toThrow(/already taken/);
+            expect((await pick(b.player, 1, ids[3])).picks[1]).toEqual([b.id, ids[3], false]);
+            await spin(b.player, 2);
+            expect((await pick(b.player, 2, ids[6])).picks).toHaveLength(3);
+            // Only one of them is left who isn't hurt, and the site takes her.
+            await spin(host, 3);
+            await timeOut();
+            expect(await roster(t.db, a)).toContain(ids[0]);
+        });
+
+        it('come and go during the draft, and nobody leaves a team', async () => {
+            await small('gymnast');
+            await spin(host, 0);
+            const [mine] = await roster(t.db, a);
+            await t.db.query(`update gymnasts set injury_status = 'long_term' where id = $1`, [mine]);
+            await t.db.query(`update gymnasts set injury_status = 'healthy' where id = $1`, [ids[2]]);
+            await t.db.query('update gymnasts set floor_avg = 9.5 where id = $1', [ids[5]]);
+            expect((await spin(b.player, 1)).spin.choices).toBe(3);
+            expect(await roster(t.db, a)).toEqual([mine]);
+        });
+
+        it('don’t count toward a draft pool that’s big enough for a gymnast wheel', async () => {
+            const pool_limit = `school:${x.short_name}`;
+            await expect(setUp('gymnast', { pool_limit, wheel_ready_only: true }, false)).rejects.toThrow('That leaves 2 in this draft pool, and 2 teams of 5 need 10.');
+            await setUp(null, { pool_limit }, false);
+            // At a school you can pick anyone, so nothing is too small for that one.
+            expect((await call(host, 'wheel_settings', league.id, 'school')).wheel_ready).toBe(true);
+            await expect(call(host, 'wheel_settings', league.id, 'gymnast', true)).rejects.toThrow('That leaves 2 in this draft pool');
+            expect((await call(host, 'wheel_settings', league.id, 'gymnast')).wheel_ready).toBe(false);
+            await expect(call(host, 'wheel_settings', league.id, 'gymnast', true)).rejects.toThrow('That leaves 2 in this draft pool');
+            await call(host, 'wheel_settings', league.id, null);
+            expect((await call(host, 'wheel_settings', league.id, 'gymnast')).wheel_ready).toBe(false);
+            await setUp('gymnast', { wheel_ready_only: true }, false);
+            await expect(call(host, 'update_league_settings', league.id, { pool_limit })).rejects.toThrow('That leaves 2 in this draft pool');
+            await expect(call(host, 'update_league_settings', league.id, { pool_limit: 'one_per_school' })).resolves.toBeDefined();
+            await t.db.query('alter table leagues disable trigger leagues_pool_limit');
+            await t.db.query('update leagues set pool_limit = $2 where id = $1', [league.id, pool_limit]);
+            await t.db.query('alter table leagues enable trigger leagues_pool_limit');
+            await expect(call(host, 'live_draft_start', league.id)).rejects.toThrow('That leaves 2 in this draft pool');
+            await setUp('school', { pool_limit, wheel_ready_only: true });
+        });
+
+        it('get a turn a new spin when they’re all that’s left at a school, and others still have someone', async () => {
+            await setUp('school', { wheel_ready_only: true, slow_draft: true }, false);
+            await t.db.query('select live_draft_begin($1)', [league.id]);
+            await t.db.query('insert into live_draft_spins (league_id, n, league_member_id, ncaa_team_id, choices) values ($1, 0, $2, $3, 1)', [league.id, a.id, x.id]);
+            expect((await spin(host, 0)).spin.school).toBe(Number(x.id));
+            await t.db.query(`update gymnasts set injury_status = 'short_term' where id = any ($1)`, [ids]);
+            expect((await spin(host, 0)).spin.school).not.toBe(Number(x.id));
+        });
+
+        it('are in when the league doesn’t leave them out, apart from the ones out for the season', async () => {
+            await small('gymnast', null);
+            expect((await spin(host, 0)).spin.choices).toBe(all.length - 1);
+            await small('school', null);
+            await spin(host, 0);
+            expect((await pick(host, 0, ids[3])).picks).toEqual([[a.id, ids[3], false]]);
+        });
+
+        it('are drafted as usual without a wheel', async () => {
+            await setUp(null, { pool_limit: `school:${x.short_name}` });
+            expect((await pick(host, 0, ids[6])).picks).toEqual([[a.id, ids[6], false]]);
+        });
+
+        it('the site leaves out the same people', async () => {
+            const { rows } = await t.db.query('select id, class_year as "classYear", injury_status as "injuryStatus", json_build_object(\'vault\', vault_avg, \'bars\', bars_avg, \'beam\', beam_avg, \'floor\', floor_avg) as "eventAverages", wheel_sits_out(g) as out from gymnasts g');
+            expect(rows.filter((g: any) => g.out).length).toBeGreaterThan(3);
+            for (const g of rows) expect(sitsOut(g), g.id).toBe(g.out);
+        });
     });
 
     it('every school has the same chance', async () => {
@@ -242,6 +343,33 @@ describe('choosing a wheel', () => {
         // Nothing that says who's on autopick.
         expect(Object.keys(seen.spin).sort()).toEqual(['ago', 'choices', 'gymnast', 'n', 'options', 'school', 'team']);
     });
+});
+
+it('a new wheel starts with Division I and without them, and the host can change both until the start', async () => {
+    await setUp(null, {}, false);
+    const now = async () => (await t.db.query('select draft_wheel, wheel_ready_only, pool_limit from leagues where id = $1', [league.id])).rows[0];
+    expect(await call(host, 'wheel_settings', league.id, 'school')).toMatchObject({ wheel: 'school', wheel_ready: true });
+    expect(await now()).toEqual({ draft_wheel: 'school', wheel_ready_only: true, pool_limit: 'division:I' });
+    await call(host, 'wheel_settings', league.id, 'school', false);
+    await call(host, 'update_league_settings', league.id, { pool_limit: '' });
+    // Another wheel keeps what the host chose.
+    await call(host, 'wheel_settings', league.id, 'gymnast');
+    expect(await now()).toEqual({ draft_wheel: 'gymnast', wheel_ready_only: false, pool_limit: null });
+    expect((await t.db.query(`select changes from league_transactions where league_id = $1 and kind = 'rules' order by id`, [league.id])).rows.flatMap((r: any) => r.changes.map((c: any) => c.what))).toContain('wheel_ready_only');
+    await expect(call(b.player, 'wheel_settings', league.id, 'gymnast', true)).rejects.toThrow();
+    await call(host, 'wheel_settings', league.id, null);
+    expect(await now()).toMatchObject({ draft_wheel: null, wheel_ready_only: null });
+    await call(host, 'update_league_settings', league.id, { pool_limit: 'freshmen' });
+    await call(host, 'wheel_settings', league.id, 'school');
+    expect(await now()).toMatchObject({ pool_limit: 'freshmen' });
+    // Where there's no room for it, a new wheel starts without what doesn't fit.
+    await call(host, 'wheel_settings', league.id, null);
+    await call(host, 'update_league_settings', league.id, { pool_limit: '', roster_size: 48 });
+    await call(host, 'wheel_settings', league.id, 'school');
+    expect(await now()).toEqual({ draft_wheel: 'school', wheel_ready_only: true, pool_limit: null });
+    await call(host, 'update_league_settings', league.id, { roster_size: 5 });
+    await call(host, 'live_draft_start', league.id);
+    await expect(call(host, 'wheel_settings', league.id, 'school', false)).rejects.toThrow('already started');
 });
 
 it('in a slow draft the message says what they spun', async () => {

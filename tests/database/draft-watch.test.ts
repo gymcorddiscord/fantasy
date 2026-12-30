@@ -79,7 +79,7 @@ describe('watching', () => {
         await call(host, 'live_draft_pick', league.id, 0, 10);
         await call(bo, 'live_draft_set_autopick', league.id, true);
         const v = await call(fan, 'draft_watch', code);
-        expect(Object.keys(v).sort()).toEqual(['ends_at', 'from', 'league', 'mine', 'n', 'next_ms', 'now', 'order', 'paused_ms', 'people', 'phase', 'picks', 'random', 'rounds', 'seconds', 'slow', 'spin', 'start_at', 'teams', 'theme_ago', 'theme_order', 'undos', 'wheel']);
+        expect(Object.keys(v).sort()).toEqual(['ends_at', 'from', 'league', 'mine', 'n', 'next_ms', 'now', 'order', 'paused_ms', 'people', 'phase', 'picks', 'random', 'rounds', 'seconds', 'slow', 'spin', 'start_at', 'teams', 'theme_ago', 'theme_order', 'undos', 'wheel', 'wheel_ready']);
         expect(Object.keys(v.league).sort()).toEqual(['count_score', 'draft_wheel', 'format', 'hard_mode', 'name', 'pool_limit', 'round_themes', 'side_names', 'themes_spun', 'up_count']);
         for (const p of v.people) expect(Object.keys(p).sort()).toEqual(['color1', 'color2', 'group', 'id', 'name']);
         expect(v.people.map((p: any) => p.name)).toEqual([host.name, bo.name]);

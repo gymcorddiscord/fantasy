@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Gymnast, NcaaTeam } from '../lib/api';
 import { schoolLogoSrc } from '../lib/schoolLogo';
 import { still, TURN_MS, type SpinShow } from '../lib/wheel';
@@ -18,7 +18,8 @@ export const gymnastItem = (g: Gymnast): WheelItem => ({ id: g.id, label: `${g.f
 
 /** More schools than this and their logos get too small, so only the part by the arrow shows, with names. */
 const WHOLE_WHEEL = 16;
-const EASE = 'cubic-bezier(0.12, 0.7, 0.12, 1)';
+/** Gentle on purpose: it never turns fast, for people who get dizzy from movement. Nothing turns at all with reduced motion on. */
+const EASE = 'cubic-bezier(0.3, 0.4, 0.2, 1)';
 const xy = (deg: number, r: number) => [Math.sin((deg * Math.PI) / 180) * r, -Math.cos((deg * Math.PI) / 180) * r];
 const slicePath = (mid: number, width: number, r: number) => {
     const [x1, y1] = xy(mid - width / 2, r);
@@ -76,6 +77,35 @@ export function SpinWheel({ items, kind, show, busy, onSpin }: { items: WheelIte
     );
 }
 
+/**
+ * Someone else's spin, for everyone in the room and in spec mode. It comes above the page, so it stays away from anyone who has
+ * scrolled down, is typing or has reduced motion on: the news on top tells them. `top` is whether the page is still at its top.
+ */
+export function WatchWheel({ items, kind, show, top }: { items: WheelItem[]; kind: 'schools' | 'gymnasts' | 'themes'; show: SpinShow | null; top: boolean }) {
+    const [here, setHere] = useState<{ from: number; on: boolean } | null>(null);
+    if (show && here?.from !== show.from) setHere({ from: show.from, on: top && !still() && !document.activeElement?.matches('input, textarea') });
+    const open = Boolean(show && here?.from === show.from && here.on);
+    const box = useRef<HTMLDivElement>(null);
+    // Safari doesn't keep its place when something above goes away, so a page scrolled past the wheel would jump.
+    useLayoutEffect(() => {
+        const el = box.current;
+        if (!open || !el || CSS.supports('overflow-anchor', 'auto')) return;
+        let height = 0;
+        const look = () => (height = el.getBoundingClientRect().bottom < 0 ? el.offsetHeight : 0);
+        window.addEventListener('scroll', look, { passive: true });
+        return () => {
+            window.removeEventListener('scroll', look);
+            if (height > 0) window.scrollBy(0, -height);
+        };
+    }, [open]);
+    if (!open) return null;
+    return (
+        <div ref={box} className="sw-watch">
+            <SpinWheel items={items} kind={kind} show={show} />
+        </div>
+    );
+}
+
 interface FaceProps {
     items: WheelItem[];
     /** Where the winner is in `items`, or -1. */
@@ -89,7 +119,7 @@ function WholeWheel({ items, won, show, label }: FaceProps) {
     const R = 150;
     const slice = 360 / items.length;
     const logo = Math.min(48, (2 * Math.PI * 112 * slice) / 360 - 8);
-    const wheel = useTurn(won < 0 || !show ? null : 360 * 6 - (won + nudge(show)) * slice, show);
+    const wheel = useTurn(won < 0 || !show ? null : 360 * 3 - (won + nudge(show)) * slice, show);
     return (
         <svg viewBox="-160 -168 320 332" role="img" aria-label={label}>
             <g ref={wheel} className={`sw__wheel${show?.landed ? ' sw__wheel--landed' : ''}`}>
@@ -107,39 +137,39 @@ function WholeWheel({ items, won, show, label }: FaceProps) {
     );
 }
 
-/** Degrees for each name in the close-up, and how many go by in a spin. All of them fit once around. */
-const STEP = 4.1;
-const PASS = 66;
-const SHOWN = 10;
+/** Times around before it stops, plus the way to wherever she is on it. */
+const LAPS = 2;
+/** How many names fit around a big wheel and can still be read. */
+const MOST = 87;
 /** Longer themes would run off the wheel on the left. */
 const THEME_SHOWN = 28;
 
-/** The part of a big wheel by the arrow, close enough to read the names as they go by. */
+/** The part of a big wheel by the arrow, close enough to read the names as it slows down. */
 function CloseWheel({ items, won, show, label }: FaceProps) {
     const R = 470;
-    // Names go by in a mixed order that stays put until the next turn.
-    const strip = useMemo(() => {
+    // Names go around in a mixed order that stays put until the next turn. Every school has the same number of places. Hundreds of gymnasts don't fit, so that's some of them.
+    const ring = useMemo(() => {
         const mixed = mix(items);
-        return Array.from({ length: PASS + 2 * SHOWN + 1 }, (_, k) => mixed[k % mixed.length]);
+        return items.length > MOST ? mixed.slice(0, MOST) : Array.from({ length: Math.ceil(MOST / 2 / items.length) * items.length }, (_, k) => mixed[k % mixed.length]);
     }, [items]);
-    const wheel = useTurn(won < 0 || !show ? null : -(PASS + nudge(show)) * STEP, show);
-    const row = [...strip];
-    const end = PASS + SHOWN;
-    if (won >= 0) {
-        // The winner waits where the wheel will stop. Whoever was there takes any place she had close by.
-        for (let k = end - SHOWN; k < row.length; k++) if (row[k].id === items[won].id) row[k] = strip[end];
+    const step = 360 / ring.length;
+    let end = won < 0 ? -1 : ring.findIndex((x) => x.id === items[won].id);
+    const row = [...ring];
+    if (won >= 0 && end < 0) {
+        // The winner gets a place on the far side, where nobody sees her come in.
+        end = Math.floor(row.length / 2);
         row[end] = items[won];
     }
+    const wheel = useTurn(won < 0 || !show ? null : -(LAPS * 360 + (end + nudge(show)) * step), show);
     return (
         <svg viewBox="0 0 328 330" role="img" aria-label={label}>
             <g transform="translate(-166 165)">
                 <g ref={wheel} className={`sw__wheel${show?.landed ? ' sw__wheel--landed' : ''}`}>
                     {row.map((x, k) => {
-                        const i = k - SHOWN;
                         return (
                             <g key={k} className={`sw__slice${k % 2 ? ' sw__slice--odd' : ''}${show?.landed && k === end ? ' sw__slice--won' : ''}`}>
-                                <path d={slicePath(90 + i * STEP, STEP, R)} />
-                                <g transform={`rotate(${i * STEP})`} className="sw__who">
+                                <path d={slicePath(90 + k * step, step, R)} />
+                                <g transform={`rotate(${k * step})`} className="sw__who">
                                     {x.team?.logoUrl && <image href={schoolLogoSrc(x.team.logoUrl)} x={R - 34} y={-12} width={24} height={24} />}
                                     <text x={x.team ? R - 42 : R - 20} y={5} textAnchor="end">
                                         {x.team || x.label.length <= THEME_SHOWN ? x.label : `${x.label.slice(0, THEME_SHOWN - 1).trimEnd()}…`}

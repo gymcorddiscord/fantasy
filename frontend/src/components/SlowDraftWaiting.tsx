@@ -133,7 +133,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
 }
 
 /** Shown once per person, and again from "How it works". */
-export function SlowDraftGuide({ wheel, mixed, spun, title, startAt, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; seconds: number; wheel?: Wheel | null; mixed?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
+export function SlowDraftGuide({ wheel, mixed, readyOnly, spun, title, startAt, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; seconds: number; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
@@ -145,7 +145,7 @@ export function SlowDraftGuide({ wheel, mixed, spun, title, startAt, seconds, on
         >
             <ol className="dw-guide">
                 {spun !== null && <ThemeStep spun={spun} />}
-                {wheel && <WheelStep wheel={wheel} mixed={mixed} />}
+                {wheel && <WheelStep wheel={wheel} mixed={mixed} readyOnly={readyOnly} />}
                 {wheel !== 'gymnast' && <li>
                     <DraftIcon name="bookmark" size={24} />
                     <div>

@@ -19,7 +19,11 @@
 .sw__spin:disabled, .sw__spin--quiet { background: var(--bg-2); color: var(--text-secondary); cursor: default; }
 .sw__box--close .sw__spin { left: 14%; top: 50%; width: 22%; }
 .sw-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; padding-bottom: 12px; }
-.sw-mini { flex: none; vertical-align: middle; animation: sw-mini 0.9s linear infinite; }
+.sw-watch { animation: sw-fade 0.25s ease-out; }
+@keyframes sw-fade { from { opacity: 0; } }
+.sw-mini { flex: none; vertical-align: middle; animation: sw-mini 2.4s linear infinite; }
+/* One wheel at a time: the small one is for when the big one isn't on the screen. */
+body:has(:not([hidden]) > .sw) .sw-mini { display: none; }
 .sw-mini path { fill: var(--bg-2); stroke: var(--text-secondary); stroke-width: 0.6; }
 .sw-mini .sw-mini__odd { fill: var(--text-secondary); }
 .sw-mini circle { fill: none; stroke: var(--text-secondary); stroke-width: 1.4; }

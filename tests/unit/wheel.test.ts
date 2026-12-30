@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { draftReducer, SPIN_EXTRA_MS, type DraftState } from '../../frontend/src/lib/liveDraft';
-import { practiceSpin } from '../../frontend/src/lib/wheel';
+import { checkPool, forWheel, inPool, poolWords } from '../../frontend/src/lib/draftPool';
+import { practiceSpin, sitsOut } from '../../frontend/src/lib/wheel';
 import { announcement, draftReminder, type LeagueState } from '../../supabase/functions/discord-league/message.ts';
 
 const team = (id: number) => ({ id, name: `Team ${id}`, color1: '#000', color2: '#fff' });
 const state = (wheel: 'school' | 'gymnast'): DraftState =>
     ({ phase: 'live', teams: [team(1), team(2)], order: 'snake', random: false, rounds: 3, seconds: 60, wheel, spin: null, picks: [], endsAt: 100_000, pausedMs: null, list: [], autopick: false }) as unknown as DraftState;
-const gym = (id: number, school: number) => ({ id, firstName: 'G', lastName: String(id), team: { id: school, shortName: `S${school}` } }) as any;
+const NO_SCORES = { vault: null, bars: null, beam: null, floor: null };
+const gym = (id: number, school: number, more = {}) => ({ id, firstName: 'G', lastName: String(id), classYear: 'JR', injuryStatus: 'healthy', eventAverages: { ...NO_SCORES, beam: 9.8 }, events: {}, team: { id: school, shortName: `S${school}` }, ...more }) as any;
 const spin = (n: number, gymnastId: number | null) => ({ type: 'spin' as const, spin: { n, teamId: 1, schoolId: 5, gymnastId, options: [5], at: 0 } as any, auto: false, at: 40_000 });
 
 describe('a spin', () => {
@@ -29,11 +31,44 @@ describe('a spin', () => {
     });
     it('in practice only lands on who is left', () => {
         for (let i = 0; i < 50; i++) {
-            const s = practiceSpin('gymnast', 0, 1, [gym(1, 5), gym(2, 6)])!;
+            const s = practiceSpin('gymnast', 0, 1, [gym(1, 5), gym(2, 6)], true)!;
             expect([[1, 5], [2, 6]]).toContainEqual([s.gymnastId, s.schoolId]);
-            expect(practiceSpin('school', 0, 1, [gym(1, 5)])).toMatchObject({ schoolId: 5, gymnastId: null });
+            expect(practiceSpin('school', 0, 1, [gym(1, 5)], true)).toMatchObject({ schoolId: 5, gymnastId: null });
         }
-        expect(practiceSpin('school', 0, 1, [])).toBeNull();
+        expect(practiceSpin('school', 0, 1, [], true)).toBeNull();
+    });
+});
+
+describe('who sits out', () => {
+    const hurt = gym(1, 5, { injuryStatus: 'short_term' });
+    const idle = gym(2, 5, { eventAverages: NO_SCORES });
+    it('is anyone injured, and anyone but a freshman without a score from last season', () => {
+        expect([hurt, gym(1, 5, { injuryStatus: 'long_term' }), idle, gym(3, 5, { classYear: 'R-SO', eventAverages: NO_SCORES }), gym(4, 5, { classYear: 'FR', injuryStatus: 'short_term' })].map(sitsOut)).toEqual([true, true, true, true, true]);
+        expect([gym(1, 5), gym(1, 5, { injuryStatus: null }), gym(5, 5, { classYear: 'FR', eventAverages: NO_SCORES }), gym(6, 5, { classYear: 'R-FR', eventAverages: NO_SCORES })].map(sitsOut)).toEqual([false, false, false, false]);
+    });
+    it('never comes up in practice while someone else is left', () => {
+        for (let i = 0; i < 30; i++) {
+            expect(practiceSpin('gymnast', 0, 1, [hurt, idle, gym(9, 6)], true)!.gymnastId).toBe(9);
+            expect(practiceSpin('school', 0, 1, [hurt, idle, gym(9, 6)], true)!.options).toEqual([6]);
+        }
+        expect(practiceSpin('gymnast', 0, 1, [hurt], true)!.gymnastId).toBe(1);
+        // The host lets them in: only anyone out for the season stays off.
+        expect(practiceSpin('gymnast', 0, 1, [hurt, idle, gym(1, 5, { injuryStatus: 'long_term' })], false)!.choices).toBe(2);
+    });
+    it('isn’t in the pool of a league with a wheel, which says so', () => {
+        expect(forWheel('freshmen', false)).toBe('freshmen');
+        expect(forWheel(null, false)).toBeNull();
+        expect(forWheel(forWheel(null, true), 'school')).toBe('ready');
+        expect([hurt, idle, gym(9, 6)].map((g) => inPool(g, forWheel(null, true)))).toEqual([false, false, true]);
+        expect(poolWords(forWheel(null, true))).toBe('everyone except injured gymnasts and anyone who sat out 2026');
+        expect(poolWords(forWheel('conference:SEC', true))).toBe('SEC only, minus injured gymnasts and anyone who sat out 2026');
+        expect(poolWords(forWheel('freshmen', true))).toBe('freshmen only, minus injured gymnasts');
+    });
+    it('makes a small pool smaller', () => {
+        const pool = [hurt, idle, ...Array.from({ length: 9 }, (_, i) => gym(10 + i, 5))];
+        const league = { rosterSize: 5, countScore: 1, teams: 2 };
+        expect(checkPool('school:S5', pool, league).ok).toBe(true);
+        expect(checkPool(forWheel('school:S5', true), pool, league)).toMatchObject({ ok: false, text: 'There are only 9 S5 gymnasts left without injured gymnasts and anyone who sat out 2026, and 2 teams of 5 need 10.' });
     });
 });
 

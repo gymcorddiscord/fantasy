@@ -8,7 +8,7 @@ import { justYou } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, lockDayTime } from '../lib/season';
 import { slowDraft } from '../lib/slowDraft';
-import { missedTurn, WHEEL_RULE } from '../lib/wheel';
+import { missedTurn, readyOnly, WHEEL_LEAVES_OUT, WHEEL_RULE } from '../lib/wheel';
 import { fetchDisplayName, fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { LeagueBadge } from '../components/LeagueBadge';
 import { TeamBadge } from '../components/TeamBadge';
@@ -56,7 +56,7 @@ function howDrafted(league: League, alreadyDrafted = false): string {
     if (league.draftStyle === 'autodraft') return `Autodraft. The site ${done ? 'picked' : 'picks'} for every team from the players' draft lists${order}.`;
     const wheel = league.draftWheel;
     if (wheel && done) return `${league.slowDraft ? 'Slow' : 'Live'} wheelie draft. Teams took turns spinning a wheel ${wheel === 'school' ? 'for a school and picking someone from there' : 'for their gymnasts'}${order}.`;
-    if (wheel) return `${league.slowDraft ? 'Slow' : 'Live'} wheelie draft. ${WHEEL_RULE[wheel]} Teams take turns on this site${order}. ${league.slowDraft ? `${slowDraft(wheel)} The clock runs day and night.` : `If your time runs out, ${missedTurn(wheel)}.`}`;
+    if (wheel) return `${league.slowDraft ? 'Slow' : 'Live'} wheelie draft. ${WHEEL_RULE[wheel]} ${readyOnly(league) ? `${WHEEL_LEAVES_OUT} ` : ''}Teams take turns on this site${order}. ${league.slowDraft ? `${slowDraft(wheel)} The clock runs day and night.` : `If your time runs out, ${missedTurn(wheel)}.`}`;
     if (league.slowDraft && done) return `Slow draft. Teams took turns picking on Gymcord Fantasy over several days${order}.`;
     if (league.slowDraft) return `Slow draft on Gymcord Fantasy${order}. ${slowDraft()} The clock runs day and night.`;
     if (league.draftStyle === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.${done ? '' : " If a team's time runs out, it gets the top gymnast left on its draft list."}`;
