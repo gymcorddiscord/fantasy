@@ -201,10 +201,10 @@ describe('a wheel for the theme', () => {
         const view = await spinTheme(host, 0);
         expect(view.theme_order).toHaveLength(1);
         expect(view.theme_ago).toBeLessThan(3000);
-        expect(+(await draft()).turn_ends_at - before).toBe(6000);
+        expect(+(await draft()).turn_ends_at - before).toBe(7000);
         const taps = await t.together(Array.from({ length: 5 }, () => ({ who: host, sql: 'select live_draft_spin_theme($1, 0) v', params: [league.id] })));
         for (const x of taps) expect(x.status === 'fulfilled' && x.value.rows[0].v.theme_order).toEqual(view.theme_order);
-        expect(+(await draft()).turn_ends_at - before).toBe(6000);
+        expect(+(await draft()).turn_ends_at - before).toBe(7000);
         for (let n = 0; n < 10; n++) {
             const who = [0, 3, 4, 7, 8].includes(n) ? host : b.player;
             const { theme_order } = await spinTheme(who, n);
@@ -250,7 +250,7 @@ describe('with a wheel for schools or gymnasts', () => {
         const schools = (await t.db.query(`select id from ncaa_teams where conference = 'Conference 1' order by short_name`)).rows.map((r: any) => Number(r.id));
         const v = await spin(host, 0);
         expect(v).toMatchObject({ wheel: 'school' });
-        expect(v.spin.options).toEqual(schools);
+        expect([...v.spin.options].sort((x: number, y: number) => x - y)).toEqual([...schools].sort((x: any, y: any) => x - y));
         await pick(host, 0, v.spin.school);
         await pick(b.player, 1, (await spin(b.player, 1)).spin.school + 20);
         await expect(pick(b.player, 2, 2)).rejects.toThrow('The wheel picks');

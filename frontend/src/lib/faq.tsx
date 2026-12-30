@@ -240,7 +240,10 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                           <strong>gymnast wheel</strong> gives you a gymnast, and she joins your team.
                                       </p>
                                       <p>
-                                          Only gymnasts in your league’s draft pool are on the wheel. A new wheelie league starts with Division I. The league host can choose others, like just the Big Ten, until the draft starts. Every school or gymnast on the wheel has the same chance.
+                                          Only gymnasts in your league’s draft pool are on the wheel. A new wheelie league starts with Division I. The league host can choose others, like just the Big Ten, until the draft starts.
+                                      </p>
+                                      <p>
+                                          On your turn, hold the button to turn the wheel, and let go to send it off. Your timing picks a spot, and then luck moves it up to 20 places either way, or fewer on a small wheel. You can aim for one school, but it rarely works. The order is shuffled at every spin, so every school or gymnast has the same chance until you press. It lets go by itself after 8 seconds, and holding doesn’t use up your time. If you’d rather keep the wheel still, tick <strong>Less motion</strong> under it.
                                       </p>
                                       <p>
                                           When the wheel lands on a school, you can pick anyone left there, including gymnasts who are injured or sat out {AVERAGES_SEASON}. Sitting out means she was on a college roster but has no scores. The wheel skips a school if those are the only gymnasts left, unless every school is like that. If your time runs out, the site picks someone healthy who competed, or a healthy freshman, if it can.

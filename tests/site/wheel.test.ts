@@ -38,7 +38,7 @@ test('a school wheel: spin, see it land, then pick someone from that school', as
     await fitsAcross(jo);
     await shot(jo, 'watching');
     await shot(hana, 'turning');
-    await expect(top(hana).getByText(/^You spun /)).toBeVisible({ timeout: 10_000 });
+    await expect(top(hana).getByText(/^You spun /)).toBeVisible({ timeout: 15_000 });
     await shot(hana, 'landed');
     const { rows } = await db.query('select t.short_name from live_draft_spins s join ncaa_teams t on t.id = s.ncaa_team_id where league_id = $1', [league.id]);
     await expect(top(hana).getByText(`You spun ${rows[0].short_name}`)).toBeVisible();
@@ -63,7 +63,7 @@ test('a school wheel: spin, see it land, then pick someone from that school', as
 });
 
 test('a gymnast wheel: every spin puts someone on a team', async ({ visit, db }, info) => {
-    test.setTimeout(150_000);
+    test.setTimeout(240_000);
     const shot = (page: Page, name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-gymnast-${name}.png` });
     const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, roster_size: 5, draft_wheel: 'gymnast' });
     const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
@@ -85,13 +85,14 @@ test('a gymnast wheel: every spin puts someone on a team', async ({ visit, db },
             expect(await problems(page, 'Gymnast wheel')).toEqual([]);
             await shot(page, 'before');
         }
-        await spin(page).click();
+        // The spin before this one is still being shown.
+        await spin(page).click({ timeout: 20_000 });
         if (n === 0) {
             await expect(watching.locator('.ld-news')).toContainText('is spinning');
             await shot(watching, 'other');
             // Nobody hears who it is before the wheel has stopped.
             expect(await page.getByRole('status').filter({ hasText: 'The wheel landed on' }).count()).toBe(0);
-            await expect(page.getByRole('status').filter({ hasText: 'The wheel landed on' })).toHaveCount(1, { timeout: 10_000 });
+            await expect(page.getByRole('status').filter({ hasText: 'The wheel landed on' })).toHaveCount(1, { timeout: 15_000 });
             await shot(page, 'landed');
             const { rows } = await db.query('select g.first_name, g.last_name from live_draft_picks p join gymnasts g on g.id = p.gymnast_id where league_id = $1', [league.id]);
             await expect(top(page).getByText(`${rows[0].first_name} ${rows[0].last_name}`)).toBeVisible();
@@ -166,7 +167,7 @@ test('practice and the first-time guide have the wheel too', async ({ visit, db 
     if (await skip.isVisible()) await skip.click();
     await expect(spin(page)).toBeEnabled({ timeout: 30_000 });
     await spin(page).click();
-    await expect(top(page).getByText('Added to your team')).toBeVisible({ timeout: 15_000 });
+    await expect(top(page).getByText('Added to your team')).toBeVisible({ timeout: 20_000 });
 
     await seeTips(db, league.host.player, ['switcher-tour']);
     const again = await visit(`/leagues/${league.host.id}/draft-list`, league.host.player);
@@ -200,7 +201,7 @@ test('at the school the wheel lands on, you can pick someone who’s injured or 
         await page.getByRole('button', { name: 'Start draft' }).click();
         await page.getByRole('button', { name: 'Start now' }).click();
         await spin(page).click();
-        await expect(wheel(page)).toHaveCount(0, { timeout: 15_000 });
+        await expect(wheel(page)).toHaveCount(0, { timeout: 20_000 });
         const search = page.getByRole('searchbox').or(page.getByPlaceholder(/Search/)).first();
         for (const g of rows) {
             await search.fill(g.name);
@@ -240,7 +241,7 @@ test('someone in spec mode sees the spin', async ({ visit, db }, info) => {
     // Where it lands isn't on the page before it stops.
     await expect(fan.locator('.ld-news')).toContainText('is spinning');
     if (process.env.SHOTS) await fan.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-spec-watching.png` });
-    await expect(fan.locator('.ld-news')).toContainText('spun', { timeout: 10_000 });
+    await expect(fan.locator('.ld-news')).toContainText('spun', { timeout: 15_000 });
     await expect(wheel(fan)).toHaveCount(0);
     await fitsAcross(fan);
     if (process.env.SHOTS) await fan.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-spec.png` });

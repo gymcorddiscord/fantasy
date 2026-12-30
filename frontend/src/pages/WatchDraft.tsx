@@ -238,7 +238,7 @@ const TABS = [
 
 function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: WatchedDraft; everyone: Gymnast[] }) {
     // This page only asks now and then, so it hears about a spin late. The pick can be in already, and then it waits until the wheel has stopped.
-    const fresh = now.slow ? 75_000 : 15_000;
+    const fresh = now.slow ? 80_000 : 20_000;
     const show = useSpinShow(now.spin, true, fresh);
     const s = useMemo((): DraftState => (show && now.picks.length > show.spin.n ? { ...now, phase: 'live', picks: now.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : now), [now, show]);
     const wheel = wheelAt(s, s.picks.length);
@@ -307,6 +307,15 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
         const left = onWheel(pool.filter((g) => !taken.has(g.id)), ready);
         return [...left, ...everyone.filter((g) => g.id === show.spin.gymnastId && !left.includes(g))].map(gymnastItem);
     }, [show, everyone, pool, taken, ready]);
+    const wheelItemOf = useCallback(
+        (id: number) => {
+            if (show?.spin.gymnastId != null) return byId.has(id) ? gymnastItem(byId.get(id)!) : undefined;
+            const team = everyone.find((g) => g.team.id === id)?.team;
+            return team && schoolItem(team);
+        },
+        [show, byId, everyone]
+    );
+    const themeOf = useCallback((i: number) => themeItem(i, roundName(s.themes?.[i])), [s.themes]);
     const themeItems = useMemo(() => (themeShow ? themeShow.spin.options.map((i) => themeItem(i, roundName(s.themes?.[i]))) : []), [themeShow, s.themes]);
 
     const sheetTeam = sheet ? draftedBy.get(sheet.id) : undefined;
@@ -389,8 +398,8 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                 </div>
             </div>
             <div className="ld-panels">
-                <WatchWheel items={themeItems} kind="themes" show={themeShow} top={!small} />
-                {!themeShow && <WatchWheel items={wheelItems} kind={show?.spin.gymnastId != null ? 'gymnasts' : 'schools'} show={show} top={!small} />}
+                <WatchWheel items={themeItems} itemOf={themeOf} kind="themes" show={themeShow} top={!small} />
+                {!themeShow && <WatchWheel items={wheelItems} itemOf={wheelItemOf} kind={show?.spin.gymnastId != null ? 'gymnasts' : 'schools'} show={show} top={!small} />}
                 {tab === 'board' &&
                     (phone ? (
                         <>

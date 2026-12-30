@@ -27,7 +27,7 @@ export interface WatchedLeague {
     draft_wheel?: Wheel | null;
 }
 
-export interface WatchView extends Pick<DraftView, 'now' | 'phase' | 'teams' | 'order' | 'rounds' | 'seconds' | 'n' | 'undos' | 'ends_at' | 'paused_ms' | 'from' | 'wheel' | 'wheel_ready' | 'spin' | 'theme_order' | 'theme_ago'> {
+export interface WatchView extends Pick<DraftView, 'now' | 'phase' | 'teams' | 'order' | 'rounds' | 'seconds' | 'n' | 'undos' | 'ends_at' | 'paused_ms' | 'from' | 'wheel' | 'wheel_ready' | 'spin' | 'theme_order' | 'theme_ago' | 'theme_spin'> {
     random: boolean;
     slow: boolean;
     start_at: number | null;
@@ -187,7 +187,7 @@ export function useWatchedDraft(code: string): { draft: WatchedDraft | null; pro
                 themes,
                 themesSpun: view.league.themes_spun ?? false,
                 themeOrder: order,
-                themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams, order: view.order, themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms) : null,
+                themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams, order: view.order, themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms, view.theme_spin ?? undefined) : null,
                 readyOnly: view.wheel_ready,
                 spin: toSpin(view.spin, view.now, skew.current.ms),
                 picks: view.picks.map(([teamId, gymnastId]) => ({ teamId: teamId ?? 0, gymnastId: gymnastId ?? 0, auto: false })),
