@@ -76,6 +76,10 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 }
 @media (min-width: 641px) and (max-width: 720px) { .gds-m3-tab { padding: 9px 9px 9px 7px; gap: 6px; } }
 
+/* Pages without tabs, like the draft room, have a header of its own that isn't in the shell. Its menus go over
+   whatever is pinned on the page too: the same level as the shell, under pop-ups. */
+.app-header--authed > .gds-app-header { position: relative; z-index: 100; }
+
 /* ---- Phone menu: the shading wraps the icon and its word, and longer words get more room ---- */
 @media (max-width: 640px) {
     .gds-m3-tab { flex: 1 1 auto; padding: 5px 0 4px; }
@@ -107,6 +111,17 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 
 @media (min-width: 601px) {
     .gds-dialog, .gds-dialog:has(.dl, .dl-loading) { max-height: min(900px, calc(100dvh - var(--test-banner-h, 0px) - 32px)); }
+}
+/* The calendar takes room in the pop-up instead of floating over it, where the pop-up's edge cut it off. */
+.date-time { display: flex; min-width: 0; }
+.gds-dialog .gds-datetimepicker { display: flex; width: 100%; max-width: 420px; min-width: 0; }
+.gds-dialog .gds-datetimepicker__panel { position: static; box-sizing: border-box; width: 100%; box-shadow: none; }
+.gds-dialog .gds-datetimepicker__time .gds-segmented { flex: none; width: auto; }
+.gds-dialog .gds-datetimepicker__time .gds-segmented__item { flex: none; padding-inline: 12px; }
+@media (max-width: 600px) {
+    /* A little tighter, so the last day to draft fits under it at 360x700. */
+    .gds-dialog .gds-datetimepicker__panel { padding-block: 10px; }
+    .gds-dialog .gds-datetimepicker__time { margin-top: 8px; padding-top: 8px; }
 }
 /* The host's move shows one list at a time, so it's as wide as the other pickers. */
 .gds-dialog:has(.tr-move) { max-width: 640px; }

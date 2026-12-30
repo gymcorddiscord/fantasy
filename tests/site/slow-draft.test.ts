@@ -90,7 +90,9 @@ test('a slow draft without a channel tells the host, who can make one', async ({
     const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
     const asked = await bot(page);
-    await page.getByRole('button', { name: 'Make the channel' }).click();
+    const note = page.locator('.ld-slowno', { hasText: 'have a Discord channel yet' });
+    await fitsAcross(page);
+    await note.getByRole('button', { name: 'Make the channel' }).click();
     await expect.poll(() => asked).toEqual([{ action: 'channel', leagueId: league.id }]);
     const jo = await visit(`/leagues/${other.id}/draft`, other.player);
     await expect(jo.getByRole('heading', { name: 'Slow draft' })).toBeVisible();

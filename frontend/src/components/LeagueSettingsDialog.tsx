@@ -1,6 +1,7 @@
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiversOpenAt, waiverStartOptions } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
-import { Button, DateTimePicker, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { DateTimePicker } from './DateTimePicker';
 import { Dialog } from './Dialog';
 import { autodraftDeadline, formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
@@ -458,7 +459,7 @@ export function LeagueSettingsDialog({
                             <div className="ls-field">
                                 <DateTimePicker label={league.slowDraft ? 'Slow draft starts' : league.draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={draftAt} onChange={setDraftAt} />
                                 <p className={`cl-deadline${draftTooLate || draftInPast ? ' cl-deadline--error' : ''}`} role={draftTooLate || draftInPast ? 'alert' : undefined}>
-                                    {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(draftDeadline)}.
+                                    {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The draft has to be {league.slowDraft ? 'done ' : ''}by {formatLock(draftDeadline)}.
                                 </p>
                             </div>
                         )}

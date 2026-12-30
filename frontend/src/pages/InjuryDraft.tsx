@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, DateTimePicker, LoadingIndicator, TextField } from 'gymcord-design-system';
+import { Button, LoadingIndicator, TextField } from 'gymcord-design-system';
+import { DateTimePicker } from '../components/DateTimePicker';
 import { Dialog } from '../components/Dialog';
 import { MoreOptions } from '../components/MoreOptions';
 import { SchoolLogo } from '../components/SchoolLogo';

@@ -27,7 +27,6 @@ import {
     ClipboardTextIcon,
     ClockIcon,
     CopyIcon,
-    DateTimePicker,
     Dropdown,
     Heading,
     LockIcon,
@@ -37,6 +36,7 @@ import {
     Text,
     TextField
 } from 'gymcord-design-system';
+import { DateTimePicker } from '../components/DateTimePicker';
 import { Dialog } from '../components/Dialog';
 import { api, AVERAGES_SEASON, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverPriority } from '../lib/api';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
