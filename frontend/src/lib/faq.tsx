@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LIVE_DRAFTS } from './liveDraft';
 import { autodraftDeadline, formatLock, lockAt, lockDayTime, SeasonState } from './season';
-import { SLOW_DRAFT } from './slowDraft';
+import { LONGEST_TURN, SHORTEST_TURN, SLOW_DRAFT, turnLength } from './slowDraft';
 import { LIST_STATS } from './statMeanings';
 import { AVERAGES_SEASON } from './api';
 
@@ -288,10 +288,17 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                           {
                               q: 'How long do I get to pick in a slow draft?',
                               a: (
-                                  <p>
-                                      The site divides the time left before Week 1 by the picks left, so the draft always ends in time. When people pick quickly, the limit goes up for later picks. The bot reminds you halfway through your turn. If your time runs out, the site picks
-                                      the top gymnast left on your draft list. After three missed turns in a row, autopick turns on until you turn it off. The clock runs day and night, so keep your draft list up to date before you go to sleep.
-                                  </p>
+                                  <>
+                                      <p>
+                                          Your league host can set the limit, from {turnLength(SHORTEST_TURN)} to {turnLength(LONGEST_TURN)}, and change it during the draft. If they don’t, the site divides the time left before Week 1 by the picks left, and the limit goes up for later picks when people pick quickly.
+                                      </p>
+                                      <p>
+                                          The bot reminds you halfway through your turn. If your time runs out, the site picks the top gymnast left on your draft list. After three missed turns in a row, autopick turns on until you turn it off. The clock runs day and night, so keep your draft list up to date before you go to sleep.
+                                      </p>
+                                      <p>
+                                          Once a day, the bot says how quickly picks have to go to finish in time. If the draft isn’t done by {formatLock(autodraftDeadline(season.season))}, the site makes the rest of the picks from your draft lists. In a gymnast wheel draft, it spins for you.
+                                      </p>
+                                  </>
                               )
                           }
                       ]

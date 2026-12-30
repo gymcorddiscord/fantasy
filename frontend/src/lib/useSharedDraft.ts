@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftOrder } from './api';
-import { tellTurnNow } from './discord';
+import { syncDiscord, tellTurnNow } from './discord';
 import { themeSpin, type DraftState, type DraftTeam } from './liveDraft';
 import { wheelAt, type Round } from './roundThemes';
 import { pollWait } from './draftPolling';
@@ -75,6 +75,7 @@ export interface DraftView {
     /** Missing until the database step for slow drafts is applied. */
     slow?: boolean;
     finish_by?: number | null;
+    slow_seconds?: number | null;
     autopick: boolean;
     /** Before the start: the last time the league host canceled this draft. Missing until the database step for this is applied. */
     canceled?: CanceledDraft | null;
@@ -132,6 +133,8 @@ export interface DraftControls {
     setAutopick: (on: boolean) => void;
     /** Host, before a real draft: slow or ordinary. */
     slowSettings?: (patch: { slow: boolean }) => void;
+    /** Host, slow drafts: seconds for each pick, or null to let the site work it out. True once it's saved. */
+    setTurnTime?: (seconds: number | null) => Promise<boolean>;
 }
 
 /** Applies a reply to what we already have, or returns null if we've seen a newer one. */
@@ -426,6 +429,7 @@ export function useSharedDraft({
             seconds: view.seconds,
             slow: view.slow ?? false,
             finishBy: view.finish_by ?? null,
+            ownSeconds: view.slow_seconds,
             // During the draft, the database says what's on this turn's wheel. The rounds' own wheels are in the themes.
             wheel: league.themes && view.phase === 'live' ? league.draftWheel : view.wheel,
             themes: league.themes,
@@ -494,6 +498,11 @@ export function useSharedDraft({
         watched: view?.watch,
         setList,
         slowSettings: (p) => void act('slow_draft_settings', { p_slow: p.slow }, false),
+        setTurnTime: async (seconds) => {
+            const saved = await act('slow_draft_time', { p_seconds: seconds }, false);
+            if (saved) syncDiscord(leagueId); // the league's rules on Discord say the limit
+            return saved;
+        },
         // The list goes first: turning autopick on can use it seconds later.
         setAutopick: (on) => void saveList().then(() => act('live_draft_set_autopick', { p_on: on }))
     };

@@ -207,6 +207,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     title={joined && guide === 'first' ? `You're in ${league.name}` : 'How the slow draft works'}
                     startAt={startAt === null ? null : new Date(startAt)}
                     seconds={pickTime?.seconds ?? draft.s.seconds}
+                    own={draft.s.ownSeconds != null}
                     {...guideWheel({ wheel, themes })}
                     spun={themes ? Boolean(league.themesSpun) : null}
                     readyOnly={draft.s.readyOnly}

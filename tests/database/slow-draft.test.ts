@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { slowSeconds } from '../../frontend/src/lib/slowDraft';
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
@@ -48,6 +49,198 @@ describe('time for each pick', () => {
         }
         expect(before).toBeGreaterThan(3 * 3600);
     });
+});
+
+describe('a league with its own time for each pick', () => {
+    it('gives every pick that time, also in later rounds, and reminds halfway', async () => {
+        await setUp({ slow_seconds: 12 * 3600 });
+        await job();
+        await call(host, 'live_draft_pick', league.id, 0, 20);
+        expect((await draft()).seconds).toBe(12 * 3600);
+        for (let n = 1; n < 9; n++) await call(host, 'live_draft_pick', league.id, n, 20 + n);
+        const d = await draft();
+        expect(d.seconds).toBe(12 * 3600);
+        expect(Math.round((d.turn_ends_at - Date.parse(START)) / 60_000)).toBe(12 * 60);
+        await say();
+        await at(5.9);
+        expect(await say()).toBeNull();
+        await at(6.1);
+        expect(await say()).toMatchObject({ kind: 'reminder' });
+        expect(await say()).toBeNull();
+    });
+
+    it('takes 10 minutes to 12 hours, in whole minutes', async () => {
+        for (const bad of [0, 599, 601, 43_260]) await expect(t.db.query('update leagues set slow_seconds = $1 where id = $2', [bad, league.id])).rejects.toThrow(/slow_seconds/);
+        for (const good of [600, 43_200, null]) await t.db.query('update leagues set slow_seconds = $1 where id = $2', [good, league.id]);
+    });
+});
+
+describe('the host changes the time', () => {
+    const end = async () => +(await draft()).turn_ends_at;
+
+    it('before the draft, and back to the worked out time', async () => {
+        expect(await call(host, 'slow_draft_time', league.id, 4 * 3600)).toMatchObject({ slow_seconds: 4 * 3600, seconds: 4 * 3600 });
+        expect((await t.value('select discord_league_state($1)', [league.id]) as any).slow.seconds).toBe(4 * 3600);
+        expect(await call(host, 'slow_draft_time', league.id, null)).toMatchObject({ slow_seconds: null, seconds: 3 * 3600 });
+    });
+
+    it('during it: more time counts right away, less time starts with the next pick', async () => {
+        await job(); // 3 hours each
+        const first = await end();
+        await at(1);
+        await call(host, 'slow_draft_time', league.id, 6 * 3600);
+        expect((await end()) - first).toBe(3 * HOUR); // 6 hours from when the turn began
+        await call(host, 'slow_draft_time', league.id, 1800);
+        expect((await end()) - first).toBe(3 * HOUR);
+        // Going back and forth never adds up to more than a whole turn from now.
+        await call(host, 'slow_draft_time', league.id, 6 * 3600);
+        expect((await end()) - Date.parse(START)).toBeLessThan(7.01 * HOUR);
+        await call(host, 'slow_draft_time', league.id, 1800);
+        await call(host, 'live_draft_pick', league.id, 0, 20);
+        expect(Math.round(((await end()) - Date.parse(START)) / HOUR * 10)).toBe(15);
+    });
+
+    it('a paused draft gets the extra time too', async () => {
+        await job();
+        await call(host, 'live_draft_pause', league.id, true);
+        await call(host, 'slow_draft_time', league.id, 5 * 3600);
+        expect(Math.round((await draft()).paused_ms / HOUR)).toBe(5);
+        await call(host, 'live_draft_pause', league.id, false);
+        expect(Math.round(((await end()) - Date.parse(START)) / HOUR)).toBe(5);
+    });
+
+    it('only the host, only a slow draft, only 10 minutes to 12 hours, and it’s in the league history', async () => {
+        await expect(call(teams[1].player, 'slow_draft_time', league.id, 3600)).rejects.toThrow(/league host/);
+        await expect(t.as(null, 'select slow_draft_time($1, 3600)', [league.id])).rejects.toThrow(/permission/);
+        for (const bad of [0, -60, 599, 630, 43_260, 2_147_483_640]) await expect(call(host, 'slow_draft_time', league.id, bad)).rejects.toThrow(/10 minutes to 12 hours/);
+        await call(host, 'slow_draft_time', league.id, 3600);
+        expect(JSON.stringify((await t.db.query('select changes from league_transactions where league_id = $1', [league.id])).rows)).toContain('slow_seconds');
+        await call(host, 'slow_draft_settings', league.id, false);
+        await expect(call(host, 'slow_draft_time', league.id, 7200)).rejects.toThrow(/slow draft/);
+    });
+});
+
+describe('the deadline', () => {
+    const DEADLINE = '2027-01-07T17:00:00Z';
+
+    for (const wheel of [null, 'school', 'gymnast']) it(`the site picks the rest at once, from draft lists first (wheel: ${wheel})`, async () => {
+        await setUp({ slow_seconds: 12 * 3600, draft_wheel: wheel, roster_size: 10 });
+        await t.setNow('2027-01-07T10:00:00Z');
+        await t.db.query('update leagues set autodraft_start_at = now() where id = $1', [league.id]);
+        await job();
+        expect(new Date((await draft()).turn_ends_at).toISOString()).toBe('2027-01-07T17:00:00.000Z'); // not 12 hours
+        const wants: number[] = wheel ? [] : [61, 62, 63];
+        const up = Number(await t.value('select live_draft_team(d, d.n) from live_drafts d where league_id = $1', [league.id]));
+        if (!wheel) await t.db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, row_number() over () from unnest($2::bigint[]) g', [up, wants]);
+        await at(-0.01, DEADLINE);
+        await job();
+        expect((await draft()).n).toBe(0);
+        await at(0.01, DEADLINE);
+        await job();
+        const d = await draft();
+        expect(d).toMatchObject({ phase: 'done', n: 40 });
+        const got = (await t.db.query('select gymnast_id from live_draft_picks where league_id = $1 and league_member_id = $2 order by n', [league.id, up])).rows.map((r: any) => Number(r.gymnast_id));
+        expect(got.slice(0, wants.length)).toEqual(wants);
+        expect(await say()).toMatchObject({ kind: 'done', over_deadline: true });
+    });
+
+    it('a turn cut short by it gets its reminder in the last hour, not right away', async () => {
+        await setUp({ slow_seconds: 12 * 3600, autodraft_start_at: DEADLINE, roster_size: 5 });
+        await at(-5, DEADLINE);
+        await t.db.query('update leagues set autodraft_start_at = now() where id = $1', [league.id]);
+        await job();
+        expect(await say()).toMatchObject({ kind: 'turn' });
+        await at(-4.9, DEADLINE);
+        expect(await say()).toBeNull();
+        await at(-0.9, DEADLINE);
+        expect(await say()).toMatchObject({ kind: 'reminder' });
+    });
+});
+
+describe('how quickly picks have to go', () => {
+    beforeEach(() => t.db.query('update discord_settings set slow_pace_on = true'));
+    const pickOne = async () => { const { n } = await draft(); await call(host, 'live_draft_pick', league.id, n, 20 + n); await say(); };
+
+    it('is said once a day, and every 6 hours on the last day', async () => {
+        await setUp({ slow_seconds: 12 * 3600 });
+        await t.db.query('update discord_settings set slow_pace_on = true');
+        await job();
+        await say();
+        const said: number[] = [];
+        for (let h = 1; h < 240; h++) {
+            await at(h + 0.01);
+            await t.db.query('update live_draft_seats set autopick = false, missed = 0');
+            await job();
+            // A turn that ended seconds ago is picked a minute later, and nothing is said in between.
+            await at(h + 0.03);
+            await job();
+            for (let m; (m = await say()); ) if (m.kind === 'pace') { said.push(h); expect(m.pace.each).toBeGreaterThan(0); expect(m.picks).toEqual([]); }
+        }
+        // A real clock: an hour's step here, so up to an hour late.
+        expect(said).toHaveLength(12);
+        const gaps = said.map((h, i) => h - (said[i - 1] ?? 0));
+        for (const g of gaps.slice(0, 8)) expect([24, 25]).toContain(g);
+        for (const g of gaps.slice(9)) expect([6, 7]).toContain(g);
+    });
+
+    it('is said two minutes after the host changes the time, once', async () => {
+        await job();
+        await say();
+        await call(host, 'slow_draft_time', league.id, 3600);
+        await call(host, 'slow_draft_time', league.id, 7200);
+        expect(await say()).toBeNull();
+        await at(0.05);
+        const m = await say();
+        expect(m).toMatchObject({ kind: 'pace', seconds: 7200, pace: { changed: true, own: true } });
+        expect(await say()).toBeNull();
+        // Discord refused it: again later.
+        await t.value('select slow_draft_not_said($1, $2)', [league.id, JSON.stringify(m)]);
+        await at(0.2);
+        expect(await say()).toMatchObject({ kind: 'pace', pace: { changed: true } });
+        expect(await say()).toBeNull();
+    });
+
+    it('doesn’t remind anyone twice, and says it once an hour at most, however often the time changes', async () => {
+        await call(host, 'slow_draft_time', league.id, 3 * 3600);
+        await job();
+        await say();
+        await at(1.6);
+        const kinds: string[] = [];
+        const listen = async () => { for (let m; (m = await say()); ) kinds.push(m.kind); };
+        await listen();
+        for (let i = 1; i <= 10; i++) {
+            await call(host, 'slow_draft_time', league.id, 3 * 3600 + i * 60);
+            await at(1.6 + i * 0.06);
+            await listen();
+        }
+        expect(kinds).toEqual(['reminder', 'pace']);
+    });
+
+    it('isn’t said while it’s switched off, paused, or after the draft', async () => {
+        await job();
+        await pickOne();
+        await at(25);
+        await job();
+        await call(host, 'live_draft_pause', league.id, true);
+        expect(await say()).toBeNull();
+        await call(host, 'live_draft_pause', league.id, false);
+        await t.db.query('update discord_settings set slow_pace_on = false');
+        for (let m; (m = await say()); ) expect(m.kind).not.toBe('pace');
+    });
+});
+
+it('the deadline can be undone and put back', async () => {
+    const all = async () => (await t.db.query(`select string_agg(proname || pg_get_functiondef(oid) || coalesce(proacl::text, ''), '' order by proname) f from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'`)).rows[0].f;
+    const file = (name: string) => t.db.query(readFileSync(new URL(`../../db/migrations/${name}`, import.meta.url), 'utf8'));
+    const after = await all();
+    // The old bot would mention people by mistake.
+    await t.db.query('update discord_settings set slow_pace_on = true');
+    await expect(file('20270424_slow_draft_deadline_UNDO.sql')).rejects.toThrow('Turn off slow_pace_on first');
+    await t.db.query('rollback; update discord_settings set slow_pace_on = false');
+    await file('20270424_slow_draft_deadline_UNDO.sql');
+    expect(await all()).not.toBe(after);
+    await file('20270424_slow_draft_deadline.sql');
+    expect(await all()).toBe(after);
 });
 
 describe('a slow draft', () => {

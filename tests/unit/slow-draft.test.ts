@@ -67,6 +67,31 @@ describe('what the bot writes', () => {
         );
     });
 
+    it('says how quickly picks have to go, and mentions nobody', () => {
+        const pace = { each: 4440, so_far: 9000, changed: false, own: true };
+        const t = { kind: 'pace' as const, n: 11, total: 160, finish_by: '2027-01-07T17:00:00Z', pace };
+        expect(say(t)).toEqual({
+            content: "Draft check-in: 11 of 160 picks are in. To finish by <t:1799341200:F>, the last 149 picks can take about 1 hour 14 minutes each at most. So far, picks have taken about 2 hours 30 minutes each, so please pick as soon as you can.\nIf the draft isn't done by then, the site makes the rest of the picks from your draft lists.",
+            allowed_mentions: { parse: [] }
+        });
+        expect(say({ ...t, pace: { ...pace, so_far: 600 } }).content).toContain("so you're on track.");
+        expect(say({ ...t, seconds: 43200, pace: { ...pace, changed: true } }).content).toMatch(/^The league host changed the time limit to 12 hours per pick\. <@901> has until <t:/);
+        expect(say({ ...t, n: 159, pace: { ...pace, so_far: null, each: 40 } }).content).toContain('the last pick can take less than a minute.');
+        // The same in whole minutes is on track, and one pick isn't "each".
+        expect(say({ ...t, n: 1, pace: { each: 10800, so_far: 10815, changed: false, own: true } }).content).toMatch(/1 of 160 picks is in\. .*The first pick took about 3 hours, so you're on track\./);
+        expect(say({ ...t, wheel: 'gymnast' }).content).toMatch(/the site spins for the rest of the picks\.$/);
+        expect(say({ ...t, seconds: 600, ends_at: '2026-12-28T18:00:00Z', pace: { ...pace, changed: true } }).content).toContain('The new limit starts with the next pick.');
+    });
+
+    it('at the deadline, counts the picks the site made instead of naming them', () => {
+        const by = (i: number, auto: boolean) => ({ by: person(i % 4), gymnast: 'Name '.repeat(12), timed_out: auto, auto, away: auto, from_list: true });
+        const { content } = say({ kind: 'done', over_deadline: true, picks: [by(1, false), ...Array.from({ length: 90 }, (_, i) => by(i, true))] });
+        expect(content).toContain("Time's up, so the site made the last 90 picks, from your draft lists where it could.");
+        expect(say({ kind: 'done', over_deadline: true, picks: [by(1, true)] }).content).toContain("so the site made the last pick. The draft is done!");
+        expect(say({ kind: 'done', over_deadline: true, picks: [by(1, false)] }).content).toContain("That's the last pick, so the draft is done!");
+        expect(content.length).toBeLessThan(600);
+    });
+
     it('gives the date only when it isn’t today', () => {
         expect(say({ ends_at: '2026-12-29T18:00:00Z' }).content).toContain('until <t:1798567200:f>');
     });

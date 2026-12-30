@@ -40,6 +40,8 @@ export interface LeagueState {
         max_teams: number;
         /** A live draft with turns that last hours. The bot mentions whoever is up. */
         slow_draft?: boolean;
+        /** The host's own time for each pick in a slow draft. Null: worked out from the time left. */
+        slow_seconds?: number | null;
         /** A wheelie draft: a wheel gives you a school to pick from, or a gymnast. */
         draft_wheel?: Wheel | null;
         /** Theme rounds: one row for each round, with its name. A wheel can pick which one goes when. */
@@ -191,7 +193,7 @@ function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: bo
     const wheel = league.draft_wheel;
     const rule = wheel ? ` ${WHEEL_RULE[wheel]}` : '';
     if (league.slow_draft && slow) {
-        return `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${SLOW_DRAFT.replace(missedTurn(), missedTurn(wheel))}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. When people pick quickly, the limit goes up for later picks. The clock runs day and night.`;
+        return `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${SLOW_DRAFT.replace(missedTurn(), missedTurn(wheel)).replace('12 hours', turnLength(league.slow_seconds ?? 43200))}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. ${league.slow_seconds ? 'The site makes any picks that are left at the deadline.' : 'When people pick quickly, the limit goes up for later picks.'} The clock runs day and night.`;
     }
     if (league.draft_style === 'live') {
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
@@ -442,7 +444,7 @@ export function channelName(name: string, id: number): string {
 interface Person { name: string | null; discord_id: string | null }
 /** What slow_draft_next_message() in the database returns. */
 export interface TurnState {
-    kind: 'turn' | 'reminder' | 'done';
+    kind: 'turn' | 'reminder' | 'pace' | 'done';
     /** What's on the wheel for whoever is up. With theme rounds, other picks can have had another one. */
     wheel?: Wheel | null;
     /** This round's theme. Missing without theme rounds, for a round that's for anyone, and before it's spun. */
@@ -461,6 +463,11 @@ export interface TurnState {
     undone: boolean;
     channel_id: string;
     test: boolean;
+    /** When the draft has to be over, and whether that's what ended it. */
+    finish_by?: string | null;
+    over_deadline?: boolean;
+    /** Seconds for each pick that's left, and how long they've taken so far. */
+    pace?: { each: number; so_far: number | null; /** The host just changed the time limit. */ changed: boolean; /** It's the host's own, not worked out. */ own: boolean } | null;
     up: Person | null;
     /** They also have the pick after this one. */
     again: boolean;
@@ -516,11 +523,43 @@ function pickLines(picks: TurnState['picks'], usual?: Wheel | null): string[] {
 
 const easternDay = (ms: number) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'America/New_York' });
 
+/** How quickly picks have to go to finish in time. Mentions nobody: it's for everyone, and nobody has to do anything right now. */
+function paceMessage(t: TurnState, p: NonNullable<TurnState['pace']>, now: number): string {
+    const left = t.total - t.n;
+    const ends = `<t:${Math.floor(new Date(t.finish_by!).getTime() / 1000)}:F>`;
+    const ending = t.ends_at ? new Date(t.ends_at).getTime() : null;
+    // A shorter limit doesn't take time away from whoever is up.
+    const later = ending != null && ending - now > t.seconds * 1000 ? ' The new limit starts with the next pick.' : '';
+    const until = ending != null ? ` ${who(t.up)} has until <t:${Math.floor(ending / 1000)}:f>.${later}` : '';
+    const changed = p.own ? `The league host changed the time limit to ${turnLength(t.seconds)} per pick.` : `The league host is letting the site set the time limit again. It's ${turnLength(t.seconds)} per pick for now.`;
+    const so = p.so_far == null || p.so_far < 60 ? '' : t.n === 1 ? ` The first pick took about ${turnLength(p.so_far)}` : ` So far, picks have taken about ${turnLength(p.so_far)} each`;
+    // In whole minutes, like the text: "3 hours" next to "3 hours" is on track.
+    const speed = !so ? '' : Math.round(p.so_far! / 60) > Math.round(p.each / 60) ? `${so}, so please pick as soon as you can.` : `${so}, so you're on track.`;
+    return [
+        ...(p.changed ? [`${changed}${until}`] : []),
+        `Draft check-in: ${t.n} of ${t.total} picks ${t.n === 1 ? 'is' : 'are'} in. To finish by ${ends}, the ${left === 1 ? 'last pick' : `last ${left} picks`} can take ${p.each < 60 ? 'less than a minute' : `about ${turnLength(p.each)}`}${left === 1 ? '' : ' each'}${p.each < 60 ? '' : ' at most'}.${speed}`,
+        `If the draft isn't done by then, the site ${t.wheel === 'gymnast' ? 'spins for the rest of the picks' : `${t.wheel ? 'spins for the rest of the picks and chooses' : 'makes the rest of the picks'} from your draft lists`}.`
+    ].join('\n');
+}
+
 /** One message in the league's channel: who was picked, and who is up now. */
 export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
     const room = `[draft room](<${draftUrl}>)`;
     const hidden = t.picks.length - PICKS_SHOWN;
     const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...pickLines(t.picks.slice(-PICKS_SHOWN), t.wheel)];
+    if (t.kind === 'pace' && t.pace) return { content: paceMessage(t, t.pace, now), allowed_mentions: { parse: [] } };
+    const madeBySite = t.picks.filter((p) => p.auto || p.timed_out).length;
+    if (t.kind === 'done' && t.over_deadline && madeBySite > 0) {
+        // The site can make dozens of picks at once then, so it says how many instead of naming them.
+        const own = t.picks.filter((p) => !p.auto && !p.timed_out);
+        return {
+            content: [
+                ...pickLines(own.slice(-PICKS_SHOWN), t.wheel),
+                `Time's up, so the site made ${madeBySite === 1 ? 'the last pick' : `the last ${madeBySite} picks${t.wheel === 'gymnast' ? '' : ', from your draft lists where it could'}`}. The draft is done! Thanks for drafting, everyone. See all the teams here: ${room}`
+            ].join('\n'),
+            allowed_mentions: { parse: [] }
+        };
+    }
     if (t.kind === 'done') {
         return { content: [...picks, `That's the last pick, so the draft is done! Thanks for drafting, everyone. See all the teams here: ${room}`].join('\n'), allowed_mentions: { parse: [] } };
     }

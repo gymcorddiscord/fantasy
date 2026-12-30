@@ -32,7 +32,7 @@ export function liveDraftLength(teams: number, rounds: number, seconds: number):
     return Math.max(QUARTER, Math.ceil((teams * rounds * seconds * 500) / QUARTER) * QUARTER);
 }
 
-type DraftLeague = Pick<League, 'id' | 'name' | 'draftStyle' | 'slowDraft' | 'draftWheel' | 'maxTeams' | 'rosterSize'>;
+type DraftLeague = Pick<League, 'id' | 'name' | 'draftStyle' | 'slowDraft' | 'draftWheel' | 'slowSeconds' | 'maxTeams' | 'rosterSize'>;
 
 /** A league's draft as a calendar entry. Leaves out the invite code: people share their calendars. */
 export function draftEntry(league: DraftLeague, startAt: number, { live, playing = true }: { live?: { teams: number; seconds: number }; /** False for a league host without a team. */ playing?: boolean } = {}): CalendarEntry {
@@ -42,7 +42,7 @@ export function draftEntry(league: DraftLeague, startAt: number, { live, playing
             uid: `draft-${league.id}@gymcord-fantasy`,
             title: `Slow draft starts: ${league.name}`,
             details: [
-                `Your league's slow draft on Gymcord Fantasy starts now. You don't need to be online. ${slowDraft(league.draftWheel)}`,
+                `Your league's slow draft on Gymcord Fantasy starts now. You don't need to be online. ${slowDraft(league.draftWheel, league.slowSeconds)}`,
                 url,
                 "If the draft time changes, this entry won't update. The Draft tab always has the current time."
             ].join('\n\n'),

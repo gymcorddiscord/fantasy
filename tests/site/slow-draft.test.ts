@@ -27,7 +27,7 @@ test('a host starts a slow draft league and sees the time for each pick', async 
     const time = wizard.locator('.sd-time');
     await expect(time).toContainText(/No more than .+ per pick/);
     await expect(time).toContainText('8 teams with 20 gymnasts each is 160 picks');
-    await expect(wizard.getByText('Time for each pick')).toHaveCount(0);
+    await expect(wizard.getByRole('button', { name: /Let the site decide/ })).toBeVisible();
 
     // More teams means less time for each pick.
     const setTeams = async (n: string) => {
@@ -118,4 +118,58 @@ test('too little time left: the host can make it a live draft', async ({ visit, 
     await expect(page.getByRole('button', { name: 'Start early' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Make it a live draft' }).click();
     await expect(page.getByRole('heading', { name: 'Players here' })).toBeVisible();
+});
+
+/** The design system's drop-down. */
+const choose = async (page: any, scope: any, now: RegExp, next: string) => {
+    await scope.getByRole('button', { name: now }).click();
+    await page.getByRole('option', { name: next, exact: true }).click();
+};
+
+test('a host chooses the time for each pick when creating the league', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    await bot(page);
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    const wizard = page.getByRole('dialog');
+    await pickDraft(wizard, 'Slow draft');
+    await toPage(wizard, 'When does the slow draft start?');
+    const time = wizard.locator('.sd-time');
+    await choose(page, wizard, /Let the site decide/, '12 hours');
+    const note = wizard.locator('.sd-note');
+    await expect(time).toHaveCount(0); // the menu already says it
+    await expect(note).toContainText(/You might not finish in time\. Picks need to average .+ or less/);
+    await expect(note).toContainText('the site makes the rest of the picks from your draft lists');
+    await choose(page, wizard, /12 hours/, '30 minutes');
+    await expect(note).toContainText('Even if everyone uses all of their time');
+    await finish(wizard, page, 'Own Time');
+    await expect.poll(async () => (await db.query('select slow_seconds from leagues where commissioner_id = $1', [host.id])).rows[0]?.slow_seconds).toBe(1800);
+});
+
+test('a host changes the time before and during the draft, and players can’t', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...slow, autodraft_start_at: '2026-12-28T17:30:00Z' });
+    const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+    const saved = async () => (await db.query('select l.slow_seconds, d.seconds from leagues l left join live_drafts d on d.league_id = l.id where l.id = $1', [league.id])).rows[0];
+    const page = await visit(`/league/${league.id}/draft`, league.host.player);
+    await bot(page);
+    await choose(page, page, /Let the site decide/, '4 hours');
+    await expect.poll(async () => (await saved()).slow_seconds).toBe(4 * 3600);
+    await fitsAcross(page);
+    await page.getByRole('button', { name: 'Start early' }).click();
+    await page.getByRole('button', { name: 'Start now' }).click();
+    await page.getByRole('button', { name: 'Time limit' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await choose(page, dialog, /4 hours/, '12 hours');
+    await expect(dialog).toContainText('You get the extra time right away.');
+    await fitsAcross(page);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await saved()).toEqual({ slow_seconds: 12 * 3600, seconds: 12 * 3600 });
+    await expect(page.getByRole('region', { name: 'On the clock' })).toContainText(/11h \d\dm \d\ds left/);
+
+    const jo = await visit(`/league/${league.id}/draft`, other.player);
+    await bot(jo);
+    await expect(jo.getByRole('region', { name: 'On the clock' })).toBeVisible();
+    await expect(jo.getByRole('button', { name: 'Time limit' })).toHaveCount(0);
 });
