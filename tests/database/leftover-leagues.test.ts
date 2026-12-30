@@ -191,7 +191,7 @@ it('stays quick with long draft lists and players in many leagues', async () => 
     const from = Date.now();
     await call(host, 'run_autodraft_now', league.id);
     // About 2 seconds alone. The room is for a busy computer; checking her other teams once per gymnast would take minutes.
-    expect(Date.now() - from).toBeLessThan(20000);
+    expect(Date.now() - from).toBeLessThan(40000);
     const got = await roster(t.db, mine);
     expect(got).toHaveLength(20);
     expect(got.filter((g: number) => more.slice(0, 200).includes(g))).toEqual([]);

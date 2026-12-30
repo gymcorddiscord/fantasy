@@ -246,3 +246,31 @@ test('someone in spec mode sees the spin', async ({ visit, db }, info) => {
     await fitsAcross(fan);
     if (process.env.SHOTS) await fan.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-spec.png` });
 });
+
+test('in a slow draft, everyone sees the wheel turn, also when the pick is in before their page hears about it', async ({ visit, db }) => {
+    test.setTimeout(120_000);
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, slow_draft: true, draft_wheel: 'school', autodraft_start_at: '2026-12-28T17:30:00Z' });
+    const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+    await db.query(`insert into league_discord (league_id, status, channel_id, guild_id) values ($1, 'closed', '9', '1')`, [league.id]);
+    const picks = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);
+    const hana = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await hana.getByRole('button', { name: 'Start early' }).click();
+    await hana.getByRole('button', { name: 'Start now' }).click();
+    await expect(spin(hana)).toBeVisible();
+
+    // From here Jo's page only asks again in 30 seconds.
+    const jo = await visit(`/leagues/${other.id}/draft`, other.player);
+    await expect(jo.getByRole('region', { name: 'On the clock' })).toContainText('hasn’t spun yet');
+    await spin(hana).click();
+    await expect(wheel(hana)).toHaveCount(0, { timeout: 20_000 });
+    await hana.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first().click();
+    await hana.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
+    await expect.poll(picks).toBe(1);
+
+    await expect(wheel(jo)).toBeVisible({ timeout: 40_000 });
+    await expect(spin(jo)).toHaveCount(0);
+    // Her pick waits until the wheel has stopped, and so does Jo's turn.
+    await expect(jo.locator('.ld-news')).toContainText('is spinning');
+    await expect(spin(jo)).toBeVisible({ timeout: 15_000 });
+    await fitsAcross(jo);
+});
