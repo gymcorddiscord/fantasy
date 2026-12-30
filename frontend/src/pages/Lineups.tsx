@@ -78,6 +78,7 @@ import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useInactiveTeams } from '../lib/inactiveTeams';
+import { hasRevealAhead } from '../lib/aliases';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { isLineupStat, isNumberStat, LINEUP_STATS, lineupStatLabel, MORE_LINEUP_STATS, type LineupStat, type NumberStat, type ScoreOption } from '../components/scoreChoices';
 import { ScoreMenu } from '../components/ScoreMenu';
@@ -301,6 +302,7 @@ export function Lineups() {
                 navigate('/home', { replace: true });
                 return;
             }
+            if (hasRevealAhead(m, tipSeen(`alias-reveal:${m.id}`))) return navigate(`/leagues/${m.id}/reveal`, { replace: true });
             setMembership(m);
             let target = m;
             if (viewTeamParam && Number(viewTeamParam) !== m.id) {

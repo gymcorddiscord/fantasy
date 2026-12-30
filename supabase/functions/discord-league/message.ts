@@ -31,6 +31,8 @@ export interface LeagueState {
         every_team?: string[] | null;
         /** Stats are hidden on the site until the draft ends. */
         hard_mode?: boolean | null;
+        /** Players draft aliases, and find out who they are when the draft ends. */
+        alias_mode?: string | null;
         /** 'solo' is every team for itself, 'versus' two sides, 'duel' teams of two. */
         format?: string | null;
         side_names?: string[] | null;
@@ -124,7 +126,8 @@ const KIND: Record<string, string> = {
 
 function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED, named = THEMES_NAMED): string {
     const limit = s.league.pool_limit;
-    const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
+    const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '')
+        + (s.league.alias_mode ? '\n**Aliases:** You draft aliases, and find out which gymnast each one is when the draft ends.' : '');
     const themes = themesText(s.league, named);
     // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
     const parts = (limit ?? '').split('+');
@@ -194,7 +197,7 @@ function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: bo
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
         return `Live ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${pick} a ${wheel ? 'turn' : 'pick'}.\n${when}\nCan't make it? T${missedTurn(wheel).slice(1)}.`;
     }
-    return `Autodraft${order}. Rank the gymnasts you want, and the site drafts your team.\n${when}`;
+    return `Autodraft${order}. Rank the ${league.alias_mode ? 'aliases' : 'gymnasts'} you want, and the site drafts your team.\n${when}`;
 }
 
 function tradeText({ league }: LeagueState): string {

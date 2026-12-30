@@ -141,8 +141,11 @@ export function LeagueSettingsDialog({
     const shortTeams = teams.map((t) => ({ name: t.teamName, has: rosterCounts.get(t.memberId) ?? 0 })).filter((t) => t.has < rosterSize);
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
     const [hardMode, setHardMode] = useState(league.hardMode);
+    const [aliases, setAliases] = useState(league.aliasMode !== null);
+    const hostPlays = teams.some((t) => t.userId === league.commissionerId);
     const [limiting, setLimiting] = useState(false);
-    const canTheme = canSetDraftTime && league.draftStyle !== 'previously_drafted';
+    /** Aliases say who can be drafted, so there are no themes. */
+    const canTheme = !aliases && canSetDraftTime && league.draftStyle !== 'previously_drafted';
     const [themeWay, setThemeWay] = useState<DraftThemes>(league.everyTeam ? 'each' : !league.roundThemes ? 'none' : league.themesSpun ? 'spun' : 'set');
     const themes = themeWay === 'set' || themeWay === 'spun';
     const themesSpun = themeWay === 'spun';
@@ -230,10 +233,11 @@ export function LeagueSettingsDialog({
         if (canTheme && every.join() !== (league.everyTeam ?? []).join()) p.every_team = every;
         if (themesChanged) p.round_themes = themed;
         if (byTheme && themesSpun !== league.themesSpun) p.themes_spun = themesSpun;
-        if (hardMode !== league.hardMode) p.hard_mode = hardMode;
+        if (hardMode !== league.hardMode && !aliases) p.hard_mode = hardMode;
+        if (aliases !== (league.aliasMode !== null)) p.alias_mode = aliases ? (hostPlays ? 'site' : 'host') : '';
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, draftTimeChanged, draftAt, themesChanged, themed, byTheme, themesSpun, oneEach, kinds, canTheme]);
+    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, aliases, hostPlays, draftTimeChanged, draftAt, themesChanged, themed, byTheme, themesSpun, oneEach, kinds, canTheme]);
 
     const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
@@ -494,7 +498,7 @@ export function LeagueSettingsDialog({
                             </div>
                         )}
                         {canLimitPool ? (
-                            <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} onPending={setPasting} />
+                            <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} onPending={setPasting} aliases={canSetDraftTime && !league.draftWheel ? { on: aliases, set: setAliases, more: hostPlays ? 'The site matches them to gymnasts at random, so nobody knows until the draft ends. Save, then add them on the Draft tab.' : 'You match them to gymnasts, so you can’t have a team. Save, then add them on the Draft tab.' } : undefined} />
                         ) : (
                             league.poolLimit && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}
@@ -510,7 +514,7 @@ export function LeagueSettingsDialog({
                                 )}
                             </DraftThemesField>
                         )}
-                        {canSetDraftTime && <HardModeField value={hardMode} onChange={setHardMode} />}
+                        {canSetDraftTime && !aliases && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canRandomize && (
                             <div className="ls-field">
                                 <span className="ls-label">Draft order</span>

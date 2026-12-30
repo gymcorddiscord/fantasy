@@ -146,6 +146,11 @@ export const RELEASES: Release[] = [
         'In a wheelie draft, each round can have its own wheel: schools in one round, gymnasts in the next.',
         'Trades follow the themes too. When a gymnast leaves a team, her replacement has to fit the theme of the same round.'
     ] },
+    { version: 'v0.3.284', date: '2026-12-30', changes: [
+        'League hosts can now turn on aliases. Players draft names (e.g. Pokemon, ice skaters, female basketball players) and find out which gymnast each one is when the draft ends. Choose it under “Who can be drafted?”.',
+        'League hosts with a team can use aliases too: the site matches them to gymnasts at random, so nobody knows who’s who.',
+        'Trades in those leagues are a surprise as well. You find out who an alias is when the trade goes through.'
+    ] },
     { version: 'v0.3.283', date: '2026-12-30', changes: [
         'New way to draft: wheelie drafts. On your turn, you spin a wheel for a school and pick someone from there, or you spin for your next gymnast. League hosts can choose it for a live or slow draft.',
         'The wheel only has gymnasts from your league\u2019s draft pool, so you can spin for just the Big Ten, just freshmen or a list of schools.',

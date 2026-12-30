@@ -435,6 +435,10 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pool-limit .ls-check small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-secondary); }
 .pl--flat.pl { gap: 4px; margin-top: -12px; } /* all of it on one phone screen */
 .pl--flat .pl__part + .pl__part { margin-top: 0; }
+.pl--flat .pl__part:has(> .ls-check:only-child) + .pl__part { margin-top: -14px; } /* the ticks bring their own space, like the ones above each other */
+.pl--flat > .cl-deadline + .pl__part { margin-top: -8px; }
+.pl--flat + .cl-more { margin-top: -12px; }
+.pl--flat + .cl-more + .ask-more { margin-top: -16px; }
 .pl--flat .pl__also { gap: 0; padding-top: 4px; }
 .pl__part { display: flex; flex-direction: column; width: 100%; }
 .pl__part > :not(.ls-check) { box-sizing: border-box; padding-left: 28px; }
@@ -519,3 +523,6 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pl__who dl { margin: 0; }
 .pl__who dt { font-size: 12px; color: var(--text-secondary); }
 .pl__who dd { margin: 2px 0 0; font-size: 14px; }
+/* An alias has no stats to open */
+.dl-find .tr-pick span.tr-g__name { text-decoration: none; }
+@media (max-width: 760px) { .dl-find .dl-head--bare { display: none; } }

@@ -1,6 +1,6 @@
 import { AnnounceReminder } from '../components/AnnounceReminder';
 import { syncDiscord } from '../lib/discord';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import {
     Button,
@@ -23,7 +23,10 @@ import { usePoolFor } from '../lib/otherTeams';
 import { RosterPotential } from '../components/RosterPotential';
 import { DraftWaiting } from '../components/DraftWaiting';
 import { ShareDraftLink } from '../components/ShareDraftLink';
+import { AliasesProvider, aliasGymnasts, fetchAliasPool, hasRevealAhead, type AliasPool } from '../lib/aliases';
 import { hidesStats, StatsHiddenProvider } from '../lib/hardMode';
+import { AliasCard } from '../components/AliasCard';
+import { tipSeen } from '../lib/seenTips';
 import { isPreDraft, justYou } from '../lib/predraft';
 import { readyOnly } from '../lib/wheel';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
@@ -84,6 +87,9 @@ export function ViewLeague() {
     const [leagueSettingsOpen, setLeagueSettingsOpen] = useState(false);
     const [draftListOpen, setDraftListOpen] = useState(false);
     const [draftListVersion, setDraftListVersion] = useState(0);
+    /** In a league with aliases: all of them. */
+    const [aliasPool, setAliasPool] = useState<AliasPool | null>(null);
+    const aliases = useMemo(() => aliasPool && aliasGymnasts(aliasPool), [aliasPool]);
     const [draftConfirm, setDraftConfirm] = useState(false);
     const [drafting, setDrafting] = useState(false);
 
@@ -110,7 +116,7 @@ export function ViewLeague() {
     async function showDrafted() {
         setDraftListOpen(false);
         announceLeaguesChanged();
-        if (membership?.isPlaying) navigate(`/leagues/${membership.id}/lineups`);
+        if (membership?.isPlaying) navigate(`/leagues/${membership.id}/${membership.league.aliasMode ? 'reveal' : 'lineups'}`);
         else await reloadMembership();
     }
 
@@ -191,16 +197,19 @@ export function ViewLeague() {
         }
         // The draft ran since this page loaded.
         if (run.refresh && waitingId === m.id && !isPreDraft(m.league)) return showDrafted();
-        const [count, roster, injured, on] = await Promise.all([
+        if (hasRevealAhead(m, tipSeen(`alias-reveal:${m.id}`))) return navigate(`/leagues/${m.id}/reveal`, { replace: true });
+        const [count, roster, injured, on, names] = await Promise.all([
             api.leagueMemberCount(m.leagueId),
             api.rosterForMember(m.id),
             // Without it, the page still works: the database refuses changes while one is open.
             fetchInjuryDraft(m.league).catch(() => null),
-            m.league.draftStyle === 'live' && isPreDraft(m.league) && !run.refresh ? draftIsOn(m.leagueId) : false
+            m.league.draftStyle === 'live' && isPreDraft(m.league) && !run.refresh ? draftIsOn(m.leagueId) : false,
+            m.league.aliasMode && isPreDraft(m.league) ? fetchAliasPool(m.leagueId) : null
         ]);
         if (run.stale) return;
         // Straight to the draft room, in this page's place so Back doesn't return here and open it again.
         if (on) return navigate(`/leagues/${m.id}/draft`, { replace: true });
+        setAliasPool(names);
         setMembership(m);
         setEditTeamName(m.teamName);
         setEditColors([m.teamColor1, m.teamColor2].filter((c): c is string => Boolean(c)));
@@ -289,6 +298,7 @@ export function ViewLeague() {
     const autodraft = !liveDraft && teams.length > 0 ? { teams: Math.max(league.maxTeams ?? 0, teams.length), upTo: (league.maxTeams ?? 0) > teams.length, rosterSize: league.rosterSize } : undefined;
 
     const draftList = (foot?: ReactNode) => (
+        <AliasesProvider value={aliases}>
         <StatsHiddenProvider value={hidesStats(league)}>
             <DraftListSummary
                 key={draftListVersion}
@@ -303,6 +313,7 @@ export function ViewLeague() {
                 foot={foot}
             />
         </StatsHiddenProvider>
+        </AliasesProvider>
     );
 
     // Your side or partner. A live draft page puts its countdown above this.
@@ -320,6 +331,7 @@ export function ViewLeague() {
         <main className="page">
             {!(liveDraft && draftPending) && groupCards}
             {injuryOpen && membership.isPlaying && <InjuryDraftNotice memberId={membership.id} draft={injuryOpen} always />}
+            {draftPending && aliasPool && <AliasCard membership={membership} pool={aliasPool} />}
             <div className={`roster-page${draftPending && liveDraft ? ' draft-page draft-page--live' : draftPending && membership.isPlaying ? ' draft-page' : ''}${rosterReady ? ' roster-page--ready' : ''}`}>
                 {!membership.isPlaying && (
                     <>
@@ -486,6 +498,7 @@ export function ViewLeague() {
                 />
             )}
             {draftListOpen && (
+                <AliasesProvider value={aliases}>
                 <StatsHiddenProvider value={hidesStats(league)}>
                 <DraftListDialog
                     memberId={membership.id}
@@ -501,6 +514,7 @@ export function ViewLeague() {
                     }}
                 />
                 </StatsHiddenProvider>
+                </AliasesProvider>
             )}
             <Dialog
                 open={draftConfirm}

@@ -144,7 +144,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     <p className="tr-meta">
                         {off.picks > 0 && `${off.picks === 1 ? 'The 1 pick was' : `All ${off.picks} picks were`} thrown out, so everyone starts over. `}
                         {membership.isPlaying ? 'Your draft list and the draft order' : 'Draft lists and the draft order'} haven’t changed.
-                        {off.picks > 0 && (
+                        {off.picks > 0 && !league.aliasMode && (
                             <>
                                 {' '}
                                 <Link className="dl-link" to={`/leagues/${membership.id}/trades?tab=history`}>
@@ -186,12 +186,12 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                             drawn={league.format === 'solo' ? null : league.format === 'versus' ? 'a side' : 'a partner'}
                             open={league.maxTeams ? Math.max(0, league.maxTeams - total) : 0}
                         />
-                        <DraftRules draft={draft} myTeamId={membership.id} isHost={isHost} slowTime={pickTime} noWheel={Boolean(league.everyTeam)} poolLimit={stale ? undefined : league.poolLimit}>
+                        <DraftRules draft={draft} myTeamId={membership.id} isHost={isHost} slowTime={pickTime} noWheel={Boolean(league.everyTeam || league.aliasMode)} poolLimit={stale ? undefined : league.poolLimit}>
                             <div className="dw__links">
                                 <button type="button" className="dl-link" onClick={() => setGuide('again')}>
                                     How it works
                                 </button>
-                                {LIVE_DRAFTS && membership.isPlaying && (
+                                {LIVE_DRAFTS && membership.isPlaying && !league.aliasMode && (
                                     <Link className="dl-link" to={`/leagues/${membership.id}/draft/practice`}>
                                         Try a practice draft
                                     </Link>
@@ -210,6 +210,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     {...guideWheel({ wheel, themes })}
                     spun={themes ? Boolean(league.themesSpun) : null}
                     readyOnly={draft.s.readyOnly}
+                    aliases={league.aliasMode !== null}
                     onMakeList={makeList}
                     onClose={closeGuide}
                 />
@@ -222,6 +223,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     {...guideWheel({ wheel, themes })}
                     spun={themes ? Boolean(league.themesSpun) : null}
                     readyOnly={draft.s.readyOnly}
+                    aliases={league.aliasMode !== null}
                     onMakeList={makeList}
                     onClose={closeGuide}
                 />
@@ -399,7 +401,7 @@ function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: 
 }
 
 /** Shown once per person, and again from "How it works". */
-function LiveDraftGuide({ wheel, mixed, readyOnly, spun, title, startAt, soon, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; soon: boolean; seconds: number; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
+function LiveDraftGuide({ aliases, wheel, mixed, readyOnly, spun, title, startAt, soon, seconds, onMakeList, onClose }: { title: string; /** Players draft aliases. */ aliases: boolean; startAt: Date | null; soon: boolean; seconds: number; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
@@ -416,7 +418,7 @@ function LiveDraftGuide({ wheel, mixed, readyOnly, spun, title, startAt, soon, s
                     <DraftIcon name="bookmark" size={24} />
                     <div>
                         <strong>Make your draft list</strong>
-                        <p>Rank the gymnasts you want, with your favorites first. It's there when it's your turn, and you can keep changing it.</p>
+                        <p>{aliases ? 'Rank the aliases you want, with your favorites first. You’ll find out which gymnast each one is when the draft ends.' : "Rank the gymnasts you want, with your favorites first. It's there when it's your turn, and you can keep changing it."}</p>
                     </div>
                 </li>}
                 <li>
@@ -430,7 +432,7 @@ function LiveDraftGuide({ wheel, mixed, readyOnly, spun, title, startAt, soon, s
                     {wheel && !soon ? <ClockIcon size={24} /> : <DraftIcon name="check" size={24} />}
                     <div>
                         <strong>{wheel ? `You get ${seconds} seconds each turn` : "Pick when it's your turn"}</strong>
-                        <p>{wheel ? `If you run out, ${missedTurn(wheel)}.` : `Everyone takes turns picking one gymnast at a time. You get ${seconds} seconds. If you run out, the site picks the top gymnast ${spun === null ? 'left on your list' : 'on your list who fits the round'}.`}</p>
+                        <p>{wheel ? `If you run out, ${missedTurn(wheel)}.` : `Everyone takes turns picking one ${aliases ? 'alias' : 'gymnast'} at a time. You get ${seconds} seconds. If you run out, the site picks the top ${aliases ? 'alias' : 'gymnast'} ${spun === null ? 'left on your list' : 'on your list who fits the round'}.`}</p>
                     </div>
                 </li>
             </ol>

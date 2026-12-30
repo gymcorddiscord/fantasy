@@ -18,7 +18,8 @@ import { oneOfEach } from '../lib/everyTeam';
 import { listGoal } from '../lib/listGoal';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
-import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
+import { loadAliasListIds, saveAliasList, useAliases } from '../lib/aliases';
+import { HIDDEN_NOTE, useStatsHidden } from '../lib/hardMode';
 import { statMeaning } from '../lib/statMeanings';
 import { OtherList, useOtherLists } from '../lib/otherLists';
 import { useLoad } from '../lib/refresh';
@@ -84,6 +85,20 @@ function OneOfEach({ kinds, live }: { kinds: string[] | null | undefined; live?:
     );
 }
 
+/** Where a team's draft list is kept. A league with aliases has a list of those. */
+function useSavedList(memberId: number) {
+    const aliases = useAliases();
+    return {
+        aliases,
+        load: async () => {
+            if (!aliases) return loadDraftList(memberId);
+            const byId = new Map(aliases.map((g) => [g.id, g]));
+            return (await loadAliasListIds(memberId)).flatMap((id) => byId.get(id) ?? []);
+        },
+        save: (list: Gymnast[], stored: Set<number>) => (aliases ? saveAliasList(memberId, list.map((g) => g.id)) : saveDraftList(memberId, list, stored))
+    };
+}
+
 /** The size of a league that autodrafts, to tell how long a draft list should be. */
 export interface DraftSize {
     /** The most teams that can join, or the teams in it now if there's no limit. */
@@ -95,8 +110,9 @@ export interface DraftSize {
 
 /** "With up to 10 teams, a list of about 120 gymnasts should be enough." It can still run out. Null once the list is long enough. */
 function useListGoal(size: DraftSize | undefined, poolLimit: PoolLimit, count: number): string | null {
+    const aliases = useAliases();
     const pool = useDraftPool(poolLimit, Boolean(size && poolLimit));
-    if (!size || (poolLimit && !pool)) return null;
+    if (!size || aliases || (poolLimit && !pool)) return null;
     const goal = listGoal(size.teams, size.rosterSize, poolLimit, pool && pool.length);
     return goal === null || count >= goal ? null : `With ${size.upTo ? 'up to ' : ''}${size.teams} teams, a list of about ${goal} gymnasts should be enough.`;
 }
@@ -343,6 +359,7 @@ export function DraftListDialog({
     onClose: () => void;
 }) {
     const season = useSeason();
+    const lists = useSavedList(memberId);
     const gymcordList = useGymcordList(poolLimit);
     // The community's ranking is a hint too.
     const statsHidden = useStatsHidden();
@@ -360,7 +377,8 @@ export function DraftListDialog({
     const [closing, setClosing] = useState(false);
     /** The last thing that happened, and the list to go back to if it can be undone. */
     const [note, setNote] = useState<{ text: string; undo?: Gymnast[]; added?: Gymnast } | null>(null);
-    const [guide, setGuide] = useState(() => !tipSeen('draft-list-guide'));
+    // With aliases there's only a search box and Add.
+    const [guide, setGuide] = useState(() => !lists.aliases && !tipSeen('draft-list-guide'));
 
     const rowsRef = useRef<HTMLOListElement>(null);
     const listRef = useRef<Gymnast[]>([]);
@@ -373,7 +391,7 @@ export function DraftListDialog({
     useEffect(() => {
         (async () => {
             try {
-                const [saved, lr] = await Promise.all([loadDraftList(memberId), api.rosterForLeague(leagueId)]);
+                const [saved, lr] = await Promise.all([lists.load(), api.rosterForLeague(leagueId)]);
                 const rows = saved.filter((g) => inPool(g, poolLimit));
                 setOutside(saved.length - rows.length);
                 listRef.current = rows;
@@ -393,7 +411,7 @@ export function DraftListDialog({
         while (savedRef.current !== listRef.current) {
             const next = listRef.current;
             try {
-                await saveDraftList(memberId, next, storedRef.current);
+                await lists.save(next, storedRef.current);
             } catch {
                 setSaveState('failed');
                 return false;
@@ -572,7 +590,7 @@ export function DraftListDialog({
             open
             size="lg"
             onClose={close}
-            title={phone ? 'Add gymnasts' : 'Your draft list'}
+            title={phone ? (lists.aliases ? 'Add aliases' : 'Add gymnasts') : 'Your draft list'}
             actions={
                 <>
                     <div className="dl-status" role="status">
@@ -602,7 +620,7 @@ export function DraftListDialog({
                         <OneOfEach kinds={everyTeam} />
                         {list.length === 0 ? (
                             <>
-                                <p className="dl-hint">The draft takes the highest gymnast on your list who isn't taken yet. {offerGymcordList ? 'Start with the Gymcord list, or add your own.' : 'Add gymnasts one by one, or paste a list.'}{goal && ` ${goal}`}</p>
+                                <p className="dl-hint">{lists.aliases ? 'The draft takes the highest alias on your list that isn’t taken yet.' : "The draft takes the highest gymnast on your list who isn't taken yet."} {lists.aliases ? 'Add the ones you like.' : offerGymcordList ? 'Start with the Gymcord list, or add your own.' : 'Add gymnasts one by one, or paste a list.'}{goal && ` ${goal}`}</p>
                                 {offerGymcordList && <div className="dl-gcl">
                                     <div>
                                         <strong>Gymcord list</strong>
@@ -627,14 +645,15 @@ export function DraftListDialog({
                         )}
                     </div>}
                     <div className="dl-find">
-                        <div className="dl-head">
-                            <strong>Add gymnasts</strong>
-                            <button type="button" className="dl-link" onClick={() => setPasting(true)}>
+                        <div className={`dl-head${lists.aliases ? ' dl-head--bare' : ''}`}>
+                            <strong>{lists.aliases ? 'Add aliases' : 'Add gymnasts'}</strong>
+                            {!lists.aliases && <button type="button" className="dl-link" onClick={() => setPasting(true)}>
                                 Paste a list
-                            </button>
+                            </button>}
                         </div>
                         <FreeAgentPicker
                             rostered={rostered}
+                            pool={lists.aliases ?? undefined}
                             poolLimit={poolLimit}
                             selected={selected}
                             onToggle={toggle}
@@ -647,7 +666,7 @@ export function DraftListDialog({
                     </div>
                     {guide && (
                         <SpotlightTour
-                            steps={guideSteps(statsHidden)}
+                            steps={guideSteps(Boolean(statsHidden))}
                             canSkip
                             onDone={() => {
                                 markTipSeen('draft-list-guide');
@@ -708,6 +727,9 @@ export function DraftListSummary({
     const toast = useToast();
     const season = useSeason();
     const [sheet, setSheet] = useState<Gymnast | null>(null);
+    const lists = useSavedList(memberId);
+    const who = lists.aliases ? 'alias' : 'gymnast';
+    const whos = lists.aliases ? 'aliases' : 'gymnasts';
     const gymcordList = useGymcordList(poolLimit);
     // The community's ranking is a hint too.
     const statsHidden = useStatsHidden();
@@ -741,7 +763,7 @@ export function DraftListSummary({
         const before = listRef.current;
         let rows: Gymnast[];
         try {
-            const saved = await loadDraftList(memberId);
+            const saved = await lists.load();
             // Changed while this loaded: the list on screen is the newer one.
             if (run.stale || listRef.current !== before) return;
             rows = saved.filter((g) => inPool(g, poolLimit));
@@ -765,7 +787,7 @@ export function DraftListSummary({
         while (savedRef.current !== listRef.current) {
             const next = listRef.current;
             try {
-                await saveDraftList(memberId, next, storedRef.current);
+                await lists.save(next, storedRef.current);
             } catch {
                 listRef.current = savedRef.current;
                 setList(savedRef.current);
@@ -902,12 +924,12 @@ export function DraftListSummary({
                             Clear list
                         </button>
                         <Button variant="secondary" onClick={() => edit()}>
-                            Add gymnasts
+                            Add {whos}
                         </Button>
                     </>
                 )}
             </div>
-            {statsHidden && <p className="dls__sub">{HARD_MODE_NOTE}</p>}
+            {statsHidden && <p className="dls__sub">{HIDDEN_NOTE[statsHidden]}</p>}
             {themed ? list && <ListRounds league={themed} list={list} /> : hasList && goal && <p className="dls__sub dls__goal">{goal}</p>}
             <OutsidePool count={outside} poolLimit={poolLimit} />
             {hasList && <OneOfEach kinds={everyTeam} live={live} />}
@@ -916,22 +938,22 @@ export function DraftListSummary({
             ) : list.length === 0 ? (
                 <div className="dls__empty">
                     {bar}
-                    <p className="dls__sub">{live ? "Rank the gymnasts you want, so they're easy to find when it's your turn." : "Rank the gymnasts you want. The draft gives you the highest one who " + (themed ? 'fits the round and ' : '') + "isn’t taken yet."}{!themed && goal && ` ${goal}`}</p>
+                    <p className="dls__sub">{live ? "Rank the " + whos + " you want, so they’re easy to find when it's your turn." : "Rank the " + whos + " you want. The draft gives you the highest one " + (lists.aliases ? 'that ' : 'who ') + (themed ? 'fits the round and ' : '') + "isn’t taken yet."}{!themed && goal && ` ${goal}`}</p>
                     <OneOfEach kinds={everyTeam} live={live} />
                     <div className="dls__starts">
                         <Button onClick={() => edit()}>
-                            Pick my own
+                            {lists.aliases ? 'Pick aliases' : 'Pick my own'}
                         </Button>
-                        <Button variant="secondary" onClick={() => setPasting(true)}>
+                        {!lists.aliases && <Button variant="secondary" onClick={() => setPasting(true)}>
                             Paste a list
-                        </Button>
+                        </Button>}
                         {offerGymcordList && (
                             <Button variant="secondary" disabled={adding} onClick={addGymcordList}>
                                 {adding ? 'Adding' : 'Gymcord list'}
                             </Button>
                         )}
                     </div>
-                    {otherLists.any && (
+                    {otherLists.any && !lists.aliases && (
                         <button type="button" className="dl-link dls__copy" disabled={openingCopy} onClick={openCopy}>
                             {openingCopy ? 'Loading your lists' : 'Copy a list from another team'}
                         </button>
@@ -965,12 +987,12 @@ export function DraftListSummary({
                                 {adding ? 'Adding' : 'Add the Gymcord list'}
                             </button>
                         )}
-                        {otherLists.any && !view.partial && (
+                        {otherLists.any && !lists.aliases && !view.partial && (
                             <button type="button" className="dl-link" disabled={openingCopy} onClick={openCopy}>
                                 {openingCopy ? 'Loading your lists' : 'Copy from another team'}
                             </button>
                         )}
-                        {!view.partial && (
+                        {!view.partial && !lists.aliases && (
                             <button type="button" className="dl-link" onClick={download}>
                                 Download as a spreadsheet
                             </button>
@@ -1034,7 +1056,7 @@ export function DraftListSummary({
                     </>
                 }
             >
-                <Text>This takes {list?.length === 1 ? 'the 1 gymnast' : `all ${list?.length ?? 0} gymnasts`} off your list. {live ? 'If you run out of time without a list, you’ll get' : 'With an empty list, each turn you’ll get'} {siteChoice(poolLimit, statsHidden)}.</Text>
+                <Text>This takes {list?.length === 1 ? `the 1 ${who}` : `all ${list?.length ?? 0} ${whos}`} off your list. {live ? 'If you run out of time without a list, you’ll get' : 'With an empty list, each turn you’ll get'} {siteChoice(poolLimit, statsHidden)}.</Text>
             </Dialog>
             <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
         </section>

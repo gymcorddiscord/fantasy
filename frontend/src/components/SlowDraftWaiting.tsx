@@ -133,7 +133,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
 }
 
 /** Shown once per person, and again from "How it works". */
-export function SlowDraftGuide({ wheel, mixed, readyOnly, spun, title, startAt, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; seconds: number; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
+export function SlowDraftGuide({ aliases, wheel, mixed, readyOnly, spun, title, startAt, seconds, onMakeList, onClose }: { title: string; /** Players draft aliases. */ aliases: boolean; startAt: Date | null; seconds: number; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
@@ -150,7 +150,7 @@ export function SlowDraftGuide({ wheel, mixed, readyOnly, spun, title, startAt, 
                     <DraftIcon name="bookmark" size={24} />
                     <div>
                         <strong>Make your draft list</strong>
-                        <p>Rank the gymnasts you want, with your favorites first. If you miss your turn, {wheel ? 'the site spins for you and picks from it' : 'the site picks from it'}.</p>
+                        <p>Rank the {aliases ? 'aliases' : 'gymnasts'} you want, with your favorites first. If you miss your turn, {wheel ? 'the site spins for you and picks from it' : 'the site picks from it'}.{aliases && ' You’ll find out which gymnast each one is when the draft ends.'}</p>
                     </div>
                 </li>}
                 <li>

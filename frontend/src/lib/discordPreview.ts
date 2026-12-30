@@ -24,7 +24,7 @@ function slowPlan(start: Date, picks: number) {
 export type PostedLeague = Pick<
     League,
     | 'name' | 'themeText' | 'draftStyle' | 'draftOrder' | 'randomDraftOrder' | 'poolLimit' | 'autodraftStartAt' | 'rosterSize' | 'upCount' | 'countScore' | 'tradeMode' | 'waiverProcessDay'
-    | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'draftWheel' | 'everyTeam' | 'roundThemes' | 'themesSpun'
+    | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'draftWheel' | 'everyTeam' | 'roundThemes' | 'themesSpun' | 'aliasMode'
 >;
 
 /** The post exactly as the bot would write it: both use the same file, so the preview can't drift from the real thing. */
@@ -40,6 +40,7 @@ export function previewPost(league: PostedLeague, teams: number, hostName: strin
             random_draft_order: league.randomDraftOrder,
             pool_limit: league.poolLimit,
             hard_mode: league.hardMode,
+            alias_mode: league.aliasMode,
             autodraft_start_at: league.autodraftStartAt,
             roster_size: league.rosterSize,
             up_count: league.upCount,

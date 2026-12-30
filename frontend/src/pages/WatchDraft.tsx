@@ -31,6 +31,7 @@ import { RoundsSheet, SeeRounds, ThemeLine } from '../components/DraftRounds';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
 import { Board, PickLog, SidesLine, TeamPanel, TurnClock, UpNext, type Side } from './LiveDraft';
 import { FreeAgentPicker } from './Trades';
+import { aliasGymnasts, aliasNames, AliasNamesProvider, watchedAliases } from '../lib/aliases';
 import '../styles/league.css';
 import '../styles/trades.css';
 import '../styles/live-draft.css';
@@ -123,7 +124,7 @@ function Watch({ code }: { code: string }) {
     if (!draft || !everyone) return <Loading />;
     if (draft.s.phase === 'lobby') return <Waiting draft={draft} />;
     return (
-        <StatsHiddenProvider value={draft.league.hard_mode && draft.s.phase !== 'done'}>
+        <StatsHiddenProvider value={draft.s.phase !== 'done' && (draft.league.aliases ? 'aliases' : draft.league.hard_mode && 'hard')}>
             <WatchRoom draft={draft} everyone={everyone} />
         </StatsHiddenProvider>
     );
@@ -261,8 +262,11 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
 
     // In a leftover league each player's own other teams are left out for them. Everyone can still be drafted by someone.
     const limit = useMemo(() => joinParts({ ...partsOf(league.pool_limit), leftovers: false }), [league.pool_limit]);
-    const pool = useMemo(() => everyone.filter((g) => inPool(g, limit)), [everyone, limit]);
-    const byId = useMemo(() => new Map(everyone.map((g) => [g.id, g])), [everyone]);
+    const aliases = useMemo(() => (league.aliases ? watchedAliases(league.aliases) : null), [league.aliases]);
+    const names = useMemo(() => aliasNames(aliases), [aliases]);
+    const pool = useMemo(() => (aliases ? aliasGymnasts(aliases) : everyone.filter((g) => inPool(g, limit))), [everyone, limit, aliases]);
+    // Aliases during the draft, and who they were at the end.
+    const byId = useMemo(() => new Map([...everyone, ...(aliases ? pool : [])].map((g) => [g.id, g])), [everyone, pool, aliases]);
     const teamById = useMemo(() => new Map(s.teams.map((t) => [t.id, t])), [s.teams]);
     const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
     /** Without anyone the wheel leaves out, unless nobody else is left. */
@@ -324,6 +328,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
     const totalsBar = totals && <TotalsBar choice={choice} countScore={league.count_score} />;
 
     return (
+        <AliasNamesProvider value={names}>
         <main className="page ld ld--room wd">
             {roundsOpen && <RoundsSheet s={s} round={round} onClose={() => setRoundsOpen(false)} />}
             <Bar name={league.name} />
@@ -454,6 +459,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                 />
             )}
         </main>
+        </AliasNamesProvider>
     );
 }
 

@@ -326,16 +326,19 @@ export function CreateLeague() {
     const leagueName = typedName ?? nameIdea(user?.displayName ?? '', pickedPool ?? null, format, hosted);
     const themeText = typedTheme ?? themeIdea(pickedPool ?? null);
     const [hardMode, setHardMode] = useState(false);
+    /** Players draft names the host adds after the league is there. */
+    const [aliasPick, setAliasPick] = useState(false);
+    const aliases = draftsOnSite && !draftWheel && aliasPick;
     const [themeWay, setThemeWay] = useState<DraftThemes>('none');
     const [rounds, setRounds] = useState<Round[]>([]);
     /** Every round has its own theme. */
-    const byTheme = (themeWay === 'set' || themeWay === 'spun') && draftsOnSite;
+    const byTheme = (themeWay === 'set' || themeWay === 'spun') && draftsOnSite && !aliases;
     /** A wheel picks them, which needs someone to spin it. */
     const themesSpun = byTheme && themeWay === 'spun' && draftStyle === 'live';
     const [limiting, setLimiting] = useState(false);
     /** Every team has one of each. Not with a wheel, or limits that already say who's on every team. */
     const noneOfEach = draftWheel ? NOT_WITH_WHEEL : clashesWith(poolLimit);
-    const oneEach = themeWay === 'each' && draftsOnSite && !noneOfEach;
+    const oneEach = themeWay === 'each' && draftsOnSite && !aliases && !noneOfEach;
     const [kinds, setKinds] = useState<string[]>([]);
     const everyone = useDraftPool(null, limiting || poolLimit !== null || byTheme || oneEach);
     const facts = useThemeFacts(byTheme);
@@ -518,7 +521,8 @@ export function CreateLeague() {
                 anyReasonSwaps: tradeMode === 'both',
                 waiverStartWeek,
                 otherTradeRules: null,
-                hardMode: draftsOnSite && hardMode,
+                hardMode: draftsOnSite && hardMode && !aliases,
+                aliasMode: aliases ? (hostPlaying ? 'site' : 'host') : null,
                 format,
                 sideNames: format === 'versus' ? sides : null,
                 placedBy,
@@ -612,6 +616,7 @@ export function CreateLeague() {
                 leagueIcon,
                 poolLimit,
                 hardMode: draftsOnSite && hardMode,
+                aliases,
                 format,
                 sideNames: format === 'versus' ? sides : null,
                 placedBy,
@@ -740,6 +745,7 @@ export function CreateLeague() {
         setThemeWay('none');
         setRounds([]);
         setWheelReadyOnly(true);
+        setAliasPick(false);
         setTradeMode('waiver');
         setManualInjuryTrades(false);
         setSeasonEndingOnly(false);
@@ -785,8 +791,8 @@ export function CreateLeague() {
     const answers: { page: Page; label: string; says: (string | false | null)[] }[] = [
         { page: 'draft', label: 'Draft', says: [way === 'own' ? (draftDone ? 'We already drafted' : 'Google Sheet') : WAYS[way].name] },
         { page: 'wheel', label: 'Picking', says: [draftWheel ? WHEEL_SHORT[draftWheel] : 'Anyone in the draft pool', draftWheel === 'gymnast' && wheelReadyOnly && `Leaves out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}`] },
-        { page: 'pool', label: 'Draft pool', says: [poolLimit ? poolLabel(poolLimit) : 'Anyone can be drafted'] },
-        { page: 'kind', label: 'League', says: [oneTeam ? `${formatName(format)}, 1 team` : `${formatName(format)}, up to ${teams} teams`, draftsOnSite && `Hard mode ${hardMode ? 'on' : 'off'}`] },
+        { page: 'pool', label: 'Draft pool', says: [aliases ? 'Aliases' : poolLimit ? poolLabel(poolLimit) : 'Anyone can be drafted', aliases && (hostPlaying ? 'The site matches them to gymnasts' : 'You match them to gymnasts')] },
+        { page: 'kind', label: 'League', says: [oneTeam ? `${formatName(format)}, 1 team` : `${formatName(format)}, up to ${teams} teams`, draftsOnSite && !aliases && `Hard mode ${hardMode ? 'on' : 'off'}`] },
         {
             page: 'sides',
             label: format === 'versus' ? 'Sides' : 'Partners',
@@ -1007,9 +1013,9 @@ export function CreateLeague() {
                         )}
 
                         {page === 'pool' && (
-                            <PoolLimitField flat onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} onPending={setPasting} />
+                            <PoolLimitField flat onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} onPending={setPasting} aliases={draftsOnSite && !draftWheel ? { on: aliases, set: setAliasPick, more: 'You’ll add the aliases after you create the league.' } : undefined} />
                         )}
-                        {page === 'pool' && draftsOnSite && (
+                        {page === 'pool' && draftsOnSite && !aliases && (
                             <DraftThemesField value={themeWay === 'spun' && !themesSpun ? 'set' : themeWay} onChange={setThemeWay} canSpin={draftStyle === 'live'} blocked={noneOfEach} alert={themeWay === 'each' && noneOfEach ? noneOfEach : undefined}>
                                 <p className="cl-deadline">{themeWay === 'each' ? 'You’ll pick the kinds in a later step.' : 'You’ll pick the themes after you set how many gymnasts are on a team.'}</p>
                             </DraftThemesField>
@@ -1046,7 +1052,7 @@ export function CreateLeague() {
                                     <NumberStepper label="Teams in the league" hint={format === 'duel' ? 'Even numbers only' : oneTeam ? 'Just you. Change it anytime' : 'Change it anytime'} value={teams} min={fewestTeams} max={mostTeams} step={format === 'duel' ? 2 : 1} onChange={setTeamTotal} />
                                 )}
                                 {poolSmall && <p className="cl-deadline">{poolSmall}</p>}
-                                {draftsOnSite && <HardModeField value={hardMode} onChange={setHardMode} />}
+                                {draftsOnSite && !aliases && <HardModeField value={hardMode} onChange={setHardMode} />}
                             </>
                         )}
 
@@ -1376,6 +1382,13 @@ export function CreateLeague() {
                                     <input type="checkbox" checked={hostPlaying} disabled={submitting} onChange={(e) => setHostPlaying(e.target.checked)} />
                                     I’m playing in this league too
                                 </label>
+                                {aliases && (
+                                    <p className="cl-deadline">
+                                        {hostPlaying
+                                            ? 'The site will match the aliases to gymnasts at random, so nobody knows who’s who until the draft ends. If you’d rather match them yourself, uncheck this, but then you can’t have a team.'
+                                            : 'You’ll match the aliases to gymnasts yourself. That’s why you can’t have a team here later.'}
+                                    </p>
+                                )}
                                 {hostPlaying && (
                                     <TeamIdentityStep
                                         hideHeading

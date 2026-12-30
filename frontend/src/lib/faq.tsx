@@ -181,6 +181,24 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     )
                 },
                 {
+                    q: 'What are aliases?',
+                    a: (
+                        <>
+                            <p>
+                                In a league with aliases, players draft names (e.g. Pokemon, ice skaters, female basketball players). Each one stands for a gymnast, and you find out who when the draft ends. The league host turns it on under “Who can be drafted?” and adds the names.
+                            </p>
+                            <ul>
+                                <li>If the host has a team, the site matches the aliases to the host’s list of gymnasts at random. Nobody knows who’s who, the host included.</li>
+                                <li>If the host doesn’t have a team, they match each alias to a gymnast themselves.</li>
+                                <li>If your time runs out and you have no draft list, you get a random alias.</li>
+                                <li>Trades stay a surprise too. You add an alias, and find out who it is when the trade goes through.</li>
+                                <li>Once a gymnast has been on a team, everyone knows who it is. After a drop, that gymnast goes by their own name.</li>
+                                <li>Aliases don’t go together with hard mode, a wheelie draft, draft themes or limits on who can be drafted.</li>
+                            </ul>
+                        </>
+                    )
+                },
+                {
                     q: 'What is hard mode?',
                     a: (
                         <p>
@@ -617,7 +635,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>Most of them, in League settings. These have a cutoff:</p>
                             <ul>
                                 <li>The kind of draft is set when you create the league.</li>
-                                <li>Hard mode and draft limits, like freshmen only, are set once the draft starts.</li>
+                                <li>Hard mode, aliases and draft limits, like freshmen only, are set once the draft starts.</li>
                                 <li>The format (Solo, Versus or Duel) is set once Week 1 locks.</li>
                             </ul>
                             <p>

@@ -82,7 +82,7 @@ export function DraftPlayers({ draft, myTeamId, isHost, withWhom, drawn, open = 
         </section>    );
 }
 
-export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLimit, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; /** Slow drafts: the time is worked out, not set. */ slowTime?: SlowTime | null; /** Every team has one of each here, and that can't go with a wheel. */ noWheel?: boolean; /** The league's draft pool, to say what's on the wheel. */ poolLimit?: PoolLimit; children?: ReactNode }) {
+export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLimit, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; /** Slow drafts: the time is worked out, not set. */ slowTime?: SlowTime | null; /** For aliases and one of each on every team, which can't go with a wheel. */ noWheel?: boolean; /** The league's draft pool, to say what's on the wheel. */ poolLimit?: PoolLimit; children?: ReactNode }) {
     const { s } = draft;
     const onSettings = (patch: SettingsPatch) => draft.settings(patch);
     return (

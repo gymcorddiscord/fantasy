@@ -9,6 +9,7 @@ import { LIST_LIMIT } from './tradeList';
 import { PoolLimit, poolWords } from './draftPool';
 import { oneOfEach } from './everyTeam';
 import { formatName, LeagueFormat, PlacedBy } from './groups';
+import { aliasGymnasts, type AliasPool } from './aliases';
 import { AVERAGES_SEASON, Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
 
 export type ClaimStatus = 'pending' | 'won' | 'lost' | 'invalid' | 'cancelled';
@@ -17,6 +18,8 @@ export interface WaiverClaim {
     id: number;
     rank: number;
     status: ClaimStatus;
+    /** The alias it was for, while nobody knew who that was. */
+    aliasId?: number;
     resultNote: string | null;
     add: Gymnast;
     drop: Gymnast | null;
@@ -25,9 +28,12 @@ export interface WaiverClaim {
     runId: number | null;
 }
 
-const CLAIM_SELECT = 'id, rank, status, result_note, updated_at, run_id, add_gymnast_id, drop_gymnast_id';
+const CLAIM_SELECT = 'id, rank, status, result_note, updated_at, run_id, add_gymnast_id, add_alias_id, drop_gymnast_id';
 
-export async function fetchMyClaims(memberId: number): Promise<{ pending: WaiverClaim[]; recent: WaiverClaim[] }> {
+const byAlias = (pool: AliasPool | null) => new Map((pool ? aliasGymnasts(pool) : []).map((g) => [-g.id, g]));
+
+/** With aliases, a trade is for the alias until it goes through. Then it's for the gymnast. */
+export async function fetchMyClaims(memberId: number, pool: AliasPool | null = null): Promise<{ pending: WaiverClaim[]; recent: WaiverClaim[] }> {
     const mine = () => supabase.from('waiver_claims').select(CLAIM_SELECT).eq('league_member_id', memberId);
     const [pending, recent] = await Promise.all([
         mine().eq('status', 'pending').order('rank').order('id'),
@@ -48,10 +54,11 @@ export async function fetchMyClaims(memberId: number): Promise<{ pending: Waiver
         if (error) throw error;
         for (const r of data) people.set((r as any).id, toGymnast(r as any));
     }
+    const aliases = byAlias(pool);
     const toClaim = (r: any): WaiverClaim[] => {
-        const add = people.get(r.add_gymnast_id);
+        const add = r.add_gymnast_id === null ? aliases.get(r.add_alias_id) : people.get(r.add_gymnast_id);
         const drop = r.drop_gymnast_id === null ? null : people.get(r.drop_gymnast_id);
-        return add && drop !== undefined ? [{ id: r.id, rank: r.rank, status: r.status, resultNote: r.result_note, add, drop, updatedAt: r.updated_at, runId: r.run_id }] : [];
+        return add && drop !== undefined ? [{ id: r.id, rank: r.rank, status: r.status, aliasId: r.add_alias_id ?? undefined, resultNote: r.result_note, add, drop, updatedAt: r.updated_at, runId: r.run_id }] : [];
     };
     return { pending: pending.data.flatMap(toClaim), recent: recent.data.flatMap(toClaim) };
 }
@@ -60,7 +67,7 @@ export async function fetchMyClaims(memberId: number): Promise<{ pending: Waiver
 export async function fileClaims(leagueId: number, memberId: number, trades: { addId: number; dropId: number | null }[], firstRank: number) {
     const { error } = await supabase
         .from('waiver_claims')
-        .insert(trades.map((t, i) => ({ league_id: leagueId, league_member_id: memberId, add_gymnast_id: t.addId, drop_gymnast_id: t.dropId, rank: firstRank + i })));
+        .insert(trades.map((t, i) => ({ league_id: leagueId, league_member_id: memberId, ...(t.addId < 0 ? { add_alias_id: -t.addId } : { add_gymnast_id: t.addId }), drop_gymnast_id: t.dropId, rank: firstRank + i })));
     if (error) throw error;
 }
 
@@ -305,6 +312,8 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
             return `canceled the live draft${picks ? ` and threw out ${picks === 1 ? 'its 1 pick' : `its ${picks} picks`}` : ' before anyone picked'}`;
         case 'hard_mode':
             return `turned ${to ? 'on' : 'off'} hard mode for the draft`;
+        case 'alias_mode':
+            return to ? (from ? 'changed who matches the aliases to gymnasts' : 'turned on aliases') : 'turned off aliases';
         case 'format':
             return `changed the format ${fromTo((v) => formatName(v as LeagueFormat))}`;
         case 'side_names':
@@ -399,8 +408,12 @@ export function tradeRequestsOpen(league: { tradeMode: string; manualInjuryTrade
     return league.tradeMode === 'no_trades' || (league.tradeMode === 'waiver' && league.manualInjuryTrades);
 }
 
-async function hydrateRequests(rows: any[]): Promise<TradeRequest[]> {
-    const ids = Array.from(new Set(rows.flatMap((r) => [...(r.drop_ids ?? []), ...(r.add_ids ?? [])])));
+async function hydrateRequests(rows: any[], pool: AliasPool | null): Promise<TradeRequest[]> {
+    const aliases = byAlias(pool);
+    /** An approved trade says who the alias was. */
+    const met = new Map((pool?.aliases ?? []).flatMap((a) => (a.gymnastId ? [[a.id, a.gymnastId] as const] : [])));
+    const who = (r: any, id: number) => (id < 0 && r.status === 'approved' ? met.get(-id) ?? id : id);
+    const ids = Array.from(new Set(rows.flatMap((r) => [...(r.drop_ids ?? []), ...(r.add_ids ?? []).map((id: number) => who(r, id))]))).filter((id) => id > 0);
     const byId = new Map<number, Gymnast>();
     if (ids.length) {
         const { data, error } = await supabase.from('gymnasts').select(GYMNAST_SELECT).in('id', ids);
@@ -410,12 +423,12 @@ async function hydrateRequests(rows: any[]): Promise<TradeRequest[]> {
             byId.set(gy.id, gy);
         }
     }
-    const pick = (list: number[]) => (list ?? []).map((id) => byId.get(id)).filter(Boolean) as Gymnast[];
+    const pick = (list: number[]) => (list ?? []).map((id) => (id < 0 ? aliases.get(-id) : byId.get(id))).filter(Boolean) as Gymnast[];
     return rows.map((r) => ({
         id: r.id,
         memberId: r.league_member_id,
         drop: pick(r.drop_ids),
-        add: pick(r.add_ids),
+        add: pick((r.add_ids ?? []).map((id: number) => who(r, id))),
         reason: r.reason,
         status: r.status,
         resultNote: r.result_note,
@@ -426,7 +439,7 @@ async function hydrateRequests(rows: any[]): Promise<TradeRequest[]> {
 
 const REQUEST_COLS = 'id, league_member_id, drop_ids, add_ids, reason, status, result_note, created_at, updated_at';
 
-export async function fetchMyRequests(memberId: number): Promise<TradeRequest[]> {
+export async function fetchMyRequests(memberId: number, pool: AliasPool | null = null): Promise<TradeRequest[]> {
     const { data, error } = await supabase
         .from('trade_requests')
         .select(REQUEST_COLS)
@@ -434,11 +447,11 @@ export async function fetchMyRequests(memberId: number): Promise<TradeRequest[]>
         .order('created_at', { ascending: false })
         .limit(20);
     if (error) throw error;
-    return hydrateRequests(data ?? []);
+    return hydrateRequests(data ?? [], pool);
 }
 
 /** Commissioner queue (RLS lets only the commissioner see other teams' requests). */
-export async function fetchPendingRequests(leagueId: number): Promise<TradeRequest[]> {
+export async function fetchPendingRequests(leagueId: number, pool: AliasPool | null = null): Promise<TradeRequest[]> {
     const { data, error } = await supabase
         .from('trade_requests')
         .select(REQUEST_COLS)
@@ -446,7 +459,7 @@ export async function fetchPendingRequests(leagueId: number): Promise<TradeReque
         .eq('status', 'pending')
         .order('created_at');
     if (error) throw error;
-    return hydrateRequests(data ?? []);
+    return hydrateRequests(data ?? [], pool);
 }
 
 export async function requestTrade(leagueId: number, dropIds: number[], addIds: number[], reason: string) {

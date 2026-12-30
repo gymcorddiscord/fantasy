@@ -3,12 +3,13 @@ import { injuryParts } from '../lib/injury';
 import { Button, Dropdown, LoadingIndicator } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import type { Gymnast } from '../lib/api';
+import { isAlias, useAliasNames } from '../lib/aliases';
 import { EVENTS, EVENT_LONG, EVENT_SHORT, Event, MeetScheduleEntry, fmtScore, ordinal } from '../lib/lineups';
 import { EventSummary, SeasonScores, TeamRank, loadSeasonNqs, loadSeasonScores, loadTeamRanks, summarize } from '../lib/gymnastScores';
 import { meetWhenLocal, weekOneScored } from '../lib/season';
 import { ClubHighs, useClubHighs } from '../lib/clubHighs';
 import { ClubSeason, useClubSeasons } from '../lib/clubSeason';
-import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
+import { HIDDEN_NOTE, useStatsHidden } from '../lib/hardMode';
 import { useSeason } from '../lib/SeasonContext';
 import { useGymnastFacts } from '../lib/gymnastFacts';
 import { GymnastFactIcons, LightIcon } from './GymnastFactIcons';
@@ -81,6 +82,7 @@ export function GymnastSheet({
     const [picked, setPicked] = useState<number | 'club' | null>(null);
 
     const statsHidden = useStatsHidden();
+    const names = useAliasNames();
     const clubHighs = useClubHighs(gymnast != null && !statsHidden);
     const hasClub = gymnast != null && clubHighs.has(gymnast.id);
     const clubSeasons = useClubSeasons(hasClub);
@@ -105,7 +107,7 @@ export function GymnastSheet({
         };
     }, [gymnast?.id, season, statsHidden, pickedSeason]);
 
-    if (!gymnast) return null;
+    if (!gymnast || isAlias(gymnast)) return null;
     const events = statsHidden ? [] : EVENTS.filter((e) => gymnast.events[e]);
     const club = clubHighs.get(gymnast.id);
     const showClub = club != null && (picked === 'club' || stats === null);
@@ -132,10 +134,11 @@ export function GymnastSheet({
                             {/* The icons stay beside her last name, also when a long name takes two lines. */}
                             <span className="gsheet__last">
                                 {gymnast.lastName}
-                                <GymnastFactIcons gymnastId={gymnast.id} facts={facts} statsHidden={statsHidden} />
+                                <GymnastFactIcons gymnastId={gymnast.id} facts={facts} statsHidden={Boolean(statsHidden)} />
                             </span>
                         </div>
                         <div className="gsheet__meta dotted">
+                            {names.has(gymnast.id) && <span>Drafted as {names.get(gymnast.id)}</span>}
                             <span>{gymnast.team.name}</span>
                             {gymnast.classYear && <span>{classLabel(gymnast)}</span>}
                             {events.length > 0 && <span className="keep">{events.length === 4 ? 'All-around' : events.map((e) => EVENT_SHORT[e]).join(' ')}</span>}
@@ -175,7 +178,7 @@ export function GymnastSheet({
                 )}
 
                 {statsHidden ? (
-                    <p className="gsheet__note">{HARD_MODE_NOTE}</p>
+                    <p className="gsheet__note">{HIDDEN_NOTE[statsHidden]}</p>
                 ) : (
                     <>
                         <section className="gsheet__section">

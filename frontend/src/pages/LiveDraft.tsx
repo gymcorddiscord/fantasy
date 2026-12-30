@@ -8,7 +8,8 @@ import { gymcordList } from '../lib/gymcordList';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
-import { HARD_MODE_NOTE, hidesStats, StatsHiddenProvider, useStatsHidden } from '../lib/hardMode';
+import { aliasGymnasts, aliasNames, AliasNamesProvider, fetchAliasPool, hasRevealAhead, isAlias, loadAliasListIds } from '../lib/aliases';
+import { HIDDEN_NOTE, hidesStats, StatsHiddenProvider, useStatsHidden } from '../lib/hardMode';
 import { groupLabel, leagueGroups, sideTeam } from '../lib/groups';
 import { poolFor } from '../lib/otherTeams';
 import { forWheel, inPool, onOtherTeams, oneEach, PoolLimit, schoolClash, schoolmate, siteChoice } from '../lib/draftPool';
@@ -140,7 +141,7 @@ export function LiveDraftEntry() {
         api.myLeagues()
             .then((ls) => {
                 const last = Number(localStorage.getItem(`gymcord-last-league:${user.id}`));
-                const live = ls.filter((l) => l.league.draftStyle === 'live' && l.isPlaying);
+                const live = ls.filter((l) => l.league.draftStyle === 'live' && l.isPlaying && !l.league.aliasMode);
                 const m = live.find((l) => l.id === last) ?? live[0];
                 if (!cancelled) setTarget(m ? `/leagues/${m.id}/draft/practice` : null);
             })
@@ -188,11 +189,12 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                 return;
             }
             // Only leagues with a live draft have a draft room.
-            if (m && m.league.draftStyle !== 'live') {
+            if (m && (m.league.draftStyle !== 'live' || (practice && m.league.aliasMode))) {
                 navigate(`/leagues/${m.id}`, { replace: true });
                 return;
             }
-            const pool = everyone.filter((g) => inPool(g, m?.league.poolLimit ?? null));
+            const aliases = m?.league.aliasMode ? aliasGymnasts(await fetchAliasPool(m.leagueId)) : null;
+            const pool = aliases ?? everyone.filter((g) => inPool(g, m?.league.poolLimit ?? null));
             let teams: DraftTeam[] = [{ id: YOU_SAMPLE, name: 'You', color1: '#249e6b', color2: '#f5f5fa' }];
             let list: number[] = [];
             let myPool = m?.league.poolLimit ?? null;
@@ -200,7 +202,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
             if (m) {
                 const [ts, saved, mine, one] = await Promise.all([
                     fetchLeagueTeams(m.leagueId),
-                    loadDraftListIds(m.id),
+                    aliases ? loadAliasListIds(m.id) : loadDraftListIds(m.id),
                     // Only hides them. The database still refuses the pick, so the draft opens without it.
                     poolFor(myPool, m.leagueId, m.userId).catch(() => m.league.poolLimit),
                     // The database checks this too.
@@ -222,7 +224,8 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                 pool,
                 myPool,
                 everyTeam,
-                everyone,
+                // Aliases during the draft, and who they were at the end.
+                everyone: aliases ? [...everyone, ...aliases] : everyone,
                 myTeamId: m ? m.id : YOU_SAMPLE,
                 upCount: m?.league.upCount ?? 10,
                 countScore: m?.league.countScore ?? 5,
@@ -297,12 +300,29 @@ function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMe
         if (before.current === 'live' && phase === 'done') announceLeaguesChanged();
         before.current = phase;
     }, [phase]);
+    // In a league with aliases, who everyone turned out to be.
+    const [names, setNames] = useState<ReadonlyMap<number, string>>(new Map());
+    const { aliasMode } = membership.league;
+    useEffect(() => {
+        if (!aliasMode || phase !== 'done') return;
+        let gone = false;
+        fetchAliasPool(membership.leagueId).then(
+            (pool) => !gone && setNames(aliasNames(pool)),
+            () => {}
+        );
+        return () => {
+            gone = true;
+        };
+    }, [aliasMode, phase, membership.leagueId]);
     if (!draft) return <Loading />;
     // Everyone waits for the start on the Draft tab, which opens this page when the draft is on.
     if (phase === 'lobby') return <Navigate to={`/leagues/${membership.id}`} replace />;
+    if (phase === 'done' && hasRevealAhead({ isPlaying: membership.isPlaying, league: { aliasMode, autodraftCompletedAt: 'now' } }, tipSeen(`alias-reveal:${membership.id}`))) return <Navigate to={`/leagues/${membership.id}/reveal`} replace />;
     return (
-        <StatsHiddenProvider value={membership.league.hardMode && phase !== 'done'}>
-            <DraftRoom setup={setup} draft={draft} />
+        <StatsHiddenProvider value={phase !== 'done' && (aliasMode ? 'aliases' : membership.league.hardMode && 'hard')}>
+            <AliasNamesProvider value={names}>
+                <DraftRoom setup={setup} draft={draft} />
+            </AliasNamesProvider>
         </StatsHiddenProvider>
     );
 }
@@ -880,7 +900,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             <main className="page ld">
                 {back}
                 <Lobby
-                    noWheel={everyTeam !== null}
+                    noWheel={everyTeam !== null || statsHidden === 'aliases'}
                     myTeamId={myTeamId}
                     isHost={isHost}
                     byId={byId}
@@ -1117,7 +1137,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
               ? show && !mySchool ? 'Here it goes' : mySchool ? leftThere : `${wheelItems.length} ${wheel === 'school' ? 'school' : 'gymnast'}${wheelItems.length === 1 ? '' : 's'} left on the wheel`
             : mySchool
               ? leftThere
-            : lastLine ?? (myTurn ? 'Tap Draft beside a gymnast' : practice ? 'The other teams pick on their own.' : s.slow && onClock ? `${onClock.name} ${wheel ? 'hasn’t spun yet' : 'is picking now'}.` : 'The draft is on.');
+            : lastLine ?? (myTurn ? `Tap Draft beside ${statsHidden === 'aliases' ? 'an alias' : 'a gymnast'}` : practice ? 'The other teams pick on their own.' : s.slow && onClock ? `${onClock.name} ${wheel ? 'hasn’t spun yet' : 'is picking now'}.` : 'The draft is on.');
     const onList = selected ? s.list.includes(selected.id) : false;
 
     const needLine = needs.length > 0 && !prep && (
@@ -1611,7 +1631,7 @@ function Lobby({
                     Teams take turns {s.wheel ? 'spinning the wheel' : 'picking'} until everyone has {s.rounds} gymnasts. Here the other teams {s.wheel ? 'go' : 'pick'} on their own, and nothing changes your real roster.
                 </p>
                 <Button onClick={onStart}>Start practice draft</Button>
-                {statsHidden && <p className="tr-fine">{HARD_MODE_NOTE}</p>}
+                {statsHidden && <p className="tr-fine">{HIDDEN_NOTE[statsHidden]}</p>}
             </section>
             <div className="ld-lobby">
                 {playing && !listless(s) && (
@@ -1793,6 +1813,7 @@ function MyList({
     onOpen: (g: Gymnast) => void;
 }) {
     const statsHidden = useStatsHidden();
+    const aliases = statsHidden === 'aliases';
     const [limit, setLimit] = useState(LIST_SHOWN);
     const [pasting, setPasting] = useState(Boolean(pasteText));
     const [note, setNote] = useState<{ text: string; undo: number[] } | null>(null);
@@ -1889,9 +1910,11 @@ function MyList({
                 <h2 className="tr-h2">{pasting ? 'Paste a list' : `Draft list (${gymnasts.length})`}</h2>
                 {!pasting && (
                     <span className="ld-listlinks">
-                        <button type="button" className="dl-link" onClick={() => setPasting(true)}>
-                            Paste a list
-                        </button>
+                        {!aliases && (
+                            <button type="button" className="dl-link" onClick={() => setPasting(true)}>
+                                Paste a list
+                            </button>
+                        )}
                         {gymnasts.length > 0 && (
                             <button
                                 type="button"
@@ -1915,7 +1938,7 @@ function MyList({
                     <HelpTip label="What is autopick?">
                         {wheel
                             ? 'On your turn, the site spins for you and picks the top gymnast from that school on your draft list. If your list has nobody from there, the site chooses someone from that school for you.'
-                            : `On your turn, the site picks the top gymnast ${themed ? 'on your draft list who fits the round' : 'left on your draft list'}. If your list is empty, you get ${siteChoice(poolLimit, statsHidden)}.`}
+                            : `On your turn, the site picks the top ${aliases ? 'alias' : 'gymnast'} ${themed ? 'on your draft list who fits the round' : 'left on your draft list'}. If your list is empty, you get ${siteChoice(poolLimit, statsHidden)}.`}
                         {!practice && !alone && ` It also turns on if you miss ${missLimit} turns in a row.`}
                     </HelpTip>
                     {/* An easter egg: nothing on screen says what it does until it's on. */}
@@ -1960,7 +1983,7 @@ function MyList({
                             ? `${hidden === 1 ? 'The 1 gymnast' : `All ${hidden} gymnasts`} on your list ${hidden === 1 ? 'is' : 'are'} from schools you already have. Add more from the Draft pool tab.`
                             : wheel
                               ? 'Add gymnasts from lots of schools on the Draft pool tab. If your time runs out, the site spins for you and picks from here.'
-                              : `Add gymnasts you want next from the Draft pool tab. If your time runs out, you get the top one ${themed ? 'who fits the round' : 'still free'}.`}
+                              : `Add ${aliases ? 'aliases' : 'gymnasts'} you want next from the Draft pool tab. If your time runs out, you get the top one ${themed ? 'who fits the round' : 'still free'}.`}
                     </p>
                     {!statsHidden && (
                         <Button variant="secondary" onClick={onUseGymcord}>
@@ -2226,7 +2249,9 @@ export function PickLog({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Ma
                                     <span className="ld-log__n">{i + 1}</span>
                                     <TeamBadge color1={t.color1} color2={t.color2} size="sm" />
                                     <span className="ld-log__team">{t.id === myTeamId ? 'You' : t.name}</span>
-                                    {g ? (
+                                    {g && isAlias(g) ? (
+                                        <strong>{g.lastName}</strong>
+                                    ) : g ? (
                                         <button type="button" className="tr-linkish" onClick={() => onOpen(g)}>
                                             <SchoolLogo team={g.team} size={22} />
                                             <strong>
