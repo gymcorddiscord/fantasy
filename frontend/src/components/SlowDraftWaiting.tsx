@@ -7,7 +7,9 @@ import { useSeason } from '../lib/SeasonContext';
 import { SHORTEST_TURN, slowSeconds, turnLength } from '../lib/slowDraft';
 import { useNow } from '../lib/useNow';
 import type { DraftControls } from '../lib/useSharedDraft';
+import type { Wheel } from '../lib/wheel';
 import { Dialog } from './Dialog';
+import { GuideActions, WheelStep } from './WheelGuide';
 import { DiscordChannelNote } from './DiscordChannelNote';
 import { DraftIcon } from './DraftIcons';
 import { ShareDraftLink } from './ShareDraftLink';
@@ -131,29 +133,25 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
 }
 
 /** Shown once per person, and again from "How it works". */
-export function SlowDraftGuide({ title, startAt, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; seconds: number; onMakeList: () => void; onClose: () => void }) {
+export function SlowDraftGuide({ wheel, title, startAt, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; seconds: number; wheel?: Wheel | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
             title={title}
             onClose={onClose}
             actions={
-                <>
-                    <Button variant="tertiary" onClick={onClose}>
-                        Not now
-                    </Button>
-                    <Button onClick={onMakeList}>Make my draft list</Button>
-                </>
+                <GuideActions wheel={wheel} onMakeList={onMakeList} onClose={onClose} />
             }
         >
             <ol className="dw-guide">
-                <li>
+                {wheel && <WheelStep wheel={wheel} />}
+                {wheel !== 'gymnast' && <li>
                     <DraftIcon name="bookmark" size={24} />
                     <div>
                         <strong>Make your draft list</strong>
-                        <p>Rank the gymnasts you want, with your favorites first. If you miss your turn, the site picks from it.</p>
+                        <p>Rank the gymnasts you want, with your favorites first. If you miss your turn, {wheel ? 'the site spins for you and picks from it' : 'the site picks from it'}.</p>
                     </div>
-                </li>
+                </li>}
                 <li>
                     <ChatIcon size={24} />
                     <div>
@@ -164,7 +162,7 @@ export function SlowDraftGuide({ title, startAt, seconds, onMakeList, onClose }:
                 <li>
                     <ClockIcon size={24} />
                     <div>
-                        <strong>Pick before your time runs out</strong>
+                        <strong>{wheel ? 'Spin' : 'Pick'} before your time runs out</strong>
                         <p>You get no more than {turnLength(seconds)} for each pick at the start of the draft. The limit can go up later, and the clock runs day and night.</p>
                     </div>
                 </li>

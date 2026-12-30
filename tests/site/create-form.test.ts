@@ -17,8 +17,8 @@ const TITLES: Record<Way, string[]> = {
     Autodraft: ['How will you draft?', 'Who can be drafted?', 'What kind of league is it?', 'How do teams score?', 'When is the autodraft?', 'How do rosters change after the draft?', 'How do waiver wire trades work?', 'Name your league', 'Your team', 'Do you have all your players?', 'Check your league', 'Your Discord post'],
     'Live draft': [], 'Slow draft': [], 'We already drafted': []
 };
-TITLES['Live draft'] = TITLES.Autodraft.map((t) => t.replace('the autodraft', 'the live draft'));
-TITLES['Slow draft'] = TITLES.Autodraft.map((t) => (t.startsWith('When') ? 'When does the slow draft start?' : t));
+TITLES['Live draft'] = TITLES.Autodraft.flatMap((t, i) => [...(i === 1 ? ['How do players pick?'] : []), t.replace('the autodraft', 'the live draft')]);
+TITLES['Slow draft'] = TITLES['Live draft'].map((t) => (t.startsWith('When') ? 'When does the slow draft start?' : t));
 // A league that has drafted has its players, and nothing to post.
 TITLES['We already drafted'] = [...TITLES.Autodraft.slice(0, 4), 'Have you drafted yet?', ...TITLES.Autodraft.slice(5, 9), 'Check your league'];
 
@@ -71,6 +71,8 @@ test('Edit on the check page opens one page and comes straight back', async ({ v
     await expect(row('Sides')).toContainText('Side 1 against Side 2');
     await row('Draft').first().click();
     await pickDraft(wizard, 'Slow draft');
+    await next(wizard);
+    await heading(wizard, 'How do players pick?');
     await next(wizard);
     await heading(wizard, 'When does the slow draft start?');
     await next(wizard);

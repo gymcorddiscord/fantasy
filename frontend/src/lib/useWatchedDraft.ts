@@ -3,7 +3,7 @@ import type { LeagueFormat } from './groups';
 import type { DraftState } from './liveDraft';
 import { useRefresh } from './refresh';
 import { supabase } from './supabase';
-import { mergeView, type DraftView } from './useSharedDraft';
+import { mergeView, toSpin, type DraftView } from './useSharedDraft';
 
 /**
  * Watching a live draft with a spec link. The database's draft_watch() (db/migrations/20270402_draft_watch.sql)
@@ -20,7 +20,7 @@ export interface WatchedLeague {
     count_score: number;
 }
 
-export interface WatchView extends Pick<DraftView, 'now' | 'phase' | 'teams' | 'order' | 'rounds' | 'seconds' | 'n' | 'undos' | 'ends_at' | 'paused_ms' | 'from'> {
+export interface WatchView extends Pick<DraftView, 'now' | 'phase' | 'teams' | 'order' | 'rounds' | 'seconds' | 'n' | 'undos' | 'ends_at' | 'paused_ms' | 'from' | 'wheel' | 'spin'> {
     random: boolean;
     slow: boolean;
     start_at: number | null;
@@ -173,6 +173,8 @@ export function useWatchedDraft(code: string): { draft: WatchedDraft | null; pro
                 rounds: view.rounds,
                 seconds: view.seconds,
                 slow: view.slow,
+                wheel: view.wheel ?? null,
+                spin: toSpin(view.spin, view.now, skew.current.ms),
                 picks: view.picks.map(([teamId, gymnastId]) => ({ teamId: teamId ?? 0, gymnastId: gymnastId ?? 0, auto: false })),
                 endsAt: view.ends_at === null ? null : view.ends_at - skew.current.ms,
                 pausedMs: view.paused_ms,

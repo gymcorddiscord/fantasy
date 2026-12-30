@@ -43,6 +43,7 @@ import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, lockAt, now, zoneName } from '../lib/season';
 import { justYou } from '../lib/predraft';
 import { SLOW_DRAFT_SHORT, turnShort } from '../lib/slowDraft';
+import { WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
@@ -68,10 +69,10 @@ import { USUAL_TEAMS } from '../lib/calendar';
 /** How a league drafts. The last one is any draft outside the site. */
 type Way = 'auto' | 'live' | 'slow' | 'own';
 /** One topic each, in this order. */
-type Page = 'draft' | 'pool' | 'kind' | 'sides' | 'score' | 'when' | 'trades' | 'waivers' | 'name' | 'team' | 'players' | 'check' | 'post';
+type Page = 'draft' | 'wheel' | 'pool' | 'kind' | 'sides' | 'score' | 'when' | 'trades' | 'waivers' | 'name' | 'team' | 'players' | 'check' | 'post';
 
 const TOPICS: { name: string; pages: Page[] }[] = [
-    { name: 'Draft', pages: ['draft', 'pool'] },
+    { name: 'Draft', pages: ['draft', 'wheel', 'pool'] },
     { name: 'League', pages: ['kind', 'sides', 'score'] },
     { name: 'Draft time', pages: ['when'] },
     { name: 'Trades', pages: ['trades', 'waivers'] },
@@ -314,6 +315,9 @@ export function CreateLeague() {
     const leagueName = typedName ?? nameIdea(user?.displayName ?? '', poolLimit, format, hosted);
     const themeText = typedTheme ?? themeIdea(poolLimit);
     const [hardMode, setHardMode] = useState(false);
+    const [pickedWheel, setWheel] = useState<Wheel | null>(null);
+    /** Only where people take turns. */
+    const draftWheel = draftStyle === 'live' ? pickedWheel : null;
     const [limiting, setLimiting] = useState(false);
     const everyone = useDraftPool(null, limiting || poolLimit !== null);
     const [pasting, setPasting] = useState(false);
@@ -394,13 +398,14 @@ export function CreateLeague() {
     const waiverOrderNow = WAIVER_PRIORITY_OPTIONS.find((o) => o.value === waiverPriority)!.label.split(':')[0];
     const injuryNow = !manualInjuryTrades ? 'no injury swaps' : seasonEndingOnly ? 'swaps for season-ending injuries' : 'injury swaps';
 
-    const shown: Partial<Record<Page, boolean>> = { sides: format !== 'solo', waivers: isWaiver, players: canPost, post: posting };
+    const shown: Partial<Record<Page, boolean>> = { wheel: draftStyle === 'live', sides: format !== 'solo', waivers: isWaiver, players: canPost, post: posting };
     const topics = TOPICS.map((t) => ({ name: t.name === 'Draft time' && !draftsOnSite ? 'Your draft' : t.name, pages: t.pages.filter((p) => shown[p] !== false) })).filter((t) => t.pages.length > 0);
     const pages = topics.flatMap((t) => t.pages);
     const page = pages[Math.min(step, pages.length - 1)];
     const topic = topics.findIndex((t) => t.pages.includes(page));
     const TITLES: Record<Page, string> = {
         draft: 'How will you draft?',
+        wheel: 'How do players pick?',
         pool: 'Who can be drafted?',
         kind: 'What kind of league is it?',
         sides: format === 'versus' ? 'Who is on which side?' : 'Who plays with whom?',
@@ -485,7 +490,8 @@ export function CreateLeague() {
                 format,
                 sideNames: format === 'versus' ? sides : null,
                 placedBy,
-                slowDraft: slow
+                slowDraft: slow,
+                draftWheel
             },
             hostPlaying ? 1 : 0,
             user?.displayName ?? '',
@@ -576,6 +582,7 @@ export function CreateLeague() {
                 placedBy,
                 maxTeams: teams,
                 slowDraft: slow,
+                draftWheel,
                 side: picksOwnSide ? mySide : null,
                 savedLeague
             });
@@ -689,6 +696,7 @@ export function CreateLeague() {
         setPoolLimit(null);
         setPasting(false);
         setHardMode(false);
+        setWheel(null);
         setTradeMode('waiver');
         setManualInjuryTrades(false);
         setSeasonEndingOnly(false);
@@ -733,6 +741,7 @@ export function CreateLeague() {
     /** Every answer, with the page it's on. */
     const answers: { page: Page; label: string; says: (string | false | null)[] }[] = [
         { page: 'draft', label: 'Draft', says: [way === 'own' ? (draftDone ? 'We already drafted' : 'Google Sheet') : WAYS[way].name] },
+        { page: 'wheel', label: 'Picking', says: [draftWheel ? WHEEL_SHORT[draftWheel] : 'Anyone in the draft pool'] },
         { page: 'pool', label: 'Draft pool', says: [poolLimit ? poolLabel(poolLimit) : 'Anyone can be drafted'] },
         { page: 'kind', label: 'League', says: [oneTeam ? `${formatName(format)}, 1 team` : `${formatName(format)}, up to ${teams} teams`, draftsOnSite && `Hard mode ${hardMode ? 'on' : 'off'}`] },
         {
@@ -929,6 +938,13 @@ export function CreateLeague() {
                                     You can’t change this once it’s created.
                                 </Text>
                                 <div className="card-grid cl-choices">{ALL_WAYS.map(wayCard)}</div>
+                            </>
+                        )}
+
+                        {page === 'wheel' && (
+                            <>
+                                <ChoiceList label={TITLES.wheel} value={draftWheel ?? 'none'} onChange={(v) => setWheel(v === 'none' ? null : v)} options={WHEEL_OPTIONS} />
+                                <Text tone="secondary">{draftWheel && 'This is a wheelie draft. '}You can change this until the draft starts.</Text>
                             </>
                         )}
 

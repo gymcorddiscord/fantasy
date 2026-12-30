@@ -210,7 +210,8 @@ it('undo puts every rule back as it was, and stops while a league uses it', asyn
     await file('_UNDO');
     const before = await rules();
     // The injury draft lets a team that's put back keep its gymnasts, with or without leftover leagues.
-    expect(before.filter((r) => r.fn !== 'guard_injury_draft()' && /leftover|team_back/.test(r.def))).toEqual([]);
+    // The wheel came later too, and has its own undo.
+    expect(before.filter((r) => r.fn !== 'guard_injury_draft()' && !r.fn.startsWith('wheel_gymnasts') && /leftover|team_back/.test(r.def))).toEqual([]);
     expect(before.length).toBe(after.length - 2);
     await expect(call(host, 'update_league_settings', league.id, JSON.stringify({ pool_limit: LEFT }))).rejects.toThrow();
     await file('');

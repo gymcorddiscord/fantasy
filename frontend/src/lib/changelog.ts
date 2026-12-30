@@ -108,6 +108,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.290', date: '2026-12-30', changes: [
         'Download roster moved from the \u2022\u2022\u2022 menu on Lineups to the More menu, so you can use it from any page in your league, also after lineups lock.'
     ] },
+    { version: 'v0.3.283', date: '2026-12-30', changes: [
+        'New way to draft: wheelie drafts. On your turn, you spin a wheel for a school and pick someone from there, or you spin for your next gymnast. League hosts can choose it for a live or slow draft.',
+        'The wheel only has gymnasts from your league\u2019s draft pool, so you can spin for just the Big Ten, just freshmen or a list of schools.',
+        'In a slow wheelie draft, the bot\u2019s message on Discord says what each player spun. Practice drafts have the wheel too.'
+    ] },
     { version: 'v0.3.282', date: '2026-12-30', changes: [
         'If a page doesn\u2019t load, the site now tells the site\u2019s owner which page and what went wrong, so it gets fixed sooner. It doesn\u2019t say who it happened to.'
     ] },

@@ -1,5 +1,7 @@
 // What the bot writes. Everything a host typed goes through plain() first.
 
+type Wheel = 'school' | 'gymnast';
+
 export interface LeagueState {
     league: {
         id: number;
@@ -34,6 +36,8 @@ export interface LeagueState {
         max_teams: number;
         /** A live draft with turns that last hours. The bot mentions whoever is up. */
         slow_draft?: boolean;
+        /** A wheelie draft: a wheel gives you a school to pick from, or a gymnast. */
+        draft_wheel?: Wheel | null;
     };
     /** For a slow draft: when it ends, and the time each pick gets if every spot fills. */
     slow?: { finish_by: string; seconds: number } | null;
@@ -104,7 +108,7 @@ export function turnLength(seconds: number): string {
     return [h && `${h} hour${h === 1 ? '' : 's'}`, (m || !h) && `${m} minute${m === 1 ? '' : 's'}`].filter(Boolean).join(' ');
 }
 
-function draftText(s: LeagueState, forPost: boolean): string {
+function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED): string {
     const limit = s.league.pool_limit;
     const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
     // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
@@ -112,20 +116,31 @@ function draftText(s: LeagueState, forPost: boolean): string {
     const schools = parts.flatMap((x) => (x.startsWith('division:') ? `Division ${x.slice(9)}` : x.startsWith('conference:') ? x.slice(11) : [])).map((x) => plain(x, 60));
     // Someone deciding whether to join wants to know which schools. Discord allows 1,024 characters here, so a very long list is cut.
     const picked = parts.filter((x) => x.startsWith('school:')).map((x) => plain(x.slice(7), 60));
-    schools.push(...(picked.length > MOST_NAMED ? [...picked.slice(0, MOST_NAMED), `${picked.length - MOST_NAMED} other schools`] : picked));
+    schools.push(...(picked.length > most ? [...picked.slice(0, most), `${picked.length - most} other schools`] : picked));
     const names = schools.length < 2 ? schools.join('') : `${schools.slice(0, -1).join(', ')} and ${schools[schools.length - 1]}`;
     const who = [names, parts.includes('freshmen') && 'freshmen'].filter(Boolean).join(' ');
     const listed = parts.find((x) => x.startsWith('only:'))?.split(',').length;
     const pool = [listed && `The host's own list of ${listed} gymnasts.`, who && `${who[0].toUpperCase()}${who.slice(1)} only.`, parts.includes('one_per_school') && 'One gymnast per school on each team.', parts.includes('leftovers') && 'Leftover league: players can only draft from gymnasts they don\'t already have in other Gymcord Fantasy teams.'].filter(Boolean).join(' ');
-    return how + (pool ? `\n**Draft pool:** ${pool}` : '');
+    const text = how + (pool ? `\n**Draft pool:** ${pool}` : '');
+    // Some drafts need more words, like a slow wheelie draft. They name fewer schools.
+    return text.length > 1024 && picked.length > 1 && most > 1 ? draftText(s, forPost, most - 1) : text;
 }
 
 /** What a slow draft is, in the same words as the site (frontend/src/lib/slowDraft.ts). */
 export const SLOW_DRAFT = "Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it's your turn. If you miss it, the site picks from your draft list.";
 
+/** What a wheelie draft is, in the same words as the site (frontend/src/lib/wheel.ts). */
+export const WHEEL_RULE: Record<Wheel, string> = {
+    school: "On your turn, spin the wheel to get a school. Then pick any gymnast who's left there.",
+    gymnast: 'On your turn, spin the wheel. The gymnast it lands on joins your team.'
+};
+export const missedTurn = (wheel?: Wheel | null) =>
+    wheel === 'gymnast' ? 'the site spins for you' : wheel ? 'the site spins for you and picks from your draft list' : 'the site picks from your draft list';
+
 /** Leads the title of the post, so people scrolling by see it first. */
 function draftType({ league, discord }: LeagueState): string {
     if (discord.already_drafted) return 'Already drafted';
+    if (league.draft_wheel) return `${league.slow_draft ? 'Slow' : 'Live'} wheelie draft`;
     if (league.slow_draft) return 'Slow draft';
     return { live: 'Live draft', autodraft: 'Autodraft', previously_drafted: 'Google Sheet draft' }[league.draft_style];
 }
@@ -137,12 +152,14 @@ function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: bo
     }
     const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}${league.random_draft_order ? ', teams in random order' : ''}` : '';
     const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : 'Draft time not set yet.';
+    const wheel = league.draft_wheel;
+    const rule = wheel ? ` ${WHEEL_RULE[wheel]}` : '';
     if (league.slow_draft && slow) {
-        return `Slow draft on Gymcord Fantasy${order}. ${SLOW_DRAFT}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. When people pick quickly, the limit goes up for later picks. The clock runs day and night.`;
+        return `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${SLOW_DRAFT.replace(missedTurn(), missedTurn(wheel))}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. When people pick quickly, the limit goes up for later picks. The clock runs day and night.`;
     }
     if (league.draft_style === 'live') {
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
-        return `Live draft on Gymcord Fantasy${order}. ${pick} a pick.\n${when}\nCan't make it? The site picks from your draft list.`;
+        return `Live ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${pick} a ${wheel ? 'turn' : 'pick'}.\n${when}\nCan't make it? T${missedTurn(wheel).slice(1)}.`;
     }
     return `Autodraft${order}. Rank the gymnasts you want, and the site drafts your team.\n${when}`;
 }
@@ -266,7 +283,7 @@ export const RULES_LINE = "Here are the league's rules.";
 export function spotsMessage(s: LeagueState, joinUrl: string) {
     const at = Math.floor(new Date(s.discord.spots_for!).getTime() / 1000);
     const left = s.league.max_teams - s.teams;
-    const draft = s.league.slow_draft ? 'slow draft' : { live: 'live draft', autodraft: 'autodraft', previously_drafted: 'draft' }[s.league.draft_style];
+    const draft = s.league.draft_wheel ? `${s.league.slow_draft ? 'slow' : 'live'} wheelie draft` : s.league.slow_draft ? 'slow draft' : { live: 'live draft', autodraft: 'autodraft', previously_drafted: 'draft' }[s.league.draft_style];
     return {
         content: `Beep boop, this is an automated message. ${left} ${left === 1 ? 'spot' : 'spots'} left in **${plain(s.league.name, 100)}**. The ${draft} starts <t:${at}:R>.`,
         components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Join league', url: joinUrl }] }],
@@ -277,7 +294,7 @@ export function spotsMessage(s: LeagueState, joinUrl: string) {
 /** To the host, in the league's own channel, when the last spot is taken. Discord keeps the time left up to date. */
 export function fullMessage({ league, discord, host_discord_id: host }: LeagueState) {
     const at = league.draft_style === 'previously_drafted' ? discord.draft_at : league.autodraft_start_at;
-    const draft = league.slow_draft ? 'The slow draft' : { live: 'The live draft', autodraft: 'The autodraft', previously_drafted: 'Your draft' }[league.draft_style];
+    const draft = league.draft_wheel ? `The ${league.slow_draft ? 'slow' : 'live'} wheelie draft` : league.slow_draft ? 'The slow draft' : { live: 'The live draft', autodraft: 'The autodraft', previously_drafted: 'Your draft' }[league.draft_style];
     return {
         content: `<@${host}> Beep boop, this is an automated message. FYI, the league is now full and the announcement post has been taken down.${at ? ` ${draft} starts ${timeText(at)}.` : ''}`,
         allowed_mentions: { parse: [], users: [host] },
@@ -291,6 +308,7 @@ export interface DraftReminder {
     league_id: number;
     league_name: string;
     draft_style?: string;
+    wheel?: Wheel | null;
     test: boolean;
     channel_id: string;
     guild_id: string | null;
@@ -303,19 +321,31 @@ export interface DraftReminder {
     people: string[];
 }
 
+/** A gymnast wheel needs no draft list. On a school wheel, one with lots of schools helps most. */
+function wheelReminder(wheel: Wheel, slow: boolean, name: string, draftAt: string): string {
+    const at = Math.floor(new Date(draftAt).getTime() / 1000);
+    const list = wheel === 'school' ? ' Before it starts, add your favorites from lots of schools to your draft list.' : '';
+    const missed = wheel === 'school' ? 'the site spins for you and takes the top gymnast on your list from that school' : 'the site spins for you';
+    return slow
+        ? `The ${name} slow wheelie draft starts ${timeText(draftAt)}. ${WHEEL_RULE[wheel]}${list} You don't need to be online when it starts. The bot tags you here when it's your turn, with a link to the wheel. If you run out of time, ${missed}.`
+        : `The ${name} live wheelie draft is set for <t:${at}:t> (<t:${at}:R>). ${WHEEL_RULE[wheel]}${list} If you aren't online or run out of time, ${missed}.`;
+}
+
 /** In a league's own channel, shortly before its live draft or autodraft. The button opens each person's Draft tab, where their draft list is. */
 export function draftReminder(r: DraftReminder, leagueUrl: string, emoji: string | null) {
     const at = Math.floor(new Date(r.draft_at!).getTime() / 1000);
     const name = plain(r.league_name, 100);
     const what = r.draft_style === 'autodraft'
         ? `The ${name} autodraft is set for ${timeText(r.draft_at!)}. Before then, add the gymnasts you want to your draft list, with your favorites at the top. You don't need to be online for the draft. The site drafts your team from your list, and if your list runs out, it picks for you.`
+        : r.wheel
+        ? wheelReminder(r.wheel, r.draft_style === 'slow', name, r.draft_at!)
         : r.draft_style === 'slow'
         ? `The ${name} slow draft starts ${timeText(r.draft_at!)}. Before then, add the gymnasts you want to your draft list, with your favorites at the top. You don't need to be online when it starts. The bot tags you here when it's your turn, with a link to the draft room. If you run out of time on a pick, the site takes the top one left on your list.`
         : `The ${name} live draft is set for <t:${at}:t> (<t:${at}:R>). You can add your top picks to your draft list before the draft starts to help you make a decision during the live draft. If you aren't online or run out of time on a pick, the site takes the top one left on your list.`;
     const people = r.people.slice(0, 60); // Discord allows 2,000 characters
     return {
         content: `Beep boop, this is an automated message. 🤖\n${people.map((id) => `<@${id}>`).join(' ')}\nReady to Geaux? ${emoji ? `${emoji} ` : ''}${what}`,
-        components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Go to your draft list', url: leagueUrl }] }],
+        components: [{ type: 1, components: [{ type: 2, style: 5, label: r.wheel === 'gymnast' ? 'Open your league' : 'Go to your draft list', url: leagueUrl }] }],
         allowed_mentions: { parse: [], users: people },
         // If a try got through but its answer was lost, Discord drops the repeat.
         nonce: `d${r.league_id}-${at}-${r.sent_before}`,
@@ -353,6 +383,7 @@ interface Person { name: string | null; discord_id: string | null }
 /** What slow_draft_next_message() in the database returns. */
 export interface TurnState {
     kind: 'turn' | 'reminder' | 'done';
+    wheel?: Wheel | null;
     /** Picks made so far. */
     n: number;
     total: number;
@@ -370,14 +401,27 @@ export interface TurnState {
     again: boolean;
     /** The person who's up has a draft list. */
     has_list: boolean;
-    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean }[];
+    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null }[];
 }
 
 /** Shows as their name. Only the person who is up gets a ping (allowed_mentions below). */
 const who = (p: Person | null) => (p?.discord_id ? `<@${p.discord_id}>` : plain(p?.name, 80) || 'A player');
 const PICKS_SHOWN = 10;
 
-function pickLine(p: TurnState['picks'][number]): string {
+/** The same for a wheelie draft, with the spin in it. */
+function wheelLine(p: TurnState['picks'][number], wheel: Wheel): string {
+    const gymnast = plain(p.gymnast, 80);
+    const school = plain(p.spun, 60);
+    // They may have spun before their time ran out, so on a school wheel it doesn't say who did.
+    const did = wheel === 'gymnast' ? `The site spun for them, and they got ${gymnast}.` : `The wheel landed on ${school}, and the site picked ${gymnast} ${p.from_list ? 'from their draft list' : 'for them'}.`;
+    if (p.away) return `${who(p.by)} has been away for a few turns. ${did} Autopick is on now, and they can turn it off in the draft room anytime.`;
+    if (p.timed_out) return `${who(p.by)} ran out of time. ${did}`;
+    if (p.auto) return `${who(p.by)} is on autopick. ${wheel === 'gymnast' ? `The wheel landed on ${gymnast}.` : `The wheel landed on ${school}, and the site picked ${gymnast}.`}`;
+    return `${who(p.by)} ${wheel === 'gymnast' ? 'spun the wheel and got' : `spun ${school} and picked`} ${gymnast}.`;
+}
+
+function pickLine(p: TurnState['picks'][number], wheel?: Wheel | null): string {
+    if (wheel) return wheelLine(p, wheel);
     const gymnast = plain(p.gymnast, 80);
     const from = p.from_list ? ' from their draft list' : ' for them';
     if (p.away) return `${who(p.by)} has been away for a few turns, so we picked ${gymnast}${from} and turned on autopick. They can turn it off in the draft room anytime.`;
@@ -386,15 +430,19 @@ function pickLine(p: TurnState['picks'][number]): string {
 }
 
 /** One line for each pick. Two in a row by the same person share one: "Hana picked Ada Archer and Bea Bell." */
-function pickLines(picks: TurnState['picks']): string[] {
+function pickLines(picks: TurnState['picks'], wheel?: Wheel | null): string[] {
     const chose = (p?: TurnState['picks'][number]) => p != null && !p.auto && !p.timed_out && !p.away;
     const lines: string[] = [];
     for (let i = 0; i < picks.length; i++) {
         const [p, next] = [picks[i], picks[i + 1]];
         if (chose(p) && chose(next) && p.by?.discord_id != null && p.by.discord_id === next.by?.discord_id) {
-            lines.push(`${who(p.by)} picked ${plain(p.gymnast, 80)} and ${plain(next.gymnast, 80)}.`);
+            const [a, b] = [plain(p.gymnast, 80), plain(next.gymnast, 80)];
+            lines.push(
+                wheel === 'school' ? `${who(p.by)} spun ${plain(p.spun, 60)} and picked ${a}, then spun ${plain(next.spun, 60)} and picked ${b}.`
+                : `${who(p.by)} ${wheel ? 'spun the wheel twice and got' : 'picked'} ${a} and ${b}.`
+            );
             i++;
-        } else lines.push(pickLine(p));
+        } else lines.push(pickLine(p, wheel));
     }
     return lines;
 }
@@ -405,21 +453,23 @@ const easternDay = (ms: number) => new Date(ms).toLocaleDateString('en-US', { ti
 export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
     const room = `[draft room](<${draftUrl}>)`;
     const hidden = t.picks.length - PICKS_SHOWN;
-    const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...pickLines(t.picks.slice(-PICKS_SHOWN))];
+    const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...pickLines(t.picks.slice(-PICKS_SHOWN), t.wheel)];
     if (t.kind === 'done') {
         return { content: [...picks, `That's the last pick, so the draft is done! Thanks for drafting, everyone. See all the teams here: ${room}`].join('\n'), allowed_mentions: { parse: [] } };
     }
     const ends = new Date(t.ends_at!).getTime();
     // Discord shows the time in each reader's own time zone. The date is there only when it isn't today.
     const by = `<t:${Math.floor(ends / 1000)}:${easternDay(ends) === easternDay(now) ? 't' : 'f'}>`;
-    const choose = `Choose your gymnast here: ${room}`;
+    // They may have spun already, before the reminder or an undone pick.
+    const spunAlready = t.wheel === 'school' && (t.undone || t.kind === 'reminder');
+    const choose = `${spunAlready ? 'Take your turn' : t.wheel ? 'Spin the wheel' : 'Choose your gymnast'} here: ${room}`;
     const time = `You have until ${by}.`;
-    const twice = t.again ? ' You get two picks in a row.' : '';
+    const twice = t.again ? ` You get two ${t.wheel ? 'turns' : 'picks'} in a row.` : '';
     const last = t.picks[t.picks.length - 1];
     // The site picked for them, and they have the next pick too.
     const same = last?.by?.discord_id != null && last.by.discord_id === t.up?.discord_id;
     const news =
-        t.kind === 'reminder' ? `Gentle nudge ${who(t.up)}, it's still your turn. ${choose} The site will pick ${t.has_list ? 'from your draft list' : 'for you'} if you don't pick before ${by}`
+        t.kind === 'reminder' ? `Gentle nudge ${who(t.up)}, it's still your turn. ${choose} The site will ${t.wheel === 'gymnast' ? 'spin for you' : t.wheel ? 'finish your turn for you' : t.has_list ? 'pick from your draft list' : 'pick for you'} if you don't ${t.wheel === 'gymnast' ? 'spin' : 'pick'} before ${by}`
         : t.started && !last ? `The slow draft is starting on Gymcord Fantasy! ${who(t.up)}, you're up first.${twice} ${choose} ${time}`
         : t.undone ? `The league host took back the last pick. ${who(t.up)}, you're up again.${twice} ${choose} ${time}`
         : `${t.started ? 'The slow draft is starting on Gymcord Fantasy!\n' : ''}${picks.join('\n')}${picks.length === 1 ? ' ' : '\n'}${who(t.up)}, you're up ${same ? 'again' : 'next'}.${twice} ${choose} ${time}`;

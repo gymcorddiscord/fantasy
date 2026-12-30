@@ -107,6 +107,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li><strong>Autodraft:</strong> you rank the gymnasts you want, and the site drafts every team from those lists.</li>
                                 {LIVE_DRAFTS && <li><strong>Live draft:</strong> everyone comes to the site at the same time and takes turns picking on a clock.</li>}
                                 {LIVE_DRAFTS && <li><strong>Slow draft:</strong> {SLOW_DRAFT}</li>}
+                                {LIVE_DRAFTS && <li><strong>Wheelie draft:</strong> a live or slow draft where you spin a wheel on your turn. It gives you a school to pick from, or your next gymnast.</li>}
                                 <li><strong>Google Sheet:</strong> your league takes turns in a sheet your league host makes, then each player adds the gymnasts they drafted. It works the same if you drafted before the league was created. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
                             </ul>
                             <p>In drafts on this site, the team order is drawn at random unless your league host sets it.</p>
@@ -179,6 +180,25 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                           If your league has its own Discord channel, the bot reminds everyone there before the draft and links to your draft list. The reminder comes 1 hour before, or 10 minutes before if the league was announced that same day.
                                       </p>
                                       <p>If nobody is in the room, the draft pauses until a player comes back and resumes it.</p>
+                                  </>
+                              )
+                          },
+                          {
+                              q: 'How does a wheelie draft work?',
+                              id: 'wheelie',
+                              also: 'wheel spin random wheel of names',
+                              a: (
+                                  <>
+                                      <p>
+                                          The league host chooses the wheel when creating a live or slow draft league, and can change it on the Draft tab until the draft starts. A <strong>school wheel</strong> gives you a school, and you pick any gymnast who’s left there. A{' '}
+                                          <strong>gymnast wheel</strong> gives you a gymnast, and she joins your team.
+                                      </p>
+                                      <p>
+                                          Only gymnasts in your league’s draft pool are on the wheel, so you can have a wheel with just the Big Ten. Every school or gymnast on it has the same chance. Anyone who’s out for the season stays off it unless nobody else is left.
+                                      </p>
+                                      <p>
+                                          You get one spin each turn. If your time runs out, the site spins for you. On a school wheel, it then picks the top gymnast from that school on your draft list. If your list has nobody from there, the site chooses someone from that school for you.
+                                      </p>
                                   </>
                               )
                           },

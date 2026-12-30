@@ -8,6 +8,7 @@ import { turnShort } from '../lib/slowDraft';
 import { DraftIcon } from './DraftIcons';
 import { PickTimeToggle } from './PickTimeToggle';
 import { SlowTimeField, type SlowTime } from './SlowDraftWaiting';
+import { WHEEL_OPTIONS, WHEEL_RULE, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { TeamBadge } from './TeamBadge';
 
 /** The two cards shown before a live draft starts, on the Draft tab and in practice: who's here, and the rules. */
@@ -87,6 +88,14 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, children }: { dr
             <h2>Draft rules</h2>
             {isHost ? (
                 <>
+                    {/* Older databases don't have wheels yet, and then the page doesn't know. */}
+                    {s.wheel !== undefined && (
+                        <div className="ls-field">
+                            <span className="ls-label">Picking</span>
+                            <Dropdown options={WHEEL_OPTIONS.map((o) => (o.value === 'none' ? o : { ...o, label: WHEEL_SHORT[o.value] }))} value={s.wheel ?? 'none'} onChange={(v) => onSettings({ wheel: v === 'none' ? null : (v as Wheel) })} />
+                            {s.wheel && <p className="tr-fine">{WHEEL_RULE[s.wheel]}</p>}
+                        </div>
+                    )}
                     <div className="ls-field">
                         <span className="ls-label">Team order</span>
                         <SegmentedToggle
@@ -117,6 +126,12 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, children }: { dr
             ) : (
                 <>
                     <dl>
+                        {s.wheel && (
+                            <div>
+                                <dt>Picking</dt>
+                                <dd>{WHEEL_SHORT[s.wheel]}</dd>
+                            </div>
+                        )}
                         <div>
                             <dt>Team order</dt>
                             <dd>{s.random ? 'Random' : 'Set by your league host'}</dd>

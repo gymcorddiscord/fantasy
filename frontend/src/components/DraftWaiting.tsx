@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, ClockIcon, DateTimePicker } from 'gymcord-design-system';
+import { Button, CalendarIcon, ClockIcon, DateTimePicker } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import type { League, LeagueMembership } from '../lib/api';
 import { syncDiscord } from '../lib/discord';
@@ -23,6 +23,8 @@ import { SlowDraftGuide, SlowDraftHero, slowTime } from './SlowDraftWaiting';
 import { ShareDraftLink } from './ShareDraftLink';
 import { SpecLine } from './SpecLink';
 import { Switch } from './Switch';
+import { GuideActions, WheelStep } from './WheelGuide';
+import { missedTurn, type Wheel } from '../lib/wheel';
 import { useToast } from './Toast';
 import '../styles/league.css';
 import '../styles/trades.css';
@@ -68,6 +70,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const off = draft?.canceled;
     const phase = draft?.s.phase;
     const slow = draft?.s.slow ?? league.slowDraft;
+    const wheel = draft ? draft.s.wheel : league.draftWheel;
     const pickTime = draft?.s.slow ? slowTime(draft.s, startAt, league) : null;
     useEffect(() => {
         // In this page's place, or Back from the draft room would open the room again.
@@ -108,6 +111,14 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
         : draft.s.random ? 'your spot in the draft order'
         : null;
 
+    const autopick = (label: string) =>
+        draft && (
+            <div className="dw__auto">
+                <Switch on={draft.s.autopick} disabled={draft.busy} onChange={draft.setAutopick}>
+                    {label}
+                </Switch>
+            </div>
+        );
     const here = draft ? draft.s.teams.filter((t) => t.id === membership.id || draft.here?.has(t.id)).length : null;
     const total = draft?.s.teams.length ?? teams.length;
     const specLine = <SpecLine leagueId={league.id} name={league.name} isHost={isHost} watched={draft?.watched} />;
@@ -142,14 +153,14 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
             <div className="dw">
                 {membership.isPlaying && (
                     <div className="dw__list">
-                        {list(
-                            draft && (
-                                <div className="dw__auto">
-                                    <Switch on={draft.s.autopick} disabled={draft.busy} onChange={draft.setAutopick}>
-                                        {slow ? 'Autopick for me' : 'Can’t make it? Autopick for me'}
-                                    </Switch>
-                                </div>
-                            )
+                        {wheel === 'gymnast' ? (
+                            <section className="tr-card">
+                                <h2 className="tr-h2">The wheel picks for everyone</h2>
+                                <p className="tr-meta">If you miss your turn, the site spins for you.</p>
+                                {autopick('Can’t make it? Spin for me')}
+                            </section>
+                        ) : (
+                            list(autopick(slow ? 'Autopick for me' : 'Can’t make it? Autopick for me'))
                         )}
                     </div>
                 )}
@@ -184,6 +195,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     title={joined && guide === 'first' ? `You're in ${league.name}` : 'How the slow draft works'}
                     startAt={startAt === null ? null : new Date(startAt)}
                     seconds={pickTime?.seconds ?? draft.s.seconds}
+                    wheel={wheel}
                     onMakeList={makeList}
                     onClose={closeGuide}
                 />
@@ -193,6 +205,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     startAt={startAt === null ? null : new Date(startAt)}
                     soon={startAt !== null && startAt - season.now.getTime() < 3600_000}
                     seconds={draft.s.seconds}
+                    wheel={wheel}
                     onMakeList={makeList}
                     onClose={closeGuide}
                 />
@@ -370,41 +383,37 @@ function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: 
 }
 
 /** Shown once per person, and again from "How it works". */
-function LiveDraftGuide({ title, startAt, soon, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; soon: boolean; seconds: number; onMakeList: () => void; onClose: () => void }) {
+function LiveDraftGuide({ wheel, title, startAt, soon, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; soon: boolean; seconds: number; wheel?: Wheel | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
             title={title}
             onClose={onClose}
             actions={
-                <>
-                    <Button variant="tertiary" onClick={onClose}>
-                        Not now
-                    </Button>
-                    <Button onClick={onMakeList}>Make my draft list</Button>
-                </>
+                <GuideActions wheel={wheel} onMakeList={onMakeList} onClose={onClose} />
             }
         >
             <ol className="dw-guide">
-                <li>
+                {wheel && <WheelStep wheel={wheel} />}
+                {wheel !== 'gymnast' && <li>
                     <DraftIcon name="bookmark" size={24} />
                     <div>
                         <strong>Make your draft list</strong>
                         <p>Rank the gymnasts you want, with your favorites first. It's there when it's your turn, and you can keep changing it.</p>
                     </div>
-                </li>
+                </li>}
                 <li>
-                    <ClockIcon size={24} />
+                    {wheel && !soon ? <CalendarIcon size={24} /> : <ClockIcon size={24} />}
                     <div>
                         <strong>{soon ? 'Stay on this page' : 'Be back here for the draft'}</strong>
                         <p>{!soon && startAt ? `It's ${formatLock(startAt)}. ` : ''}The draft opens automatically when your league host starts it.</p>
                     </div>
                 </li>
                 <li>
-                    <DraftIcon name="check" size={24} />
+                    {wheel && !soon ? <ClockIcon size={24} /> : <DraftIcon name="check" size={24} />}
                     <div>
-                        <strong>Pick when it's your turn</strong>
-                        <p>Everyone takes turns picking one gymnast at a time. You get {seconds} seconds. If you run out, the site picks the top gymnast left on your list.</p>
+                        <strong>{wheel ? `You get ${seconds} seconds each turn` : "Pick when it's your turn"}</strong>
+                        <p>{wheel ? `If you run out, ${missedTurn(wheel)}.` : `Everyone takes turns picking one gymnast at a time. You get ${seconds} seconds. If you run out, the site picks the top gymnast left on your list.`}</p>
                     </div>
                 </li>
             </ol>

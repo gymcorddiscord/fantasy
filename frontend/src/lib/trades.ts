@@ -275,6 +275,8 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
             return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
         case 'slow_draft':
             return to ? 'made it a slow draft, with turns that last longer' : 'made it an ordinary live draft';
+        case 'draft_wheel':
+            return to === 'school' ? 'added a wheel to the draft that picks a school for each turn' : to === 'gymnast' ? 'added a wheel to the draft that picks the gymnasts' : 'took the wheel out of the draft';
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
         case 'injury_draft':

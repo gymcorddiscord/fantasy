@@ -6,6 +6,7 @@ import { TeamTotals, TotalsBar } from '../components/DraftBoard';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { LoginHelp } from '../components/LoginHelp';
 import { SchoolLogo } from '../components/SchoolLogo';
+import { MiniWheel } from '../components/SpinWheel';
 import { points, usePotentialChoice, type PotentialChoice } from '../components/ScoringPotential';
 import { TeamBadge } from '../components/TeamBadge';
 import { api, type Gymnast } from '../lib/api';
@@ -24,6 +25,7 @@ import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useNow } from '../lib/useNow';
 import { usePinned } from '../lib/usePinned';
 import { useWatchedDraft, type WatchedDraft, type WatchedLeague } from '../lib/useWatchedDraft';
+import { useSpinShow, WHEEL_SHORT } from '../lib/wheel';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
 import { Board, PickLog, SidesLine, TeamPanel, TurnClock, UpNext, type Side } from './LiveDraft';
 import { FreeAgentPicker } from './Trades';
@@ -188,6 +190,12 @@ function Waiting({ draft: { s, league, startAt } }: { draft: WatchedDraft }) {
                 <section className="tr-card lw-rules">
                     <h2>Draft rules</h2>
                     <dl>
+                        {s.wheel && (
+                            <div>
+                                <dt>Picking</dt>
+                                <dd>{WHEEL_SHORT[s.wheel]}</dd>
+                            </div>
+                        )}
                         <div>
                             <dt>Team order</dt>
                             <dd>{s.random ? 'Random' : 'Set by the league host'}</dd>
@@ -218,7 +226,11 @@ const TABS = [
     { value: 'teams', label: 'Teams', short: 'Teams', icon: 'teams' }
 ] as const;
 
-function WatchRoom({ draft: { s, league, offline }, everyone }: { draft: WatchedDraft; everyone: Gymnast[] }) {
+function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: WatchedDraft; everyone: Gymnast[] }) {
+    const wheel = now.wheel ?? null;
+    const show = useSpinShow(now.spin, wheel === 'gymnast' || now.spin?.n === now.picks.length);
+    /** A gymnast wheel picks right away, so the page stays at that turn until the wheel has stopped. */
+    const s = useMemo((): DraftState => (show && wheel === 'gymnast' ? { ...now, phase: 'live', picks: now.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : now), [now, show, wheel]);
     const season = useSeason();
     const phone = useMediaQuery(MOBILE_QUERY);
     const wide = useMediaQuery('(min-width: 960px)');
@@ -263,6 +275,11 @@ function WatchRoom({ draft: { s, league, offline }, everyone }: { draft: Watched
     const last = n > 0 ? s.picks[n - 1] : null;
     const lastG = last && byId.get(last.gymnastId);
     const lastTeam = last && teamById.get(last.teamId);
+    /** Someone has spun for this turn: a small wheel while it turns, then where it landed. */
+    const spinning = live && !paused && s.spin && (wheel === 'gymnast' ? show : s.spin.n === n) ? s.spin : null;
+    const spun = spinning && (!show || show.landed) ? spinning : null;
+    const spunSchool = spun && everyone.find((g) => g.team.id === spun.schoolId)?.team;
+    const spunName = spun?.gymnastId != null ? byId.get(spun.gymnastId) : null;
     const turn = !live ? 'Draft finished' : paused ? 'Draft paused' : `${onClock?.name} is up`;
 
     const sheetTeam = sheet ? draftedBy.get(sheet.id) : undefined;
@@ -284,17 +301,30 @@ function WatchRoom({ draft: { s, league, offline }, everyone }: { draft: Watched
                                 </span>
                                 <strong className="ld-top__turn">{turn}</strong>
                             </div>
-                            {live && <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={false} slow={s.slow} />}
+                            {live && !(show && wheel === 'gymnast') && <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={false} slow={s.slow} />}
                         </div>
                         {live && (
                             <div className="ld-last">
                                 <span aria-live="polite">
                                     {offline ? (
                                         'Connection lost. Trying again.'
+                                    ) : spinning && onClock ? (
+                                        <span key={`spin-${n}`} className="ld-news">
+                                            <TeamBadge color1={onClock.color1} color2={onClock.color2} size="sm" />
+                                            <span className="ld-news__who">{onClock.name}</span> <span>{!spunSchool ? 'is spinning' : spunName ? 'got' : 'spun'}</span>
+                                            {spunSchool ? (
+                                                <>
+                                                    <SchoolLogo team={spunSchool} size={18} />
+                                                    <strong>{spunName ? `${spunName.firstName} ${spunName.lastName}` : spunSchool.shortName}</strong>
+                                                </>
+                                            ) : (
+                                                <MiniWheel />
+                                            )}
+                                        </span>
                                     ) : lastG && lastTeam ? (
                                         <span key={n} className="ld-news">
                                             <TeamBadge color1={lastTeam.color1} color2={lastTeam.color2} size="sm" />
-                                            <span className="ld-news__who">{lastTeam.name}</span> <span>picked</span>
+                                            <span className="ld-news__who">{lastTeam.name}</span> <span>{wheel === 'gymnast' ? 'got' : 'picked'}</span>
                                             <SchoolLogo team={lastG.team} size={18} />
                                             <strong>
                                                 {lastG.firstName} {lastG.lastName}

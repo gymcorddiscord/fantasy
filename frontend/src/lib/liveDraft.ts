@@ -7,6 +7,7 @@
  * Turn order matches the autodraft (run_autodraft_internal in db/migrations).
  */
 import type { DraftOrder } from './api';
+import type { Spin, Wheel } from './wheel';
 
 /**
  * Offers live drafts: the option when creating a league, practice drafts and the sound credit.
@@ -46,6 +47,10 @@ export interface DraftState {
     slow?: boolean;
     /** When a slow draft has to be over (ms). */
     finishBy?: number | null;
+    /** A wheelie draft: a wheel decides the school you pick from, or who you get. */
+    wheel?: Wheel | null;
+    /** The newest spin. For the turn that's on when its `n` is the number of picks. */
+    spin?: Spin | null;
     picks: DraftPick[];
     /** When the current turn ends (ms). Null while paused or not started. */
     endsAt: number | null;
@@ -60,9 +65,10 @@ export interface DraftState {
 }
 
 export type DraftAction =
-    | { type: 'settings'; patch: Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams'>> }
+    | { type: 'settings'; patch: Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams' | 'wheel'>> }
     | { type: 'start'; at: number; teams?: DraftTeam[] }
     | { type: 'pick'; n: number; gymnastId: number; auto: boolean; at: number }
+    | { type: 'spin'; spin: Spin; auto: boolean; at: number }
     | { type: 'pickMany'; picks: DraftPick[]; at: number }
     | { type: 'pause'; at: number }
     | { type: 'resume'; at: number }
@@ -70,6 +76,9 @@ export type DraftAction =
     | { type: 'list'; list: number[] }
     | { type: 'autopick'; on: boolean }
     | { type: 'reset'; state: DraftState };
+
+/** Added to the clock for a spin, the same as in the database. */
+export const SPIN_EXTRA_MS = 6000;
 
 /** The same things in a random order. */
 export function shuffled<T>(items: T[]): T[] {
@@ -126,11 +135,18 @@ export function draftReducer(s: DraftState, a: DraftAction): DraftState {
         case 'settings':
             return s.phase === 'lobby' ? { ...s, ...a.patch } : s;
         case 'start':
-            return s.phase === 'lobby' ? { ...s, phase: 'live', teams: a.teams ?? s.teams, picks: [], endsAt: a.at + s.seconds * 1000, pausedMs: null } : s;
+            return s.phase === 'lobby' ? { ...s, phase: 'live', teams: a.teams ?? s.teams, picks: [], spin: null, endsAt: a.at + s.seconds * 1000, pausedMs: null } : s;
         case 'pick':
             // `n` guards against two picks landing on one turn (a tap just as the clock runs out).
             if (s.phase !== 'live' || a.n !== s.picks.length || s.picks.some((p) => p.gymnastId === a.gymnastId)) return s;
             return addPicks(s, [{ teamId: teamForPick(s, a.n).id, gymnastId: a.gymnastId, auto: a.auto }], a.at);
+        case 'spin': {
+            // One spin a turn: undoing the pick keeps it.
+            if (s.phase !== 'live' || s.pausedMs != null || a.spin.n !== s.picks.length || s.spin?.n === a.spin.n) return s;
+            // Watching the wheel doesn't cost anyone time: yours for a school, the next player's for a gymnast.
+            const later = (d: DraftState): DraftState => ({ ...d, spin: a.spin, endsAt: d.endsAt == null ? null : d.endsAt + SPIN_EXTRA_MS });
+            return later(a.spin.gymnastId == null ? s : addPicks(s, [{ teamId: teamForPick(s, a.spin.n).id, gymnastId: a.spin.gymnastId, auto: a.auto }], a.at));
+        }
         case 'pickMany':
             return s.phase === 'live' && a.picks.length > 0 ? addPicks(s, a.picks, a.at) : s;
         case 'pause':
