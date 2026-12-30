@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, test } from './fixtures';
+import { expect, popupsClosed, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -62,6 +62,7 @@ test('the draft pool keeps the score, event and filters between turns, and the s
     await show(jo).click();
 
     // Coming back hours later: the score is still picked, and nobody is hidden by an old filter.
+    await popupsClosed(jo);
     await jo.reload();
     await expect(picker(jo).getByText('Sorted by all-around: event season highs added up.')).toBeVisible();
     await openFilters(jo);
@@ -76,6 +77,7 @@ test('your own draft list keeps the scores it shows after a reload', async ({ vi
     await menu.click();
     await page.getByRole('option', { name: 'NQS' }).or(page.getByRole('menuitemradio', { name: 'NQS' })).or(page.getByRole('button', { name: 'NQS', exact: true })).first().click();
     await expect(menu).toContainText('NQS');
+    await popupsClosed(page);
     await page.reload();
     await expect(menu).toContainText('NQS');
 });

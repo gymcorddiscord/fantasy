@@ -34,6 +34,7 @@ import { usePinned } from '../lib/usePinned';
 import { syncDiscord } from '../lib/discord';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { POLL } from '../lib/draftPolling';
 import { LANDED_MS, letGo, onWheel, practiceSpin, pressWheel, schoolsOf, TURN_MS, useSpinShow, wheelChoices, type Press, type Wheel } from '../lib/wheel';
 import { DraftListPaste } from '../components/DraftListPaste';
 import { useClubHighs } from '../lib/clubHighs';
@@ -497,18 +498,21 @@ function ruleFor(everyTeam: EveryTeam, pool: Gymnast[], picks: DraftPick[], team
 function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | PracticeControls }) {
     const { membership, pool, myPool, myTeamId, upCount, countScore, everyTeam } = setup;
     const { practice, busy } = draft;
-    /** The spin everyone is watching. On a school wheel only until that team has picked. */
-    const show = useSpinShow(draft.s.spin, draft.s.spin?.gymnastId != null || draft.s.spin?.n === draft.s.picks.length);
-    /** A gymnast wheel picks right away, so the page stays at that turn until the wheel has stopped. */
+    // In a slow draft this page only asks every 30 seconds, so it hears about someone else's spin late, and often the pick is in already.
+    const others = (spin?: { teamId: number | null } | null) => Boolean(draft.s.slow && spin && spin.teamId !== myTeamId);
+    const late = POLL.slow + 15_000;
+    /** The spin everyone is watching. On a school wheel only until that team has picked, except in a slow draft. */
+    const show = useSpinShow(draft.s.spin, draft.s.spin?.gymnastId != null || draft.s.spin?.n === draft.s.picks.length || others(draft.s.spin), others(draft.s.spin) ? late : undefined);
+    /** A gymnast wheel picks right away, and a spin seen late has its pick already. The page stays at that turn until the wheel has stopped. */
     const s = useMemo(
-        (): DraftState => (show?.spin.gymnastId != null ? { ...draft.s, phase: 'live', picks: draft.s.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : draft.s),
-        [draft.s, show]
+        (): DraftState => (show && (show.spin.gymnastId != null || (show.spin.teamId !== myTeamId && draft.s.picks.length > show.spin.n)) ? { ...draft.s, phase: 'live', picks: draft.s.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : draft.s),
+        [draft.s, show, myTeamId]
     );
     const wheel = wheelAt(s, s.picks.length);
     /** The wheel leaves out injured gymnasts and anyone who sat out last season. A practice draft saved before that was a choice does. */
     const ready = Boolean(s.wheel) && (s.readyOnly ?? practice);
     /** The spin for this round's theme, before anyone in the round spins or picks. */
-    const themeShow = useSpinShow(draft.s.themeSpin, !show && draft.s.themeSpin?.n === draft.s.picks.length);
+    const themeShow = useSpinShow(draft.s.themeSpin, !show && draft.s.themeSpin?.n === draft.s.picks.length, others(draft.s.themeSpin) ? late : undefined);
     /** Someone has to spin for the round's theme, or everyone is watching it turn. */
     const themeUp = s.phase === 'live' && (unspun(s, s.picks.length) || Boolean(themeShow));
     /** This round's theme, once the wheel has stopped. */
