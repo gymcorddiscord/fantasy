@@ -60,20 +60,33 @@ test('Trades downloads the draft pool without anyone on a team', async ({ visit,
     await fitsAcross(page);
 });
 
-test('Lineups downloads your roster, only names and schools, in your own order', async ({ visit, db }) => {
+test('the More menu downloads your roster from any league page, only names and schools, in your own order', async ({ visit, db }) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 5, up_count: 3, count_score: 2 });
     const rival = await addTeam(db, league, await addPlayer(db, 'Rival'), 'Rival Team');
+    const none = await addTeam(db, league, await addPlayer(db, 'Empty'), 'Empty Team');
     await addGymnasts(db, league.host, [13, 11, 12]);
     await addGymnasts(db, rival, [14]);
     const { rows } = await db.query(`select g.first_name || ' ' || g.last_name as name, t.short_name as school from gymnasts g join ncaa_teams t on t.id = g.ncaa_team_id where g.id in (11, 12, 13) order by array_position(array[13, 11, 12], g.id::int)`);
-    const page = await visit(`/leagues/${league.host.id}/lineups`, league.host.player);
-    await page.getByRole('button', { name: 'Lineup options' }).click();
+    const more = (p: Page) => p.getByRole('button', { name: 'More', exact: true }).click();
+    const page = await visit(`/leagues/${league.host.id}/leaderboard`, league.host.player);
+    await more(page);
     const file = await download(page, 'Download roster', 'menuitem');
-    expect(file.fileName).toMatch(/-roster-\d{4}-\d\d-\d\d\.csv$/);
+    expect(file.fileName).toMatch(/^host-team-roster-\d{4}-\d\d-\d\d\.csv$/);
     expect(file.head).toEqual(['Name', 'School']);
     expect(file.rows).toEqual(rows.map((r) => [r.name, r.school]));
     await expect(page.getByText('Saved 3 gymnasts as a spreadsheet')).toBeVisible();
     await fitsAcross(page);
+
+    // Another team's lineup still gives you your own, and Lineups has it only here.
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/lineups?team=${rival.id}`);
+    await more(page);
+    expect((await download(page, 'Download roster', 'menuitem')).rows).toEqual(file.rows);
+
+    // Nothing to save yet.
+    const empty = await visit(`/leagues/${none.id}/trades`, none.player);
+    await more(empty);
+    await empty.getByRole('menuitem', { name: 'Download roster' }).click();
+    await expect(empty.getByText('Your roster is empty')).toBeVisible();
 });
 
 test.describe('before the draft', () => {

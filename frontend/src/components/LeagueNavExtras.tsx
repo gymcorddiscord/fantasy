@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarIcon, ChevronDownIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, ShareFatIcon } from 'gymcord-design-system';
+import { CalendarIcon, ChevronDownIcon, DownloadSimpleIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, ShareFatIcon } from 'gymcord-design-system';
 import type { LeagueMembership } from '../lib/api';
 import { MORE_MENU } from '../lib/firstRun';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
@@ -17,7 +17,7 @@ const DOTS_FILL =
 
 /**
  * The "More" tab at the end of the design system's league nav bar. It opens a
- * small menu: League info, Add draft to calendar (until the draft), Draft results (once an autodraft has run), Share team stats, the invite link, Team settings,
+ * small menu: League info, Add draft to calendar (until the draft), Draft results (once an autodraft has run), Share team stats, Download roster, the invite link, Team settings,
  * then under a line League settings (league host only) and Admin for admins. Gymnast stats is linked in the footer
  * instead (Footer.tsx). The design system's tab list is fixed, and the
  * stable site builds from the same design system, so this tab is rendered into
@@ -33,6 +33,7 @@ export function LeagueNavExtras({
     onLeagueSettings,
     onTeamSettings,
     onShare,
+    onDownloadRoster,
     onCopyInvite,
     onAdmin
 }: {
@@ -50,6 +51,8 @@ export function LeagueNavExtras({
     onTeamSettings?: () => void;
     /** Left out until there's a team to share. */
     onShare?: () => void;
+    /** Left out along with onShare. */
+    onDownloadRoster?: () => void;
     onCopyInvite?: () => void;
     onAdmin?: () => void;
 }) {
@@ -172,6 +175,11 @@ export function LeagueNavExtras({
                         {onShare && (
                             <button type="button" role="menuitem" data-menu-share className="gds-dropdown__item" onClick={pick(onShare)}>
                                 <ShareFatIcon size={18} /> Share team stats
+                            </button>
+                        )}
+                        {onDownloadRoster && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onDownloadRoster)}>
+                                <DownloadSimpleIcon size={18} /> Download roster
                             </button>
                         )}
                         {onCopyInvite && (

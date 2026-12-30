@@ -43,8 +43,8 @@ test('create league asks yes or no with checkboxes, and No trades has a box like
 test('the More menu is in order, with what only hosts see under a line', async ({ visit, db }, info) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), {});
     const player = await addTeam(db, league, await addPlayer(db, 'Player'));
-    const all = ['League info', 'Share team stats', 'Copy league invite link', 'Team settings', 'League settings'];
-    for (const [team, items] of [[league.host, all], [player, ['League info', 'Share team stats', 'Team settings']]] as const) {
+    const all = ['League info', 'Share team stats', 'Download roster', 'Copy league invite link', 'Team settings', 'League settings'];
+    for (const [team, items] of [[league.host, all], [player, ['League info', 'Share team stats', 'Download roster', 'Team settings']]] as const) {
         const page = await visit(`/leagues/${team.id}/trades`, team.player);
         await page.getByRole('button', { name: 'More', exact: true }).click();
         await expect(page.locator('.nav-gear-menu').getByRole('menuitem').filter({ hasNotText: 'Draft results' })).toHaveText([...items]);

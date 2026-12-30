@@ -20,7 +20,7 @@ test('Every choice in the Lineups menus has an icon, and the menus fit narrow ph
     };
 
     await page.getByRole('button', { name: 'Lineup options' }).click();
-    await everyChoiceHasAnIcon(page.getByRole('menuitem'), 7);
+    await everyChoiceHasAnIcon(page.getByRole('menuitem'), 6);
     await expect(page.getByRole('menuitem').last()).toHaveText('Share team stats');
     await page.keyboard.press('Escape');
 

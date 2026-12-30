@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.290', date: '2026-12-30', changes: [
+        'Download roster moved from the \u2022\u2022\u2022 menu on Lineups to the More menu, so you can use it from any page in your league, also after lineups lock.'
+    ] },
     { version: 'v0.3.282', date: '2026-12-30', changes: [
         'If a page doesn\u2019t load, the site now tells the site\u2019s owner which page and what went wrong, so it gets fixed sooner. It doesn\u2019t say who it happened to.'
     ] },
