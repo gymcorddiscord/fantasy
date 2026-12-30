@@ -324,6 +324,9 @@ export function spotsMessage(s: LeagueState, joinUrl: string) {
     };
 }
 
+/** Every player has Team settings. League settings is only for hosts. */
+export const RENAME_HINT = '(You can update your team name in Team settings.)';
+
 /** In the league's own channel, once new people have named their teams or had time to (no team then). Ten to a message, which always fits. */
 export function joinedMessages(people: { discord_id: string; team: string | null }[], emoji: string | null = null) {
     const line = ({ discord_id, team }: { discord_id: string; team: string | null }) => {
@@ -335,8 +338,12 @@ export function joinedMessages(people: { discord_id: string; team: string | null
     const messages = [];
     for (let i = 0; i < people.length; i += 10) {
         const some = people.slice(i, i + 10);
+        const lines = some.map(line);
+        // Said once, however many people it's for.
+        const last = some.map((p) => !p.team).lastIndexOf(true);
+        if (last >= 0) lines[last] += ` ${RENAME_HINT}`;
         // If a try got through but its answer was lost, Discord drops the repeat.
-        messages.push({ nonce: `join-${some[0].discord_id}`.slice(0, 25), enforce_nonce: true, content: some.map(line).join('\n'), allowed_mentions: { parse: [] as string[], users: some.map((p) => p.discord_id) } });
+        messages.push({ nonce: `join-${some[0].discord_id}`.slice(0, 25), enforce_nonce: true, content: lines.join('\n'), allowed_mentions: { parse: [] as string[], users: some.map((p) => p.discord_id) } });
     }
     return messages;
 }
