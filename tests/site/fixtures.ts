@@ -59,8 +59,8 @@ export const test = base.extend<Fixtures>({
             const page = await context.newPage();
             page.on('console', (m) => [REPORT, TOGGLE_REPORT, COLUMN_REPORT].some((r) => m.text().startsWith(r)) && problems.push(m.text()));
             page.on('pageerror', (e) => problems.push(`Error on ${page.url()}: ${e.message}`));
-            // The database refusing something the site puts into words: 409 is already taken, and joining can be refused with a reason.
-            page.on('response', (r) => r.status() >= 400 && r.status() !== 409 && !(r.status() === 400 && r.url().includes('/rpc/join_league')) && problems.push(`${r.status()} from ${r.url()}`));
+            // The database refusing something the site puts into words: 409 is already taken, and joining or hiding gymnasts can be refused with a reason.
+            page.on('response', (r) => r.status() >= 400 && r.status() !== 409 && !(r.status() === 400 && /\/rpc\/(join_league|save_elsewhere_gymnasts)/.test(r.url())) && problems.push(`${r.status()} from ${r.url()}`));
             await page.goto(`/fantasy/#${path}`);
             return page;
         });

@@ -94,7 +94,7 @@ test.describe('before the season', () => {
         const league = await addLeague(db, host, { ...LEFT, draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z' });
         await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 1, 1), ($1, 6, 2)', [league.host.id]);
         const page = await visit(`/leagues/${league.host.id}`, host);
-        await expect(page.getByText('1 gymnast on your list is on another of your teams, so the draft skips her.')).toBeVisible();
+        await expect(page.getByText('1 gymnast on your list is hidden because you have her on another team, so the draft skips her.')).toBeVisible();
         await expect(page.locator('.dls__list')).toContainText(await nameOf(db, 6));
         await expect(page.locator('.dls__list')).not.toContainText(await nameOf(db, 1));
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-4-list.png` });

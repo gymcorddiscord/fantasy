@@ -37,7 +37,7 @@ import '../styles/live-draft.css';
  * The Draft tab of a league with a live draft ahead. Being on this page counts as being here,
  * and when the league host starts the draft it opens by itself.
  */
-export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, onDone, list, group }: {
+export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, onDone, list, elsewhere, group }: {
     membership: LeagueMembership;
     teams: LeagueTeam[];
     isHost: boolean;
@@ -48,6 +48,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     onDone: () => void;
     /** Your draft list, with this at the bottom of its card. */
     list: (foot: ReactNode) => ReactNode;
+    /** The leftover league link for gymnasts drafted elsewhere. The draft list's card has its own, so this is for a wheel that needs no list. */
+    elsewhere?: ReactNode;
     /** Under the countdown: the host's Discord post, and your side or partner in leagues that have them. */
     group: ReactNode;
 }) {
@@ -170,6 +172,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                             <section className="tr-card">
                                 <h2 className="tr-h2">The wheel picks for everyone</h2>
                                 <p className="tr-meta">If you miss your turn, the site spins for you.</p>
+                                {elsewhere}
                                 {autopick('Can’t make it? Spin for me')}
                             </section>
                         ) : (

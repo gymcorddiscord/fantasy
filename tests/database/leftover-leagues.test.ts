@@ -200,6 +200,8 @@ it('stays quick with long draft lists and players in many leagues', async () => 
 // Last, because it changes the database for every test after it.
 it('undo puts every rule back as it was, and stops while a league uses it', async () => {
     const file = (name: string) => t.db.query(readFileSync(new URL(`../../db/migrations/20270322_leftover_leagues${name}.sql`, import.meta.url), 'utf8'));
+    // Lists of gymnasts drafted elsewhere build on this, so they come off first.
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270417_drafted_elsewhere_UNDO.sql', import.meta.url), 'utf8'));
     const rules = async () => (await t.db.query(`select oid::regprocedure::text as fn, pg_get_functiondef(oid) as def from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f' order by 1`)).rows;
     const { league } = await setUp({ draft_style: 'previously_drafted' });
     await expect(file('_UNDO')).rejects.toThrow('Some leagues are leftover leagues');
