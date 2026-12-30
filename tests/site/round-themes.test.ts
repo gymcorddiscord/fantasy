@@ -136,10 +136,9 @@ test.describe('before the season', () => {
         await shot(jo, 'other');
         await jo.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first().click();
         await jo.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
-        await expect(top(jo).getByText('Conference 1 juniors')).toBeVisible({ timeout: 20_000 });
+        await expect(top(jo).getByText('Conference 1 juniors', { exact: true })).toBeVisible({ timeout: 20_000 });
         await shot(jo, 'round2');
-        const { rows } = await db.query('select g.class_year from live_draft_picks p join gymnasts g on g.id = p.gymnast_id where league_id = $1', [league.id]);
-        expect(rows.map((r: any) => r.class_year)).toEqual(['SR', 'SR']);
+        await expect.poll(async () => (await db.query('select g.class_year from live_draft_picks p join gymnasts g on g.id = p.gymnast_id where league_id = $1', [league.id])).rows.map((r: any) => r.class_year)).toEqual(['SR', 'SR']);
     });
 
     test('a wheel for the theme, and then one for a school', async ({ visit, db }, info) => {
