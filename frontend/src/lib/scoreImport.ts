@@ -307,74 +307,6 @@ async function fetchExistingScoreKeys(gymnastIds: number[]): Promise<Set<string>
     return new Set((data || []).map((r: any) => `${r.gymnast_id}|${r.event}|${r.meet_date}`));
 }
 
-// ---------- Single manual score entry ----------
-// Looks up an existing score for the exact same gymnast/event/day — used
-// to warn an admin before they add a second entry, and to offer "update"
-// instead of "insert" when it looks like a correction rather than a new
-// meet. Two scores in the same week on different days are NOT a conflict
-// here since meet_date differs.
-export async function findExistingScore(
-    gymnastId: number,
-    event: EventCode,
-    meetDate: string
-): Promise<{ id: number; score: number } | null> {
-    const { data, error } = await supabase
-        .from('scores')
-        .select('id, score')
-        .eq('gymnast_id', gymnastId)
-        .eq('event', event)
-        .eq('meet_date', meetDate)
-        .limit(1);
-    if (error) throw error;
-    const row = data?.[0];
-    return row ? { id: row.id, score: Number(row.score) } : null;
-}
-
-export interface ManualScoreInput {
-    gymnastId: number;
-    event: EventCode;
-    meetDate: string;
-    score: number;
-    meetName: string | null;
-    opponent: string | null;
-    location: MeetLocation | null;
-}
-
-export async function insertManualScore(input: ManualScoreInput): Promise<void> {
-    const {
-        data: { user }
-    } = await supabase.auth.getUser();
-    if (!user) throw new Error('Not signed in.');
-
-    const { error } = await supabase.from('scores').insert({
-        gymnast_id: input.gymnastId,
-        event: input.event,
-        season_year: deriveSeasonYear(input.meetDate),
-        week_number: deriveWeekNumber(input.meetDate),
-        score: input.score,
-        meet_date: input.meetDate,
-        meet_name: input.meetName,
-        opponent: input.opponent,
-        location: input.location
-    });
-    if (error) throw error;
-}
-
-export async function updateScore(scoreId: number, score: number): Promise<void> {
-    const {
-        data: { user }
-    } = await supabase.auth.getUser();
-    if (!user) throw new Error('Not signed in.');
-
-    // Postgres RLS makes a row an UPDATE isn't allowed to touch simply
-    // invisible rather than erroring, so a blocked update still comes back
-    // as a 200 with zero rows affected — .select() + a length check is
-    // what turns that into a real failure instead of a false "success".
-    const { data, error } = await supabase.from('scores').update({ score }).eq('id', scoreId).select('id');
-    if (error) throw error;
-    if (!data || data.length === 0) throw new Error('Could not update this score, it may no longer exist.');
-}
-
 // ---------- Submitting an import ----------
 export interface ImportSummary {
     batchId: number;
@@ -494,6 +426,12 @@ export async function fetchPendingFlaggedRows(): Promise<FlaggedRow[]> {
     return (data || []).map(toFlaggedRow);
 }
 
+export async function countPendingRows(): Promise<number> {
+    const { count, error } = await supabase.from('score_import_flagged_rows').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+    if (error) throw error;
+    return count ?? 0;
+}
+
 export async function approveFlaggedRow(row: FlaggedRow, gymnastId: number): Promise<void> {
     const {
         data: { user }
@@ -513,10 +451,15 @@ export async function approveFlaggedRow(row: FlaggedRow, gymnastId: number): Pro
         import_batch_id: row.batchId
     });
     if (insertError) {
-        if (insertError.code === '23505') {
-            throw new Error('A score already exists for this gymnast/event/date, approving would create an exact duplicate.');
+        if (insertError.code !== '23505') throw insertError;
+        // She already has one that day, maybe typed in by hand. The same score is fine: approving still teaches the site her name.
+        const { data } = await supabase.from('scores').select('score').eq('gymnast_id', gymnastId).eq('event', row.event).eq('meet_date', row.meetDate).maybeSingle();
+        if (Number(data?.score) !== Number(row.score)) {
+            throw new Error(`She already has ${data ? Number(data.score).toFixed(3) : 'a score'} on ${EVENT_LABELS[row.event].toLowerCase()} that day. Change it under Scores in Admin first, or skip this one.`);
         }
-        throw insertError;
+        // From now on it isn't only typed: a file or Road to Nationals has it too.
+        const { error } = await supabase.from('scores').update({ source_score: row.score }).eq('gymnast_id', gymnastId).eq('event', row.event).eq('meet_date', row.meetDate).not('typed_at', 'is', null);
+        if (error) throw error;
     }
 
     const { data: updateData, error: updateError } = await supabase

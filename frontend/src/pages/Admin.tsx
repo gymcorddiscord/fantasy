@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Button, CloseIcon, Dropdown, LoadingIndicator, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
 import { api, forgetGymnastPool, Gymnast, GYMNAST_SELECT, InjuryStatus, NcaaTeam, toGymnast } from '../lib/api';
@@ -8,51 +8,56 @@ import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { rankSchools } from '../lib/search';
 import { formatShortDate } from '../lib/season';
+import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useToast } from '../components/Toast';
 import { ClosedCard, DEFAULT_CLOSED_MESSAGE } from '../components/SiteClosed';
 import { checkSiteSwitch, setSiteSwitch, useSiteSwitch } from '../lib/siteSwitch';
 import { tradeErrorMessage } from '../lib/trades';
 import { amISiteOwner, OwnerLeague, ownerLeagues } from '../lib/hostTools';
 import { DeleteLeagueDialog } from '../components/DeleteLeague';
+import { Scores } from '../components/ScoreSheet';
 import '../styles/admin.css';
 
-type Tab = 'meets' | 'injuries' | 'feedback' | 'site' | 'leagues';
+type Tab = 'scores' | 'meets' | 'injuries' | 'feedback' | 'site' | 'leagues';
 
 export function Admin() {
     const [params, setParams] = useSearchParams();
-    const [tab, setTab] = useState<Tab>('meets');
+    const [tab, setTab] = useState<Tab>('scores');
     const [owner, setOwner] = useState(false);
+    const phone = useMediaQuery(MOBILE_QUERY);
     useEffect(() => {
         void amISiteOwner().then(setOwner);
     }, []);
-    // The "Open it" link shown while the site is closed comes here.
+    // The "Open it" link shown while the site is closed comes here, and so does the one to Meets under the scores.
     useEffect(() => {
-        if (params.get('tab') !== 'site') return;
-        setTab('site');
+        const to = params.get('tab');
+        if (to !== 'site' && to !== 'meets') return;
+        setTab(to);
         setParams({}, { replace: true });
     }, [params, setParams]);
+    const tabs: { value: Tab; label: string }[] = [
+        { value: 'scores', label: 'Scores' },
+        { value: 'meets', label: 'Meets' },
+        { value: 'injuries', label: 'Injuries' },
+        { value: 'feedback', label: 'Feedback' },
+        { value: 'site', label: 'Site' },
+        ...(owner ? [{ value: 'leagues' as Tab, label: 'Leagues' }] : [])
+    ];
     return (
         <main className="page page--wide ad">
             <header className="ad-head">
                 <div>
                     <h1 className="ad-title">Admin</h1>
-                    <p className="ad-sub">
-                        Changes here affect every league. <Link to="/admin/scores-import">Add scores</Link>
-                    </p>
+                    {!(tab === 'scores' && params.get('meet')) && <p className="ad-sub">Changes here affect every league.</p>}
                 </div>
-                <SegmentedToggle
-                    size="sm"
-                    value={tab}
-                    onChange={setTab}
-                    options={[
-                        { value: 'meets' as Tab, label: 'Meets' },
-                        { value: 'injuries' as Tab, label: 'Injuries' },
-                        { value: 'feedback' as Tab, label: 'Feedback' },
-                        { value: 'site' as Tab, label: 'Site' },
-                        ...(owner ? [{ value: 'leagues' as Tab, label: 'Leagues' }] : [])
-                    ]}
-                />
+                {/* Six tabs don't fit beside each other on a phone. */}
+                {phone ? (
+                    <Dropdown options={tabs} value={tab} onChange={(v) => setTab(v as Tab)} />
+                ) : (
+                    <SegmentedToggle size="sm" value={tab} onChange={setTab} options={tabs} />
+                )}
             </header>
+            {tab === 'scores' && <Scores admin owner={owner} />}
             {tab === 'meets' && <MeetsAdmin />}
             {tab === 'injuries' && <InjuriesAdmin />}
             {tab === 'feedback' && <FeedbackAdmin />}

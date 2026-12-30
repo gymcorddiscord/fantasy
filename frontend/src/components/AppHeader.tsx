@@ -291,6 +291,7 @@ export function AppHeader() {
         theme,
         onThemeChange: setTheme,
         onAdmin: user.role === 'admin' ? () => navigate('/admin') : undefined,
+        onScores: user.role === 'scorer' ? () => navigate('/scores') : undefined,
         onLogOut: onLogout
     };
 

@@ -126,6 +126,11 @@ export function Home() {
                     <span className="hm-side__t">Admin</span>
                 </Link>
             )}
+            {user?.role === 'scorer' && (
+                <Link to="/scores" className="hm-side__link">
+                    <span className="hm-side__t">Type in scores</span>
+                </Link>
+            )}
         </aside>
     );
 

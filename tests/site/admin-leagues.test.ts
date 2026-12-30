@@ -1,7 +1,10 @@
+import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
 
-test('only the site owner gets the Leagues tab, and deletes a league by typing its name', async ({ visit, db }, info) => {
+test('only the site owner gets the Leagues tab, and deletes a league by typing its name', async ({ visit, db, isMobile }, info) => {
+    // The tabs are a menu on phones.
+    const menu = (at: Page) => (isMobile ? at.locator('.ad-head').getByRole('button').click() : undefined);
     // There's only ever one owner, and tests running side by side share the database.
     await db.query('insert into site_owner (user_id) values ($1) on conflict (id) do nothing', [(await addPlayer(db, 'Owner', { admin: true })).id]);
     const owner = (await db.query('select p.id, p.display_name as name from site_owner o join profiles p on p.id = o.user_id')).rows[0];
@@ -13,6 +16,7 @@ test('only the site owner gets the Leagues tab, and deletes a league by typing i
     await db.query(`insert into league_discord (league_id, post_message_id) values ($1, '1')`, [l.id]);
 
     const other = await visit('/admin', await addPlayer(db, 'Admin', { admin: true }));
+    await menu(other);
     await expect(other.getByText('Injuries', { exact: true })).toBeVisible();
     await other.waitForLoadState('networkidle');
     await expect(other.getByText('Leagues', { exact: true })).toHaveCount(0);
@@ -27,6 +31,8 @@ test('only the site owner gets the Leagues tab, and deletes a league by typing i
         }
         await route.fulfill({ json: { ok: true } });
     });
+    await page.waitForLoadState('networkidle');
+    await menu(page);
     await page.getByText('Leagues', { exact: true }).click();
     await page.getByPlaceholder('League or host').fill(name);
     const rows = page.locator('.ad-league');

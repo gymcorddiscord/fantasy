@@ -3618,3 +3618,13 @@ alter table public.gymnast_club_seasons enable row level security;
 revoke all on public.gymnast_club_seasons from anon, authenticated;
 grant select on public.gymnast_club_seasons to anon, authenticated;
 create policy "Club seasons are publicly readable" on public.gymnast_club_seasons for select using (true);
+
+-- What the Road to Nationals loader has read. The loader itself isn't here.
+create table public.rtn_meet_sync (
+  meet_id bigint primary key references public.ncaa_meets(id) on delete cascade,
+  attempts integer not null default 0,
+  done boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+alter table public.rtn_meet_sync enable row level security;
+revoke all on public.rtn_meet_sync from anon, authenticated;

@@ -1,0 +1,55 @@
+/* Admin's Scores tab: the week's meets, and a meet's score sheet. */
+.ss-check { padding: 10px 12px; border: 1px solid var(--warning); border-radius: var(--radius-md); color: var(--text-primary); font-size: 14px; }
+.ss-day { display: flex; flex-direction: column; gap: 6px; }
+.ss-day h3 { margin: 0; font-size: 14px; font-weight: 400; color: var(--text-secondary); }
+.ss-meet { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: var(--radius-md); background: var(--bg-2); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+button.ss-meet:hover { background: var(--bg-3); }
+.ss-meet--closed { box-sizing: border-box; background: none; border: 1px solid var(--border-subtle); color: var(--text-secondary); cursor: default; }
+.ad-league button.ss-give { color: var(--text-primary); }
+.ss-meet__state { flex-shrink: 0; font-size: 14px; color: var(--text-tertiary); }
+
+.ss-head { display: flex; align-items: center; gap: 8px; }
+.ss-head > div { min-width: 0; }
+.ss-back { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -12px; flex-shrink: 0; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
+.ss-status { margin-left: auto; flex-shrink: 0; font-size: 14px; color: var(--text-secondary); }
+.ss-pick { display: flex; flex-direction: column; gap: 8px; }
+.ss-pick .gds-segmented { display: flex; width: 100%; }
+.ss-pick .gds-segmented__item { flex: 1 1 0; min-width: 0; min-height: 44px; padding-inline: 4px; justify-content: center; }
+
+.ss-note.ss-note td { width: auto; padding: 0 0 6px; text-align: left; }
+.ss-note div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding-left: 10px; border-left: 2px solid var(--warning); font-size: 14px; }
+.ss-note--calm div { border-color: var(--border-default); color: var(--text-secondary); }
+.ss-note button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-primary); font: inherit; text-decoration: underline; cursor: pointer; }
+.ss-group th { padding: 12px 0 4px; font-size: 14px; color: var(--text-tertiary); }
+
+.ss-schools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr)); gap: 24px 40px; align-items: start; }
+.ss-table { width: 100%; border-collapse: collapse; }
+.ss-table caption { padding-bottom: 4px; }
+.ss-table caption > span { display: flex; align-items: center; gap: 8px; }
+.ss-total { margin-left: auto; padding-right: 10px; font-variant-numeric: tabular-nums; }
+.ss-table th { font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+.ss-total span { margin-right: 4px; font-size: 14px; color: var(--text-secondary); }
+.ss-table thead th { padding: 4px 0 4px 6px; font-size: 12px; color: var(--text-tertiary); text-align: center; }
+.ss-table td { width: 78px; padding: 3px 0 3px 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.ss-table tbody th span { color: var(--text-secondary); }
+.ss-table tbody tr:focus-within th { font-weight: 700; }
+.ss-table tfoot th, .ss-table tfoot td { padding-top: 10px; font-size: 14px; color: var(--text-secondary); }
+.ss-box { box-sizing: border-box; width: 100%; height: 38px; padding: 0; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-2); color: var(--text-primary); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; }
+.ss-box:focus { outline: 2px solid var(--text-primary); outline-offset: -1px; }
+.ss-box--wrong { border-color: var(--error); }
+.ss-box:disabled { opacity: 0.5; }
+@media (max-width: 760px) {
+    /* The date sits beside the meet, or under it when the names are long. */
+    .ss-head { margin-block: -8px -12px; }
+    .ss-head > div { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
+    .ss-hint { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; }
+    /* "Saved", the school and the event stay in view while the list scrolls. */
+    .ss-pick { position: sticky; top: var(--sticky-offset, var(--test-banner-h, 0px)); z-index: 5; margin-inline: -8px; padding: 8px; background: var(--bg-1); }
+    .ss-pick + .ss-schools { margin-top: -8px; }
+    .ss-table tbody tr:first-child.ss-group th { padding-top: 0; }
+    .ss-box { scroll-margin-top: 240px; }
+    .ss-table td { width: 104px; }
+    .ss-box { height: 44px; }
+    .ss-table thead { display: none; }
+    .ss-table tfoot tr + tr > * { padding-top: 4px; }
+}
