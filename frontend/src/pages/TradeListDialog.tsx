@@ -7,6 +7,7 @@ import { useGymnastSheet } from '../components/GymnastSheet';
 import { DragIcon } from '../components/RowIcons';
 import { SchoolLogo } from '../components/SchoolLogo';
 import type { Gymnast, LeagueMembership } from '../lib/api';
+import { shortAfter, useEveryTeam } from '../lib/everyTeam';
 import { schoolmate } from '../lib/draftPool';
 import { injuryLabel } from '../lib/injury';
 import { usePoolFor } from '../lib/otherTeams';
@@ -95,6 +96,12 @@ export function TradeListDialog({
     const all = inOrder(pairs, order);
     const list = all.filter((p) => !removed.has(p.key));
     const left = all.filter((p) => removed.has(p.key));
+    const everyTeam = useEveryTeam(membership.league);
+    /** Trades that would leave the team without one of each. An earlier trade can still fix that, so they stay on the list. */
+    const short = list.flatMap((p) => {
+        const gone = shortAfter(everyTeam, myRoster, [...myRoster.filter((g) => g.id !== p.drop?.id), p.add], rosterSize);
+        return gone ? [{ p, gone }] : [];
+    });
     const tooMany = saved.length + list.length - LIST_LIMIT;
 
     function toStep(next: Step) {
@@ -221,6 +228,11 @@ export function TradeListDialog({
                         {tooMany > 0 && (
                             <p className="tr-error tl-over" role="status">
                                 That’s {tooMany} too many. Your list can hold up to {LIST_LIMIT} trades{saved.length > 0 && `, counting the ${saved.length} you already have`}. Remove some here, or go back and pick fewer gymnasts.
+                            </p>
+                        )}
+                        {short.length > 0 && (
+                            <p className="tr-rule-note">
+                                Every team needs one of each. {short.length === 1 ? `Adding ${fullName(short[0].p.add)}${short[0].p.drop ? ` for ${fullName(short[0].p.drop)}` : ''} would leave you without ${short[0].gone}, so it’s` : `${short.length} of these trades would leave you without one, so they’re`} skipped unless an earlier trade fixes that.
                             </p>
                         )}
                         <Priorities before={saved.length} openSpot={openSpot} list={list} rest={left} onOrder={setOrder} onRemove={(key) => setRemoved((cur) => new Set(cur).add(key))} />

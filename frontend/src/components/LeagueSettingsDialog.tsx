@@ -14,6 +14,9 @@ import { themeIdea } from '../lib/leagueIdeas';
 import { checkPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from './HardModeField';
 import { PoolLimitField } from './PoolLimitField';
+import { DraftThemes, KindPicker } from './EveryTeamField';
+import { MoreOptions } from './MoreOptions';
+import { clashesWith, teamsWithOneEach, useKinds } from '../lib/everyTeam';
 import { TeamBadge } from './TeamBadge';
 import { formatChanged, formatDraft, formatProblem, FormatSettings, movedTeams } from './FormatSettings';
 import { saveFormat, sideLabels } from '../lib/groups';
@@ -135,9 +138,17 @@ export function LeagueSettingsDialog({
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
     const [hardMode, setHardMode] = useState(league.hardMode);
     const [limiting, setLimiting] = useState(false);
-    const everyone = useDraftPool(null, limiting || poolLimit !== null);
+    /** The list every team must have one of each from, until the draft starts. A wheel can't go with it. */
+    const canTheme = canSetDraftTime && !league.draftWheel;
+    const [oneEach, setOneEach] = useState(Boolean(league.everyTeam));
+    const [kinds, setKinds] = useState<string[]>(league.everyTeam ?? []);
+    const kindIds = useKinds(canTheme && oneEach);
+    const everyone = useDraftPool(null, limiting || poolLimit !== null || oneEach);
     const [pasting, setPasting] = useState(false);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
+    const kindTeams = canTheme && oneEach && kinds.length > 0 && kindIds && everyone ? teamsWithOneEach(kinds, kindIds, everyone, poolLimit) : null;
+    const kindProblem = !canTheme || !oneEach ? null : (clashesWith(poolLimit)?.replace(/$/, '.') ?? (kinds.length > rosterSize ? `Teams have ${rosterSize} gymnasts, so pick ${rosterSize} or fewer.` : kindTeams !== null && kindTeams < Math.max(2, teams.length) ? `There aren’t enough of these for ${Math.max(2, teams.length)} teams. Take one off, or let more gymnasts into your draft pool.` : null));
+    const themeBad = canTheme && oneEach && (kinds.length === 0 || kindProblem !== null);
     // Sides and partners need an even number. A side that's fuller than the other needs as much room on both.
     const teamStep = format.format === 'solo' ? 1 : 2;
     const fullestSide = format.format === 'versus' ? Math.max(...[1, 2].map((s) => teams.filter((t) => format.of[t.memberId] === s).length)) : 0;
@@ -197,10 +208,12 @@ export function LeagueSettingsDialog({
             // A theme that was filled in from the limit goes along with it. One the host typed stays.
             if (league.themeText && league.themeText === themeIdea(league.poolLimit)) p.theme_text = themeIdea(poolLimit);
         }
+        const every = oneEach ? kinds : [];
+        if (canTheme && every.join() !== (league.everyTeam ?? []).join()) p.every_team = every;
         if (hardMode !== league.hardMode) p.hard_mode = hardMode;
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, draftTimeChanged, draftAt]);
+    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, oneEach, kinds, canTheme, hardMode, draftTimeChanged, draftAt]);
 
     const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
@@ -268,7 +281,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose} disabled={busy}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || Boolean(formatError) || Boolean(sheetError)} onClick={save}>
+                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || themeBad || Boolean(formatError) || Boolean(sheetError)} onClick={save}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -465,6 +478,12 @@ export function LeagueSettingsDialog({
                         ) : (
                             league.poolLimit && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}
+                        {canTheme && (
+                            <MoreOptions title="Draft themes" current={oneEach ? 'One of each' : 'None'} alert={themeBad}>
+                                <DraftThemes on={oneEach} onChange={setOneEach} blocked={clashesWith(poolLimit)} />
+                                {oneEach && <KindPicker value={kinds} onChange={setKinds} rosterSize={rosterSize} problem={kindProblem} teams={kindTeams !== null && kindTeams < 50 ? kindTeams : null} />}
+                            </MoreOptions>
+                        )}
                         {canSetDraftTime && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canRandomize && (
                             <div className="ls-field">
@@ -507,6 +526,7 @@ export function LeagueSettingsDialog({
                         </ol>}
                     </div>
                 )}
+                {section !== 'order' && themeBad && <p className="ls-warn">{kindProblem ?? 'Pick what every team needs.'} It’s under Draft, in Draft themes.</p>}
                 {section !== 'order' && !poolCheck.ok && poolCheck.text && <p className="ls-warn">{poolCheck.text} Change the team size, or the draft pool under Draft.</p>}
                 {formatError && <p className="ls-warn">{section === 'format' ? formatError : `${formatError} It’s under Format.`}</p>}
                 {/* Below a long list on phones, so bring it into view. */}

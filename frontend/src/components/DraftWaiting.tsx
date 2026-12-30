@@ -174,7 +174,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                             drawn={league.format === 'solo' ? null : league.format === 'versus' ? 'a side' : 'a partner'}
                             open={league.maxTeams ? Math.max(0, league.maxTeams - total) : 0}
                         />
-                        <DraftRules draft={draft} myTeamId={membership.id} isHost={isHost} slowTime={pickTime}>
+                        <DraftRules draft={draft} myTeamId={membership.id} isHost={isHost} slowTime={pickTime} noWheel={Boolean(league.everyTeam)}>
                             <div className="dw__links">
                                 <button type="button" className="dl-link" onClick={() => setGuide('again')}>
                                     How it works

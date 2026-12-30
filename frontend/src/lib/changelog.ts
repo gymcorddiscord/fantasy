@@ -111,6 +111,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.288', date: '2026-12-30', changes: [
         'When someone joins your league, the bot waits until they\u2019ve named their team before it announces them in your league\u2019s Discord channel. The message now includes the team name. If they haven\u2019t picked one after 10 minutes, the bot says they joined without a name.'
     ] },
+    { version: 'v0.3.286', date: '2026-12-30', changes: [
+        'New draft theme: every team has one of each. League hosts pick up to 8 kinds of gymnast, like a senior, a transfer and an all-arounder, and every team has to draft one of each, in any round.',
+        'The live draft shows what you still need. If only a few transfers are left, they\u2019re saved for teams that don\u2019t have one. Waivers and trades have to leave you with one of each too.'
+    ] },
     { version: 'v0.3.283', date: '2026-12-30', changes: [
         'New way to draft: wheelie drafts. On your turn, you spin a wheel for a school and pick someone from there, or you spin for your next gymnast. League hosts can choose it for a live or slow draft.',
         'The wheel only has gymnasts from your league\u2019s draft pool, so you can spin for just the Big Ten, just freshmen or a list of schools.',

@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Button, SwapIcon, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
 import { Gymnast, LeagueMembership } from '../lib/api';
+import { shortAfter, useEveryTeam } from '../lib/everyTeam';
 import { schoolClash, schoolmate } from '../lib/draftPool';
 import { usePoolFor } from '../lib/otherTeams';
 import { fmtScore } from '../lib/lineups';
@@ -189,6 +190,8 @@ export function RequestDialog({
     const sameSchool = myRoster.filter((g) => !drop.has(g.id) && schoolmate(membership.league.poolLimit, g, Array.from(add.values())));
     /** Two of the gymnasts to add are from one school, so dropping someone can't fix it. */
     const addClash = schoolClash(membership.league.poolLimit, [], Array.from(add.values()));
+    const everyTeam = useEveryTeam(membership.league);
+    const short = shortAfter(everyTeam, myRoster, [...myRoster.filter((g) => !drop.has(g.id)), ...add.values()], size);
     const sorted = myRoster; // already in drop order: fewest points for this team first
 
     function toggleAdd(g: Gymnast) {
@@ -268,12 +271,14 @@ export function RequestDialog({
             </div>
             {step === 2 && (
                 <>
-                    <div className={`tq-meter${mustDrop > 0 || clash ? ' tq-meter--over' : ''}`} aria-live="polite">
+                    <div className={`tq-meter${mustDrop > 0 || clash || short ? ' tq-meter--over' : ''}`} aria-live="polite">
                         <span>
                             {mustDrop > 0
                                 ? `Pick ${mustDrop === 1 ? 'one gymnast' : `${mustDrop} gymnasts`} to drop.`
                                 : clash
                                   ? `${clash} Drop ${sameSchool.map((g) => `${g.firstName} ${g.lastName}`).join(' and ')}.`
+                                : short
+                                  ? `This would leave your team without ${short}. That’s only OK if there are none left in the draft pool.`
                                 : drop.size === 0
                                   ? 'You have room, so nobody has to leave.'
                                   : 'Your roster fits.'}

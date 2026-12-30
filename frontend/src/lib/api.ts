@@ -148,6 +148,8 @@ export interface League {
     slowDraft: boolean;
     /** A wheelie draft (lib/wheel.ts), live or slow. */
     draftWheel: Wheel | null;
+    /** What every team must have one of, as in lib/everyTeam.ts. Null in other leagues. */
+    everyTeam: string[] | null;
     draftOrder: DraftOrder | null;
     /** The site draws which team picks first when the autodraft runs. */
     randomDraftOrder: boolean;
@@ -273,7 +275,8 @@ function toLeague(row: any, joinCode: string | null = null): League {
         sideNames: row.side_names ?? null,
         placedBy: row.placed_by ?? 'players',
         slowDraft: row.slow_draft === true,
-        draftWheel: row.draft_wheel ?? null
+        draftWheel: row.draft_wheel ?? null,
+        everyTeam: row.every_team ?? null
     };
 }
 
@@ -364,7 +367,7 @@ const LEAGUE_COLUMNS = `
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
     first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by,
-    slow_draft, partner_swaps, draft_wheel
+    slow_draft, partner_swaps, draft_wheel, every_team
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS}, league_members (count))`;
@@ -615,6 +618,7 @@ export const api = {
         slowDraft?: boolean;
         /** Live and slow drafts: a wheel decides who you can pick. */
         draftWheel?: Wheel | null;
+        everyTeam?: string[] | null;
         /** Versus: the side the host plays on, when players pick their own. */
         side: number | null;
         /** Set when an earlier try saved the league but not the host's team: only the team is added. */
@@ -670,7 +674,8 @@ export const api = {
                     placed_by: params.placedBy,
                     max_teams: params.maxTeams,
                     ...(params.slowDraft && { slow_draft: true }),
-                    ...(params.draftStyle === 'live' && params.draftWheel && { draft_wheel: params.draftWheel })
+                    ...(params.draftStyle === 'live' && params.draftWheel && { draft_wheel: params.draftWheel }),
+                    ...(params.draftStyle !== 'previously_drafted' && params.everyTeam && { every_team: params.everyTeam })
                 })
                 .select(LEAGUE_COLUMNS)
                 .single();

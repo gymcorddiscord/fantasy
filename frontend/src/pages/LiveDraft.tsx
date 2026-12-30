@@ -63,6 +63,8 @@ import '../styles/league.css';
 import '../styles/trades.css';
 import '../styles/live-draft.css';
 import '../styles/slow-draft.css';
+import { EveryTeamList } from '../components/EveryTeamList';
+import { fitsOf, kindOf, loadEveryTeam, missing, turnOf, type EveryTeam } from '../lib/everyTeam';
 
 /** Practice drafts are topped up to this many teams, so there's a rotation to see. */
 const PRACTICE_TEAMS = 6;
@@ -92,6 +94,8 @@ interface Setup {
     pool: Gymnast[];
     /** The league's limit for you: in a leftover league, without everyone on your other teams. */
     myPool: PoolLimit;
+    /** What every team must have one of, and who fits. */
+    everyTeam: EveryTeam | null;
     /** Every gymnast, also the ones this league can't draft. */
     everyone: Gymnast[];
     myTeamId: number;
@@ -187,13 +191,17 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
             let teams: DraftTeam[] = [{ id: YOU_SAMPLE, name: 'You', color1: '#249e6b', color2: '#f5f5fa' }];
             let list: number[] = [];
             let myPool = m?.league.poolLimit ?? null;
+            let everyTeam: EveryTeam | null = null;
             if (m) {
-                const [ts, saved, mine] = await Promise.all([
+                const [ts, saved, mine, one] = await Promise.all([
                     fetchLeagueTeams(m.leagueId),
                     loadDraftListIds(m.id),
                     // Only hides them. The database still refuses the pick, so the draft opens without it.
-                    poolFor(myPool, m.leagueId, m.userId).catch(() => m.league.poolLimit)
+                    poolFor(myPool, m.leagueId, m.userId).catch(() => m.league.poolLimit),
+                    // The database checks this too.
+                    m.league.everyTeam ? loadEveryTeam(m.leagueId).catch(() => null) : null
                 ]);
+                everyTeam = one;
                 myPool = mine;
                 teams = ts.map(toDraftTeam);
                 list = saved;
@@ -208,6 +216,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                 membership: m,
                 pool,
                 myPool,
+                everyTeam,
                 everyone,
                 myTeamId: m ? m.id : YOU_SAMPLE,
                 upCount: m?.league.upCount ?? 10,
@@ -299,7 +308,7 @@ const isHurt = (g: Gymnast) => Boolean(g.injuryStatus && g.injuryStatus !== 'hea
 
 /** Practice: this browser runs the draft, and the other teams pick on their own. */
 function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
-    const { pool, myPool, myTeamId, fresh } = setup;
+    const { pool, myPool, myTeamId, fresh, everyTeam } = setup;
     const [s, dispatch] = useReducer(draftReducer, fresh, (f) => loadSaved(saveKey, f));
 
     useEffect(() => {
@@ -331,9 +340,11 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
             const team = pool.filter((g) => ids.has(g.id));
             for (const g of pool) if (schoolmate(poolLimit, g, team)) gone.add(g.id);
             if (teamId === myTeamId) for (const id of onOtherTeams(myPool)) gone.add(id);
+            const rule = everyTeam && ruleFor(everyTeam, pool, picks, s.teams, teamId, s.rounds);
+            if (rule) for (const g of pool) if (!rule.ok(g.id)) gone.add(g.id);
             return gone;
         },
-        [pool, poolLimit, myPool, myTeamId]
+        [pool, poolLimit, myPool, myTeamId, everyTeam, s.teams, s.rounds]
     );
 
     /** Who the site would pick for a team right now. Practice teams vary a little so drafts don't all look alike. */
@@ -421,8 +432,14 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
     );
 }
 
+/** Who this team may pick now, in a league where every team has one of each. */
+function ruleFor(everyTeam: EveryTeam, pool: Gymnast[], picks: DraftPick[], teams: DraftTeam[], teamId: number, rounds: number) {
+    const ids = (id: number) => picks.flatMap((p) => (p.teamId === id ? p.gymnastId : []));
+    return turnOf(everyTeam, pool, new Set(picks.map((p) => p.gymnastId)), teams.map((t) => ids(t.id)), ids(teamId), rounds);
+}
+
 function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | PracticeControls }) {
-    const { membership, pool, myPool, myTeamId, upCount, countScore } = setup;
+    const { membership, pool, myPool, myTeamId, upCount, countScore, everyTeam } = setup;
     const { practice, busy } = draft;
     const wheel = draft.s.wheel ?? null;
     /** The spin everyone is watching. On a school wheel only until that team has picked. */
@@ -593,6 +610,20 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     );
 
     const myPicks = useMemo(() => rosterOf(myTeamId), [rosterOf, myTeamId]);
+    /** What you can pick in a league where every team has one of each. Null is anyone. */
+    const myRule = useMemo(() => (everyTeam && playing && s.phase === 'live' ? ruleFor(everyTeam, pool, s.picks, s.teams, myTeamId, s.rounds) : null), [everyTeam, playing, s.phase, pool, s.picks, s.teams, myTeamId, s.rounds]);
+    const needs = useMemo(() => (everyTeam && playing && s.phase === 'live' ? missing(everyTeam, myPicks) : []), [everyTeam, playing, s.phase, myPicks]);
+    /** The need whose gymnasts are showing, and whether all needs show. */
+    const [pickedNeed, setNeed] = useState<string | null>(null);
+    const [allNeeds, setAllNeeds] = useState(false);
+    const shownNeed = pickedNeed && needs.includes(pickedNeed) ? pickedNeed : null;
+    const picksLeft = s.rounds - myPicks.length;
+    const forced = Boolean(myRule?.forced) && needs.length > 0;
+    const onlyThese = useMemo(() => {
+        if (!everyTeam || !(shownNeed || forced)) return undefined;
+        const bit = shownNeed ? 1 << everyTeam.kinds.indexOf(shownNeed) : 0;
+        return (g: Gymnast) => (!bit || Boolean(fitsOf(everyTeam, g.id) & bit)) && (!forced || myRule!.ok(g.id));
+    }, [everyTeam, shownNeed, forced, myRule]);
     /** Everyone the wheel can land on for you. */
     const wheelPool = useMemo(() => {
         if (!wheel) return [];
@@ -701,6 +732,11 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             toast(clash, 'warning');
             return;
         }
+        const rule = everyTeam && onClock && ruleFor(everyTeam, pool, s.picks, s.teams, onClock.id, s.rounds);
+        if (rule && !rule.ok(g.id)) {
+            toast(rule.why(g.id), 'warning');
+            return;
+        }
         if (!(await draft.pick(g.id))) return;
         setSelected(null);
         setSheet((cur) => (cur?.id === g.id ? null : cur));
@@ -734,6 +770,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             <main className="page ld">
                 {back}
                 <Lobby
+                    noWheel={everyTeam !== null}
                     myTeamId={myTeamId}
                     isHost={isHost}
                     byId={byId}
@@ -771,7 +808,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             <Board s={s} byId={byId} myTeamId={myTeamId} totals={totals} onOpen={setSheet} />
         </>
     );
-    const teams = (top?: ReactNode) => <TeamPanel top={top} s={{ ...s, picks: teamPicks }} byId={byId} teamId={viewTeam} upCount={upCount} countScore={countScore} choice={choice} options={teamOptions} withWhom={hasGroups} onTeam={setViewTeam} onOpen={setSheet} />;
+    const teams = (top?: ReactNode) => <TeamPanel top={top} s={{ ...s, picks: teamPicks }} byId={byId} teamId={viewTeam} upCount={upCount} countScore={countScore} choice={choice} options={teamOptions} withWhom={hasGroups} everyTeam={everyTeam} onTeam={setViewTeam} onOpen={setSheet} />;
     const teamView = <TeamView sides={sides} view={teamsView} onView={setTeamsView} myTeamId={myTeamId} playing={playing} teamId={viewTeam} rounds={s.rounds} countScore={countScore} choice={choice} onTeam={setViewTeam} team={teams} />;
 
     if (s.phase === 'done') {
@@ -918,7 +955,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     // Your top choice who's still free, ready to draft without looking for her.
     const nextUp =
         picking && !s.autopick && !draft.offline && !(beside && tab === 'pick' && side === 'list')
-            ? byId.get(myOpenList.find((id) => !mySchool || byId.get(id)?.team.id === mySchool.id) ?? -1)
+            ? byId.get(myOpenList.find((id) => (!mySchool || byId.get(id)?.team.id === mySchool.id) && (!myRule || myRule.ok(id))) ?? -1)
             : undefined;
     const turnLine = prep
         ? 'Your draft list'
@@ -958,6 +995,23 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             : lastLine ?? (myTurn ? 'Tap Draft beside a gymnast' : practice ? 'The other teams pick on their own.' : s.slow && onClock ? `${onClock.name} ${wheel ? 'hasn’t spun yet' : 'is picking now'}.` : 'The draft is on.');
     const onList = selected ? s.list.includes(selected.id) : false;
 
+    const needLine = needs.length > 0 && !prep && (
+        <div className={`et-need${forced ? ' et-need--only' : ''}`} role="group" aria-label="Your team still needs">
+            <span className="et-need__say">{!forced ? 'You still need:' : picksLeft === 1 ? 'Your last pick has to fill this spot:' : `Your last ${picksLeft} picks have to fill these spots:`}</span>
+            <span className="et-need__chips">
+                {(allNeeds || needs.length < 5 ? needs : needs.slice(0, 3)).map((id) => (
+                    <button key={id} type="button" aria-pressed={shownNeed === id} onClick={() => setNeed(shownNeed === id ? null : id)}>
+                        {kindOf(id).name}
+                    </button>
+                ))}
+                {!allNeeds && needs.length > 4 && (
+                    <button type="button" aria-label={`Show ${needs.length - 3} more`} onClick={() => setAllNeeds(true)}>
+                        +{needs.length - 3}
+                    </button>
+                )}
+            </span>
+        </div>
+    );
     const schoolPool = mySchool ? pool.filter((g) => g.team.id === mySchool.id) : pool;
     const picker = (
         <FreeAgentPicker
@@ -965,6 +1019,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             key={picking && mySchool ? `spun-${n}` : 'all'}
             pool={picking && mySchool ? schoolPool : pool}
             poolLimit={myPool}
+            only={onlyThese}
+            held={myRule ? (g) => !myRule.ok(g.id) : undefined}
             inRoom
             drafts
             draftList={listIds}
@@ -974,7 +1030,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             draftedBy={draftedBy}
             myTeam={myPicks}
             selected={new Set(selected ? [selected.id] : [])}
-            onToggle={(g) => setSelected((cur) => (cur?.id === g.id ? null : g))}
+            onToggle={(g) => (picking && myRule && !myRule.ok(g.id) ? toast(myRule.why(g.id), 'warning') : setSelected((cur) => (cur?.id === g.id ? null : g)))}
             onOpen={setSheet}
         />
     );
@@ -1075,6 +1131,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         </div>
                     </>
                 )}
+                {needLine}
                 <div hidden={wheelUp && !browsing}>{picker}</div>
             </div>
             {tab === 'board' && boardView}
@@ -1335,6 +1392,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
 
 /** Before a practice draft. A real one is waited for on the Draft tab (components/DraftWaiting.tsx). */
 function Lobby({
+    noWheel,
     draft,
     playing,
     withWhom,
@@ -1347,6 +1405,8 @@ function Lobby({
     onEditList,
     onStart
 }: {
+    /** Every team has one of each here. */
+    noWheel: boolean;
     draft: DraftControls;
     playing: boolean;
     /** Each team's partner or side, once it has one. */
@@ -1417,7 +1477,7 @@ function Lobby({
                     </section>
                 )}
                 <DraftPlayers draft={draft} myTeamId={myTeamId} isHost={isHost} withWhom={withWhom} drawn={drawn} />
-                <DraftRules draft={draft} myTeamId={myTeamId} isHost={isHost} />
+                <DraftRules draft={draft} myTeamId={myTeamId} isHost={isHost} noWheel={noWheel} />
             </div>
         </>
     );
@@ -1868,7 +1928,8 @@ export function TeamPanel({
     withWhom,
     noPicker,
     onTeam,
-    onOpen
+    onOpen,
+    everyTeam
 }: {
     /** The choice of scores is somewhere else on the page. */
     noPicker?: boolean;
@@ -1886,6 +1947,8 @@ export function TeamPanel({
     onOpen: (g: Gymnast) => void;
     /** Takes the place of the heading. */
     top?: ReactNode;
+    /** In a league where every team has one of each. */
+    everyTeam?: EveryTeam | null;
 }) {
     const statsHidden = useStatsHidden();
     /** Picks made before this team came up here. Later ones slide in. */
@@ -1914,6 +1977,7 @@ export function TeamPanel({
                     </div>
                 )}
             </div>
+            {everyTeam && <EveryTeamList et={everyTeam} team={mine.map((p) => p.g)} onOpen={onOpen} />}
             {!statsHidden && <ScoringPotential gymnasts={mine.map((p) => p.g)} upCount={upCount} countScore={countScore} choice={choice} noPicker={noPicker} />}
             {mine.length === 0 ? (
                 <p className="tr-muted">No picks yet.</p>

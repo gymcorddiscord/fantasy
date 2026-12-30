@@ -27,6 +27,8 @@ export interface LeagueState {
         other_trade_rules: string | null;
         /** Who can be drafted: null is everyone, 'freshmen', 'conference:SEC', 'school:Utah', or 'only:12,34' for a list of gymnasts. */
         pool_limit?: string | null;
+        /** What every team must have one of, like ['class:SR', 'transfers']. */
+        every_team?: string[] | null;
         /** Stats are hidden on the site until the draft ends. */
         hard_mode?: boolean | null;
         /** 'solo' is every team for itself, 'versus' two sides, 'duel' teams of two. */
@@ -110,6 +112,13 @@ export function turnLength(seconds: number): string {
     return [h && `${h} hour${h === 1 ? '' : 's'}`, (m || !h) && `${m} minute${m === 1 ? '' : 's'}`].filter(Boolean).join(' ');
 }
 
+/** The kinds a league can ask every team for, in the same words as the site (frontend/src/lib/everyTeam.ts). */
+const KIND: Record<string, string> = {
+    freshmen: 'a freshman', 'class:SO': 'a sophomore', 'class:JR': 'a junior', 'class:SR': 'a senior', 'class:5TH': 'a 5th year',
+    'events:4': 'an all-arounder', 'events:3': 'a 3-eventer', 'events:2': 'a 2-eventer', 'events:1': 'a 1-eventer',
+    transfers: 'a transfer', elite: 'a former elite', abroad: 'an international gymnast', injured: 'an injured gymnast'
+};
+
 function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED): string {
     const limit = s.league.pool_limit;
     const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
@@ -123,7 +132,9 @@ function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED): string 
     const who = [names, parts.includes('freshmen') && 'freshmen'].filter(Boolean).join(' ');
     const listed = parts.find((x) => x.startsWith('only:'))?.split(',').length;
     const pool = [listed && `The host's own list of ${listed} gymnasts.`, who && `${who[0].toUpperCase()}${who.slice(1)} only.`, parts.includes('one_per_school') && 'One gymnast per school on each team.', parts.includes('leftovers') && 'Leftover league: players can only draft from gymnasts they don\'t already have in other Gymcord Fantasy teams.'].filter(Boolean).join(' ');
-    const text = how + (pool ? `\n**Draft pool:** ${pool}` : '');
+    const each = (s.league.every_team ?? []).map((k) => KIND[k] ?? plain(k, 30));
+    const every = each.length < 2 ? each.join('') : `${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}`;
+    const text = how + (pool ? `\n**Draft pool:** ${pool}` : '') + (every ? `\n**Every team has:** ${every}, drafted in any round.` : '');
     // Some drafts need more words, like a slow wheelie draft. They name fewer schools.
     return text.length > 1024 && picked.length > 1 && most > 1 ? draftText(s, forPost, most - 1) : text;
 }

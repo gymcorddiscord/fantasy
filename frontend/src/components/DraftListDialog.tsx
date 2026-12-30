@@ -12,6 +12,7 @@ import { isBestSort, isMoreStat, moreRow, needsSeasonStats, rowStats, RowStats, 
 import { tradeErrorMessage } from '../lib/trades';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { inPool, limitedOnlyByTeams, PoolLimit, poolWho, siteChoice, useDraftPool } from '../lib/draftPool';
+import { oneOfEach } from '../lib/everyTeam';
 import { listGoal } from '../lib/listGoal';
 import { rankBySearch } from '../lib/search';
 import { useDragToReorder } from '../lib/useDragToReorder';
@@ -67,6 +68,16 @@ function OutsidePool({ count, poolLimit }: { count: number; poolLimit: PoolLimit
     return (
         <p className="dls__sub">
             This league’s draft pool is {poolWho(poolLimit)}, so {count === 1 ? '1 gymnast from your list isn’t' : `${count} gymnasts from your list aren’t`} shown. The draft skips {count === 1 ? 'her' : 'them'}.
+        </p>
+    );
+}
+
+/** What every team in this league must have. The site takes care of it, so this only says why it skips someone. */
+function OneOfEach({ kinds, live }: { kinds: string[] | null | undefined; live?: boolean }) {
+    if (!kinds) return null;
+    return (
+        <p className="dls__sub">
+            Every team needs {oneOfEach(kinds)}. When the site picks for you, it may skip names on your list to get you one of each.{!live && ' If your list runs out of them, it picks one for you.'}
         </p>
     );
 }
@@ -310,6 +321,7 @@ export function DraftListDialog({
     leagueId,
     rosterSize,
     poolLimit,
+    everyTeam,
     offerGymcordList: mayOfferGymcord,
     autodraft,
     onClose
@@ -319,6 +331,8 @@ export function DraftListDialog({
     rosterSize: number;
     /** The league's limit on who can be drafted, if it has one. */
     poolLimit: PoolLimit;
+    /** What every team must have one of, if the league has that. */
+    everyTeam?: string[] | null;
     /** Offer the community's ranking to start from. For leagues that draft on the site. */
     offerGymcordList: boolean;
     /** For an autodraft: the size of the league. */
@@ -582,6 +596,7 @@ export function DraftListDialog({
                         {hasList && goal && <p className="dl-hint dl-hint--goal">{goal}</p>}
                         {averages}
                         <OutsidePool count={outside} poolLimit={poolLimit} />
+                        <OneOfEach kinds={everyTeam} />
                         {list.length === 0 ? (
                             <>
                                 <p className="dl-hint">The draft takes the highest gymnast on your list who isn't taken yet. {offerGymcordList ? 'Start with the Gymcord list, or add your own.' : 'Add gymnasts one by one, or paste a list.'}{goal && ` ${goal}`}</p>
@@ -662,6 +677,7 @@ const SHOW_STEP = 25;
 export function DraftListSummary({
     memberId,
     poolLimit,
+    everyTeam,
     offerGymcordList: mayOfferGymcord,
     onEdit,
     live = false,
@@ -671,6 +687,8 @@ export function DraftListSummary({
     memberId: number;
     /** The league's limit on who can be drafted, if it has one. */
     poolLimit: PoolLimit;
+    /** What every team must have one of, if the league has that. */
+    everyTeam?: string[] | null;
     /** Offer the community's ranking to start from. For leagues that draft on the site. */
     offerGymcordList: boolean;
     onEdit: () => void;
@@ -886,12 +904,14 @@ export function DraftListSummary({
             {statsHidden && <p className="dls__sub">{HARD_MODE_NOTE}</p>}
             {hasList && goal && <p className="dls__sub dls__goal">{goal}</p>}
             <OutsidePool count={outside} poolLimit={poolLimit} />
+            {hasList && <OneOfEach kinds={everyTeam} live={live} />}
             {!list ? (
                 loadFailed ? <p className="dls__sub">Your list didn't load. Refresh the page to try again.</p> : <LoadingIndicator />
             ) : list.length === 0 ? (
                 <div className="dls__empty">
                     {bar}
                     <p className="dls__sub">{live ? "Rank the gymnasts you want, so they're easy to find when it's your turn." : "Rank the gymnasts you want. The draft gives you the highest one who isn’t taken yet."}{goal && ` ${goal}`}</p>
+                    <OneOfEach kinds={everyTeam} live={live} />
                     <div className="dls__starts">
                         <Button onClick={() => edit()}>
                             Pick my own
