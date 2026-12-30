@@ -60,6 +60,8 @@ export interface LeagueState {
         post_message_id: string | null;
         channel_id: string | null;
         given_access: string[];
+        /** Who the league's channel has been told about. Null on leagues from before this was kept. */
+        announced?: string[] | null;
         /** The pinned rules in the league's channel, and what they said when they were last saved there. */
         rules_message_id?: string | null;
         rules_text?: string | null;
@@ -289,6 +291,23 @@ export function spotsMessage(s: LeagueState, joinUrl: string) {
         components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Join league', url: joinUrl }] }],
         allowed_mentions: { parse: [] }
     };
+}
+
+/** In the league's own channel, once new people have named their teams or had time to (no team then). Ten to a message, which always fits. */
+export function joinedMessages(people: { discord_id: string; team: string | null }[], emoji: string | null = null) {
+    const line = ({ discord_id, team }: { discord_id: string; team: string | null }) => {
+        if (!team) return `<@${discord_id}> joined the league but hasn't picked a name yet${emoji ? ` ${emoji}` : ''}`;
+        const name = plain(team.replace(/\s+/g, ' '), 100).replace(/[\ud800-\udbff]$/, ''); // half an emoji, if it was cut there
+        // A name that was only a link has nothing left to show.
+        return `<@${discord_id}> joined the league${name ? ` and named their team "${name}${/[.!?\u2026]$/.test(name) ? '' : '.'}"` : '.'}`;
+    };
+    const messages = [];
+    for (let i = 0; i < people.length; i += 10) {
+        const some = people.slice(i, i + 10);
+        // If a try got through but its answer was lost, Discord drops the repeat.
+        messages.push({ nonce: `join-${some[0].discord_id}`.slice(0, 25), enforce_nonce: true, content: some.map(line).join('\n'), allowed_mentions: { parse: [] as string[], users: some.map((p) => p.discord_id) } });
+    }
+    return messages;
 }
 
 /** To the host, in the league's own channel, when the last spot is taken. Discord keeps the time left up to date. */

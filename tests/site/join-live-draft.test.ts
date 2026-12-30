@@ -22,7 +22,10 @@ test('from the invite link to the draft page in three clicks', async ({ visit, d
     // The colors are already picked.
     await joinLeague(page);
     await page.getByLabel('Team name').fill('Vault Vixens');
+    // The bot hears about the name, so it can say who joined.
+    const told = page.waitForRequest((r) => r.url().endsWith('/functions/v1/discord-league') && r.postDataJSON()?.action === 'sync');
     await page.getByRole('button', { name: 'Save team' }).click();
+    await told;
 
     const guide = page.getByRole('dialog', { name: "You're in Tuesday Tumblers" });
     await expect(guide.getByText('You get 60 seconds.')).toBeVisible();

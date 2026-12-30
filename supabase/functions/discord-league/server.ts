@@ -33,6 +33,8 @@ export async function findPlace(discord: Discord, testChannelId: string | null =
 
 /** The server emoji in draft reminders. */
 export const REMINDER_EMOJI = 'livvy';
+/** The one for a player who hasn't named their team. */
+export const NO_NAME_EMOJI = 'anyastare';
 
 /** One of the server's own emoji, written the way Discord shows it. Null if there's none by that name, or it's switched off. */
 export async function findEmoji(discord: Discord, guildId: string, name: string): Promise<string | null> {
@@ -85,6 +87,7 @@ export async function checkSetup(discord: Discord, testChannelId: string | null 
     return {
         categoryFound: place.categoryId !== null,
         reminderEmojiFound: (await findEmoji(discord, place.guildId, REMINDER_EMOJI).catch(() => null)) !== null,
+        noNameEmojiFound: (await findEmoji(discord, place.guildId, NO_NAME_EMOJI).catch(() => null)) !== null,
         missingInServer: missing(server),
         missingInTestChannel: missing(await inside(place.testChannelId).catch(() => 0n), NEEDED.slice(0, 4)),
         lineupRoleFound: lineupRole !== null,

@@ -249,6 +249,7 @@ export function JoinLeague() {
         try {
             const saved = await api.updateTeam(membership.id, { teamName: teamName.trim() || membership.teamName, teamColor1: colors[0], teamColor2: colors[1] });
             announceLeaguesChanged(saved);
+            syncDiscord(membership.leagueId); // the bot waits for their team name before it says they joined
             setMembership(saved);
             afterTeam(saved);
         } catch (err) {
