@@ -26,6 +26,7 @@ export type Tip =
     | `week-score:${number}-${number}` // last week's score on Lineups, by membership id, then the week
     | `group-card:${number}-${number}` // your partner or side on the Draft tab, by membership id, then the partner's or the side's number
     | `draft-confetti:${number}` // confetti on the finished live draft, by membership id
+    | `injury-draft:${number}-${number}` // the host's note on Lineups that they can open an injury draft, by league id, then the season
     | 'announce-card' // "Looking for players?", once for all of a host's leagues
     | `has-players:${number}` // the host said they have all their players, by league id: no "Looking for players?" in that league
     | `whats-new:${string}` // the What's new pop-up, by news id

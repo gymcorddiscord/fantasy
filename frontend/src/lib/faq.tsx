@@ -407,6 +407,27 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             icons are updated by hand, so they can be behind the news.
                         </p>
                     )
+                },
+                {
+                    id: 'injury-draft',
+                    q: 'How does the preseason injury draft work?',
+                    also: 'injured replace second draft december',
+                    a: (
+                        <>
+                            <p>
+                                It’s new for the 2028 season. After your league has drafted, from December 15 until Week 1 locks, your league host can open an injury draft on Trades. They choose who can be dropped (short term injuries, long term injuries, gymnasts they add by name, or a mix) and when it
+                                runs. The whole league sees that list.
+                            </p>
+                            <p>
+                                Until it runs, put together a private trade list: who you want from the draft pool, and which injured gymnast you’d drop for them. Add a few backups in case another team gets your first choice. Last in
+                                round 1 of your draft goes first, unless the host changes the order, and the order flips every round.
+                            </p>
+                            <p>
+                                You never have to replace anyone. If a trade doesn’t go through, you keep your gymnast. If it does, the gymnast you dropped can’t come back to your team that season. While it’s open, nobody can add or drop
+                                gymnasts any other way.
+                            </p>
+                        </>
+                    )
                 }
             ]
         },

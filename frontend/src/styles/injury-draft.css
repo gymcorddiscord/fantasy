@@ -1,0 +1,43 @@
+/* The preseason injury draft: setup, the league's injury list, and the reminders around them. */
+.ij-body { display: flex; flex-direction: column; gap: 14px; }
+.ij-body p { margin: 0; }
+.ij-body .tr-fine { font-size: 14px; color: var(--text-secondary); }
+.ij-ask { margin: 0; font-size: 16px; font-weight: 700; }
+.ij-body .priority-opt { min-height: 44px; align-items: center; }
+.ij-body .ls-order button { width: 44px; height: 44px; }
+.ij-body .ls-order__name { white-space: normal; overflow-wrap: anywhere; }
+.ij-body .priority-opt .gds-text { font-size: 14px; }
+.ij-warn { font-size: 14px; color: var(--warn-text); }
+.ij-actions { display: flex; gap: 8px; }
+
+.ij-group { display: flex; flex-direction: column; gap: 6px; }
+.ij-team { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ij-who { display: flex; flex-direction: column; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.ij-who small { font-size: 12px; color: var(--text-secondary); }
+/* Short lists: the pop-up scrolls, not each team's list. */
+.gds-dialog .gds-dialog__body .ij-body.ij-body, .gds-dialog .gds-dialog__body .ij-body .ij-group.ij-group, .gds-dialog:not(:has(.dl)) .ij-body .ij-group .tr-pick-list.tr-pick-list { flex: none; min-height: 0; }
+.ij-body .tr-pick-list { max-height: none; margin: 0; padding: 0; overflow: visible; }
+
+.ij-list { padding: 0 20px 16px; }
+.ij-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ij-out .school-logo, .ij-out .ij-who { opacity: 0.75; }
+
+.ij-nudge { box-sizing: border-box; width: 100%; max-width: 860px; margin: 0; padding-bottom: 0; }
+.ij-nudge .tr-linkish { display: flex; align-items: center; min-height: 44px; color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+/* The same box as "Your team is drafted" on Lineups. */
+.ij-notice { margin-bottom: 16px; padding: 16px 16px 8px; border: 1px solid var(--border-default); border-radius: var(--radius-lg, 16px); background: var(--bg-1); }
+.ij-notice h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+.ij-notice p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.45; }
+.ij-notice a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-primary); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.ij-notice--x { position: relative; }
+.ij-notice--x h2 { padding-right: 36px; }
+.ij-notice__close { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--text-primary); cursor: pointer; }
+.ij-notice__close svg { width: var(--x-close); height: var(--x-close); }
+.ij-when { white-space: nowrap; }
+@media (max-width: 760px) {
+    .ij-list { padding-inline: 14px; }
+    .ij-actions { flex: 1 1 100%; }
+    .ij-actions > .gds-button { flex: 1; }
+}
+.ij-kinds { display: flex; flex-direction: column; }
+.ij-kinds .ls-check { box-sizing: border-box; min-height: 44px; padding-block: 12px; line-height: 20px; color: var(--text-primary); }

@@ -81,7 +81,10 @@ const RESULT_WORDS: [RegExp, string][] = [
     [/^You already got this gymnast with another claim$/, 'You already got her in another trade'],
     [/^Claimed by (.+)$/, 'She went to $1'],
     [/^Roster was full and the claim had no drop$/, 'Your roster was full'],
-    [/^That drop was used by a claim that won$/, 'You already dropped that gymnast in another trade']
+    [/^That drop was used by a claim that won$/, 'You already dropped that gymnast in another trade'],
+    // From the injury draft.
+    [/^.+ was swapped out in the injury draft, so .+$/, 'You swapped her out in the injury draft'],
+    [/^The gymnast you meant to drop already left your roster$/, 'She already left your roster']
 ];
 
 export function resultWords(note: string | null): string | null {

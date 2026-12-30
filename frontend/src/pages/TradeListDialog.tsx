@@ -25,6 +25,9 @@ const TITLES: Record<Step, string> = {
 };
 const HOW_IT_WORKS =
     'When waiver wire trades go through, the site prioritizes your picks from the top. More than one trade can go through, but each gymnast can only be added or dropped once. Drag the dots or change a number to reorder.';
+/** The injury draft runs once, so it says more about backups. */
+const HOW_INJURY_WORKS =
+    'When the injury draft runs, the site starts at the top of your list, so put your favorites first and backups below. Each gymnast can only be added or dropped once. Drag the dots or change a number to reorder.';
 
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 const toggled = <T,>(list: T[], x: T, same: (a: T, b: T) => boolean) => (list.some((y) => same(x, y)) ? list.filter((y) => !same(x, y)) : [...list, x]);
@@ -36,6 +39,8 @@ export function TradeListDialog({
     myRoster,
     rostered,
     saved,
+    injuryList,
+    startWith,
     onClose,
     onSubmitted
 }: {
@@ -45,6 +50,10 @@ export function TradeListDialog({
     rostered: Map<number, number>;
     /** The trades already on the list. New ones go after them. */
     saved: WaiverClaim[];
+    /** For an injury draft: the only gymnasts on this team who can go. */
+    injuryList?: ReadonlySet<number>;
+    /** Starts out chosen to go. */
+    startWith?: Gymnast | null;
     onClose: () => void;
     onSubmitted: () => void;
 }) {
@@ -52,7 +61,7 @@ export function TradeListDialog({
     const [step, setStep] = useState<Step>(1);
     const [adds, setAdds] = useState<Gymnast[]>([]);
     /** Null is an open roster spot. */
-    const [drops, setDrops] = useState<(Gymnast | null)[]>([]);
+    const [drops, setDrops] = useState<(Gymnast | null)[]>(startWith ? [startWith] : []);
     const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
     const [order, setOrder] = useState<string[]>([]);
     const [busy, setBusy] = useState(false);
@@ -66,14 +75,18 @@ export function TradeListDialog({
     }, [step]);
 
     /** With one gymnast per school, who each of these has to replace. */
-    const mates = adds.flatMap((add) => {
+    const allMates = adds.flatMap((add) => {
         const mate = schoolmate(poolLimit, add, myRoster);
         return mate ? [{ add, mate }] : [];
     });
+    const canGo = injuryList ? myRoster.filter((g) => injuryList.has(g.id)) : myRoster;
+    const mates = allMates.filter((m) => canGo.includes(m.mate));
+    /** Her teammate isn't on the injury list, so there's no way to add her. */
+    const stuck = allMates.filter((m) => !canGo.includes(m.mate));
     // When everyone wanted has to replace a certain teammate, nobody else can go.
-    const onlyMates = mates.length > 0 && mates.length === adds.length;
-    const canDrop = onlyMates ? myRoster.filter((g) => mates.some((m) => m.mate.id === g.id)) : myRoster;
-    const hasRoom = !onlyMates && myRoster.length < rosterSize;
+    const onlyMates = allMates.length > 0 && allMates.length === adds.length;
+    const canDrop = onlyMates ? canGo.filter((g) => mates.some((m) => m.mate.id === g.id)) : canGo;
+    const hasRoom = !injuryList && !onlyMates && myRoster.length < rosterSize;
 
     const openSpot = placeholders ? 'A placeholder' : 'Nobody (open spot)';
 
@@ -145,11 +158,30 @@ export function TradeListDialog({
 
                 {/* Kept in place so a search or filter is still there when you come back. */}
                 <div hidden={step !== 1}>
+                    {injuryList && (
+                        <p className="tr-rule-note">
+                            {startWith
+                                ? `Pick a backup or two for ${fullName(startWith)}.`
+                                : saved.length > 0
+                                  ? 'Pick a few backups, in case another team gets your first choice.'
+                                  : `You have ${canGo.length === 1 ? '1 injured gymnast' : `${canGo.length} injured gymnasts`} to replace. Try to pick ${canGo.length * 2} or more, so you have backups if another team gets your first choice.`}
+                        </p>
+                    )}
                     <FreeAgentPicker multi rostered={rostered} poolLimit={myPool} selected={new Set(adds.map((g) => g.id))} onToggle={(g) => setAdds((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
                 </div>
 
                 {step === 2 && (
                     <>
+                        {injuryList && (
+                            <p className="tr-rule-note">
+                                You can only drop gymnasts on the injury list. You keep her unless a trade goes through. After that, she can’t come back to your team this season.
+                            </p>
+                        )}
+                        {stuck.length > 0 && (
+                            <p className="tr-rule-note">
+                                Each team can have one gymnast per school. {stuck.map((m) => `You can’t add ${fullName(m.add)}, because you have ${fullName(m.mate)} and she isn’t on the injury list.`).join(' ')}
+                            </p>
+                        )}
                         {mates.length > 0 && (
                             <p className="tr-rule-note">
                                 Each team can have one gymnast per school. {mates.map((m) => `${fullName(m.add)} can only replace ${fullName(m.mate)}.`).join(' ')}
@@ -165,7 +197,7 @@ export function TradeListDialog({
                                 </li>
                             )}
                             {canDrop.map((g) => (
-                                <PickRow key={g.id} g={g} on={drops.some((d) => d?.id === g.id)} mark="box" verb="Drop" drop showPts onToggle={() => setDrops((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
+                                <PickRow key={g.id} g={g} on={drops.some((d) => d?.id === g.id)} mark="box" verb="Drop" drop showPts={!injuryList} onToggle={() => setDrops((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
                             ))}
                         </ul>
                     </>
@@ -173,11 +205,11 @@ export function TradeListDialog({
 
                 {step === 3 && (
                     <>
-                        <p className="tr-fine tl-how">{HOW_IT_WORKS}</p>
+                        <p className="tr-fine tl-how">{injuryList ? HOW_INJURY_WORKS : HOW_IT_WORKS}</p>
                         {/* In a new tab, so the list isn't lost. */}
                         <p className="tl-faq">
-                            <a href="#/faq?open=waivers" target="_blank" rel="noreferrer">
-                                How waiver wire trades work
+                            <a href={injuryList ? '#/faq?open=injury-draft' : '#/faq?open=waivers'} target="_blank" rel="noreferrer">
+                                {injuryList ? 'How the injury draft works' : 'How waiver wire trades work'}
                             </a>
                         </p>
                         {saved.length > 0 && (

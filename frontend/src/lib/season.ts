@@ -160,6 +160,11 @@ export function formatWhen(d: Date | string): string {
     return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }).format(new Date(d));
 }
 
+/** "EST": the viewer's time zone on that date. */
+export function zoneName(d: Date): string {
+    return new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? '';
+}
+
 /** Weekday and time of a lock in the viewer's zone: { day: "Friday", time: "2:00 PM GMT" }. */
 export function lockDayTime(d: Date): { day: string; time: string } {
     return {

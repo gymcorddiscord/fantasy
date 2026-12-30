@@ -34,6 +34,8 @@ import { draftIsOn } from '../lib/useSharedDraft';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { useToast } from '../components/Toast';
 import { supabase } from '../lib/supabase';
+import { fetchInjuryDraft, type InjuryDraft } from '../lib/injuryDraft';
+import { InjuryDraftNotice } from '../components/InjuryDraftNotice';
 import { noTradesLocked, placeholderCount, tradeErrorMessage } from '../lib/trades';
 import { Link } from 'react-router-dom';
 import '../styles/league.css';
@@ -57,6 +59,8 @@ export function ViewLeague() {
 
     const [membership, setMembership] = useState<LeagueMembership | null>(null);
     const [loading, setLoading] = useState(true);
+    /** The league's injury draft, while it's open. */
+    const [injuryDraft, setInjuryDraft] = useState<InjuryDraft | null>(null);
     const [, setMemberCount] = useState(0);
     const [rosterRows, setRosterRows] = useState<RosterRow[]>([]);
 
@@ -185,9 +189,11 @@ export function ViewLeague() {
         }
         // The draft ran since this page loaded.
         if (run.refresh && waitingId === m.id && !isPreDraft(m.league)) return showDrafted();
-        const [count, roster, on] = await Promise.all([
+        const [count, roster, injured, on] = await Promise.all([
             api.leagueMemberCount(m.leagueId),
             api.rosterForMember(m.id),
+            // Without it, the page still works: the database refuses changes while one is open.
+            fetchInjuryDraft(m.league).catch(() => null),
             m.league.draftStyle === 'live' && isPreDraft(m.league) && !run.refresh ? draftIsOn(m.leagueId) : false
         ]);
         if (run.stale) return;
@@ -198,6 +204,7 @@ export function ViewLeague() {
         setEditColors([m.teamColor1, m.teamColor2].filter((c): c is string => Boolean(c)));
         setMemberCount(count);
         setRosterRows(roster);
+        setInjuryDraft(injured?.draft?.status === 'open' ? injured.draft : null);
         setLoading(false);
         await loadLeagueSide(m, run).catch((e) => {
             if (run.refresh) throw e;
@@ -267,8 +274,9 @@ export function ViewLeague() {
     const rostersLocked = season.phase !== 'preseason';
     const isCommish = withHostOverride(membership.id, Boolean(user && (league.commissionerId === user.id || user.role === 'admin')));
     const noTrades = noTradesLocked(league, rostersLocked);
-    const canAdd = !league.placeholders && ((!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds));
-    const canRemove = !rostersLocked && !noTrades && !league.placeholders;
+    const injuryOpen = rostersLocked ? null : injuryDraft;
+    const canAdd = !injuryOpen && !league.placeholders && ((!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds));
+    const canRemove = !injuryOpen && !rostersLocked && !noTrades && !league.placeholders;
     const placeholders = placeholderCount(league, rosterRows.length);
     const draftPending = isPreDraft(league);
     const liveDraft = league.draftStyle === 'live';
@@ -306,6 +314,7 @@ export function ViewLeague() {
     return (
         <main className="page">
             {!(liveDraft && draftPending) && groupCards}
+            {injuryOpen && membership.isPlaying && <InjuryDraftNotice memberId={membership.id} draft={injuryOpen} always />}
             <div className={`roster-page${draftPending && liveDraft ? ' draft-page draft-page--live' : draftPending && membership.isPlaying ? ' draft-page' : ''}${rosterReady ? ' roster-page--ready' : ''}`}>
                 {!membership.isPlaying && (
                     <>
@@ -321,12 +330,12 @@ export function ViewLeague() {
                 {rosterReady && (
                     <aside className="roster-side" aria-label="Your team">
                         {rosterRows.length > 0 && <RosterPotential membership={membership} gymnasts={gymnasts} />}
-                        {canRemove && rosterRows.length >= league.rosterSize && (
+                        {(canRemove || injuryOpen) && rosterRows.length >= league.rosterSize && (
                             <Link to={`/leagues/${membership.id}/lineups`} className="gds-button gds-button--primary">
                                 Set your Week 1 lineup
                             </Link>
                         )}
-                        {!canAdd && league.tradeMode !== 'none' && (
+                        {!canAdd && !injuryOpen && league.tradeMode !== 'none' && (
                             <Link to={`/leagues/${membership.id}/trades`} className="gds-button gds-button--secondary">
                                 {league.tradeMode === 'waiver' ? 'Go to waivers' : 'Go to trades'}
                             </Link>
