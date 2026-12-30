@@ -21,6 +21,7 @@ import { DraftIcon } from './DraftIcons';
 import { DraftPlayers, DraftRules } from './DraftLobby';
 import { SlowDraftGuide, SlowDraftHero, slowTime } from './SlowDraftWaiting';
 import { ShareDraftLink } from './ShareDraftLink';
+import { SpecLine } from './SpecLink';
 import { Switch } from './Switch';
 import { useToast } from './Toast';
 import '../styles/league.css';
@@ -109,6 +110,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
 
     const here = draft ? draft.s.teams.filter((t) => t.id === membership.id || draft.here?.has(t.id)).length : null;
     const total = draft?.s.teams.length ?? teams.length;
+    const specLine = <SpecLine leagueId={league.id} name={league.name} isHost={isHost} watched={draft?.watched} />;
     return (
         <>
             {off && (
@@ -131,8 +133,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                 </section>
             )}
             {slow ? (
-                draft && <SlowDraftHero league={league} mine={membership.isPlaying} startAt={startAt} draft={draft} isHost={isHost} onSetTime={() => setTiming(true)} />
-            ) : <DraftHero league={league} mine={membership.isPlaying} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} sure={sure} setSure={setSure} onSetTime={() => setTiming(true)} />}
+                draft && <SlowDraftHero league={league} mine={membership.isPlaying} startAt={startAt} draft={draft} isHost={isHost} onSetTime={() => setTiming(true)}>{specLine}</SlowDraftHero>
+            ) : <DraftHero league={league} mine={membership.isPlaying} startAt={startAt} here={here} total={total} draft={draft} isHost={isHost} reveal={reveal} sure={sure} setSure={setSure} onSetTime={() => setTiming(true)}>{specLine}</DraftHero>}
             {!slow && league.commissionerId === membership.userId && startAt !== null && <StartSound startAt={startAt} />}
             {timing && <DraftTimeDialog leagueId={league.id} slowPicks={pickTime?.picks} onClose={() => setTiming(false)} onSaved={() => (setTiming(false), syncDiscord(league.id), onDone())} />}
             {/* Someone about to draft alone isn't looking for players. */}
@@ -200,7 +202,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
 }
 
 /** Time left and who's here, first thing on the page. The league host starts the draft from here. */
-function DraftHero({ league, mine, startAt, here, total, draft, isHost, reveal, sure, setSure, onSetTime }: { league: League; mine: boolean; startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null; sure: boolean; setSure: (on: boolean) => void; onSetTime: () => void }) {
+function DraftHero({ league, mine, startAt, here, total, draft, isHost, reveal, sure, setSure, onSetTime, children }: { children?: ReactNode; league: League; mine: boolean; startAt: number | null; here: number | null; total: number; draft: DraftControls | null; isHost: boolean; reveal: string | null; sure: boolean; setSure: (on: boolean) => void; onSetTime: () => void }) {
     const season = useSeason();
     const time = useNow();
     const left = startAt === null ? null : startAt - time;
@@ -224,6 +226,7 @@ function DraftHero({ league, mine, startAt, here, total, draft, isHost, reveal, 
                 {reveal && !sure && !(isHost && total < 2) && ` That's when you'll see ${reveal}.`}
             </p>
             {isHost && draft && <StartDraft league={league} mine={mine} draft={draft} here={here ?? 0} early={left !== null && left > 0} sure={sure} setSure={setSure} onSetTime={canSetTime ? onSetTime : undefined} />}
+            {children}
         </section>
     );
 }

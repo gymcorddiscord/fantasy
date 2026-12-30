@@ -37,6 +37,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.280', date: '2026-12-30', changes: [
+        'With spec mode, Gymcord members can watch a live or slow draft without being in the league. The league host creates a spec link on the Draft tab or in the draft room, and can turn it off anytime.',
+        'Watchers see the draft board, the draft pool and how every team is filling up. They can\u2019t pick, and they never see anyone\u2019s draft list.',
+        'The league host\u2019s \u201cShare link\u201d button on the Draft tab is now called \u201cInvite link\u201d, so it isn\u2019t mixed up with the spec link.'
+    ] },
     { version: 'v0.3.278', date: '2026-12-29', changes: [
         'Lineups can show more about each gymnast. In the score menu, tap More to pick Level 10 high for freshmen, hit rate, meets competed, 9.95+ scores, 9.9+ scores or rank on team.',
         'Hit rates, counts and ranks can\u2019t be added up like scores, so with one picked, Select top and your projected total use averages. They do the same for Level 10 highs, unless your league drafts only freshmen.',

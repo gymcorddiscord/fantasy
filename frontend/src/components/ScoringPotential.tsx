@@ -74,9 +74,9 @@ interface Props {
 }
 
 /** What a team could score in a week: the best scores on each event, as many as the league counts. */
-export function ScoringPotential({ gymnasts, upCount, countScore, choice }: Props & { gymnasts: Gymnast[]; /** How many go up on each event. */ upCount: number }) {
+export function ScoringPotential({ gymnasts, upCount, countScore, choice, noPicker }: Props & { /** The page has the choice of scores and what they mean in one place already. */ noPicker?: boolean; gymnasts: Gymnast[]; /** How many go up on each event. */ upCount: number }) {
     const { events, total } = teamPotential(gymnasts, countScore, choice.scores);
-    return <PotentialBox total={total} events={events} upCount={upCount} choice={choice} note={note(choice.by, countScore, false)} />;
+    return <PotentialBox total={total} events={events} upCount={upCount} choice={choice} noPicker={noPicker} note={noPicker ? '' : note(choice.by, countScore, false)} />;
 }
 
 export interface SideTeam {
@@ -151,13 +151,13 @@ interface BoxEvent {
     unscored: number;
 }
 
-function PotentialBox({ total, events, upCount, choice, note, children }: { total: number; events: Record<Event, BoxEvent>; upCount?: number; choice: PotentialChoice; note: string; /** Goes between the total and the events. */ children?: ReactNode }) {
+function PotentialBox({ total, events, upCount, choice, noPicker, note, children }: { noPicker?: boolean; total: number; events: Record<Event, BoxEvent>; upCount?: number; choice: PotentialChoice; note: string; /** Goes between the total and the events. */ children?: ReactNode }) {
     return (
         <div className="ea sp">
             <div className="ea__label sp__head">
                 <span className="sp__title">Scoring potential</span>
                 <strong>{points(total)}</strong>
-                <PotentialPicker choice={choice} />
+                {!noPicker && <PotentialPicker choice={choice} />}
             </div>
             {children}
             <ul className="ea__events" aria-label="Scoring potential by event">

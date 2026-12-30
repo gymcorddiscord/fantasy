@@ -607,3 +607,14 @@ button.st__team { cursor: pointer; }
     .ld-sparkle[aria-pressed='true'] svg { animation: ld-sparkle 0.35s ease-out; }
 }
 @keyframes ld-sparkle { from { transform: scale(0.6) rotate(-30deg); } 60% { transform: scale(1.2); } to { transform: none; } }
+
+/* The league host's spec link pop-up (components/SpecLink.tsx). */
+.wd-link { display: flex; flex-direction: column; gap: 12px; }
+.wd-link p { margin: 0; line-height: 1.5; }
+.wd-link input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-2); color: var(--text-primary); font: inherit; font-size: 16px; text-overflow: ellipsis; }
+.wd-line { display: flex; align-items: flex-start; gap: 8px; }
+.wd-line > svg { flex: none; margin-top: 2px; }
+.wd-line > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.wd-line .dl-link { position: relative; min-height: 0; line-height: 1.5; }
+/* Room for a finger without moving anything. */
+.wd-line .dl-link::after { content: ''; position: absolute; inset: -12px -8px; }
