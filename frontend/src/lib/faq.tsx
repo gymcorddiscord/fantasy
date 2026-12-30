@@ -192,7 +192,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li>If the host doesn’t have a team, they match each alias to a gymnast themselves.</li>
                                 <li>If your time runs out and you have no draft list, you get a random alias.</li>
                                 <li>Trades stay a surprise too. You add an alias, and find out who it is when the trade goes through.</li>
-                                <li>Once a gymnast has been on a team, everyone knows who it is. After a drop, that gymnast goes by their own name.</li>
+                                <li>If your league drafted somewhere else, aliases are only for trades. The league host turns them on in League settings, under Trades.</li>
+                                <li>Once a gymnast has been on a team, everyone knows who she is. After a drop, she goes by her own name.</li>
                                 <li>Aliases don’t go together with hard mode, a wheelie draft, draft themes or limits on who can be drafted.</li>
                             </ul>
                         </>
@@ -500,6 +501,25 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 first, and each team gets one trade per turn. If nobody has a season total yet, the last team in the draft order goes first.
                             </p>
                             <p>Other teams can’t see your list. Your league host can see how many trades are on it, but not who they’re for.</p>
+                        </>
+                    )
+                },
+                {
+                    id: 'wheelie-trades',
+                    q: 'How do trades work in a wheelie league?',
+                    also: 'wheel spin replacement',
+                    a: (
+                        <>
+                            <p>
+                                You spin the wheel on Trades before you add anyone, by holding the button and letting go. A school wheel gives you a school to pick from. A gymnast wheel gives you one gymnast. You can only add who the wheel gave you, and you can
+                                also choose not to add anyone.
+                            </p>
+                            <p>
+                                Each team gets one spin per waiver run, or one a week if the league only has host-approved trades. It’s good for one gymnast. Closing the page or spinning again won’t change it, and only you
+                                can see what you spun.
+                            </p>
+                            <p>If your league drafted somewhere else, the league host turns this on in League settings, under Trades. Leagues that drafted here with a wheel have it already.</p>
+                            <p>Leagues with theme rounds don’t spin for trades. A replacement only has to fit the theme of her round.</p>
                         </>
                     )
                 },

@@ -9,6 +9,7 @@ import { oneOfEach } from '../lib/everyTeam';
 import { formatIn, formatLock } from '../lib/season';
 import { slowDraft } from '../lib/slowDraft';
 import { tradeRulesSummary, waiverDayLabel } from '../lib/trades';
+import { tradeWheel, tradeWheelRule } from '../lib/tradeSpin';
 import { readyOnly, WHEEL_LEAVES_OUT, WHEEL_RULE } from '../lib/wheel';
 import { SeePool } from './PoolList';
 import { SeeRounds } from './DraftRounds';
@@ -54,7 +55,8 @@ function poolChanges(l: League): string {
     if (l.tradeMode !== 'waiver') return `${tradeRulesSummary(l).replaceAll(' · ', '. ').replace(/\.$/, '')}.`;
     const start = l.waiverStartWeek > 2 ? `, starting in Week ${l.waiverStartWeek}` : '';
     const swaps = !l.manualInjuryTrades ? '' : ` You can also ask the league host for a swap${l.anyReasonSwaps ? '' : l.seasonEndingOnly ? ' for a season-ending injury' : ' for an injury'}.`;
-    return `You can add gymnasts from the draft pool. Waiver wire trades go through every ${waiverDayLabel(l.waiverProcessDay).replace(', ', ' at ').replace(/ (?=[AP]M\b)/, '\u00a0')}${start}.${swaps}`;
+    const wheel = tradeWheel(l);
+    return `${wheel ? tradeWheelRule(wheel, true) : 'You can add gymnasts from the draft pool.'} Waiver wire trades go through every ${waiverDayLabel(l.waiverProcessDay).replace(', ', ' at ').replace(/ (?=[AP]M\b)/, '\u00a0')}${start}.${swaps}`;
 }
 
 /** What you're playing for. */

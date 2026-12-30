@@ -1,3 +1,4 @@
+import { tradeWheel } from '../lib/tradeSpin';
 import { AnnounceReminder } from '../components/AnnounceReminder';
 import { syncDiscord } from '../lib/discord';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -290,7 +291,7 @@ export function ViewLeague() {
     const isCommish = withHostOverride(membership.id, Boolean(user && (league.commissionerId === user.id || user.role === 'admin')));
     const noTrades = noTradesLocked(league, rostersLocked);
     const injuryOpen = rostersLocked ? null : injuryDraft;
-    const canAdd = !injuryOpen && !league.placeholders && ((!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds));
+    const canAdd = !injuryOpen && !league.placeholders && ((!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds && !tradeWheel(league)));
     const canRemove = !injuryOpen && !rostersLocked && !noTrades && !league.placeholders;
     const placeholders = placeholderCount(league, rosterRows.length);
     const draftPending = isPreDraft(league);
@@ -494,6 +495,10 @@ export function ViewLeague() {
                     rosterCounts={rosterCounts}
                     onDelete={() => navigate(`/leagues/${membership.id}/info?settings=delete`)}
                     onClose={() => setLeagueSettingsOpen(false)}
+                    onAliases={() => {
+                        setLeagueSettingsOpen(false);
+                        navigate(`/leagues/${membership.id}/aliases`);
+                    }}
                     onSaved={() => {
                         syncDiscord(league.id);
                         setLeagueSettingsOpen(false);

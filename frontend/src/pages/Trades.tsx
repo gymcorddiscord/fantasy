@@ -39,6 +39,8 @@ import {
     fetchContributions,
     sortForDrop
 } from '../lib/trades';
+import { fetchTradeSpin, tradeWheel, type TradeSpin } from '../lib/tradeSpin';
+import { SpinDialog, SpinLine } from '../components/TradeSpin';
 
 /** The league's host, or an admin helping out. An admin with a team here is a player like everyone else, so only the host moves other teams. */
 function hostsHere(m: LeagueMembership, user: Pick<User, 'id' | 'role'> | null): boolean {
@@ -292,6 +294,9 @@ export function Trades() {
     const [requests, setRequests] = useState<TradeRequest[]>([]);
     const [queue, setQueue] = useState<TradeRequest[]>([]);
     const [requestOpen, setRequestOpen] = useState(false);
+    const [spin, setSpin] = useState<TradeSpin | null>(null);
+    /** Which list the wheel was opened from, so the next step belongs to it. */
+    const [spinFor, setSpinFor] = useState<'waivers' | 'requests' | null>(null);
     const [swap, setSwap] = useState<PartnerSwap | null>(null);
     const [injury, setInjury] = useState<InjuryDraftState | null>(null);
     /** Someone asked for a backup: the gymnast she'd replace starts out chosen. */
@@ -319,7 +324,7 @@ export function Trades() {
         if (injured) InjuryDraftTab.preload();
         const injuryLists = Boolean(injured?.draft && injured.draft.status !== 'cancelled');
         const [pool, everyone] = m.league.aliasMode && !isPreDraft(m.league) ? await Promise.all([fetchAliasPool(m.leagueId), api.gymnasts({})]) : [null, null];
-        const [t, roster, leagueRoster, c, o, nr, h, mine, q, contrib, sw] = await Promise.all([
+        const [t, roster, leagueRoster, c, o, nr, h, mine, q, contrib, sw, sp] = await Promise.all([
             fetchLeagueTeams(m.leagueId),
             api.rosterForMember(m.id),
             api.rosterForLeague(m.leagueId),
@@ -330,12 +335,14 @@ export function Trades() {
             reqOpen ? fetchMyRequests(m.id, pool) : Promise.resolve([] as TradeRequest[]),
             reqOpen && commish ? fetchPendingRequests(m.leagueId, pool) : Promise.resolve([] as TradeRequest[]),
             fetchContributions(m.id, seasonYear).catch(() => new Map<number, number>()),
-            m.isPlaying && partnerSwapsOn(m.league) ? fetchPartnerSwap(m.id, seasonYear, effectiveWeek(clockNow())) : Promise.resolve(null)
+            m.isPlaying && partnerSwapsOn(m.league) ? fetchPartnerSwap(m.id, seasonYear, effectiveWeek(clockNow())) : Promise.resolve(null),
+            m.isPlaying && tradeWheel(m.league) ? fetchTradeSpin(m.id) : Promise.resolve(null)
         ]);
         if (!wanted()) return injured;
         setInjury(injured);
         setNames(pool && everyone && { pool, free: tradePool(pool, everyone.gymnasts) });
         setSwap(sw);
+        setSpin(sp);
         setContrib(contrib);
         setRequests(mine);
         setQueue(q);
@@ -418,6 +425,7 @@ export function Trades() {
     const refresh = () => Promise.all([reload(membership, isCommish), inactive.reload()]).catch((e) => toast(tradeErrorMessage(e), 'warning'));
     const reqOpen = tradeRequestsOpen(league);
     const isWaiver = league.tradeMode === 'waiver';
+    const wheel = tradeWheel(league);
 
     // A host who isn't playing has no team, and a removed team can't make moves, so only History and the League host tab apply.
     const playing = membership.isPlaying && !myTeamRemoved;
@@ -543,6 +551,8 @@ export function Trades() {
                         teamById={teamById}
                         nextRun={nextRun}
                         now={season.now}
+                        spin={spin}
+                        onSpin={() => setSpinFor('waivers')}
                         onNew={() => setClaimOpen(true)}
                         onChanged={refresh}
                         onOpen={setSheet}
@@ -558,6 +568,8 @@ export function Trades() {
                     membership={membership}
                     requests={requests}
                     isCommish={isCommish}
+                    spin={spin}
+                    onSpin={() => setSpinFor('requests')}
                     onNew={() => setRequestOpen(true)}
                     onChanged={refresh}
                     onOpen={setSheet}
@@ -588,8 +600,25 @@ export function Trades() {
                 </CommishPanel>
             )}
 
+            {spinFor && wheel && (
+                <SpinDialog
+                    membership={membership}
+                    wheel={wheel}
+                    rostered={rostered}
+                    waivers={isWaiver}
+                    asking={spinFor === 'requests'}
+                    onSpun={setSpin}
+                    onNext={() => {
+                        setSpinFor(null);
+                        if (spinFor === 'waivers') setClaimOpen(true);
+                        else setRequestOpen(true);
+                    }}
+                    onClose={() => setSpinFor(null)}
+                />
+            )}
             {claimOpen && (
                 <TradeListDialog
+                    spin={wheel && !injuryDraft ? spin : null}
                     membership={membership}
                     myRoster={myRoster}
                     rostered={rostered}
@@ -606,6 +635,7 @@ export function Trades() {
             )}
             {requestOpen && (
                 <RequestDialog
+                    spin={wheel ? spin : null}
                     membership={membership}
                     myRoster={myRoster}
                     rostered={rostered}
@@ -638,6 +668,8 @@ export function WaiverPanel({
     teamById,
     nextRun,
     now,
+    spin = null,
+    onSpin,
     onNew,
     onChanged,
     onOpen,
@@ -653,6 +685,9 @@ export function WaiverPanel({
     teamById: Map<number, LeagueTeam>;
     nextRun: Date | null;
     now: Date;
+    /** This week's spin, in a league with a wheel. */
+    spin?: TradeSpin | null;
+    onSpin?: () => void;
     onNew: () => void;
     onChanged: () => void;
     onOpen: (g: Gymnast) => void;
@@ -668,6 +703,8 @@ export function WaiverPanel({
     // Only loaded once someone changes a drop.
     const fit = useTradeFit(editing && membership.league, rostered, membership.league.poolLimit);
     const myPos = order.indexOf(membership.id);
+    // The injury draft doesn't spin.
+    const wheel = injuryList ? null : tradeWheel(membership.league);
     // A new order shows right away, and until the page has loaded it back, so quick taps don't move the wrong trade.
     const [ids, setIds] = useState<number[] | null>(null);
     const pending = useMemo(() => {
@@ -680,6 +717,8 @@ export function WaiverPanel({
     /** The injury draft's time has come. It takes a few minutes, and its lists are closed. */
     const running = Boolean(injuryList && nextRun && now >= nextRun);
     const canGo = injuryList ? myRoster.filter((g) => injuryList.has(g.id)) : myRoster;
+    /** The wheel gave you one gymnast, and she's on the list. */
+    const herListed = Boolean(wheel && spin?.gymnast && pending.some((c) => c.add.id === spin.gymnastId));
     const recent = useMemo(() => results(claims.recent).slice(0, 12), [claims.recent]);
 
     // Trades added to a long list go at the end, so the end has to show.
@@ -785,7 +824,12 @@ export function WaiverPanel({
                             </p>
                         )}
                     </div>
-                    {(!injuryList || (canGo.length > 0 && !running)) && <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>Add trades</Button>}
+                    {wheel && <SpinLine wheel={wheel} spin={spin} waivers listed={herListed} />}
+                    {wheel && !spin ? (
+                        <Button onClick={onSpin}>Spin the wheel</Button>
+                    ) : spin?.used || herListed || (injuryList && (canGo.length === 0 || running)) ? null : (
+                        <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>{spin?.gymnast ? 'Add her' : wheel ? 'Pick gymnasts' : 'Add trades'}</Button>
+                    )}
                 </div>
                 {pending.length >= LIST_LIMIT && <p className="tr-fine">Your list is full at {LIST_LIMIT} trades. Remove one to add another.</p>}
                 {pending.length === 0 && injuryList ? (
@@ -796,7 +840,8 @@ export function WaiverPanel({
                     </p>
                 ) : pending.length === 0 ? (
                     <p className="tr-muted">
-                        No trades on your list yet. Choose gymnasts you want from the draft pool and who you’d drop for them. Your roster won’t change until waivers run{order.length > 1 && ', and other teams can’t see your list'}.
+                        No trades on your list yet.{' '}
+                        {wheel ? order.length > 1 && 'Other teams can’t see your list.' : `Choose gymnasts you want from the draft pool and who you’d drop for them. Your roster won’t change until waivers run${order.length > 1 ? ', and other teams can’t see your list' : ''}.`}
                     </p>
                 ) : (
                     <ol className="tr-claim-list" ref={listRef} style={rankRoom(pending.length)}>
@@ -1039,6 +1084,7 @@ export const START_VIEW: PoolView = { event: 'all', more: DRAFT_ROOM_FILTER };
 export function FreeAgentPicker({
     rostered,
     poolLimit,
+    school,
     selected,
     onToggle,
     multi,
@@ -1064,6 +1110,8 @@ export function FreeAgentPicker({
     rostered: Map<number, number>;
     /** The league's limit on who can be drafted, if it has one. */
     poolLimit: PoolLimit;
+    /** Only gymnasts from this school: the wheel landed on it. */
+    school?: number;
     selected: Set<number>;
     onToggle: (g: Gymnast) => void;
     multi?: boolean;
@@ -1107,7 +1155,7 @@ export function FreeAgentPicker({
     /** Aliases have a name and nothing else, so there's nothing to filter, sort or look up. */
     const tradesFor = useAliases();
     const everyoneFree = useFreeAgents(rostered, poolLimit, pool ?? tradesFor ?? undefined);
-    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || (typeof only === 'function' ? only(g) : only.has(g.id)))) ?? null, [everyoneFree, poolLimit, myTeam, only]);
+    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || (typeof only === 'function' ? only(g) : only.has(g.id))) && (!school || g.team.id === school)) ?? null, [everyoneFree, poolLimit, myTeam, only, school]);
     const statsHidden = useStatsHidden();
     const aliases = statsHidden === 'aliases' || tradesFor !== null;
     const clubHighs = useClubHighs(!statsHidden);
@@ -1234,7 +1282,7 @@ export function FreeAgentPicker({
                 </p>
             )}
             <div className={`tr-fa__filters${statsHidden ? ' tr-fa__filters--row' : ''}`}>
-                <SearchBar value={q} onChange={setQ} placeholder={aliases ? (statsHidden ? 'Search aliases' : 'Search aliases or gymnasts') : 'Search by name or school'} />
+                <SearchBar value={q} onChange={setQ} placeholder={aliases ? (statsHidden ? 'Search aliases' : 'Search aliases or gymnasts') : school ? 'Search by name' : 'Search by name or school'} />
                 {!aliases && <div className="tr-fa__row">
                     {!statsHidden && <SegmentedToggle
                         size="sm"

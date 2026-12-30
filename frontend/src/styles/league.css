@@ -527,3 +527,8 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 /* An alias has no stats to open */
 .dl-find .tr-pick span.tr-g__name { text-decoration: none; }
 @media (max-width: 760px) { .dl-find .dl-head--bare { display: none; } }
+
+/* One of several, among checkboxes in League settings. */
+.ls-check--one input { appearance: none; box-sizing: border-box; border: 1.5px solid var(--text-tertiary); border-radius: 50%; }
+.ls-under { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 2px 0 4px 28px; }
+.ls-check--one input:checked { border-color: var(--text-primary); background: var(--text-primary); }

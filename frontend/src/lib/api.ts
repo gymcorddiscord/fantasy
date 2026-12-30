@@ -161,6 +161,8 @@ export interface League {
     roundThemes: Round[] | null;
     /** Whoever is first in a round spins a wheel for its theme. Otherwise the rows go in order. */
     themesSpun: boolean;
+    /** The league drafted somewhere else, and teams spin for new gymnasts. Ask `tradeWheel()` in lib/tradeSpin.ts, which knows about site drafts too. */
+    tradeWheel: Wheel | null;
     draftOrder: DraftOrder | null;
     /** The site draws which team picks first when the autodraft runs. */
     randomDraftOrder: boolean;
@@ -297,7 +299,8 @@ function toLeague(row: any, joinCode: string | null = null): League {
         wheelReadyOnly: row.wheel_ready_only === true,
         everyTeam: row.every_team ?? null,
         roundThemes: row.round_themes ?? null,
-        themesSpun: row.themes_spun === true
+        themesSpun: row.themes_spun === true,
+        tradeWheel: row.trade_wheel ?? null
     };
 }
 
@@ -392,7 +395,7 @@ const LEAGUE_COLUMNS = `
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
     first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by,
-    slow_draft, slow_seconds, start_when_full, partner_swaps, draft_wheel, wheel_ready_only, every_team, round_themes, themes_spun, alias_mode
+    slow_draft, slow_seconds, start_when_full, partner_swaps, draft_wheel, wheel_ready_only, every_team, round_themes, themes_spun, alias_mode, trade_wheel
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS}, league_members (count))`;

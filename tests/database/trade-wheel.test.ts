@@ -1,0 +1,514 @@
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { held } from '../../frontend/src/lib/wheel';
+import { addGymnasts, addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
+import { useDatabase, type Person } from './db';
+
+const t = useDatabase();
+let host: Person, bo: Person, league: any, a: any, b: any;
+
+const OPEN = '2027-01-11T17:00:00Z'; // the Monday after Week 1 locks. Waivers run Wednesday night.
+const call = async (who: Person | null, fn: string, ...args: unknown[]) => (await t.as(who, `select ${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as v`, args))[0].v;
+const spin = (who: Person, team: any) => call(who, 'spin_for_trade', team.id);
+const press = (who: Person, team: any) => call(who, 'trade_spin_hold', team.id);
+const letGo = (who: Person, team: any, hold: number | null) => call(who, 'spin_for_trade', team.id, hold);
+const presses = async () => (await t.db.query('select * from trade_spin_holds where league_id = $1', [league.id])).rows;
+const pressed = (ago: string) => t.db.query(`update trade_spin_holds set pressed_at = clock_timestamp() - $2::interval where league_id = $1`, [league.id, ago]);
+const at = (ring: number[], i: number) => ring[((i % ring.length) + ring.length) % ring.length];
+const mine = (who: Person, team: any) => call(who, 'my_trade_spin', team.id);
+const settings = (patch: object, who = host) => call(who, 'update_league_settings', league.id, JSON.stringify(patch));
+const claim = (team: any, add: number, drop: number | null = null, rank = 1) =>
+    t.as(team.player, `insert into waiver_claims (league_id, league_member_id, add_gymnast_id, drop_gymnast_id, rank, status) values ($1, $2, $3, $4, $5, 'pending') returning id`, [league.id, team.id, add, drop, rank]);
+const ask = (team: any, adds: number[], drops: number[] = []) => call(team.player, 'request_trade', league.id, drops, adds, 'Because');
+const review = (id: unknown, yes = true) => call(host, 'review_trade_request', id, yes, null);
+const claims = async (team: any) => (await t.db.query('select add_gymnast_id::int as add, status, result_note as note from waiver_claims where league_member_id = $1 order by rank, id', [team.id])).rows;
+const spins = async () => (await t.db.query('select * from trade_spins where league_id = $1 order by id', [league.id])).rows;
+const free = async (school: number, n = 1) => (await t.db.query('select id from gymnasts where ncaa_team_id = $1 and active and id not in (select gymnast_id from roster_gymnasts where league_id = $2) order by id limit $3', [school, league.id, n])).rows.map((r: any) => Number(r.id));
+const elsewhere = async (school: number) => Number(await t.value('select id from gymnasts where ncaa_team_id <> $1 and active and id not in (select gymnast_id from roster_gymnasts where league_id = $2) order by id limit 1', [school, league.id]));
+/** Waivers run on their own Wednesday night. */
+async function wednesday(day = '2027-01-14') {
+    await t.setNow(`${day}T05:00:30Z`);
+    await t.value('select process_due_waivers()');
+}
+
+async function setUp(patch: object = {}) {
+    await t.setNow('2026-12-28T17:00:00Z');
+    host = await addPlayer(t.db, 'Host');
+    bo = await addPlayer(t.db, 'Bo');
+    league = await addLeague(t.db, host, { draft_style: 'previously_drafted', trade_wheel: 'school', ...patch });
+    a = { ...league.host, player: host };
+    b = await addTeam(t.db, league, bo);
+    const ids = (await t.db.query('select id from gymnasts where active order by id limit 6')).rows.map((r: any) => Number(r.id));
+    if (!('draft_wheel' in patch)) {
+        await addGymnasts(t.db, a, ids.slice(0, 3));
+        await addGymnasts(t.db, b, ids.slice(3));
+    }
+    await t.setNow(OPEN);
+}
+
+describe('a school wheel', () => {
+    beforeEach(() => setUp());
+
+    it('has to be spun before adding anyone, and who you add comes from that school', async () => {
+        const [any] = await free(Number(await t.value('select ncaa_team_id from gymnasts where active limit 1')));
+        await expect(claim(b, any)).rejects.toThrow('Spin the wheel first');
+        const s = await spin(bo, b);
+        expect(s).toMatchObject({ team: b.id, gymnast: null, used: false });
+        expect(s.options).toContain(s.school);
+        expect(s.choices).toBe(s.options.length);
+        await expect(claim(b, await elsewhere(s.school))).rejects.toThrow(/The wheel landed on .+\. Pick someone from there\./);
+        await claim(b, (await free(s.school))[0]);
+    });
+
+    it('gives one spin until waivers run, however often you tap, even at the same moment', async () => {
+        const taps = await t.together(Array.from({ length: 5 }, () => ({ who: bo, sql: 'select spin_for_trade($1) v', params: [b.id] })));
+        expect(new Set(taps.map((x) => x.status === 'fulfilled' && x.value.rows[0].v.id)).size).toBe(1);
+        expect(await spins()).toHaveLength(1);
+        const first = await mine(bo, b);
+        await t.setNow('2027-01-13T17:00:00Z');
+        expect((await spin(bo, b)).id).toBe(first.id);
+        await wednesday();
+        expect(await mine(bo, b)).toBeNull();
+        expect((await spin(bo, b)).id).not.toBe(first.id);
+    });
+
+    it('gets you one gymnast, and the rest of the list from that school ends', async () => {
+        const s = await spin(bo, b);
+        const picks = await free(s.school, 2);
+        expect(picks).toHaveLength(2);
+        await claim(b, picks[0], null, 1);
+        await claim(b, picks[1], null, 2);
+        await wednesday();
+        expect(await claims(b)).toEqual([
+            { add: picks[0], status: 'won', note: 'Round 1' },
+            { add: picks[1], status: 'invalid', note: 'You already got a gymnast with this spin' }
+        ]);
+        expect(await roster(t.db, b)).toHaveLength(4);
+        expect((await spins())[0]).toMatchObject({ used_at: expect.anything(), ended_at: expect.anything() });
+    });
+
+    it('falls back to the next one on the list when another team gets there first', async () => {
+        await spin(host, a);
+        await spin(bo, b);
+        const school = Number((await spins())[0].ncaa_team_id);
+        await t.db.query('update trade_spins set ncaa_team_id = $1 where league_id = $2', [school, league.id]);
+        const [x, y] = await free(school, 2);
+        await claim(a, x);
+        await claim(b, x, null, 1);
+        await claim(b, y, null, 2);
+        await wednesday();
+        const got = [...(await roster(t.db, a)), ...(await roster(t.db, b))];
+        expect(got).toContain(x);
+        expect((await claims(b)).filter((c: any) => c.status === 'won')).toHaveLength(1);
+    });
+
+    it('can’t be spun for someone else, before trades open, or by someone outside', async () => {
+        await expect(spin(host, b)).rejects.toThrow('That isn\'t your team');
+        await expect(spin(await addPlayer(t.db, 'Outsider'), b)).rejects.toThrow('That isn\'t your team');
+        await expect(call(null, 'spin_for_trade', b.id)).rejects.toThrow(/permission denied/);
+        await t.setNow('2027-01-07T17:00:00Z');
+        await expect(spin(bo, b)).rejects.toThrow('You can\'t spin until trades open');
+    });
+
+    it('keeps spins private', async () => {
+        await spin(bo, b);
+        expect(await mine(host, b)).toBeNull();
+        await expect(t.as(host, 'select * from trade_spins')).rejects.toThrow(/permission denied/);
+        await expect(t.as(bo, 'delete from trade_spins')).rejects.toThrow(/permission denied/);
+        await expect(t.as(bo, 'select * from trade_spin_holds')).rejects.toThrow(/permission denied/);
+        for (const fn of [`trade_spin_problem(${league.id}, ${b.id}, 1)`, `use_trade_spin(${league.id}, ${b.id}, 1, null)`, `trade_spin_now(${b.id}, 'school')`])
+            await expect(t.as(bo, `select ${fn}`)).rejects.toThrow(/permission denied/);
+    });
+
+    it('switching the setting off and on, or the kind and back, gives no new spin', async () => {
+        const s = await spin(bo, b);
+        await settings({ trade_wheel: '' });
+        await settings({ trade_wheel: 'school' });
+        expect((await spin(bo, b)).id).toBe(s.id);
+        await settings({ trade_wheel: 'gymnast' });
+        await spin(bo, b);
+        await settings({ trade_wheel: 'school' });
+        expect((await spin(bo, b)).id).toBe(s.id);
+    });
+
+    it('gives no new spin when the host changes the waiver day', async () => {
+        const s = await spin(bo, b);
+        await settings({ waiver_process_day: 'thu_2359' });
+        await t.setNow('2027-01-14T17:00:00Z');
+        const later = await spin(bo, b);
+        expect(later.id).toBe(s.id);
+        expect(new Date(later.until).toISOString()).toBe('2027-01-15T04:59:00.000Z');
+    });
+
+    it('tells nobody else what a team spun, not even in an error', async () => {
+        const s = await spin(bo, b);
+        const g = await elsewhere(s.school);
+        for (const who of [host, await addPlayer(t.db, 'Outsider')])
+            await expect(claim({ ...b, player: who }, g)).rejects.toThrow('You can only file claims for your own team');
+    });
+
+    it('still counts as used when waivers run late', async () => {
+        await t.db.query('update leagues set manual_injury_trades = true, any_reason_swaps = true where id = $1', [league.id]);
+        const s = await spin(bo, b);
+        const [x, y] = await free(s.school, 2);
+        await claim(b, x);
+        const id = await ask(b, [y]);
+        await t.setNow('2027-01-14T12:00:00Z');
+        expect((await spin(bo, b)).id).toBe(s.id);
+        await t.value('select process_due_waivers()');
+        expect(await t.value('select status from trade_requests where id = $1', [id])).toBe('failed');
+        expect(await roster(t.db, b)).toHaveLength(4);
+    });
+
+    it('doesn’t get stuck when a trade is changed while waivers run, or a request is approved', async () => {
+        await t.db.query('update leagues set manual_injury_trades = true, any_reason_swaps = true where id = $1', [league.id]);
+        for (let i = 0; i < 6; i++) {
+            const s = await spin(bo, b);
+            const [x, y] = await free(s.school, 2);
+            const [{ id }] = await claim(b, x);
+            const req = await ask(b, [y]);
+            const size = (await roster(t.db, b)).length;
+            const done = await t.together([
+                { who: host, sql: 'select process_waivers_now($1, gen_random_uuid())', params: [league.id] },
+                { who: bo, sql: 'update waiver_claims set rank = 2 where id = $1', params: [id] },
+                { who: host, sql: 'select review_trade_request($1, true, null)', params: [req] }
+            ]);
+            expect(done.map((d: any) => d.reason?.code)).not.toContain('40P01');
+            expect((await roster(t.db, b)).length).toBe(size + 1);
+            await t.db.query('update trade_spins set ended_at = now() where league_id = $1', [league.id]);
+            await t.db.query('delete from roster_gymnasts where league_member_id = $1 and gymnast_id = any($2)', [b.id, [x, y]]);
+        }
+    });
+
+    it('gives a host no extra spins for running waivers early', async () => {
+        const s = await spin(host, a);
+        await claim(a, (await free(s.school))[0]);
+        await call(host, 'process_waivers_now', league.id, '00000000-0000-4000-8000-000000000001');
+        expect(await roster(t.db, a)).toHaveLength(4);
+        expect(await spin(host, a)).toMatchObject({ id: s.id, used: true });
+        await wednesday();
+        expect((await spin(host, a)).id).not.toBe(s.id);
+    });
+
+    it('lets the host still move anyone', async () => {
+        const g = await elsewhere(0);
+        await call(host, 'commissioner_roster_move', league.id, JSON.stringify([{ gymnast_id: g, from_member_id: null, to_member_id: b.id }]), 'By hand');
+        expect(await roster(t.db, b)).toContain(g);
+    });
+
+    it('comes back with a league copy, also after someone deleted their account', async () => {
+        await spin(host, a);
+        await spin(bo, b);
+        await t.db.query('select league_backups.take()');
+        await t.db.query('delete from auth.users where id = $1', [bo.id]);
+        await t.db.query('select league_backups.restore($1)', [league.id]);
+        expect((await spins()).map((s: any) => Number(s.league_member_id))).toEqual([a.id]);
+    });
+});
+
+describe('a gymnast wheel', () => {
+    beforeEach(() => setUp({ trade_wheel: 'gymnast' }));
+
+    it('only lets you add her, and two teams don’t get the same one', async () => {
+        const [x, y] = [await spin(host, a), await spin(bo, b)];
+        expect(x.options).toEqual([]);
+        expect(x.gymnast).not.toBe(y.gymnast);
+        await expect(claim(b, x.gymnast)).rejects.toThrow(/The wheel landed on .+, so you can only add her/);
+        await claim(b, y.gymnast);
+        await wednesday();
+        expect(await roster(t.db, b)).toContain(Number(y.gymnast));
+    });
+
+    it('gives another spin only if she’s gone', async () => {
+        const s = await spin(bo, b);
+        await addGymnasts(t.db, a, [s.gymnast]);
+        expect((await spin(bo, b)).gymnast).not.toBe(s.gymnast);
+    });
+
+    it('gives no new spin for picking her up in another league', async () => {
+        await setUp({ trade_wheel: 'gymnast', pool_limit: 'leftovers' });
+        const s = await spin(bo, b);
+        const other = await addLeague(t.db, bo, { draft_style: 'previously_drafted' });
+        await addGymnasts(t.db, { ...other.host }, [s.gymnast]);
+        expect((await spin(bo, b)).id).toBe(s.id);
+    });
+
+    it('leaves out anyone who’s out for the season', async () => {
+        const keep = await elsewhere(0);
+        await t.db.query('create temp table was as select id, injury_status from gymnasts');
+        await t.db.query(`update gymnasts set injury_status = 'long_term' where id <> $1`, [keep]);
+        const s = await spin(bo, b);
+        await t.db.query('update gymnasts g set injury_status = was.injury_status from was where was.id = g.id');
+        expect(Number(s.gymnast)).toBe(keep);
+        expect(s.choices).toBe(1);
+    });
+
+    it('leaves out anyone injured or who sat out last season, while others are left', async () => {
+        const keep = await elsewhere(0);
+        await t.db.query('create temp table hurt as select id, injury_status from gymnasts');
+        await t.db.query(`update gymnasts set injury_status = 'short_term' where id <> $1`, [keep]);
+        await t.db.query(`update gymnasts set injury_status = 'healthy', class_year = 'FR' where id = $1`, [keep]);
+        const s = await spin(bo, b);
+        await t.db.query('update gymnasts g set injury_status = hurt.injury_status from hurt where hurt.id = g.id');
+        expect(Number(s.gymnast)).toBe(keep);
+        expect(s.choices).toBe(1);
+    });
+});
+
+describe('trade requests', () => {
+    beforeEach(() => setUp({ trade_mode: 'no_trades' }));
+
+    it('use the spin when the host approves, one gymnast at a time', async () => {
+        await expect(ask(b, [await elsewhere(0)])).rejects.toThrow('Spin the wheel first');
+        const s = await spin(bo, b);
+        const [x, y] = await free(s.school, 2);
+        await expect(ask(b, [x, y])).rejects.toThrow('You can add one gymnast for each spin');
+        const first = await ask(b, [x]);
+        const second = await ask(b, [y]);
+        expect(await review(first)).toBe('approved');
+        expect(await t.value('select status from trade_requests where id = $1', [second])).toBe('failed');
+        await expect(ask(b, [y])).rejects.toThrow('You already got a gymnast with this spin');
+        expect(await mine(bo, b)).toMatchObject({ used: true });
+    });
+
+    it('start over when lineups lock, and one that still waits can be approved', async () => {
+        const s = await spin(bo, b);
+        const [x] = await free(s.school);
+        const id = await ask(b, [x]);
+        await t.setNow('2027-01-15T14:30:00Z');
+        expect(await mine(bo, b)).toBeNull();
+        const next = await spin(bo, b);
+        expect(next.id).not.toBe(s.id);
+        expect(await review(id)).toBe('approved');
+        expect(await mine(bo, b)).toMatchObject({ id: next.id, used: false });
+    });
+
+    it('can’t be skipped by filling an open spot', async () => {
+        await t.db.query('update leagues set late_roster_adds = true where id = $1', [league.id]);
+        const g = await elsewhere(0);
+        await expect(t.as(bo, 'insert into roster_gymnasts (league_id, league_member_id, gymnast_id) values ($1, $2, $3)', [league.id, b.id, g])).rejects.toThrow('This league spins for new gymnasts');
+        const theirs = Number(await t.value('select gymnast_id from roster_gymnasts where league_member_id = $1 limit 1', [a.id]));
+        await expect(t.as(bo, 'insert into roster_gymnasts (league_id, league_member_id, gymnast_id) values ($1, $2, $3)', [league.id, b.id, theirs])).rejects.toThrow('This league spins for new gymnasts');
+    });
+});
+
+describe('the setting', () => {
+    it('is only for hosts, and only for leagues that drafted somewhere else', async () => {
+        await setUp({ trade_wheel: null });
+        await expect(settings({ trade_wheel: 'school' }, bo)).rejects.toThrow('Only the league host');
+        await t.as(host, `update leagues set trade_wheel = 'school' where id = $1`, [league.id]).catch(() => {});
+        expect(await t.value('select trade_wheel from leagues where id = $1', [league.id])).toBeNull();
+        await expect(settings({ trade_wheel: 'anything' })).rejects.toThrow();
+        await settings({ trade_wheel: 'gymnast' });
+        expect((await t.as(bo, 'select trade_wheel from leagues where id = $1', [league.id]))[0].trade_wheel).toBe('gymnast');
+        await setUp({ draft_style: 'autodraft', trade_wheel: null });
+        await expect(settings({ trade_wheel: 'school' })).rejects.toThrow();
+    });
+
+    it('cancels trades that were waiting, and leaves other leagues alone', async () => {
+        await setUp({ trade_wheel: null });
+        await claim(b, await elsewhere(0));
+        await settings({ trade_wheel: 'school' });
+        expect((await claims(b))[0]).toMatchObject({ status: 'cancelled', note: 'The league host changed how teams add a gymnast' });
+        await settings({ trade_wheel: '' });
+        await claim(b, await elsewhere(0));
+        await expect(spin(bo, b)).rejects.toThrow('This league doesn\'t spin for new gymnasts');
+    });
+
+    it('is in the league’s history', async () => {
+        await setUp({ trade_wheel: null });
+        await settings({ trade_wheel: 'school' });
+        const { rows } = await t.db.query('select * from league_transactions where league_id = $1', [league.id]);
+        expect(JSON.stringify(rows)).toContain('trade_wheel');
+    });
+
+    it('is a wheel or aliases, never both', async () => {
+        await setUp({ trade_wheel: 'gymnast' });
+        const s = await spin(bo, b);
+        await claim(b, s.gymnast);
+        await call(bo, 'request_trade', league.id, [], [s.gymnast], 'Because').catch(() => {});
+        await settings({ alias_mode: 'site' });
+        expect((await t.db.query('select trade_wheel, alias_mode from leagues where id = $1', [league.id])).rows[0]).toEqual({ trade_wheel: null, alias_mode: 'site' });
+        expect((await claims(b))[0].status).toBe('invalid');
+        expect(await mine(bo, b)).toBeNull();
+        await expect(spin(bo, b)).rejects.toThrow('This league doesn\'t spin for new gymnasts');
+        await expect(settings({ trade_wheel: 'school' })).rejects.toThrow('Turn aliases off first');
+        await expect(t.db.query(`update leagues set trade_wheel = 'school' where id = $1`, [league.id])).rejects.toThrow('Turn aliases off first');
+        // Back to the wheel in one go, with the spin from before.
+        await settings({ alias_mode: '', trade_wheel: 'gymnast' });
+        expect((await spin(bo, b)).id).toBe(s.id);
+        await settings({ alias_mode: 'site', trade_wheel: 'school' });
+        expect(await t.value('select trade_wheel from leagues where id = $1', [league.id])).toBeNull();
+    });
+
+    it('ends requests by name when aliases come on, but not for gymnasts everyone knows', async () => {
+        await setUp({ trade_wheel: null, trade_mode: 'no_trades' });
+        const { rows } = await t.db.query('select league_member_id::int as team, gymnast_id::int as id from roster_gymnasts where league_id = $1 order by id', [league.id]);
+        const id = await ask(b, [await elsewhere(0)], [rows.find((r: any) => r.team === Number(b.id)).id]);
+        await settings({ alias_mode: 'site' });
+        expect((await t.db.query('select status, result_note from trade_requests where id = $1', [id])).rows[0]).toEqual({ status: 'cancelled', result_note: 'The league host changed how teams add a gymnast' });
+    });
+
+    it('a request from before the wheel went off leaves the new trade list alone', async () => {
+        await setUp({ trade_wheel: 'gymnast', manual_injury_trades: true, any_reason_swaps: true });
+        const s = await spin(bo, b);
+        const drop = Number((await roster(t.db, b))[0]);
+        const id = await ask(b, [s.gymnast], [drop]);
+        await settings({ trade_wheel: '' });
+        const other = Number(await t.value('select id from gymnasts where active and id <> $1 and id not in (select gymnast_id from roster_gymnasts where league_id = $2) order by id limit 1', [s.gymnast, league.id]));
+        await claim(b, other);
+        expect(await review(id)).toBe('approved');
+        expect((await claims(b))[0].status).toBe('pending');
+        expect((await spins())[0].used_at).not.toBeNull();
+    });
+
+    it('a trade sent in while the host saves is checked against the new rules', async () => {
+        for (const patch of [{ alias_mode: 'site' }, { trade_wheel: 'school' }]) {
+            await setUp({ trade_wheel: null });
+            const g = await elsewhere(0);
+            await t.db.query('begin');
+            await t.db.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: host.id, role: 'authenticated' })]);
+            await t.db.query('select update_league_settings($1, $2)', [league.id, JSON.stringify(patch)]);
+            const late = t.together([{ who: bo, sql: `insert into waiver_claims (league_id, league_member_id, add_gymnast_id, rank, status) values ($1, $2, $3, 1, 'pending')`, params: [league.id, b.id, g] }]);
+            await new Promise((done) => setTimeout(done, 500));
+            await t.db.query('commit');
+            const [r] = await late;
+            expect(r.status === 'rejected' && String(r.reason)).toMatch('alias_mode' in patch ? /Pick an alias/ : /Spin the wheel first/);
+        }
+    });
+
+    it('a trade by name that slipped past aliases doesn’t stop everyone’s waivers', async () => {
+        await setUp({ trade_wheel: null });
+        await settings({ alias_mode: 'site' });
+        await t.db.query('set session_replication_role = replica');
+        await t.db.query(`insert into waiver_claims (league_id, league_member_id, add_gymnast_id, rank, status) values ($1, $2, $3, 1, 'pending')`, [league.id, b.id, await elsewhere(0)]);
+        await t.db.query('set session_replication_role = origin');
+        await wednesday();
+        expect((await claims(b))[0]).toMatchObject({ status: 'invalid', note: 'This league uses aliases for new gymnasts' });
+        expect(await t.value('select count(*)::int from waiver_runs where league_id = $1 and finished_at is not null', [league.id])).toBe(1);
+    });
+
+    it('stays off in a league with theme rounds, where a replacement has to fit her round', async () => {
+        await setUp({ draft_style: 'live', draft_wheel: 'school', trade_wheel: null, round_themes: JSON.stringify([{ t: 'freshmen', n: 'Freshmen' }]) });
+        await expect(spin(bo, b)).rejects.toThrow('This league doesn\'t spin for new gymnasts');
+        await claim(b, Number(await t.value(`select id from gymnasts where active and class_year = 'FR' and injury_status = 'healthy' and id not in (select gymnast_id from roster_gymnasts where league_id = $1) order by id limit 1`, [league.id])));
+        expect((await claims(b))[0].status).toBe('pending');
+    });
+
+    it('follows a league that keeps gymnasts who sit out off its wheel, and a spin from before still counts', async () => {
+        await setUp({ draft_style: 'live', draft_wheel: 'gymnast', trade_wheel: null });
+        const s = await spin(bo, b);
+        await t.db.query('update leagues set wheel_ready_only = true where id = $1', [league.id]);
+        await t.db.query(`update gymnasts set injury_status = 'short_term' where id = $1`, [s.gymnast]);
+        expect((await spin(bo, b)).id).toBe(s.id);
+        const ready = Number(await t.value('select count(*) from wheel_gymnasts($1, $2) where not out_long', [league.id, a.id]));
+        const other = await spin(host, a);
+        expect(other.choices).toBeLessThanOrEqual(ready);
+        expect(await t.value('select wheel_sits_out(g) from gymnasts g where id = $1', [other.gymnast])).toBe(false);
+        await t.db.query(`update gymnasts set injury_status = 'healthy' where id = $1`, [s.gymnast]);
+    });
+
+    it('comes on by itself in a league that drafted on the site with a wheel', async () => {
+        await setUp({ draft_style: 'live', draft_wheel: 'gymnast', trade_wheel: null });
+        expect(await spin(bo, b)).toMatchObject({ gymnast: expect.anything() });
+    });
+});
+
+describe('holding the button', () => {
+    it.each(['school', 'gymnast'])('lands on the %s where it was let go, plus the luck from the press', async (kind) => {
+        await setUp({ trade_wheel: kind });
+        const { ring, ...rest } = await press(bo, b);
+        expect(Object.keys(rest).sort()).toEqual(['ago', 'spun']); // nobody hears about the luck
+        const [h] = await presses();
+        await pressed('9 seconds');
+        const s = await letGo(bo, b, 2345);
+        expect(s).toMatchObject({ hold: 2345, luck: h.luck, [kind]: at(ring, Math.round(held(2345)) + h.luck) });
+        expect(kind === 'school' ? s.options : s.ring).toEqual(ring);
+        expect(await presses()).toEqual([]);
+        expect(await press(bo, b)).toEqual({ spun: true });
+        expect((await letGo(bo, b, 100)).id).toBe(s.id);
+    });
+
+    it('keeps the same order and luck when it’s pressed again, and only for that team', async () => {
+        await setUp();
+        const one = await press(bo, b);
+        const [h] = await presses();
+        expect((await press(bo, b)).ring).toEqual(one.ring);
+        await press(host, a);
+        expect((await presses()).find((x: any) => Number(x.league_member_id) === b.id)).toEqual(h);
+        await pressed('5 minutes');
+        expect(await letGo(bo, b, 0)).toMatchObject({ hold: 8000, luck: h.luck });
+        expect(await presses()).toHaveLength(1);
+    });
+
+    it('keeps its wheel until waivers run, whatever the host changes, so nobody can wait for a better one', async () => {
+        await setUp({ trade_wheel: 'gymnast' });
+        const { ring } = await press(bo, b);
+        await pressed('2 days');
+        expect((await press(bo, b)).ring).toEqual(ring);
+        await settings({ trade_wheel: 'school' });
+        const school = await press(bo, b);
+        await settings({ trade_wheel: '' });
+        await settings({ trade_wheel: 'gymnast' });
+        expect((await press(bo, b)).ring).toEqual(ring);
+        await settings({ trade_wheel: 'school' });
+        expect((await press(bo, b)).ring).toEqual(school.ring);
+        expect(school.ring).toContain((await letGo(bo, b, 0)).school);
+        expect(await presses()).toHaveLength(1);
+        await wednesday();
+        expect(await presses()).toEqual([]);
+    });
+
+    it('without the waiver wire, it keeps its wheel until lineups lock', async () => {
+        await setUp({ trade_wheel: 'gymnast', trade_mode: 'no_trades' });
+        await press(bo, b);
+        const [h] = await presses();
+        await t.setNow('2027-01-14T17:00:00Z');
+        await press(bo, b);
+        expect((await presses())[0].pressed_at).toEqual(h.pressed_at);
+        await t.setNow('2027-01-15T17:00:00Z');
+        await press(bo, b);
+        expect((await presses())[0].pressed_at).not.toEqual(h.pressed_at);
+    });
+
+    it('never lands on someone who’s gone by the time it’s let go', async () => {
+        await setUp({ trade_wheel: 'gymnast' });
+        const { ring } = await press(bo, b);
+        const [h] = await presses();
+        const gone = at(ring, h.luck);
+        await addGymnasts(t.db, a, [gone]);
+        expect((await letGo(bo, b, 0)).gymnast).not.toBe(gone);
+    });
+
+    it('is only for your own team, once trades are open', async () => {
+        await setUp();
+        await expect(press(host, b)).rejects.toThrow('That isn\'t your team');
+        await expect(call(null, 'trade_spin_hold', b.id)).rejects.toThrow(/permission denied/);
+        for (const fn of [`trade_spin_turn(${b.id}, true, null)`, `trade_wheel_choices(${league.id}, ${b.id}, 'school')`]) await expect(t.as(bo, `select ${fn}`)).rejects.toThrow(/permission denied/);
+        await t.setNow('2027-01-07T17:00:00Z');
+        await expect(press(bo, b)).rejects.toThrow('You can\'t spin until trades open');
+        expect(await presses()).toEqual([]);
+    });
+});
+
+it('a waiting press doesn’t stop a league copy after someone deleted their account', async () => {
+    await setUp();
+    await press(host, a);
+    await press(bo, b);
+    const [h] = (await presses()).filter((x: any) => Number(x.league_member_id) === a.id);
+    await t.db.query('select league_backups.take()');
+    await t.db.query('delete from auth.users where id = $1', [bo.id]);
+    await t.db.query('select league_backups.restore($1)', [league.id]);
+    expect(await presses()).toEqual([h]);
+});
+
+it('can be taken back', async () => {
+    await setUp();
+    await spin(bo, b);
+    await press(host, a);
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270425_trade_wheel_UNDO.sql', import.meta.url), 'utf8'));
+    await claim(b, await elsewhere(0));
+    await wednesday();
+    expect(await roster(t.db, b)).toHaveLength(4);
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270425_trade_wheel.sql', import.meta.url), 'utf8'));
+});

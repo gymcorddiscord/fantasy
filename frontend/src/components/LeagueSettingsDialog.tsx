@@ -1,5 +1,8 @@
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiversOpenAt, waiverStartOptions } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
+import { fetchAliasPool } from '../lib/aliases';
+import { perSpin, TRADE_WHEEL_OPTIONS } from '../lib/tradeSpin';
+import type { Wheel } from '../lib/wheel';
 import { Button, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { slowDraftStart } from '../lib/slowDraft';
 import { DateTimePicker } from './DateTimePicker';
@@ -67,6 +70,7 @@ export function LeagueSettingsDialog({
     onClose,
     onSaved,
     onSaveFailed,
+    onAliases,
     onDelete
 }: {
     league: League;
@@ -78,6 +82,8 @@ export function LeagueSettingsDialog({
     onSaved: () => void | Promise<void>;
     /** Saving stopped partway, so some of it may be saved. */
     onSaveFailed?: () => void;
+    /** Closes this and opens the page where the host adds aliases. */
+    onAliases: () => void;
     onDelete: () => void;
 }) {
     const season = useSeason();
@@ -90,6 +96,7 @@ export function LeagueSettingsDialog({
     const [count, setCount] = useState(league.countScore);
     const [tradeMode, setTradeMode] = useState<TradeChoice>(tradeChoice(league));
     const usesWaivers = hasWaivers(tradeMode);
+    const [newBy, setNewBy] = useState<'none' | Wheel>(league.tradeWheel ?? 'none');
     const waiversStarted = league.tradeMode === 'waiver' && season.now.getTime() >= waiversOpenAt(league, season.season).getTime();
     const firstStart = Math.max(2, season.week);
     const [waiverStart, setWaiverStart] = useState(String(waiversStarted ? league.waiverStartWeek : Math.max(firstStart, league.waiverStartWeek)));
@@ -140,11 +147,19 @@ export function LeagueSettingsDialog({
     const canLimitPool = canSetDraftTime || (league.draftStyle === 'previously_drafted' && season.phase === 'preseason');
     const canFillSpots = league.draftStyle === 'previously_drafted' && season.phase === 'preseason';
     const [placeholders, setPlaceholders] = useState(league.placeholders);
+    /** Leagues that drafted here spin for new gymnasts if they drafted with a wheel. */
+    const canSpin = league.draftStyle === 'previously_drafted' && tradeMode !== 'none' && !placeholders;
     const shortTeams = teams.map((t) => ({ name: t.teamName, has: rosterCounts.get(t.memberId) ?? 0 })).filter((t) => t.has < rosterSize);
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
     const [hardMode, setHardMode] = useState(league.hardMode);
     const [aliases, setAliases] = useState(league.aliasMode !== null);
     const hostPlays = teams.some((t) => t.userId === league.commissionerId);
+    const [aliasesLeft, setAliasesLeft] = useState<number | null>(null);
+    const countAliases = section === 'trades' && league.aliasMode !== null;
+    useEffect(() => {
+        // Only a number to help the host, so without it the rest still works.
+        if (countAliases) fetchAliasPool(league.id).then((p) => setAliasesLeft(p.aliases.filter((a) => a.name && !a.gymnastId).length), () => {});
+    }, [countAliases, league.id]);
     const [limiting, setLimiting] = useState(false);
     /** Aliases say who can be drafted, so there are no themes. */
     const canTheme = !aliases && canSetDraftTime && league.draftStyle !== 'previously_drafted';
@@ -226,6 +241,7 @@ export function LeagueSettingsDialog({
             p.any_reason_swaps = false;
             p.manual_injury_trades = false;
         }
+        if (canSpin && !aliases && newBy !== (league.tradeWheel ?? 'none')) p.trade_wheel = newBy === 'none' ? '' : newBy;
         if (rules.trim() !== (league.otherTradeRules ?? '')) p.other_trade_rules = rules.trim();
         // An empty value turns the limit off.
         if (poolLimit !== league.poolLimit) {
@@ -238,11 +254,12 @@ export function LeagueSettingsDialog({
         if (themesChanged) p.round_themes = themed;
         if (byTheme && themesSpun !== league.themesSpun) p.themes_spun = themesSpun;
         if (hardMode !== league.hardMode && !aliases) p.hard_mode = hardMode;
-        if (aliases !== (league.aliasMode !== null)) p.alias_mode = aliases ? (hostPlays ? 'site' : 'host') : '';
+        // Not while the choice is out of sight, for example with No trades.
+        if ((canSpin || league.draftStyle !== 'previously_drafted') && aliases !== (league.aliasMode !== null)) p.alias_mode = aliases ? (hostPlays ? 'site' : 'host') : '';
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         if (whenFull && !league.startWhenFull) p.start_when_full = true;
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, aliases, hostPlays, draftTimeChanged, draftAt, whenFull, themesChanged, themed, byTheme, themesSpun, oneEach, kinds, canTheme]);
+    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, canSpin, newBy, rules, league, poolLimit, hardMode, aliases, hostPlays, draftTimeChanged, draftAt, whenFull, themesChanged, themed, byTheme, themesSpun, oneEach, kinds, canTheme]);
 
     const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
@@ -255,7 +272,9 @@ export function LeagueSettingsDialog({
         setOrderDirty(true);
     }
 
-    async function save() {
+    const canSave = dirty && !busy && name.trim().length >= 2 && !(draftTimeChanged && (draftTooLate || draftInPast)) && poolCheck.ok && !pasting && !themeBad && !themeError && !formatError && !sheetError;
+
+    async function save(next?: () => void) {
         setBusy(true);
         setError(null);
         try {
@@ -292,6 +311,7 @@ export function LeagueSettingsDialog({
                 if (e) throw e;
             }
             await onSaved();
+            next?.();
         } catch (e) {
             setError(tradeErrorMessage(e));
             setBusy(false);
@@ -310,7 +330,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose} disabled={busy}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || themeBad || Boolean(themeError) || Boolean(formatError) || Boolean(sheetError)} onClick={save}>
+                    <Button disabled={!canSave} onClick={() => save()}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -403,6 +423,58 @@ export function LeagueSettingsDialog({
                                 {TRADE_CHOICE_LABEL.none}
                             </label>
                         </div>
+                        {canSpin && (
+                            <div className="ls-field" role="radiogroup" aria-label="How teams add a gymnast">
+                                <span className="ls-label">How teams add a gymnast</span>
+                                {TRADE_WHEEL_OPTIONS.map(({ value, label }) => (
+                                    <label key={value} className="ls-check ls-check--one">
+                                        <input
+                                            type="radio"
+                                            name="trade-wheel"
+                                            checked={!aliases && newBy === value}
+                                            onChange={() => {
+                                                setNewBy(value);
+                                                setAliases(false);
+                                            }}
+                                        />
+                                        <span>
+                                            {label}
+                                            {value !== 'none' && !aliases && newBy === value && <span className="ls-fine">Each team gets {perSpin(usesWaivers)}, and it’s final.</span>}
+                                        </span>
+                                    </label>
+                                ))}
+                                <label className="ls-check ls-check--one">
+                                    <input type="radio" name="trade-wheel" checked={aliases} onChange={() => setAliases(true)} />
+                                    <span>
+                                        Pick an alias (the gymnast is a surprise)
+                                        {aliases && (
+                                            <span className="ls-fine">
+                                                An alias is a name (e.g. Pokemon) that stands for a gymnast. Teams find out who she is when the trade goes through.{' '}
+                                                {hostPlays ? 'The site matches aliases to gymnasts at random.' : 'You match aliases to gymnasts, so you can’t have a team.'}
+                                            </span>
+                                        )}
+                                    </span>
+                                </label>
+                                {Boolean(patch.alias_mode) && (seasonStarted || league.poolLimit) && (
+                                    <p className="ls-warn">
+                                        {league.poolLimit && `This removes your draft pool limit (${poolLabel(league.poolLimit)}). `}
+                                        {seasonStarted && 'Trades waiting for a new gymnast are canceled. Teams can’t add anyone new until you add aliases.'}
+                                    </p>
+                                )}
+                                {aliases && (
+                                    <div className="ls-under">
+                                        {league.aliasMode && aliasesLeft !== null && <span className="ls-fine">{aliasesLeft === 0 ? 'Teams can’t add anyone new until you add aliases.' : `${aliasesLeft === 1 ? '1 alias' : `${aliasesLeft} aliases`} left for trades`}</span>}
+                                        <Button variant="secondary" disabled={busy || (dirty && !canSave)} onClick={() => (dirty ? save(onAliases) : onAliases())}>
+                                            {dirty ? 'Save and add aliases' : 'Add aliases'}
+                                        </Button>
+                                    </div>
+                                )}
+                                {patch.alias_mode === '' && (
+                                    <p className="ls-warn">Undrafted gymnasts go by their own names again, and trades for an alias are canceled.{league.aliasMode === 'host' && ' Who you matched to each alias is erased.'}</p>
+                                )}
+                                {Boolean(patch.trade_wheel) && patch.alias_mode === undefined && seasonStarted && <p className="ls-warn">Trades that are waiting now are canceled, because nobody spun for them.</p>}
+                            </div>
+                        )}
                         {usesWaivers ? (
                             <>
                                 <label className="ls-field">
@@ -425,7 +497,7 @@ export function LeagueSettingsDialog({
                                     Let teams ask you for an injury swap outside of waivers. You approve each one.
                                 </label>}
                             </>
-                        ) : tradeMode === 'none' || placeholders ? null : (
+                        ) : tradeMode === 'none' || placeholders || aliases || (canSpin ? newBy !== 'none' : league.draftWheel && !league.roundThemes) ? null : (
                             <label className="ls-check">
                                 <input type="checkbox" checked={lateAdds} onChange={(e) => setLateAdds(e.target.checked)} />
                                 Let teams fill open roster spots from the draft pool after Week 1 locks
@@ -506,10 +578,10 @@ export function LeagueSettingsDialog({
                                 )}
                             </div>
                         )}
-                        {canLimitPool ? (
+                        {canLimitPool && !(aliases && league.draftStyle === 'previously_drafted') ? (
                             <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} onPending={setPasting} aliases={canSetDraftTime && !league.draftWheel ? { on: aliases, set: setAliases, more: hostPlays ? 'The site matches them to gymnasts at random, so nobody knows until the draft ends. Save, then add them on the Draft tab.' : 'You match them to gymnasts, so you can’t have a team. Save, then add them on the Draft tab.' } : undefined} />
                         ) : (
-                            league.poolLimit && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
+                            league.poolLimit && !aliases && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}
                         {canTheme && (
                             <DraftThemesField value={themeWay} onChange={setThemeWay} canSpin={league.draftStyle === 'live'} blocked={noneOfEach} alert={themeError ? (themed ? 'Nobody fits a theme' : 'Not picked yet') : themeBad ? 'Not picked yet' : undefined}>

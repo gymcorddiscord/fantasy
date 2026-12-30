@@ -296,6 +296,8 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
             return to ? 'put the themes of the draft rounds on a wheel' : 'took the themes of the draft rounds off the wheel';
         case 'wheel_ready_only':
             return to === false ? `stopped leaving out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}` : to ? `left out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}` : 'changed who the wheel leaves out';
+        case 'trade_wheel':
+            return to === 'school' ? 'made teams spin for a school to add a gymnast' : to === 'gymnast' ? 'made teams spin for the gymnasts they add' : 'let teams add anyone in the draft pool, without a wheel';
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
         case 'injury_draft':
@@ -581,8 +583,13 @@ export function tradeRulesSummary(league: {
     waiverStartWeek?: number;
     lateRosterAdds?: boolean;
     waiverProcessDay?: string | null;
+    tradeWheel?: League['tradeWheel'];
+    draftWheel?: League['draftWheel'];
+    aliasMode?: League['aliasMode'];
+    roundThemes?: League['roundThemes'];
 }): string {
     const parts: string[] = [];
+    const wheel = league.roundThemes ? null : league.draftStyle === 'previously_drafted' ? league.tradeWheel : league.draftWheel;
     if (league.tradeMode === 'none') return `No trades. ${noTradesLockText(league.draftStyle, league.placeholders)}.`;
     if (league.tradeMode === 'waiver') {
         parts.push(`Waivers run ${waiverDayLabel(league.waiverProcessDay)}${(league.waiverStartWeek ?? 2) > 2 ? `, starting in Week ${league.waiverStartWeek}` : ''}`);
@@ -590,7 +597,8 @@ export function tradeRulesSummary(league: {
         else if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Swaps for season-ending injuries need the league host’s OK' : 'Injury swaps need the league host’s OK');
     } else {
         parts.push('Swaps with the draft pool need the league host’s OK');
-        if (league.lateRosterAdds && !league.placeholders) parts.push('Open roster spots can be filled any time');
+        if (league.lateRosterAdds && !league.placeholders && !wheel && !league.aliasMode) parts.push('Open roster spots can be filled any time');
     }
+    if (wheel) parts.push(wheel === 'school' ? 'Teams spin a wheel for a school to add from' : 'Teams spin a wheel for new gymnasts');
     return parts.join(' · ');
 }
