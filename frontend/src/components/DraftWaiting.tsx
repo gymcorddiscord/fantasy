@@ -1,6 +1,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, CalendarIcon, ClockIcon, DateTimePicker } from 'gymcord-design-system';
+import { Button, CalendarIcon, ClockIcon } from 'gymcord-design-system';
+import { DateTimePicker } from './DateTimePicker';
 import { Dialog } from './Dialog';
 import type { League, LeagueMembership } from '../lib/api';
 import { syncDiscord } from '../lib/discord';

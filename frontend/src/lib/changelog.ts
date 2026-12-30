@@ -37,6 +37,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.297', date: '2026-12-30', changes: [
+        'If your slow draft league has no Discord channel yet, the message about it now has the button to make one.'
+    ], designFixes: [
+        'When you set a draft time in a pop-up, the whole calendar shows. It used to be cut off after the first row.',
+        'In the draft room, the open list of your leagues now sits on top of the page instead of partly behind the turn card.'
+    ] },
     { version: 'v0.3.296', date: '2026-12-30', fixes: [
         'In wheelie drafts and theme rounds, the draft pool no longer goes back to Average on your turn. Your event and filters stay too, until you leave the draft page. Filters like class and conference are off while you pick from a spun school or a theme.',
         'The scores you pick for the draft pool and your draft list are still picked when you come back to the site on the same device.'

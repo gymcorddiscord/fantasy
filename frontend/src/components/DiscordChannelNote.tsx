@@ -38,13 +38,13 @@ export function DiscordChannelNote({ league, isHost, primary, link }: { league: 
     }
     if (!isHost) return null;
     return (
-        <>
-            <p className="ld-slowno" role={error ? 'alert' : undefined}>
-                {error ?? 'Your league doesn’t have a Discord channel yet. Without it, the bot can’t tell anyone it’s their turn.'}
+        <div className="ld-slowno ld-slowno--do">
+            <p role={error ? 'alert' : undefined}>
+                {error ?? 'Your league doesn’t have a Discord channel yet, and the bot needs one to tag people. It can make a private one for everyone in your league.'}
             </p>
             <Button variant={primary ? 'primary' : 'secondary'} disabled={busy} onClick={make}>
-                {busy ? 'Making the channel' : 'Make the channel'}
+                {busy ? 'Making the channel' : error ? 'Try again' : 'Make the channel'}
             </Button>
-        </>
+        </div>
     );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button, CheckIcon, DateTimePicker, Heading, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, CheckIcon, Heading, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { DateTimePicker } from './DateTimePicker';
 import { Dialog } from './Dialog';
 import { League } from '../lib/api';
 import { useBackCloses } from '../lib/backButton';
