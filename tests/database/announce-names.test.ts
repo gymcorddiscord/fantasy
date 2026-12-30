@@ -98,7 +98,7 @@ it('announces someone who doesn’t name their team in 10 minutes, once', async 
     await t.setNow('2026-12-28T17:11:00Z');
     expect(await overdue()).toEqual([league]);
     await ask({ action: 'tidy' });
-    expect(said()).toEqual([`<@${jo.discord}> joined the league but hasn't picked a name yet <:anyastare:9>`]);
+    expect(said()).toEqual([`<@${jo.discord}> joined the league but hasn't picked a name yet <:anyastare:9> (You can update your team name in Team settings.)`]);
     await jo.rename('Late Bloomers');
     await sync();
     expect(said()).toHaveLength(1);
@@ -162,7 +162,11 @@ it('keeps pings, links and formatting out, and fits many people', () => {
     const text = (team: string) => joinedMessages([{ discord_id: '1', team }])[0].content;
     expect(text('@everyone **hi**')).toBe('<@1> joined the league and named their team "\\@everyone \\*\\*hi\\*\\*."');
     expect(text('a\n\n# b')).toBe('<@1> joined the league and named their team "a \\# b."');
-    expect(joinedMessages([{ discord_id: '1', team: null }])[0].content).toBe("<@1> joined the league but hasn't picked a name yet");
+    expect(joinedMessages([{ discord_id: '1', team: null }])[0].content).toBe("<@1> joined the league but hasn't picked a name yet (You can update your team name in Team settings.)");
+    // Two people without a name share one hint, and someone with a name never gets it.
+    expect(joinedMessages([{ discord_id: '1', team: null }, { discord_id: '2', team: null }, { discord_id: '3', team: 'Owls' }])[0].content).toBe(
+        '<@1> joined the league but hasn\'t picked a name yet\n<@2> joined the league but hasn\'t picked a name yet (You can update your team name in Team settings.)\n<@3> joined the league and named their team "Owls."'
+    );
     expect(text('https://bad.example')).toBe('<@1> joined the league.');
     expect(text('a' + '😀'.repeat(60))).not.toMatch(/[\ud800-\udbff](?![\udc00-\udfff])/);
     const many = joinedMessages(Array.from({ length: 25 }, (_, i) => ({ discord_id: String(10 ** 18 + i), team: '*'.repeat(100) })));
