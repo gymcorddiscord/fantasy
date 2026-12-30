@@ -15,16 +15,16 @@ export interface PostDetails {
     seconds?: number;
 }
 
-function slowPlan(start: Date, picks: number) {
+function slowPlan(start: Date, picks: number, own: number | null) {
     const end = slowDraftFinish();
-    return { finish_by: end.toISOString(), seconds: slowSeconds(start, end, picks) };
+    return { finish_by: end.toISOString(), seconds: own ?? slowSeconds(start, end, picks) };
 }
 
 /** What the post says about a league. The form that creates one has all of it before the league exists. */
 export type PostedLeague = Pick<
     League,
     | 'name' | 'themeText' | 'draftStyle' | 'draftOrder' | 'randomDraftOrder' | 'poolLimit' | 'autodraftStartAt' | 'rosterSize' | 'upCount' | 'countScore' | 'tradeMode' | 'waiverProcessDay'
-    | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'draftWheel' | 'everyTeam' | 'roundThemes' | 'themesSpun' | 'aliasMode'
+    | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'slowSeconds' | 'draftWheel' | 'everyTeam' | 'roundThemes' | 'themesSpun' | 'aliasMode'
 >;
 
 /** The post exactly as the bot would write it: both use the same file, so the preview can't drift from the real thing. */
@@ -57,12 +57,13 @@ export function previewPost(league: PostedLeague, teams: number, hostName: strin
             placed_by: league.placedBy,
             max_teams: post.maxTeams,
             slow_draft: league.slowDraft,
+            slow_seconds: league.slowSeconds,
             draft_wheel: league.draftWheel,
             every_team: league.everyTeam,
             round_themes: league.roundThemes,
             themes_spun: league.themesSpun
         },
-        slow: league.slowDraft && league.autodraftStartAt ? slowPlan(new Date(league.autodraftStartAt), league.rosterSize * post.maxTeams) : null,
+        slow: league.slowDraft && league.autodraftStartAt ? slowPlan(new Date(league.autodraftStartAt), league.rosterSize * post.maxTeams, league.slowSeconds) : null,
         host_name: hostName,
         host_discord_id: null,
         seconds: post.seconds ?? 60,

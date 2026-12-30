@@ -5,6 +5,7 @@ import type { DraftState } from '../lib/liveDraft';
 import { autodraftDeadline, formatCountdownClock, formatLock, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
 import { SHORTEST_TURN, slowSeconds, turnLength } from '../lib/slowDraft';
+import { TurnTimeDropdown, TurnTimeNote } from './SlowDraftTime';
 import { useNow } from '../lib/useNow';
 import type { DraftControls } from '../lib/useSharedDraft';
 import type { Wheel } from '../lib/wheel';
@@ -20,6 +21,11 @@ import '../styles/slow-draft.css';
 export interface SlowTime {
     /** The most time a pick gets, once every spot is taken. Fewer teams get more. */
     seconds: number;
+    /** The same if the host leaves it to the site. */
+    workedOut: number;
+    /** There's enough time for a slow draft. */
+    fits: boolean;
+    from: Date;
     teams: number;
     picks: number;
 }
@@ -28,17 +34,19 @@ export function slowTime(s: DraftState, startAt: number | null, league: Pick<Lea
     const teams = Math.max(s.teams.length, league.maxTeams ?? 0);
     const picks = teams * s.rounds;
     const from = Math.max(now().getTime(), startAt ?? 0);
-    return { teams, picks, seconds: s.finishBy == null ? s.seconds : slowSeconds(new Date(from), new Date(s.finishBy), picks) };
+    const workedOut = s.finishBy == null ? s.seconds : slowSeconds(new Date(from), new Date(s.finishBy), picks);
+    return { teams, picks, from: new Date(from), workedOut, seconds: s.ownSeconds ?? workedOut, fits: workedOut >= SHORTEST_TURN };
 }
 
 /** What the host sees in the draft rules, where a live draft has its time per pick. */
-export function SlowTimeField({ s, time }: { s: DraftState; time: SlowTime }) {
+export function SlowTimeField({ s, time, onChange }: { s: DraftState; time: SlowTime; onChange?: (seconds: number | null) => void }) {
+    const canChoose = s.ownSeconds !== undefined && onChange && time.fits;
     return (
         <div className="ls-field">
             <span className="ls-label">Time for each pick</span>
-            <strong>No more than {turnLength(time.seconds)}</strong>
+            {canChoose ? <TurnTimeDropdown own={s.ownSeconds ?? null} workedOut={time.workedOut} onChange={onChange} /> : <strong>No more than {turnLength(time.seconds)}</strong>}
             <p className="tr-fine">
-                {time.teams} teams with {s.rounds} gymnasts each is {time.picks} picks{s.finishBy != null && `, done by ${formatLock(new Date(s.finishBy))}`}. When people pick quickly, the limit goes up for later picks.
+                {time.teams} teams with {s.rounds} gymnasts each is {time.picks} picks. {s.finishBy != null && <TurnTimeNote from={time.from} finish={new Date(s.finishBy)} picks={time.picks} own={s.ownSeconds ?? null} wheel={s.wheel} />}
             </p>
         </div>
     );
@@ -53,7 +61,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
     const due = left !== null && left <= 0;
     /** Something keeps it from starting by itself, like a team without a side. */
     const late = left !== null && left < -2 * 60_000;
-    const fits = slowTime(s, startAt, league).seconds >= SHORTEST_TURN;
+    const fits = slowTime(s, startAt, league).fits;
     const enough = s.teams.length >= 2;
     /** Nobody to take turns with. A live draft can be done by one person, but Versus and Duel can't. */
     const alone = isHost && mine && s.teams.length === 1 && league.format === 'solo';
@@ -133,7 +141,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
 }
 
 /** Shown once per person, and again from "How it works". */
-export function SlowDraftGuide({ aliases, wheel, mixed, readyOnly, spun, title, startAt, seconds, onMakeList, onClose }: { title: string; /** Players draft aliases. */ aliases: boolean; startAt: Date | null; seconds: number; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
+export function SlowDraftGuide({ aliases, wheel, mixed, readyOnly, spun, title, startAt, seconds, own, onMakeList, onClose }: { title: string; /** Players draft aliases. */ aliases: boolean; startAt: Date | null; seconds: number; /** The host chose it, so it stays the same. */ own: boolean; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
@@ -164,7 +172,7 @@ export function SlowDraftGuide({ aliases, wheel, mixed, readyOnly, spun, title, 
                     <ClockIcon size={24} />
                     <div>
                         <strong>{wheel ? 'Spin' : 'Pick'} before your time runs out</strong>
-                        <p>You get no more than {turnLength(seconds)} for each pick at the start of the draft. The limit can go up later, and the clock runs day and night.</p>
+                        <p>You get no more than {turnLength(seconds)} for each pick{own ? '' : ' at the start of the draft. The limit can go up later'}{own ? '. The' : ', and the'} clock runs day and night.</p>
                     </div>
                 </li>
             </ol>

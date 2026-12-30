@@ -130,7 +130,7 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLim
                     </div>
                     {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
                     {slowTime ? (
-                        <SlowTimeField s={s} time={slowTime} />
+                        <SlowTimeField s={s} time={slowTime} onChange={draft.setTurnTime && ((seconds) => void draft.setTurnTime?.(seconds))} />
                     ) : (
                         <div className="ls-field">
                             <span className="ls-label">Time for each pick</span>
@@ -170,7 +170,7 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLim
                             <dd>{DRAFT_ORDER_OPTIONS.find((o) => o.value === s.order)?.label}</dd>
                         </div>
                         <div>
-                            <dt>{slowTime ? 'Time per pick' : 'Time for each pick'}</dt>
+                            <dt>Time for each pick</dt>
                             <dd>{slowTime ? `No more than ${turnShort(slowTime.seconds)}` : `${s.seconds} seconds`}</dd>
                         </div>
                         <div>

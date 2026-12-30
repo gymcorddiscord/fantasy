@@ -7,6 +7,7 @@ import { firstWaiverRun, formatWhen, lockAt, waiverRunLocal } from './season';
 import { supabase } from './supabase';
 import { LIST_LIMIT } from './tradeList';
 import { PoolLimit, poolWords } from './draftPool';
+import { turnLength } from './slowDraft';
 import { oneOfEach } from './everyTeam';
 import { formatName, LeagueFormat, PlacedBy } from './groups';
 import { aliasGymnasts, type AliasPool } from './aliases';
@@ -283,6 +284,8 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
             return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
         case 'slow_draft':
             return to ? 'made it a slow draft, with turns that last longer' : 'made it an ordinary live draft';
+        case 'slow_seconds':
+            return to == null ? 'let the site work out the time for each pick again' : `changed the time for each pick to ${turnLength(to as number)}`;
         case 'draft_wheel':
             return to === 'school' ? 'added a wheel to the draft that picks a school for each turn' : to === 'gymnast' ? 'added a wheel to the draft that picks the gymnasts' : 'took the wheel out of the draft';
         case 'round_themes':

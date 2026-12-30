@@ -54,7 +54,7 @@ import { ChoiceList } from '../components/ChoiceList';
 import '../styles/announce.css';
 import '../styles/groups.css';
 import '../styles/slow-draft.css';
-import { planSlowDraft, SlowDraftTime } from '../components/SlowDraftTime';
+import { planSlowDraft, SlowDraftTime, TurnTimeDropdown } from '../components/SlowDraftTime';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, forWheel, inPool, PoolLimit, poolLabel, poolLimitReason, useDraftPool, teamsFitting, poolProblem } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
@@ -300,6 +300,8 @@ export function CreateLeague() {
     const autodraftStart = pickedDraftStart ?? defaultDraftStart(way);
 
     const [pickSeconds, setPickSeconds] = useState(DEFAULT_PICK_SECONDS);
+    /** A slow draft's time for each pick. Null: the site works it out. */
+    const [slowPick, setSlowPick] = useState<number | null>(null);
     const [pickSecondsSaved, setPickSecondsSaved] = useState(true);
 
     const [pickedWheel, setWheel] = useState<Wheel | null>(null);
@@ -406,7 +408,7 @@ export function CreateLeague() {
     const autodraftTooLate = draftsOnSite && autodraftStart.getTime() > autodraftDeadline().getTime();
     const autodraftInPast = draftsOnSite && autodraftStart.getTime() <= season.now.getTime();
     const badDraftTime = autodraftTooLate || autodraftInPast;
-    const slowPlan = { start: autodraftStart, teams, rosterSize };
+    const slowPlan = { start: autodraftStart, teams, rosterSize, own: slowPick };
     const slowFits = !slow || planSlowDraft(slowPlan).fits;
     const week1Lock = lockAt(season.season, 1);
     const sheetAt = usesSheet && season.phase === 'preseason' && hasSheetTime === 'Pick a time' ? sheetTime : null;
@@ -545,6 +547,7 @@ export function CreateLeague() {
                 sideNames: format === 'versus' ? sides : null,
                 placedBy,
                 slowDraft: slow,
+                slowSeconds: slow ? slowPick : null,
                 draftWheel,
                 everyTeam: oneEach ? kinds : null,
                 roundThemes: themed,
@@ -640,6 +643,7 @@ export function CreateLeague() {
                 placedBy,
                 maxTeams: teams,
                 slowDraft: slow,
+                slowSeconds: slow ? slowPick : null,
                 everyTeam: oneEach ? kinds : null,
                 draftWheel,
                 roundThemes: themed,
@@ -1180,12 +1184,16 @@ export function CreateLeague() {
                                     {way === 'live' && !badDraftTime && ' Be here at that time: the draft starts when you tap Start draft.'}
                                     </p>
                                 )}
-                                {slow && !badDraftTime && <SlowDraftTime plan={slowPlan} />}
+                                {slow && !badDraftTime && slowFits && (
+                                    <div className="toggle-block sd-choose">
+                                        <span className="ls-label">Time for each pick</span>
+                                        <TurnTimeDropdown own={slowPick} workedOut={planSlowDraft(slowPlan).workedOut} onChange={setSlowPick} />
+                                    </div>
+                                )}
+                                {slow && !badDraftTime && <SlowDraftTime plan={slowPlan} wheel={draftWheel} />}
                                 {way === 'live' && (
                                     <div className="toggle-block">
-                                        <Text size="caption" tone="secondary">
-                                            Time for each pick
-                                        </Text>
+                                        <span className="ls-label">Time for each pick</span>
                                         <PickTimeToggle seconds={pickSeconds} onChange={setPickSeconds} />
                                         <Text size="caption" tone="secondary">
                                             You can change it until the draft starts.

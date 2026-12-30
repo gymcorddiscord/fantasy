@@ -3,15 +3,16 @@ import { missedTurn, type Wheel } from './wheel';
 
 /**
  * Slow drafts: a live draft with turns that last hours. The time for each pick
- * is the time left divided by the picks left, so the draft always ends before
- * the season. The clock runs day and night. The same sums run in the database (slow_draft_* in
- * db/migrations/20270323_slow_drafts.sql), which has the last word.
+ * is the time left divided by the picks left, unless the host sets it. Either way
+ * the draft ends before the season: the site makes any picks that are left by then. The clock
+ * runs day and night. The same sums run in the database (slow_draft_* in db/migrations/20270323_slow_drafts.sql),
+ * which has the last word.
  */
 
 /** What a slow draft is, the same words everywhere. The bot has its own copy in discord-league/message.ts. */
 export const SLOW_DRAFT = 'Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it’s your turn. If you miss it, the site picks from your draft list.';
 
-export const slowDraft = (wheel?: Wheel | null) => SLOW_DRAFT.replace(missedTurn(null), missedTurn(wheel));
+export const slowDraft = (wheel?: Wheel | null, own?: number | null) => SLOW_DRAFT.replace(missedTurn(null), missedTurn(wheel)).replace(turnLength(LONGEST_TURN), turnLength(own ?? LONGEST_TURN));
 
 /** The short one, for the create league form: two lines, also on phones. */
 export const SLOW_DRAFT_SHORT = 'More time (up to 12 hours) per pick. Discord bot mentions you when it’s your turn.';
@@ -29,6 +30,12 @@ export function slowSeconds(from: Date, to: Date, picks: number): number {
 
 /** When a slow draft for this season has to be over: noon Eastern the day before Week 1 locks. */
 export const slowDraftFinish = autodraftDeadline;
+
+/** What a host can choose for each pick, in seconds. The database takes any whole minutes between SHORTEST_TURN and LONGEST_TURN. */
+export const TURN_CHOICES = [600, 1800, 3600, 2 * 3600, 3 * 3600, 4 * 3600, 6 * 3600, 8 * 3600, 12 * 3600];
+
+/** When the draft would end if every pick took its whole turn. */
+export const latestEnd = (from: Date, seconds: number, picks: number) => new Date(from.getTime() + seconds * picks * 1000);
 
 /** "45 minutes", "1 hour", "1 hour 20 minutes". */
 export function turnLength(seconds: number): string {

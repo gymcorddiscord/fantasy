@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { Button, Dropdown, FastForwardIcon, LoadingIndicator, MagicWandIcon, PauseIcon, SegmentedToggle } from 'gymcord-design-system';
+import { Button, ClockIcon, Dropdown, FastForwardIcon, LoadingIndicator, MagicWandIcon, PauseIcon, SegmentedToggle } from 'gymcord-design-system';
 import { useToast } from '../components/Toast';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
@@ -59,6 +59,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { RoundsSheet, ThemeLine } from '../components/DraftRounds';
 import { gymnastItem, MiniWheel, schoolItem, SpinWheel, themeItem, WatchWheel } from '../components/SpinWheel';
 import { fitRounds, listless, openTo, roundName, roundOf, rowsLeft, themeAt, unspun, useRoundInfo, useRounds, wheelAt, type Round } from '../lib/roundThemes';
+import { TurnTimeDialog } from '../components/SlowDraftTime';
 import { SpecLinkDialog, WATCHED_NOTE } from '../components/SpecLink';
 import { Switch } from '../components/Switch';
 import { EventAverages } from '../components/EventAverages';
@@ -563,6 +564,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [prepping, setPrepping] = useState(false);
     /** The host's spec link pop-up. */
     const [specLink, setSpecLink] = useState(false);
+    const [changingTime, setChangingTime] = useState(false);
     /** Just put on your draft list: her spot shows at the bottom for a moment, to change it. */
     const [added, setAdded] = useState<Gymnast | null>(null);
     /** Names pasted but not added yet, kept while you look at another tab or pick on your turn. */
@@ -1344,6 +1346,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             <span>Can be watched</span>
                         </button>
                     )}
+                    {isHost && !prep && s.slow && s.ownSeconds !== undefined && s.finishBy != null && draft.setTurnTime && (
+                        <button type="button" className="tr-text-btn ld-tool" aria-label="Time limit" title="Change the time for each pick" onClick={() => setChangingTime(true)}>
+                            <ClockIcon size={18} />
+                            <span>Time limit</span>
+                        </button>
+                    )}
                     {!paused && isHost && !prep && (
                         <button type="button" className="tr-text-btn ld-tool" aria-label="Pause" title="Pause the draft" disabled={busy} onClick={() => (phone ? askFirst({ kind: 'pause' }) : draft.pause())}>
                             <PauseIcon size={18} />
@@ -1381,7 +1389,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                         <span className="tr-kicker">
                                             Round {Math.floor(n / s.teams.length) + 1} of {s.rounds}
                                         </span>
-                                        {s.slow && s.finishBy != null && <span className="ld-top__left">{phone ? `Draft ends by ${dayOf(s.finishBy)}` : `Draft ends by ${formatLock(new Date(s.finishBy))}`}</span>}
+                                        {s.slow && s.finishBy != null && <span className="ld-top__left ld-top__ends">{phone ? `Ends ${dayOf(s.finishBy)}` : `Draft ends by ${formatLock(new Date(s.finishBy))}`}</span>}
                                         {timeLeft != null && <span className="ld-top__left">{phone ? `Ends in ${formatTimeLeft(timeLeft).replace('about ', '~')}` : `Draft ends in ${formatTimeLeft(timeLeft)}`}</span>}
                                     </span>
                                 )}
@@ -1577,6 +1585,19 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                         setTab('pick');
                     }}
                     onClose={() => setRoundsOpen(false)}
+                />
+            )}
+            {changingTime && s.finishBy != null && draft.setTurnTime && (
+                <TurnTimeDialog
+                    own={s.ownSeconds ?? null}
+                    seconds={s.seconds}
+                    finishBy={s.finishBy}
+                    picksLeft={totalPicks(s) - n}
+                    upName={onClock?.id === myTeamId ? null : onClock?.name ?? 'Whoever is up'}
+                    wheel={s.wheel}
+                    busy={busy}
+                    onSave={draft.setTurnTime}
+                    onClose={() => setChangingTime(false)}
                 />
             )}
             {specLink && membership && <SpecLinkDialog leagueId={membership.leagueId} name={membership.league.name} onClose={() => setSpecLink(false)} />}

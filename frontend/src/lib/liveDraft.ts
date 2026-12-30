@@ -48,6 +48,8 @@ export interface DraftState {
     slow?: boolean;
     /** When a slow draft has to be over (ms). */
     finishBy?: number | null;
+    /** The time for each pick that the host chose. Null: the site works it out. Missing: this database can't do that yet. */
+    ownSeconds?: number | null;
     /** A wheelie draft: a wheel decides the school you pick from, or who you get. With theme rounds a round can have the other one, so ask wheelAt(). */
     wheel?: Wheel | null;
     /** Theme rounds (lib/roundThemes.ts): one row for each round. */

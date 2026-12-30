@@ -16,3 +16,12 @@
     /* Room for "11h 59m 59s" beside the date the draft ends, and beside the turn in a gymnast's pop-up. */
     .ld-clock--slow, .ld-pin--small .ld-clock--slow, .ld-sheettop .ld-clock--slow { font-size: 1.1rem; }
 }
+/* The host changing the time during the draft. */
+.sd-late { color: var(--warning); font-weight: 600; }
+.sd-change { display: flex; flex-direction: column; gap: 12px; }
+.sd-change p { margin: 0; }
+@media (max-width: 760px) {
+    :is(.sd-choose, .sd-change) :is(.gds-dropdown, .gds-dropdown__trigger) { width: 100%; }
+    :is(.sd-choose, .sd-change) .gds-dropdown__trigger { justify-content: space-between; }
+}
+.ld-top__ends { white-space: nowrap; }
