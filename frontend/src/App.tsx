@@ -2,6 +2,7 @@ import { HashRouter, Route, Routes, Navigate, useLocation } from 'react-router-d
 import { LoadingIndicator } from 'gymcord-design-system';
 import { Dialog } from './components/Dialog';
 import { AuthProvider, useAuth } from './lib/AuthContext';
+import { canTypeScores } from './lib/roles';
 import { ModalsProvider } from './lib/ModalsContext';
 import { SeasonProvider } from './lib/SeasonContext';
 import { ToastProvider } from './components/Toast';
@@ -57,6 +58,7 @@ const Updates = lazyPage(() => import('./pages/Updates'), 'Updates');
 const AddToPhone = lazyPage(() => import('./pages/AddToPhone'), 'AddToPhone');
 const AdminScoresImport = lazyPage(() => import('./pages/AdminScoresImport'), 'AdminScoresImport');
 const Admin = lazyPage(() => import('./pages/Admin'), 'Admin');
+const TypeScores = lazyPage(() => import('./pages/TypeScores'), 'TypeScores');
 
 // The league tabs people flip between. Fetched quietly after the first page
 // is up, so the first tap on each one is instant.
@@ -105,6 +107,11 @@ function RequireAdmin({ children }: { children: ReactElement }) {
     if (!user) return <Navigate to="/" replace />;
     if (user.role !== 'admin') return <Navigate to="/home" replace />;
     return children;
+}
+
+function RequireScores({ children }: { children: ReactElement }) {
+    const { user } = useAuth();
+    return <RequireAuth>{canTypeScores(user?.role) ? children : <Navigate to="/home" replace />}</RequireAuth>;
 }
 
 // Resolves where a signed-in user's "default view" should be: a pending
@@ -328,6 +335,14 @@ function Shell() {
                                     <RequireAdmin>
                                         <Admin />
                                     </RequireAdmin>
+                                }
+                            />
+                            <Route
+                                path="/scores"
+                                element={
+                                    <RequireScores>
+                                        <TypeScores />
+                                    </RequireScores>
                                 }
                             />
                             <Route

@@ -14,7 +14,7 @@ export interface User {
     displayName: string;
     /** Their Discord photo, on Discord's servers. */
     photoUrl: string | null;
-    role: 'player' | 'commissioner' | 'admin' | string;
+    role: 'player' | 'scorer' | 'admin' | string;
     /** When they first logged in. */
     createdAt: string | null;
 }
@@ -478,7 +478,7 @@ export const api = {
     ncaaTeams: async (): Promise<{ teams: NcaaTeam[] }> => {
         const { data, error } = await supabase
             .from('ncaa_teams')
-            .select('id, slug, name, short_name, conference, primary_color, division')
+            .select('id, slug, name, short_name, conference, primary_color, division, logo_url')
             // Not schools anyone can pick: two dropped programs and the placeholder for uncommitted gymnasts.
             .not('slug', 'in', '(fisk,iowa-state,uncommitted)')
             .order('name');

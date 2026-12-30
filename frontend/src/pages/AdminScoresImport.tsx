@@ -1,26 +1,19 @@
 import { LoadingIndicator } from 'gymcord-design-system';
-import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { api, Gymnast } from '../lib/api';
-import { MeetLocation } from '../lib/scoreMetrics';
 import {
     EVENT_LABELS,
-    EventCode,
     FlaggedRow,
     ParsedScoreRow,
     RowOutcome,
     approveFlaggedRow,
     classifyParsedRows,
-    deriveSeasonYear,
-    deriveWeekNumber,
     fetchPendingFlaggedRows,
-    findExistingScore,
-    insertManualScore,
-    isValidIsoDate,
     parseScoreImportCsv,
     rejectFlaggedRow,
-    submitScoreImport,
-    updateScore
+    submitScoreImport
 } from '../lib/scoreImport';
+import { Link } from 'react-router-dom';
 import { rankBySearch } from '../lib/search';
 
 function GymnastPicker({ gymnasts, onSelect }: { gymnasts: Gymnast[]; onSelect: (g: Gymnast) => void }) {
@@ -55,228 +48,6 @@ function GymnastPicker({ gymnasts, onSelect }: { gymnasts: Gymnast[]; onSelect: 
                     ))}
                 </div>
             )}
-        </div>
-    );
-}
-
-const EVENT_CODES = Object.keys(EVENT_LABELS) as EventCode[];
-
-function ManualScoreEntry({ gymnasts }: { gymnasts: Gymnast[] }) {
-    const [gymnast, setGymnast] = useState<Gymnast | null>(null);
-    const [meetDate, setMeetDate] = useState('');
-    const [event, setEvent] = useState<EventCode>('vault');
-    const [scoreText, setScoreText] = useState('');
-    const [location, setLocation] = useState<MeetLocation | ''>('');
-
-    const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
-    const [conflict, setConflict] = useState<{ id: number; score: number } | null>(null);
-
-    const weekPreview = meetDate && isValidIsoDate(meetDate) ? `Week ${deriveWeekNumber(meetDate)}, ${deriveSeasonYear(meetDate)} season` : null;
-
-    function clearFeedback() {
-        setError(null);
-        setSuccess(null);
-        setConflict(null);
-    }
-
-    async function submitScore(force: boolean) {
-        if (!gymnast) {
-            setError('Choose a gymnast.');
-            return;
-        }
-        if (!meetDate || !isValidIsoDate(meetDate)) {
-            setError('Enter a valid meet date.');
-            return;
-        }
-        const score = Number(scoreText);
-        if (scoreText === '' || Number.isNaN(score) || score < 0 || score > 10) {
-            setError('Score must be between 0.0 and 10.0.');
-            return;
-        }
-
-        setSubmitting(true);
-        setError(null);
-        try {
-            if (!force) {
-                const existing = await findExistingScore(gymnast.id, event, meetDate);
-                if (existing) {
-                    setConflict(existing);
-                    setSubmitting(false);
-                    return;
-                }
-            } else if (conflict) {
-                // Same gymnast/event/exact day already on file — this is a
-                // correction, not a second meet, so update in place rather
-                // than insert (the DB won't allow a second row for the same
-                // day anyway).
-                await updateScore(conflict.id, score);
-                setSuccess(`Updated ${gymnast.firstName} ${gymnast.lastName} · ${EVENT_LABELS[event]} to ${score.toFixed(3)} (${weekPreview}).`);
-                setScoreText('');
-                setConflict(null);
-                setSubmitting(false);
-                return;
-            }
-
-            await insertManualScore({
-                gymnastId: gymnast.id,
-                event,
-                meetDate,
-                score,
-                meetName: null,
-                opponent: null,
-                location: location || null
-            });
-            setSuccess(`Added ${gymnast.firstName} ${gymnast.lastName} · ${EVENT_LABELS[event]} · ${score.toFixed(3)} (${weekPreview}).`);
-            setScoreText('');
-            setConflict(null);
-        } catch (err: any) {
-            setError(err?.message || "Couldn't save this score. Try again.");
-        } finally {
-            setSubmitting(false);
-        }
-    }
-
-    function handleSubmit(e: FormEvent) {
-        e.preventDefault();
-        submitScore(false);
-    }
-
-    return (
-        <div className="card">
-            <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 0 }}>
-                If a gymnast competed twice in one week, add both scores with their own meet dates. Her better score counts.
-            </p>
-
-            <form onSubmit={handleSubmit} noValidate>
-                <div className="form-row">
-                    <label>Gymnast</label>
-                    {gymnast ? (
-                        <span className="quick-pill active">
-                            {gymnast.firstName} {gymnast.lastName} · {gymnast.team.shortName}
-                            <button
-                                type="button"
-                                className="btn-link"
-                                style={{ marginLeft: 8 }}
-                                onClick={() => {
-                                    setGymnast(null);
-                                    clearFeedback();
-                                }}
-                            >
-                                change
-                            </button>
-                        </span>
-                    ) : (
-                        <GymnastPicker
-                            gymnasts={gymnasts}
-                            onSelect={(g) => {
-                                setGymnast(g);
-                                clearFeedback();
-                            }}
-                        />
-                    )}
-                </div>
-
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                    <div className="form-row" style={{ width: 170 }}>
-                        <label htmlFor="manualMeetDate">Meet date</label>
-                        <input
-                            id="manualMeetDate"
-                            type="date"
-                            value={meetDate}
-                            onChange={(e) => {
-                                setMeetDate(e.target.value);
-                                clearFeedback();
-                            }}
-                            disabled={submitting}
-                        />
-                    </div>
-                    <div className="form-row" style={{ width: 130 }}>
-                        <label htmlFor="manualEvent">Event</label>
-                        <select
-                            id="manualEvent"
-                            value={event}
-                            onChange={(e) => {
-                                setEvent(e.target.value as EventCode);
-                                clearFeedback();
-                            }}
-                            disabled={submitting}
-                        >
-                            {EVENT_CODES.map((code) => (
-                                <option key={code} value={code}>
-                                    {EVENT_LABELS[code]}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="form-row" style={{ width: 110 }}>
-                        <label htmlFor="manualScore">Score</label>
-                        <input
-                            id="manualScore"
-                            type="number"
-                            min={0}
-                            max={10}
-                            step={0.001}
-                            value={scoreText}
-                            onChange={(e) => {
-                                setScoreText(e.target.value);
-                                clearFeedback();
-                            }}
-                            disabled={submitting}
-                        />
-                    </div>
-                    <div className="form-row" style={{ width: 130 }}>
-                        <label htmlFor="manualLocation">Location</label>
-                        <select
-                            id="manualLocation"
-                            value={location}
-                            onChange={(e) => {
-                                setLocation(e.target.value as MeetLocation | '');
-                                clearFeedback();
-                            }}
-                            disabled={submitting}
-                        >
-                            <option value="">Unknown</option>
-                            <option value="home">Home</option>
-                            <option value="away">Away</option>
-                        </select>
-                    </div>
-                </div>
-
-                {weekPreview && (
-                    <p className="hint" style={{ marginTop: -10, marginBottom: 16 }}>
-                        Counts for {weekPreview}.
-                    </p>
-                )}
-
-                {error && (
-                    <div className="form-error" role="alert">
-                        {error}
-                    </div>
-                )}
-                {success && <p style={{ color: 'var(--success)' }}>{success}</p>}
-
-                {conflict ? (
-                    <div className="form-error" role="alert" style={{ borderColor: 'var(--warning)', color: 'var(--warning)' }}>
-                        {gymnast?.firstName} already has a {EVENT_LABELS[event]} score of {conflict.score.toFixed(3)} on{' '}
-                        {meetDate}.
-                        <button
-                            type="button"
-                            className="btn btn-ghost"
-                            style={{ marginLeft: 12, width: 'auto' }}
-                            disabled={submitting}
-                            onClick={() => submitScore(true)}
-                        >
-                            {submitting ? 'Updating' : `Update it to ${scoreText || 'this score'}`}
-                        </button>
-                    </div>
-                ) : (
-                    <button type="submit" className="btn btn-primary" style={{ width: 'auto' }} disabled={submitting}>
-                        {submitting ? 'Saving' : 'Add score'}
-                    </button>
-                )}
-            </form>
         </div>
     );
 }
@@ -443,11 +214,6 @@ export function AdminScoresImport() {
 
     const [flaggedRows, setFlaggedRows] = useState<FlaggedRow[] | null>(null);
 
-    // Write-in defaults to first/active — it's the common case (one or two
-    // scores after a meet); CSV upload is the bulk path for when Virtius
-    // sync fails outright and a whole meet needs backfilling at once.
-    const [mode, setMode] = useState<'manual' | 'csv'>('manual');
-
     useEffect(() => {
         api.gymnasts()
             .then((r) => setGymnasts(r.gymnasts))
@@ -511,21 +277,11 @@ export function AdminScoresImport() {
 
     return (
         <main className="page page--wide">
-            <h1 className="page-title">Add scores</h1>
-            <p className="page-subtitle">Type in one score at a time, or upload a CSV file.</p>
+            <h1 className="page-title">Upload scores</h1>
+            <p className="page-subtitle">
+                Only have a few? <Link to="/admin">Type them in</Link>.
+            </p>
 
-            <div className="pill-toggle" style={{ marginBottom: 24 }}>
-                <button type="button" className={mode === 'manual' ? 'active' : ''} onClick={() => setMode('manual')}>
-                    One at a time
-                </button>
-                <button type="button" className={mode === 'csv' ? 'active' : ''} onClick={() => setMode('csv')}>
-                    Upload CSV
-                </button>
-            </div>
-
-            {mode === 'manual' && <ManualScoreEntry gymnasts={gymnasts || []} />}
-
-            {mode === 'csv' && (
             <div className="card">
                 <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 0 }}>
                     Required columns: <code>meet_date, gymnast_name, gymnast_school, event, score</code>. Optional:{' '}
@@ -609,7 +365,6 @@ export function AdminScoresImport() {
                     </>
                 )}
             </div>
-            )}
 
             <p className="section-title">To check ({flaggedRows?.length ?? 0})</p>
             {flaggedRows === null ? (

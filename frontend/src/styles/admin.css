@@ -65,6 +65,4 @@
     .ad-meet { grid-template-columns: auto auto 1fr; }
     .ad-meet__acts { grid-column: 1 / -1; justify-content: flex-end; }
 }
-@media (max-width: 760px) { .ad .ad-head .gds-segmented__item { padding-inline: 8px; } }
-@media (max-width: 360px) { .ad .ad-head .gds-segmented__item { padding-inline: 4px; } }
-@media (max-width: 340px) { .ad .ad-head .gds-segmented__item { padding-inline: 2px; } }
+@media (max-width: 760px) { .ad .ad-head > :last-child { width: 100%; } }

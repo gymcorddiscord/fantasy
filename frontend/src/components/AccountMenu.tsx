@@ -10,6 +10,8 @@ interface AccountMenuProps {
     onThemeChange: (theme: Theme) => void;
     /** Admins only. */
     onAdmin?: () => void;
+    /** People who can type in scores and aren't admins. */
+    onScores?: () => void;
     onLogOut: () => void;
 }
 
@@ -32,7 +34,7 @@ function ProfilePhoto({ url }: { url: string | null }) {
 }
 
 /** The profile button and its menu, on every page once someone is signed in. Dark mode lives here too. */
-export function AccountMenu({ user, theme, onThemeChange, onAdmin, onLogOut }: AccountMenuProps) {
+export function AccountMenu({ user, theme, onThemeChange, onAdmin, onScores, onLogOut }: AccountMenuProps) {
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
@@ -92,6 +94,11 @@ export function AccountMenu({ user, theme, onThemeChange, onAdmin, onLogOut }: A
                     {onAdmin && (
                         <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onAdmin)}>
                             Admin
+                        </button>
+                    )}
+                    {onScores && (
+                        <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onScores)}>
+                            Type in scores
                         </button>
                     )}
                     <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onLogOut)}>
