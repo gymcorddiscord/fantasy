@@ -9,3 +9,6 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 export const inviteLink = (joinCode: string) => `${window.location.origin}${import.meta.env.BASE_URL}#/join/${joinCode}`;
+
+/** Where anyone in Gymcord can watch a live draft. */
+export const specLink = (code: string) => `${window.location.origin}${import.meta.env.BASE_URL}#/watch/${code}`;

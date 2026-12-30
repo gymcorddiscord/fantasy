@@ -115,16 +115,16 @@ test('the league host shares the link to the draft, and it brings back players o
         Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: ShareData) => void (w.sent = d.url) });
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void (w.copied = t) } });
     });
-    await host.getByRole('button', { name: 'Share link' }).click();
+    await host.getByRole('button', { name: 'Invite link' }).click();
     const phone = info.project.name === 'phone';
-    if (!phone) await expect(host.getByText('Draft link copied')).toBeVisible();
+    if (!phone) await expect(host.getByText('Invite link copied')).toBeVisible();
     const link: string = await host.evaluate((k) => (window as any)[k], phone ? 'sent' : 'copied');
     expect(link).toContain(`#/join/${league.join_code}`);
 
     const page = await visit(link.split('#')[1], jo.player);
     await expect(page.getByRole('region', { name: 'Live draft' })).toBeVisible();
     // Only the league host has the button.
-    await expect(page.getByRole('button', { name: 'Share link' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Invite link' })).toHaveCount(0);
 
     const late = await visit(link.split('#')[1], await addPlayer(db, 'Lee'));
     await expect(late.getByText(/is full/)).toBeVisible();
@@ -152,7 +152,7 @@ test('a league host who only hosts sees the countdown first, with the link', asy
     await db.query(`set session_replication_role = replica; update league_members set is_playing = false where id = ${league.host.id}; set session_replication_role = origin`);
     const page = await visit(`/leagues/${league.host.id}`, league.host.player);
     const top = page.getByRole('region', { name: 'Live draft' });
-    await expect(top.getByRole('button', { name: 'Share link' })).toBeVisible();
+    await expect(top.getByRole('button', { name: 'Invite link' })).toBeVisible();
     await expect(page.getByText("You're hosting, not playing")).toHaveCount(0);
     await fitsAcross(page);
 });
@@ -164,7 +164,7 @@ test('the league host\u2019s buttons keep their words on one line on small phone
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) select $1, g, g from generate_series(1, 41) g', [league.host.id]);
     const page = await visit(`/leagues/${league.host.id}`, league.host.player);
     const start = page.getByRole('button', { name: 'Start draft' });
-    const share = page.getByRole('button', { name: 'Share link' });
+    const share = page.getByRole('button', { name: 'Invite link' });
     /** 1, or 2 if its words wrap. */
     const lines = (l: Locator) => l.evaluate((e) => {
         const tops: number[] = [];

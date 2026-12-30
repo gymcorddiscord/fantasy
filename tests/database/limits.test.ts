@@ -55,7 +55,9 @@ describe('daily league copies', () => {
         const { rows } = await t.db.query(`
             select distinct c.conrelid::regclass::text as name from pg_constraint c
              where c.contype = 'f' and c.confrelid in ('leagues'::regclass, 'league_members'::regclass)
-               and c.conrelid::regclass::text not in (select t from league_backups.tables())`);
+               and c.conrelid::regclass::text not in (select t from league_backups.tables())
+               -- A copy could bring back a spec link that the host has turned off since.
+               and c.conrelid <> 'draft_watch_links'::regclass`);
         expect(rows, 'add new league tables to league_backups.tables()').toEqual([]);
     });
     it('are out of reach for everyone who uses the site', async () => {

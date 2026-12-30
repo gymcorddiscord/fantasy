@@ -1,0 +1,33 @@
+/* Watching a live draft with a spec link (pages/WatchDraft.tsx). The rest comes from live-draft.css. */
+.wd-bar .ld-back { flex: none; }
+.wd-tag { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wd-tag h1 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 400; line-height: 20px; }
+.wd-tag .tr-chip { flex: none; }
+.wd-name { overflow-wrap: anywhere; }
+.dw-hero .wd-name { font-size: 24px; font-weight: 700; color: var(--text-primary); }
+/* Usernames stay on one line here. The whole name is in the title. */
+.wd :is(.ld-log__team, .db-team > span:last-child, .tr-order__name, .lw-players .ls-order__name) { min-width: 0; overflow: hidden; overflow-wrap: normal; text-overflow: ellipsis; white-space: nowrap; }
+
+.wd-wait { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.wd-teams { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.wd-all { min-height: 44px; margin: -8px 0; padding: 0 12px 0 0; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.wd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.wd-list li { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg-2); font-size: 14px; }
+.wd-list li:hover { background: var(--bg-3); }
+.wd-list li.on { background: var(--selected); }
+.wd-list__name { padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+/* The whole row opens the team. */
+.wd-list__name::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.wd-list__name:focus-visible { outline: none; }
+.wd-list li:has(:focus-visible) { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.wd-list__total { font-family: 'Space Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.wd-list__fill { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--text-secondary); }
+.wd-list__fill b { font-family: 'Space Mono', ui-monospace, monospace; font-weight: 400; color: var(--text-primary); }
+@media (max-width: 760px) {
+    .wd-wait { grid-template-columns: minmax(0, 1fr); }
+    /* The four events stay together on one line. */
+    .wd-list__fill > :first-child { flex-basis: 100%; }
+}
+.wd-wait > .tr-card { grid-column: auto; grid-row: auto; padding: 24px; }
+.wd:has(.wd-wait) { gap: 20px; }
+@media (max-width: 760px) { .wd-wait > .tr-card { padding: 16px; } }

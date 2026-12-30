@@ -23,12 +23,12 @@ export function ShareDraftLink({ league, primary = false }: { league: League; pr
                 if (e instanceof DOMException && e.name === 'AbortError') return;
             }
         }
-        if (await copyText(url)) toast('Draft link copied', 'success');
+        if (await copyText(url)) toast('Invite link copied', 'success');
         else toast(`Couldn't copy the link. Invite code: ${code}`, 'warning');
     }
     return (
         <Button variant={primary ? 'primary' : 'secondary'} icon={<LinkSimpleIcon size={18} />} onClick={share}>
-            Share link
+            Invite link
         </Button>
     );
 }

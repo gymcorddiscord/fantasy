@@ -151,7 +151,7 @@ test('the Draft tab of a one-team league doesn’t ask for players', async ({ vi
     const page = await visit(`/leagues/${league.host.id}`, league.host.player);
     const top = page.getByRole('region', { name: 'Live draft' });
     await expect(top.getByText('This league is just you')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Share link' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Invite link' })).toHaveCount(0);
     await expect(page.getByText('Looking for players?')).toHaveCount(0);
     await fitsAcross(page);
     await page.screenshot({ path: info.outputPath('one-3-draft.png') });

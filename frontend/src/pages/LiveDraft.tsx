@@ -53,6 +53,7 @@ import { DraftReport } from '../components/DraftReport';
 import { points, PotentialChoice, ScoringPotential, SidePotential, SideTeam, usePotentialChoice } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
+import { SpecLinkDialog, WATCHED_NOTE } from '../components/SpecLink';
 import { Switch } from '../components/Switch';
 import { EventAverages } from '../components/EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine } from './Trades';
@@ -415,6 +416,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' | 'cancel' } | { kind: 'clear' | 'dropPaste'; go: () => void } | null>(null);
     /** Working on your draft list before the draft starts. */
     const [prepping, setPrepping] = useState(false);
+    /** The host's spec link pop-up. */
+    const [specLink, setSpecLink] = useState(false);
     /** Just put on your draft list: her spot shows at the bottom for a moment, to change it. */
     const [added, setAdded] = useState<Gymnast | null>(null);
     /** Names pasted but not added yet, kept while you look at another tab or pick on your turn. */
@@ -966,6 +969,18 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             <span>{sound.on ? 'Mute sound' : 'Turn on sound'}</span>
                         </button>
                     )}
+                    {isHost && membership && draft.watched !== undefined && (
+                        <button type="button" className="tr-text-btn ld-tool" aria-label="Spec link" title="Let others watch" onClick={() => setSpecLink(true)}>
+                            <DraftIcon name="eye" size={18} />
+                            <span>Spec link</span>
+                        </button>
+                    )}
+                    {!isHost && draft.watched && (
+                        <button type="button" className="tr-text-btn ld-tool" aria-label="This draft can be watched" title={WATCHED_NOTE} onClick={() => toast(WATCHED_NOTE)}>
+                            <DraftIcon name="eye" size={18} />
+                            <span>Can be watched</span>
+                        </button>
+                    )}
                     {!paused && isHost && !prep && (
                         <button type="button" className="tr-text-btn ld-tool" aria-label="Pause" title="Pause the draft" disabled={busy} onClick={() => (phone ? askFirst({ kind: 'pause' }) : draft.pause())}>
                             <PauseIcon size={18} />
@@ -1185,6 +1200,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                 </div>
             )}
             {sheetEl}
+            {specLink && membership && <SpecLinkDialog leagueId={membership.leagueId} name={membership.league.name} onClose={() => setSpecLink(false)} />}
         </main>
     );
 }
@@ -1281,7 +1297,7 @@ function Lobby({
     );
 }
 
-function TurnClock({ endsAt, pausedMs, seconds, mine, slow = false }: { endsAt: number | null; pausedMs: number | null; seconds: number; mine: boolean; slow?: boolean }) {
+export function TurnClock({ endsAt, pausedMs, seconds, mine, slow = false }: { endsAt: number | null; pausedMs: number | null; seconds: number; mine: boolean; slow?: boolean }) {
     const [, tick] = useState(0);
     useEffect(() => {
         if (endsAt == null) return;
@@ -1311,7 +1327,7 @@ function TurnClock({ endsAt, pausedMs, seconds, mine, slow = false }: { endsAt: 
 }
 
 /** The next turns in order. The team on the clock is always first, so the row moves along as picks are made. */
-function UpNext({ s, myTeamId, autopickers }: { s: DraftState; myTeamId: number; autopickers: Set<number> }) {
+export function UpNext({ s, myTeamId, autopickers }: { s: DraftState; myTeamId: number; autopickers: Set<number> }) {
     const n = s.picks.length;
     if (s.teams.length === 1) return null; // Drafting alone, every turn is yours.
     const count = Math.min(s.teams.length * 2, totalPicks(s) - n);
@@ -1606,7 +1622,7 @@ function MyList({
     );
 }
 
-interface Side {
+export interface Side {
     id: number;
     name: string;
     /** The side you're on. */
@@ -1615,7 +1631,7 @@ interface Side {
 }
 
 /** Both sides' scoring potential, to watch while you pick. Opens your whole side. */
-function SidesLine({ sides, countScore, choice, onOpen }: { sides: Side[]; countScore: number; choice: PotentialChoice; onOpen: () => void }) {
+export function SidesLine({ sides, countScore, choice, onOpen }: { sides: Side[]; countScore: number; choice: PotentialChoice; onOpen: () => void }) {
     return (
         <button type="button" className="ld-sides" title="See both sides" onClick={onOpen}>
             <span className="ld-sides__label">{POTENTIAL_SCORES[choice.by].sides}</span>
@@ -1707,7 +1723,7 @@ function TeamView({
     );
 }
 
-function TeamPanel({
+export function TeamPanel({
     top,
     s,
     byId,
@@ -1717,16 +1733,20 @@ function TeamPanel({
     choice,
     options,
     withWhom,
+    noPicker,
     onTeam,
     onOpen
 }: {
+    /** The choice of scores is somewhere else on the page. */
+    noPicker?: boolean;
     s: DraftState;
     byId: Map<number, Gymnast>;
     teamId: number;
     upCount: number;
     countScore: number;
     choice: PotentialChoice;
-    options: { value: string; label: string }[];
+    /** Every team, to switch between them. Left out where a list beside it does that. */
+    options?: { value: string; label: string }[];
     /** The options say who each team is with, so they need more room. */
     withWhom: boolean;
     onTeam: (id: number) => void;
@@ -1743,22 +1763,25 @@ function TeamPanel({
         .filter((p) => p.teamId === teamId)
         .map((p) => ({ ...p, g: byId.get(p.gymnastId) }))
         .filter((p): p is typeof p & { g: Gymnast } => Boolean(p.g));
+    const team = s.teams.find((t) => t.id === teamId);
     return (
         <div className="ld-panel">
             <div className="tr-card__head">
                 {top}
                 <h2 className="tr-h2">
-                    {top ? <span className="ld-count">{mine.length}/{s.rounds} picked</span> : <>Team <span className="tr-muted">{mine.length}/{s.rounds}</span></>}
+                    {top ? <span className="ld-count">{mine.length}/{s.rounds} picked</span> : <>{options ? 'Team' : team?.name} <span className="tr-muted">{mine.length}/{s.rounds}</span></>}
                 </h2>
-                <div className={`ld-teampick${withWhom ? ' ld-teampick--with' : ''}`}>
-                    <Dropdown
-                        options={options}
-                        value={String(teamId)}
-                        onChange={(v) => onTeam(Number(v))}
-                    />
-                </div>
+                {options && (
+                    <div className={`ld-teampick${withWhom ? ' ld-teampick--with' : ''}`}>
+                        <Dropdown
+                            options={options}
+                            value={String(teamId)}
+                            onChange={(v) => onTeam(Number(v))}
+                        />
+                    </div>
+                )}
             </div>
-            {!statsHidden && <ScoringPotential gymnasts={mine.map((p) => p.g)} upCount={upCount} countScore={countScore} choice={choice} />}
+            {!statsHidden && <ScoringPotential gymnasts={mine.map((p) => p.g)} upCount={upCount} countScore={countScore} choice={choice} noPicker={noPicker} />}
             {mine.length === 0 ? (
                 <p className="tr-muted">No picks yet.</p>
             ) : (
@@ -1781,7 +1804,7 @@ function TeamPanel({
 }
 
 /** The draft board on computers. */
-function Board({ s, byId, myTeamId, totals, onOpen }: { s: DraftState; byId: Map<number, Gymnast>; myTeamId: number; totals: Map<number, TeamTotal> | null; onOpen: (g: Gymnast) => void }) {
+export function Board({ s, byId, myTeamId, totals, onOpen }: { s: DraftState; byId: Map<number, Gymnast>; myTeamId: number; totals: Map<number, TeamTotal> | null; onOpen: (g: Gymnast) => void }) {
     const n = s.picks.length;
     const T = s.teams.length;
     const cells = useMemo(() => {
@@ -1799,7 +1822,7 @@ function Board({ s, byId, myTeamId, totals, onOpen }: { s: DraftState; byId: Map
 }
 
 /** The draft board on phones: every pick in one list, newest first, so nothing scrolls sideways. */
-function PickLog({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Map<number, Gymnast>; myTeamId: number; onOpen: (g: Gymnast) => void }) {
+export function PickLog({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Map<number, Gymnast>; myTeamId: number; onOpen: (g: Gymnast) => void }) {
     const T = s.teams.length;
     const n = s.picks.length;
     const last = Math.min(n, totalPicks(s) - 1);

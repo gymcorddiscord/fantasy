@@ -15,7 +15,7 @@ import { Landing } from './pages/Landing';
 import { MembersOnly } from './pages/MembersOnly';
 import { IS_TEST_SITE } from './lib/season';
 import { LIVE_DRAFTS } from './lib/liveDraft';
-import { createLink, takePendingCreate, takePendingJoinCode, takePendingLeague, takePendingStats } from './lib/pendingJoin';
+import { createLink, takePendingCreate, takePendingJoinCode, takePendingLeague, takePendingStats, takePendingWatch } from './lib/pendingJoin';
 import { api } from './lib/api';
 import { leagueStartPage } from './lib/predraft';
 import { ReactElement, Suspense, useEffect, useState } from 'react';
@@ -47,6 +47,7 @@ const DraftResults = lazyPage(() => import('./pages/DraftResults'), 'DraftResult
 const Trades = lazyPage(() => import('./pages/Trades'), 'Trades');
 const LiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraft');
 const PracticeLiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'PracticeLiveDraft');
+const WatchDraft = lazyPage(() => import('./pages/WatchDraft'), 'WatchDraft');
 const LiveDraftEntry = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraftEntry');
 const Credits = lazyPage(() => import('./pages/Credits'), 'Credits');
 const Faq = lazyPage(() => import('./pages/Faq'), 'Faq');
@@ -128,6 +129,11 @@ function useDefaultLeagueTarget(): string | null | undefined {
             const pendingLeague = takePendingLeague();
             if (pendingLeague) {
                 if (!cancelled) setTarget(`/league/${pendingLeague}`);
+                return;
+            }
+            const pendingWatch = takePendingWatch();
+            if (pendingWatch) {
+                if (!cancelled) setTarget(`/watch/${pendingWatch}`);
                 return;
             }
             const pendingCreate = takePendingCreate();
@@ -354,6 +360,15 @@ function Shell() {
                                 element={
                                     <MembersOrVisitors>
                                         <LeagueLink />
+                                    </MembersOrVisitors>
+                                }
+                            />
+                            {/* The spec link a league host shares: their live draft, just to look at. */}
+                            <Route
+                                path="/watch/:code"
+                                element={
+                                    <MembersOrVisitors>
+                                        <WatchDraft />
                                     </MembersOrVisitors>
                                 }
                             />

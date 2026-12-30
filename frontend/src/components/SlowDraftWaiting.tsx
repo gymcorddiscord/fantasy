@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, ChatIcon, ClockIcon } from 'gymcord-design-system';
 import type { League } from '../lib/api';
 import type { DraftState } from '../lib/liveDraft';
@@ -42,7 +42,7 @@ export function SlowTimeField({ s, time }: { s: DraftState; time: SlowTime }) {
     );
 }
 
-export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime }: { league: League; mine: boolean; startAt: number | null; draft: DraftControls; isHost: boolean; onSetTime: () => void }) {
+export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime, children }: { children?: ReactNode; league: League; mine: boolean; startAt: number | null; draft: DraftControls; isHost: boolean; onSetTime: () => void }) {
     const { s, busy } = draft;
     const season = useSeason();
     const [sure, setSure] = useState(false);
@@ -125,6 +125,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime 
                     )}
                 </div>
             ))}
+            {children}
         </section>
     );
 }

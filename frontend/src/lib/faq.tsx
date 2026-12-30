@@ -183,6 +183,16 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                               )
                           },
                           {
+                              q: 'Can people watch our draft?',
+                              also: 'spec spectate spectator mode viewers link',
+                              a: (
+                                  <p>
+                                      Only if your league host creates a <strong>spec link</strong>, on the Draft tab or in the draft room. Any Gymcord member with the link can then watch, even if they aren’t in the league. They see the draft board, the draft
+                                      pool and every team. They can’t pick, and they never see draft lists or who’s on autopick. The league host can turn the link off anytime.
+                                  </p>
+                              )
+                          },
+                          {
                               q: 'How long do I get to pick in a slow draft?',
                               a: (
                                   <p>

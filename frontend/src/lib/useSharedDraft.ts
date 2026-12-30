@@ -50,6 +50,8 @@ export interface DraftView {
     canceled?: CanceledDraft | null;
     /** Before the start: the planned time (ms), or null without one. Missing until the same step. */
     start_at?: number | null;
+    /** The host made a spec link, so other members can watch. Missing until the database step for this is applied. */
+    watch?: boolean;
     /** Teams whose player has the draft room open. */
     here: number[];
     /** Teams on autopick. The database does not send this yet, so only your own shows. */
@@ -85,6 +87,8 @@ export interface DraftControls {
     canceled?: CanceledDraft | null;
     /** The planned time as it is now (ms). Undefined until the database says. */
     startAt?: number | null;
+    /** Other members can watch this draft with a spec link. */
+    watched?: boolean;
     setList: (list: number[]) => void;
     setAutopick: (on: boolean) => void;
     /** Host, before a real draft: slow or ordinary. */
@@ -92,7 +96,7 @@ export interface DraftControls {
 }
 
 /** Applies a reply to what we already have, or returns null if we've seen a newer one. */
-export function mergeView(prev: DraftView | null, next: DraftView): DraftView | null {
+export function mergeView<V extends { now: number; undos: number; from: number; picks: unknown[] }>(prev: V | null, next: V): V | null {
     if (prev && (next.now < prev.now || next.undos < prev.undos)) return null;
     if (next.from === 0) return next;
     // Only the new picks came back. Without the ones before them, ask again from the start.
@@ -185,7 +189,12 @@ export function useSharedDraft({
             running = true;
             try {
                 await call('live_draft_sync');
-            } catch {
+            } catch (e) {
+                // The host removed them, so there's nothing to wait for.
+                if (!stopped && /not in this league/.test((e as { message?: string }).message ?? '')) {
+                    stopped = true;
+                    errorRef.current(tradeErrorMessage(e));
+                }
                 if (!stopped) setFailures((x) => x + 1);
             }
             running = false;
@@ -408,6 +417,7 @@ export function useSharedDraft({
         cancel: () => act('live_draft_cancel', { p_n: n }, false),
         canceled: view?.canceled,
         startAt: view?.start_at,
+        watched: view?.watch,
         setList,
         slowSettings: (p) => void act('slow_draft_settings', { p_slow: p.slow }, false),
         // The list goes first: turning autopick on can use it seconds later.
