@@ -178,5 +178,6 @@ test.describe('before the draft', () => {
         await page.getByRole('button', { name: 'More', exact: true }).click();
         await expect(page.getByRole('menuitem', { name: 'League info' })).toBeVisible();
         await expect(page.getByRole('menuitem', { name: 'Share team stats' })).toHaveCount(0);
+        await expect(page.getByRole('menuitem', { name: 'Download roster' })).toHaveCount(0);
     });
 });

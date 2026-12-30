@@ -15,7 +15,6 @@ import {
     AwayIcon,
     InjuryIcon,
     CopyIcon,
-    DownloadSimpleIcon,
     GraduationCapIcon,
     ShareFatIcon
 } from 'gymcord-design-system';
@@ -88,7 +87,6 @@ import { statMeaning } from '../lib/statMeanings';
 import { freshmenOnly } from '../lib/draftPool';
 import { projectTotal } from '../lib/projected';
 import { fetchLockedRoster } from '../lib/bestPossible';
-import { saveSpreadsheet } from '../lib/spreadsheet';
 import '../styles/lineups.css';
 
 /** 'event' is the phone's "best scores first", which follows whichever event tab is open. */
@@ -736,12 +734,6 @@ export function Lineups() {
 
     const hasTrends = useMemo(() => [...recent.values()].some((s) => s.length >= 2), [recent]);
 
-    /** Just names and schools, in the team's own order. */
-    async function downloadRoster() {
-        const saved = await saveSpreadsheet([membership!.teamName, 'roster'], [['Name', 'School'], ...roster.map(({ gymnast: g }) => [`${g.firstName} ${g.lastName}`, g.team.shortName])]);
-        if (saved) toast(saved, 'success');
-    }
-
     function toggleTrends() {
         const show = !showTrends;
         setShowTrends(show);
@@ -949,7 +941,6 @@ export function Lineups() {
                                             ? [
                                                   { icon: <CopyIcon size={18} />, label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
                                                   { icon: <LineupIcon name="clear" />, label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') },
-                                                  { icon: <DownloadSimpleIcon size={18} />, label: 'Download roster', disabled: false, onSelect: downloadRoster },
                                                   { icon: <ShareFatIcon size={18} />, label: 'Share team stats', disabled: false, onSelect: () => setSharing(true) }
                                               ]
                                             : [])

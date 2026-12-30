@@ -326,6 +326,17 @@ export function AppHeader() {
         // 'gymnasts' isn't one of the season tabs, so no DS tab lights up on Info or Draft results.
         const activeTab = (section === 'info' || section === 'draft-results' ? 'gymnasts' : section) as AppHeaderTab;
         const thisMembership = myLeagues.find((m) => String(m.id) === membershipId);
+        /** Just names and schools, in the order the player keeps them in. */
+        const downloadRoster = async (team: LeagueMembership) => {
+            try {
+                const [roster, { saveSpreadsheet }] = await Promise.all([api.rosterForMember(team.id), import('../lib/spreadsheet')]);
+                if (roster.length === 0) return toast('Your roster is empty', 'info');
+                const saved = await saveSpreadsheet([team.teamName, 'roster'], [['Name', 'School'], ...roster.map(({ gymnast: g }) => [`${g.firstName} ${g.lastName}`, g.team.shortName])]);
+                if (saved) toast(saved, 'success');
+            } catch {
+                toast("Your roster didn't download. Check your connection and try again.", 'warning');
+            }
+        };
         const isHost = withHostOverride(membershipId, Boolean(thisMembership && thisMembership.league.commissionerId === user.id));
         const inviteCode = thisMembership?.league.joinCode;
         const goWeek = (week: number) =>
@@ -354,6 +365,7 @@ export function AppHeader() {
                     onLeagueSettings={() => navigate(`/leagues/${membershipId}/info?settings=league`)}
                     onTeamSettings={thisMembership?.isPlaying === false ? undefined : () => navigate(`/leagues/${membershipId}/info?settings=team`)}
                     onShare={thisMembership?.isPlaying && !predraft ? () => setSharingOn(location.pathname) : undefined}
+                    onDownloadRoster={thisMembership?.isPlaying && !predraft ? () => downloadRoster(thisMembership) : undefined}
                     onAdmin={user.role === 'admin' ? () => navigate('/admin') : undefined}
                     onCopyInvite={
                         isHost && inviteCode
