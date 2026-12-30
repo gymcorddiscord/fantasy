@@ -26,7 +26,7 @@ export type PostedLeague = Pick<
     League,
     | 'name' | 'themeText' | 'draftStyle' | 'draftOrder' | 'randomDraftOrder' | 'poolLimit' | 'autodraftStartAt' | 'rosterSize' | 'upCount' | 'countScore' | 'tradeMode' | 'waiverProcessDay'
     | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'slowSeconds' | 'startWhenFull' | 'draftWheel' | 'everyTeam' | 'roundThemes' | 'themesSpun' | 'aliasMode'
->;
+> & Partial<Pick<League, 'tradeWheel'>>;
 
 /** The post exactly as the bot would write it: both use the same file, so the preview can't drift from the real thing. */
 export function previewPost(league: PostedLeague, teams: number, hostName: string, post: PostDetails) {
@@ -63,7 +63,8 @@ export function previewPost(league: PostedLeague, teams: number, hostName: strin
             draft_wheel: league.draftWheel,
             every_team: league.everyTeam,
             round_themes: league.roundThemes,
-            themes_spun: league.themesSpun
+            themes_spun: league.themesSpun,
+            trade_wheel: league.tradeWheel
         },
         slow: league.slowDraft && (league.autodraftStartAt || league.startWhenFull) ? slowPlan(league.autodraftStartAt ? new Date(league.autodraftStartAt) : now(), league.rosterSize * post.maxTeams, league.slowSeconds) : null,
         host_name: hostName,

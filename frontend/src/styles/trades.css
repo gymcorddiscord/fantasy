@@ -397,3 +397,14 @@
 .tr-g__q { flex: none; box-sizing: border-box; display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--border-default); border-radius: 50%; color: var(--text-secondary); font-size: 14px; line-height: 1; }
 .tr-g__q--sm { width: 22px; height: 22px; font-size: 12px; }
 .tr-g__alias { margin-left: 6px; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+
+/* Wheelie trades (components/TradeSpin.tsx). */
+.ts-line { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.ts-line > :first-child:not(:last-child) { flex: none; }
+.tr-card__head:has(.ts-line) { flex-wrap: wrap; }
+.tr-card__head > .ts-line { flex: 1 0 100%; order: 1; }
+.tr-card__head:has(.ts-line) > :first-child { flex: 1; min-width: 0; }
+@media (max-width: 760px) { .tr-card__head > .ts-line { order: 0; } .tr-card__head:has(.ts-line) > :first-child { flex: 1 0 100%; } }
+.ts-line p { margin: 0; font-size: 14px; color: var(--text-secondary); }
+.ts-won { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 0; text-align: center; }
+.ts-won p { margin: 0; max-width: 40ch; color: var(--text-secondary); }

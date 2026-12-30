@@ -49,6 +49,8 @@ export interface LeagueState {
         /** Theme rounds: one row for each round, with its name. A wheel can pick which one goes when. */
         round_themes?: { t?: string; n?: string }[] | null;
         themes_spun?: boolean;
+        /** The league drafted somewhere else, and teams spin for new gymnasts. */
+        trade_wheel?: Wheel | null;
     };
     /** For a slow draft: when it ends, and the time each pick gets if every spot fills. */
     slow?: { finish_by: string; seconds: number } | null;
@@ -131,7 +133,7 @@ const KIND: Record<string, string> = {
 function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED, named = THEMES_NAMED): string {
     const limit = s.league.pool_limit;
     const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '')
-        + (s.league.alias_mode ? '\n**Aliases:** You draft aliases, and find out which gymnast each one is when the draft ends.' : '');
+        + (!s.league.alias_mode ? '' : s.league.draft_style === 'previously_drafted' ? '\n**Aliases:** You trade for an alias, and find out which gymnast it is when the trade goes through.' : '\n**Aliases:** You draft aliases, and find out which gymnast each one is when the draft ends.');
     const themes = themesText(s.league, named);
     // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
     const parts = (limit ?? '').split('+');
@@ -217,6 +219,9 @@ function tradeText({ league }: LeagueState): string {
     } else {
         lines.push('No trades.');
     }
+    // In the same words as the site (frontend/src/lib/tradeSpin.ts).
+    const wheel = league.trade_mode === 'none' || league.round_themes ? null : league.draft_style === 'previously_drafted' ? league.trade_wheel : league.draft_wheel;
+    if (wheel) lines.push(`${wheel === 'school' ? 'To add someone, spin the wheel for a school and pick a gymnast from there.' : 'To add someone, spin the wheel for a gymnast.'} Each team gets one spin ${league.trade_mode === 'waiver' ? 'per waiver run' : 'a week'}.`);
     const rules = plain(league.other_trade_rules, 600);
     if (rules) lines.push(`**House rules:** ${rules}`);
     return lines.join('\n');

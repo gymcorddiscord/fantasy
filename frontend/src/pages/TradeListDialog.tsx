@@ -15,6 +15,7 @@ import { usePoolFor } from '../lib/otherTeams';
 import { ROUNDS_TRADES, useTradeFit } from '../lib/roundThemes';
 import { inOrder, LIST_LIMIT, pairKey, pairings, type Pairing } from '../lib/tradeList';
 import { fileClaims, tradeErrorMessage, type WaiverClaim } from '../lib/trades';
+import type { TradeSpin } from '../lib/tradeSpin';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { FreeAgentPicker, PickRow } from './Trades';
 
@@ -31,6 +32,7 @@ const HOW_IT_WORKS =
 /** The injury draft runs once, so it says more about backups. */
 const HOW_INJURY_WORKS =
     'When the injury draft runs, the site starts at the top of your list, so put your favorites first and backups below. Each gymnast can only be added or dropped once. Drag the dots or change a number to reorder.';
+const SPIN_HOW_IT_WORKS = 'When waivers run, the site goes through your list from the top. The first trade that works goes through, and the rest are removed. Drag the dots or change a number to reorder.';
 
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 const toggled = <T,>(list: T[], x: T, same: (a: T, b: T) => boolean) => (list.some((y) => same(x, y)) ? list.filter((y) => !same(x, y)) : [...list, x]);
@@ -44,6 +46,7 @@ export function TradeListDialog({
     saved,
     injuryList,
     startWith,
+    spin,
     onClose,
     onSubmitted
 }: {
@@ -57,12 +60,16 @@ export function TradeListDialog({
     injuryList?: ReadonlySet<number>;
     /** Starts out chosen to go. */
     startWith?: Gymnast | null;
+    /** Where the wheel landed: only that school, or only that gymnast. */
+    spin?: TradeSpin | null;
     onClose: () => void;
     onSubmitted: () => void;
 }) {
     const { poolLimit, rosterSize, placeholders } = membership.league;
-    const [step, setStep] = useState<Step>(1);
-    const [adds, setAdds] = useState<Gymnast[]>([]);
+    const [step, setStep] = useState<Step>(spin?.gymnast ? 2 : 1);
+    const [adds, setAdds] = useState<Gymnast[]>(spin?.gymnast ? [spin.gymnast] : []);
+    /** The wheel chose who, so the first step is who to drop. */
+    const first: Step = spin?.gymnast ? 2 : 1;
     /** Null is an open roster spot. */
     const [drops, setDrops] = useState<(Gymnast | null)[]>(startWith ? [startWith] : []);
     const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
@@ -138,9 +145,9 @@ export function TradeListDialog({
     }
 
     const steps: [Step, string, boolean][] = [
-        [1, `1 Add${adds.length ? ` (${adds.length})` : ''}`, true],
-        [2, `2 Drop${chosen.length ? ` (${chosen.length})` : ''}`, adds.length > 0],
-        [3, '3 Prioritize', adds.length > 0 && chosen.length > 0]
+        [1, `Add${adds.length ? ` (${adds.length})` : ''}`, true],
+        [2, `Drop${chosen.length ? ` (${chosen.length})` : ''}`, adds.length > 0],
+        [3, 'Prioritize', adds.length > 0 && chosen.length > 0]
     ];
 
     return (
@@ -149,12 +156,12 @@ export function TradeListDialog({
                 open
                 size="lg"
                 onClose={feedback.under(stats.under(onClose))}
-                title={TITLES[step]}
+                title={step === 2 && spin?.gymnast ? `Who would you drop for ${fullName(spin.gymnast)}?` : step === 1 && spin ? `Who do you want from ${spin.school.shortName}?` : TITLES[step]}
                 actions={
                     <>
                         {feedback.button}
-                        <Button variant="tertiary" disabled={busy} onClick={step === 1 ? onClose : () => toStep((step - 1) as Step)}>
-                            {step === 1 ? 'Cancel' : 'Back'}
+                        <Button variant="tertiary" disabled={busy} onClick={step === first ? onClose : () => toStep((step - 1) as Step)}>
+                            {step === first ? 'Cancel' : 'Back'}
                         </Button>
                         {step < 3 ? (
                             <Button disabled={!steps[step][2]} onClick={() => toStep((step + 1) as Step)}>
@@ -169,9 +176,9 @@ export function TradeListDialog({
                 }
             >
                 <div className="tr-steps" role="group" aria-label="Steps">
-                    {steps.map(([n, label, ready]) => (
+                    {steps.slice(first - 1).map(([n, label, ready], i) => (
                         <button key={n} type="button" className={step === n ? 'on' : undefined} aria-current={step === n ? 'step' : undefined} disabled={!ready || busy} onClick={() => toStep(n)}>
-                            <span>{label}</span>
+                            <span>{i + 1} {label}</span>
                         </button>
                     ))}
                 </div>
@@ -188,7 +195,7 @@ export function TradeListDialog({
                                   : `You have ${canGo.length === 1 ? '1 injured gymnast' : `${canGo.length} injured gymnasts`} to replace. Try to pick ${canGo.length * 2} or more, so you have backups if another team gets your first choice.`}
                         </p>
                     )}
-                    <FreeAgentPicker multi only={welcome} rostered={rostered} poolLimit={myPool} selected={new Set(adds.map((g) => g.id))} onToggle={(g) => setAdds((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
+                    <FreeAgentPicker multi only={welcome} school={spin?.schoolId} rostered={rostered} poolLimit={myPool} selected={new Set(adds.map((g) => g.id))} onToggle={(g) => setAdds((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
                 </div>
 
                 {step === 2 && (
@@ -233,7 +240,7 @@ export function TradeListDialog({
 
                 {step === 3 && (
                     <>
-                        <p className="tr-fine tl-how">{injuryList ? HOW_INJURY_WORKS : HOW_IT_WORKS}</p>
+                        <p className="tr-fine tl-how">{injuryList ? HOW_INJURY_WORKS : spin ? SPIN_HOW_IT_WORKS : HOW_IT_WORKS}</p>
                         {/* In a new tab, so the list isn't lost. */}
                         <p className="tl-faq">
                             <a href={injuryList ? '#/faq?open=injury-draft' : '#/faq?open=waivers'} target="_blank" rel="noreferrer">
