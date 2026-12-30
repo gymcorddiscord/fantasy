@@ -162,6 +162,11 @@ export interface LeagueChange {
     by_host?: boolean;
     /** For a canceled draft: how many picks were thrown out. */
     picks?: number;
+    /** For an injury draft: how many gymnasts can be dropped, or what changed. */
+    count?: number;
+    added?: string[];
+    removed?: string[];
+    order?: boolean;
     /** For a new league host: the user id of the one before. */
     was?: string;
 }
@@ -218,7 +223,10 @@ const WAIVER_ORDER_LABEL: Record<string, string> = { reverse_snake: 'Snake', rev
 /** One change in plain words, to follow "The league host ". */
 const PLACED_BY_LABEL: Record<PlacedBy, string> = { players: 'the players', random: 'the site, at random', host: 'the league host' };
 
-function changeText({ what, from, to, picks }: LeagueChange): string {
+/** "Ada Archer, Bea Byrd and Cat Cole" */
+const names = (list: string[]) => new Intl.ListFormat('en-US').format(list);
+
+function changeText({ what, from, to, picks, count, added, removed, order }: LeagueChange): string {
     const fromTo = (show: (v: any) => string = String) => (from == null ? `to ${show(to)}` : `from ${show(from)} to ${show(to)}`);
     switch (what) {
         case 'name':
@@ -269,6 +277,19 @@ function changeText({ what, from, to, picks }: LeagueChange): string {
             return to ? 'made it a slow draft, with turns that last longer' : 'made it an ordinary live draft';
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
+        case 'injury_draft':
+            return `opened the injury draft with ${count === 1 ? '1 gymnast' : `${count} gymnasts`} on the injury list. It runs ${formatWhen(to as string)}`;
+        case 'injury_draft_changed':
+            return `changed the injury draft. ${[
+                to && `It now runs ${formatWhen(to as string)}`,
+                added && `Added to the injury list: ${names(added)}`,
+                removed && `Taken off the injury list: ${names(removed)}`,
+                order && 'The pick order is new'
+            ]
+                .filter(Boolean)
+                .join('. ')}`;
+        case 'injury_draft_canceled':
+            return 'canceled the injury draft, so nobody was replaced';
         case 'draft_canceled':
             return `canceled the live draft${picks ? ` and threw out ${picks === 1 ? 'its 1 pick' : `its ${picks} picks`}` : ' before anyone picked'}`;
         case 'hard_mode':
@@ -310,6 +331,7 @@ export function changeSummary(t: Transaction, hostId: string): { text: string; l
         const back = first.gymnasts ? ` ${first.gymnasts} gymnast${first.gymnasts === 1 ? '' : 's'} went back to the draft pool.` : '';
         return { text: `${first.by_host ? `The league host removed ${first.team}` : `${first.team} left the league`}.${back}`, list: [] };
     }
+    if (first.what === 'injury_draft_missed') return { text: 'The injury draft couldn’t run before Week 1 locked, so no team changed.', list: [] };
     // Site admins can change settings too.
     const who = t.actorId && t.actorId !== hostId ? 'A site admin' : 'The league host';
     // Host-approved trades beside waivers are saved as two settings, which only mean something in a waiver league.

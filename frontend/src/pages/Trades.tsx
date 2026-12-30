@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ComponentProps, createContext, ReactNode, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, DownloadSimpleIcon, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
@@ -48,7 +48,7 @@ function hostsHere(m: LeagueMembership, user: Pick<User, 'id' | 'role'> | null):
 
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
 export const ContribContext = createContext<Map<number, number>>(new Map());
-import { LIST_LIMIT, results } from '../lib/tradeList';
+import { LIST_LIMIT, results, type Result } from '../lib/tradeList';
 import { rankRoom, RankNumber } from '../components/DraftListDialog';
 import { swapName, TradeListDialog } from './TradeListDialog';
 import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
@@ -65,6 +65,8 @@ import { useToast } from '../components/Toast';
 import { classLabel, GymnastSheet, SheetPick, useGymnastSheet } from '../components/GymnastSheet';
 import '../styles/trades.css';
 import { PartnerPanel } from './PartnerSwaps';
+import { lazyPage } from '../lib/lazyPage';
+import { fetchInjuryDraft, INJURY_DRAFT, type InjuryDraftState } from '../lib/injuryDraft';
 import { fetchPartnerSwap, PARTNER_SWAP, partnerOf, PartnerSwap, partnerSwapsOn } from '../lib/partnerSwaps';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { syncDiscord } from '../lib/discord';
@@ -77,6 +79,10 @@ import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsh
 import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
 import { bestCount, bestOf, compareStats, isBestSort, needsSeasonStats, RowStats, rowStats, STAT_WORDS, useSeasonStats, type BestCount } from '../lib/poolStats';
 import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
+
+// Loaded only when there is one: other pages share this file.
+const InjuryDraftTab = lazyPage<'InjuryDraftTab', ComponentProps<typeof import('./InjuryDraft').InjuryDraftTab>>(() => import('./InjuryDraft'), 'InjuryDraftTab');
+const InjuryDraftCard = lazyPage<'InjuryDraftCard', ComponentProps<typeof import('./InjuryDraft').InjuryDraftCard>>(() => import('./InjuryDraft'), 'InjuryDraftCard');
 
 type Tab = 'waivers' | 'requests' | 'partner' | 'history' | 'commish';
 type EventPick = 'all' | Event;
@@ -252,6 +258,9 @@ export function Trades() {
     const [queue, setQueue] = useState<TradeRequest[]>([]);
     const [requestOpen, setRequestOpen] = useState(false);
     const [swap, setSwap] = useState<PartnerSwap | null>(null);
+    const [injury, setInjury] = useState<InjuryDraftState | null>(null);
+    /** Someone asked for a backup: the gymnast she'd replace starts out chosen. */
+    const [backupFor, setBackupFor] = useState<Gymnast | null>(null);
     const [savingPool, setSavingPool] = useState(false);
     const [contrib, setContrib] = useState<Map<number, number>>(new Map());
     const seasonYear = season.season;
@@ -268,11 +277,14 @@ export function Trades() {
 
     const reload = useCallback(async (m: LeagueMembership, commish: boolean, wanted: () => boolean = () => true) => {
         const reqOpen = tradeRequestsOpen(m.league);
+        const injured = await fetchInjuryDraft(m.league);
+        if (injured) InjuryDraftTab.preload();
+        const injuryLists = Boolean(injured?.draft && injured.draft.status !== 'cancelled');
         const [t, roster, leagueRoster, c, o, nr, h, mine, q, contrib, sw] = await Promise.all([
             fetchLeagueTeams(m.leagueId),
             api.rosterForMember(m.id),
             api.rosterForLeague(m.leagueId),
-            m.league.tradeMode === 'waiver' ? fetchMyClaims(m.id) : Promise.resolve({ pending: [], recent: [] }),
+            m.league.tradeMode === 'waiver' || injuryLists ? fetchMyClaims(m.id) : Promise.resolve({ pending: [], recent: [] }),
             m.league.tradeMode === 'waiver' ? waiverBaseOrder(m.leagueId) : Promise.resolve([] as number[]),
             m.league.tradeMode === 'waiver' ? nextWaiverRun(m.leagueId) : Promise.resolve(null),
             fetchHistory(m.leagueId),
@@ -281,7 +293,8 @@ export function Trades() {
             fetchContributions(m.id, seasonYear).catch(() => new Map<number, number>()),
             m.isPlaying && partnerSwapsOn(m.league) ? fetchPartnerSwap(m.id, seasonYear, effectiveWeek(clockNow())) : Promise.resolve(null)
         ]);
-        if (!wanted()) return;
+        if (!wanted()) return injured;
+        setInjury(injured);
         setSwap(sw);
         setContrib(contrib);
         setRequests(mine);
@@ -293,6 +306,7 @@ export function Trades() {
         setOrder(o);
         setNextRun(nr);
         setHistory(h);
+        return injured;
     }, []);
 
     useEffect(() => {
@@ -311,7 +325,9 @@ export function Trades() {
             if (params.get('tab') === 'history') setTab('history');
             else if (!m.isPlaying || (params.get('tab') === 'host' && m.league.commissionerId === m.userId)) setTab('commish');
             try {
-                await reload(m, withHostOverride(m.id, hostsHere(m, user)));
+                const injured = await reload(m, withHostOverride(m.id, hostsHere(m, user)), () => !cancelled);
+                // Before Week 1, it's what there is to do here.
+                if (!cancelled && injured?.draft && injured.draft.status !== 'cancelled') setTab((cur) => (cur === 'requests' ? 'waivers' : cur));
             } catch (e) {
                 toast(tradeErrorMessage(e), 'warning');
             }
@@ -367,11 +383,13 @@ export function Trades() {
     const playing = membership.isPlaying && !myTeamRemoved;
     const shown = !playing && tab !== 'commish' ? 'history' : tab;
     const partner = partnerSwapsOn(league) ? partnerOf(membership.id, teams) : undefined;
+    /** Open or done, until Week 1 locks. Nothing else on this page has started by then. */
+    const injuryDraft = !rostersLocked && injury?.draft && injury.draft.status !== 'cancelled' ? injury.draft : null;
     const askedOfMe = swap?.status === 'pending' && !swap.mine;
     const tabs = [
-        ...(playing && (isWaiver || !reqOpen) ? [{ value: 'waivers' as Tab, label: isWaiver ? 'Waivers' : 'Trades' }] : []),
-        ...(playing && reqOpen ? [{ value: 'requests' as Tab, label: isWaiver && !league.anyReasonSwaps ? 'Injury trades' : 'Requests' }] : []),
-        ...(playing && partner ? [{ value: 'partner' as Tab, label: askedOfMe ? 'Partner (1)' : 'Partner' }] : []),
+        ...(playing && (isWaiver || !reqOpen || injuryDraft) ? [{ value: 'waivers' as Tab, label: injuryDraft ? 'Injury draft' : isWaiver ? 'Waivers' : 'Trades' }] : []),
+        ...(playing && reqOpen && !injuryDraft ? [{ value: 'requests' as Tab, label: isWaiver && !league.anyReasonSwaps ? 'Injury trades' : 'Requests' }] : []),
+        ...(playing && partner && !injuryDraft ? [{ value: 'partner' as Tab, label: askedOfMe ? 'Partner (1)' : 'Partner' }] : []),
         { value: 'history' as Tab, label: 'History' },
         ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `Host (${queue.length})` : 'Host' }] : [])
     ];
@@ -425,7 +443,24 @@ export function Trades() {
             {league.otherTradeRules && !seasonOver && <p className="tr-rules-line">House rules: {league.otherTradeRules}</p>}
 
             {shown === 'waivers' &&
-                (league.tradeMode !== 'waiver' ? (
+                (injuryDraft ? (
+                    <Suspense fallback={null}>
+                        <InjuryDraftTab
+                            membership={membership}
+                            draft={injuryDraft}
+                            claims={claims}
+                            myRoster={myRoster}
+                            teamById={teamById}
+                            now={season.now}
+                            onNew={(g) => {
+                                setBackupFor(g ?? null);
+                                setClaimOpen(true);
+                            }}
+                            onChanged={refresh}
+                            onOpen={setSheet}
+                        />
+                    </Suspense>
+                ) : league.tradeMode !== 'waiver' ? (
                     <section className="tr-card tr-empty">
                         <h2>This league has no trades</h2>
                         <p>
@@ -496,7 +531,12 @@ export function Trades() {
             {shown === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} hostId={membership.league.commissionerId} />}
 
             {shown === 'commish' && isCommish && (
-                <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh}>
+                <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh} locked={injuryDraft?.status === 'open'}>
+                    {injury && !rostersLocked && (
+                        <Suspense fallback={null}>
+                            <InjuryDraftCard league={league} teams={teams} state={injury} now={season.now} onChanged={refresh} />
+                        </Suspense>
+                    )}
                     {inactive.teams.length > 0 && <InactiveTeams leagueId={league.id} teams={inactive.teams} week={season.week} onChanged={refresh} />}
                     {reqOpen && <ReviewQueue opensAt={rostersLocked ? null : requestsOpenAt} beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
                 </CommishPanel>
@@ -508,6 +548,8 @@ export function Trades() {
                     myRoster={myRoster}
                     rostered={rostered}
                     saved={claims.pending}
+                    injuryList={injuryDraft ? new Set(injuryDraft.gymnasts.flatMap((g) => (g.onList && g.memberId === membership.id ? g.id : []))) : undefined}
+                    startWith={backupFor}
                     onClose={() => setClaimOpen(false)}
                     onSubmitted={() => {
                         setClaimOpen(false);
@@ -540,8 +582,9 @@ export function Trades() {
 /** A longer list starts with this many, so the page isn't endless. */
 const SHOWN_TRADES = 10;
 
-function WaiverPanel({
+export function WaiverPanel({
     membership,
+    injuryList,
     claims,
     order,
     teamById,
@@ -553,6 +596,8 @@ function WaiverPanel({
     myRoster
 }: {
     membership: LeagueMembership;
+    /** For an injury draft: the only gymnasts on this team who can go. */
+    injuryList?: ReadonlySet<number>;
     claims: { pending: WaiverClaim[]; recent: WaiverClaim[] };
     order: number[];
     teamById: Map<number, LeagueTeam>;
@@ -579,6 +624,9 @@ function WaiverPanel({
     useEffect(() => {
         if (ids && pending.every((c, i) => c.id === claims.pending[i].id)) setIds(null);
     }, [claims.pending]);
+    /** The injury draft's time has come. It takes a few minutes, and its lists are closed. */
+    const running = Boolean(injuryList && nextRun && now >= nextRun);
+    const canGo = injuryList ? myRoster.filter((g) => injuryList.has(g.id)) : myRoster;
     const recent = useMemo(() => results(claims.recent).slice(0, 12), [claims.recent]);
 
     // Trades added to a long list go at the end, so the end has to show.
@@ -643,18 +691,18 @@ function WaiverPanel({
         <div className="tr-grid tr-grid--commish">
             <details className="tr-card tr-clock">
                 <summary>
-                    <span className="tr-clock__label">Next waivers</span>
+                    <span className="tr-clock__label">{injuryList ? 'Injury draft runs' : 'Next waivers'}</span>
                     <span className="tr-clock__when">{nextRun ? formatLock(nextRun) : 'Not scheduled'}</span>
                     <span className="tr-clock__meta">
                         {nextRun && (
                             <span className={`tr-clock__left${nextRun.getTime() - now.getTime() < 86400000 ? ' tr-clock__left--soon' : ''}`}>
-                                in {formatCountdown(nextRun.getTime() - now.getTime())}
+                                {running ? 'Running now' : `in ${formatCountdown(nextRun.getTime() - now.getTime())}`}
                             </span>
                         )}
                         {myPos >= 0 && order.length > 1 && <span>You're {ordinal(myPos + 1)} in line</span>}
                     </span>
                 </summary>
-                <div className="tr-order" aria-label="Waiver order, round 1">
+                <div className="tr-order" aria-label={injuryList ? 'Pick order, round 1' : 'Waiver order, round 1'}>
                     {order.map((id, i) => {
                         const t = teamById.get(id);
                         return (
@@ -668,7 +716,7 @@ function WaiverPanel({
                 </div>
                 <p className="tr-fine">
                     If two teams want the same gymnast, the team higher in line gets her. Each team gets one trade per round, starting
-                    from the top of its list. {PRIORITY_NOTE[membership.league.waiverPriority ?? 'reverse_fixed']}
+                    from the top of its list. {PRIORITY_NOTE[injuryList ? 'reverse_snake' : membership.league.waiverPriority ?? 'reverse_fixed']}
                 </p>
             </details>
 
@@ -684,10 +732,16 @@ function WaiverPanel({
                             </p>
                         )}
                     </div>
-                    <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>Add trades</Button>
+                    {(!injuryList || (canGo.length > 0 && !running)) && <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>Add trades</Button>}
                 </div>
                 {pending.length >= LIST_LIMIT && <p className="tr-fine">Your list is full at {LIST_LIMIT} trades. Remove one to add another.</p>}
-                {pending.length === 0 ? (
+                {pending.length === 0 && injuryList ? (
+                    <p className="tr-muted">
+                        {canGo.length === 0
+                            ? 'None of your gymnasts are on the injury list, so you don’t have to do anything.'
+                            : `You can replace ${new Intl.ListFormat('en-US').format(canGo.map((g) => `${g.firstName} ${g.lastName}`))} from the draft pool. Add who you want, plus a few backups. Other teams can’t see your list, and your roster won’t change until the injury draft runs.`}
+                    </p>
+                ) : pending.length === 0 ? (
                     <p className="tr-muted">
                         No trades on your list yet. Choose gymnasts you want from the draft pool and who you’d drop for them. Your roster won’t change until waivers run{order.length > 1 && ', and other teams can’t see your list'}.
                     </p>
@@ -723,9 +777,11 @@ function WaiverPanel({
                                     >
                                         ↓
                                     </button>
-                                    <button type="button" className="tr-text-btn" disabled={busy !== null} onClick={() => setEditing(c)}>
-                                        Change drop
-                                    </button>
+                                    {(!injuryList || canGo.length > 1) && (
+                                        <button type="button" className="tr-text-btn" disabled={busy !== null} onClick={() => setEditing(c)}>
+                                            Change drop
+                                        </button>
+                                    )}
                                     <button type="button" className="tr-text-btn tr-text-btn--danger" disabled={busy !== null} onClick={() => cancel(c)}>
                                         Remove
                                     </button>
@@ -741,34 +797,14 @@ function WaiverPanel({
                 )}
             </section>
 
-            {recent.length > 0 && (
-                <section className="tr-card">
-                    <h2 className="tr-h2">Recent results</h2>
-                    <ul className="tr-results">
-                        {recent.map((c) => (
-                            <li key={c.id}>
-                                <span className={`tr-chip tr-chip--${c.status}`}>{c.status === 'won' ? 'Won' : c.status === 'lost' ? 'Lost' : 'Not possible'}</span>
-                                <span>
-                                    Add {c.add.firstName} {c.add.lastName}
-                                    {c.drop && <span className="tr-muted"> · drop {c.drop.firstName} {c.drop.lastName}</span>}
-                                </span>
-                                {c.status === 'won' ? (
-                                    <span className="tr-muted tr-results__why">Counts from Week {effectiveWeek(c.updatedAt)}</span>
-                                ) : (
-                                    c.note && <span className="tr-muted tr-results__why">{c.note}</span>
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            )}
+            <ClaimResults title="Recent results" recent={recent} />
 
             {editing && (
                 <DropPicker
                     title={`Who would you drop for ${editing.add.firstName} ${editing.add.lastName}?`}
-                    roster={myRoster}
-                    mate={schoolmate(membership.league.poolLimit, editing.add, myRoster)}
-                    rosterSize={membership.league.rosterSize}
+                    roster={canGo}
+                    mate={schoolmate(membership.league.poolLimit, editing.add, canGo)}
+                    rosterSize={injuryList ? 0 : membership.league.rosterSize}
                     placeholders={membership.league.placeholders}
                     value={editing.drop?.id ?? null}
                     onClose={() => setEditing(null)}
@@ -789,6 +825,32 @@ function WaiverPanel({
 }
 
 // ---------------------------------------------------------------------------
+
+/** How each gymnast someone wanted turned out. */
+export function ClaimResults({ title, recent }: { title: string; recent: Result[] }) {
+    if (recent.length === 0) return null;
+    return (
+        <section className="tr-card">
+            <h2 className="tr-h2">{title}</h2>
+            <ul className="tr-results">
+                {recent.map((c) => (
+                    <li key={c.id}>
+                        <span className={`tr-chip tr-chip--${c.status}`}>{c.status === 'won' ? 'Won' : c.status === 'lost' ? 'Lost' : 'Not possible'}</span>
+                        <span>
+                            Add {c.add.firstName} {c.add.lastName}
+                            {c.drop && <span className="tr-muted"> · drop {c.drop.firstName} {c.drop.lastName}</span>}
+                        </span>
+                        {c.status === 'won' ? (
+                            <span className="tr-muted tr-results__why">Counts from Week {effectiveWeek(c.updatedAt)}</span>
+                        ) : (
+                            c.note && <span className="tr-muted tr-results__why">{c.note}</span>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
 
 function useFreeAgents(rostered: Map<number, number>, poolLimit: PoolLimit, pool?: Gymnast[]) {
     const [all, setAll] = useState<Gymnast[] | null>(pool ?? null);
@@ -1328,7 +1390,7 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                         return (
                             <li key={t.id} className={`tr-tx tr-tx--${t.kind}`}>
                                 <div className="tr-tx__head">
-                                    <span className={`tr-chip tr-chip--${t.kind}`}>{partnerSwap ? PARTNER_SWAP : t.kind === 'autodraft' && t.note ? t.note : KIND_LABEL[t.kind]}</span>
+                                    <span className={`tr-chip tr-chip--${t.kind}`}>{partnerSwap ? PARTNER_SWAP : (t.kind === 'autodraft' || (t.kind === 'waiver' && t.note === INJURY_DRAFT)) && t.note ? t.note : KIND_LABEL[t.kind]}</span>
                                     <time className="tr-muted">{formatWhen(t.createdAt)}</time>
                                     {t.kind !== 'draft_canceled' && (t.items.length > 0 || t.changes.some((c) => c.what === 'up_count' || c.what === 'count_score')) && (
                                         <span className="tr-week">Counts from Week {effectiveWeek(t.createdAt)}</span>
@@ -1367,7 +1429,7 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                                         );
                                     })}
                                 </div>}
-                                {t.note && t.kind !== 'autodraft' && !partnerSwap && <p className="tr-tx__note">“{t.note}”</p>}
+                                {t.note && t.kind !== 'autodraft' && !(t.kind === 'waiver' && t.note === INJURY_DRAFT) && !partnerSwap && <p className="tr-tx__note">“{t.note}”</p>}
                             </li>
                         );
                     })}
@@ -1457,12 +1519,15 @@ function CommishPanel({
     teams,
     rostered,
     onChanged,
+    locked,
     children
 }: {
     membership: LeagueMembership;
     teams: LeagueTeam[];
     rostered: Map<number, number>;
     onChanged: () => void;
+    /** The injury draft is open, so rosters can't change. */
+    locked?: boolean;
     children?: ReactNode;
 }) {
     const toast = useToast();
@@ -1511,17 +1576,17 @@ function CommishPanel({
             <section className="tr-card">
                 <div className="tr-card__head">
                     <h2>Change a roster</h2>
-                    <Button onClick={() => setMoveOpen(true)}>Make a move</Button>
+                    <Button disabled={locked} onClick={() => setMoveOpen(true)}>Make a move</Button>
                 </div>
                 <p className="tr-muted">
-                    Swap, add or drop a gymnast on any team. The whole league sees the move and your note in History.
+                    {locked ? 'Rosters can’t change while the injury draft is open.' : 'Swap, add or drop a gymnast on any team. The whole league sees the move and your note in History.'}
                 </p>
             </section>
 
             {league.tradeMode === 'waiver' && phase !== 'postseason' && !waiversOpen && (
                 <section className="tr-card">
                     <h2 className="tr-h2">Waivers</h2>
-                    <p className="tr-muted">Trade lists open when Week {league.waiverStartWeek - 1} locks, {formatLock(waiversOpenAt(league, season))}.</p>
+                    <p className="tr-muted">{locked ? 'Waivers' : 'Trade lists'} open when Week {league.waiverStartWeek - 1} locks, {formatLock(waiversOpenAt(league, season))}.</p>
                 </section>
             )}
             {league.tradeMode === 'waiver' && phase !== 'postseason' && waiversOpen && (

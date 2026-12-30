@@ -73,6 +73,8 @@ import { LineupIcon } from '../components/LineupIcons';
 import { Sparkline } from '../components/Sparkline';
 import { TeamBadge } from '../components/TeamBadge';
 import { DraftedCard } from '../components/DraftedCard';
+import { InjuryDraftInvite, InjuryDraftNotice } from '../components/InjuryDraftNotice';
+import { fetchInjuryDraft, type InjuryDraftState } from '../lib/injuryDraft';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
 import { useToast } from '../components/Toast';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
@@ -216,6 +218,7 @@ export function Lineups() {
     const [recent, setRecent] = useState<Map<string, number[]>>(new Map());
     const [lastWeekResults, setLastWeekResults] = useState<WeekBreakdown | null>(null);
     const [lastWeekScore, setLastWeekScore] = useState<WeekScore | null>(null);
+    const [injuryDraft, setInjuryDraft] = useState<InjuryDraftState | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -319,7 +322,7 @@ export function Lineups() {
             const showPrev = prevWeek >= 1 && isWeekLocked(season.season, prevWeek) && !locked;
             // From Monday until the next lock. Loaded with the lineup, so nothing moves down under a finger later.
             const showScore = showPrev && target.id === m.id && viewedWeek === season.week && weekScored(season.season, prevWeek) && !tipSeen(`week-score:${m.id}-${prevWeek}`);
-            const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores, filled, prevScore] = await Promise.all([
+            const [metricsResult, scheduleResult, teamsWithSchedule, sel, weekScores, prevSel, recentScores, loadedScores, filled, prevScore, injured] = await Promise.all([
                 loadSeasonMetrics(ids, season.season),
                 fetchMeetSchedule(ids, season.season, viewedWeek),
                 fetchScheduledTeamIds(season.season),
@@ -330,7 +333,8 @@ export function Lineups() {
                 locked ? fetchScoresIn(rosterRows.map((r) => r.gymnast.team.id), season.season, viewedWeek) : Promise.resolve(null),
                 locked && target.league.format !== 'solo' ? fetchFilledEvents(target.id, season.season, viewedWeek) : Promise.resolve([]),
                 // An extra: without it the lineup still shows.
-                showScore ? fetchWeekScore(m, season.season, prevWeek).catch(() => null) : null
+                showScore ? fetchWeekScore(m, season.season, prevWeek).catch(() => null) : null,
+                target.id === m.id && !locked && (m.isPlaying || m.league.commissionerId === m.userId) ? fetchInjuryDraft(m.league).catch(() => null) : null
             ]);
             if (run.stale) return;
             const keepEdits = run.refresh && (saving || edits.current !== editsBefore);
@@ -343,6 +347,7 @@ export function Lineups() {
             setScoresIn(loadedScores);
             setFilledEvents(filled);
             setLastWeekScore(prevScore);
+            setInjuryDraft(injured);
             setResults(locked ? computeWeekBreakdown(ids, sel, weekScores, lockedCount) : null);
             const prevScores = recentScores.filter((s) => s.week === prevWeek);
             setLastWeekResults(showPrev ? computeWeekBreakdown(ids, prevSel, prevScores, target.league.countScore) : null);
@@ -791,9 +796,11 @@ export function Lineups() {
         );
     }
 
+    const hostInvite = editable && injuryDraft && league.commissionerId === user?.id && <InjuryDraftInvite key={`injury-${league.id}`} memberId={membership.id} league={league} state={injuryDraft} />;
     if (isOwnTeam && !membership.isPlaying) {
         return (
             <main className="page page--wide lu">
+                {hostInvite}
                 <HostOnlyNotice membership={membership} />
             </main>
         );
@@ -845,6 +852,9 @@ export function Lineups() {
                     </Link>
                 </div>
             )}
+
+            {editable && injuryDraft?.draft?.status === 'open' && <InjuryDraftNotice memberId={membership.id} draft={injuryDraft.draft} />}
+            {hostInvite}
 
             {isOwnTeam && !isPreDraft(league) && roster.length > 0 && (
                 <DraftedCard key={membership.id} memberId={membership.id} league={league} />

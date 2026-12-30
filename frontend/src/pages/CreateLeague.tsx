@@ -40,7 +40,7 @@ import {
 import { Dialog } from '../components/Dialog';
 import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverPriority } from '../lib/api';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
-import { autodraftDeadline, formatLock, formatWhen, lockAt, now } from '../lib/season';
+import { autodraftDeadline, formatLock, formatWhen, lockAt, now, zoneName } from '../lib/season';
 import { justYou } from '../lib/predraft';
 import { SLOW_DRAFT_SHORT, turnShort } from '../lib/slowDraft';
 import { useSeason } from '../lib/SeasonContext';
@@ -135,11 +135,6 @@ function defaultDraftStart(way: Way): Date {
 function clamp(value: number, min: number, max: number): number {
     if (Number.isNaN(value)) return min;
     return Math.min(max, Math.max(min, Math.round(value)));
-}
-
-/** "EST": the viewer's time zone on that date. */
-function zoneName(d: Date): string {
-    return new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? '';
 }
 
 interface NumberStepperProps {
