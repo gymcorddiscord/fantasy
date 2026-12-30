@@ -56,7 +56,8 @@ import { RequestDialog, RequestsPanel, ReviewQueue } from './TradeRequests';
 import { DraftIcon } from '../components/DraftIcons';
 import { injuryLabel } from '../lib/injury';
 import type { PickHelp } from '../lib/pickHelp';
-import { DRAFT_ROOM_FILTER, DRAFT_SORTS, EVENT_SORTS, hiddenByInjury, InjuredButton, InjuredMatches, passesPoolFilter, PoolFilters, type PoolSort } from '../components/PoolFilters';
+import { DRAFT_ROOM_FILTER, DRAFT_SORTS, EVENT_SORTS, hiddenByInjury, InjuredButton, InjuredMatches, passesPoolFilter, PoolFilters, type PoolFilter, type PoolSort } from '../components/PoolFilters';
+import { savedScore, saveScore } from '../lib/draftScores';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useDialogFeedback } from '../components/DialogFeedback';
 import { PreseasonCard } from '../components/PreseasonCard';
@@ -966,6 +967,13 @@ export function PickRow({
 /** Enough for a school's whole roster. */
 const GONE_SHOWN = 20;
 
+/** What the draft pool shows, held by the page so it outlasts one turn. */
+export interface PoolView {
+    event: EventPick;
+    more: PoolFilter;
+}
+export const START_VIEW: PoolView = { event: 'all', more: DRAFT_ROOM_FILTER };
+
 export function FreeAgentPicker({
     rostered,
     poolLimit,
@@ -987,7 +995,9 @@ export function FreeAgentPicker({
     myTeam,
     whose,
     only,
-    held
+    held,
+    view,
+    fewer
 }: {
     rostered: Map<number, number>;
     /** The league's limit on who can be drafted, if it has one. */
@@ -1027,22 +1037,50 @@ export function FreeAgentPicker({
     only?: ReadonlySet<number> | ((g: Gymnast) => boolean) | null;
     /** Who's saved for other teams on this turn. */
     held?: (g: Gymnast) => boolean;
+    /** Keeps the event and filters when this opens again for another turn. */
+    view?: { current: PoolView };
+    /** Only one school or theme is here, so class, division and school filters start off. They could hide everyone. */
+    fewer?: boolean;
 }) {
     const everyoneFree = useFreeAgents(rostered, poolLimit, pool);
     const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || (typeof only === 'function' ? only(g) : only.has(g.id)))) ?? null, [everyoneFree, poolLimit, myTeam, only]);
     const statsHidden = useStatsHidden();
     const clubHighs = useClubHighs(!statsHidden);
     const [q, setQ] = useState('');
-    const [event, setEvent] = useState<EventPick>('all');
+    const [more, showMore] = useState<PoolFilter>(() => {
+        if (!view || !fewer) return view?.current.more ?? DRAFT_ROOM_FILTER;
+        // Injured gymnasts they chose to see stay.
+        return { ...DRAFT_ROOM_FILTER, hiddenInjuries: DRAFT_ROOM_FILTER.hiddenInjuries.filter((i) => view.current.more.hiddenInjuries.includes(i)) };
+    });
+    const setMore = (f: PoolFilter) => {
+        showMore(f);
+        if (!view) return;
+        if (!fewer) view.current.more = f;
+        // Only their choice about injuries outlasts this turn, and only if they changed it here.
+        else if (f.hiddenInjuries !== more.hiddenInjuries) view.current.more = { ...view.current.more, hiddenInjuries: f.hiddenInjuries };
+    };
+    // An event nobody here does would leave the list empty.
+    const [event, showEvent] = useState<EventPick>(() => {
+        const e = view?.current.event ?? 'all';
+        return e === 'all' || !fewer || free?.some((g) => (g.events[e] || !hasScores(g)) && passesPoolFilter(g, more)) ? e : 'all';
+    });
+    const setEvent = (e: EventPick) => {
+        showEvent(e);
+        if (view) view.current.event = e;
+    };
     const [limit, setLimit] = useState(60);
-    const [more, setMore] = useState(DRAFT_ROOM_FILTER);
-    const [pickedSort, setSort] = useState<PoolSort>('scores');
+    const [pickedSort, showSort] = useState<PoolSort>(() => (drafts ? savedScore('pool', DRAFT_SORTS) : 'scores'));
+    const setSort = (s: PoolSort) => {
+        showSort(s);
+        if (drafts) saveScore('pool', s);
+    };
     // Best scores first would give the stats away.
     const sort = statsHidden ? 'name' : pickedSort;
     const toast = useToast();
     const needsSeason = needsSeasonStats(sort);
     const seasonStats = useSeasonStats(needsSeason, () => {
-        setSort('scores');
+        // Only for now: what they picked is still there next time.
+        showSort('scores');
         toast("Those scores didn't load. Check your connection and try again.", 'warning');
     });
     const loadingStats = needsSeason && !seasonStats;
