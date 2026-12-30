@@ -108,6 +108,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.290', date: '2026-12-30', changes: [
         'Download roster moved from the \u2022\u2022\u2022 menu on Lineups to the More menu, so you can use it from any page in your league, also after lineups lock.'
     ] },
+    { version: 'v0.3.288', date: '2026-12-30', changes: [
+        'When someone joins your league, the bot waits until they\u2019ve named their team before it announces them in your league\u2019s Discord channel. The message now includes the team name. If they haven\u2019t picked one after 10 minutes, the bot says they joined without a name.'
+    ] },
     { version: 'v0.3.283', date: '2026-12-30', changes: [
         'New way to draft: wheelie drafts. On your turn, you spin a wheel for a school and pick someone from there, or you spin for your next gymnast. League hosts can choose it for a live or slow draft.',
         'The wheel only has gymnasts from your league\u2019s draft pool, so you can spin for just the Big Ten, just freshmen or a list of schools.',

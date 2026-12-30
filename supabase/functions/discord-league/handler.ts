@@ -7,7 +7,7 @@
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
 //   { action: 'channel', leagueId }                                           league host only: a private channel without a post. A slow draft needs one
 //   { action: 'turns' }                                                       every minute while a slow draft has news: mention whoever is up
-//   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, pin missing rules
+//   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, say who joined, pin missing rules
 //   { action: 'remind_drafts' }                                               on a schedule: drafts about to start. The database says which ones, and when
 //   { action: 'spots_left' }                                                  on a schedule: leagues with open spots minutes before their draft
 //   { action: 'remind_lineups' }                                              on Thursday evenings: remind everyone to set lineups. The database says if it's time
@@ -15,8 +15,8 @@
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, draftReminder, fullMessage, lineupReminder, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type LeagueState, type LineupReminder, type TurnState } from './message.ts';
-import { checkSetup, findEmoji, findLineupRole, findPlace, REMINDER_EMOJI, type Place } from './server.ts';
+import { announcement, channelName, draftReminder, fullMessage, joinedMessages, lineupReminder, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type LeagueState, type LineupReminder, type TurnState } from './message.ts';
+import { checkSetup, findEmoji, findLineupRole, findPlace, NO_NAME_EMOJI, REMINDER_EMOJI, type Place } from './server.ts';
 
 export interface Config {
     supabaseUrl: string;
@@ -135,9 +135,10 @@ export function makeHandler(cfg: Config) {
                 : e;
         });
         // Saved right away, so a later failure can't leave a second channel behind.
-        await save(s.league.id, { channel_id: channel.id, guild_id: guildId, given_access: [], rules_message_id: null, rules_text: null });
+        await save(s.league.id, { channel_id: channel.id, guild_id: guildId, given_access: [], announced: [], rules_message_id: null, rules_text: null });
         s.discord.channel_id = channel.id;
         s.discord.given_access = [];
+        s.discord.announced = [];
         s.discord.rules_message_id = null;
         s.discord.rules_text = null;
         await syncRules(s, true);
@@ -175,7 +176,7 @@ export function makeHandler(cfg: Config) {
         } catch (e) {
             if (e instanceof DiscordError && e.code === 10003) {
                 // Someone deleted the channel. Forget it, so the scheduled run stops trying.
-                await save(s.league.id, { channel_id: null, given_access: [], rules_message_id: null, rules_text: null });
+                await save(s.league.id, { channel_id: null, given_access: [], announced: [], rules_message_id: null, rules_text: null });
                 s.discord.channel_id = null;
                 return;
             }
@@ -187,6 +188,10 @@ export function makeHandler(cfg: Config) {
     async function syncPeople(s: LeagueState): Promise<void> {
         const channel = s.discord.channel_id;
         if (!channel) return;
+        // Null is from before the bot kept track: everyone who was let in back then has been welcomed.
+        const told = new Set(s.discord.announced ?? s.discord.given_access);
+        // A channel that just opened: the people who were in the league already get one welcome together.
+        const opening = !s.discord.given_access.length;
         const has = new Set(s.discord.given_access);
         const should = new Set(s.people);
         const added: string[] = [];
@@ -199,7 +204,7 @@ export function makeHandler(cfg: Config) {
             } catch (e) {
                 if (gone(e) && (e as DiscordError).code === 10003) {
                     // Someone deleted the channel. Forget it; the next post makes a new one.
-                    await save(s.league.id, { channel_id: null, given_access: [], rules_message_id: null, rules_text: null });
+                    await save(s.league.id, { channel_id: null, given_access: [], announced: [], rules_message_id: null, rules_text: null });
                     s.discord.channel_id = null;
                     return;
                 }
@@ -217,13 +222,43 @@ export function makeHandler(cfg: Config) {
                 else console.warn(`League ${s.league.id}: couldn't take someone out.`, String(e));
             }
         }
-        await save(s.league.id, { given_access: [...has] });
-        // One message, so new people get a ping that leads them to the channel.
-        if (added.length) {
-            await discord('POST', `/channels/${channel}/messages`, {
-                content: `Welcome ${added.map((id) => `<@${id}>`).join(' ')}!`,
-                allowed_mentions: { parse: [], users: added.slice(0, 100) }
-            }).catch((e) => console.warn(String(e)));
+        for (const id of [...told]) if (!has.has(id)) told.delete(id); // someone who comes back is news again
+        if (opening) added.forEach((id) => told.add(id));
+        await save(s.league.id, { given_access: [...has], announced: [...told] });
+        if (opening) {
+            // One message, so people get a ping that leads them to the channel.
+            if (added.length) {
+                await discord('POST', `/channels/${channel}/messages`, {
+                    content: `Welcome ${added.map((id) => `<@${id}>`).join(' ')}!`,
+                    allowed_mentions: { parse: [], users: added.slice(0, 100) }
+                }).catch((e) => console.warn(String(e)));
+            }
+        } else if ([...has].some((id) => !told.has(id))) await announceTeams(s, channel, has, told);
+    }
+
+    /** Says who joined, once they've named their team or had 10 minutes to do it. Until then they can use the channel, but the bot keeps quiet about them. */
+    async function announceTeams(s: LeagueState, channel: string, has: Set<string>, told: Set<string>): Promise<void> {
+        try {
+            const named: { discord_id: string; team: string | null }[] = (await rpc('discord_new_names', { p_league: s.league.id })) ?? [];
+            const news = named.filter((n) => has.has(n.discord_id) && !told.has(n.discord_id));
+            // A missing emoji never holds up the message: it goes out without it.
+            const emoji = news.some((n) => !n.team) ? await where().then((p) => findEmoji(discord, p.guildId, NO_NAME_EMOJI)).catch((e) => (console.warn("Couldn't look up the emoji.", String(e)), null)) : null;
+            for (const message of joinedMessages(news, emoji)) {
+                const ids = message.allowed_mentions.users;
+                // Saved first, and only undone when Discord surely didn't post it, so nobody is announced twice.
+                await save(s.league.id, { announced: [...told, ...ids] });
+                await discord('POST', `/channels/${channel}/messages`, message).catch(async (e) => {
+                    if (e instanceof DiscordError && e.code === 10003) {
+                        // Someone deleted the channel. Forget it, so the scheduled run stops trying.
+                        await save(s.league.id, { channel_id: null, given_access: [], announced: [], rules_message_id: null, rules_text: null });
+                        s.discord.channel_id = null;
+                    } else if (e instanceof DiscordError && (e.status >= 500 || e.status === 429)) await save(s.league.id, { announced: [...told] }); // the schedule tries again
+                    throw e;
+                });
+                ids.forEach((id) => told.add(id));
+            }
+        } catch (e) {
+            console.warn(`League ${s.league.id}: couldn't say who joined.`, String(e));
         }
     }
 
@@ -332,7 +367,7 @@ export function makeHandler(cfg: Config) {
         } catch (e) {
             await rpc('slow_draft_not_said', { p_league: league, p_message: t });
             // Someone deleted the channel. The host can make a new one from the Draft tab.
-            if (e instanceof DiscordError && e.code === 10003) await save(league, { channel_id: null, given_access: [], rules_message_id: null, rules_text: null });
+            if (e instanceof DiscordError && e.code === 10003) await save(league, { channel_id: null, given_access: [], announced: [], rules_message_id: null, rules_text: null });
             throw e;
         }
     }
@@ -423,7 +458,7 @@ export function makeHandler(cfg: Config) {
     }
 
     async function clearOverdue(): Promise<void> {
-        for (const id of (await rpc('discord_overdue', {})) ?? []) await sync(id);
+        for (const id of (await rpc('discord_overdue', {})) ?? []) await sync(id).catch((e) => console.warn(`League ${id}: couldn't tidy up.`, String(e)));
     }
 
     /** Channels with no pinned rules yet, or whose rules are marked to be written again (rules_text set to null). A few at a time. */
