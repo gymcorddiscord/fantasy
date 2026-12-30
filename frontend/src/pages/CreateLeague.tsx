@@ -62,18 +62,20 @@ import { PitchField } from '../components/PitchField';
 import { supabase } from '../lib/supabase';
 import { MoreOptions } from '../components/MoreOptions';
 import { DEFAULT_PICK_SECONDS, PickTimeToggle } from '../components/PickTimeToggle';
-import { PoolLimitField } from '../components/PoolLimitField';
+import { AskForMore, PoolLimitField } from '../components/PoolLimitField';
+import { DraftThemes, KindPicker } from '../components/EveryTeamField';
+import { clashesWith, kindOf, teamsWithOneEach, useKinds } from '../lib/everyTeam';
 import { limitName, nameCount } from '../lib/names';
 import { USUAL_TEAMS } from '../lib/calendar';
 
 /** How a league drafts. The last one is any draft outside the site. */
 type Way = 'auto' | 'live' | 'slow' | 'own';
 /** One topic each, in this order. */
-type Page = 'draft' | 'wheel' | 'pool' | 'kind' | 'sides' | 'score' | 'when' | 'trades' | 'waivers' | 'name' | 'team' | 'players' | 'check' | 'post';
+type Page = 'draft' | 'wheel' | 'pool' | 'kind' | 'sides' | 'score' | 'every' | 'when' | 'trades' | 'waivers' | 'name' | 'team' | 'players' | 'check' | 'post';
 
 const TOPICS: { name: string; pages: Page[] }[] = [
     { name: 'Draft', pages: ['draft', 'wheel', 'pool'] },
-    { name: 'League', pages: ['kind', 'sides', 'score'] },
+    { name: 'League', pages: ['kind', 'sides', 'score', 'every'] },
     { name: 'Draft time', pages: ['when'] },
     { name: 'Trades', pages: ['trades', 'waivers'] },
     { name: 'Names', pages: ['name', 'team'] },
@@ -319,19 +321,27 @@ export function CreateLeague() {
     /** Only where people take turns. */
     const draftWheel = draftStyle === 'live' ? pickedWheel : null;
     const [limiting, setLimiting] = useState(false);
-    const everyone = useDraftPool(null, limiting || poolLimit !== null);
+    const [oneEach, setOneEach] = useState(false);
+    const [kinds, setKinds] = useState<string[]>([]);
+    /** Every team has one of each. Not with a wheel, or limits that already say who's on every team. */
+    const themed = oneEach && draftsOnSite && !draftWheel && !clashesWith(poolLimit);
+    const everyone = useDraftPool(null, limiting || poolLimit !== null || themed);
     const [pasting, setPasting] = useState(false);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: 0 });
 
     // A small draft pool has room for fewer teams, and so do bigger teams. Whatever sets the limit says so on its page.
     const fits = poolLimit && everyone && poolCheck.ok ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
-    const mostTeams = format === 'solo' ? fits : fits - (fits % 2);
+    const kindIds = useKinds(themed);
+    const kindTeams = themed && kinds.length > 0 && kindIds && everyone ? teamsWithOneEach(kinds, kindIds, everyone, poolLimit) : null;
+    const room = Math.min(fits, kindTeams !== null && kindTeams >= 2 ? kindTeams : 50);
+    const mostTeams = format === 'solo' ? room : room - (room % 2);
     // One player can have a Solo league to themselves, but a slow draft needs someone to take turns with.
     const fewestTeams = format === 'solo' && !slow ? 1 : 2;
     const wantedTeams = format === 'versus' ? perSide * 2 : Math.max(teamTotal, fewestTeams);
     const oneTeam = wantedTeams === 1;
     const teams = Math.min(wantedTeams, mostTeams);
-    const poolSmall = mostTeams < 50 ? `No more than ${mostTeams} teams fit, because ${poolLimitReason(poolLimit)}.` : null;
+    const poolSmall = mostTeams < 50 ? `No more than ${mostTeams} teams fit, because ${kindTeams !== null && kindTeams <= fits ? 'every team needs one of each on your list' : poolLimitReason(poolLimit)}.` : null;
+    const kindProblem = !themed ? null : kinds.length > rosterSize ? `Teams have ${rosterSize} gymnasts, so pick ${rosterSize} or fewer.` : kindTeams !== null && kindTeams < 2 ? 'There aren’t enough of these for two teams. Take one off, or let more gymnasts into your draft pool.' : null;
 
     /** Do they have all their players? */
     const [hasPlayers, setHasPlayers] = useState(false);
@@ -398,7 +408,7 @@ export function CreateLeague() {
     const waiverOrderNow = WAIVER_PRIORITY_OPTIONS.find((o) => o.value === waiverPriority)!.label.split(':')[0];
     const injuryNow = !manualInjuryTrades ? 'no injury swaps' : seasonEndingOnly ? 'swaps for season-ending injuries' : 'injury swaps';
 
-    const shown: Partial<Record<Page, boolean>> = { wheel: draftStyle === 'live', sides: format !== 'solo', waivers: isWaiver, players: canPost, post: posting };
+    const shown: Partial<Record<Page, boolean>> = { wheel: draftStyle === 'live', sides: format !== 'solo', every: themed, waivers: isWaiver, players: canPost, post: posting };
     const topics = TOPICS.map((t) => ({ name: t.name === 'Draft time' && !draftsOnSite ? 'Your draft' : t.name, pages: t.pages.filter((p) => shown[p] !== false) })).filter((t) => t.pages.length > 0);
     const pages = topics.flatMap((t) => t.pages);
     const page = pages[Math.min(step, pages.length - 1)];
@@ -410,6 +420,7 @@ export function CreateLeague() {
         kind: 'What kind of league is it?',
         sides: format === 'versus' ? 'Who is on which side?' : 'Who plays with whom?',
         score: 'How do teams score?',
+        every: 'What does every team need?',
         when: WAYS[way].when,
         trades: 'How do rosters change after the draft?',
         waivers: 'How do waiver wire trades work?',
@@ -422,6 +433,7 @@ export function CreateLeague() {
     /** What stops the host from going on. Checked for every page before the league is created, because a later answer can undo an earlier one. */
     const pageOk = (p: Page): boolean => {
         if (p === 'pool' || p === 'score') return poolCheck.ok && !pasting;
+        if (p === 'every') return kinds.length > 0 && !kindProblem;
         if (p === 'sides') return !sideError;
         if (p === 'when') return draftsOnSite ? !badDraftTime && slowFits : !linkError && !sheetTimeError;
         if (p === 'name') return leagueName.trim().length > 0;
@@ -491,7 +503,8 @@ export function CreateLeague() {
                 sideNames: format === 'versus' ? sides : null,
                 placedBy,
                 slowDraft: slow,
-                draftWheel
+                draftWheel,
+                everyTeam: themed ? kinds : null
             },
             hostPlaying ? 1 : 0,
             user?.displayName ?? '',
@@ -582,6 +595,7 @@ export function CreateLeague() {
                 placedBy,
                 maxTeams: teams,
                 slowDraft: slow,
+                everyTeam: themed ? kinds : null,
                 draftWheel,
                 side: picksOwnSide ? mySide : null,
                 savedLeague
@@ -694,6 +708,8 @@ export function CreateLeague() {
         setPickSeconds(DEFAULT_PICK_SECONDS);
         setPickSecondsSaved(true);
         setPoolLimit(null);
+        setOneEach(false);
+        setKinds([]);
         setPasting(false);
         setHardMode(false);
         setWheel(null);
@@ -750,6 +766,7 @@ export function CreateLeague() {
             says: [format === 'versus' && `${sides[0]} against ${sides[1]}`, placeChoices(format).find((o) => o.value === placedBy)?.label ?? null]
         },
         { page: 'score', label: 'Scoring', says: [`${rosterSize} gymnasts, ${upCount} up, ${countScore} count`] },
+        { page: 'every', label: 'Every team has', says: [kinds.map((id) => kindOf(id).name).join(', ')] },
         {
             page: 'when',
             label: draftsOnSite ? 'Draft time' : 'Your draft',
@@ -951,6 +968,14 @@ export function CreateLeague() {
                         {page === 'pool' && (
                             <PoolLimitField flat onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} onPending={setPasting} />
                         )}
+                        {page === 'pool' && draftsOnSite && !draftWheel && (
+                            <MoreOptions title="Draft themes" current={oneEach ? (clashesWith(poolLimit) ?? 'One of each') : 'None'} alert={oneEach && !themed}>
+                                <DraftThemes later on={oneEach} onChange={setOneEach} blocked={clashesWith(poolLimit)} />
+                            </MoreOptions>
+                        )}
+                        {page === 'pool' && <AskForMore />}
+
+                        {page === 'every' && <KindPicker value={kinds} onChange={setKinds} rosterSize={rosterSize} problem={kindProblem} teams={kindTeams !== null && kindTeams < 50 ? kindTeams : null} />}
 
                         {page === 'kind' && (
                             <>

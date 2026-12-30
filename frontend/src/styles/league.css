@@ -471,9 +471,9 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pp__opt { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--text-primary); font-size: 14px; cursor: pointer; }
 .pp__opt span { min-width: 0; }
 .pp__opt small { flex: none; margin-left: auto; color: var(--text-secondary); font-size: 12px; }
-.pp__opt input, .pool-limit .ls-check input, .create-league .ls-check input { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: inherit; }
-.pp__opt input:checked, .pool-limit .ls-check input:checked, .create-league .ls-check input:checked { border-color: var(--text-primary); background: var(--text-primary); }
-:is(.pool-limit, .create-league) .ls-check input { margin-top: 1px; } /* 18px in a pop-up, beside a 20px line */
+.pp__opt input, .pool-limit .ls-check input, .create-league .ls-check input, .et-pick .ls-check input { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: inherit; }
+.pp__opt input:checked, .pool-limit .ls-check input:checked, .create-league .ls-check input:checked, .et-pick .ls-check input:checked { border-color: var(--text-primary); background: var(--text-primary); }
+:is(.pool-limit, .create-league, .et-pick) .ls-check input { margin-top: 1px; } /* 18px in a pop-up, beside a 20px line */
 .pool-limit .ls-check input { border-radius: 50%; } /* round: one of each pair */
 .pp__opt--in { color: var(--text-secondary); cursor: default; }
 .pp__opt--in > svg { flex: none; width: 22px; padding: 0 3px; box-sizing: border-box; }

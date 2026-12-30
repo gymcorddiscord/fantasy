@@ -24,6 +24,7 @@ import { AnnounceDialog } from '../components/AnnounceDialog';
 import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord, useDiscordPosting } from '../lib/discord';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
+import { oneOfEach } from '../lib/everyTeam';
 import { oneEach, poolLabel } from '../lib/draftPool';
 import { LeagueNumbers } from '../components/LeagueRules';
 import { SeePool } from '../components/PoolList';
@@ -308,6 +309,11 @@ export function LeagueInfo() {
                                 : "Any active gymnast who isn't on a team in this league is in the draft pool."}{' '}
                             <SeePool limit={league.poolLimit} />
                         </Rule>
+                        {league.everyTeam && (
+                            <Rule label="Every team has">
+                                One of each: {oneOfEach(league.everyTeam)}. One gymnast fills one spot. Who counts as what is set when the draft starts, and anyone injured after that counts as injured. If nobody who fits is left, you can pick anyone. Waivers and trades follow this too.
+                            </Rule>
+                        )}
                     </dl>
                 </section>
 

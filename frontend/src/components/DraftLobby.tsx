@@ -80,7 +80,7 @@ export function DraftPlayers({ draft, myTeamId, isHost, withWhom, drawn, open = 
         </section>    );
 }
 
-export function DraftRules({ draft, myTeamId, isHost, slowTime, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; /** Slow drafts: the time is worked out, not set. */ slowTime?: SlowTime | null; children?: ReactNode }) {
+export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; /** Slow drafts: the time is worked out, not set. */ slowTime?: SlowTime | null; /** Every team has one of each here, and that can't go with a wheel. */ noWheel?: boolean; children?: ReactNode }) {
     const { s } = draft;
     const onSettings = (patch: SettingsPatch) => draft.settings(patch);
     return (
@@ -89,7 +89,7 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, children }: { dr
             {isHost ? (
                 <>
                     {/* Older databases don't have wheels yet, and then the page doesn't know. */}
-                    {s.wheel !== undefined && (
+                    {s.wheel !== undefined && !noWheel && (
                         <div className="ls-field">
                             <span className="ls-label">Picking</span>
                             <Dropdown options={WHEEL_OPTIONS.map((o) => (o.value === 'none' ? o : { ...o, label: WHEEL_SHORT[o.value] }))} value={s.wheel ?? 'none'} onChange={(v) => onSettings({ wheel: v === 'none' ? null : (v as Wheel) })} />

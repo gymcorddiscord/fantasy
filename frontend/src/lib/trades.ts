@@ -7,6 +7,7 @@ import { firstWaiverRun, formatWhen, lockAt, waiverRunLocal } from './season';
 import { supabase } from './supabase';
 import { LIST_LIMIT } from './tradeList';
 import { PoolLimit, poolWords } from './draftPool';
+import { oneOfEach } from './everyTeam';
 import { formatName, LeagueFormat, PlacedBy } from './groups';
 import { Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
 
@@ -292,6 +293,8 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
                 .join('. ')}`;
         case 'injury_draft_canceled':
             return 'canceled the injury draft, so nobody was replaced';
+        case 'every_team':
+            return Array.isArray(to) && to.length ? `changed the one of each list to ${oneOfEach(to as string[])}` : 'turned off one of each';
         case 'draft_canceled':
             return `canceled the live draft${picks ? ` and threw out ${picks === 1 ? 'its 1 pick' : `its ${picks} picks`}` : ' before anyone picked'}`;
         case 'hard_mode':

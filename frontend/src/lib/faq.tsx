@@ -184,6 +184,28 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                               )
                           },
                           {
+                              q: 'What does “every team has one of each” mean?',
+                              id: 'one-of-each',
+                              also: 'theme draft themes senior transfer all-arounder freshman former elite',
+                              a: (
+                                  <>
+                                      <p>
+                                          The league host picks up to 8 kinds of gymnast, like a senior, a transfer and an all-arounder. Every team has to draft one of each, in any round. The rest of your team can be anyone. Hosts choose it under <strong>Draft themes</strong> when they create the league, and can change it until the draft starts. It doesn’t work with wheelie drafts, freshmen only, one gymnast per school or leftover leagues.
+                                      </p>
+                                      <p>
+                                          One gymnast fills one spot. A senior who transferred counts as your senior or your transfer, and the site moves gymnasts around to fill as many spots as it can.
+                                      </p>
+                                      <p>
+                                          If you have 3 picks left and still need 3 kinds, each pick has to fill one. Nobody can take the last transfers while other teams still need one: those gymnasts say “Held”. If nobody who fits is left, you can pick anyone.
+                                      </p>
+                                      <p>
+                                          All-arounders and 3-eventers are gymnasts with a score on that many events last season, so freshmen don’t count. Who counts as what is set when the draft starts. Anyone who’s injured then, or gets injured later, counts as injured for the rest of the season.
+                                      </p>
+                                      <p>Waivers and trades have to leave your team with one of each too. If you drop your only transfer, you need another one, unless there are none left in the draft pool.</p>
+                                  </>
+                              )
+                          },
+                          {
                               q: 'How does a wheelie draft work?',
                               id: 'wheelie',
                               also: 'wheel spin random wheel of names',

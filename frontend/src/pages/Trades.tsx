@@ -48,6 +48,7 @@ function hostsHere(m: LeagueMembership, user: Pick<User, 'id' | 'role'> | null):
 
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
 export const ContribContext = createContext<Map<number, number>>(new Map());
+import { shortAfter, useEveryTeam } from '../lib/everyTeam';
 import { LIST_LIMIT, results, type Result } from '../lib/tradeList';
 import { rankRoom, RankNumber } from '../components/DraftListDialog';
 import { swapName, TradeListDialog } from './TradeListDialog';
@@ -895,6 +896,7 @@ export function PickRow({
     mark,
     verb,
     drop,
+    held,
     showPts,
     listed,
     club,
@@ -914,6 +916,8 @@ export function PickRow({
     verb: string;
     /** Choosing her takes her off a team. */
     drop?: boolean;
+    /** Saved for other teams, so she can't be drafted right now. A tap says why. */
+    held?: boolean;
     showPts?: boolean;
     listed?: boolean;
     /** Her club highs, shown if she has no college scores. Leave out where club scores don't belong. */
@@ -931,12 +935,12 @@ export function PickRow({
 }) {
     return (
         <li className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}${on && drop ? ' tr-pick--drop' : ''}`}>
-            <button type="button" className="tr-pick__hit" aria-pressed={on} aria-label={`${verb} ${g.firstName} ${g.lastName}`} onClick={onToggle} />
+            <button type="button" className="tr-pick__hit" aria-pressed={on} aria-label={held ? `${g.firstName} ${g.lastName} is held for other teams` : `${verb} ${g.firstName} ${g.lastName}`} onClick={onToggle} />
             {mark !== 'draft' && <span className={`tr-pick__mark${mark === 'box' ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
             <GymnastLine g={g} event={event} aaTotal logoOnly={logoOnly} injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} stats={stats} green={green} best={best} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
             {mark === 'draft' && (
-                <span className="tr-pick__draft" aria-hidden="true">
-                    Draft
+                <span className={`tr-pick__draft${held ? ' tr-pick__draft--held' : ''}`} aria-hidden="true">
+                    {held ? 'Held' : 'Draft'}
                 </span>
             )}
         </li>
@@ -965,7 +969,9 @@ export function FreeAgentPicker({
     onSave,
     draftedBy,
     myTeam,
-    whose
+    whose,
+    only,
+    held
 }: {
     rostered: Map<number, number>;
     /** The league's limit on who can be drafted, if it has one. */
@@ -1001,9 +1007,13 @@ export function FreeAgentPicker({
     myTeam?: Gymnast[];
     /** Whose other teams a leftover league leaves out, when it isn't you: "this player's". */
     whose?: string;
+    /** Leaves out anyone this says no to, while a search and the filters stay. */
+    only?: (g: Gymnast) => boolean;
+    /** Who's saved for other teams on this turn. */
+    held?: (g: Gymnast) => boolean;
 }) {
     const everyoneFree = useFreeAgents(rostered, poolLimit, pool);
-    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? [])) ?? null, [everyoneFree, poolLimit, myTeam]);
+    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || only(g))) ?? null, [everyoneFree, poolLimit, myTeam, only]);
     const statsHidden = useStatsHidden();
     const clubHighs = useClubHighs(!statsHidden);
     const [q, setQ] = useState('');
@@ -1198,6 +1208,7 @@ export function FreeAgentPicker({
                                 on={on}
                                 mark={drafting ? 'draft' : multi ? 'box' : 'round'}
                                 verb={drafting ? 'Draft' : 'Choose'}
+                                held={drafting && held?.(g)}
                                 listed={draftList?.has(g.id)}
                                 club={clubHighs}
                                 stats={statsFor(g)}
@@ -1647,6 +1658,7 @@ function CommishPanel({
                     leagueId={league.id}
                     rosterSize={league.rosterSize}
                     poolLimit={league.poolLimit}
+                    everyTeam={league.everyTeam}
                     teams={teams}
                     rostered={rostered}
                     onClose={() => setMoveOpen(false)}
@@ -1667,6 +1679,7 @@ function MoveDialog({
     leagueId,
     rosterSize,
     poolLimit,
+    everyTeam,
     teams,
     rostered,
     onClose,
@@ -1675,6 +1688,7 @@ function MoveDialog({
     leagueId: number;
     rosterSize: number;
     poolLimit: PoolLimit;
+    everyTeam: string[] | null;
     teams: LeagueTeam[];
     rostered: Map<number, number>;
     onClose: () => void;
@@ -1721,6 +1735,8 @@ function MoveDialog({
     const over = sizeA > rosterSize ? aName : b !== FREE && sizeB > rosterSize ? bName : null;
     const empty = fromA.size === 0 && fromB.size === 0;
     const clash = schoolClash(poolLimit, rosterA.filter((g) => !fromA.has(g.id)), Array.from(fromB.values()));
+    const kinds = useEveryTeam({ id: leagueId, everyTeam });
+    const short = fromB.size > 0 ? shortAfter(kinds, rosterA, [...rosterA.filter((g) => !fromA.has(g.id)), ...fromB.values()], rosterSize) : null;
 
     function toggleA(id: number) {
         setFromA((cur) => {
@@ -1855,6 +1871,7 @@ function MoveDialog({
                     )}
                     {over && <p className="tr-error">{over} would have more than {rosterSize} gymnasts.</p>}
                     {clash && <p className="tr-error">{clash}</p>}
+                    {short && !over && !clash && <p className="tr-error">This would leave {aName} without {short}. That’s only OK if there are none left in the draft pool.</p>}
                 </div>
                 <TextField label="Note for the league (required)" value={note} onChange={setNote} multiline rows={2} placeholder="e.g. Injury replacement, approved in Discord" />
             </div>

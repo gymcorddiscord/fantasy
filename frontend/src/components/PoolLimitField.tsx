@@ -119,11 +119,9 @@ export function PoolLimitField({
             {!p.only && enough}
             {check.warning && <p className="ls-warn">{check.warning}</p>}
             <p className="ls-fine">
-                Waivers and trades follow this too. You can change it until {draftsOnSite ? 'the draft starts' : 'Week 1 locks'}. Don’t see what you want?{' '}
-                <a className="pool-limit__ask" href="#/feedback" target="_blank" rel="noreferrer">
-                    Request it in feedback
-                </a>
+                Waivers and trades follow this too.{!flat && ` You can change it until ${draftsOnSite ? 'the draft starts' : 'Week 1 locks'}.`}
             </p>
+            {!flat && <AskForMore />}
         </div>
     );
     if (flat) return choices;
@@ -144,6 +142,16 @@ export function PoolLimitField({
         </MoreOptions>
     );
 }
+
+/** The last line about who can be drafted. */
+export const AskForMore = () => (
+    <p className="ls-fine ask-more">
+        Don’t see what you want?{' '}
+        <a className="pool-limit__ask" href="#/feedback" target="_blank" rel="noreferrer">
+            Request it in feedback
+        </a>
+    </p>
+);
 
 /** One choice, with a smaller line under it if it needs one. Tapping it again takes it off, which a radio button can't do. */
 function Tick({ box, label, note, on, onChange }: { box?: Ref<HTMLInputElement>; label: string; note?: string; on: boolean; onChange: (on: boolean) => void }) {

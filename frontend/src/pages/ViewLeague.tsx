@@ -291,6 +291,7 @@ export function ViewLeague() {
                 key={draftListVersion}
                 memberId={membership.id}
                 poolLimit={myPool}
+                everyTeam={league.everyTeam}
                 offerGymcordList
                 onEdit={() => setDraftListOpen(true)}
                 live={liveDraft}
@@ -487,6 +488,7 @@ export function ViewLeague() {
                     leagueId={membership.leagueId}
                     rosterSize={league.rosterSize}
                     poolLimit={myPool}
+                    everyTeam={league.everyTeam}
                     offerGymcordList
                     autodraft={autodraft}
                     onClose={() => {

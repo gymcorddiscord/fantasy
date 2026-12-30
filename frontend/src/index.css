@@ -1612,8 +1612,8 @@ a.credits-item:hover {
 }
 
 /* The tick in our own check boxes. It's drawn as a shape so it sits exactly in the middle. */
-:is(.pp__opt, .pool-limit .ls-check, .create-league .ls-check, .ij-kinds, .cv) input:checked { position: relative; }
-:is(.pp__opt, .pool-limit .ls-check, .create-league .ls-check, .ij-kinds, .cv) input[type='checkbox']:checked::after {
+:is(.pp__opt, .pool-limit .ls-check, .create-league .ls-check, .ij-kinds, .et-pick .ls-check, .cv) input:checked { position: relative; }
+:is(.pp__opt, .pool-limit .ls-check, .create-league .ls-check, .ij-kinds, .et-pick .ls-check, .cv) input[type='checkbox']:checked::after {
     content: '';
     position: absolute;
     inset: 0;

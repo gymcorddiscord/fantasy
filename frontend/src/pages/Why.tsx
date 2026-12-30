@@ -142,6 +142,11 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
                           title: 'Wheelie draft',
                           text: 'Let a wheel decide. Spin it for a school to pick from, or for a gymnast, in a live or slow draft.',
                       },
+                      {
+                          icon: 'live' as const,
+                          title: 'Every team has one of each',
+                          text: 'Give everyone the same shopping list, like a senior, a transfer and an all-arounder. Teams can fill it in any round.',
+                      },
                   ]
                 : []),
             {
