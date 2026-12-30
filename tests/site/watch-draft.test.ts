@@ -65,7 +65,9 @@ test('someone outside the league watches: the board, the pool and every team', a
 });
 
 test('the page before the start turns into the draft, and hard mode hides the scores', async ({ visit, db }) => {
-    const { league, teams, code, fan } = await setUp(db, { hard_mode: true, name: 'No Peeking', autodraft_start_at: '2026-12-28T17:05:00Z' });
+    // The database's clock keeps running, so a fixed time would be long past by the end of a full run, and the page then asks once a minute.
+    const soon = (await db.query(`select clock_timestamp() + interval '5 minutes' as at`)).rows[0].at;
+    const { league, teams, code, fan } = await setUp(db, { hard_mode: true, name: 'No Peeking', autodraft_start_at: soon });
     const page = await visit(`/watch/${code}`, fan);
     await expect(page.getByRole('heading', { name: 'No Peeking' })).toBeVisible();
     await expect(page.getByText('Spec mode', { exact: true })).toBeVisible();
