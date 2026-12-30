@@ -3,7 +3,7 @@
  * roster for ones in the draft pool (there are no team-to-team trades). The commissioner
  * approves or declines; an approved request is one atomic trade in History.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, SwapIcon, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
 import { Gymnast, LeagueMembership } from '../lib/api';
@@ -11,6 +11,7 @@ import { shortAfter, useEveryTeam } from '../lib/everyTeam';
 import { schoolClash, schoolmate } from '../lib/draftPool';
 import { usePoolFor } from '../lib/otherTeams';
 import { fmtScore } from '../lib/lineups';
+import { ROUNDS_TRADES, useTradeFit } from '../lib/roundThemes';
 import { effectiveWeek, formatLock, formatWhen, now as clockNow } from '../lib/season';
 import { LeagueTeam } from '../lib/standings';
 import {
@@ -185,7 +186,13 @@ export function RequestDialog({
 
     const after = myRoster.length - drop.size + add.size;
     const mustDrop = Math.max(0, after - size);
-    const clash = schoolClash(membership.league.poolLimit, myRoster.filter((g) => !drop.has(g.id)), Array.from(add.values()));
+    const fit = useTradeFit(membership.league, rostered, myPool);
+    const adds = Array.from(add.values());
+    const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
+    const clash =
+        schoolClash(membership.league.poolLimit, myRoster.filter((g) => !drop.has(g.id)), adds) ||
+        (fit && !fit.fits(adds, myRoster, myRoster.filter((g) => drop.has(g.id))) && `${adds.map(fullName).join(', ')} ${adds.length === 1 ? 'doesn’t fit the theme of that spot' : 'don’t all fit the themes of those spots'}.`);
+    const welcome = useMemo(() => fit?.takers(myRoster, myRoster) ?? null, [fit, myRoster]);
     /** On the team, and from the same school as someone to add. */
     const sameSchool = myRoster.filter((g) => !drop.has(g.id) && schoolmate(membership.league.poolLimit, g, Array.from(add.values())));
     /** Two of the gymnasts to add are from one school, so dropping someone can't fix it. */
@@ -267,7 +274,8 @@ export function RequestDialog({
                     </p>
                 )}
                 {addClash && <p className="tr-error">{addClash}</p>}
-                <FreeAgentPicker rostered={rostered} poolLimit={myPool} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
+                {fit && <p className="tr-fine rt-note">{ROUNDS_TRADES}</p>}
+                <FreeAgentPicker only={welcome} rostered={rostered} poolLimit={myPool} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
             </div>
             {step === 2 && (
                 <>
@@ -276,7 +284,7 @@ export function RequestDialog({
                             {mustDrop > 0
                                 ? `Pick ${mustDrop === 1 ? 'one gymnast' : `${mustDrop} gymnasts`} to drop.`
                                 : clash
-                                  ? `${clash} Drop ${sameSchool.map((g) => `${g.firstName} ${g.lastName}`).join(' and ')}.`
+                                  ? `${clash} ${sameSchool.length > 0 ? `Drop ${sameSchool.map(fullName).join(' and ')}.` : 'Pick someone else to drop.'}`
                                 : short
                                   ? `This would leave your team without ${short}. That’s only OK if there are none left in the draft pool.`
                                 : drop.size === 0
@@ -286,7 +294,7 @@ export function RequestDialog({
                     </div>
                     <ul className="tr-pick-list tr-pick-list--short" role="group" aria-label="Gymnasts to drop">
                         {sorted.map((g) => (
-                            <PickRow key={g.id} g={g} on={drop.has(g.id)} mark="box" verb="Drop" drop showPts onToggle={() => toggleDrop(g.id)} onOpen={stats.open} />
+                            <PickRow key={g.id} g={g} on={drop.has(g.id)} mark="box" verb="Drop" drop showPts spot={fit?.spot(g)} onToggle={() => toggleDrop(g.id)} onOpen={stats.open} />
                         ))}
                     </ul>
                     <TextField

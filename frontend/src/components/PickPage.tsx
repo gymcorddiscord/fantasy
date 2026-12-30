@@ -26,6 +26,10 @@ export interface PickGroup {
     options: PickOption[];
     /** In the empty search box of this tab, which always has one then. */
     search?: string;
+    /** Something else in this tab, in place of options. */
+    body?: ReactNode;
+    /** What `body` has picked counts for which tab opens first. */
+    picked?: boolean;
     /** The option with a line above it. Left out of a search. */
     line?: string | null;
 }
@@ -121,7 +125,7 @@ export function PickPage({
     useKeyboardRoom(page);
     const tabbed = groups.length > 1 && groups.every((g) => g.tab);
     // Opens on the first tab with something picked.
-    const [tab, setTab] = useState(() => (tabbed ? (groups.find((g) => g.options.some((o) => on.some((x) => x.value === o.value))) ?? groups[0]).tab : undefined));
+    const [tab, setTab] = useState(() => (tabbed ? (groups.find((g) => g.picked || g.options.some((o) => on.some((x) => x.value === o.value))) ?? groups[0]).tab : undefined));
     const here = tabbed ? groups.filter((g) => g.tab === tab) : groups;
     const long = here.reduce((n, g) => n + g.options.length, 0) >= SEARCH_FROM;
     const searchable = tabbed ? Boolean(here[0]?.search) || long : Boolean(hint) || long;
@@ -206,7 +210,8 @@ export function PickPage({
                         ))}
                     </fieldset>
                 ))}
-                {matches === 0 && <p className="pp__none">No match for “{query.trim()}”{none && `. ${none}`}</p>}
+                {here[0]?.body}
+                {matches === 0 && !here[0]?.body && <p className="pp__none">No match for “{query.trim()}”{none && `. ${none}`}</p>}
             </div>
             <div className="pp__foot">
                 {tags && on.length > 0 && (

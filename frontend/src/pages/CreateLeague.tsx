@@ -13,7 +13,7 @@ import {
 } from '../lib/discord';
 import { previewPost } from '../lib/discordPreview';
 import { useNoStrayClose } from '../lib/useNoStrayClose';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
 import { nameIdea, themeIdea } from '../lib/leagueIdeas';
@@ -56,26 +56,29 @@ import '../styles/groups.css';
 import '../styles/slow-draft.css';
 import { planSlowDraft, SlowDraftTime } from '../components/SlowDraftTime';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
-import { checkPool, PoolLimit, poolLabel, poolLimitReason, useDraftPool, teamsFitting, poolProblem } from '../lib/draftPool';
+import { checkPool, inPool, PoolLimit, poolLabel, poolLimitReason, useDraftPool, teamsFitting, poolProblem } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
 import { PitchField } from '../components/PitchField';
 import { supabase } from '../lib/supabase';
 import { MoreOptions } from '../components/MoreOptions';
 import { DEFAULT_PICK_SECONDS, PickTimeToggle } from '../components/PickTimeToggle';
 import { AskForMore, PoolLimitField } from '../components/PoolLimitField';
-import { DraftThemes, KindPicker } from '../components/EveryTeamField';
+import { KindPicker } from '../components/EveryTeamField';
 import { clashesWith, kindOf, teamsWithOneEach, useKinds } from '../lib/everyTeam';
+import { DraftThemesField, NOT_WITH_WHEEL, type DraftThemes } from '../components/DraftThemesField';
+import { RoundThemes } from '../components/RoundThemes';
+import { checkRounds, fitRounds, savedRounds, useThemeFacts, type Round } from '../lib/roundThemes';
 import { limitName, nameCount } from '../lib/names';
 import { USUAL_TEAMS } from '../lib/calendar';
 
 /** How a league drafts. The last one is any draft outside the site. */
 type Way = 'auto' | 'live' | 'slow' | 'own';
 /** One topic each, in this order. */
-type Page = 'draft' | 'wheel' | 'pool' | 'kind' | 'sides' | 'score' | 'every' | 'when' | 'trades' | 'waivers' | 'name' | 'team' | 'players' | 'check' | 'post';
+type Page = 'draft' | 'wheel' | 'pool' | 'kind' | 'sides' | 'score' | 'every' | 'rounds' | 'when' | 'trades' | 'waivers' | 'name' | 'team' | 'players' | 'check' | 'post';
 
 const TOPICS: { name: string; pages: Page[] }[] = [
     { name: 'Draft', pages: ['draft', 'wheel', 'pool'] },
-    { name: 'League', pages: ['kind', 'sides', 'score', 'every'] },
+    { name: 'League', pages: ['kind', 'sides', 'score', 'every', 'rounds'] },
     { name: 'Draft time', pages: ['when'] },
     { name: 'Trades', pages: ['trades', 'waivers'] },
     { name: 'Names', pages: ['name', 'team'] },
@@ -320,19 +323,27 @@ export function CreateLeague() {
     const [pickedWheel, setWheel] = useState<Wheel | null>(null);
     /** Only where people take turns. */
     const draftWheel = draftStyle === 'live' ? pickedWheel : null;
+    const [themeWay, setThemeWay] = useState<DraftThemes>('none');
+    const [rounds, setRounds] = useState<Round[]>([]);
+    /** Every round has its own theme. */
+    const byTheme = (themeWay === 'set' || themeWay === 'spun') && draftsOnSite;
+    /** A wheel picks them, which needs someone to spin it. */
+    const themesSpun = byTheme && themeWay === 'spun' && draftStyle === 'live';
     const [limiting, setLimiting] = useState(false);
-    const [oneEach, setOneEach] = useState(false);
-    const [kinds, setKinds] = useState<string[]>([]);
     /** Every team has one of each. Not with a wheel, or limits that already say who's on every team. */
-    const themed = oneEach && draftsOnSite && !draftWheel && !clashesWith(poolLimit);
-    const everyone = useDraftPool(null, limiting || poolLimit !== null || themed);
+    const noneOfEach = draftWheel ? NOT_WITH_WHEEL : clashesWith(poolLimit);
+    const oneEach = themeWay === 'each' && draftsOnSite && !noneOfEach;
+    const [kinds, setKinds] = useState<string[]>([]);
+    const everyone = useDraftPool(null, limiting || poolLimit !== null || byTheme || oneEach);
+    const facts = useThemeFacts(byTheme);
+    const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit]);
     const [pasting, setPasting] = useState(false);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: 0 });
 
     // A small draft pool has room for fewer teams, and so do bigger teams. Whatever sets the limit says so on its page.
     const fits = poolLimit && everyone && poolCheck.ok ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
-    const kindIds = useKinds(themed);
-    const kindTeams = themed && kinds.length > 0 && kindIds && everyone ? teamsWithOneEach(kinds, kindIds, everyone, poolLimit) : null;
+    const kindIds = useKinds(oneEach);
+    const kindTeams = oneEach && kinds.length > 0 && kindIds && everyone ? teamsWithOneEach(kinds, kindIds, everyone, poolLimit) : null;
     const room = Math.min(fits, kindTeams !== null && kindTeams >= 2 ? kindTeams : 50);
     const mostTeams = format === 'solo' ? room : room - (room % 2);
     // One player can have a Solo league to themselves, but a slow draft needs someone to take turns with.
@@ -341,7 +352,9 @@ export function CreateLeague() {
     const oneTeam = wantedTeams === 1;
     const teams = Math.min(wantedTeams, mostTeams);
     const poolSmall = mostTeams < 50 ? `No more than ${mostTeams} teams fit, because ${kindTeams !== null && kindTeams <= fits ? 'every team needs one of each on your list' : poolLimitReason(poolLimit)}.` : null;
-    const kindProblem = !themed ? null : kinds.length > rosterSize ? `Teams have ${rosterSize} gymnasts, so pick ${rosterSize} or fewer.` : kindTeams !== null && kindTeams < 2 ? 'There aren’t enough of these for two teams. Take one off, or let more gymnasts into your draft pool.' : null;
+    const kindProblem = !oneEach ? null : kinds.length > rosterSize ? `Teams have ${rosterSize} gymnasts, so pick ${rosterSize} or fewer.` : kindTeams !== null && kindTeams < 2 ? 'There aren’t enough of these for two teams. Take one off, or let more gymnasts into your draft pool.' : null;
+    const roundChecks = useMemo(() => (byTheme ? checkRounds(fitRounds(rounds, rosterSize), poolNow, facts, teams) : []), [byTheme, rounds, rosterSize, poolNow, facts, teams]);
+    const themed = byTheme ? savedRounds(rounds, rosterSize, draftWheel) : null;
 
     /** Do they have all their players? */
     const [hasPlayers, setHasPlayers] = useState(false);
@@ -408,7 +421,7 @@ export function CreateLeague() {
     const waiverOrderNow = WAIVER_PRIORITY_OPTIONS.find((o) => o.value === waiverPriority)!.label.split(':')[0];
     const injuryNow = !manualInjuryTrades ? 'no injury swaps' : seasonEndingOnly ? 'swaps for season-ending injuries' : 'injury swaps';
 
-    const shown: Partial<Record<Page, boolean>> = { wheel: draftStyle === 'live', sides: format !== 'solo', every: themed, waivers: isWaiver, players: canPost, post: posting };
+    const shown: Partial<Record<Page, boolean>> = { wheel: draftStyle === 'live', sides: format !== 'solo', every: oneEach, rounds: byTheme, waivers: isWaiver, players: canPost, post: posting };
     const topics = TOPICS.map((t) => ({ name: t.name === 'Draft time' && !draftsOnSite ? 'Your draft' : t.name, pages: t.pages.filter((p) => shown[p] !== false) })).filter((t) => t.pages.length > 0);
     const pages = topics.flatMap((t) => t.pages);
     const page = pages[Math.min(step, pages.length - 1)];
@@ -421,6 +434,7 @@ export function CreateLeague() {
         sides: format === 'versus' ? 'Who is on which side?' : 'Who plays with whom?',
         score: 'How do teams score?',
         every: 'What does every team need?',
+        rounds: themesSpun ? 'Pick the themes for the wheel' : 'Pick a theme for each round',
         when: WAYS[way].when,
         trades: 'How do rosters change after the draft?',
         waivers: 'How do waiver wire trades work?',
@@ -434,6 +448,7 @@ export function CreateLeague() {
     const pageOk = (p: Page): boolean => {
         if (p === 'pool' || p === 'score') return poolCheck.ok && !pasting;
         if (p === 'every') return kinds.length > 0 && !kindProblem;
+        if (p === 'rounds') return themed !== null && !roundChecks.some((c) => c.nobody || c.waiting);
         if (p === 'sides') return !sideError;
         if (p === 'when') return draftsOnSite ? !badDraftTime && slowFits : !linkError && !sheetTimeError;
         if (p === 'name') return leagueName.trim().length > 0;
@@ -442,7 +457,7 @@ export function CreateLeague() {
         return true;
     };
     /** The same page asks something else after another answer changes, so it counts as a new one. */
-    const topicKey = (p: Page) => (p === 'when' ? `when ${way}` : p === 'sides' ? `sides ${format}` : p);
+    const topicKey = (p: Page) => (p === 'when' ? `when ${way}` : p === 'sides' ? `sides ${format}` : p === 'rounds' ? `rounds ${rosterSize}` : p);
 
     // Each step starts at its top, not wherever the last one was scrolled to.
     useEffect(() => {
@@ -504,7 +519,9 @@ export function CreateLeague() {
                 placedBy,
                 slowDraft: slow,
                 draftWheel,
-                everyTeam: themed ? kinds : null
+                everyTeam: oneEach ? kinds : null,
+                roundThemes: themed,
+                themesSpun
             },
             hostPlaying ? 1 : 0,
             user?.displayName ?? '',
@@ -595,8 +612,10 @@ export function CreateLeague() {
                 placedBy,
                 maxTeams: teams,
                 slowDraft: slow,
-                everyTeam: themed ? kinds : null,
+                everyTeam: oneEach ? kinds : null,
                 draftWheel,
+                roundThemes: themed,
+                themesSpun,
                 side: picksOwnSide ? mySide : null,
                 savedLeague
             });
@@ -708,11 +727,12 @@ export function CreateLeague() {
         setPickSeconds(DEFAULT_PICK_SECONDS);
         setPickSecondsSaved(true);
         setPoolLimit(null);
-        setOneEach(false);
         setKinds([]);
         setPasting(false);
         setHardMode(false);
         setWheel(null);
+        setThemeWay('none');
+        setRounds([]);
         setTradeMode('waiver');
         setManualInjuryTrades(false);
         setSeasonEndingOnly(false);
@@ -767,6 +787,7 @@ export function CreateLeague() {
         },
         { page: 'score', label: 'Scoring', says: [`${rosterSize} gymnasts, ${upCount} up, ${countScore} count`] },
         { page: 'every', label: 'Every team has', says: [kinds.map((id) => kindOf(id).name).join(', ')] },
+        { page: 'rounds', label: 'Themes', says: [themesSpun ? 'A wheel picks each round’s theme' : 'One for each round'] },
         {
             page: 'when',
             label: draftsOnSite ? 'Draft time' : 'Your draft',
@@ -785,7 +806,7 @@ export function CreateLeague() {
             label: 'Waivers',
             says: [`${waiverDayLabel(waiverProcessDay).split(',')[0]}s, from Week ${waiverStartWeek}`, `${waiverOrderNow} order${tradeMode === 'waiver' ? `, ${injuryNow}` : ''}`]
         },
-        { page: 'name', label: 'Name', says: [leagueName.trim(), themeText.trim() ? `Theme: ${themeText.trim()}` : 'No theme'] },
+        { page: 'name', label: 'Name', says: [leagueName.trim(), themeText.trim() ? `Theme: ${themeText.trim()}` : byTheme ? '' : 'No theme'] },
         { page: 'team', label: 'Your team', says: [hostPlaying ? teamName.trim() : 'You’re not playing'] },
         {
             page: 'players',
@@ -968,12 +989,20 @@ export function CreateLeague() {
                         {page === 'pool' && (
                             <PoolLimitField flat onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={draftsOnSite} onPending={setPasting} />
                         )}
-                        {page === 'pool' && draftsOnSite && !draftWheel && (
-                            <MoreOptions title="Draft themes" current={oneEach ? (clashesWith(poolLimit) ?? 'One of each') : 'None'} alert={oneEach && !themed}>
-                                <DraftThemes later on={oneEach} onChange={setOneEach} blocked={clashesWith(poolLimit)} />
-                            </MoreOptions>
+                        {page === 'pool' && draftsOnSite && (
+                            <DraftThemesField value={themeWay === 'spun' && !themesSpun ? 'set' : themeWay} onChange={setThemeWay} canSpin={draftStyle === 'live'} blocked={noneOfEach} alert={themeWay === 'each' && noneOfEach ? noneOfEach : undefined}>
+                                <p className="cl-deadline">{themeWay === 'each' ? 'You’ll pick the kinds in a later step.' : 'You’ll pick the themes after you set how many gymnasts are on a team.'}</p>
+                            </DraftThemesField>
                         )}
                         {page === 'pool' && <AskForMore />}
+
+                        {page === 'rounds' && (
+                            <>
+                                <p className="cl-deadline">Pick a theme for at least one round. Rounds without one are open to anyone.</p>
+                                <RoundThemes value={rounds} onChange={setRounds} size={rosterSize} teams={teams} wheel={draftWheel} spun={themesSpun} pool={poolNow} facts={facts} />
+                                <Text size="caption" tone="secondary">Trades follow the themes too. You can change the themes until the draft starts.</Text>
+                            </>
+                        )}
 
                         {page === 'every' && <KindPicker value={kinds} onChange={setKinds} rosterSize={rosterSize} problem={kindProblem} teams={kindTeams !== null && kindTeams < 50 ? kindTeams : null} />}
 

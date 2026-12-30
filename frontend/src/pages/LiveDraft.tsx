@@ -54,7 +54,9 @@ import { DraftReport } from '../components/DraftReport';
 import { points, PotentialChoice, ScoringPotential, SidePotential, SideTeam, usePotentialChoice } from '../components/ScoringPotential';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { TeamBadge } from '../components/TeamBadge';
-import { gymnastItem, MiniWheel, schoolItem, SpinWheel } from '../components/SpinWheel';
+import { RoundsSheet, ThemeLine } from '../components/DraftRounds';
+import { gymnastItem, MiniWheel, schoolItem, SpinWheel, themeItem } from '../components/SpinWheel';
+import { fitRounds, listless, openTo, roundName, roundOf, rowsLeft, themeAt, unspun, useRoundInfo, useRounds, wheelAt, type Round } from '../lib/roundThemes';
 import { SpecLinkDialog, WATCHED_NOTE } from '../components/SpecLink';
 import { Switch } from '../components/Switch';
 import { EventAverages } from '../components/EventAverages';
@@ -112,6 +114,8 @@ function loadSaved(key: string, fresh: DraftState): DraftState {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as DraftState | null;
         if (!saved || saved.v !== 1 || saved.phase === 'lobby') return fresh;
+        // The host changed the themes since, so the rounds in it aren't this league's any more.
+        if (JSON.stringify([saved.themes ?? null, saved.themesSpun ?? false]) !== JSON.stringify([fresh.themes ?? null, fresh.themesSpun ?? false])) return fresh;
         // Names and colors may have changed since.
         const s = { ...saved, teams: saved.teams.map((t) => fresh.teams.find((f) => f.id === t.id) ?? t) };
         // Coming back to a draft in progress: wait for the player instead of racing through missed turns.
@@ -231,6 +235,9 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                     rounds: m?.league.rosterSize ?? 20,
                     seconds: 60,
                     wheel: m?.league.draftWheel ?? null,
+                    themes: m?.league.roundThemes ? fitRounds(m.league.roundThemes, m.league.rosterSize) : null,
+                    themesSpun: m?.league.themesSpun ?? false,
+                    themeOrder: [],
                     picks: [],
                     endsAt: null,
                     pausedMs: null,
@@ -269,6 +276,8 @@ export function PracticeLiveDraft() {
 function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMembership }) {
     const toast = useToast();
     const hidden = useMemo(() => onOtherTeams(setup.myPool), [setup.myPool]);
+    const { draftWheel, themesSpun } = membership.league;
+    const themes = useRounds(membership.league);
     const draft = useSharedDraft({
         leagueId: membership.leagueId,
         myTeamId: setup.myTeamId,
@@ -276,6 +285,7 @@ function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMe
         initialList: setup.savedList,
         hidden,
         grouped: membership.league.format !== 'solo',
+        league: useMemo(() => ({ draftWheel, themes, themesSpun }), [draftWheel, themes, themesSpun]),
         onError: useCallback((message: string) => toast(message, 'warning'), [toast])
     });
     // The league now has rosters, so the header's tabs change.
@@ -332,9 +342,10 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
     const onClock = live ? teamForPick(s, n) : null;
 
     const poolLimit = setup.membership?.league.poolLimit ?? null;
-    /** Everyone this team can't get: drafted, or from a school it already has when the league allows one of each. */
+    const info = useRoundInfo(setup.membership?.leagueId, Boolean(s.themes));
+    /** Everyone this team can't get: drafted, from a school it already has when the league allows one of each, or someone who doesn't fit the round. */
     const offLimits = useCallback(
-        (teamId: number, picks: DraftPick[]) => {
+        (teamId: number, picks: DraftPick[], order: number[] = s.themeOrder ?? []) => {
             const gone = new Set(picks.map((p) => p.gymnastId));
             const ids = new Set(picks.flatMap((p) => (p.teamId === teamId ? p.gymnastId : [])));
             const team = pool.filter((g) => ids.has(g.id));
@@ -342,9 +353,13 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
             if (teamId === myTeamId) for (const id of onOtherTeams(myPool)) gone.add(id);
             const rule = everyTeam && ruleFor(everyTeam, pool, picks, s.teams, teamId, s.rounds);
             if (rule) for (const g of pool) if (!rule.ok(g.id)) gone.add(g.id);
+            const theme = themeAt({ ...s, themeOrder: order }, roundOf(s, picks.length))?.t;
+            const fits = theme && openTo(theme, info?.fits ?? null, pool.filter((g) => !gone.has(g.id)));
+            if (fits) for (const g of pool) if (!fits.has(g.id)) gone.add(g.id);
             return gone;
         },
-        [pool, poolLimit, myPool, myTeamId, everyTeam, s.teams, s.rounds]
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [pool, poolLimit, myPool, myTeamId, s.themes, s.themeOrder, s.teams, s.rounds, info, everyTeam]
     );
 
     /** Who the site would pick for a team right now. Practice teams vary a little so drafts don't all look alike. */
@@ -359,14 +374,20 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
 
     /** This turn's spin, for a team that's about to pick. The one it has already counts. */
     const spinFor = useCallback(
-        (teamId: number, at: number, picks: DraftPick[]) => {
-            if (!s.wheel) return null;
+        (teamId: number, at: number, picks: DraftPick[], order?: number[]) => {
+            const wheel = wheelAt({ ...s, themeOrder: order ?? s.themeOrder }, at);
+            if (!wheel) return null;
             if (s.spin?.n === at) return s.spin;
-            const gone = offLimits(teamId, picks);
-            return practiceSpin(s.wheel, at, teamId, pool.filter((g) => !gone.has(g.id)));
+            const gone = offLimits(teamId, picks, order);
+            return practiceSpin(wheel, at, teamId, pool.filter((g) => !gone.has(g.id)));
         },
-        [s.wheel, s.spin, offLimits, pool]
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [s.wheel, s.spin, s.themes, s.themeOrder, s.teams, offLimits, pool]
     );
+    const drawTheme = (order: number[]) => {
+        const left = rowsLeft({ ...s, themeOrder: order });
+        return left[Math.floor(Math.random() * left.length)];
+    };
     /** Everyone a team can't get this turn, with everyone outside the school it spun. */
     const goneAfter = (spin: ReturnType<typeof spinFor>, gone: Set<number>) => (spin ? new Set([...gone, ...pool.flatMap((g) => (g.team.id === spin.schoolId ? [] : g.id))]) : gone);
 
@@ -375,29 +396,33 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
         if (!live || s.endsAt == null || !onClock) return;
         const mine = onClock.id === myTeamId;
         const wait = !mine ? 1400 + Math.random() * 1200 : s.autopick ? 900 : s.endsAt - Date.now();
+        // Everyone watches a spin before the site goes on: the round's theme, or a gymnast.
+        const watch = !(mine && !s.autopick) && (s.themeSpin?.n === n || (s.spin?.gymnastId != null && s.spin.n === n - 1));
         const id = window.setTimeout(() => {
+            if (unspun(s, n)) return dispatch({ type: 'theme', row: drawTheme(s.themeOrder ?? []), at: Date.now() });
             const spin = spinFor(onClock.id, n, s.picks);
             if (spin?.gymnastId != null) return dispatch({ type: 'spin', spin, auto: mine, at: Date.now() });
             const g = autoChoice(onClock.id, goneAfter(spin, offLimits(onClock.id, s.picks)), s.list);
             if (g != null) dispatch({ type: 'pick', n, gymnastId: g, auto: mine, at: Date.now() });
-            // On a gymnast wheel, everyone watches the last spin first.
-        }, Math.max(0, wait + (s.wheel === 'gymnast' && !(mine && !s.autopick) && s.spin?.n === n - 1 ? TURN_MS + LANDED_MS : 0)));
+        }, Math.max(0, wait + (watch ? TURN_MS + LANDED_MS : 0)));
         return () => window.clearTimeout(id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
         // The list is read when the timer is set, so changing it resets only the wait that's left.
-    }, [live, s.endsAt, onClock, myTeamId, s.autopick, s.picks, s.list, n, autoChoice, offLimits, spinFor]);
+    }, [live, s.endsAt, onClock, myTeamId, s.autopick, s.picks, s.list, s.themeOrder, n, autoChoice, offLimits, spinFor]);
 
     function skipAhead() {
         const picks: DraftPick[] = [];
+        const order = [...(s.themeOrder ?? [])];
         for (let i = n; i < totalPicks(s); i++) {
             const t = teamForPick(s, i);
             if (t.id === myTeamId && !s.autopick) break;
-            const spin = spinFor(t.id, i, [...s.picks, ...picks]);
-            const g = spin?.gymnastId ?? autoChoice(t.id, goneAfter(spin, offLimits(t.id, [...s.picks, ...picks])), s.list);
+            if (unspun({ ...s, themeOrder: order }, i)) order.push(drawTheme(order));
+            const spin = spinFor(t.id, i, [...s.picks, ...picks], order);
+            const g = spin?.gymnastId ?? autoChoice(t.id, goneAfter(spin, offLimits(t.id, [...s.picks, ...picks], order)), s.list);
             if (g == null) break;
             picks.push({ teamId: t.id, gymnastId: g, auto: t.id === myTeamId });
         }
-        dispatch({ type: 'pickMany', picks, at: Date.now() });
+        dispatch({ type: 'pickMany', picks, themeOrder: order, at: Date.now() });
     }
 
     const draft: PracticeControls = {
@@ -413,6 +438,7 @@ function PracticeDraft({ setup, saveKey }: { setup: Setup; saveKey: string }) {
             dispatch({ type: 'pick', n, gymnastId, auto: false, at: Date.now() });
             return true;
         },
+        spinTheme: () => unspun(s, n) && dispatch({ type: 'theme', row: drawTheme(s.themeOrder ?? []), at: Date.now() }),
         spin: () => {
             const spin = spinFor(myTeamId, n, s.picks);
             if (spin) dispatch({ type: 'spin', spin, auto: false, at: Date.now() });
@@ -441,14 +467,24 @@ function ruleFor(everyTeam: EveryTeam, pool: Gymnast[], picks: DraftPick[], team
 function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | PracticeControls }) {
     const { membership, pool, myPool, myTeamId, upCount, countScore, everyTeam } = setup;
     const { practice, busy } = draft;
-    const wheel = draft.s.wheel ?? null;
     /** The spin everyone is watching. On a school wheel only until that team has picked. */
-    const show = useSpinShow(draft.s.spin, wheel === 'gymnast' || draft.s.spin?.n === draft.s.picks.length);
+    const show = useSpinShow(draft.s.spin, draft.s.spin?.gymnastId != null || draft.s.spin?.n === draft.s.picks.length);
     /** A gymnast wheel picks right away, so the page stays at that turn until the wheel has stopped. */
     const s = useMemo(
-        (): DraftState => (show && wheel === 'gymnast' ? { ...draft.s, phase: 'live', picks: draft.s.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : draft.s),
-        [draft.s, show, wheel]
+        (): DraftState => (show?.spin.gymnastId != null ? { ...draft.s, phase: 'live', picks: draft.s.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : draft.s),
+        [draft.s, show]
     );
+    const wheel = wheelAt(s, s.picks.length);
+    /** The spin for this round's theme, before anyone in the round spins or picks. */
+    const themeShow = useSpinShow(draft.s.themeSpin, !show && draft.s.themeSpin?.n === draft.s.picks.length);
+    /** Someone has to spin for the round's theme, or everyone is watching it turn. */
+    const themeUp = s.phase === 'live' && (unspun(s, s.picks.length) || Boolean(themeShow));
+    /** This round's theme, once the wheel has stopped. */
+    const theme = s.phase === 'live' && !(themeShow && !themeShow.landed) ? themeAt(s, roundOf(s, s.picks.length)) : null;
+    const info = useRoundInfo(membership?.leagueId, Boolean(s.themes), s.themes?.some((r) => r.t?.includes('injured')) ? roundOf(s, s.picks.length) : 0); // Only who's injured changes during a draft.
+    const [roundsOpen, setRoundsOpen] = useState(false);
+    /** A theme they tapped in the list of rounds, or 'all'. Otherwise the draft pool shows who fits the round that's on. */
+    const [looking, setLooking] = useState<Round | 'all' | null>(null);
     const { user } = useAuth();
     const toast = useToast();
     const statsHidden = useStatsHidden();
@@ -460,7 +496,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     /** On a computer the draft list or a team stays open beside the draft pool. */
     const [chosenSide, setSide] = useState<'list' | 'teams'>('list');
     // On a gymnast wheel there's nothing to choose, so nobody needs a draft list.
-    const side = wheel === 'gymnast' ? 'teams' : chosenSide;
+    const noList = listless(s);
+    const side = noList ? 'teams' : chosenSide;
     const timeLeft = useDraftTimeLeft(s);
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
@@ -513,13 +550,15 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const until = live ? picksUntil(s, myTeamId) : null;
     /** The school whoever is up has spun, once the wheel has stopped. */
     const spun = wheel === 'school' && live && s.spin?.n === n && (!show || show.landed) ? s.spin : null;
-    const mySchool = myTurn && spun ? pool.find((g) => g.team.id === spun.schoolId)?.team ?? null : null;
+    const mySchool = myTurn && spun && !themeUp ? pool.find((g) => g.team.id === spun.schoolId)?.team ?? null : null;
     /** Who the wheel landed on, while it shows her. */
     const won = wheel === 'gymnast' && show?.landed ? pool.find((g) => g.id === show.spin.gymnastId) : undefined;
     /** Your turn, and you haven't spun yet or are watching it turn. */
-    const mySpin = Boolean(wheel) && myTurn && !paused && !s.autopick && !(mySchool && !show);
+    const mySpin = Boolean(wheel) && !themeUp && myTurn && !paused && !s.autopick && !(mySchool && !show);
+    /** You're first in this round, and its theme hasn't been spun. */
+    const myThemeSpin = themeUp && myTurn && !paused && !s.autopick;
     /** You can pick someone now. On a wheelie draft, that's after your spin. */
-    const picking = myTurn && !paused && (!wheel || (mySchool !== null && !show));
+    const picking = myTurn && !paused && !themeUp && (!wheel || (mySchool !== null && !show));
     const isHost = !membership || withHostOverride(membership.id, membership.league.commissionerId === user?.id || user?.role === 'admin');
 
     /** The two sides of a Versus league, yours first. */
@@ -585,19 +624,20 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     useEffect(() => {
         const now = myTurn && !paused;
         if (now && announced.current !== n && !s.autopick) {
+            setLooking(null);
             // You can pick from your draft list too, so don't take it away mid-drag.
-            setTab((t) => (t === 'list' && !wheel ? t : 'pick'));
+            setTab((t) => (t === 'list' && !wheel && !themeUp ? t : 'pick'));
             sound.play();
             navigator.vibrate?.(200);
         }
         announced.current = now ? n : null;
         if (!now) return;
         const title = document.title;
-        document.title = `Your ${wheel ? 'spin' : 'pick'}! · Gymcord`;
+        document.title = `Your ${wheel || themeUp ? 'spin' : 'pick'}! · Gymcord`;
         return () => {
             document.title = title;
         };
-    }, [myTurn, n, paused, s.autopick, sound.play, wheel]);
+    }, [myTurn, n, paused, s.autopick, sound.play, wheel, themeUp]);
 
     /** She's on the team as soon as the wheel stops, while the page is still at her turn. */
     const teamPicks = show?.landed ? draft.s.picks : s.picks;
@@ -629,8 +669,22 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         if (!wheel) return [];
         const others = onOtherTeams(myPool);
         const mine = s.picks.flatMap((p) => (p.teamId === myTeamId ? byId.get(p.gymnastId) ?? [] : []));
-        return onWheel(pool.filter((g) => !taken.has(g.id) && !others.has(g.id) && !schoolmate(poolLimit, g, mine)));
-    }, [wheel, pool, myPool, taken, poolLimit, s.picks, myTeamId, byId]);
+        const free = pool.filter((g) => !taken.has(g.id) && !others.has(g.id) && !schoolmate(poolLimit, g, mine));
+        const fits = openTo(theme?.t, info?.fits ?? null, free);
+        return onWheel(fits ? free.filter((g) => fits.has(g.id)) : free);
+    }, [wheel, pool, myPool, taken, poolLimit, s.picks, myTeamId, byId, theme, info]);
+    /** Everyone you can pick in this round, or null for anyone: no theme, or nobody who fits is left for you. */
+    const roundFits = useMemo(() => {
+        if (!theme?.t) return null;
+        const others = onOtherTeams(myPool);
+        const mine = s.picks.flatMap((p) => (p.teamId === myTeamId ? byId.get(p.gymnastId) ?? [] : []));
+        return openTo(theme.t, info?.fits ?? null, pool.filter((g) => !taken.has(g.id) && !others.has(g.id) && !schoolmate(poolLimit, g, mine)));
+    }, [theme, info, pool, myPool, taken, poolLimit, s.picks, myTeamId, byId]);
+    const themeItems = useMemo(() => {
+        const rows = themeShow ? themeShow.spin.options : rowsLeft(s);
+        return themeUp ? rows.map((i) => themeItem(i, roundName(s.themes?.[i]))) : [];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [themeUp, themeShow?.spin.n, s.themes, s.themeOrder]);
     const wheelItems = useMemo(() => {
         if (wheel === 'gymnast') {
             // Someone else's wheel can have her on it when yours doesn't, in a league with one gymnast per school.
@@ -725,6 +779,10 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     async function pick(g: Gymnast) {
         if (mySchool && g.team.id !== mySchool.id) {
             toast(`The wheel landed on ${mySchool.shortName}. Pick someone from there.`, 'warning');
+            return;
+        }
+        if (roundFits && !roundFits.has(g.id)) {
+            toast(`${g.firstName} ${g.lastName} doesn’t fit this round’s theme: ${roundName(theme)}`, 'warning');
             return;
         }
         const clash = onClock && schoolClash(poolLimit, rosterOf(onClock.id), [g]);
@@ -866,6 +924,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }
 
     const last = n > 0 ? s.picks[n - 1] : null;
+    const lastWheel = n > 0 ? wheelAt(s, n - 1) : null;
     const lastG = last && byId.get(last.gymnastId);
     const lastTeam = last && teamById.get(last.teamId);
     const lastLine =
@@ -876,10 +935,10 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                 <span key={n} className={`ld-news${newPick && last.teamId === myTeamId ? ' ld-settle' : ''}`}>
                     <TeamBadge color1={lastTeam.color1} color2={lastTeam.color2} size="sm" />
                     {last.teamId === myTeamId ? (
-                        <span>{wheel === 'gymnast' ? 'You got' : 'You just picked'}</span>
+                        <span>{lastWheel === 'gymnast' ? 'You got' : 'You just picked'}</span>
                     ) : (
                         <>
-                            <span className="ld-news__who">{lastTeam.name}</span> <span>{wheel === 'gymnast' || (last.auto && !practice) ? 'got' : 'picked'}</span>
+                            <span className="ld-news__who">{lastTeam.name}</span> <span>{lastWheel === 'gymnast' || (last.auto && !practice) ? 'got' : 'picked'}</span>
                         </>
                     )}
                     <SchoolLogo team={lastG.team} size={18} />
@@ -914,6 +973,15 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             )}
         </span>
     );
+    /** Someone else is spinning for the round's theme. */
+    const themeNews = onClock && (
+        <span className="ld-news">
+            <TeamBadge color1={onClock.color1} color2={onClock.color2} size="sm" />
+            <span className="ld-news__who">{onClock.name}</span>
+            <span>{themeShow?.landed ? 'spun' : 'is spinning for the theme'}</span>
+            {themeShow?.landed ? <strong>{roundName(theme)}</strong> : <MiniWheel />}
+        </span>
+    );
     const boardButton = beside && !prep && (
         <button type="button" className={`ld-boardbtn${tab === 'board' ? ' on' : ''}`} aria-pressed={tab === 'board'} onClick={() => openTab(tab === 'board' ? 'pick' : 'board')}>
             <DraftIcon name="board" />
@@ -924,7 +992,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const askBar = ask && {
         undo: {
             title: 'Undo the last pick?',
-            text: `${lastName} goes back to the draft pool. The draft pauses, and ${last?.teamId === myTeamId ? 'you pick' : `${lastTeam?.name ?? 'the team'} picks`} again${wheel ? ' from the same school' : ''}.`,
+            text: `${lastName} goes back to the draft pool. The draft pauses, and ${last?.teamId === myTeamId ? 'you pick' : `${lastTeam?.name ?? 'the team'} picks`} again${s.spin?.n === n - 1 ? ' from the same school' : ''}.`,
             no: 'Keep the pick',
             yes: 'Undo the pick',
             go: draft.undo
@@ -955,7 +1023,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     // Your top choice who's still free, ready to draft without looking for her.
     const nextUp =
         picking && !s.autopick && !draft.offline && !(beside && tab === 'pick' && side === 'list')
-            ? byId.get(myOpenList.find((id) => (!mySchool || byId.get(id)?.team.id === mySchool.id) && (!myRule || myRule.ok(id))) ?? -1)
+            ? byId.get(myOpenList.find((id) => (!mySchool || byId.get(id)?.team.id === mySchool.id) && (!myRule || myRule.ok(id)) && (!roundFits || roundFits.has(id))) ?? -1)
             : undefined;
     const turnLine = prep
         ? 'Your draft list'
@@ -964,7 +1032,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         : won
           ? `${won.firstName} ${won.lastName}`
         : myTurn
-          ? mySchool ? `You spun ${mySchool.shortName}` : wheel ? 'Your spin' : 'Your pick'
+          ? themeUp ? (themeShow?.landed ? roundName(theme) : 'Spin for the theme') : mySchool ? `You spun ${mySchool.shortName}` : wheel ? 'Your spin' : 'Your pick'
           : !playing
             ? `${onClock?.name} is up`
           : until == null
@@ -974,6 +1042,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
               : `You're up in ${until} picks`;
     /** Green on your turn, and yellow right before it. */
     const turnClass = paused || prep ? '' : myTurn ? ' ld-top--you' : playing && until === 1 ? ' ld-top--next' : '';
+    const leftThere = roundFits ? 'Pick someone there who fits the theme' : 'Pick anyone who’s left there';
     const newsLine = draft.offline
         ? 'Connection lost. Trying again.'
         : prep
@@ -982,16 +1051,20 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
           ? s.teams.length === 1 ? 'The draft paused itself while you were away. Tap Resume to keep going.' : `The draft paused itself, so nobody misses a turn. ${isHost || playing ? "Tap Resume when everyone's back." : ''}`
         : won
           ? myTurn ? 'Added to your team' : `Added to ${onClock?.name}’s team`
+        : themeUp && !paused && !myTurn && themeShow
+          ? themeNews
         : wheel && !myTurn && !paused && onClock && s.spin?.n === n
           ? spinLine
         : myTurn && paused
           ? "You're next when it resumes"
           : s.autopick
             ? wheel === 'gymnast' ? 'The site spins for you.' : 'Autopick is on.'
+            : myThemeSpin
+              ? themeShow ? (themeShow.landed ? `This is the theme of round ${roundOf(s, n) + 1}` : 'Here it goes') : 'You’re first in this round'
             : mySpin
-              ? show && !mySchool ? 'Here it goes' : mySchool ? 'Pick anyone who’s left there' : `${wheelItems.length} ${wheel === 'school' ? 'school' : 'gymnast'}${wheelItems.length === 1 ? '' : 's'} left on the wheel`
+              ? show && !mySchool ? 'Here it goes' : mySchool ? leftThere : `${wheelItems.length} ${wheel === 'school' ? 'school' : 'gymnast'}${wheelItems.length === 1 ? '' : 's'} left on the wheel`
             : mySchool
-              ? 'Pick anyone who’s left there'
+              ? leftThere
             : lastLine ?? (myTurn ? 'Tap Draft beside a gymnast' : practice ? 'The other teams pick on their own.' : s.slow && onClock ? `${onClock.name} ${wheel ? 'hasn’t spun yet' : 'is picking now'}.` : 'The draft is on.');
     const onList = selected ? s.list.includes(selected.id) : false;
 
@@ -1012,12 +1085,16 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             </span>
         </div>
     );
-    const schoolPool = mySchool ? pool.filter((g) => g.team.id === mySchool.id) : pool;
+    /** The theme the draft pool is showing. On your turn it's always this round's. */
+    const shownTheme = picking ? theme : looking === 'all' ? null : looking ?? theme;
+    const shownFits = shownTheme?.t ? (shownTheme === theme ? roundFits : info?.fits.get(shownTheme.t) ?? null) : null;
+    const themePool = shownFits ? pool.filter((g) => shownFits.has(g.id) || taken.has(g.id)) : pool;
+    const schoolPool = mySchool ? themePool.filter((g) => g.team.id === mySchool.id) : themePool;
     const picker = (
         <FreeAgentPicker
             // A new school starts with no search or filters, or they could hide everyone there.
-            key={picking && mySchool ? `spun-${n}` : 'all'}
-            pool={picking && mySchool ? schoolPool : pool}
+            key={picking && mySchool ? `spun-${n}` : picking && roundFits ? `round-${roundOf(s, n)}` : 'all'}
+            pool={picking && mySchool ? schoolPool : themePool}
             poolLimit={myPool}
             only={onlyThese}
             held={myRule ? (g) => !myRule.ok(g.id) : undefined}
@@ -1025,7 +1102,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             drafts
             draftList={listIds}
             drafting={picking && !s.autopick}
-            onSave={playing && wheel !== 'gymnast' ? toggleList : undefined}
+            onSave={playing && !noList ? toggleList : undefined}
             rostered={taken}
             draftedBy={draftedBy}
             myTeam={myPicks}
@@ -1064,12 +1141,15 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                 draft.setList([...s.list, ...gymcordRanked.filter((id) => !have.has(id) && !taken.has(id))]);
             }}
             onPick={picking ? setSelected : undefined}
+            fits={roundFits}
+            themed={Boolean(s.themes)}
             onOpen={setSheet}
         />
     );
 
     /** The clock waits while your wheel turns. */
-    const clock = show && myTurn && s.endsAt != null ? { endsAt: null, pausedMs: s.endsAt - (show.from + TURN_MS + LANDED_MS) } : s;
+    const turning = show ?? themeShow;
+    const clock = turning && myTurn && s.endsAt != null ? { endsAt: null, pausedMs: s.endsAt - (turning.from + TURN_MS + LANDED_MS) } : s;
     // Her stats, with the clock and the same buttons as the bar, so a turn isn't missed while reading.
     const sheetPick = sheet && s.picks.find((p) => p.gymnastId === sheet.id);
     const sheetListed = sheet ? s.list.includes(sheet.id) : false;
@@ -1087,12 +1167,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             actions={
                 sheetPick ? (
                     <span className="ld-sheetnote">{sheetPick.teamId === myTeamId ? 'On your team' : `Drafted by ${teamById.get(sheetPick.teamId)?.name}`}</span>
-                ) : playing && wheel !== 'gymnast' ? (
+                ) : playing && !noList ? (
                     <>
                         <Button variant={myTurn || sheetListed ? 'secondary' : 'primary'} onClick={() => toggleList(sheet)}>
                             {sheetListed ? 'Take off draft list' : 'Add to draft list'}
                         </Button>
-                        {myTurn && (!wheel || (picking && sheet.team.id === mySchool?.id)) && (
+                        {myTurn && !themeUp && (!roundFits || roundFits.has(sheet.id)) && (!wheel || (picking && sheet.team.id === mySchool?.id)) && (
                             <Button className="ld-arm" disabled={paused || busy} onClick={() => pick(sheet)}>
                                 Draft {sheet.lastName}
                             </Button>
@@ -1106,16 +1186,18 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     // On a computer the draft list and team have their own tabs above their column, and the board opens from the turn card.
     const tabs = (beside ? BESIDE_TABS : TABS)
         .filter((t) => (prep ? t.value === 'pick' || t.value === 'list' : playing || t.value !== 'list'))
-        .filter((t) => wheel !== 'gymnast' || t.value !== 'list')
-        .map((t) => ((wheel === 'gymnast' || mySpin) && t.value === 'pick' && !prep ? { ...t, label: 'Wheel', icon: <DraftIcon name="wheel" /> } : t));
+        .filter((t) => !noList || t.value !== 'list')
+        .map((t) => ((wheel === 'gymnast' || mySpin || myThemeSpin) && t.value === 'pick' && !prep ? { ...t, label: 'Wheel', icon: <DraftIcon name="wheel" /> } : t));
     const teamCounts = (tab === 'teams' || (beside && tab !== 'board' && side === 'teams')) && !(sides.length > 1 && teamsView === 'side');
     const listCount = myOpenList.length;
     /** A gymnast wheel is there for everyone, all the time. A school wheel only on your turn, so you can look through the draft pool before it. */
-    const wheelUp = !prep && (wheel === 'gymnast' || mySpin);
+    const wheelUp = !prep && !themeUp && (wheel === 'gymnast' || mySpin);
+    const themeWheelUp = !prep && myThemeSpin;
     const panels = (
         <>
             {/* Kept mounted so a search isn't lost when you check another tab. */}
             <div hidden={tab !== 'pick'}>
+                {themeWheelUp && <SpinWheel key={`theme-${roundOf(s, n)}`} items={themeItems} kind="themes" show={themeShow} busy={busy} onSpin={draft.spinTheme} />}
                 {wheelUp && (
                     <>
                         <SpinWheel items={wheelItems} kind={wheel === 'school' ? 'schools' : 'gymnasts'} show={show} busy={busy} onSpin={mySpin ? draft.spin : undefined} />
@@ -1132,7 +1214,25 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                     </>
                 )}
                 {needLine}
-                <div hidden={wheelUp && !browsing}>{picker}</div>
+                <div hidden={(wheelUp && !browsing) || themeWheelUp}>
+                    {!picking && theme && (shownFits ? (
+                        <p className="rt-showing">
+                            <span>Showing who fits: {roundName(shownTheme)}</span>
+                            <button type="button" className="dl-link" onClick={() => setLooking('all')}>
+                                Show everyone
+                            </button>
+                        </p>
+                    ) : looking === 'all' && roundFits ? (
+                        <p className="rt-showing">
+                            <span>Showing everyone</span>
+                            <button type="button" className="dl-link" onClick={() => setLooking(null)}>
+                                Show this round
+                            </button>
+                        </p>
+                    ) : null)}
+                    {picking && theme?.t && !roundFits && info && <p className="rt-showing">Nobody left fits this round’s theme, so you can pick anyone.</p>}
+                    {picker}
+                </div>
             </div>
             {tab === 'board' && boardView}
             {!beside && tab === 'list' && listPanel}
@@ -1169,7 +1269,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             <span>Pause</span>
                         </button>
                     )}
-                    {isHost && !prep && wheel !== 'gymnast' && (
+                    {isHost && !prep && (n > 0 ? lastWheel : wheel) !== 'gymnast' && (
                         <button type="button" className="tr-text-btn ld-tool" aria-label="Undo last pick" title="Undo last pick" disabled={busy || n === 0} onClick={() => askFirst({ kind: 'undo' })}>
                             <DraftIcon name="undo" size={18} />
                             <span>Undo last pick</span>
@@ -1228,6 +1328,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                                 <TurnClock endsAt={clock.endsAt} pausedMs={clock.pausedMs} seconds={s.seconds} mine={myTurn} slow={s.slow} />
                             )}
                         </div>
+                        {theme && !prep && !themeUp && <ThemeLine s={s} round={roundOf(s, n)} onOpen={() => setRoundsOpen(true)} />}
                         {nextUp && (
                             <div className="ld-nextup">
                                 <span className="tr-g__mark tr-g__mark--listed">
@@ -1383,6 +1484,20 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                 </div>
             )}
             {sheetEl}
+            {roundsOpen && (
+                <RoundsSheet
+                    s={s}
+                    round={prep ? null : roundOf(s, n)}
+                    pick={(r) => byId.get(s.picks.find((p, i) => p.teamId === myTeamId && roundOf(s, i) === r)?.gymnastId ?? 0)}
+                    listed={playing && info && s.list.length > 0 ? (r) => (s.wheel && (r.w ?? s.wheel) === 'gymnast' ? null : r.t ? myOpenList.filter((id) => info.fits.get(r.t!)?.has(id)).length : myOpenList.length) : undefined}
+                    onShow={(r) => {
+                        setLooking(r.t ? r : 'all');
+                        setRoundsOpen(false);
+                        setTab('pick');
+                    }}
+                    onClose={() => setRoundsOpen(false)}
+                />
+            )}
             {specLink && membership && <SpecLinkDialog leagueId={membership.leagueId} name={membership.league.name} onClose={() => setSpecLink(false)} />}
         </main>
     );
@@ -1438,7 +1553,7 @@ function Lobby({
                 {statsHidden && <p className="tr-fine">{HARD_MODE_NOTE}</p>}
             </section>
             <div className="ld-lobby">
-                {playing && s.wheel !== 'gymnast' && (
+                {playing && !listless(s) && (
                     <section className="tr-card lw-list">
                         <div className="tr-card__head">
                             <h2>
@@ -1569,8 +1684,14 @@ function MyList({
     onDropPaste,
     onUseGymcord,
     onPick,
+    fits,
+    themed,
     onOpen
 }: {
+    /** Who fits this round's theme. Null for anyone. */
+    fits: ReadonlySet<number> | null;
+    /** A draft with theme rounds. */
+    themed: boolean;
     /** In the narrow column beside the draft pool. */
     compact: boolean;
     helpOn: boolean;
@@ -1733,7 +1854,7 @@ function MyList({
                     <HelpTip label="What is autopick?">
                         {wheel
                             ? 'On your turn, the site spins for you and picks the top gymnast from that school on your draft list. If your list has nobody from there, the site chooses someone from that school for you.'
-                            : `On your turn, the site picks the top gymnast left on your draft list. If your list is empty, you get ${siteChoice(poolLimit, statsHidden)}.`}
+                            : `On your turn, the site picks the top gymnast ${themed ? 'on your draft list who fits the round' : 'left on your draft list'}. If your list is empty, you get ${siteChoice(poolLimit, statsHidden)}.`}
                         {!practice && !alone && ` It also turns on if you miss ${missLimit} turns in a row.`}
                     </HelpTip>
                     {/* An easter egg: nothing on screen says what it does until it's on. */}
@@ -1778,7 +1899,7 @@ function MyList({
                             ? `${hidden === 1 ? 'The 1 gymnast' : `All ${hidden} gymnasts`} on your list ${hidden === 1 ? 'is' : 'are'} from schools you already have. Add more from the Draft pool tab.`
                             : wheel
                               ? 'Add gymnasts from lots of schools on the Draft pool tab. If your time runs out, the site spins for you and picks from here.'
-                              : 'Add gymnasts you want next from the Draft pool tab. If your time runs out, you get the top one still free.'}
+                              : `Add gymnasts you want next from the Draft pool tab. If your time runs out, you get the top one ${themed ? 'who fits the round' : 'still free'}.`}
                     </p>
                     {!statsHidden && (
                         <Button variant="secondary" onClick={onUseGymcord}>
@@ -1795,7 +1916,7 @@ function MyList({
                     {!help && <EventHeads gymnasts={shown.map((r) => r.g)} />}
                     <ol className={`dls__list ld-mylist${view.loadingScores ? ' dls__list--wait' : ''}`} aria-busy={view.loadingScores} ref={olRef} style={rankRoom(gymnasts.length)}>
                         {shown.map(({ g, index, stats }, at) => (
-                            <DraftRow key={g.id} g={g} index={index} at={at} stats={stats} canDrag logoOnly help={help?.get(g.id)} canPick={onPick ? 'now' : 'later'} actions={actions} />
+                            <DraftRow key={g.id} g={g} index={index} at={at} stats={stats} canDrag logoOnly help={help?.get(g.id)} canPick={onPick ? (!fits || fits.has(g.id) ? 'now' : 'misfit') : 'later'} actions={actions} />
                         ))}
                     </ol>
                 </>
@@ -2001,7 +2122,11 @@ export function TeamPanel({
 }
 
 /** What whoever is up is doing. On a school wheel they pick once they've spun. */
-const onTurn = (s: DraftState) => (s.wheel && !(s.wheel === 'school' && s.spin?.n === s.picks.length) ? 'Spinning' : 'Picking');
+const onTurn = (s: DraftState) => {
+    const n = s.picks.length;
+    const wheel = wheelAt(s, n);
+    return unspun(s, n) || (wheel && !(wheel === 'school' && s.spin?.n === n)) ? 'Spinning' : 'Picking';
+};
 
 /** The draft board on computers. */
 export function Board({ s, byId, myTeamId, totals, onOpen }: { s: DraftState; byId: Map<number, Gymnast>; myTeamId: number; totals: Map<number, TeamTotal> | null; onOpen: (g: Gymnast) => void }) {

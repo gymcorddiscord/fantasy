@@ -1,0 +1,237 @@
+import type { Page } from '@playwright/test';
+import { addGymnasts, addLeague, addPlayer, addTeam } from '../lib/world.mjs';
+import { problems } from './axe';
+import { expect, fitsAcross, test } from './fixtures';
+import { finish, heading, next, pickDraft, toPage } from './wizard';
+
+/** In the made-up pool, gymnast n is a freshman, sophomore, junior or senior when n % 4 is 0, 1, 2 or 3, and at school 1 + (n - 1) % 10. */
+const FIVE = [{ t: 'class:SR', n: 'Seniors' }, { t: 'conference:Conference 1+class:JR', n: 'Conference 1 juniors' }, {}, { t: 'school:Amberly', n: 'Amberly' }, { t: 'freshmen', n: 'Freshmen' }];
+const LIVE = { draft_style: 'live', draft_order: 'snake', random_draft_order: false, roster_size: 5, up_count: 2, count_score: 1, autodraft_start_at: '2026-12-28T17:00:00Z', round_themes: JSON.stringify(FIVE) };
+const camera = (info: any, group: string) => async (page: Page, name: string, fullPage = false) => {
+    if (!process.env.SHOTS) return;
+    await page.waitForTimeout(500); // pop-ups fade in
+    await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-${group}-${name}.png`, fullPage });
+};
+const top = (page: Page) => page.getByRole('region', { name: 'On the clock' });
+
+test.describe('before the season', () => {
+    test.use({ moment: 'preseason' });
+
+    test('a host gives each round a theme, puts them in order, and changes them in League settings', async ({ visit, db }, info) => {
+        test.setTimeout(90_000);
+        const shot = camera(info, 'create');
+        const host = await addPlayer(db, 'Host');
+        const page = await visit('/join', host);
+        await page.route('**/functions/v1/discord-league', (r) => r.fulfill({ json: { ok: true } }));
+        await page.getByRole('button', { name: 'Start a league' }).click();
+        const wizard = page.getByRole('dialog');
+        await pickDraft(wizard, 'Live draft');
+        await toPage(wizard, 'How do players pick?');
+        await wizard.getByRole('radio', { name: 'Spin for a school, then pick a gymnast' }).click();
+        await toPage(wizard, 'Who can be drafted?');
+        await wizard.locator('summary', { hasText: 'Draft themes' }).click();
+        await wizard.getByRole('radio', { name: /Theme rounds, in order/ }).click();
+        await shot(page, 'pool');
+        await toPage(wizard, /theme/i);
+        await expect(wizard.locator('.rt__list > li')).toHaveCount(20);
+        await expect(wizard.getByRole('button', { name: /^Next/ })).toBeDisabled();
+        await shot(page, 'empty');
+        await wizard.locator('.rt__row').nth(0).click();
+        const picker = page.locator('.rt__pick');
+        await expect(picker.getByText('Anyone in the draft pool')).toBeVisible();
+        await shot(page, 'picker');
+        expect(await problems(page, 'Picking a theme')).toEqual([]);
+        await picker.getByRole('checkbox', { name: /Conference 1/ }).or(picker.getByRole('button', { name: /^Conference 1/ })).first().click();
+        await picker.getByRole('tab', { name: 'Type' }).or(picker.getByRole('button', { name: 'Type', exact: true })).first().click();
+        await picker.getByText('Seniors', { exact: true }).click();
+        await shot(page, 'picked');
+        await picker.getByText('Gymnasts', { exact: true }).last().click();
+        await picker.getByRole('button', { name: 'Done' }).click();
+        await expect(wizard.locator('.rt__row').nth(0)).toContainText('Conference 1 seniors');
+        // A second quick tap doesn't clear what the first one filled in.
+        await wizard.getByRole('button', { name: 'Fill them in for me' }).dblclick();
+        await expect(wizard.locator('.rt__row').nth(0)).toContainText('Conference 1 seniors');
+        await page.evaluate(() => getSelection()?.removeAllRanges());
+        await shot(page, 'filled');
+        expect(await problems(page, 'Theme rounds')).toEqual([]);
+        await wizard.getByRole('button', { name: 'Clear all' }).click();
+        await expect(wizard.getByText('Cleared the themes.')).toBeVisible();
+        await expect(wizard.getByRole('button', { name: /^Next/ })).toBeDisabled();
+        await wizard.getByRole('button', { name: 'Undo' }).click();
+        await expect(wizard.locator('.rt__row').nth(0)).toContainText('Conference 1 seniors');
+        // The arrow keys on the dots move a round, the same as dragging them.
+        const second = (await wizard.locator('.rt__name').nth(1).textContent())!;
+        await wizard.locator('[data-grip="0"]').focus();
+        await page.keyboard.press('ArrowDown');
+        await expect(wizard.locator('.rt__row').nth(1)).toContainText('Conference 1 seniors');
+        await expect(wizard.locator('.rt__name').nth(0)).toHaveText(second);
+        await expect(wizard.locator('[data-grip="1"]')).toBeFocused();
+        const name = `Theme Club ${info.project.name}`;
+        await toPage(wizard, 'Check your league', { league: name });
+        await expect(wizard.getByRole('button', { name: /^Themes/ })).toContainText('One for each round');
+        await finish(wizard, page, name);
+        const saved = async () => (await db.query('select id, round_themes, themes_spun from leagues where name = $1', [name])).rows[0];
+        const { id, round_themes, themes_spun } = await saved();
+        expect(themes_spun).toBe(false);
+        expect(round_themes).toHaveLength(20);
+        expect(round_themes[1]).toEqual({ t: 'conference:Conference 1+class:SR', n: 'Conference 1 seniors', w: 'gymnast' });
+
+        const { rows } = await db.query('select id from league_members where league_id = $1', [id]);
+        const about = await visit(`/leagues/${rows[0].id}/info`, host);
+        await about.route('**/functions/v1/discord-league', (r) => r.fulfill({ json: { ok: true } }));
+        await about.getByRole('button', { name: 'See the themes' }).first().click();
+        await expect(about.getByText('Conference 1 seniors')).toBeVisible();
+        await shot(about, 'info-themes');
+        await fitsAcross(about);
+        await about.keyboard.press('Escape');
+        await about.getByRole('button', { name: /League settings|Edit/ }).first().click();
+        const settings = about.getByRole('dialog');
+        await expect(settings).toBeVisible();
+        await shot(about, 'settings');
+        const tab = settings.getByRole('button', { name: /^Draft/ }).or(settings.getByRole('tab', { name: /^Draft/ })).first();
+        await tab.click();
+        await settings.getByRole('radio', { name: /Theme rounds on a wheel/ }).click();
+        await shot(about, 'settings-draft');
+        // One of each is there too, but not next to a wheel.
+        await expect(settings.getByRole('radio', { name: /Every team has one of each/ })).toBeDisabled();
+        await expect(settings.getByText('Doesn’t work with a wheelie draft')).toBeVisible();
+        await settings.getByRole('button', { name: /^Save/ }).click();
+        await expect.poll(async () => (await saved()).themes_spun).toBe(true);
+    });
+
+    test('themes in order: the draft pool, the list of rounds and the picks all follow them', async ({ visit, db }, info) => {
+        const shot = camera(info, 'room');
+        const league = await addLeague(db, await addPlayer(db, 'Hana'), LIVE);
+        const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+        for (const [i, g] of [6, 7, 11].entries()) await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, $2, $3)', [other.id, g, i + 1]);
+        const hana = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+        const jo = await visit(`/leagues/${other.id}/draft`, other.player);
+        await expect(jo.getByText('See the themes').first()).toBeVisible();
+        await shot(jo, 'lobby');
+        await fitsAcross(jo);
+        await expect(hana.getByRole('region', { name: 'Live draft' }).getByText('2 of 2')).toBeVisible();
+        await hana.getByRole('button', { name: 'Start draft' }).click();
+        await expect(top(hana).getByText('Seniors')).toBeVisible();
+        await expect(top(hana).getByText('Next: Conference 1 juniors')).toBeVisible();
+        await shot(hana, 'mine');
+        await fitsAcross(hana);
+        expect(await problems(hana, 'Theme round')).toEqual([]);
+        const classes = async (page: Page) => (await db.query(`select distinct class_year as c from gymnasts where first_name || ' ' || last_name = any ($1) order by 1`, [await page.locator('.tr-fa .tr-pick .tr-g__who').allTextContents()])).rows.map((r: any) => r.c);
+        expect(await classes(hana)).toEqual(['SR']);
+        // Jo is waiting, and can look at everyone too.
+        await expect.poll(() => classes(jo)).toEqual(['SR']);
+        await expect(jo.getByText('Showing who fits: Seniors')).toBeVisible();
+        await jo.getByRole('button', { name: 'Show everyone' }).click();
+        await expect(jo.getByRole('button', { name: 'Show this round' })).toBeVisible();
+        expect((await classes(jo)).length).toBeGreaterThan(1);
+        await jo.getByRole('button', { name: 'Show this round' }).click();
+        await shot(jo, 'waiting');
+        await top(hana).getByRole('button', { name: /Seniors/ }).click();
+        await expect(hana.getByText('Freshmen', { exact: true })).toBeVisible();
+        await shot(hana, 'rounds');
+        await hana.keyboard.press('Escape');
+        await hana.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first().click();
+        await hana.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
+        await expect(top(jo).getByText(/Your (pick|turn)/i).first()).toBeVisible({ timeout: 20_000 });
+        await shot(jo, 'other');
+        await jo.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first().click();
+        await jo.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
+        await expect(top(jo).getByText('Conference 1 juniors')).toBeVisible({ timeout: 20_000 });
+        await shot(jo, 'round2');
+        const { rows } = await db.query('select g.class_year from live_draft_picks p join gymnasts g on g.id = p.gymnast_id where league_id = $1', [league.id]);
+        expect(rows.map((r: any) => r.class_year)).toEqual(['SR', 'SR']);
+    });
+
+    test('a wheel for the theme, and then one for a school', async ({ visit, db }, info) => {
+        const shot = camera(info, 'spun');
+        const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, themes_spun: true, draft_wheel: 'school' });
+        const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+        const hana = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+        const jo = await visit(`/leagues/${other.id}/draft`, other.player);
+        await expect(hana.getByRole('region', { name: 'Live draft' }).getByText('2 of 2')).toBeVisible();
+        await hana.getByRole('button', { name: 'Start draft' }).click();
+        const wheel = hana.getByRole('region', { name: 'Wheel' });
+        await expect(wheel).toBeVisible();
+        await shot(hana, 'before');
+        await fitsAcross(hana);
+        expect(await problems(hana, 'Theme wheel')).toEqual([]);
+        await wheel.getByRole('button', { name: 'Spin' }).click();
+        await shot(jo, 'other');
+        await expect.poll(async () => (await db.query('select theme_order from live_drafts where league_id = $1', [league.id])).rows[0].theme_order.length).toBe(1);
+        const row = (await db.query('select theme_order from live_drafts where league_id = $1', [league.id])).rows[0].theme_order[0];
+        await expect(top(hana).getByText((FIVE[row] as any).n ?? 'Anyone', { exact: true })).toBeVisible({ timeout: 15_000 });
+        await expect(wheel.getByRole('button', { name: 'Spin' })).toBeVisible({ timeout: 15_000 });
+        await shot(hana, 'school');
+        await expect(top(jo).getByText((FIVE[row] as any).n ?? 'Anyone', { exact: true })).toBeVisible({ timeout: 15_000 });
+        await wheel.getByRole('button', { name: 'Spin' }).click();
+        await expect(top(hana).getByText(/^You spun /)).toBeVisible({ timeout: 15_000 });
+        await expect(hana.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first()).toBeVisible({ timeout: 15_000 });
+        await shot(hana, 'pick');
+        await top(hana).getByRole('button', { name: /All themes/ }).click();
+        await expect(hana.getByRole('heading', { name: 'Themes left' })).toBeVisible();
+        await shot(hana, 'themes');
+    });
+
+    test('practice has the themes, and the guide explains them', async ({ visit, db }, info) => {
+        const shot = camera(info, 'practice');
+        const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, themes_spun: true, autodraft_start_at: '2026-12-29T17:00:00Z' });
+        await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+        const page = await visit(`/leagues/${league.host.id}/draft/practice`, league.host.player);
+        await page.getByRole('button', { name: /^Start/ }).click();
+        await expect(page.locator('.rt-line').or(page.getByRole('region', { name: 'Wheel' })).first()).toBeVisible({ timeout: 30_000 });
+        await shot(page, 'start');
+        await fitsAcross(page);
+        const list = await visit(`/leagues/${league.host.id}/draft-list`, league.host.player);
+        await expect(list.getByText(/Every round has its own theme/).first()).toBeVisible();
+        await shot(list, 'tab', true);
+        await list.getByRole('button', { name: 'How it works' }).first().click();
+        await expect(list.getByRole('dialog').getByText('It’s a draft with theme rounds')).toBeVisible();
+        await shot(list, 'guide');
+    });
+});
+
+test.describe('during the season', () => {
+    test.use({ moment: 'season' });
+
+    test('a trade list only has gymnasts who fit the round', async ({ visit, db }, info) => {
+        const shot = camera(info, 'trade');
+        const league = await addLeague(db, await addPlayer(db, 'Hana'), { roster_size: 5, up_count: 2, count_score: 1, draft_style: 'autodraft', autodraft_start_at: '2026-12-28T17:00:00Z', autodraft_completed_at: '2026-12-28T18:00:00Z', trade_mode: 'waiver', round_themes: JSON.stringify([{ t: 'class:SR', n: 'Seniors' }, { t: 'class:JR', n: 'Juniors' }, { t: 'school:Amberly', n: 'Amberly' }, { t: 'freshmen', n: 'Freshmen' }, { t: 'class:SR', n: 'Seniors' }]) });
+        await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+        await addGymnasts(db, league.host, [3, 6, 1, 8, 7]);
+        const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
+        await page.getByRole('button', { name: 'Add trades' }).click();
+        const dialog = page.getByRole('dialog');
+        const name = async (id: number) => (await db.query("select first_name || ' ' || last_name as n from gymnasts where id = $1", [id])).rows[0].n as string;
+        const pick = (n: string) => dialog.locator('.tr-pick:visible', { hasText: n }).locator('.tr-pick__hit').click({ position: { x: 8, y: 20 } });
+        await expect(dialog.getByText('takes over her round and has to fit its theme')).toBeVisible();
+        // A sophomore who isn't at Amberly fits nothing here.
+        await dialog.getByPlaceholder(/search/i).fill(await name(5));
+        await expect(dialog.getByText(/No match in the draft pool/)).toBeVisible();
+        await dialog.getByPlaceholder(/search/i).fill('');
+        await shot(page, 'want');
+        await dialog.getByPlaceholder(/search/i).fill(await name(15));
+        await pick(await name(15));
+        await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+        // Only the two senior rounds.
+        await expect(dialog.locator('.tr-pick:visible')).toHaveCount(2);
+        await expect(dialog.getByText('Round 1: Seniors')).toBeVisible();
+        await shot(page, 'drop');
+        await fitsAcross(page);
+        await pick(await name(3));
+        await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Submit list' }).click();
+        await expect.poll(async () => (await db.query('select add_gymnast_id::int as a, drop_gymnast_id::int as d from waiver_claims where league_member_id = $1', [league.host.id])).rows).toEqual([{ a: 15, d: 3 }]);
+
+        await page.getByText('Host', { exact: true }).last().click();
+        await page.getByRole('button', { name: /Make a (roster )?move/ }).first().click();
+        await expect(dialog.getByText('Round 2: Juniors')).toBeVisible();
+        await shot(page, 'host');
+        await pick(await name(6));
+        await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+        await dialog.getByPlaceholder(/search/i).fill(await name(11));
+        await expect(dialog.getByText(/No match in the draft pool/)).toBeVisible();
+        await dialog.getByPlaceholder(/search/i).fill(await name(10));
+        await pick(await name(10));
+        await shot(page, 'host-add');
+    });
+});

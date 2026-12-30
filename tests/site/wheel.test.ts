@@ -173,6 +173,7 @@ test('someone in spec mode sees the spin', async ({ visit, db }, info) => {
     await hana.getByRole('button', { name: 'Start draft' }).click();
     await hana.getByRole('button', { name: 'Start now' }).click();
     await spin(hana).click();
+    await fan.reload(); // more than 15 minutes after the draft's start time, this page only looks once a minute until it starts
     await expect(fan.locator('.ld-news')).toContainText(/spun|spinning/, { timeout: 20_000 });
     await expect(fan.locator('.ld-news')).toContainText('spun', { timeout: 10_000 });
     await fitsAcross(fan);

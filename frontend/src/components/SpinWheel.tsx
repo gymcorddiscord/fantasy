@@ -8,9 +8,12 @@ import '../styles/spin-wheel.css';
 export interface WheelItem {
     id: number;
     label: string;
-    team: NcaaTeam;
+    /** Themes have none. */
+    team?: NcaaTeam;
 }
 export const schoolItem = (t: NcaaTeam): WheelItem => ({ id: t.id, label: t.shortName, team: t });
+/** A round's theme, by its row. */
+export const themeItem = (row: number, name: string): WheelItem => ({ id: row, label: name });
 export const gymnastItem = (g: Gymnast): WheelItem => ({ id: g.id, label: `${g.firstName} ${g.lastName}`, team: g.team });
 
 /** More schools than this and their logos get too small, so only the part by the arrow shows, with names. */
@@ -44,9 +47,9 @@ function useTurn(deg: number | null, show: SpinShow | null) {
  * The wheel of a wheelie draft. `items` is everyone or every school on it; `show` is the spin being played.
  * Without `onSpin` it's someone else's turn, and there's no button.
  */
-export function SpinWheel({ items, kind, show, busy, onSpin }: { items: WheelItem[]; kind: 'schools' | 'gymnasts'; show: SpinShow | null; busy?: boolean; onSpin?: () => void }) {
+export function SpinWheel({ items, kind, show, busy, onSpin }: { items: WheelItem[]; kind: 'schools' | 'gymnasts' | 'themes'; show: SpinShow | null; busy?: boolean; onSpin?: () => void }) {
     const whole = kind === 'schools' && items.length <= WHOLE_WHEEL;
-    const won = show ? items.findIndex((x) => x.id === (kind === 'schools' ? show.spin.schoolId : show.spin.gymnastId)) : -1;
+    const won = show ? items.findIndex((x) => x.id === (kind === 'gymnasts' ? show.spin.gymnastId : show.spin.schoolId)) : -1;
     const label = `Wheel with ${items.length} ${items.length === 1 ? kind.slice(0, -1) : kind}`;
     const landed = show?.landed && won >= 0 ? items[won] : null;
     const Face = whole ? WholeWheel : CloseWheel;
@@ -57,10 +60,10 @@ export function SpinWheel({ items, kind, show, busy, onSpin }: { items: WheelIte
                 <Face items={items} won={won} show={show} label={label} />
                 {onSpin && !(landed && !whole) && (
                     <button type="button" className="sw__spin" aria-label="Spin" disabled={Boolean(show) || busy} onClick={onSpin}>
-                        {landed ? <SchoolLogo team={landed.team} size={56} /> : show ? null : 'Spin'}
+                        {landed?.team ? <SchoolLogo team={landed.team} size={56} /> : show ? null : 'Spin'}
                     </button>
                 )}
-                {!onSpin && whole && landed && (
+                {!onSpin && whole && landed?.team && (
                     <span className="sw__spin sw__spin--quiet">
                         <SchoolLogo team={landed.team} size={56} />
                     </span>
@@ -93,8 +96,8 @@ function WholeWheel({ items, won, show, label }: FaceProps) {
                 {items.map((x, i) => (
                     <g key={x.id} className={`sw__slice${i % 2 ? ' sw__slice--odd' : ''}${show?.landed && i === won ? ' sw__slice--won' : ''}`}>
                         {items.length === 1 ? <circle r={R} /> : <path d={slicePath(i * slice, slice, R)} />}
-                        {x.team.logoUrl && <image href={schoolLogoSrc(x.team.logoUrl)} x={-logo / 2} y={-112 - logo / 2} width={logo} height={logo} transform={`rotate(${i * slice})`} />}
-                        {!x.team.logoUrl && <text y={-112} textAnchor="middle" transform={`rotate(${i * slice})`} className="sw__name" fontSize={Math.min(11, 110 / x.label.length)}>{x.label}</text>}
+                        {x.team?.logoUrl && <image href={schoolLogoSrc(x.team.logoUrl)} x={-logo / 2} y={-112 - logo / 2} width={logo} height={logo} transform={`rotate(${i * slice})`} />}
+                        {!x.team?.logoUrl && <text y={-112} textAnchor="middle" transform={`rotate(${i * slice})`} className="sw__name" fontSize={Math.min(11, 110 / x.label.length)}>{x.label}</text>}
                     </g>
                 ))}
             </g>
@@ -108,6 +111,8 @@ function WholeWheel({ items, won, show, label }: FaceProps) {
 const STEP = 4.1;
 const PASS = 66;
 const SHOWN = 10;
+/** Longer themes would run off the wheel on the left. */
+const THEME_SHOWN = 28;
 
 /** The part of a big wheel by the arrow, close enough to read the names as they go by. */
 function CloseWheel({ items, won, show, label }: FaceProps) {
@@ -135,9 +140,9 @@ function CloseWheel({ items, won, show, label }: FaceProps) {
                             <g key={k} className={`sw__slice${k % 2 ? ' sw__slice--odd' : ''}${show?.landed && k === end ? ' sw__slice--won' : ''}`}>
                                 <path d={slicePath(90 + i * STEP, STEP, R)} />
                                 <g transform={`rotate(${i * STEP})`} className="sw__who">
-                                    {x.team.logoUrl && <image href={schoolLogoSrc(x.team.logoUrl)} x={R - 34} y={-12} width={24} height={24} />}
-                                    <text x={R - 42} y={5} textAnchor="end">
-                                        {x.label}
+                                    {x.team?.logoUrl && <image href={schoolLogoSrc(x.team.logoUrl)} x={R - 34} y={-12} width={24} height={24} />}
+                                    <text x={x.team ? R - 42 : R - 20} y={5} textAnchor="end">
+                                        {x.team || x.label.length <= THEME_SHOWN ? x.label : `${x.label.slice(0, THEME_SHOWN - 1).trimEnd()}…`}
                                     </text>
                                 </g>
                             </g>

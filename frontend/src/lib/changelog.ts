@@ -115,6 +115,12 @@ export const RELEASES: Release[] = [
         'New draft theme: every team has one of each. League hosts pick up to 8 kinds of gymnast, like a senior, a transfer and an all-arounder, and every team has to draft one of each, in any round.',
         'The live draft shows what you still need. If only a few transfers are left, they\u2019re saved for teams that don\u2019t have one. Waivers and trades have to leave you with one of each too.'
     ] },
+    { version: 'v0.3.285', date: '2026-12-30', changes: [
+        'New way to draft: theme rounds. Each round has its own theme, like Big Ten seniors, transfers or all-arounders, and everyone picks someone who fits. It works in live drafts, slow drafts and autodrafts.',
+        'League hosts pick the themes and their order, or put them on a wheel. Then whoever is first in a round spins for its theme.',
+        'In a wheelie draft, each round can have its own wheel: schools in one round, gymnasts in the next.',
+        'Trades follow the themes too. When a gymnast leaves a team, her replacement has to fit the theme of the same round.'
+    ] },
     { version: 'v0.3.283', date: '2026-12-30', changes: [
         'New way to draft: wheelie drafts. On your turn, you spin a wheel for a school and pick someone from there, or you spin for your next gymnast. League hosts can choose it for a live or slow draft.',
         'The wheel only has gymnasts from your league\u2019s draft pool, so you can spin for just the Big Ten, just freshmen or a list of schools.',

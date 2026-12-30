@@ -26,6 +26,8 @@ import { useNow } from '../lib/useNow';
 import { usePinned } from '../lib/usePinned';
 import { useWatchedDraft, type WatchedDraft, type WatchedLeague } from '../lib/useWatchedDraft';
 import { useSpinShow, WHEEL_SHORT } from '../lib/wheel';
+import { roundName, roundOf, themeAt, unspun, wheelAt } from '../lib/roundThemes';
+import { RoundsSheet, SeeRounds, ThemeLine } from '../components/DraftRounds';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
 import { Board, PickLog, SidesLine, TeamPanel, TurnClock, UpNext, type Side } from './LiveDraft';
 import { FreeAgentPicker } from './Trades';
@@ -196,6 +198,14 @@ function Waiting({ draft: { s, league, startAt } }: { draft: WatchedDraft }) {
                                 <dd>{WHEEL_SHORT[s.wheel]}</dd>
                             </div>
                         )}
+                        {s.themes && (
+                            <div>
+                                <dt>Theme rounds</dt>
+                                <dd>
+                                    <SeeRounds themes={s.themes} spun={Boolean(s.themesSpun)} size={s.rounds} />
+                                </dd>
+                            </div>
+                        )}
                         <div>
                             <dt>Team order</dt>
                             <dd>{s.random ? 'Random' : 'Set by the league host'}</dd>
@@ -227,10 +237,14 @@ const TABS = [
 ] as const;
 
 function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: WatchedDraft; everyone: Gymnast[] }) {
-    const wheel = now.wheel ?? null;
-    const show = useSpinShow(now.spin, wheel === 'gymnast' || now.spin?.n === now.picks.length);
+    const show = useSpinShow(now.spin, now.spin?.gymnastId != null || now.spin?.n === now.picks.length);
     /** A gymnast wheel picks right away, so the page stays at that turn until the wheel has stopped. */
-    const s = useMemo((): DraftState => (show && wheel === 'gymnast' ? { ...now, phase: 'live', picks: now.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : now), [now, show, wheel]);
+    const s = useMemo((): DraftState => (show?.spin.gymnastId != null ? { ...now, phase: 'live', picks: now.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : now), [now, show]);
+    const wheel = wheelAt(s, s.picks.length);
+    const themeShow = useSpinShow(now.themeSpin, !show && now.themeSpin?.n === now.picks.length);
+    const round = roundOf(s, s.picks.length);
+    const theme = s.phase === 'live' && !(themeShow && !themeShow.landed) ? themeAt(s, round) : null;
+    const [roundsOpen, setRoundsOpen] = useState(false);
     const season = useSeason();
     const phone = useMediaQuery(MOBILE_QUERY);
     const wide = useMediaQuery('(min-width: 960px)');
@@ -281,6 +295,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
     const spunSchool = spun && everyone.find((g) => g.team.id === spun.schoolId)?.team;
     const spunName = spun?.gymnastId != null ? byId.get(spun.gymnastId) : null;
     const turn = !live ? 'Draft finished' : paused ? 'Draft paused' : `${onClock?.name} is up`;
+    const themeSpinning = live && !paused && (unspun(s, n) || themeShow);
 
     const sheetTeam = sheet ? draftedBy.get(sheet.id) : undefined;
     // On a computer there's room for a team beside the list, so whoever is up starts there.
@@ -289,6 +304,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
 
     return (
         <main className="page ld ld--room wd">
+            {roundsOpen && <RoundsSheet s={s} round={round} onClose={() => setRoundsOpen(false)} />}
             <Bar name={league.name} />
             <div ref={markRef} className="ld-mark" />
             <div ref={pinRef} className={`ld-pin${small ? ' ld-pin--small' : ''}`}>
@@ -303,11 +319,18 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                             </div>
                             {live && !(show && wheel === 'gymnast') && <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={false} slow={s.slow} />}
                         </div>
+                        {live && theme && !themeSpinning && <ThemeLine s={s} round={round} onOpen={() => setRoundsOpen(true)} />}
                         {live && (
                             <div className="ld-last">
                                 <span aria-live="polite">
                                     {offline ? (
                                         'Connection lost. Trying again.'
+                                    ) : themeSpinning && onClock ? (
+                                        <span key={`theme-${n}`} className="ld-news">
+                                            <TeamBadge color1={onClock.color1} color2={onClock.color2} size="sm" />
+                                            <span className="ld-news__who">{onClock.name}</span> <span>{themeShow?.landed ? 'spun' : 'is spinning for the theme'}</span>
+                                            {themeShow?.landed ? <strong>{roundName(theme)}</strong> : themeShow && <MiniWheel />}
+                                        </span>
                                     ) : spinning && onClock ? (
                                         <span key={`spin-${n}`} className="ld-news">
                                             <TeamBadge color1={onClock.color1} color2={onClock.color2} size="sm" />

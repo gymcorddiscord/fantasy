@@ -5,6 +5,7 @@
  */
 import type { LeagueFormat, PlacedBy } from './groups';
 import { supabase } from './supabase';
+import type { Round } from './roundThemes';
 import type { Wheel } from './wheel';
 import { Category, MetricSet } from './scoreMetrics';
 import { rankBySearch } from './search';
@@ -150,6 +151,10 @@ export interface League {
     draftWheel: Wheel | null;
     /** What every team must have one of, as in lib/everyTeam.ts. Null in other leagues. */
     everyTeam: string[] | null;
+    /** Theme rounds (lib/roundThemes.ts): one row for each round. Null without them. */
+    roundThemes: Round[] | null;
+    /** Whoever is first in a round spins a wheel for its theme. Otherwise the rows go in order. */
+    themesSpun: boolean;
     draftOrder: DraftOrder | null;
     /** The site draws which team picks first when the autodraft runs. */
     randomDraftOrder: boolean;
@@ -276,7 +281,9 @@ function toLeague(row: any, joinCode: string | null = null): League {
         placedBy: row.placed_by ?? 'players',
         slowDraft: row.slow_draft === true,
         draftWheel: row.draft_wheel ?? null,
-        everyTeam: row.every_team ?? null
+        everyTeam: row.every_team ?? null,
+        roundThemes: row.round_themes ?? null,
+        themesSpun: row.themes_spun === true
     };
 }
 
@@ -367,7 +374,7 @@ const LEAGUE_COLUMNS = `
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
     first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by,
-    slow_draft, partner_swaps, draft_wheel, every_team
+    slow_draft, partner_swaps, draft_wheel, every_team, round_themes, themes_spun
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS}, league_members (count))`;
@@ -619,6 +626,9 @@ export const api = {
         /** Live and slow drafts: a wheel decides who you can pick. */
         draftWheel?: Wheel | null;
         everyTeam?: string[] | null;
+        /** Drafts on the site: a theme for each round. */
+        roundThemes?: Round[] | null;
+        themesSpun?: boolean;
         /** Versus: the side the host plays on, when players pick their own. */
         side: number | null;
         /** Set when an earlier try saved the league but not the host's team: only the team is added. */
@@ -675,7 +685,8 @@ export const api = {
                     max_teams: params.maxTeams,
                     ...(params.slowDraft && { slow_draft: true }),
                     ...(params.draftStyle === 'live' && params.draftWheel && { draft_wheel: params.draftWheel }),
-                    ...(params.draftStyle !== 'previously_drafted' && params.everyTeam && { every_team: params.everyTeam })
+                    ...(params.draftStyle !== 'previously_drafted' && params.everyTeam && { every_team: params.everyTeam }),
+                    ...(params.draftStyle !== 'previously_drafted' && params.roundThemes && { round_themes: params.roundThemes, themes_spun: params.draftStyle === 'live' && params.themesSpun === true })
                 })
                 .select(LEAGUE_COLUMNS)
                 .single();

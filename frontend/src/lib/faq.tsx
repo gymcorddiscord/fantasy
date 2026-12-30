@@ -157,6 +157,29 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     )
                 },
                 {
+                    q: 'How do theme rounds work?',
+                    id: 'theme-rounds',
+                    also: 'themes theme each round conference seniors freshmen transfers order',
+                    a: (
+                        <>
+                            <p>
+                                Every round of the draft has its own theme, like Big Ten seniors or transfers, and everyone picks someone who fits it. The league host sets the themes when creating a league, and can change them or their order in League settings until the draft starts. Themes only use gymnasts from your league’s draft pool.
+                            </p>
+                            {LIVE_DRAFTS && (
+                                <p>
+                                    In a live or slow draft, the league host can put the themes on a wheel instead. Whoever is first in a round spins for that round’s theme. In a wheelie draft, each round can also have its own wheel, for schools or for gymnasts.
+                                </p>
+                            )}
+                            <p>
+                                If nobody who fits is left for your team, you can pick anyone. That’s also true if the only ones left are out for the season. When the site picks for you, it takes the top gymnast on your draft list who fits the round. If nobody on your list fits, the site chooses someone who does.
+                            </p>
+                            <p>
+                                The themes last all season. When a gymnast leaves a team, her replacement takes over her round and has to fit its theme. If nobody who fits is left, you can add anyone. In a round for injured gymnasts, anyone who was injured when the draft started or later counts, even if she’s healthy now.
+                            </p>
+                        </>
+                    )
+                },
+                {
                     q: 'What is hard mode?',
                     a: (
                         <p>

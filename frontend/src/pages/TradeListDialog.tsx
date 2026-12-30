@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, CloseIcon, InjuryIcon } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
 import { useDialogFeedback } from '../components/DialogFeedback';
@@ -11,6 +11,7 @@ import { shortAfter, useEveryTeam } from '../lib/everyTeam';
 import { schoolmate } from '../lib/draftPool';
 import { injuryLabel } from '../lib/injury';
 import { usePoolFor } from '../lib/otherTeams';
+import { ROUNDS_TRADES, useTradeFit } from '../lib/roundThemes';
 import { inOrder, LIST_LIMIT, pairKey, pairings, type Pairing } from '../lib/tradeList';
 import { fileClaims, tradeErrorMessage, type WaiverClaim } from '../lib/trades';
 import { useDragToReorder } from '../lib/useDragToReorder';
@@ -84,15 +85,26 @@ export function TradeListDialog({
     const mates = allMates.filter((m) => canGo.includes(m.mate));
     /** Her teammate isn't on the injury list, so there's no way to add her. */
     const stuck = allMates.filter((m) => !canGo.includes(m.mate));
-    // When everyone wanted has to replace a certain teammate, nobody else can go.
-    const onlyMates = allMates.length > 0 && allMates.length === adds.length;
-    const canDrop = onlyMates ? canGo.filter((g) => mates.some((m) => m.mate.id === g.id)) : canGo;
-    const hasRoom = !injuryList && !onlyMates && myRoster.length < rosterSize;
+    // In theme rounds, who could take each gymnast's spot. Null is anyone.
+    const fit = useTradeFit(membership.league, rostered, myPool);
+    const takers = useMemo(() => {
+        const drops: (Gymnast | null)[] = injuryList ? myRoster.filter((g) => injuryList.has(g.id)) : [...myRoster, ...(myRoster.length < rosterSize ? [null] : [])];
+        return fit && new Map(drops.map((d) => [d?.id ?? 0, fit.takers(myRoster, d ? [d] : [])]));
+    }, [fit, myRoster, rosterSize, injuryList]);
+    const themeAllows = (add: Gymnast, drop: Gymnast | null) => takers?.get(drop?.id ?? 0)?.has(add.id) ?? true;
+    /** Anyone who could take at least one spot. */
+    const welcome = useMemo(() => (takers && [...takers.values()].every(Boolean) ? new Set([...takers.values()].flatMap((who) => [...who!])) : null), [takers]);
+    // Someone nobody can replace isn't here to drop. Neither is anyone else when everyone wanted has to replace a certain teammate.
+    const works = (drop: Gymnast | null) => adds.some((add) => themeAllows(add, drop) && (allMates.find((m) => m.add.id === add.id)?.mate.id ?? drop?.id) === drop?.id);
+    const canDrop = canGo.filter(works);
+    const hasRoom = !injuryList && myRoster.length < rosterSize && works(null);
 
     const openSpot = placeholders ? 'A placeholder' : 'Nobody (open spot)';
 
     const chosen = drops.filter((d) => (d ? canDrop.some((g) => g.id === d.id) : hasRoom));
-    const { pairs, known } = pairings(adds, chosen, poolLimit, myRoster, new Set(saved.map((c) => pairKey(c.add.id, c.drop?.id ?? null))));
+    const { pairs, known } = pairings(adds, chosen, poolLimit, myRoster, new Set(saved.map((c) => pairKey(c.add.id, c.drop?.id ?? null))), themeAllows);
+    /** Wanted, but in no trade with anyone picked to go. */
+    const leftOut = takers && chosen.length > 0 ? adds.filter((add) => !chosen.some((d) => themeAllows(add, d))) : [];
     const all = inOrder(pairs, order);
     const list = all.filter((p) => !removed.has(p.key));
     const left = all.filter((p) => removed.has(p.key));
@@ -165,6 +177,7 @@ export function TradeListDialog({
 
                 {/* Kept in place so a search or filter is still there when you come back. */}
                 <div hidden={step !== 1}>
+                    {fit && <p className="tr-fine rt-note">{ROUNDS_TRADES}</p>}
                     {injuryList && (
                         <p className="tr-rule-note">
                             {startWith
@@ -174,7 +187,7 @@ export function TradeListDialog({
                                   : `You have ${canGo.length === 1 ? '1 injured gymnast' : `${canGo.length} injured gymnasts`} to replace. Try to pick ${canGo.length * 2} or more, so you have backups if another team gets your first choice.`}
                         </p>
                     )}
-                    <FreeAgentPicker multi rostered={rostered} poolLimit={myPool} selected={new Set(adds.map((g) => g.id))} onToggle={(g) => setAdds((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
+                    <FreeAgentPicker multi only={welcome} rostered={rostered} poolLimit={myPool} selected={new Set(adds.map((g) => g.id))} onToggle={(g) => setAdds((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
                 </div>
 
                 {step === 2 && (
@@ -194,6 +207,13 @@ export function TradeListDialog({
                                 Each team can have one gymnast per school. {mates.map((m) => `${fullName(m.add)} can only replace ${fullName(m.mate)}.`).join(' ')}
                             </p>
                         )}
+                        {fit && (
+                            <p className="tr-fine" role="status">
+                                {leftOut.length > 0
+                                    ? `${leftOut.map(fullName).join(', ')} ${leftOut.length === 1 ? 'doesn’t fit the round' : 'don’t fit the rounds'} of anyone you picked to drop. Pick someone else to drop too, or ${leftOut.length === 1 ? 'she' : 'they'} won’t be on your trade list.`
+                                    : canDrop.length < canGo.length && 'Only showing gymnasts your picks can replace.'}
+                            </p>
+                        )}
                         <ul className="tr-pick-list" role="group" aria-label="Gymnasts to drop">
                             {hasRoom && (
                                 <li>
@@ -204,7 +224,7 @@ export function TradeListDialog({
                                 </li>
                             )}
                             {canDrop.map((g) => (
-                                <PickRow key={g.id} g={g} on={drops.some((d) => d?.id === g.id)} mark="box" verb="Drop" drop showPts={!injuryList} onToggle={() => setDrops((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
+                                <PickRow key={g.id} g={g} on={drops.some((d) => d?.id === g.id)} mark="box" verb="Drop" drop showPts={!injuryList} spot={fit?.spot(g)} onToggle={() => setDrops((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
                             ))}
                         </ul>
                     </>

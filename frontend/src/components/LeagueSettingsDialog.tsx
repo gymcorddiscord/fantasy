@@ -11,11 +11,13 @@ import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
 import { NumberStepper, WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
 import { themeIdea } from '../lib/leagueIdeas';
-import { checkPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
+import { DraftThemesField, NOT_WITH_WHEEL, type DraftThemes } from './DraftThemesField';
+import { RoundThemes } from './RoundThemes';
+import { checkRounds, fitRounds, savedRounds, useThemeFacts, type Round } from '../lib/roundThemes';
+import { checkPool, inPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from './HardModeField';
 import { PoolLimitField } from './PoolLimitField';
-import { DraftThemes, KindPicker } from './EveryTeamField';
-import { MoreOptions } from './MoreOptions';
+import { KindPicker } from './EveryTeamField';
 import { clashesWith, teamsWithOneEach, useKinds } from '../lib/everyTeam';
 import { TeamBadge } from './TeamBadge';
 import { formatChanged, formatDraft, formatProblem, FormatSettings, movedTeams } from './FormatSettings';
@@ -138,16 +140,28 @@ export function LeagueSettingsDialog({
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
     const [hardMode, setHardMode] = useState(league.hardMode);
     const [limiting, setLimiting] = useState(false);
-    /** The list every team must have one of each from, until the draft starts. A wheel can't go with it. */
-    const canTheme = canSetDraftTime && !league.draftWheel;
-    const [oneEach, setOneEach] = useState(Boolean(league.everyTeam));
+    const canTheme = canSetDraftTime && league.draftStyle !== 'previously_drafted';
+    const [themeWay, setThemeWay] = useState<DraftThemes>(league.everyTeam ? 'each' : !league.roundThemes ? 'none' : league.themesSpun ? 'spun' : 'set');
+    const themes = themeWay === 'set' || themeWay === 'spun';
+    const themesSpun = themeWay === 'spun';
+    const [rounds, setRounds] = useState<Round[]>(league.roundThemes ?? []);
+    /** Every team has one of each. A wheel can't go with it. */
+    const oneEach = canTheme && themeWay === 'each';
+    const noneOfEach = league.draftWheel ? NOT_WITH_WHEEL : clashesWith(poolLimit);
     const [kinds, setKinds] = useState<string[]>(league.everyTeam ?? []);
-    const kindIds = useKinds(canTheme && oneEach);
-    const everyone = useDraftPool(null, limiting || poolLimit !== null || oneEach);
+    const kindIds = useKinds(oneEach);
+    const byTheme = canTheme && themes;
+    const everyone = useDraftPool(null, limiting || poolLimit !== null || byTheme || oneEach);
+    const facts = useThemeFacts(byTheme);
+    const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit]);
+    const themed = byTheme ? savedRounds(rounds, rosterSize, league.draftWheel) : null;
+    const roundChecks = useMemo(() => (byTheme ? checkRounds(fitRounds(rounds, rosterSize), poolNow, facts, teams.length) : []), [byTheme, rounds, rosterSize, poolNow, facts, teams.length]);
+    const themeError = !byTheme ? null : !themed ? 'Pick a theme for at least one round, or choose No themes.' : roundChecks.some((c) => c.nobody) ? 'Nobody in the draft pool fits one of the themes.' : null;
+    const themesChanged = canTheme && JSON.stringify(themed) !== JSON.stringify(league.roundThemes && savedRounds(league.roundThemes, rosterSize, league.draftWheel));
     const [pasting, setPasting] = useState(false);
     const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
     const kindTeams = canTheme && oneEach && kinds.length > 0 && kindIds && everyone ? teamsWithOneEach(kinds, kindIds, everyone, poolLimit) : null;
-    const kindProblem = !canTheme || !oneEach ? null : (clashesWith(poolLimit)?.replace(/$/, '.') ?? (kinds.length > rosterSize ? `Teams have ${rosterSize} gymnasts, so pick ${rosterSize} or fewer.` : kindTeams !== null && kindTeams < Math.max(2, teams.length) ? `There aren’t enough of these for ${Math.max(2, teams.length)} teams. Take one off, or let more gymnasts into your draft pool.` : null));
+    const kindProblem = !canTheme || !oneEach ? null : (noneOfEach?.replace(/$/, '.') ?? (kinds.length > rosterSize ? `Teams have ${rosterSize} gymnasts, so pick ${rosterSize} or fewer.` : kindTeams !== null && kindTeams < Math.max(2, teams.length) ? `There aren’t enough of these for ${Math.max(2, teams.length)} teams. Take one off, or let more gymnasts into your draft pool.` : null));
     const themeBad = canTheme && oneEach && (kinds.length === 0 || kindProblem !== null);
     // Sides and partners need an even number. A side that's fuller than the other needs as much room on both.
     const teamStep = format.format === 'solo' ? 1 : 2;
@@ -210,10 +224,12 @@ export function LeagueSettingsDialog({
         }
         const every = oneEach ? kinds : [];
         if (canTheme && every.join() !== (league.everyTeam ?? []).join()) p.every_team = every;
+        if (themesChanged) p.round_themes = themed;
+        if (byTheme && themesSpun !== league.themesSpun) p.themes_spun = themesSpun;
         if (hardMode !== league.hardMode) p.hard_mode = hardMode;
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, oneEach, kinds, canTheme, hardMode, draftTimeChanged, draftAt]);
+    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, rules, league, poolLimit, hardMode, draftTimeChanged, draftAt, themesChanged, themed, byTheme, themesSpun, oneEach, kinds, canTheme]);
 
     const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
@@ -281,7 +297,7 @@ export function LeagueSettingsDialog({
                     <Button variant="tertiary" onClick={onClose} disabled={busy}>
                         Cancel
                     </Button>
-                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || themeBad || Boolean(formatError) || Boolean(sheetError)} onClick={save}>
+                    <Button disabled={!dirty || busy || name.trim().length < 2 || (draftTimeChanged && (draftTooLate || draftInPast)) || !poolCheck.ok || pasting || themeBad || Boolean(themeError) || Boolean(formatError) || Boolean(sheetError)} onClick={save}>
                         {busy ? 'Saving' : 'Save changes'}
                     </Button>
                 </>
@@ -479,10 +495,16 @@ export function LeagueSettingsDialog({
                             league.poolLimit && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}
                         {canTheme && (
-                            <MoreOptions title="Draft themes" current={oneEach ? 'One of each' : 'None'} alert={themeBad}>
-                                <DraftThemes on={oneEach} onChange={setOneEach} blocked={clashesWith(poolLimit)} />
-                                {oneEach && <KindPicker value={kinds} onChange={setKinds} rosterSize={rosterSize} problem={kindProblem} teams={kindTeams !== null && kindTeams < 50 ? kindTeams : null} />}
-                            </MoreOptions>
+                            <DraftThemesField value={themeWay} onChange={setThemeWay} canSpin={league.draftStyle === 'live'} blocked={noneOfEach} alert={themeError ? (themed ? 'Nobody fits a theme' : 'Not picked yet') : themeBad ? 'Not picked yet' : undefined}>
+                                {oneEach ? (
+                                    <KindPicker value={kinds} onChange={setKinds} rosterSize={rosterSize} problem={kindProblem} teams={kindTeams !== null && kindTeams < 50 ? kindTeams : null} />
+                                ) : (
+                                    <>
+                                        {themeError && <p className="ls-warn">{themeError}</p>}
+                                        <RoundThemes value={rounds} onChange={setRounds} size={rosterSize} teams={Math.max(teams.length, 1)} wheel={league.draftWheel} spun={themesSpun} pool={poolNow} facts={facts} />
+                                    </>
+                                )}
+                            </DraftThemesField>
                         )}
                         {canSetDraftTime && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canRandomize && (
@@ -528,6 +550,7 @@ export function LeagueSettingsDialog({
                 )}
                 {section !== 'order' && themeBad && <p className="ls-warn">{kindProblem ?? 'Pick what every team needs.'} It’s under Draft, in Draft themes.</p>}
                 {section !== 'order' && !poolCheck.ok && poolCheck.text && <p className="ls-warn">{poolCheck.text} Change the team size, or the draft pool under Draft.</p>}
+                {section !== 'order' && themeError && <p className="ls-warn">{themeError} It’s under Draft, in Draft themes.</p>}
                 {formatError && <p className="ls-warn">{section === 'format' ? formatError : `${formatError} It’s under Format.`}</p>}
                 {/* Below a long list on phones, so bring it into view. */}
                 {error && <p className="tr-error" role="alert" ref={showError}>{error}</p>}

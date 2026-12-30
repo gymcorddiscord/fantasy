@@ -9,6 +9,7 @@ import {
     Text,
 } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
+import { listless } from '../lib/roundThemes';
 import { api, Gymnast, JoinLeagueError, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useModals } from '../lib/ModalsContext';
@@ -296,6 +297,7 @@ export function ViewLeague() {
                 onEdit={() => setDraftListOpen(true)}
                 live={liveDraft}
                 autodraft={autodraft}
+                themed={league.roundThemes && !listless({ wheel: league.draftWheel, themes: league.roundThemes }) ? league : null}
                 foot={foot}
             />
         </StatsHiddenProvider>

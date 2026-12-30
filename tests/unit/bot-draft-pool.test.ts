@@ -33,4 +33,7 @@ it('names the schools a host picked, and stays under what Discord allows', () =>
     const all = Array.from({ length: 84 }, (_, i) => `school:A Long School Name ${i}`).join('+');
     expect(line(all)).toMatch(/A Long School Name 19 and 64 other schools only\.$/);
     for (const f of JSON.parse(post(`${all}+one_per_school`)).embeds[0].fields) expect(f.value.length).toBeLessThanOrEqual(1024);
+    // Even with names nobody could shorten.
+    const long = Array.from({ length: 30 }, (_, i) => `conference:A Very Long Conference Name ${i}`).join('+');
+    for (const f of JSON.parse(post(long)).embeds[0].fields) expect(f.value.length).toBeLessThanOrEqual(1024);
 });
