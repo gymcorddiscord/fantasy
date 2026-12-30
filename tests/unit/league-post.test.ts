@@ -80,3 +80,11 @@ describe('what the host said when they created the league', () => {
         expect(words(false)).not.toContain('Time commitment:');
     });
 });
+
+it('a league with aliases says so in its post and its rules, and its players rank aliases', () => {
+    const s = league('autodraft');
+    expect(JSON.stringify(announcement(s, '', null))).not.toContain('liases');
+    s.league.alias_mode = 'site';
+    for (const text of [JSON.stringify(announcement(s, '', null)), JSON.stringify(rulesMessage(s, ''))]) expect(text).toContain('You draft aliases, and find out which gymnast each one is when the draft ends.');
+    expect(JSON.stringify(rulesMessage(s, ''))).toContain('Rank the aliases you want');
+});

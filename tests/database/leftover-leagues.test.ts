@@ -210,6 +210,7 @@ it('undo puts every rule back as it was, and stops while a league uses it', asyn
     const later = async (name: string, back: string) => t.db.query(readFileSync(new URL(`../../db/migrations/${name}${back}.sql`, import.meta.url), 'utf8'));
     const all = await rules();
     await later('20270423_hold_to_spin', '_UNDO');
+    await later('20270421_alias_mode', '_UNDO');
     await later('20270420_wheel_setup', '_UNDO');
     await later('20270419_wheel_pick_anyone', '_UNDO');
     await later('20270416_round_themes', '_UNDO');
@@ -232,6 +233,7 @@ it('undo puts every rule back as it was, and stops while a league uses it', asyn
     await later('20270416_round_themes', '');
     await later('20270419_wheel_pick_anyone', '');
     await later('20270420_wheel_setup', '');
+    await later('20270421_alias_mode', '');
     await later('20270423_hold_to_spin', '');
     expect(await rules()).toEqual(all);
 });

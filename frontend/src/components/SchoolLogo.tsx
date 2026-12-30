@@ -5,6 +5,8 @@ import { schoolLogoSrc } from '../lib/schoolLogo';
 /** School logo, falling back to initials on the school's color when there's no image. */
 export function SchoolLogo({ team, size = 28 }: { team: Pick<NcaaTeam, 'shortName' | 'logoUrl' | 'color'>; size?: number }) {
     const [failed, setFailed] = useState(false);
+    // An alias doesn't have a school yet.
+    if (!team.shortName) return null;
     const initials = team.shortName
         .replace(/[^A-Za-z ]/g, '')
         .split(' ')

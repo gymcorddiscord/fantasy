@@ -176,6 +176,8 @@ export interface League {
     practiceAndDrop: boolean;
     /** Stats are hidden on the draft pages until the draft ends (lib/hardMode.ts). */
     hardMode: boolean;
+    /** Players draft aliases (lib/aliases.ts). 'host': the host says who each one is. 'site': the site matches them at random when the draft ends. */
+    aliasMode: 'host' | 'site' | null;
     /** Who can be drafted: null is everyone, 'freshmen', or 'conference:SEC' (lib/draftPool.ts). */
     poolLimit: string | null;
     /** For drafts held elsewhere: open roster spots show as "Placeholder", and nobody can add or drop gymnasts themselves. */
@@ -276,6 +278,7 @@ function toLeague(row: any, joinCode: string | null = null): League {
         practiceAndDrop: row.practice_and_drop ?? true,
         poolLimit: row.pool_limit ?? null,
         hardMode: row.hard_mode === true,
+        aliasMode: row.alias_mode ?? null,
         placeholders: row.placeholders === true,
         partnerSwaps: row.partner_swaps ?? true,
         format: row.format ?? 'solo',
@@ -377,7 +380,7 @@ const LEAGUE_COLUMNS = `
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
     first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by,
-    slow_draft, partner_swaps, draft_wheel, wheel_ready_only, every_team, round_themes, themes_spun
+    slow_draft, partner_swaps, draft_wheel, wheel_ready_only, every_team, round_themes, themes_spun, alias_mode
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS}, league_members (count))`;
@@ -620,6 +623,8 @@ export const api = {
         leagueIcon: LeagueIcon;
         poolLimit: string | null;
         hardMode: boolean;
+        /** Players draft aliases. */
+        aliases: boolean;
         format: LeagueFormat;
         sideNames: string[] | null;
         placedBy: PlacedBy;
@@ -681,8 +686,10 @@ export const api = {
                     waiver_process_day: isWaiver ? params.waiverProcessDay : null,
                     waiver_priority: isWaiver ? params.waiverPriority : null,
                     league_icon: params.leagueIcon,
-                    pool_limit: params.poolLimit,
-                    hard_mode: params.draftStyle !== 'previously_drafted' && params.hardMode,
+                    pool_limit: params.aliases ? null : params.poolLimit,
+                    hard_mode: params.draftStyle !== 'previously_drafted' && params.hardMode && !params.aliases,
+                    // A host with a team can't know who anyone is, so the site does the matching.
+                    ...(params.aliases && { alias_mode: params.hostPlaying ? 'site' : 'host' }),
                     format: params.format,
                     side_names: params.sideNames,
                     placed_by: params.placedBy,

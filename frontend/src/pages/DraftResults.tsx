@@ -7,6 +7,7 @@ import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock } from '../lib/season';
 import { fetchLeagueTeams, LeagueTeam } from '../lib/standings';
+import { aliasNames, AliasNamesProvider, fetchAliasPool } from '../lib/aliases';
 import { siteChoice } from '../lib/draftPool';
 import { DraftResultPick, DraftResults as Results, draftTable, explainPicks, fetchDraftListIds, fetchDraftResults } from '../lib/draftResults';
 import { DraftBoard, TeamTotals, TotalsBar } from '../components/DraftBoard';
@@ -29,6 +30,8 @@ interface Data {
     results: Results | null;
     /** Null when this isn't the viewer's own team, or the host isn't playing. */
     myList: number[] | null;
+    /** In a league with aliases: what each gymnast was called in the draft. */
+    names: Map<number, string>;
 }
 
 /** Every pick of an autodraft or live draft in order. For an autodraft, also why the viewer got each of theirs. Opened from the More menu. */
@@ -61,11 +64,12 @@ export function DraftResults() {
                 navigate('/home');
                 return;
             }
-            const [teams, results] = await Promise.all([fetchLeagueTeams(membership.leagueId), fetchDraftResults(membership.leagueId)]);
+            const { aliasMode } = membership.league;
+            const [teams, results, pool] = await Promise.all([fetchLeagueTeams(membership.leagueId), fetchDraftResults(membership.leagueId), aliasMode ? fetchAliasPool(membership.leagueId) : null]);
             const mine = teams.some((t) => t.memberId === membership.id && t.userId === user?.id);
             const myList = mine ? await fetchDraftListIds(membership.id) : null;
             if (run.stale) return;
-            setData({ membership, teams, results, myList });
+            setData({ membership, teams, results, myList, names: aliasNames(pool) });
             setFailed(false);
         } catch (e) {
             if (run.refresh) throw e;
@@ -74,7 +78,7 @@ export function DraftResults() {
     }, [membershipId, user?.id, attempt]);
 
     const why = useMemo(
-        () => (data?.results && data.myList && data.membership.league.draftStyle !== 'live' ? explainPicks(data.results.picks, data.membership.id, data.myList, data.membership.league.poolLimit, data.membership.league.hardMode) : new Map<number, string>()),
+        () => (data?.results && data.myList && data.membership.league.draftStyle !== 'live' && !data.membership.league.aliasMode ? explainPicks(data.results.picks, data.membership.id, data.myList, data.membership.league.poolLimit, data.membership.league.hardMode) : new Map<number, string>()),
         [data]
     );
     const rounds = useMemo(() => {
@@ -144,13 +148,15 @@ export function DraftResults() {
     const rule = (
             <p className="dr-rule">
                 {ORDER_TEXT[membership.league.draftOrder ?? 'fixed']}
+                {membership.league.aliasMode && ' They picked aliases, and found out who each one was at the end.'}
                 {!live &&
-                    ` Each team got the highest gymnast on its draft list who wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit, membership.league.hardMode, true)}.`}
+                    ` Each team got the highest ${membership.league.aliasMode ? 'alias' : 'gymnast'} on its draft list ${membership.league.aliasMode ? 'that' : 'who'} wasn't taken yet. A team with no one left on its list got ${siteChoice(membership.league.poolLimit, membership.league.aliasMode ? 'aliases' : membership.league.hardMode, true)}.`}
             </p>
     );
     const asBoard = !phone && view === 'board';
 
     return (
+        <AliasNamesProvider value={data.names}>
         <main className="page page--wide dr">
             <header className="dr-head">
                 <div>
@@ -215,5 +221,6 @@ export function DraftResults() {
             ))}
             <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
         </main>
+        </AliasNamesProvider>
     );
 }

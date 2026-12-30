@@ -49,6 +49,8 @@ export interface Result {
     drop: Gymnast | null;
     note: string | null;
     updatedAt: string;
+    /** The alias it was for. */
+    aliasId?: number;
 }
 
 const RANK: Record<string, number> = { won: 0, lost: 1, invalid: 2 };
@@ -60,7 +62,7 @@ const RANK: Record<string, number> = { won: 0, lost: 1, invalid: 2 };
 export function results(claims: WaiverClaim[]): Result[] {
     const groups = new Map<string, WaiverClaim[]>();
     for (const c of claims) {
-        const key = `${c.runId}-${c.add.id}`;
+        const key = `${c.runId}-${c.aliasId ? -c.aliasId : c.add.id}`;
         groups.set(key, [...(groups.get(key) ?? []), c]);
     }
     return [...groups.values()].map((group) => {
@@ -71,7 +73,8 @@ export function results(claims: WaiverClaim[]): Result[] {
             add: best.add,
             drop: best.status === 'won' || group.length === 1 ? best.drop : null,
             note: resultWords(best.resultNote),
-            updatedAt: best.updatedAt
+            updatedAt: best.updatedAt,
+            aliasId: best.aliasId
         };
     });
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Row as AliasRow } from './aliases';
 import type { LeagueFormat } from './groups';
 import type { DraftState } from './liveDraft';
 import { useRefresh } from './refresh';
@@ -19,6 +20,8 @@ export interface WatchedLeague {
     side_names: string[] | null;
     pool_limit: string | null;
     hard_mode: boolean;
+    /** Every alias, in a league that has them. */
+    aliases?: AliasRow[] | null;
     up_count: number;
     count_score: number;
     /** Theme rounds. Missing until the database step for them is applied. */

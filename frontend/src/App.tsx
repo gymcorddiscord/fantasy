@@ -46,6 +46,8 @@ const Analytics = lazyPage(() => import('./pages/Analytics'), 'Analytics');
 const LeagueInfo = lazyPage(() => import('./pages/LeagueInfo'), 'LeagueInfo');
 const DraftResults = lazyPage(() => import('./pages/DraftResults'), 'DraftResults');
 const Trades = lazyPage(() => import('./pages/Trades'), 'Trades');
+const Aliases = lazyPage(() => import('./pages/Aliases'), 'Aliases');
+const Reveal = lazyPage(() => import('./pages/Reveal'), 'Reveal');
 const LiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'LiveDraft');
 const PracticeLiveDraft = lazyPage(() => import('./pages/LiveDraft'), 'PracticeLiveDraft');
 const WatchDraft = lazyPage(() => import('./pages/WatchDraft'), 'WatchDraft');
@@ -465,6 +467,22 @@ function Shell() {
                                 element={
                                     <RequireAuth>
                                         <DraftResults />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/aliases"
+                                element={
+                                    <RequireAuth>
+                                        <Aliases />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/leagues/:membershipId/reveal"
+                                element={
+                                    <RequireAuth>
+                                        <Reveal />
                                     </RequireAuth>
                                 }
                             />

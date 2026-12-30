@@ -1,0 +1,59 @@
+/* Leagues with aliases: the host's page, the card on the Draft tab, and "Meet your team" */
+.al { display: flex; flex-direction: column; gap: 16px; }
+/* As wide as the page on a phone. On a computer the left edge stays under the header's. */
+.al > * { box-sizing: border-box; width: 100%; max-width: 760px; }
+.al > .gds-button { width: auto; align-self: flex-start; }
+.al p { margin: 0; }
+.al-head .tr-meta { margin-top: 6px; }
+.al-count { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; font-size: 14px; }
+.al-count h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.al-count span { color: var(--text-secondary); }
+.al-bar { height: 6px; border-radius: 3px; background: var(--border-default); overflow: hidden; }
+.al-bar i { display: block; height: 100%; border-radius: 3px; background: var(--text-primary); }
+.al-card-text { font-size: 14px; line-height: 20px; color: var(--text-secondary); }
+.al-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.al-acts > :only-child { grid-column: 1 / -1; }
+.al-list { list-style: none; margin: 0; padding: 0 14px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-1); }
+.al-list li + li { border-top: 1px solid var(--border-subtle); }
+.al-row { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 16px; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 20px; text-align: left; }
+button.al-row { cursor: pointer; }
+button.al-row:hover .al-who { color: var(--text-primary); }
+.al-row > svg { color: var(--text-tertiary); }
+.al-name { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.al-who { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-secondary); }
+.al-who > span { min-width: 0; overflow-wrap: anywhere; }
+.al-who .school-logo { flex: none; }
+.al-who--none { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.al-row--only { grid-template-columns: minmax(0, 1fr) 16px; }
+/* The pop-up to add or change one */
+.al-form { display: flex; flex-direction: column; gap: 14px; }
+.al-form p { margin: 0; font-size: 14px; }
+.al-chosen { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.al-chosen > .al-who { color: var(--text-primary); font-size: 14px; }
+.al-remove { align-self: flex-start; min-height: 44px; }
+.al-found { list-style: none; margin: 0; padding: 0; }
+.al-found button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--border-subtle); background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.al-found button:disabled { color: var(--text-secondary); cursor: default; }
+.al-found button > span { min-width: 0; overflow-wrap: anywhere; }
+.al-found small { display: block; font-size: 12px; color: var(--text-secondary); }
+/* Meet your team */
+.al-tap { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.al-tap .dl-link { flex: none; }
+.al-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 761px) { .al-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.al-card { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; min-height: 124px; padding: 10px 8px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-2); color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.al-card strong { max-width: 100%; font-size: 14px; line-height: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.al-card small { max-width: 100%; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.al-card--open { background: none; animation: al-open 450ms ease-out backwards; animation-delay: calc(var(--at, 0) * 80ms); }
+.al-q { font-size: 26px; line-height: 40px; color: var(--text-secondary); }
+@keyframes al-open { from { opacity: 0; transform: perspective(600px) rotateY(90deg); } }
+@media (prefers-reduced-motion: reduce) { .al-card--open { animation: none; } }
+.al-teams h3 { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; font-size: 14px; overflow-wrap: anywhere; }
+.al-teams .al-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+/* The Draft tab: as far from the next card as those are from each other */
+.al-draft { margin-bottom: 14px; }
+.al-draft .al-card-text { margin: 0; }
+.al-teams > section { padding: 0 14px; }
+@media (min-width: 761px) { .al-list, .al-teams > section { padding-inline: 20px; } }
+.al-teams > section:last-child { padding-bottom: 12px; }
+.al-teams h3 { margin-top: 4px; }

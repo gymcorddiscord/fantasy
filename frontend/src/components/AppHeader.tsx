@@ -312,7 +312,7 @@ export function AppHeader() {
     // Trades, Analytics) shares one season header. The week switcher moves
     // the Leaderboard between weeks in place; everywhere else it opens that
     // week's Lineups.
-    const leagueMatch = location.pathname.match(/^\/leagues\/(\d+)(?:\/(lineups|leaderboard|trades|analytics|info|draft-results)(?:\/(\d+))?)?\/?$/);
+    const leagueMatch = location.pathname.match(/^\/leagues\/(\d+)(?:\/(lineups|leaderboard|trades|analytics|info|draft-results|aliases|reveal)(?:\/(\d+))?)?\/?$/);
     if (leagueMatch) {
         const membershipId = leagueMatch[1];
         const section = leagueMatch[2] ?? 'draft';
@@ -324,7 +324,6 @@ export function AppHeader() {
         let viewedWeek = Number.isFinite(routeWeek) && routeWeek >= 1 ? routeWeek : fallbackWeek;
         if (section === 'leaderboard') viewedWeek = Math.min(viewedWeek, latestLocked);
         // 'gymnasts' isn't one of the season tabs, so no DS tab lights up on Info or Draft results.
-        const activeTab = (section === 'info' || section === 'draft-results' ? 'gymnasts' : section) as AppHeaderTab;
         const thisMembership = myLeagues.find((m) => String(m.id) === membershipId);
         /** Just names and schools, in the order the player keeps them in. */
         const downloadRoster = async (team: LeagueMembership) => {
@@ -337,6 +336,9 @@ export function AppHeader() {
                 toast("Your roster didn't download. Check your connection and try again.", 'warning');
             }
         };
+        // The host opens Aliases from the Draft tab, and after the draft from Trades.
+        const under = section === 'aliases' ? (isPreDraft(thisMembership?.league) ? 'draft' : 'trades') : section;
+        const activeTab = (['info', 'draft-results', 'reveal'].includes(under) ? 'gymnasts' : under) as AppHeaderTab;
         const isHost = withHostOverride(membershipId, Boolean(thisMembership && thisMembership.league.commissionerId === user.id));
         const inviteCode = thisMembership?.league.joinCode;
         const goWeek = (week: number) =>

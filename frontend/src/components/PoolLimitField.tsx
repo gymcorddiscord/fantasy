@@ -17,6 +17,7 @@ export function PoolLimitField({
     check,
     draftsOnSite,
     onPending,
+    aliases,
     flat = false
 }: {
     value: PoolLimit;
@@ -29,6 +30,8 @@ export function PoolLimitField({
     draftsOnSite: boolean;
     /** Pasted names aren't on the list yet: don't let the host save or go on without them. */
     onPending: (pending: boolean) => void;
+    /** For a draft on this site: players can draft aliases, and then none of the limits apply. `need` is how many the draft takes. */
+    aliases?: { on: boolean; set: (on: boolean) => void; more: ReactNode };
     /** A page of its own: nothing to open, and "Anyone" is a choice too. */
     flat?: boolean;
 }) {
@@ -67,7 +70,26 @@ export function PoolLimitField({
     // Ticked, with nobody on it yet.
     const empty = p.only?.size === 0;
     const short = !empty && !check.ok;
-    const choices = (
+    const aliasTick = aliases && (
+        <Tick
+            label="Aliases"
+            note="Draft names (e.g. Pokemon, ice skaters, female basketball players). Each is a secret gymnast."
+            on={aliases.on}
+            onChange={(on) => {
+                setPicking(false);
+                setPending(false);
+                if (on) onChange(null);
+                aliases.set(on);
+            }}
+        />
+    );
+    const choices = aliases?.on ? (
+        <div className={`pool-limit pl${flat ? ' pl--flat' : ''}`}>
+            {flat && <Tick label="Anyone" on={false} onChange={() => aliases.set(false)} />}
+            {aliasTick}
+            <p className="ls-fine al-more">{aliases.more}</p>
+        </div>
+    ) : (
         <div className={`pool-limit pl${flat ? ' pl--flat' : ''}`}>
             {flat ? (
                 <>
@@ -80,10 +102,14 @@ export function PoolLimitField({
                             onChange(null);
                         }}
                     />
+                    {aliasTick}
                     <p className="cl-deadline">Or set limits. Pick up to one from each group:</p>
                 </>
             ) : (
-                <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each group, or none for anyone.'}</p>
+                <>
+                    {aliasTick}
+                    <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each group, or none for anyone.'}</p>
+                </>
             )}
             <SchoolsMenu
                 tick={<Tick box={schoolBox} label="Only some schools" note="By division, conference or school" on={bySchool} onChange={tickSchools} />}
@@ -118,9 +144,10 @@ export function PoolLimitField({
             </div>
             {!p.only && enough}
             {check.warning && <p className="ls-warn">{check.warning}</p>}
-            <p className="ls-fine">
+            {/* When creating a league, there's nothing to follow until something is picked, and no room to spare on a phone. */}
+            {(!flat || value !== null) && <p className="ls-fine">
                 Waivers and trades follow this too.{!flat && ` You can change it until ${draftsOnSite ? 'the draft starts' : 'Week 1 locks'}.`}
-            </p>
+            </p>}
             {!flat && <AskForMore />}
         </div>
     );
@@ -128,7 +155,7 @@ export function PoolLimitField({
     return (
         <MoreOptions
             title="Who can be drafted"
-            current={pasting ? 'Names not added yet' : short ? (p.onePerSchool ? 'Not enough schools' : 'Too few gymnasts') : empty ? 'No names yet' : poolShort(value)}
+            current={aliases?.on ? 'Aliases' : pasting ? 'Names not added yet' : short ? (p.onePerSchool ? 'Not enough schools' : 'Too few gymnasts') : empty ? 'No names yet' : poolShort(value)}
             alert={pasting || short}
             // Coming back to it with too few gymnasts: what to do about it is inside.
             startOpen={short}

@@ -4,7 +4,7 @@ import { Button, GearIcon, LoadingIndicator } from 'gymcord-design-system';
 import { api, League, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { LoadRun, useLoad } from '../lib/refresh';
-import { justYou } from '../lib/predraft';
+import { isPreDraft, justYou } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, lockDayTime } from '../lib/season';
 import { slowDraft } from '../lib/slowDraft';
@@ -25,6 +25,7 @@ import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, sync
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
 import { oneOfEach } from '../lib/everyTeam';
+import { aliasRule } from '../lib/aliases';
 import { oneEach, poolLabel } from '../lib/draftPool';
 import { LeagueNumbers } from '../components/LeagueRules';
 import { SeePool } from '../components/PoolList';
@@ -307,6 +308,7 @@ export function LeagueInfo() {
                                 {league.tradeMode !== 'none' && ` ${ROUNDS_TRADES}`}
                             </Rule>
                         )}
+                        {league.aliasMode && <Rule label="Aliases">{aliasRule(!isPreDraft(league), league.tradeMode !== 'none')}</Rule>}
                         <Rule label="Size">Each team has up to {league.rosterSize} gymnasts. No two teams in the league can have the same gymnast.</Rule>
                         {league.placeholders && (
                             <Rule label="Placeholders">If someone you drafted isn’t on a college roster, a placeholder takes her spot. Placeholders can’t go in lineups. Rosters are locked.</Rule>

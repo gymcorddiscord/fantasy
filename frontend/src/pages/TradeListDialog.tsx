@@ -5,6 +5,7 @@ import { useDialogFeedback } from '../components/DialogFeedback';
 import { RankNumber, rankRoom } from '../components/DraftListDialog';
 import { useGymnastSheet } from '../components/GymnastSheet';
 import { DragIcon } from '../components/RowIcons';
+import { isAlias } from '../lib/aliases';
 import { SchoolLogo } from '../components/SchoolLogo';
 import type { Gymnast, LeagueMembership } from '../lib/api';
 import { shortAfter, useEveryTeam } from '../lib/everyTeam';
@@ -357,7 +358,7 @@ function Swap({ pair, openSpot }: { pair: Pairing; /** What to call it when nobo
                 return (
                     <span key={verb} className="tl-line">
                         <span className="tl-verb">{verb}</span>
-                        {g ? <SchoolLogo team={g.team} size={22} /> : <span className="tl-nologo" />}
+                        {g && isAlias(g) ? <span className="tr-g__q tr-g__q--sm" aria-hidden="true">?</span> : g ? <SchoolLogo team={g.team} size={22} /> : <span className="tl-nologo" />}
                         <span className="tl-who">
                             {g ? fullName(g) : openSpot}
                             {g?.injuryStatus && g.injuryStatus !== 'healthy' && (

@@ -1,5 +1,7 @@
 import { League } from '../lib/api';
 import { formatSummary } from '../lib/groups';
+import { aliasRule } from '../lib/aliases';
+import { isPreDraft } from '../lib/predraft';
 import { hidesStats } from '../lib/hardMode';
 import { oneEach, poolLabel } from '../lib/draftPool';
 import { partnerSwapsOn } from '../lib/partnerSwaps';
@@ -80,7 +82,8 @@ export function LeagueRules({ league, now, teams, partnerName }: { league: Leagu
     if (drafting) rows.push(['Draft time', drafts ? `${formatLock(new Date(drafts))}${startsIn && ` (${startsIn.replaceAll(' ', '\u00a0')})`}` : 'Not set yet']);
     if (member) rows.push(['Teams', league.maxTeams ? `${teams} of ${league.maxTeams} ${league.maxTeams === 1 ? 'spot' : 'spots'} taken` : `${teams} so far`]);
     if (league.format !== 'solo') rows.push(['Format', partnerName ? `Duel: teams of two. You’ll be partners with ${partnerName}, and your scores add up.` : formatSummary(member ? league : { ...league, sideNames: null })]);
-    if (hidesStats(league)) rows.push(['Hard mode', 'Gymnasts’ stats are hidden until the draft ends.']);
+    if (league.aliasMode) rows.push(['Aliases', aliasRule(!isPreDraft(league), league.tradeMode !== 'none')]);
+    else if (hidesStats(league)) rows.push(['Hard mode', 'Gymnasts’ stats are hidden until the draft ends.']);
     if (league.poolLimit) rows.push(['Draft pool', <>{poolLabel(league.poolLimit)}{oneEach(league.poolLimit) ? ' on each team' : ''} {member && <SeePool limit={league.poolLimit} />}</>]);
     if (league.everyTeam) rows.push(['Every team has', `One of each: ${oneOfEach(league.everyTeam)}. Waivers and trades follow this too.`]);
     if (league.roundThemes) rows.push(['Theme rounds', <>{member ? <SeeRounds themes={league.roundThemes} spun={league.themesSpun} size={league.rosterSize} /> : roundsRule(league.themesSpun)}{league.tradeMode !== 'none' && ` ${ROUNDS_TRADES}`}</>]);

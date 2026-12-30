@@ -79,7 +79,9 @@ import { inPool, oneEach, PoolLimit, poolRule, schoolClash, schoolmate } from '.
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { isSchoolSearch, rankBySearch, searchGone } from '../lib/search';
 import { GYMNAST_HEADINGS, gymnastCells, saveSpreadsheet } from '../lib/spreadsheet';
-import { HARD_MODE_NOTE, useStatsHidden } from '../lib/hardMode';
+import { aliasNames, AliasNamesProvider, AliasesProvider, fetchAliasPool, isAlias, tradePool, useAliases, useAliasNames, type AliasPool } from '../lib/aliases';
+import { isPreDraft } from '../lib/predraft';
+import { HIDDEN_NOTE, useStatsHidden } from '../lib/hardMode';
 import { bestCount, bestOf, compareStats, isBestSort, needsSeasonStats, RowStats, rowStats, STAT_WORDS, useSeasonStats, type BestCount } from '../lib/poolStats';
 import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib/clubHighs';
 
@@ -144,6 +146,34 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
     const isTop = (v: number | null, digits = 3) => Boolean(green) && v != null && stats?.unit !== '' && (stats?.top ? stats.top(v) : isTopScore(Number(fmtScore(v, digits)), stats?.unit === STAT_WORDS.high.unit));
     /** The one score shown while an event is picked. Averages have two decimals there. */
     const topAvg = event !== 'all' && (stats ? isTop(statScore) : isTop(gymnastAvg(g, event), 2));
+    const alias = useAliasNames().get(g.id);
+    if (isAlias(g))
+        return (
+            <span className="tr-g">
+                {/* Beside gymnasts, whose names start after a logo. */}
+                {!statsHidden && (
+                    <span className="tr-g__q" aria-hidden="true">
+                        ?
+                    </span>
+                )}
+                <span className="tr-g__text">
+                    <span className="tr-g__line">
+                        <span className="tr-g__name">
+                            <span className="tr-g__who">{g.lastName}</span>
+                            {listed && (
+                                <span className="tr-g__marks" aria-hidden="true">
+                                    <span className="tr-g__mark tr-g__mark--listed" title="On your draft list">
+                                        <DraftIcon name="bookmark" size={14} />
+                                    </span>
+                                </span>
+                            )}
+                        </span>
+                        {listed && <span className="sr-only">On your draft list</span>}
+                    </span>
+                </span>
+                {tag}
+            </span>
+        );
     // The icons follow the last word, also when a long name takes two lines.
     const name = (
         <>
@@ -178,6 +208,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                     ) : (
                         <span className="tr-g__name">{name}</span>
                     )}
+                    {alias && <span className="tr-g__alias">{alias}</span>}
                     {injuryIcon && injured && <span className="sr-only">Injured</span>}
                     {listed && <span className="sr-only">On your draft list</span>}
                 </span>
@@ -269,6 +300,9 @@ export function Trades() {
     const [contrib, setContrib] = useState<Map<number, number>>(new Map());
     const seasonYear = season.season;
     const [sheet, setSheet] = useState<Gymnast | null>(null);
+    /** In a league with aliases: who everyone knows, and who can be traded for. */
+    const [names, setNames] = useState<{ pool: AliasPool; free: Gymnast[] } | null>(null);
+    const known = useMemo(() => aliasNames(names?.pool ?? null), [names]);
 
     const inactive = useInactiveTeams(membership);
     const isCommish = withHostOverride(membership?.id, Boolean(membership && hostsHere(membership, user)));
@@ -284,21 +318,23 @@ export function Trades() {
         const injured = await fetchInjuryDraft(m.league);
         if (injured) InjuryDraftTab.preload();
         const injuryLists = Boolean(injured?.draft && injured.draft.status !== 'cancelled');
+        const [pool, everyone] = m.league.aliasMode && !isPreDraft(m.league) ? await Promise.all([fetchAliasPool(m.leagueId), api.gymnasts({})]) : [null, null];
         const [t, roster, leagueRoster, c, o, nr, h, mine, q, contrib, sw] = await Promise.all([
             fetchLeagueTeams(m.leagueId),
             api.rosterForMember(m.id),
             api.rosterForLeague(m.leagueId),
-            m.league.tradeMode === 'waiver' || injuryLists ? fetchMyClaims(m.id) : Promise.resolve({ pending: [], recent: [] }),
+            m.league.tradeMode === 'waiver' || injuryLists ? fetchMyClaims(m.id, pool) : Promise.resolve({ pending: [], recent: [] }),
             m.league.tradeMode === 'waiver' ? waiverBaseOrder(m.leagueId) : Promise.resolve([] as number[]),
             m.league.tradeMode === 'waiver' ? nextWaiverRun(m.leagueId) : Promise.resolve(null),
             fetchHistory(m.leagueId),
-            reqOpen ? fetchMyRequests(m.id) : Promise.resolve([] as TradeRequest[]),
-            reqOpen && commish ? fetchPendingRequests(m.leagueId) : Promise.resolve([] as TradeRequest[]),
+            reqOpen ? fetchMyRequests(m.id, pool) : Promise.resolve([] as TradeRequest[]),
+            reqOpen && commish ? fetchPendingRequests(m.leagueId, pool) : Promise.resolve([] as TradeRequest[]),
             fetchContributions(m.id, seasonYear).catch(() => new Map<number, number>()),
             m.isPlaying && partnerSwapsOn(m.league) ? fetchPartnerSwap(m.id, seasonYear, effectiveWeek(clockNow())) : Promise.resolve(null)
         ]);
         if (!wanted()) return injured;
         setInjury(injured);
+        setNames(pool && everyone && { pool, free: tradePool(pool, everyone.gymnasts) });
         setSwap(sw);
         setContrib(contrib);
         setRequests(mine);
@@ -424,14 +460,18 @@ export function Trades() {
 
     return (
         <ContribContext.Provider value={contrib}>
+        <AliasNamesProvider value={known}>
+        <AliasesProvider value={names?.free ?? null}>
         <main className="page page--wide tr">
             <header className="tr-head">
                 <h1 className="sr-only">Trades</h1>
                 <div className="tr-links">
                     <Link to={`/leagues/${membership.id}/info`} className="dl-link">Trade rules</Link>
-                    <button type="button" className="dl-link tr-download" disabled={savingPool} onClick={downloadPool}>
-                        <DownloadSimpleIcon size={18} /> Download the draft pool
-                    </button>
+                    {!league.aliasMode && (
+                        <button type="button" className="dl-link tr-download" disabled={savingPool} onClick={downloadPool}>
+                            <DownloadSimpleIcon size={18} /> Download the draft pool
+                        </button>
+                    )}
                 </div>
                 <div className="tr-tabs">
                     <SegmentedToggle size="sm" value={shown} onChange={setTab} options={tabs} />
@@ -537,7 +577,7 @@ export function Trades() {
             {shown === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} hostId={membership.league.commissionerId} />}
 
             {shown === 'commish' && isCommish && (
-                <CommishPanel membership={membership} teams={teams} rostered={rostered} onChanged={refresh} locked={injuryDraft?.status === 'open'}>
+                <CommishPanel membership={membership} teams={teams} rostered={rostered} aliases={names && names.free.filter(isAlias).length} onChanged={refresh} locked={injuryDraft?.status === 'open'}>
                     {injury && !rostersLocked && (
                         <Suspense fallback={null}>
                             <InjuryDraftCard league={league} teams={teams} state={injury} now={season.now} onChanged={refresh} />
@@ -579,6 +619,8 @@ export function Trades() {
             )}
             <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
         </main>
+        </AliasesProvider>
+        </AliasNamesProvider>
         </ContribContext.Provider>
     );
 }
@@ -620,6 +662,7 @@ export function WaiverPanel({
     const { lastWeek } = useSeason();
     const [busy, setBusy] = useState<number | null>(null);
     const [editing, setEditing] = useState<WaiverClaim | null>(null);
+    const names = useAliasNames();
     /** Someone asked for the whole of a long list. */
     const [all, setAll] = useState(false);
     // Only loaded once someone changes a drop.
@@ -807,7 +850,7 @@ export function WaiverPanel({
                 )}
             </section>
 
-            <ClaimResults title="Recent results" recent={recent} />
+            <ClaimResults title="Recent results" recent={recent} names={names} onOpen={onOpen} />
 
             {editing && (
                 <DropPicker
@@ -839,8 +882,10 @@ export function WaiverPanel({
 
 // ---------------------------------------------------------------------------
 
+const NO_NAMES = new Map<number, string>();
+
 /** How each gymnast someone wanted turned out. */
-export function ClaimResults({ title, recent }: { title: string; recent: Result[] }) {
+export function ClaimResults({ title, recent, names = NO_NAMES, onOpen }: { title: string; recent: Result[]; /** Aliases by gymnast id. */ names?: ReadonlyMap<number, string>; onOpen?: (g: Gymnast) => void }) {
     if (recent.length === 0) return null;
     return (
         <section className="tr-card">
@@ -849,14 +894,31 @@ export function ClaimResults({ title, recent }: { title: string; recent: Result[
                 {recent.map((c) => (
                     <li key={c.id}>
                         <span className={`tr-chip tr-chip--${c.status}`}>{c.status === 'won' ? 'Won' : c.status === 'lost' ? 'Lost' : 'Not possible'}</span>
-                        <span>
-                            Add {c.add.firstName} {c.add.lastName}
-                            {c.drop && <span className="tr-muted"> · drop {c.drop.firstName} {c.drop.lastName}</span>}
-                        </span>
-                        {c.status === 'won' ? (
-                            <span className="tr-muted tr-results__why">Counts from Week {effectiveWeek(c.updatedAt)}</span>
+                        {c.status === 'won' && c.aliasId && names.has(c.add.id) ? (
+                            <>
+                                <button type="button" className="tr-met" onClick={() => onOpen?.(c.add)}>
+                                    <SchoolLogo team={c.add.team} size={26} />
+                                    <span>
+                                        {names.get(c.add.id)} is {c.add.firstName} {c.add.lastName}
+                                    </span>
+                                </button>
+                                <span className="tr-muted tr-results__why">
+                                    {c.drop && `You dropped ${c.drop.firstName} ${c.drop.lastName}. `}Counts from Week {effectiveWeek(c.updatedAt)}
+                                </span>
+                            </>
                         ) : (
-                            c.note && <span className="tr-muted tr-results__why">{c.note}</span>
+                            <>
+                                <span>
+                                    Add {c.add.firstName} {c.add.lastName}
+                                    {names.has(c.add.id) && ` (${names.get(c.add.id)})`}
+                                    {c.drop && <span className="tr-muted"> · drop {c.drop.firstName} {c.drop.lastName}</span>}
+                                </span>
+                                {c.status === 'won' ? (
+                                    <span className="tr-muted tr-results__why">Counts from Week {effectiveWeek(c.updatedAt)}</span>
+                                ) : (
+                                    c.note && <span className="tr-muted tr-results__why">{c.note}</span>
+                                )}
+                            </>
                         )}
                     </li>
                 ))}
@@ -1042,9 +1104,12 @@ export function FreeAgentPicker({
     /** Only one school or theme is here, so class, division and school filters start off. They could hide everyone. */
     fewer?: boolean;
 }) {
-    const everyoneFree = useFreeAgents(rostered, poolLimit, pool);
+    /** Aliases have a name and nothing else, so there's nothing to filter, sort or look up. */
+    const tradesFor = useAliases();
+    const everyoneFree = useFreeAgents(rostered, poolLimit, pool ?? tradesFor ?? undefined);
     const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || (typeof only === 'function' ? only(g) : only.has(g.id)))) ?? null, [everyoneFree, poolLimit, myTeam, only]);
     const statsHidden = useStatsHidden();
+    const aliases = statsHidden === 'aliases' || tradesFor !== null;
     const clubHighs = useClubHighs(!statsHidden);
     const [q, setQ] = useState('');
     const [more, showMore] = useState<PoolFilter>(() => {
@@ -1075,7 +1140,7 @@ export function FreeAgentPicker({
         if (drafts) saveScore('pool', s);
     };
     // Best scores first would give the stats away.
-    const sort = statsHidden ? 'name' : pickedSort;
+    const sort = statsHidden || aliases ? 'name' : pickedSort;
     const toast = useToast();
     const needsSeason = needsSeasonStats(sort);
     const seasonStats = useSeasonStats(needsSeason, () => {
@@ -1101,15 +1166,15 @@ export function FreeAgentPicker({
         const rating = (g: Gymnast) => (event === 'all' ? eventTotal(g) : gymnastAvg(g, event) ?? 0);
         // Best text match first when searching; the average or her name breaks ties (and orders everything otherwise).
         const sorted = free
-            .filter((g) => (event === 'all' || g.events[event] || !hasScores(g)) && passesPoolFilter(g, more) && !hiddenHere(g))
+            .filter((g) => (event === 'all' || g.events[event] || !hasScores(g)) && (aliases || passesPoolFilter(g, more)) && !hiddenHere(g))
             // Club scores aren't comparable with college ones, so they come after every college average.
-            .sort((a, b) => (sort === 'name' && byLastName(a, b)) || (stat && compareStats(a, b, stat, event, seasonStats, clubHighs)) || (best && (bestOf(b, best)?.total ?? 0) - (bestOf(a, best)?.total ?? 0)) || rating(b) - rating(a) || Number(hasScores(b)) - Number(hasScores(a)) || (hasScores(a) ? 0 : compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), event)) || gymcordRank(a) - gymcordRank(b));
+            .sort((a, b) => (aliases && (Number(!isAlias(a)) - Number(!isAlias(b)))) || (sort === 'name' && byLastName(a, b)) || (stat && compareStats(a, b, stat, event, seasonStats, clubHighs)) || (best && (bestOf(b, best)?.total ?? 0) - (bestOf(a, best)?.total ?? 0)) || rating(b) - rating(a) || Number(hasScores(b)) - Number(hasScores(a)) || (hasScores(a) ? 0 : compareClubHighs(clubHighs.get(a.id), clubHighs.get(b.id), event)) || gymcordRank(a) - gymcordRank(b));
         return rankBySearch(sorted, q);
     }, [free, q, event, more, sort, stat, seasonStats, clubHighs, addButtons && selected, justAdded, takenBy]);
     // Gymnasts can be hidden for an injury. Say so when a search is for one of them.
     const hiddenInjured = useMemo(
         () =>
-            free && q.trim()
+            free && q.trim() && !aliases
                 ? rankBySearch(free.filter((g) => hiddenByInjury(g, more) && !(addButtons && selected.has(g.id))), q)
                 : [],
         [free, q, more, addButtons && selected]
@@ -1130,9 +1195,13 @@ export function FreeAgentPicker({
                 <li key={g.id} className="tr-pick">
                     <SchoolLogo team={g.team} size={26} />
                     <span className="tr-gone__text">
-                        <button type="button" className="tr-linkish" onClick={() => onOpen(g)}>
-                            {g.firstName} {g.lastName}
-                        </button>
+                        {isAlias(g) ? (
+                            <s>{g.lastName}</s>
+                        ) : (
+                            <button type="button" className="tr-linkish" onClick={() => onOpen(g)}>
+                                {g.firstName} {g.lastName}
+                            </button>
+                        )}
                         <span>Drafted by {draftedBy!.get(g.id)}</span>
                     </span>
                     <span className="tr-chip" aria-hidden="true">
@@ -1156,7 +1225,8 @@ export function FreeAgentPicker({
 
     return (
         <div className="tr-fa">
-            {statsHidden && <p className="tr-fine">{HARD_MODE_NOTE}</p>}
+            {statsHidden && !(inRoom && statsHidden === 'aliases') && <p className="tr-fine">{HIDDEN_NOTE[statsHidden]}</p>}
+            {tradesFor && !statsHidden && <p className="tr-fine">You’ll find out who an alias is when the trade goes through. {tradesFor.some((g) => !isAlias(g)) && ' Gymnasts who’ve already been on a team here are at the end, under their own names.'}</p>}
             {poolLimit && (
                 <p className="tr-fine">
                     {poolRule(poolLimit, whose)}
@@ -1164,8 +1234,8 @@ export function FreeAgentPicker({
                 </p>
             )}
             <div className={`tr-fa__filters${statsHidden ? ' tr-fa__filters--row' : ''}`}>
-                <SearchBar value={q} onChange={setQ} placeholder="Search by name or school" />
-                <div className="tr-fa__row">
+                <SearchBar value={q} onChange={setQ} placeholder={aliases ? (statsHidden ? 'Search aliases' : 'Search aliases or gymnasts') : 'Search by name or school'} />
+                {!aliases && <div className="tr-fa__row">
                     {!statsHidden && <SegmentedToggle
                         size="sm"
                         value={event}
@@ -1174,7 +1244,7 @@ export function FreeAgentPicker({
                     />}
                     <InjuredButton value={more} onChange={setMore} />
                     {free && <PoolFilters injuredButton closeWhen={inRoom && drafting} gymnasts={free} value={more} start={DRAFT_ROOM_FILTER} onChange={setMore} total={matches.length} sort={statsHidden ? undefined : { value: isBestSort(sort) && !best ? 'scores' : sort, onChange: setSort, options: !drafts ? undefined : event === 'all' ? DRAFT_SORTS : EVENT_SORTS }} />}
-                </div>
+                </div>}
                 <InjuredMatches matches={hiddenInjured} value={more} onChange={setMore} className="tr-muted" />
                 {/* In here so the letters stay in view with the search on phones. */}
                 {!inRoom && event === 'all' && <EventHeads gymnasts={list} show={heads} />}
@@ -1194,7 +1264,7 @@ export function FreeAgentPicker({
                     {goneRows}
                 </>
             ) : list.length === 0 ? (
-                <p className="tr-muted">{takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
+                <p className="tr-muted">{aliases ? (q.trim() ? 'No alias left matches.' : statsHidden ? 'No aliases left.' : 'No aliases left. Your league host can add more.') : takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
             ) : (
                 <>
                 {gone.ahead && goneRows}
@@ -1235,7 +1305,7 @@ export function FreeAgentPicker({
                             return (
                                 <li key={g.id} className="tr-pick tr-pick--split">
                                     {/* Her name is the button for keyboards and screen readers. This makes the rest of the row work too. */}
-                                    <button type="button" className="tr-pick__hit" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(g)} />
+                                    {!aliases && <button type="button" className="tr-pick__hit" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(g)} />}
                                     <GymnastLine g={g} event={event} aaTotal injuryIcon oneScore={!hasScores(g)} club={clubHighs.get(g.id)} stats={statsFor(g)} best={best} green={drafts} onOpen={onOpen} />
                                     {onSave && (
                                         <button
@@ -1279,7 +1349,7 @@ export function FreeAgentPicker({
                     Show more ({matches.length - list.length} left)
                 </button>
             )}
-            {(list.length > 0 || !goneRows) && (
+            {!aliases && (list.length > 0 || !goneRows) && (
                 <p className="tr-fine">
                     {q.trim() ? 'Best matches first, then sorted by' : 'Sorted by'}{' '}
                     {sort === 'name'
@@ -1423,6 +1493,7 @@ type HistoryFilter = 'all' | 'waiver' | 'trade' | 'moves';
 function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Transaction[]; teamById: Map<number, LeagueTeam>; myMemberId: number; hostId: string }) {
     const [filter, setFilter] = useState<HistoryFilter>('all');
     const [mine, setMine] = useState(false);
+    const names = useAliasNames();
     const hosts = hostAtEach(history, hostId);
     const shown = history.filter((t) => {
         if (filter === 'waiver' && t.kind !== 'waiver') return false;
@@ -1494,7 +1565,7 @@ function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Tran
                                                             <li key={i.gymnast.id + i.action} className={`tr-tx__item tr-tx__item--${i.action}`}>
                                                                 <span className={`tr-sign tr-sign--${i.action}`}>{i.action === 'add' ? '+' : '−'}</span>
                                                                 <span className="dotted">
-                                                                    <span>{i.gymnast.name}</span>
+                                                                    <span>{i.gymnast.name}{names.has(i.gymnast.id) && ` (${names.get(i.gymnast.id)})`}</span>
                                                                     <span className="tr-muted">{i.gymnast.school}</span>
                                                                 </span>
                                                             </li>
@@ -1593,6 +1664,7 @@ function CommishPanel({
     membership,
     teams,
     rostered,
+    aliases: names,
     onChanged,
     locked,
     children
@@ -1600,6 +1672,8 @@ function CommishPanel({
     membership: LeagueMembership;
     teams: LeagueTeam[];
     rostered: Map<number, number>;
+    /** How many aliases nobody has met yet. Null in a league without them. */
+    aliases: number | null;
     onChanged: () => void;
     /** The injury draft is open, so rosters can't change. */
     locked?: boolean;
@@ -1657,6 +1731,18 @@ function CommishPanel({
                     {locked ? 'Rosters can’t change while the injury draft is open.' : 'Swap, add or drop a gymnast on any team. The whole league sees the move and your note in History.'}
                 </p>
             </section>
+
+            {names !== null && (
+                <section className="tr-card">
+                    <div className="tr-card__head">
+                        <h2>Aliases</h2>
+                        <Link to={`/leagues/${membership.id}/aliases`} className="gds-button gds-button--secondary">
+                            {names === 0 ? 'Add aliases' : 'See aliases'}
+                        </Link>
+                    </div>
+                    <p className="tr-muted">{names === 0 ? 'None left for trades. Add some so teams have new gymnasts to trade for.' : `${names} left for trades.`}</p>
+                </section>
+            )}
 
             {league.tradeMode === 'waiver' && phase !== 'postseason' && !waiversOpen && (
                 <section className="tr-card">

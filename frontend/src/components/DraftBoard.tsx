@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Gymnast } from '../lib/api';
+import { isAlias, useAliasNames } from '../lib/aliases';
 import { ordinal } from '../lib/draftImage';
 import type { DraftTeam } from '../lib/liveDraft';
 import { POTENTIAL_SCORES, type TeamTotal } from '../lib/potential';
@@ -39,6 +40,7 @@ const tight = (name: string) => (name.split(/[ -]/).some((part) => part.length >
 
 /** Every pick: a row for each round, a column for each team, with what the team could score on top. */
 export function DraftBoard({ teams, rounds, cell, totals, myTeamId, at, onOpen }: { teams: DraftTeam[]; rounds: number; cell: (round: number, teamId: number) => BoardCell | undefined; /** Null while stats are hidden. */ totals: Map<number, TeamTotal> | null; myTeamId: number | null; /** Changes with every pick, to keep the turn in view. */ at?: number; onOpen: (g: Gymnast) => void }) {
+    const names = useAliasNames();
     const nowRef = useRef<HTMLTableCellElement>(null);
     useEffect(() => {
         // Scroll the board itself, never the page.
@@ -89,12 +91,18 @@ export function DraftBoard({ teams, rounds, cell, totals, myTeamId, at, onOpen }
                                 const g = c?.gymnast;
                                 return (
                                     <td key={t.id} ref={c?.now ? nowRef : undefined} className={`${t.id === myTeamId ? 'ld-board--you' : ''}${c?.now ? ' ld-board--now' : ''}`}>
-                                        {g ? (
+                                        {g && isAlias(g) ? (
+                                            <span className="db-alias">
+                                                <PickNumber n={c!.n} />
+                                                <strong className={tight(g.lastName)}>{g.lastName}</strong>
+                                            </span>
+                                        ) : g ? (
                                             <button type="button" className="tr-linkish" onClick={() => onOpen(g)}>
                                                 <SchoolLogo team={g.team} size={20} />
                                                 <PickNumber n={c!.n} />
                                                 <span className={tight(g.firstName)}>{g.firstName}</span>
                                                 <strong className={tight(g.lastName)}>{g.lastName}</strong>
+                                                {names.has(g.id) && <small className="db-was">{names.get(g.id)}</small>}
                                             </button>
                                         ) : (
                                             c && (

@@ -1,3 +1,4 @@
+import type { HiddenStats } from './hardMode';
 import { useEffect, useState } from 'react';
 import { api, AVERAGES_SEASON, type Gymnast } from './api';
 import { byConference } from './conferences';
@@ -164,7 +165,8 @@ export function schoolClash(limit: PoolLimit, staying: Gymnast[], adding: Gymnas
 }
 
 /** Who the site picks when nobody is left on a team's list. In hard mode it draws one, so an empty list isn't a way around the hidden stats. `past` is for a draft that's over. */
-export function siteChoice(limit: PoolLimit, hardMode = false, past = false): string {
+export function siteChoice(limit: PoolLimit, hardMode: boolean | HiddenStats = false, past = false): string {
+    if (hardMode === 'aliases') return 'a random alias';
     const { freshmen } = partsOf(limit);
     if (hardMode) return `a random healthy ${freshmen ? 'freshman' : 'gymnast'}`;
     return freshmen ? 'the healthy freshman with the best club all-around score left' : `a competitive and healthy gymnast who ${past ? 'hadn' : 'hasn'}\u2019t been taken`;
