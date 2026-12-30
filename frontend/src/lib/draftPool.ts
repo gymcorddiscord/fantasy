@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { api, type Gymnast } from './api';
+import { api, AVERAGES_SEASON, type Gymnast } from './api';
 import { byConference } from './conferences';
 import type { LeagueFormat } from './groups';
 import { EVENTS } from './lineups';
+import { readyOnly, sitsOut, type Wheel } from './wheel';
 
 /**
  * Who a league can draft, as saved in leagues.pool_limit. Null is everyone. Otherwise it's its parts joined by "+": 'freshmen',
@@ -12,6 +13,7 @@ import { EVENTS } from './lineups';
  * The database checks every pick, trade and move itself (fits_pool and leftover_taken), so keep the two the same.
  *
  * On a page, a leftover league's limit also gets 'not:12,34': who this player has on other teams (lib/otherTeams.ts). That part is never saved.
+ * A wheelie league's gets 'ready' (forWheel), for everyone who isn't left off the wheel. That isn't saved either.
  */
 export type PoolLimit = string | null;
 
@@ -24,6 +26,8 @@ export interface LimitParts {
     only: Set<number> | null;
     /** A leftover league: each player's other teams are out of their own pool. */
     leftovers: boolean;
+    /** Only on a page: a wheelie league, without anyone who's injured or sat out last season. */
+    ready: boolean;
 }
 
 // A list is long and gets asked about for every gymnast, so the last one of each kind stays read.
@@ -37,9 +41,12 @@ function readList(limit: PoolLimit, kind: 'only:' | 'not:'): Set<number> | null 
 
 export function partsOf(limit: PoolLimit): LimitParts {
     const parts = (limit ?? '').split('+');
-    return { freshmen: parts.includes('freshmen'), onePerSchool: parts.includes('one_per_school'), schools: parts.filter((x) => /^(division|conference|school):/.test(x)), only: readList(limit, 'only:'), leftovers: parts.includes('leftovers') };
+    return { freshmen: parts.includes('freshmen'), onePerSchool: parts.includes('one_per_school'), schools: parts.filter((x) => /^(division|conference|school):/.test(x)), only: readList(limit, 'only:'), leftovers: parts.includes('leftovers'), ready: parts.includes('ready') };
 }
-export const joinParts = (p: LimitParts): PoolLimit => [p.freshmen && 'freshmen', ...p.schools, p.onePerSchool && 'one_per_school', p.only && `only:${[...p.only].join(',')}`, p.leftovers && 'leftovers'].filter(Boolean).join('+') || null;
+export const joinParts = (p: Omit<LimitParts, 'ready'>): PoolLimit => [p.freshmen && 'freshmen', ...p.schools, p.onePerSchool && 'one_per_school', p.only && `only:${[...p.only].join(',')}`, p.leftovers && 'leftovers'].filter(Boolean).join('+') || null;
+
+/** The limit in a draft whose wheel leaves out anyone who's injured or sat out last season (readyOnly), or the same limit in others. */
+export const forWheel = (limit: PoolLimit, ready: boolean): PoolLimit => (!ready || partsOf(limit).ready ? limit : limit ? `${limit}+ready` : 'ready');
 
 /** A leftover league: nobody can add someone who's on one of their other teams. */
 export const isLeftover = (limit: PoolLimit) => partsOf(limit).leftovers;
@@ -70,6 +77,7 @@ export function inPool(g: Gymnast, limit: PoolLimit): boolean {
     if (onOtherTeams(limit).has(g.id)) return false;
     // Redshirts (R-FR) count with their class.
     if (p.only && !p.only.has(g.id)) return false;
+    if (p.ready && sitsOut(g)) return false;
     if (p.freshmen && !/^(R-)?FR$/i.test(g.classYear ?? '')) return false;
     return p.schools.length === 0 || p.schools.some((x) => inSchools(g, x));
 }
@@ -92,13 +100,18 @@ export function schoolsLabel(schools: string[]): string {
 /** "SEC freshmen", or "freshmen from 12 schools" when the schools are only counted. */
 const people = (p: LimitParts, noun: string) => (tooManyToName(p.schools) ? `${noun || 'gymnasts'} from ${schoolsLabel(p.schools)}` : [schoolsLabel(p.schools), noun].filter(Boolean).join(' '));
 
+/** Who a wheel leaves out. Freshmen can't have sat out, and saying so would be odd when they're the only ones in the pool. */
+const leftOut = (p: LimitParts) => (p.freshmen ? 'injured gymnasts' : `injured gymnasts and anyone who sat out ${AVERAGES_SEASON}`);
+
 /** Who's in everyone's pool, in the middle of a sentence: "everyone", "freshmen only", "SEC and Big Ten freshmen only", "gymnasts from 12 schools only", "a list of 305 gymnasts". */
 function sharedWho(limit: PoolLimit): string {
     const p = partsOf(limit);
     const who = people(p, p.freshmen ? 'freshmen' : '');
     const list = p.only && `a list of ${p.only.size} gymnasts`;
-    if (list) return who ? `${who} only, from ${list}` : list;
-    return who ? `${who} only` : 'everyone';
+    const all = list ? (who ? `${who} only, from ${list}` : list) : who ? `${who} only` : 'everyone';
+    if (!p.ready) return all;
+    const out = leftOut(p);
+    return all === 'everyone' ? `everyone except ${out}` : `${all}, minus ${out}`;
 }
 
 /** The same for one player, so a leftover league leaves out their other teams: "anyone who isn't on your other teams", "SEC only, minus anyone on your other teams". */
@@ -200,10 +213,10 @@ export const teamsFitting = (limit: PoolLimit, everyone: Gymnast[], rosterSize: 
     Math.min(50, teamsFor(limit, everyone.filter((g) => inPool(g, limit)), rosterSize));
 
 /** The most teams a league's draft pool can fill, up to the site's own limit of 50. */
-export async function mostTeams(league: { poolLimit: PoolLimit; rosterSize: number; format: LeagueFormat }): Promise<number> {
+export async function mostTeams(league: { poolLimit: PoolLimit; draftWheel?: Wheel | null; wheelReadyOnly?: boolean; rosterSize: number; format: LeagueFormat }): Promise<number> {
     if (!league.poolLimit) return 50;
     const { gymnasts } = await api.gymnasts();
-    const most = teamsFitting(league.poolLimit, gymnasts, league.rosterSize);
+    const most = teamsFitting(forWheel(league.poolLimit, readyOnly(league)), gymnasts, league.rosterSize);
     // Sides and pairs need an even number.
     return league.format === 'solo' ? most : most - (most % 2);
 }
@@ -249,7 +262,7 @@ export function checkPool(limit: PoolLimit, everyone: Gymnast[] | null, league: 
             ok: false,
             text: p.onePerSchool
                 ? `Not enough schools to fill ${teams} teams of ${rosterSize} with one gymnast from each.`
-                : `There are only ${pool.length} ${people(p, p.freshmen ? 'freshmen' : 'gymnasts')}, and ${teams} teams of ${rosterSize} need ${need}.`,
+                : `There are only ${pool.length} ${people(p, p.freshmen ? 'freshmen' : 'gymnasts')}${p.ready ? ` left without ${leftOut(p)}` : ''}, and ${teams} teams of ${rosterSize} need ${need}.`,
             count: p.onePerSchool ? 'Not enough schools' : `${who}, you need ${need}`,
             warning: null,
             fits: fits >= SMALLEST_TEAM ? fits : null

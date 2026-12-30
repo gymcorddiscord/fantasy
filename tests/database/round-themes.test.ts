@@ -41,6 +41,15 @@ async function drafted(extra: object = {}) {
 describe('setting it up', () => {
     beforeEach(() => setUp({}, false));
 
+    it('a new wheel limits the draft pool to Division I, unless that leaves a round with nobody', async () => {
+        const wheel = async (w: string | null) => (await call(host, 'wheel_settings', league.id, w), t.value('select pool_limit from leagues where id = $1', [league.id]));
+        await t.db.query("update ncaa_teams set division = 'Div III' where short_name = 'Amberly'");
+        expect(await wheel('school')).toBeNull();
+        await wheel(null);
+        await t.db.query("update ncaa_teams set division = 'Div I' where short_name = 'Amberly'");
+        expect(await wheel('school')).toBe('division:I');
+    });
+
     it('refuses what the site doesn’t know, both kinds of themes at once, and leagues that draft elsewhere', async () => {
         const bad = (themes: unknown) => settings({ round_themes: themes });
         await expect(bad([T('class:XX')])).rejects.toThrow('Round 1: pick a theme from the list');

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Dropdown, SegmentedToggle } from 'gymcord-design-system';
-import type { DraftOrder } from '../lib/api';
+import { AVERAGES_SEASON, type DraftOrder } from '../lib/api';
+import { poolLabel, type PoolLimit } from '../lib/draftPool';
 import { DraftState, shuffled, teamForPick } from '../lib/liveDraft';
 import type { DraftControls, SettingsPatch } from '../lib/useSharedDraft';
 import { DRAFT_ORDER_OPTIONS } from '../pages/CreateLeague';
@@ -8,7 +9,8 @@ import { turnShort } from '../lib/slowDraft';
 import { DraftIcon } from './DraftIcons';
 import { PickTimeToggle } from './PickTimeToggle';
 import { SlowTimeField, type SlowTime } from './SlowDraftWaiting';
-import { WHEEL_OPTIONS, WHEEL_RULE, WHEEL_SHORT, type Wheel } from '../lib/wheel';
+import { LEAVE_OUT, WHEEL_OPTIONS, WHEEL_RULE, WHEEL_SHORT, type Wheel } from '../lib/wheel';
+import { Switch } from './Switch';
 import { TeamBadge } from './TeamBadge';
 
 /** The two cards shown before a live draft starts, on the Draft tab and in practice: who's here, and the rules. */
@@ -80,7 +82,7 @@ export function DraftPlayers({ draft, myTeamId, isHost, withWhom, drawn, open = 
         </section>    );
 }
 
-export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; /** Slow drafts: the time is worked out, not set. */ slowTime?: SlowTime | null; /** Every team has one of each here, and that can't go with a wheel. */ noWheel?: boolean; children?: ReactNode }) {
+export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLimit, children }: { draft: DraftControls; myTeamId: number; isHost: boolean; /** Slow drafts: the time is worked out, not set. */ slowTime?: SlowTime | null; /** Every team has one of each here, and that can't go with a wheel. */ noWheel?: boolean; /** The league's draft pool, to say what's on the wheel. */ poolLimit?: PoolLimit; children?: ReactNode }) {
     const { s } = draft;
     const onSettings = (patch: SettingsPatch) => draft.settings(patch);
     return (
@@ -92,8 +94,15 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, childre
                     {s.wheel !== undefined && !noWheel && (
                         <div className="ls-field">
                             <span className="ls-label">Picking</span>
-                            <Dropdown options={WHEEL_OPTIONS.map((o) => (o.value === 'none' ? o : { ...o, label: WHEEL_SHORT[o.value] }))} value={s.wheel ?? 'none'} onChange={(v) => onSettings({ wheel: v === 'none' ? null : (v as Wheel) })} />
+                            <Dropdown options={WHEEL_OPTIONS.map((o) => (o.value === 'none' ? o : { ...o, label: WHEEL_SHORT[o.value] }))} value={s.wheel ?? 'none'} onChange={(v) => onSettings(v === 'none' ? { wheel: null } : { wheel: v as Wheel })} />
                             {s.wheel && <p className="tr-fine">{WHEEL_RULE[s.wheel]}</p>}
+                            {poolLimit !== undefined && (s.wheel || poolLimit) && <p className="tr-fine">Draft pool: {poolLabel(poolLimit)}. You can change it in League settings.</p>}
+                            {s.wheel === 'gymnast' && s.readyOnly !== undefined && (
+                                <Switch on={s.readyOnly} onChange={(readyOnly) => onSettings({ wheel: s.wheel, readyOnly })}>
+                                    {LEAVE_OUT}
+                                </Switch>
+                            )}
+                            {s.wheel === 'gymnast' && s.readyOnly === false && <p className="tr-fine">Gymnasts out for the season stay off the wheel unless nobody else is left.</p>}
                         </div>
                     )}
                     {s.themes && (
@@ -144,6 +153,12 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, childre
                                 <dd>
                                     {s.themesSpun ? 'Spun on a wheel' : 'In order'}
                                 </dd>
+                            </div>
+                        )}
+                        {s.wheel === 'gymnast' && s.readyOnly && (
+                            <div>
+                                <dt>Left out</dt>
+                                <dd>Injured gymnasts and anyone who sat out {AVERAGES_SEASON}</dd>
                             </div>
                         )}
                         <div>

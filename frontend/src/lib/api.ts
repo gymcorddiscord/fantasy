@@ -149,6 +149,8 @@ export interface League {
     slowDraft: boolean;
     /** A wheelie draft (lib/wheel.ts), live or slow. */
     draftWheel: Wheel | null;
+    /** That wheel leaves out injured gymnasts and anyone who sat out last season. */
+    wheelReadyOnly: boolean;
     /** What every team must have one of, as in lib/everyTeam.ts. Null in other leagues. */
     everyTeam: string[] | null;
     /** Theme rounds (lib/roundThemes.ts): one row for each round. Null without them. */
@@ -281,6 +283,7 @@ function toLeague(row: any, joinCode: string | null = null): League {
         placedBy: row.placed_by ?? 'players',
         slowDraft: row.slow_draft === true,
         draftWheel: row.draft_wheel ?? null,
+        wheelReadyOnly: row.wheel_ready_only === true,
         everyTeam: row.every_team ?? null,
         roundThemes: row.round_themes ?? null,
         themesSpun: row.themes_spun === true
@@ -374,7 +377,7 @@ const LEAGUE_COLUMNS = `
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
     first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by,
-    slow_draft, partner_swaps, draft_wheel, every_team, round_themes, themes_spun
+    slow_draft, partner_swaps, draft_wheel, wheel_ready_only, every_team, round_themes, themes_spun
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS}, league_members (count))`;
@@ -625,6 +628,7 @@ export const api = {
         slowDraft?: boolean;
         /** Live and slow drafts: a wheel decides who you can pick. */
         draftWheel?: Wheel | null;
+        wheelReadyOnly?: boolean;
         everyTeam?: string[] | null;
         /** Drafts on the site: a theme for each round. */
         roundThemes?: Round[] | null;
@@ -684,7 +688,7 @@ export const api = {
                     placed_by: params.placedBy,
                     max_teams: params.maxTeams,
                     ...(params.slowDraft && { slow_draft: true }),
-                    ...(params.draftStyle === 'live' && params.draftWheel && { draft_wheel: params.draftWheel }),
+                    ...(params.draftStyle === 'live' && params.draftWheel && { draft_wheel: params.draftWheel, wheel_ready_only: params.wheelReadyOnly ?? false }),
                     ...(params.draftStyle !== 'previously_drafted' && params.everyTeam && { every_team: params.everyTeam }),
                     ...(params.draftStyle !== 'previously_drafted' && params.roundThemes && { round_themes: params.roundThemes, themes_spun: params.draftStyle === 'live' && params.themesSpun === true })
                 })

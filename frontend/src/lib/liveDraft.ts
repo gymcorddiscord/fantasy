@@ -57,6 +57,8 @@ export interface DraftState {
     /** Then these are the rows in the order they were spun, and the newest spin. */
     themeOrder?: number[];
     themeSpin?: Spin | null;
+    /** That wheel leaves out injured gymnasts and anyone who sat out last season. */
+    readyOnly?: boolean;
     /** The newest spin. For the turn that's on when its `n` is the number of picks. */
     spin?: Spin | null;
     picks: DraftPick[];
@@ -73,7 +75,7 @@ export interface DraftState {
 }
 
 export type DraftAction =
-    | { type: 'settings'; patch: Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams' | 'wheel'>> }
+    | { type: 'settings'; patch: Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams' | 'wheel' | 'readyOnly'>> }
     | { type: 'start'; at: number; teams?: DraftTeam[] }
     | { type: 'pick'; n: number; gymnastId: number; auto: boolean; at: number }
     | { type: 'spin'; spin: Spin; auto: boolean; at: number }

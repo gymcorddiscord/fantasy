@@ -6,12 +6,12 @@ import { TeamTotals, TotalsBar } from '../components/DraftBoard';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { LoginHelp } from '../components/LoginHelp';
 import { SchoolLogo } from '../components/SchoolLogo';
-import { MiniWheel } from '../components/SpinWheel';
+import { gymnastItem, MiniWheel, schoolItem, themeItem, WatchWheel } from '../components/SpinWheel';
 import { points, usePotentialChoice, type PotentialChoice } from '../components/ScoringPotential';
 import { TeamBadge } from '../components/TeamBadge';
 import { api, type Gymnast } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-import { inPool, joinParts, partsOf } from '../lib/draftPool';
+import { forWheel, inPool, joinParts, partsOf } from '../lib/draftPool';
 import { groupLabel, leagueGroups } from '../lib/groups';
 import { StatsHiddenProvider, useStatsHidden } from '../lib/hardMode';
 import { EVENTS, EVENT_LONG, EVENT_SHORT } from '../lib/lineups';
@@ -25,8 +25,8 @@ import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useNow } from '../lib/useNow';
 import { usePinned } from '../lib/usePinned';
 import { useWatchedDraft, type WatchedDraft, type WatchedLeague } from '../lib/useWatchedDraft';
-import { useSpinShow, WHEEL_SHORT } from '../lib/wheel';
-import { roundName, roundOf, themeAt, unspun, wheelAt } from '../lib/roundThemes';
+import { onWheel, schoolsOf, sitsOut, useSpinShow, WHEEL_SHORT } from '../lib/wheel';
+import { listless, roundName, roundOf, themeAt, unspun, wheelAt } from '../lib/roundThemes';
 import { RoundsSheet, SeeRounds, ThemeLine } from '../components/DraftRounds';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
 import { Board, PickLog, SidesLine, TeamPanel, TurnClock, UpNext, type Side } from './LiveDraft';
@@ -237,11 +237,13 @@ const TABS = [
 ] as const;
 
 function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: WatchedDraft; everyone: Gymnast[] }) {
-    const show = useSpinShow(now.spin, now.spin?.gymnastId != null || now.spin?.n === now.picks.length);
-    /** A gymnast wheel picks right away, so the page stays at that turn until the wheel has stopped. */
-    const s = useMemo((): DraftState => (show?.spin.gymnastId != null ? { ...now, phase: 'live', picks: now.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : now), [now, show]);
+    // This page only asks now and then, so it hears about a spin late. The pick can be in already, and then it waits until the wheel has stopped.
+    const fresh = now.slow ? 75_000 : 15_000;
+    const show = useSpinShow(now.spin, true, fresh);
+    const s = useMemo((): DraftState => (show && now.picks.length > show.spin.n ? { ...now, phase: 'live', picks: now.picks.slice(0, show.spin.n), endsAt: null, pausedMs: null } : now), [now, show]);
     const wheel = wheelAt(s, s.picks.length);
-    const themeShow = useSpinShow(now.themeSpin, !show && now.themeSpin?.n === now.picks.length);
+    const ready = Boolean(listless(s) && s.readyOnly);
+    const themeShow = useSpinShow(now.themeSpin, !show && now.themeSpin?.n === now.picks.length, fresh);
     const round = roundOf(s, s.picks.length);
     const theme = s.phase === 'live' && !(themeShow && !themeShow.landed) ? themeAt(s, round) : null;
     const [roundsOpen, setRoundsOpen] = useState(false);
@@ -263,6 +265,8 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
     const byId = useMemo(() => new Map(everyone.map((g) => [g.id, g])), [everyone]);
     const teamById = useMemo(() => new Map(s.teams.map((t) => [t.id, t])), [s.teams]);
     const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
+    /** Without anyone the wheel leaves out, unless nobody else is left. */
+    const shownLimit = useMemo(() => (pool.some((g) => !taken.has(g.id) && !sitsOut(g)) ? forWheel(limit, ready) : limit), [pool, taken, limit, ready]);
     const draftedBy = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, teamById.get(p.teamId)?.name ?? 'another team'])), [s.picks, teamById]);
     const rosterOf = useCallback((id: number) => s.picks.flatMap((p) => (p.teamId === id ? byId.get(p.gymnastId) ?? [] : [])), [s.picks, byId]);
     const { groups, label } = useMemo(() => groupsOf(league, s), [league, s]);
@@ -296,6 +300,14 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
     const spunName = spun?.gymnastId != null ? byId.get(spun.gymnastId) : null;
     const turn = !live ? 'Draft finished' : paused ? 'Draft paused' : `${onClock?.name} is up`;
     const themeSpinning = live && !paused && (unspun(s, n) || themeShow);
+    /** What was on the wheel that's turning. */
+    const wheelItems = useMemo(() => {
+        if (!show) return [];
+        if (show.spin.gymnastId == null) return schoolsOf(everyone.filter((g) => show.spin.options.includes(g.team.id))).map(schoolItem);
+        const left = onWheel(pool.filter((g) => !taken.has(g.id)), ready);
+        return [...left, ...everyone.filter((g) => g.id === show.spin.gymnastId && !left.includes(g))].map(gymnastItem);
+    }, [show, everyone, pool, taken, ready]);
+    const themeItems = useMemo(() => (themeShow ? themeShow.spin.options.map((i) => themeItem(i, roundName(s.themes?.[i]))) : []), [themeShow, s.themes]);
 
     const sheetTeam = sheet ? draftedBy.get(sheet.id) : undefined;
     // On a computer there's room for a team beside the list, so whoever is up starts there.
@@ -317,7 +329,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                                 </span>
                                 <strong className="ld-top__turn">{turn}</strong>
                             </div>
-                            {live && !(show && wheel === 'gymnast') && <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={false} slow={s.slow} />}
+                            {live && !(show && now.picks.length > show.spin.n) && <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={false} slow={s.slow} />}
                         </div>
                         {live && theme && !themeSpinning && <ThemeLine s={s} round={round} onOpen={() => setRoundsOpen(true)} />}
                         {live && (
@@ -377,6 +389,8 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                 </div>
             </div>
             <div className="ld-panels">
+                <WatchWheel items={themeItems} kind="themes" show={themeShow} top={!small} />
+                {!themeShow && <WatchWheel items={wheelItems} kind={show?.spin.gymnastId != null ? 'gymnasts' : 'schools'} show={show} top={!small} />}
                 {tab === 'board' &&
                     (phone ? (
                         <>
@@ -396,7 +410,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                     ))}
                 {/* Kept mounted so a search isn't lost when you check another tab. */}
                 <div hidden={tab !== 'pool'}>
-                    <FreeAgentPicker pool={pool} poolLimit={limit} inRoom drafts rostered={taken} draftedBy={draftedBy} selected={NOBODY} onToggle={setSheet} onOpen={setSheet} />
+                    <FreeAgentPicker pool={pool} poolLimit={shownLimit} inRoom drafts rostered={taken} draftedBy={draftedBy} selected={NOBODY} onToggle={setSheet} onOpen={setSheet} />
                 </div>
                 {tab === 'teams' && (
                     <>

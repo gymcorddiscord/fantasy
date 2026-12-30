@@ -38,12 +38,12 @@ import {
     TextField
 } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
-import { api, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverPriority } from '../lib/api';
+import { api, AVERAGES_SEASON, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverPriority } from '../lib/api';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, lockAt, now, zoneName } from '../lib/season';
 import { justYou } from '../lib/predraft';
 import { SLOW_DRAFT_SHORT, turnShort } from '../lib/slowDraft';
-import { WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
+import { LEAVE_OUT, readyOnly, WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
@@ -56,7 +56,7 @@ import '../styles/groups.css';
 import '../styles/slow-draft.css';
 import { planSlowDraft, SlowDraftTime } from '../components/SlowDraftTime';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
-import { checkPool, inPool, PoolLimit, poolLabel, poolLimitReason, useDraftPool, teamsFitting, poolProblem } from '../lib/draftPool';
+import { checkPool, forWheel, inPool, PoolLimit, poolLabel, poolLimitReason, useDraftPool, teamsFitting, poolProblem } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
 import { PitchField } from '../components/PitchField';
 import { supabase } from '../lib/supabase';
@@ -301,8 +301,14 @@ export function CreateLeague() {
     const [pickSeconds, setPickSeconds] = useState(DEFAULT_PICK_SECONDS);
     const [pickSecondsSaved, setPickSecondsSaved] = useState(true);
 
-    // Off (null) until the host limits who can be drafted.
-    const [poolLimit, setPoolLimit] = useState<PoolLimit>(null);
+    const [pickedWheel, setWheel] = useState<Wheel | null>(null);
+    /** Only where people take turns. */
+    const draftWheel = draftStyle === 'live' ? pickedWheel : null;
+    /** The wheel leaves out injured gymnasts and anyone who sat out last season. */
+    const [wheelReadyOnly, setWheelReadyOnly] = useState(true);
+    // Undefined until the host chooses who can be drafted. Until then that's everyone, or Division I with a wheel.
+    const [pickedPool, setPoolLimit] = useState<PoolLimit | undefined>(undefined);
+    const poolLimit = pickedPool !== undefined ? pickedPool : draftWheel ? 'division:I' : null;
     /** Names of the leagues this person hosts, so the filled-in name isn't one of them. */
     const [hosted, setHosted] = useState<string[]>([]);
     const hostId = user?.id;
@@ -317,12 +323,9 @@ export function CreateLeague() {
         };
     }, [createLeagueOpen, hostId]);
     // Filled in from the rules, and they follow the rules until the host types their own.
-    const leagueName = typedName ?? nameIdea(user?.displayName ?? '', poolLimit, format, hosted);
-    const themeText = typedTheme ?? themeIdea(poolLimit);
+    const leagueName = typedName ?? nameIdea(user?.displayName ?? '', pickedPool ?? null, format, hosted);
+    const themeText = typedTheme ?? themeIdea(pickedPool ?? null);
     const [hardMode, setHardMode] = useState(false);
-    const [pickedWheel, setWheel] = useState<Wheel | null>(null);
-    /** Only where people take turns. */
-    const draftWheel = draftStyle === 'live' ? pickedWheel : null;
     const [themeWay, setThemeWay] = useState<DraftThemes>('none');
     const [rounds, setRounds] = useState<Round[]>([]);
     /** Every round has its own theme. */
@@ -338,10 +341,12 @@ export function CreateLeague() {
     const facts = useThemeFacts(byTheme);
     const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit]);
     const [pasting, setPasting] = useState(false);
-    const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore, teams: 0 });
+    /** Without anyone a wheel leaves out. */
+    const drafted = poolLimit && forWheel(poolLimit, readyOnly({ draftWheel, wheelReadyOnly }));
+    const poolCheck = checkPool(drafted, everyone, { rosterSize, countScore, teams: 0 });
 
     // A small draft pool has room for fewer teams, and so do bigger teams. Whatever sets the limit says so on its page.
-    const fits = poolLimit && everyone && poolCheck.ok ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
+    const fits = poolLimit && everyone && poolCheck.ok ? teamsFitting(drafted, everyone, rosterSize) : 50;
     const kindIds = useKinds(oneEach);
     const kindTeams = oneEach && kinds.length > 0 && kindIds && everyone ? teamsWithOneEach(kinds, kindIds, everyone, poolLimit) : null;
     const room = Math.min(fits, kindTeams !== null && kindTeams >= 2 ? kindTeams : 50);
@@ -351,7 +356,7 @@ export function CreateLeague() {
     const wantedTeams = format === 'versus' ? perSide * 2 : Math.max(teamTotal, fewestTeams);
     const oneTeam = wantedTeams === 1;
     const teams = Math.min(wantedTeams, mostTeams);
-    const poolSmall = mostTeams < 50 ? `No more than ${mostTeams} teams fit, because ${kindTeams !== null && kindTeams <= fits ? 'every team needs one of each on your list' : poolLimitReason(poolLimit)}.` : null;
+    const poolSmall = mostTeams < 50 ? `No more than ${mostTeams} teams fit, because ${kindTeams !== null && kindTeams <= fits ? 'every team needs one of each on your list' : poolLimitReason(drafted)}.` : null;
     const kindProblem = !oneEach ? null : kinds.length > rosterSize ? `Teams have ${rosterSize} gymnasts, so pick ${rosterSize} or fewer.` : kindTeams !== null && kindTeams < 2 ? 'There aren’t enough of these for two teams. Take one off, or let more gymnasts into your draft pool.' : null;
     const roundChecks = useMemo(() => (byTheme ? checkRounds(fitRounds(rounds, rosterSize), poolNow, facts, teams) : []), [byTheme, rounds, rosterSize, poolNow, facts, teams]);
     const themed = byTheme ? savedRounds(rounds, rosterSize, draftWheel) : null;
@@ -616,6 +621,7 @@ export function CreateLeague() {
                 draftWheel,
                 roundThemes: themed,
                 themesSpun,
+                wheelReadyOnly: draftWheel !== 'gymnast' || wheelReadyOnly,
                 side: picksOwnSide ? mySide : null,
                 savedLeague
             });
@@ -726,13 +732,14 @@ export function CreateLeague() {
         setPickedDraftStart(null);
         setPickSeconds(DEFAULT_PICK_SECONDS);
         setPickSecondsSaved(true);
-        setPoolLimit(null);
+        setPoolLimit(undefined);
         setKinds([]);
         setPasting(false);
         setHardMode(false);
         setWheel(null);
         setThemeWay('none');
         setRounds([]);
+        setWheelReadyOnly(true);
         setTradeMode('waiver');
         setManualInjuryTrades(false);
         setSeasonEndingOnly(false);
@@ -777,7 +784,7 @@ export function CreateLeague() {
     /** Every answer, with the page it's on. */
     const answers: { page: Page; label: string; says: (string | false | null)[] }[] = [
         { page: 'draft', label: 'Draft', says: [way === 'own' ? (draftDone ? 'We already drafted' : 'Google Sheet') : WAYS[way].name] },
-        { page: 'wheel', label: 'Picking', says: [draftWheel ? WHEEL_SHORT[draftWheel] : 'Anyone in the draft pool'] },
+        { page: 'wheel', label: 'Picking', says: [draftWheel ? WHEEL_SHORT[draftWheel] : 'Anyone in the draft pool', draftWheel === 'gymnast' && wheelReadyOnly && `Leaves out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}`] },
         { page: 'pool', label: 'Draft pool', says: [poolLimit ? poolLabel(poolLimit) : 'Anyone can be drafted'] },
         { page: 'kind', label: 'League', says: [oneTeam ? `${formatName(format)}, 1 team` : `${formatName(format)}, up to ${teams} teams`, draftsOnSite && `Hard mode ${hardMode ? 'on' : 'off'}`] },
         {
@@ -982,7 +989,20 @@ export function CreateLeague() {
                         {page === 'wheel' && (
                             <>
                                 <ChoiceList label={TITLES.wheel} value={draftWheel ?? 'none'} onChange={(v) => setWheel(v === 'none' ? null : v)} options={WHEEL_OPTIONS} />
-                                <Text tone="secondary">{draftWheel && 'This is a wheelie draft. '}You can change this until the draft starts.</Text>
+                                {draftWheel === 'gymnast' && (
+                                    <label className="ls-check">
+                                        <input type="checkbox" checked={wheelReadyOnly} onChange={(e) => setWheelReadyOnly(e.target.checked)} />
+                                        <span>
+                                            {LEAVE_OUT}
+                                            <span className="ls-fine">Sat out means on a roster in {AVERAGES_SEASON} with no scores. Healthy freshmen stay in.</span>
+                                        </span>
+                                    </label>
+                                )}
+                                <Text tone="secondary">
+                                    {draftWheel === 'school' && `You can pick anyone left at the school, even if she\u2019s injured or sat out ${AVERAGES_SEASON}. `}
+                                    {draftWheel && 'This is a wheelie draft. '}
+                                    {draftWheel && pickedPool === undefined && 'It starts with only Division I in the draft pool, and you can choose others on the next page. '}You can change {draftWheel === 'gymnast' ? 'these' : 'this'} until the draft starts.
+                                </Text>
                             </>
                         )}
 

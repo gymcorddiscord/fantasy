@@ -9,7 +9,7 @@ import { LIST_LIMIT } from './tradeList';
 import { PoolLimit, poolWords } from './draftPool';
 import { oneOfEach } from './everyTeam';
 import { formatName, LeagueFormat, PlacedBy } from './groups';
-import { Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
+import { AVERAGES_SEASON, Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
 
 export type ClaimStatus = 'pending' | 'won' | 'lost' | 'invalid' | 'cancelled';
 
@@ -282,6 +282,8 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
             return 'changed the themes of the draft rounds';
         case 'themes_spun':
             return to ? 'put the themes of the draft rounds on a wheel' : 'took the themes of the draft rounds off the wheel';
+        case 'wheel_ready_only':
+            return to === false ? `stopped leaving out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}` : to ? `left out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}` : 'changed who the wheel leaves out';
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
         case 'injury_draft':

@@ -55,6 +55,8 @@ export interface DraftView {
     seconds: number;
     /** Missing until the database step for wheels is applied. */
     wheel?: Wheel | null;
+    /** Missing until the database step for it is applied. */
+    wheel_ready?: boolean;
     spin?: SpinView | null;
     /** Rows of the league's themes in the order they were spun, and how long ago the last one was (ms). Null when no wheel picks them. */
     theme_order?: number[] | null;
@@ -84,7 +86,7 @@ export interface DraftView {
     picks: [number | null, number | null, boolean][];
 }
 
-export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams' | 'wheel'>>;
+export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams' | 'wheel' | 'readyOnly'>>;
 
 export interface DraftControls {
     s: DraftState;
@@ -338,7 +340,7 @@ export function useSharedDraft({
                     const { error } = await supabase.rpc('use_random_draft_order', { p_league: leagueId });
                     if (error) throw error;
                 }
-                if ('wheel' in p) await call('wheel_settings', { p_wheel: p.wheel ?? null }, false);
+                if ('wheel' in p) await call('wheel_settings', { p_wheel: p.wheel ?? null, ...(p.wheel && p.readyOnly !== undefined && { p_ready_only: p.readyOnly }) }, false);
                 if (p.order || p.random !== undefined || p.seconds || p.teams) await call(
                     'live_draft_settings',
                     // Saving an order also turns the random draw off.
@@ -419,6 +421,7 @@ export function useSharedDraft({
             themes: league.themes,
             themesSpun: league.themesSpun,
             themeOrder: view.theme_order ?? [],
+            readyOnly: view.wheel_ready,
             spin: toSpin(view.spin, view.now, skew.current.ms),
             themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams: inOrder, order: view.order, themes: league.themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms) : null,
             picks,

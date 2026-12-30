@@ -4,6 +4,7 @@ import { Button, DateTimePicker, Dropdown, SegmentedToggle, TextField } from 'gy
 import { Dialog } from './Dialog';
 import { autodraftDeadline, formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
+import { readyOnly } from '../lib/wheel';
 import { LeagueIconList } from './LeagueIconPicker';
 import { League, LeagueIcon, WaiverPriority } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -14,7 +15,7 @@ import { themeIdea } from '../lib/leagueIdeas';
 import { DraftThemesField, NOT_WITH_WHEEL, type DraftThemes } from './DraftThemesField';
 import { RoundThemes } from './RoundThemes';
 import { checkRounds, fitRounds, savedRounds, useThemeFacts, type Round } from '../lib/roundThemes';
-import { checkPool, inPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
+import { checkPool, forWheel, inPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from './HardModeField';
 import { PoolLimitField } from './PoolLimitField';
 import { KindPicker } from './EveryTeamField';
@@ -159,7 +160,9 @@ export function LeagueSettingsDialog({
     const themeError = !byTheme ? null : !themed ? 'Pick a theme for at least one round, or choose No themes.' : roundChecks.some((c) => c.nobody) ? 'Nobody in the draft pool fits one of the themes.' : null;
     const themesChanged = canTheme && JSON.stringify(themed) !== JSON.stringify(league.roundThemes && savedRounds(league.roundThemes, rosterSize, league.draftWheel));
     const [pasting, setPasting] = useState(false);
-    const poolCheck = checkPool(poolLimit, everyone, { rosterSize, countScore: count, teams: teams.length });
+    /** Without anyone a wheel leaves out, until the draft. */
+    const drafted = poolLimit && forWheel(poolLimit, isPreDraft(league) && readyOnly(league));
+    const poolCheck = checkPool(drafted, everyone, { rosterSize, countScore: count, teams: teams.length });
     const kindTeams = canTheme && oneEach && kinds.length > 0 && kindIds && everyone ? teamsWithOneEach(kinds, kindIds, everyone, poolLimit) : null;
     const kindProblem = !canTheme || !oneEach ? null : (noneOfEach?.replace(/$/, '.') ?? (kinds.length > rosterSize ? `Teams have ${rosterSize} gymnasts, so pick ${rosterSize} or fewer.` : kindTeams !== null && kindTeams < Math.max(2, teams.length) ? `There aren’t enough of these for ${Math.max(2, teams.length)} teams. Take one off, or let more gymnasts into your draft pool.` : null));
     const themeBad = canTheme && oneEach && (kinds.length === 0 || kindProblem !== null);
@@ -168,7 +171,7 @@ export function LeagueSettingsDialog({
     const fullestSide = format.format === 'versus' ? Math.max(...[1, 2].map((s) => teams.filter((t) => format.of[t.memberId] === s).length)) : 0;
     // One player can have a Solo league to themselves, but not a slow draft: that needs someone to take turns with.
     const fewestTeams = Math.max(format.format === 'solo' && !league.slowDraft ? 1 : 2, Math.ceil(teams.length / teamStep) * teamStep, fullestSide * 2);
-    const fits = poolLimit && everyone ? teamsFitting(poolLimit, everyone, rosterSize) : 50;
+    const fits = poolLimit && everyone ? teamsFitting(drafted, everyone, rosterSize) : 50;
     const mostTeams = Math.max(fewestTeams, fits - (fits % teamStep));
     const maxTeams = Math.min(mostTeams, Math.max(fewestTeams, Math.ceil((pickedTeams ?? savedTeams) / teamStep) * teamStep));
     // A new format can need more room than the league had, so that saves too.
@@ -325,7 +328,7 @@ export function LeagueSettingsDialog({
                             hint={[
                                 `${teams.length} ${teams.length === 1 ? 'has' : 'have'} joined`,
                                 teamStep === 2 && 'Even numbers only',
-                                fits < 50 && maxTeams === mostTeams && `No more than ${mostTeams}, because ${poolLimitReason(poolLimit)}`
+                                fits < 50 && maxTeams === mostTeams && `No more than ${mostTeams}, because ${poolLimitReason(drafted)}`
                             ].filter(Boolean).join('. ')}
                             value={maxTeams}
                             min={fewestTeams}

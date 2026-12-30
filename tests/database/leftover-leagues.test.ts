@@ -206,9 +206,11 @@ it('undo puts every rule back as it was, and stops while a league uses it', asyn
     await t.db.query('rollback');
     // Leagues that already drafted can't change it themselves.
     await t.db.query("alter table leagues disable trigger user; update leagues set pool_limit = null where pool_limit ~ 'leftovers'; alter table leagues enable trigger user");
-    // Theme rounds and "every team has one of each" came later and changed some of the same rules, so they're undone first.
+    // These came later and changed some of the same rules, so they're undone first.
     const later = async (name: string, back: string) => t.db.query(readFileSync(new URL(`../../db/migrations/${name}${back}.sql`, import.meta.url), 'utf8'));
     const all = await rules();
+    await later('20270420_wheel_setup', '_UNDO');
+    await later('20270419_wheel_pick_anyone', '_UNDO');
     await later('20270416_round_themes', '_UNDO');
     await later('20270415_wheel_ready_only', '_UNDO');
     await later('20270408_every_team', '_UNDO');
@@ -227,5 +229,7 @@ it('undo puts every rule back as it was, and stops while a league uses it', asyn
     await later('20270408_every_team', '');
     await later('20270415_wheel_ready_only', '');
     await later('20270416_round_themes', '');
+    await later('20270419_wheel_pick_anyone', '');
+    await later('20270420_wheel_setup', '');
     expect(await rules()).toEqual(all);
 });

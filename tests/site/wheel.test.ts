@@ -32,6 +32,11 @@ test('a school wheel: spin, see it land, then pick someone from that school', as
     await shot(hana, 'before');
     await spin(hana).click();
     await expect(jo.locator('.ld-news')).toContainText('is spinning');
+    // Everyone in the room watches the wheel, with nothing to press.
+    await expect(wheel(jo)).toBeVisible();
+    await expect(spin(jo)).toHaveCount(0);
+    await fitsAcross(jo);
+    await shot(jo, 'watching');
     await shot(hana, 'turning');
     await expect(top(hana).getByText(/^You spun /)).toBeVisible({ timeout: 10_000 });
     await shot(hana, 'landed');
@@ -39,6 +44,7 @@ test('a school wheel: spin, see it land, then pick someone from that school', as
     await expect(top(hana).getByText(`You spun ${rows[0].short_name}`)).toBeVisible();
     await expect(jo.locator('.ld-news')).toContainText(`spun`);
     await shot(jo, 'other');
+    await expect(wheel(jo)).toHaveCount(0);
 
     // Only that school is left to pick from, and it stays that way after a refresh.
     await expect(wheel(hana)).toHaveCount(0);
@@ -108,7 +114,14 @@ test('a host picks a wheel when creating the league, and can change it until the
     await wizard.getByRole('button', { name: /Back/ }).click();
     await pickDraft(wizard, 'Slow draft');
     await toPage(wizard, 'How do players pick?');
+    const leaves = wizard.getByRole('checkbox', { name: /^Leave out injured gymnasts and anyone who sat out/ });
+    await wizard.getByRole('radio', { name: 'Spin for a gymnast' }).click();
+    await expect(leaves).toBeChecked();
+    expect(await problems(page, 'Choosing a gymnast wheel')).toEqual([]);
+    await shot(page, 'wheel-gymnast');
     await wizard.getByRole('radio', { name: 'Spin for a school, then pick a gymnast' }).click();
+    await expect(leaves).toHaveCount(0);
+    await expect(wizard.getByText('It starts with only Division I in the draft pool')).toBeVisible();
     expect(await problems(page, 'Choosing a wheel')).toEqual([]);
     await shot(page, 'wheel');
     await next(wizard);
@@ -116,9 +129,9 @@ test('a host picks a wheel when creating the league, and can change it until the
     await toPage(wizard, 'Check your league', { league: name });
     await expect(wizard.getByRole('button', { name: /^Picking/ })).toContainText('Spin a wheel for a school');
     await finish(wizard, page, name);
-    const saved = async () => (await db.query('select id, draft_wheel from leagues where name = $1', [name])).rows[0];
-    const { id, draft_wheel } = await saved();
-    expect(draft_wheel).toBe('school');
+    const saved = async () => (await db.query('select id, draft_wheel, wheel_ready_only, pool_limit from leagues where name = $1', [name])).rows[0];
+    const { id, ...made } = await saved();
+    expect(made).toEqual({ draft_wheel: 'school', wheel_ready_only: true, pool_limit: 'division:I' });
 
     const { rows } = await db.query('select id from league_members where league_id = $1', [id]);
     await addTeam(db, { id }, await addPlayer(db, 'Jo'), 'Jo Team');
@@ -128,6 +141,12 @@ test('a host picks a wheel when creating the league, and can change it until the
     await draft.getByRole('option', { name: /gymnast/ }).last().click();
     await expect.poll(async () => (await saved()).draft_wheel).toBe('gymnast');
     await expect(draft.getByText('The wheel picks for everyone')).toBeVisible();
+    await expect(draft.getByText('Draft pool: Division I only. You can change it in League settings.')).toBeVisible();
+    const leaveOut = draft.getByRole('switch', { name: /^Leave out injured gymnasts/ });
+    await expect(leaveOut).toBeChecked();
+    await leaveOut.click();
+    await expect.poll(async () => (await saved()).wheel_ready_only).toBe(false);
+    await expect(leaveOut).not.toBeChecked();
     await fitsAcross(draft);
     await shot(draft, 'slow-lobby');
 });
@@ -162,8 +181,47 @@ test('practice and the first-time guide have the wheel too', async ({ visit, db 
     await expect(guide).toHaveCount(0);
 });
 
+test('at the school the wheel lands on, you can pick someone who’s injured or sat out last season', async ({ visit, db }, info) => {
+    const shot = (page: Page, name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-out-${name}.png` });
+    // The last ones at their school, so other tests don't meet them.
+    const { rows } = await db.query(`select g.*, g.first_name || ' ' || g.last_name as name, t.short_name from gymnasts g join ncaa_teams t on t.id = g.ncaa_team_id where g.id in (299, 289, 9) order by g.id desc`);
+    const [hurt, idle, well] = rows;
+    try {
+        await db.query(`update gymnasts set injury_status = 'short_term' where id = $1`, [hurt.id]);
+        await db.query(`update gymnasts set class_year = 'JR', vault_avg = null, bars_avg = null, beam_avg = null, floor_avg = null where id = $1`, [idle.id]);
+        const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, draft_wheel: 'school', wheel_ready_only: true, pool_limit: `school:${well.short_name}` });
+        await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+        for (const [i, g] of rows.entries()) await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, $2, $3)', [league.host.id, g.id, i + 1]);
+        const page = await visit(`/leagues/${league.host.id}/draft-list`, league.host.player);
+        for (const g of rows) await expect(page.getByText(g.name).first()).toBeVisible();
+        await expect(page.getByRole('switch', { name: /^Leave out injured gymnasts/ })).toHaveCount(0);
+        await fitsAcross(page);
+        await shot(page, 'list');
+        await page.getByRole('button', { name: 'Start draft' }).click();
+        await page.getByRole('button', { name: 'Start now' }).click();
+        await spin(page).click();
+        await expect(wheel(page)).toHaveCount(0, { timeout: 15_000 });
+        const search = page.getByRole('searchbox').or(page.getByPlaceholder(/Search/)).first();
+        for (const g of rows) {
+            await search.fill(g.name);
+            await expect(page.getByRole('button', { name: new RegExp(`^Draft ${g.name}`) }).first()).toBeVisible();
+        }
+        await search.fill(hurt.name);
+        await fitsAcross(page);
+        await shot(page, 'pick');
+        await page.getByRole('button', { name: new RegExp(`^Draft ${hurt.name}`) }).first().click();
+        await page.getByRole('region', { name: 'Selected gymnast' }).getByRole('button', { name: /^Draft/ }).click();
+        await expect.poll(async () => (await db.query('select gymnast_id from live_draft_picks where league_id = $1 and n = 0', [league.id])).rows[0]?.gymnast_id).toBe(hurt.id);
+    } finally {
+        for (const g of [hurt, idle])
+            await db.query('update gymnasts set injury_status = $2, class_year = $3, vault_avg = $4, bars_avg = $5, beam_avg = $6, floor_avg = $7 where id = $1', [g.id, g.injury_status, g.class_year, g.vault_avg, g.bars_avg, g.beam_avg, g.floor_avg]);
+    }
+});
+
 test('someone in spec mode sees the spin', async ({ visit, db }, info) => {
-    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, draft_wheel: 'school' });
+    // The database's clock keeps running, so a fixed time is long past late in a full run, and the page then asks once a minute.
+    const soon = (await db.query(`select clock_timestamp() + interval '5 minutes' as at`)).rows[0].at;
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, draft_wheel: 'school', autodraft_start_at: soon });
     await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
     const code = league.id.toString(16).padStart(16, 'b');
     await db.query('insert into draft_watch_links (league_id, code) values ($1, $2)', [league.id, code]);
@@ -172,10 +230,18 @@ test('someone in spec mode sees the spin', async ({ visit, db }, info) => {
     await expect(fan.getByText('Spin a wheel for a school')).toBeVisible();
     await hana.getByRole('button', { name: 'Start draft' }).click();
     await hana.getByRole('button', { name: 'Start now' }).click();
-    await spin(hana).click();
+    await expect(spin(hana)).toBeVisible();
     await fan.reload(); // more than 15 minutes after the draft's start time, this page only looks once a minute until it starts
-    await expect(fan.locator('.ld-news')).toContainText(/spun|spinning/, { timeout: 20_000 });
+    await expect(fan.getByRole('region', { name: 'On the clock' })).toContainText('is up', { timeout: 20_000 });
+    await spin(hana).click();
+    await expect(wheel(fan)).toBeVisible({ timeout: 20_000 });
+    await expect(spin(fan)).toHaveCount(0);
+    await expect(fan.locator('.sw-mini')).toBeHidden(); // one wheel at a time
+    // Where it lands isn't on the page before it stops.
+    await expect(fan.locator('.ld-news')).toContainText('is spinning');
+    if (process.env.SHOTS) await fan.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-spec-watching.png` });
     await expect(fan.locator('.ld-news')).toContainText('spun', { timeout: 10_000 });
+    await expect(wheel(fan)).toHaveCount(0);
     await fitsAcross(fan);
     if (process.env.SHOTS) await fan.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-spec.png` });
 });
