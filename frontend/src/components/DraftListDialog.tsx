@@ -8,6 +8,7 @@ import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { EventAverages } from './EventAverages';
 import { EventHeads, FreeAgentPicker, GymnastLine, hasScores } from '../pages/Trades';
 import type { PickHelp } from '../lib/pickHelp';
+import { savedScore, saveScore } from '../lib/draftScores';
 import { useClubHighs } from '../lib/clubHighs';
 import { isBestSort, isMoreStat, moreRow, needsSeasonStats, rowStats, RowStats, useMoreStats, useSeasonStats } from '../lib/poolStats';
 import { tradeErrorMessage } from '../lib/trades';
@@ -245,9 +246,6 @@ export const DraftRow = memo(function DraftRow({ g, index, at, stats, canDrag, l
     );
 });
 
-/** The scores last picked for your own list, on the Draft tab or in a live draft, until the site is reloaded. */
-let lastScores: ListScore = 'scores';
-
 /**
  * The list, or the part of it that's searched for, each with their place on the full list.
  * Always in the list's own order, so rows can be dragged whatever is on. The scores picked only change the numbers.
@@ -257,12 +255,16 @@ export function useListView(list: Gymnast[] | null) {
     const statsHidden = useStatsHidden();
     const phone = useMediaQuery(MOBILE_QUERY);
     const [query, setQuery] = useState('');
-    const [picked, setPicked] = useState<ListScore>(lastScores);
+    const [picked, setPicked] = useState<ListScore>(() => savedScore('list', [...LIST_SCORES, ...MORE_LIST_SCORES]));
     const scores = statsHidden ? 'scores' : picked;
-    const showScores = (s: ListScore) => setPicked((lastScores = s));
+    const showScores = (s: ListScore) => {
+        setPicked(s);
+        saveScore('list', s);
+    };
     const needsSeason = needsSeasonStats(scores);
     const failed = () => {
-        showScores('scores');
+        // Only for now: what they picked is still there next time.
+        setPicked('scores');
         toast("Those scores didn't load. Check your connection and try again.", 'warning');
     };
     const season = useSeasonStats(needsSeason, failed);

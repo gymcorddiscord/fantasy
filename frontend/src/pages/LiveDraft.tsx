@@ -60,7 +60,7 @@ import { fitRounds, listless, openTo, roundName, roundOf, rowsLeft, themeAt, uns
 import { SpecLinkDialog, WATCHED_NOTE } from '../components/SpecLink';
 import { Switch } from '../components/Switch';
 import { EventAverages } from '../components/EventAverages';
-import { EventHeads, FreeAgentPicker, GymnastLine } from './Trades';
+import { EventHeads, FreeAgentPicker, GymnastLine, START_VIEW } from './Trades';
 import '../styles/league.css';
 import '../styles/trades.css';
 import '../styles/live-draft.css';
@@ -530,6 +530,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const pinRef = useRef<HTMLDivElement>(null);
     const markRef = useRef<HTMLDivElement>(null);
     const { small, listTop } = usePinned(pinRef, markRef, s.phase === 'live' || prep);
+    /** The event and filters picked in the draft pool, for after your turn. */
+    const poolView = useRef({ ...START_VIEW });
     /** How far down you were on each tab, for when you come back to it. */
     const places = useRef<Partial<Record<Tab, number>>>({});
     // A host who isn't playing watches and runs the draft without a team.
@@ -1102,10 +1104,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const roomLimit = listless(s) && shown.some((g) => !taken.has(g.id) && inPool(g, forWheel(myPool, ready))) ? forWheel(myPool, ready) : myPool;
     const picker = (
         <FreeAgentPicker
-            // A new school starts with no search or filters, or they could hide everyone there.
+            // A new school starts with no search or school filters, or they could hide everyone there. The score and event stay.
             key={picking && mySchool ? `spun-${n}` : picking && roundFits ? `round-${roundOf(s, n)}` : 'all'}
             pool={shown}
             poolLimit={roomLimit}
+            view={poolView}
+            fewer={picking && Boolean(mySchool || roundFits)}
             only={onlyThese}
             held={myRule ? (g) => !myRule.ok(g.id) : undefined}
             inRoom
