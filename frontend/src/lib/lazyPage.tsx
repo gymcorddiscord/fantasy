@@ -1,4 +1,5 @@
 import { Component, ComponentType, lazy, ReactNode } from 'react';
+import { reportCrash } from './reportCrash';
 
 /**
  * A page whose code downloads the first time it's needed, so opening the site
@@ -40,6 +41,10 @@ export class PageErrorBoundary extends Component<{ path: string; children: React
 
     static getDerivedStateFromError() {
         return { failed: true };
+    }
+
+    componentDidCatch(error: Error) {
+        reportCrash(error);
     }
 
     // Going to another page clears the message.
