@@ -35,12 +35,16 @@ export interface SpinView {
     gymnast: number | null;
     options: number[];
     choices: number;
+    /** These three are missing until the database step for holding is applied. `ring` only comes with a gymnast wheel, while the spin is new. */
+    ring?: number[] | null;
+    hold?: number | null;
+    luck?: number | null;
     ago: number;
 }
 
 /** `at` is when it was spun by this device's clock, whose difference to the database's is `skew` (ms). */
 export const toSpin = (s: SpinView | null | undefined, now: number, skew: number): Spin | null =>
-    s ? { n: s.n, teamId: s.team, schoolId: s.school, gymnastId: s.gymnast, options: s.options, choices: s.choices, at: now - s.ago - skew } : null;
+    s ? { n: s.n, teamId: s.team, schoolId: s.school, gymnastId: s.gymnast, options: s.options, choices: s.choices, ring: s.gymnast == null ? s.options : s.ring ?? undefined, hold: s.hold, luck: s.luck, at: now - s.ago - skew } : null;
 
 /** What the live_draft_* database functions return. */
 export interface DraftView {
@@ -61,6 +65,7 @@ export interface DraftView {
     /** Rows of the league's themes in the order they were spun, and how long ago the last one was (ms). Null when no wheel picks them. */
     theme_order?: number[] | null;
     theme_ago?: number | null;
+    theme_spin?: Pick<Spin, 'ring' | 'hold' | 'luck'> | null;
     n: number;
     undos: number;
     ends_at: number | null;
@@ -88,6 +93,11 @@ export interface DraftView {
 
 export type SettingsPatch = Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams' | 'wheel' | 'readyOnly'>>;
 
+export interface Held {
+    ring: number[];
+    ago: number;
+}
+
 export interface DraftControls {
     s: DraftState;
     /** One browser playing against made-up opponents, or a real draft. */
@@ -104,10 +114,10 @@ export interface DraftControls {
     start: () => void;
     /** Resolves to false if the pick didn't go through. */
     pick: (gymnastId: number) => Promise<boolean>;
-    /** With theme rounds on a wheel, spins for this round's theme. */
-    spinTheme: () => void;
-    /** On a wheelie draft, spins for your turn. A gymnast wheel picks at the same time. */
-    spin: () => void;
+    /** Pressing Spin: what's on the wheel, in the order it goes by, and how long ago this turn's first press was (ms). Null when there's nothing to hold. */
+    hold: (theme: boolean) => Promise<Held | null>;
+    /** Letting go of a wheel that was held this long (ms): for this round's theme, or for your turn. A gymnast wheel picks at the same time. False if it didn't go through. */
+    letGo: (theme: boolean, hold: number) => Promise<boolean>;
     pause: () => void;
     resume: () => void;
     undo: () => void;
@@ -423,7 +433,7 @@ export function useSharedDraft({
             themeOrder: view.theme_order ?? [],
             readyOnly: view.wheel_ready,
             spin: toSpin(view.spin, view.now, skew.current.ms),
-            themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams: inOrder, order: view.order, themes: league.themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms) : null,
+            themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams: inOrder, order: view.order, themes: league.themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms, view.theme_spin ?? undefined) : null,
             picks,
             endsAt: view.ends_at == null ? null : view.ends_at - skew.current.ms,
             pausedMs: view.paused_ms,
@@ -454,9 +464,27 @@ export function useSharedDraft({
         settings,
         start: () => void savePatch().then(() => turn('live_draft_start', {}, false)),
         pick: (gymnastId) => turn('live_draft_pick', { p_n: n, p_gymnast: gymnastId }),
+        hold: async (theme) => {
+            const { data, error } = await supabase.rpc('live_draft_hold', { p_league: leagueId, p_n: n, p_theme: theme });
+            if (error?.code === 'PGRST202') {
+                // The database step for holding isn't there, so it's an ordinary spin.
+                await act(theme ? 'live_draft_spin_theme' : 'live_draft_spin', { p_n: n });
+                return null;
+            }
+            if (error) {
+                onError(tradeErrorMessage(error));
+                call('live_draft_sync').catch(() => {});
+                return null;
+            }
+            if (data.spun) {
+                // On another device, or just before losing the connection.
+                call('live_draft_sync').catch(() => {});
+                return null;
+            }
+            return data as Held;
+        },
         // On a school wheel it's still their turn, so there's nothing new for Discord.
-        spin: () => void (wheelAt(s, n) === 'gymnast' ? turn : act)('live_draft_spin', { p_n: n }),
-        spinTheme: () => void act('live_draft_spin_theme', { p_n: n }),
+        letGo: (theme, hold) => (!theme && wheelAt(s, n) === 'gymnast' ? turn : act)(theme ? 'live_draft_spin_theme' : 'live_draft_spin', { p_n: n, p_hold: Math.round(hold) }),
         pause: () => void act('live_draft_pause', { p_paused: true }),
         resume: () => void act('live_draft_pause', { p_paused: false }),
         undo: () => void turn('live_draft_undo', { p_n: n }, false),

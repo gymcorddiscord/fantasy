@@ -11,7 +11,7 @@ export function WheelStep({ wheel, mixed, readyOnly }: { wheel: Wheel; /** Not t
             <DraftIcon name="wheel" size={24} />
             <div>
                 <strong>It’s a wheelie draft</strong>
-                <p>{mixed ? WHEEL_MIXED : WHEEL_RULE[wheel]}{!mixed && wheel === 'gymnast' && readyOnly && ` ${WHEEL_LEAVES_OUT}`}</p>
+                <p>{mixed ? WHEEL_MIXED : WHEEL_RULE[wheel]} Hold the button to turn it, and let go when you like.{!mixed && wheel === 'gymnast' && readyOnly && ` ${WHEEL_LEAVES_OUT}`}</p>
             </div>
         </li>
     );

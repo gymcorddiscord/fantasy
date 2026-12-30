@@ -47,6 +47,11 @@ export const RELEASES: Release[] = [
         'In wheelie drafts and theme rounds, the draft pool no longer goes back to Average on your turn. Your event and filters stay too, until you leave the draft page. Filters like class and conference are off while you pick from a spun school or a theme.',
         'The scores you pick for the draft pool and your draft list are still picked when you come back to the site on the same device.'
     ] },
+    { version: 'v0.3.293', date: '2026-12-30', changes: [
+        'In wheelie drafts, hold the button to spin and let go when you like. Your timing picks a spot, and then luck can move it.',
+        'The schools or gymnasts on the wheel are shuffled at every spin. Refreshing the page doesn\u2019t get you a new order or a second spin.',
+        'The wheel now has school logos and colors, and a little confetti when it lands. Tick \u201cLess motion\u201d under it to keep it still.'
+    ] },
     { version: 'v0.3.292', date: '2026-12-30', changes: [
         'New wheelie leagues start with only Division I in the draft pool. League hosts can change that until the draft starts.',
         'When the wheel lands on a school, you can pick anyone left there, including gymnasts who are injured or sat out 2026.',

@@ -159,13 +159,13 @@ test.describe('before the season', () => {
         await shot(jo, 'other');
         await expect.poll(async () => (await db.query('select theme_order from live_drafts where league_id = $1', [league.id])).rows[0].theme_order.length).toBe(1);
         const row = (await db.query('select theme_order from live_drafts where league_id = $1', [league.id])).rows[0].theme_order[0];
-        await expect(top(hana).getByText((FIVE[row] as any).n ?? 'Anyone', { exact: true })).toBeVisible({ timeout: 15_000 });
-        await expect(wheel.getByRole('button', { name: 'Spin' })).toBeVisible({ timeout: 15_000 });
+        await expect(top(hana).getByText((FIVE[row] as any).n ?? 'Anyone', { exact: true })).toBeVisible({ timeout: 20_000 });
+        await expect(wheel.getByRole('button', { name: 'Spin' })).toBeVisible({ timeout: 20_000 });
         await shot(hana, 'school');
-        await expect(top(jo).getByText((FIVE[row] as any).n ?? 'Anyone', { exact: true })).toBeVisible({ timeout: 15_000 });
+        await expect(top(jo).getByText((FIVE[row] as any).n ?? 'Anyone', { exact: true })).toBeVisible({ timeout: 20_000 });
         await wheel.getByRole('button', { name: 'Spin' }).click();
-        await expect(top(hana).getByText(/^You spun /)).toBeVisible({ timeout: 15_000 });
-        await expect(hana.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first()).toBeVisible({ timeout: 15_000 });
+        await expect(top(hana).getByText(/^You spun /)).toBeVisible({ timeout: 20_000 });
+        await expect(hana.getByRole('button', { name: /^Draft [A-Z][a-z]+ [A-Z]/ }).first()).toBeVisible({ timeout: 20_000 });
         await shot(hana, 'pick');
         await top(hana).getByRole('button', { name: /All themes/ }).click();
         await expect(hana.getByRole('heading', { name: 'Themes left' })).toBeVisible();

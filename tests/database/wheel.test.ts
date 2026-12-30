@@ -63,9 +63,9 @@ describe('a school wheel', () => {
     it('everyone in the room gets the same answer, and the clock waits while it turns', async () => {
         const before = +(await draft()).turn_ends_at;
         const mine = (await spin(host, 0)).spin;
-        expect(+(await draft()).turn_ends_at - before).toBe(6000);
+        expect(+(await draft()).turn_ends_at - before).toBe(7000);
         await spin(host, 0);
-        expect(+(await draft()).turn_ends_at - before).toBe(6000);
+        expect(+(await draft()).turn_ends_at - before).toBe(7000);
         const theirs = (await call(b.player, 'live_draft_sync', league.id)).spin;
         expect(theirs).toMatchObject({ n: 0, school: mine.school, options: mine.options });
         expect(theirs.ago).toBeGreaterThanOrEqual(mine.ago);
@@ -307,7 +307,7 @@ describe('a gymnast wheel', () => {
         expect(await roster(t.db, a)).toEqual([Number(s.gymnast_id)]);
         // The next player gets their whole minute after the wheel stops.
         const d = await draft();
-        expect(+d.turn_ends_at - +s.spun_at).toBeGreaterThanOrEqual(66_000);
+        expect(+d.turn_ends_at - +s.spun_at).toBeGreaterThanOrEqual(67_000);
         expect(Math.abs(+d.auto_at - +d.turn_ends_at)).toBeLessThan(1000);
         await expect(call(host, 'live_draft_undo', league.id, 1)).rejects.toThrow('The wheel picked, so there\'s nothing to undo');
     });
@@ -341,7 +341,7 @@ describe('choosing a wheel', () => {
         const seen = await call(await addPlayer(t.db, 'Fan'), 'draft_watch', code, null, null);
         expect(seen).toMatchObject({ wheel: 'school', spin: { n: 0, school } });
         // Nothing that says who's on autopick.
-        expect(Object.keys(seen.spin).sort()).toEqual(['ago', 'choices', 'gymnast', 'n', 'options', 'school', 'team']);
+        expect(Object.keys(seen.spin).sort()).toEqual(['ago', 'choices', 'gymnast', 'hold', 'luck', 'n', 'options', 'ring', 'school', 'team']);
     });
 });
 

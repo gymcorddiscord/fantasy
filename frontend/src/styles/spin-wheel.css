@@ -1,23 +1,17 @@
 /* The wheel of a wheelie draft (components/SpinWheel.tsx). */
 .sw { display: flex; flex-direction: column; align-items: center; padding: 14px 0 16px; }
-.sw__box { position: relative; width: min(100%, 420px, max(280px, 100vh - 480px)); }
-.sw__box svg { display: block; width: 100%; height: auto; }
-.sw__box--close { overflow: hidden; border-radius: var(--radius-lg); }
-.sw__box--close svg { -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%), linear-gradient(transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 34%), linear-gradient(transparent, #000 12%, #000 88%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
-.sw__wheel { transform-origin: 0 0; }
-.sw__slice path, .sw__slice circle { fill: var(--bg-1); stroke: var(--border-subtle); stroke-width: 1; }
-.sw__slice--odd path { fill: var(--bg-2); }
-.sw__slice--won path, .sw__slice--won circle { fill: color-mix(in srgb, var(--action) 26%, var(--bg-1)); }
-.sw__who text { fill: var(--text-primary); font-size: 14px; }
-.sw__name { fill: var(--text-primary); }
-.sw__wheel--landed .sw__slice:not(.sw__slice--won) :is(.sw__who, .sw__name, image) { opacity: 0.35; }
-.sw__who image { opacity: 1 !important; }
-.sw__slice--won .sw__who text, .sw__slice--won .sw__name { font-weight: 700; }
-.sw__rim { fill: none; stroke: var(--border-default); stroke-width: 3; }
-.sw__pointer { fill: var(--text-primary); stroke: var(--bg-0, var(--bg-1)); stroke-width: 2; stroke-linejoin: round; }
-.sw__spin { position: absolute; left: 50%; top: 50.6%; translate: -50% -50%; width: 27%; aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--border-default); background: var(--action); color: var(--on-action, #fff); font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; display: grid; place-items: center; padding: 0; }
-.sw__spin:disabled, .sw__spin--quiet { background: var(--bg-2); color: var(--text-secondary); cursor: default; }
-.sw__box--close .sw__spin { left: 14%; top: 50%; width: 22%; }
+.sw[hidden] { display: none; }
+/* The button has to fit under it, also on a short screen. */
+.sw__box { width: min(100%, 420px, max(230px, (100vh - 545px) * 1.07)); width: min(100%, 420px, max(230px, (100svh - 545px) * 1.07)); }
+.sw canvas { display: block; width: 100%; aspect-ratio: 360 / 336; }
+.sw__say { box-sizing: border-box; display: grid; align-content: center; width: min(100%, 420px); min-height: 48px; margin: 0; text-align: center; text-wrap: balance; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
+.sw__spin { position: relative; overflow: hidden; width: min(100%, 420px); height: 60px; padding: 0; border: 0; border-radius: var(--radius-pill); background: var(--action); color: var(--action-fg); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.sw__spin i { position: absolute; inset: 0; background: rgb(0 0 0 / 0.2); transform: scaleX(0); transform-origin: 0 0; }
+.sw__spin--held i { transform: scaleX(1); transition: transform var(--hold, 8s) linear; }
+.sw__spin span { position: relative; pointer-events: none; }
+.sw__spin[aria-disabled] { background: var(--bg-2); color: var(--text-secondary); cursor: default; }
+.sw__less { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--text-secondary); cursor: pointer; }
+.sw__less input { width: 20px; height: 20px; margin: 0; accent-color: var(--text-secondary); }
 .sw-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; padding-bottom: 12px; }
 .sw-watch { animation: sw-fade 0.25s ease-out; }
 @keyframes sw-fade { from { opacity: 0; } }
@@ -28,5 +22,6 @@ body:has(:not([hidden]) > .sw) .sw-mini { display: none; }
 .sw-mini .sw-mini__odd { fill: var(--text-secondary); }
 .sw-mini circle { fill: none; stroke: var(--text-secondary); stroke-width: 1.4; }
 @keyframes sw-mini { to { transform: rotate(360deg); } }
+.sw-mini--still { animation: none; }
 @media (prefers-reduced-motion: reduce) { .sw-mini { animation: none; } }
-@media (max-width: 767px) { .sw { padding: 8px 0 12px; } .sw__box { width: min(100%, 310px); } .sw__box--close { width: 100%; max-width: 420px; } }
+@media (max-width: 767px) { .sw { padding: 4px 0 8px; } .sw__box { width: min(100%, 420px, max(200px, (100vh - 505px) * 1.07)); width: min(100%, 420px, max(200px, (100svh - 505px) * 1.07)); } }

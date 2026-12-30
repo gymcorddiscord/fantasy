@@ -8,7 +8,7 @@
  */
 import type { DraftOrder } from './api';
 import type { Round } from './roundThemes';
-import type { Spin, Wheel } from './wheel';
+import { HOLD_MS, type Spin, type Wheel } from './wheel';
 
 /**
  * Offers live drafts: the option when creating a league, practice drafts and the sound credit.
@@ -78,8 +78,10 @@ export type DraftAction =
     | { type: 'settings'; patch: Partial<Pick<DraftState, 'order' | 'random' | 'seconds' | 'teams' | 'wheel' | 'readyOnly'>> }
     | { type: 'start'; at: number; teams?: DraftTeam[] }
     | { type: 'pick'; n: number; gymnastId: number; auto: boolean; at: number }
-    | { type: 'spin'; spin: Spin; auto: boolean; at: number }
-    | { type: 'theme'; row: number; at: number }
+    | { type: 'spin'; spin: Spin; auto: boolean; at: number; pressed?: boolean }
+    | { type: 'theme'; row: number; at: number; spun?: Pick<Spin, 'ring' | 'hold' | 'luck'>; pressed?: boolean }
+    /** Pressing Spin, before letting go. */
+    | { type: 'hold' }
     | { type: 'pickMany'; picks: DraftPick[]; themeOrder?: number[]; at: number }
     | { type: 'pause'; at: number }
     | { type: 'resume'; at: number }
@@ -89,13 +91,15 @@ export type DraftAction =
     | { type: 'reset'; state: DraftState };
 
 /** Added to the clock for a spin, the same as in the database. */
-export const SPIN_EXTRA_MS = 6000;
+export const SPIN_EXTRA_MS = 7000;
+/** Pressing the button gives the whole time for holding it, so letting go takes back what's left of that. */
+const extra = (pressed: boolean | undefined, hold: number | null | undefined) => SPIN_EXTRA_MS - (pressed ? HOLD_MS - (hold ?? 0) : 0);
 
 /** A theme's spin, played like any other. `before` is what was drawn before it, and "schools" are rows here. */
-export const themeSpin = (s: Pick<DraftState, 'teams' | 'order' | 'themes'>, before: number[], row: number, at: number): Spin => {
+export const themeSpin = (s: Pick<DraftState, 'teams' | 'order' | 'themes'>, before: number[], row: number, at: number, spun?: Pick<Spin, 'ring' | 'hold' | 'luck'>): Spin => {
     const n = before.length * s.teams.length;
     const options = (s.themes ?? []).map((_, i) => i).filter((i) => !before.includes(i));
-    return { n, teamId: teamForPick(s, n)?.id ?? null, schoolId: row, gymnastId: null, options, choices: options.length, at };
+    return { n, teamId: teamForPick(s, n)?.id ?? null, schoolId: row, gymnastId: null, options, choices: options.length, ...spun, at };
 };
 
 /** The same things in a random order. */
@@ -162,15 +166,17 @@ export function draftReducer(s: DraftState, a: DraftAction): DraftState {
             // One spin a turn: undoing the pick keeps it.
             if (s.phase !== 'live' || s.pausedMs != null || a.spin.n !== s.picks.length || s.spin?.n === a.spin.n) return s;
             // Watching the wheel doesn't cost anyone time: yours for a school, the next player's for a gymnast.
-            const later = (d: DraftState): DraftState => ({ ...d, spin: a.spin, endsAt: d.endsAt == null ? null : d.endsAt + SPIN_EXTRA_MS });
+            const later = (d: DraftState): DraftState => ({ ...d, spin: a.spin, endsAt: d.endsAt == null ? null : d.endsAt + extra(a.pressed && a.spin.gymnastId == null, a.spin.hold) });
             return later(a.spin.gymnastId == null ? s : addPicks(s, [{ teamId: teamForPick(s, a.spin.n).id, gymnastId: a.spin.gymnastId, auto: a.auto }], a.at));
         }
         case 'theme': {
             // One theme a round, and each one once. Undoing a pick keeps it.
             const order = s.themeOrder ?? [];
             if (s.phase !== 'live' || s.pausedMs != null || order.includes(a.row) || order.length !== Math.floor(s.picks.length / s.teams.length)) return s;
-            return { ...s, themeOrder: [...order, a.row], themeSpin: themeSpin(s, order, a.row, a.at), endsAt: s.endsAt == null ? null : s.endsAt + SPIN_EXTRA_MS };
+            return { ...s, themeOrder: [...order, a.row], themeSpin: themeSpin(s, order, a.row, a.at, a.spun), endsAt: s.endsAt == null ? null : s.endsAt + extra(a.pressed, a.spun?.hold) };
         }
+        case 'hold':
+            return s.phase === 'live' && s.endsAt != null ? { ...s, endsAt: s.endsAt + HOLD_MS } : s;
         case 'pickMany':
             return s.phase === 'live' && a.picks.length > 0 ? { ...addPicks(s, a.picks, a.at), ...(a.themeOrder && { themeOrder: a.themeOrder }) } : s;
         case 'pause':
