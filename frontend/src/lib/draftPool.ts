@@ -13,7 +13,7 @@ import { readyOnly, sitsOut, type Wheel } from './wheel';
  * 'only:12,34,56' leaves in just the gymnasts with those ids. 'only:' is a list nobody is on yet, which can't be saved.
  * The database checks every pick, trade and move itself (fits_pool and leftover_taken), so keep the two the same.
  *
- * On a page, a leftover league's limit also gets 'not:12,34': who this player has on other teams (lib/otherTeams.ts). That part is never saved.
+ * On a page, a leftover league's limit also gets 'not:12,34': who this player has on other teams, here or elsewhere (lib/otherTeams.ts). That part is never saved.
  * A wheelie league's gets 'ready' (forWheel), for everyone who isn't left off the wheel. That isn't saved either.
  */
 export type PoolLimit = string | null;

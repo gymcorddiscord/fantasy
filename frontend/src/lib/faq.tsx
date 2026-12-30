@@ -578,6 +578,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>You can also limit the draft: freshmen only, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you have your own list of gymnasts, paste their names.</p>
                             <p>The name and theme are filled in from the rules you picked, and you can change both. If you still need players, you can write a pitch that says why people should join. It goes in your Discord post.</p>
                             <p>In a leftover league, nobody can draft or add a gymnast who’s on one of their other teams, so everyone has their own draft pool. If you add her to another team later, you keep her on both.</p>
+                            <p>If you also drafted on another site or in a spreadsheet, you can paste those gymnasts on the Draft tab to hide them from your own draft pool. You can change that list until the draft starts. Other players can’t see it, and the site can’t check it. It’s only for the draft, so you can still add those gymnasts to your team later. If your league changes and your list would leave you too few to pick from, the draft goes ahead without it.</p>
                             <p>
                                 The first week is practice and each team’s lowest week is dropped. Every league works this way, and you can’t change it.
                             </p>

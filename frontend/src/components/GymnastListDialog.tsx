@@ -36,6 +36,7 @@ const USES: Record<ListUse, { intro: string; now: (n: number) => string; takeOff
         words: {
             placeholder: 'You can paste straight from a spreadsheet',
             go: 'Hide these gymnasts',
+            going: 'Hiding',
             add: (n) => `Hide ${many(n)}`,
             look,
             already: 'hidden',

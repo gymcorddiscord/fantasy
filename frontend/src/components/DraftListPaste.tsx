@@ -11,6 +11,8 @@ export interface PasteWords {
     placeholder: string;
     /** The main button, before the names are looked up. */
     go: string;
+    /** The same while it works. "Adding" if left out. */
+    going?: string;
     /** The main button when some names need a look first. */
     add: (n: number) => string;
     /** Where someone already is: "on your list". */
@@ -169,7 +171,7 @@ export function usePasteList(options: PasteOptions) {
         );
         main = (
             <Button disabled={busy || !text.trim()} onClick={go}>
-                {busy ? 'Adding' : words.go}
+                {busy ? words.going ?? 'Adding' : words.go}
             </Button>
         );
     } else {

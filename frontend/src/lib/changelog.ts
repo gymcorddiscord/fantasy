@@ -166,6 +166,9 @@ export const RELEASES: Release[] = [
         'The wheel turns more gently, and a wheel with lots of schools or gymnasts goes all the way around at least twice.',
         'Everyone in the draft room can now watch the wheel turn, whoever is spinning. So can people in spec mode.'
     ] },
+    { version: 'v0.3.291', date: '2026-12-31', changes: [
+        'In a leftover league, you can now paste the gymnasts you drafted on another site or in a spreadsheet. They\u2019re hidden from your own draft pool, and the site won\u2019t pick them for you. Tap \u201cHide gymnasts I drafted elsewhere\u201d on the Draft tab.'
+    ] },
     { version: 'v0.3.290', date: '2026-12-30', changes: [
         'Download roster moved from the \u2022\u2022\u2022 menu on Lineups to the More menu, so you can use it from any page in your league, also after lineups lock.'
     ] },

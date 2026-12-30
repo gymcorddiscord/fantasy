@@ -65,7 +65,7 @@ function OutsidePool({ count, poolLimit }: { count: number; poolLimit: PoolLimit
     if (limitedOnlyByTeams(poolLimit))
         return (
             <p className="dls__sub">
-                {count === 1 ? '1 gymnast on your list is on another of your teams, so the draft skips her.' : `${count} gymnasts on your list are on your other teams, so the draft skips them.`}
+                {count === 1 ? '1 gymnast on your list is hidden because you have her on another team, so the draft skips her.' : `${count} gymnasts on your list are hidden because you have them on other teams, so the draft skips them.`}
             </p>
         );
     return (
@@ -705,6 +705,7 @@ export function DraftListSummary({
     live = false,
     autodraft,
     themed,
+    elsewhere,
     foot
 }: {
     memberId: number;
@@ -721,6 +722,8 @@ export function DraftListSummary({
     autodraft?: DraftSize;
     /** With theme rounds: the league, so the card can say which rounds the list has someone for. */
     themed?: League | null;
+    /** In a leftover league: the gymnasts they drafted somewhere else. */
+    elsewhere?: ReactNode;
     /** Something more at the bottom of the card. */
     foot?: ReactNode;
 }) {
@@ -933,6 +936,7 @@ export function DraftListSummary({
             {themed ? list && <ListRounds league={themed} list={list} /> : hasList && goal && <p className="dls__sub dls__goal">{goal}</p>}
             <OutsidePool count={outside} poolLimit={poolLimit} />
             {hasList && <OneOfEach kinds={everyTeam} live={live} />}
+            {elsewhere}
             {!list ? (
                 loadFailed ? <p className="dls__sub">Your list didn't load. Refresh the page to try again.</p> : <LoadingIndicator />
             ) : list.length === 0 ? (

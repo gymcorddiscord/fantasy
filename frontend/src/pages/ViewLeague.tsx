@@ -18,8 +18,9 @@ import { LeagueSettingsDialog } from '../components/LeagueSettingsDialog';
 import { DraftListDialog, DraftListSummary } from '../components/DraftListDialog';
 import { GroupCard, UnevenNote } from '../components/GroupSetup';
 import { RosterList } from '../components/RosterList';
-import { forWheel, freshmenOnly } from '../lib/draftPool';
+import { forWheel, freshmenOnly, isLeftover } from '../lib/draftPool';
 import { usePoolFor } from '../lib/otherTeams';
+import { DraftedElsewhere } from '../components/DraftedElsewhere';
 import { RosterPotential } from '../components/RosterPotential';
 import { DraftWaiting } from '../components/DraftWaiting';
 import { ShareDraftLink } from '../components/ShareDraftLink';
@@ -271,7 +272,9 @@ export function ViewLeague() {
         }
     }
 
-    const ownPool = usePoolFor(membership?.league.poolLimit ?? null, membership?.leagueId, membership?.userId);
+    /** Goes up when you change who you drafted elsewhere. */
+    const [poolVersion, setPoolVersion] = useState(0);
+    const ownPool = usePoolFor(membership?.league.poolLimit ?? null, membership?.leagueId, membership?.userId, poolVersion);
     const myPool = forWheel(ownPool, Boolean(membership && isPreDraft(membership.league) && readyOnly(membership.league)));
 
     if (loading || !membership) {
@@ -297,6 +300,7 @@ export function ViewLeague() {
 
     const autodraft = !liveDraft && teams.length > 0 ? { teams: Math.max(league.maxTeams ?? 0, teams.length), upTo: (league.maxTeams ?? 0) > teams.length, rosterSize: league.rosterSize } : undefined;
 
+    const elsewhere = isLeftover(league.poolLimit) && <DraftedElsewhere membership={membership} onChanged={() => setPoolVersion((v) => v + 1)} />;
     const draftList = (foot?: ReactNode) => (
         <AliasesProvider value={aliases}>
         <StatsHiddenProvider value={hidesStats(league)}>
@@ -310,6 +314,7 @@ export function ViewLeague() {
                 live={liveDraft}
                 autodraft={autodraft}
                 themed={league.roundThemes && !listless({ wheel: league.draftWheel, themes: league.roundThemes }) ? league : null}
+                elsewhere={elsewhere}
                 foot={foot}
             />
         </StatsHiddenProvider>
@@ -374,7 +379,7 @@ export function ViewLeague() {
                 {/* The live draft part below may open with its guide, so other tips wait for it. */}
                 {liveDraft && draftPending && !teamsTried && <span data-guide-next hidden />}
                 {liveDraft && draftPending && teamsTried && (
-                    <DraftWaiting key={membership.id} membership={membership} teams={teams} isHost={isCommish} joined={joined} onMakeList={() => setDraftListOpen(true)} onDone={reloadMembership} list={draftList} group={<><AnnounceReminder membership={membership} />{groupCards}</>} />
+                    <DraftWaiting key={membership.id} membership={membership} teams={teams} isHost={isCommish} joined={joined} onMakeList={() => setDraftListOpen(true)} onDone={reloadMembership} list={draftList} elsewhere={elsewhere} group={<><AnnounceReminder membership={membership} />{groupCards}</>} />
                 )}
                 {!membership.isPlaying ? null : draftPending ? (
                     !liveDraft && draftList()
