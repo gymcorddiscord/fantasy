@@ -18,7 +18,8 @@ alter default privileges in schema public grant all on sequences to anon, authen
 
 -- Scheduled jobs are recorded, never run: tests call the job's function themselves.
 create schema cron;
-create table cron.job (jobid bigint generated always as identity, jobname text primary key, schedule text, command text);
+create table cron.job (jobid bigint generated always as identity, jobname text primary key, schedule text, command text, active boolean not null default true);
+create table cron.job_run_details (runid bigint generated always as identity primary key, jobid bigint, status text, return_message text, start_time timestamptz, end_time timestamptz);
 create function cron.schedule(n text, s text, c text) returns bigint language sql as $$
     insert into cron.job (jobname, schedule, command) values (n, s, c)
     on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $$;

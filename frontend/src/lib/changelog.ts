@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.282', date: '2026-12-30', changes: [
+        'If a page doesn\u2019t load, the site now tells the site\u2019s owner which page and what went wrong, so it gets fixed sooner. It doesn\u2019t say who it happened to.'
+    ] },
     { version: 'v0.3.280', date: '2026-12-30', changes: [
         'With spec mode, Gymcord members can watch a live or slow draft without being in the league. The league host creates a spec link on the Draft tab or in the draft room, and can turn it off anytime.',
         'Watchers see the draft board, the draft pool and how every team is filling up. They can\u2019t pick, and they never see anyone\u2019s draft list.',

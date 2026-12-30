@@ -1,4 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
+import { reportCrash } from '../lib/reportCrash';
 
 /** Without this, one bug on a page leaves the whole screen blank. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -10,6 +11,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
 
     componentDidCatch(error: Error, info: ErrorInfo) {
         console.error(error, info.componentStack);
+        reportCrash(error);
     }
 
     render() {
