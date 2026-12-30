@@ -4,6 +4,9 @@ import type { DraftState } from './liveDraft';
 import { useRefresh } from './refresh';
 import { supabase } from './supabase';
 import { mergeView, toSpin, type DraftView } from './useSharedDraft';
+import { themeSpin } from './liveDraft';
+import { fitRounds, type Round } from './roundThemes';
+import type { Wheel } from './wheel';
 
 /**
  * Watching a live draft with a spec link. The database's draft_watch() (db/migrations/20270402_draft_watch.sql)
@@ -18,9 +21,13 @@ export interface WatchedLeague {
     hard_mode: boolean;
     up_count: number;
     count_score: number;
+    /** Theme rounds. Missing until the database step for them is applied. */
+    round_themes?: Round[] | null;
+    themes_spun?: boolean;
+    draft_wheel?: Wheel | null;
 }
 
-export interface WatchView extends Pick<DraftView, 'now' | 'phase' | 'teams' | 'order' | 'rounds' | 'seconds' | 'n' | 'undos' | 'ends_at' | 'paused_ms' | 'from' | 'wheel' | 'spin'> {
+export interface WatchView extends Pick<DraftView, 'now' | 'phase' | 'teams' | 'order' | 'rounds' | 'seconds' | 'n' | 'undos' | 'ends_at' | 'paused_ms' | 'from' | 'wheel' | 'spin' | 'theme_order' | 'theme_ago'> {
     random: boolean;
     slow: boolean;
     start_at: number | null;
@@ -156,6 +163,12 @@ export function useWatchedDraft(code: string): { draft: WatchedDraft | null; pro
     const draft = useMemo((): WatchedDraft | null => {
         if (!view?.league) return null;
         const byId = new Map((view.people ?? []).map((p) => [p.id, p]));
+        const teams = view.teams.map((id) => {
+            const p = byId.get(id);
+            return { id, name: p?.name || 'Player', color1: p?.color1 ?? null, color2: p?.color2 ?? null, group: p?.group ?? null };
+        });
+        const themes = view.league.round_themes ? fitRounds(view.league.round_themes, view.rounds) : null;
+        const order = view.theme_order ?? [];
         return {
             league: view.league,
             mine: view.mine ?? null,
@@ -164,16 +177,17 @@ export function useWatchedDraft(code: string): { draft: WatchedDraft | null; pro
             s: {
                 v: 1,
                 phase: view.phase,
-                teams: view.teams.map((id) => {
-                    const p = byId.get(id);
-                    return { id, name: p?.name || 'Player', color1: p?.color1 ?? null, color2: p?.color2 ?? null, group: p?.group ?? null };
-                }),
+                teams,
                 order: view.order,
                 random: view.random,
                 rounds: view.rounds,
                 seconds: view.seconds,
                 slow: view.slow,
-                wheel: view.wheel ?? null,
+                wheel: (themes && view.phase === 'live' ? view.league.draft_wheel : view.wheel) ?? null,
+                themes,
+                themesSpun: view.league.themes_spun ?? false,
+                themeOrder: order,
+                themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams, order: view.order, themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms) : null,
                 spin: toSpin(view.spin, view.now, skew.current.ms),
                 picks: view.picks.map(([teamId, gymnastId]) => ({ teamId: teamId ?? 0, gymnastId: gymnastId ?? 0, auto: false })),
                 endsAt: view.ends_at === null ? null : view.ends_at - skew.current.ms,

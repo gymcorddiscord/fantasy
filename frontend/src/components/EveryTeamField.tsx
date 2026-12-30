@@ -1,28 +1,6 @@
 import { KIND_GROUPS, MOST_KINDS, inFormOrder } from '../lib/everyTeam';
 import '../styles/every-team.css';
 
-/** The three ways a draft can have a theme. Theme rounds (each round has its own) joins this list when it's built. */
-export function DraftThemes({ on, onChange, blocked, later }: { /** The kinds are picked in a later step. */ later?: boolean; on: boolean; onChange: (on: boolean) => void; /** Why a theme can't go with the league's other choices. */ blocked?: string | null }) {
-    return (
-        <div className="pool-limit pl et-theme" role="radiogroup" aria-label="Draft themes">
-            {(
-                [
-                    [false, 'No themes', ''],
-                    [true, 'Every team has one of each', `Like a senior and a transfer, in any round${later ? '. You’ll pick the kinds in a later step' : ''}`]
-                ] as const
-            ).map(([v, label, note]) => (
-                <label key={label} className="ls-check">
-                    <input type="radio" name="theme" checked={on === v} disabled={v && !on && Boolean(blocked)} onChange={() => onChange(v)} />
-                    <span>
-                        {label}
-                        {note && <small>{(v && blocked) || note}</small>}
-                    </span>
-                </label>
-            ))}
-        </div>
-    );
-}
-
 /** Tick what every team must have. */
 export function KindPicker({ value, onChange, rosterSize, problem, teams }: { value: string[]; onChange: (kinds: string[]) => void; rosterSize: number; /** Why this can't work. */ problem: string | null; /** How many teams there are enough gymnasts for, once that's known and less than the site allows. */ teams: number | null }) {
     const most = Math.min(MOST_KINDS, rosterSize);

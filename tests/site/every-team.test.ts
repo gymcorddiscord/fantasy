@@ -109,7 +109,8 @@ test('a host changes the list in League settings, until the draft starts', async
     await page.getByRole('button', { name: /settings/i }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByText('Draft', { exact: true }).click();
-    await dialog.getByText('Draft themes').click();
+    await expect(dialog.getByText('Draft themes')).toBeVisible();
+    if (await dialog.getByRole('checkbox', { name: 'Junior' }).isHidden()) await dialog.getByText('Draft themes').click(); // it may be open already
     await dialog.getByRole('checkbox', { name: 'Junior' }).uncheck();
     await shot(page, 'settings');
     await dialog.getByRole('button', { name: 'Save' }).click();

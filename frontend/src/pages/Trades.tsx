@@ -2,7 +2,7 @@ import { ComponentProps, createContext, ReactNode, Suspense, useCallback, useCon
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, DownloadSimpleIcon, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
-import { api, AVERAGES_SEASON, Gymnast, LeagueMembership, User } from '../lib/api';
+import { api, AVERAGES_SEASON, Gymnast, League, LeagueMembership, User } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
@@ -73,6 +73,7 @@ import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeam
 import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
 import { poolFor, usePoolFor } from '../lib/otherTeams';
+import { ROUNDS_TRADES, useTradeFit, type TradeFit } from '../lib/roundThemes';
 import { inPool, oneEach, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { isSchoolSearch, rankBySearch, searchGone } from '../lib/search';
@@ -122,7 +123,7 @@ function averageLabel(g: Gymnast, event: EventPick): ReactNode {
     return avg == null ? null : withUnit((Math.round(avg * 100 + 1e-6) / 100).toFixed(2), 'AVG');
 }
 
-export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, logoOnly, stats, help, green, best }: { /** Her best three, two or one events in place of her all-around. */ best?: BestCount | null; g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** Shown in place of her averages. */ stats?: RowStats; /** Shown under her name instead of her school and all-around. */ help?: PickHelp; /** The best scores get a hint of green, as on Gymnast stats. */ green?: boolean; }) {
+export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club, tag, aaTotal, injuryIcon, listed, year, logoOnly, stats, help, green, best, spot }: { /** The draft round she fills, in a league with theme rounds. */ spot?: string | null; /** Her best three, two or one events in place of her all-around. */ best?: BestCount | null; g: Gymnast; event?: EventPick; onOpen?: (g: Gymnast) => void; showPts?: boolean; /** One score, instead of every event's: the average, club high or "No scores". */ oneScore?: boolean; /** Shown in place of "No scores". */ club?: ClubHighs; /** Sits left of the scores, so they stay lined up. */ tag?: ReactNode; /** Show the all-around total beside "AA". */ aaTotal?: boolean; /** Mark injured with an icon instead of the word. */ injuryIcon?: boolean; /** Mark gymnasts on your draft list. */ listed?: boolean; /** Show her class year. */ year?: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** Shown in place of her averages. */ stats?: RowStats; /** Shown under her name instead of her school and all-around. */ help?: PickHelp; /** The best scores get a hint of green, as on Gymnast stats. */ green?: boolean; }) {
     const contrib = useContext(ContribContext);
     const statsHidden = useStatsHidden();
     const pts = showPts ? contrib.get(g.id) ?? 0 : null;
@@ -209,6 +210,7 @@ export function GymnastLine({ g, event = 'all', onOpen, showPts, oneScore, club,
                     {injured && !injuryIcon && <span className="tr-inj"> · injured</span>}
                 </span>
                 )}
+                {spot && <span className="tr-g__sub tr-g__spot">{spot}</span>}
                 {pts != null && <span className="tr-g__sub tr-pts">{pts > 0 ? `${fmtScore(pts)} points for your team` : 'No points for your team yet'}</span>}
             </span>
             {tag}
@@ -447,6 +449,7 @@ export function Trades() {
                 (injuryDraft ? (
                     <Suspense fallback={null}>
                         <InjuryDraftTab
+                            rostered={rostered}
                             membership={membership}
                             draft={injuryDraft}
                             claims={claims}
@@ -503,6 +506,7 @@ export function Trades() {
                         onChanged={refresh}
                         onOpen={setSheet}
                         myRoster={myRoster}
+                        rostered={rostered}
                     />
                 ))}
 
@@ -526,7 +530,7 @@ export function Trades() {
             )}
             {shown === 'partner' && partner && seasonOver && seasonOverCard}
             {shown === 'partner' && partner && rostersLocked && !seasonOver && (
-                <PartnerPanel membership={membership} partner={partner} myRoster={myRoster} swap={swap} onChanged={refresh} onOpen={setSheet} />
+                <PartnerPanel rostered={rostered} membership={membership} partner={partner} myRoster={myRoster} swap={swap} onChanged={refresh} onOpen={setSheet} />
             )}
 
             {shown === 'history' && <HistoryPanel history={history} teamById={teamById} myMemberId={membership.id} hostId={membership.league.commissionerId} />}
@@ -594,8 +598,10 @@ export function WaiverPanel({
     onNew,
     onChanged,
     onOpen,
-    myRoster
+    myRoster,
+    rostered
 }: {
+    rostered: Map<number, number>;
     membership: LeagueMembership;
     /** For an injury draft: the only gymnasts on this team who can go. */
     injuryList?: ReadonlySet<number>;
@@ -615,6 +621,8 @@ export function WaiverPanel({
     const [editing, setEditing] = useState<WaiverClaim | null>(null);
     /** Someone asked for the whole of a long list. */
     const [all, setAll] = useState(false);
+    // Only loaded once someone changes a drop.
+    const fit = useTradeFit(editing && membership.league, rostered, membership.league.poolLimit);
     const myPos = order.indexOf(membership.id);
     // A new order shows right away, and until the page has loaded it back, so quick taps don't move the wrong trade.
     const [ids, setIds] = useState<number[] | null>(null);
@@ -804,6 +812,9 @@ export function WaiverPanel({
                 <DropPicker
                     title={`Who would you drop for ${editing.add.firstName} ${editing.add.lastName}?`}
                     roster={canGo}
+                    team={myRoster}
+                    add={editing.add}
+                    fit={fit}
                     mate={schoolmate(membership.league.poolLimit, editing.add, canGo)}
                     rosterSize={injuryList ? 0 : membership.league.rosterSize}
                     placeholders={membership.league.placeholders}
@@ -854,7 +865,9 @@ export function ClaimResults({ title, recent }: { title: string; recent: Result[
 }
 
 function useFreeAgents(rostered: Map<number, number>, poolLimit: PoolLimit, pool?: Gymnast[]) {
-    const [all, setAll] = useState<Gymnast[] | null>(pool ?? null);
+    const [loaded, setAll] = useState<Gymnast[] | null>(null);
+    // The page's own pool can change while this is open, like with each theme round.
+    const all = pool ?? loaded;
     useEffect(() => {
         if (pool) return;
         let cancelled = false;
@@ -904,9 +917,12 @@ export function PickRow({
     green,
     logoOnly,
     best,
+    spot,
     onToggle,
     onOpen
 }: {
+    /** The draft round she fills, in a league with theme rounds. */
+    spot?: string | null;
     g: Gymnast;
     event?: EventPick;
     on: boolean;
@@ -937,7 +953,7 @@ export function PickRow({
         <li className={`tr-pick tr-pick--split${on ? ' tr-pick--on' : ''}${on && drop ? ' tr-pick--drop' : ''}`}>
             <button type="button" className="tr-pick__hit" aria-pressed={on} aria-label={held ? `${g.firstName} ${g.lastName} is held for other teams` : `${verb} ${g.firstName} ${g.lastName}`} onClick={onToggle} />
             {mark !== 'draft' && <span className={`tr-pick__mark${mark === 'box' ? ' tr-pick__mark--box' : ''}`} aria-hidden="true" />}
-            <GymnastLine g={g} event={event} aaTotal logoOnly={logoOnly} injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} stats={stats} green={green} best={best} showPts={showPts} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
+            <GymnastLine g={g} event={event} aaTotal logoOnly={logoOnly} injuryIcon oneScore={club && !hasScores(g)} club={club?.get(g.id)} stats={stats} green={green} best={best} showPts={showPts} spot={spot} listed={listed} onOpen={(x) => onOpen(x, { verb, on, toggle: onToggle })} />
             {mark === 'draft' && (
                 <span className={`tr-pick__draft${held ? ' tr-pick__draft--held' : ''}`} aria-hidden="true">
                     {held ? 'Held' : 'Draft'}
@@ -1007,13 +1023,13 @@ export function FreeAgentPicker({
     myTeam?: Gymnast[];
     /** Whose other teams a leftover league leaves out, when it isn't you: "this player's". */
     whose?: string;
-    /** Leaves out anyone this says no to, while a search and the filters stay. */
-    only?: (g: Gymnast) => boolean;
+    /** Leaves out everyone who isn't in here, or anyone this says no to, while a search and the filters stay. Null for no limit. */
+    only?: ReadonlySet<number> | ((g: Gymnast) => boolean) | null;
     /** Who's saved for other teams on this turn. */
     held?: (g: Gymnast) => boolean;
 }) {
     const everyoneFree = useFreeAgents(rostered, poolLimit, pool);
-    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || only(g))) ?? null, [everyoneFree, poolLimit, myTeam, only]);
+    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || (typeof only === 'function' ? only(g) : only.has(g.id)))) ?? null, [everyoneFree, poolLimit, myTeam, only]);
     const statsHidden = useStatsHidden();
     const clubHighs = useClubHighs(!statsHidden);
     const [q, setQ] = useState('');
@@ -1253,6 +1269,9 @@ export function FreeAgentPicker({
 function DropPicker({
     title,
     roster,
+    team,
+    add,
+    fit,
     mate,
     rosterSize,
     placeholders,
@@ -1261,7 +1280,12 @@ function DropPicker({
     onClose
 }: {
     title: string;
+    /** Who can go. */
     roster: Gymnast[];
+    /** Everyone on the team. */
+    team: Gymnast[];
+    add: Gymnast;
+    fit: TradeFit | null;
     /** The one who has to go, because she's from the same school and the league allows one. */
     mate?: Gymnast;
     rosterSize: number;
@@ -1272,7 +1296,8 @@ function DropPicker({
 }) {
     const [pick, setPick] = useState<number | null>(mate?.id ?? value);
     const stats = useGymnastSheet();
-    const canSkip = !mate && roster.length < rosterSize;
+    const works = (drops: Gymnast[]) => !fit || fit.fits([add], team, drops);
+    const canSkip = !mate && roster.length < rosterSize && works([]);
     return (
         <>
         <Dialog
@@ -1291,7 +1316,8 @@ function DropPicker({
             }
         >
             {mate && <SameSchool mate={mate} />}
-            <DropList roster={mate ? [mate] : roster} canSkip={canSkip} placeholders={placeholders} value={pick} onChange={setPick} onOpen={stats.open} />
+            {fit && !mate && <p className="tr-fine rt-note">Only showing gymnasts {add.firstName} can replace. {ROUNDS_TRADES}</p>}
+            <DropList fit={fit} roster={mate ? [mate] : roster.filter((g) => works([g]))} canSkip={canSkip} placeholders={placeholders} value={pick} onChange={setPick} onOpen={stats.open} />
         </Dialog>
         {stats.sheet}
         </>
@@ -1307,7 +1333,7 @@ function SameSchool({ mate }: { mate: Gymnast }) {
     );
 }
 
-function DropList({ roster, canSkip, placeholders, value, onChange, onOpen }: { roster: Gymnast[]; canSkip: boolean; placeholders: boolean; value: number | null; onChange: (id: number | null) => void; onOpen: (g: Gymnast, pick?: SheetPick) => void }) {
+function DropList({ fit, roster, canSkip, placeholders, value, onChange, onOpen }: { fit: TradeFit | null; roster: Gymnast[]; canSkip: boolean; placeholders: boolean; value: number | null; onChange: (id: number | null) => void; onOpen: (g: Gymnast, pick?: SheetPick) => void }) {
     const sorted = roster; // already in drop order: fewest points for this team first
     return (
         <ul className="tr-pick-list">
@@ -1320,7 +1346,7 @@ function DropList({ roster, canSkip, placeholders, value, onChange, onOpen }: { 
                 </li>
             )}
             {sorted.map((g) => (
-                <PickRow key={g.id} g={g} on={value === g.id} mark="round" verb="Drop" drop showPts onToggle={() => onChange(g.id)} onOpen={onOpen} />
+                <PickRow key={g.id} g={g} on={value === g.id} mark="round" verb="Drop" drop showPts spot={fit?.spot(g)} onToggle={() => onChange(g.id)} onOpen={onOpen} />
             ))}
         </ul>
     );
@@ -1656,6 +1682,7 @@ function CommishPanel({
             {moveOpen && (
                 <MoveDialog
                     leagueId={league.id}
+                    league={league}
                     rosterSize={league.rosterSize}
                     poolLimit={league.poolLimit}
                     everyTeam={league.everyTeam}
@@ -1677,6 +1704,7 @@ const FREE = -1;
 
 function MoveDialog({
     leagueId,
+    league,
     rosterSize,
     poolLimit,
     everyTeam,
@@ -1685,6 +1713,7 @@ function MoveDialog({
     onClose,
     onDone
 }: {
+    league: League;
     leagueId: number;
     rosterSize: number;
     poolLimit: PoolLimit;
@@ -1734,9 +1763,16 @@ function MoveDialog({
     const sizeB = rosterB.length - fromB.size + fromA.size;
     const over = sizeA > rosterSize ? aName : b !== FREE && sizeB > rosterSize ? bName : null;
     const empty = fromA.size === 0 && fromB.size === 0;
-    const clash = schoolClash(poolLimit, rosterA.filter((g) => !fromA.has(g.id)), Array.from(fromB.values()));
     const kinds = useEveryTeam({ id: leagueId, everyTeam });
     const short = fromB.size > 0 ? shortAfter(kinds, rosterA, [...rosterA.filter((g) => !fromA.has(g.id)), ...fromB.values()], rosterSize) : null;
+    const fit = useTradeFit(league, rostered, teamPool);
+    const leaving = useMemo(() => rosterA.filter((g) => fromA.has(g.id)), [rosterA, fromA]);
+    // With nobody picked to leave a full team yet, anyone who fits one of its rounds.
+    const welcome = useMemo(() => fit?.takers(rosterA, leaving.length > 0 || rosterA.length < rosterSize ? leaving : rosterA) ?? null, [fit, rosterA, leaving, rosterSize]);
+    const joining = Array.from(fromB.values());
+    const clash =
+        schoolClash(poolLimit, rosterA.filter((g) => !fromA.has(g.id)), joining) ||
+        (fit && !fit.fits(joining, rosterA, leaving) && `${joining.map((g) => `${g.firstName} ${g.lastName}`).join(', ')} ${joining.length === 1 ? 'doesn’t fit the theme of an open spot' : 'don’t all fit the themes of the open spots'}.`);
 
     function toggleA(id: number) {
         setFromA((cur) => {
@@ -1819,15 +1855,15 @@ function MoveDialog({
                     <p className="tr-fine">Pick who leaves {aName}, if anyone.</p>
                     <ul className="tr-pick-list tr-pick-list--short">
                         {rosterA.map((g) => (
-                            <PickRow key={g.id} g={g} on={fromA.has(g.id)} mark="box" verb="Remove" onToggle={() => toggleA(g.id)} onOpen={stats.open} />
+                            <PickRow key={g.id} g={g} on={fromA.has(g.id)} mark="box" verb="Remove" spot={fit?.spot(g)} onToggle={() => toggleA(g.id)} onOpen={stats.open} />
                         ))}
                     </ul>
                 </div>
                 <div className="tr-move__side" hidden={part !== 'add'}>
                     <p className="tr-kicker">Draft pool</p>
-                    <p className="tr-fine">{b === FREE ? `Pick who joins ${aName}.` : `Pick who leaves ${bName}.`}</p>
+                    <p className="tr-fine rt-note">{b === FREE ? `Pick who joins ${aName}.` : `Pick who leaves ${bName}.`}{fit && ` ${ROUNDS_TRADES}`}</p>
                     {b === FREE ? (
-                        <FreeAgentPicker rostered={rostered} poolLimit={teamPool} whose="this player’s" selected={new Set(fromB.keys())} onToggle={toggleB} onOpen={stats.open} multi />
+                        <FreeAgentPicker only={welcome} rostered={rostered} poolLimit={teamPool} whose="this player’s" selected={new Set(fromB.keys())} onToggle={toggleB} onOpen={stats.open} multi />
                     ) : (
                         <ul className="tr-pick-list tr-pick-list--short">
                             {rosterB.map((g) => (

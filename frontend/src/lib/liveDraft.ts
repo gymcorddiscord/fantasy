@@ -7,6 +7,7 @@
  * Turn order matches the autodraft (run_autodraft_internal in db/migrations).
  */
 import type { DraftOrder } from './api';
+import type { Round } from './roundThemes';
 import type { Spin, Wheel } from './wheel';
 
 /**
@@ -47,8 +48,15 @@ export interface DraftState {
     slow?: boolean;
     /** When a slow draft has to be over (ms). */
     finishBy?: number | null;
-    /** A wheelie draft: a wheel decides the school you pick from, or who you get. */
+    /** A wheelie draft: a wheel decides the school you pick from, or who you get. With theme rounds a round can have the other one, so ask wheelAt(). */
     wheel?: Wheel | null;
+    /** Theme rounds (lib/roundThemes.ts): one row for each round. */
+    themes?: Round[] | null;
+    /** Whoever is first in a round spins for its theme. */
+    themesSpun?: boolean;
+    /** Then these are the rows in the order they were spun, and the newest spin. */
+    themeOrder?: number[];
+    themeSpin?: Spin | null;
     /** The newest spin. For the turn that's on when its `n` is the number of picks. */
     spin?: Spin | null;
     picks: DraftPick[];
@@ -69,7 +77,8 @@ export type DraftAction =
     | { type: 'start'; at: number; teams?: DraftTeam[] }
     | { type: 'pick'; n: number; gymnastId: number; auto: boolean; at: number }
     | { type: 'spin'; spin: Spin; auto: boolean; at: number }
-    | { type: 'pickMany'; picks: DraftPick[]; at: number }
+    | { type: 'theme'; row: number; at: number }
+    | { type: 'pickMany'; picks: DraftPick[]; themeOrder?: number[]; at: number }
     | { type: 'pause'; at: number }
     | { type: 'resume'; at: number }
     | { type: 'undo' }
@@ -79,6 +88,13 @@ export type DraftAction =
 
 /** Added to the clock for a spin, the same as in the database. */
 export const SPIN_EXTRA_MS = 6000;
+
+/** A theme's spin, played like any other. `before` is what was drawn before it, and "schools" are rows here. */
+export const themeSpin = (s: Pick<DraftState, 'teams' | 'order' | 'themes'>, before: number[], row: number, at: number): Spin => {
+    const n = before.length * s.teams.length;
+    const options = (s.themes ?? []).map((_, i) => i).filter((i) => !before.includes(i));
+    return { n, teamId: teamForPick(s, n)?.id ?? null, schoolId: row, gymnastId: null, options, choices: options.length, at };
+};
 
 /** The same things in a random order. */
 export function shuffled<T>(items: T[]): T[] {
@@ -135,7 +151,7 @@ export function draftReducer(s: DraftState, a: DraftAction): DraftState {
         case 'settings':
             return s.phase === 'lobby' ? { ...s, ...a.patch } : s;
         case 'start':
-            return s.phase === 'lobby' ? { ...s, phase: 'live', teams: a.teams ?? s.teams, picks: [], spin: null, endsAt: a.at + s.seconds * 1000, pausedMs: null } : s;
+            return s.phase === 'lobby' ? { ...s, phase: 'live', teams: a.teams ?? s.teams, picks: [], spin: null, themeOrder: [], themeSpin: null, endsAt: a.at + s.seconds * 1000, pausedMs: null } : s;
         case 'pick':
             // `n` guards against two picks landing on one turn (a tap just as the clock runs out).
             if (s.phase !== 'live' || a.n !== s.picks.length || s.picks.some((p) => p.gymnastId === a.gymnastId)) return s;
@@ -147,8 +163,14 @@ export function draftReducer(s: DraftState, a: DraftAction): DraftState {
             const later = (d: DraftState): DraftState => ({ ...d, spin: a.spin, endsAt: d.endsAt == null ? null : d.endsAt + SPIN_EXTRA_MS });
             return later(a.spin.gymnastId == null ? s : addPicks(s, [{ teamId: teamForPick(s, a.spin.n).id, gymnastId: a.spin.gymnastId, auto: a.auto }], a.at));
         }
+        case 'theme': {
+            // One theme a round, and each one once. Undoing a pick keeps it.
+            const order = s.themeOrder ?? [];
+            if (s.phase !== 'live' || s.pausedMs != null || order.includes(a.row) || order.length !== Math.floor(s.picks.length / s.teams.length)) return s;
+            return { ...s, themeOrder: [...order, a.row], themeSpin: themeSpin(s, order, a.row, a.at), endsAt: s.endsAt == null ? null : s.endsAt + SPIN_EXTRA_MS };
+        }
         case 'pickMany':
-            return s.phase === 'live' && a.picks.length > 0 ? addPicks(s, a.picks, a.at) : s;
+            return s.phase === 'live' && a.picks.length > 0 ? { ...addPicks(s, a.picks, a.at), ...(a.themeOrder && { themeOrder: a.themeOrder }) } : s;
         case 'pause':
             return s.phase === 'live' && s.endsAt != null ? { ...s, pausedMs: Math.max(1000, s.endsAt - a.at), endsAt: null } : s;
         case 'resume':

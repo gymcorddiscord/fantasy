@@ -11,6 +11,7 @@ import { schoolClash } from '../lib/draftPool';
 import { answerPartnerSwap, askPartnerSwap, cancelPartnerSwap, fetchNewThisWeek, PartnerSwap, SwapStatus } from '../lib/partnerSwaps';
 import { formatLock, lockAt } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
+import { useTradeFit } from '../lib/roundThemes';
 import type { LeagueTeam } from '../lib/standings';
 import { tradeErrorMessage } from '../lib/trades';
 import { EventHeads, GymnastLine, PickRow } from './Trades';
@@ -37,6 +38,7 @@ function Ticket({ give, get, onOpen, stack }: { give: Gymnast; get: Gymnast; onO
 
 export function PartnerPanel({
     membership,
+    rostered,
     partner,
     myRoster,
     swap,
@@ -44,6 +46,8 @@ export function PartnerPanel({
     onOpen
 }: {
     membership: LeagueMembership;
+    /** Who's on which team, for leagues with theme rounds. */
+    rostered: Map<number, number>;
     partner: LeagueTeam;
     myRoster: Gymnast[];
     swap: PartnerSwap | null;
@@ -162,6 +166,7 @@ export function PartnerPanel({
             </div>
             {asking && (
                 <SwapDialog
+                    rostered={rostered}
                     membership={membership}
                     partner={partner}
                     mine={myRoster}
@@ -177,7 +182,7 @@ export function PartnerPanel({
     );
 }
 
-function SwapDialog({ membership, partner, mine, onClose, onSent }: { membership: LeagueMembership; partner: LeagueTeam; mine: Gymnast[]; onClose: () => void; onSent: () => void }) {
+function SwapDialog({ rostered, membership, partner, mine, onClose, onSent }: { rostered: Map<number, number>; membership: LeagueMembership; partner: LeagueTeam; mine: Gymnast[]; onClose: () => void; onSent: () => void }) {
     const { season, week } = useSeason();
     const [step, setStep] = useState<1 | 2>(1);
     const [theirs, setTheirs] = useState<Gymnast[] | null>(null);
@@ -203,7 +208,11 @@ function SwapDialog({ membership, partner, mine, onClose, onSent }: { membership
     }, [step]);
 
     const all = (step === 1 ? theirs : mine) ?? [];
-    const list = all.filter((g) => !waiting.has(g.id));
+    // In theme rounds, each one has to fit the round the other was drafted in.
+    const fit = useTradeFit(membership.league, rostered, membership.league.poolLimit);
+    const swaps = (a: Gymnast, b: Gymnast) => !fit || (fit.fits([a], mine, [b]) && fit.fits([b], theirs ?? [], [a]));
+    const ready = all.filter((g) => !waiting.has(g.id));
+    const list = !fit ? ready : ready.filter((g) => (step === 1 ? mine.some((m) => !waiting.has(m.id) && swaps(g, m)) : get && swaps(get, g)));
     const later = all.filter((g) => waiting.has(g.id));
     const picked = step === 1 ? get : give;
     // One per school and limits like it, for both teams.
@@ -274,12 +283,15 @@ function SwapDialog({ membership, partner, mine, onClose, onSent }: { membership
                         <EventHeads gymnasts={list} />
                         <ul className="tr-pick-list">
                             {list.map((g) => (
-                                <PickRow key={g.id} g={g} on={picked?.id === g.id} mark="round" logoOnly verb="Pick" onToggle={() => (step === 1 ? setGet(g) : setGive(g))} onOpen={stats.open} />
+                                <PickRow key={g.id} g={g} on={picked?.id === g.id} mark="round" logoOnly verb="Pick" spot={fit?.spot(g)} onToggle={() => (step === 1 ? setGet(g) : setGive(g))} onOpen={stats.open} />
                             ))}
                         </ul>
                     </div>
                 )}
-                {theirs && list.length === 0 && <p className="tr-muted">{step === 1 ? `${who} has` : 'You have'} nobody to swap this week.</p>}
+                {fit && theirs && (
+                    <p className="tr-fine">Each gymnast has to fit the theme of the round she takes over on her new team.</p>
+                )}
+                {theirs && list.length === 0 && <p className="tr-muted">{ready.length > 0 ? 'Nobody here fits the themes for a swap.' : `${step === 1 ? `${who} has` : 'You have'} nobody to swap this week.`}</p>}
                 {later.length > 0 && (
                     <p className="tr-fine">
                         {later.map(name).join(', ')} joined this week, so {later.length === 1 ? 'she' : 'they'} can’t be swapped until Week {week} locks.

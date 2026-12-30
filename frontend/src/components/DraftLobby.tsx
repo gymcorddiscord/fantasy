@@ -96,6 +96,12 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, childre
                             {s.wheel && <p className="tr-fine">{WHEEL_RULE[s.wheel]}</p>}
                         </div>
                     )}
+                    {s.themes && (
+                        <div className="ls-field">
+                            <span className="ls-label">Theme rounds</span>
+                            <p className="tr-fine">{s.themesSpun ? 'Spun on a wheel.' : 'In order.'}{!draft.practice && ' Change them in League settings, under Draft.'}</p>
+                        </div>
+                    )}
                     <div className="ls-field">
                         <span className="ls-label">Team order</span>
                         <SegmentedToggle
@@ -130,6 +136,14 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, childre
                             <div>
                                 <dt>Picking</dt>
                                 <dd>{WHEEL_SHORT[s.wheel]}</dd>
+                            </div>
+                        )}
+                        {s.themes && (
+                            <div>
+                                <dt>Theme rounds</dt>
+                                <dd>
+                                    {s.themesSpun ? 'Spun on a wheel' : 'In order'}
+                                </dd>
                             </div>
                         )}
                         <div>

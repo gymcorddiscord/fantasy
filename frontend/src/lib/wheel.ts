@@ -36,6 +36,9 @@ export const WHEEL_RULE: Record<Wheel, string> = {
     gymnast: 'On your turn, spin the wheel. The gymnast it lands on joins your team.'
 };
 
+/** With theme rounds, when the wheel isn't the same in every round. */
+export const WHEEL_MIXED = 'On your turn, spin the wheel. In some rounds it gives you a school to pick from, and in others it gives you a gymnast.';
+
 /** The same, short enough for a row of rules. */
 export const WHEEL_SHORT: Record<Wheel, string> = { school: 'Spin a wheel for a school', gymnast: 'Spin a wheel for a gymnast' };
 

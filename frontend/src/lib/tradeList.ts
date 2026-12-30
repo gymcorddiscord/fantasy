@@ -27,10 +27,10 @@ const fits = (add: Gymnast, drop: Gymnast | null, limit: PoolLimit, team: Gymnas
 
 /**
  * Every trade that could happen: everyone wanted for the first gymnast to go, then for the next one.
- * `known` counts the ones already on the saved list, which are left out.
+ * `allowed` is for the league's other rules, like theme rounds. `known` counts the ones already on the saved list, which are left out.
  */
-export function pairings(adds: Gymnast[], drops: (Gymnast | null)[], limit: PoolLimit, team: Gymnast[], saved: ReadonlySet<string> = new Set()): { pairs: Pairing[]; known: number } {
-    const all = drops.flatMap((drop) => adds.filter((add) => fits(add, drop, limit, team)).map((add) => ({ add, drop, key: pairKey(add.id, drop?.id ?? null) })));
+export function pairings(adds: Gymnast[], drops: (Gymnast | null)[], limit: PoolLimit, team: Gymnast[], saved: ReadonlySet<string> = new Set(), allowed: (add: Gymnast, drop: Gymnast | null) => boolean = () => true): { pairs: Pairing[]; known: number } {
+    const all = drops.flatMap((drop) => adds.filter((add) => fits(add, drop, limit, team) && allowed(add, drop)).map((add) => ({ add, drop, key: pairKey(add.id, drop?.id ?? null) })));
     const pairs = all.filter((p) => !saved.has(p.key));
     return { pairs, known: all.length - pairs.length };
 }

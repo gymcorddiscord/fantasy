@@ -28,6 +28,8 @@ import { oneOfEach } from '../lib/everyTeam';
 import { oneEach, poolLabel } from '../lib/draftPool';
 import { LeagueNumbers } from '../components/LeagueRules';
 import { SeePool } from '../components/PoolList';
+import { SeeRounds } from '../components/DraftRounds';
+import { ROUNDS_TRADES } from '../lib/roundThemes';
 import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
 import { partnerSwapsOn } from '../lib/partnerSwaps';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
@@ -298,6 +300,12 @@ export function LeagueInfo() {
                         )}
                         {league.hardMode && (
                             <Rule label="Hard mode">{drafted ? 'Gymnasts’ stats were hidden until the draft ended.' : 'Gymnasts’ stats are hidden from everyone until the draft ends.'}</Rule>
+                        )}
+                        {league.roundThemes && (
+                            <Rule label="Theme rounds">
+                                <SeeRounds themes={league.roundThemes} spun={league.themesSpun && !drafted} size={league.rosterSize} />
+                                {league.tradeMode !== 'none' && ` ${ROUNDS_TRADES}`}
+                            </Rule>
                         )}
                         <Rule label="Size">Each team has up to {league.rosterSize} gymnasts. No two teams in the league can have the same gymnast.</Rule>
                         {league.placeholders && (

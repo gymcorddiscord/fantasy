@@ -23,8 +23,9 @@ import { SlowDraftGuide, SlowDraftHero, slowTime } from './SlowDraftWaiting';
 import { ShareDraftLink } from './ShareDraftLink';
 import { SpecLine } from './SpecLink';
 import { Switch } from './Switch';
-import { GuideActions, WheelStep } from './WheelGuide';
+import { GuideActions, ThemeStep, WheelStep } from './WheelGuide';
 import { missedTurn, type Wheel } from '../lib/wheel';
+import { guideWheel, listless, useRounds } from '../lib/roundThemes';
 import { useToast } from './Toast';
 import '../styles/league.css';
 import '../styles/trades.css';
@@ -53,6 +54,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
     const toast = useToast();
     const season = useSeason();
     const plannedAt = league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() : null;
+    const themes = useRounds(league);
     const draft = useSharedDraft({
         leagueId: league.id,
         myTeamId: membership.id,
@@ -60,6 +62,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
         initialList: [],
         grouped: league.format !== 'solo',
         startAt: plannedAt,
+        league: useMemo(() => ({ draftWheel: league.draftWheel, themes, themesSpun: league.themesSpun }), [league.draftWheel, themes, league.themesSpun]),
         onError: useCallback((message: string) => toast(message, 'warning'), [toast])
     });
     // The host can change the time while this page is open.
@@ -153,7 +156,7 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
             <div className="dw">
                 {membership.isPlaying && (
                     <div className="dw__list">
-                        {wheel === 'gymnast' ? (
+                        {listless({ wheel, themes }) ? (
                             <section className="tr-card">
                                 <h2 className="tr-h2">The wheel picks for everyone</h2>
                                 <p className="tr-meta">If you miss your turn, the site spins for you.</p>
@@ -195,7 +198,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     title={joined && guide === 'first' ? `You're in ${league.name}` : 'How the slow draft works'}
                     startAt={startAt === null ? null : new Date(startAt)}
                     seconds={pickTime?.seconds ?? draft.s.seconds}
-                    wheel={wheel}
+                    {...guideWheel({ wheel, themes })}
+                    spun={themes ? Boolean(league.themesSpun) : null}
                     onMakeList={makeList}
                     onClose={closeGuide}
                 />
@@ -205,7 +209,8 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                     startAt={startAt === null ? null : new Date(startAt)}
                     soon={startAt !== null && startAt - season.now.getTime() < 3600_000}
                     seconds={draft.s.seconds}
-                    wheel={wheel}
+                    {...guideWheel({ wheel, themes })}
+                    spun={themes ? Boolean(league.themesSpun) : null}
                     onMakeList={makeList}
                     onClose={closeGuide}
                 />
@@ -383,7 +388,7 @@ function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: 
 }
 
 /** Shown once per person, and again from "How it works". */
-function LiveDraftGuide({ wheel, title, startAt, soon, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; soon: boolean; seconds: number; wheel?: Wheel | null; onMakeList: () => void; onClose: () => void }) {
+function LiveDraftGuide({ wheel, mixed, spun, title, startAt, soon, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; soon: boolean; seconds: number; wheel?: Wheel | null; mixed?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
@@ -394,7 +399,8 @@ function LiveDraftGuide({ wheel, title, startAt, soon, seconds, onMakeList, onCl
             }
         >
             <ol className="dw-guide">
-                {wheel && <WheelStep wheel={wheel} />}
+                {spun !== null && <ThemeStep spun={spun} />}
+                {wheel && <WheelStep wheel={wheel} mixed={mixed} />}
                 {wheel !== 'gymnast' && <li>
                     <DraftIcon name="bookmark" size={24} />
                     <div>
@@ -413,7 +419,7 @@ function LiveDraftGuide({ wheel, title, startAt, soon, seconds, onMakeList, onCl
                     {wheel && !soon ? <ClockIcon size={24} /> : <DraftIcon name="check" size={24} />}
                     <div>
                         <strong>{wheel ? `You get ${seconds} seconds each turn` : "Pick when it's your turn"}</strong>
-                        <p>{wheel ? `If you run out, ${missedTurn(wheel)}.` : `Everyone takes turns picking one gymnast at a time. You get ${seconds} seconds. If you run out, the site picks the top gymnast left on your list.`}</p>
+                        <p>{wheel ? `If you run out, ${missedTurn(wheel)}.` : `Everyone takes turns picking one gymnast at a time. You get ${seconds} seconds. If you run out, the site picks the top gymnast ${spun === null ? 'left on your list' : 'on your list who fits the round'}.`}</p>
                     </div>
                 </li>
             </ol>

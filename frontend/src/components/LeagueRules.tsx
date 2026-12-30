@@ -9,6 +9,8 @@ import { slowDraft } from '../lib/slowDraft';
 import { tradeRulesSummary, waiverDayLabel } from '../lib/trades';
 import { WHEEL_RULE } from '../lib/wheel';
 import { SeePool } from './PoolList';
+import { SeeRounds } from './DraftRounds';
+import { ROUNDS_TRADES, roundsRule } from '../lib/roundThemes';
 import '../styles/info.css';
 
 /** The three numbers every league is about: how many you draft, how many go up, how many count. */
@@ -81,6 +83,7 @@ export function LeagueRules({ league, now, teams, partnerName }: { league: Leagu
     if (hidesStats(league)) rows.push(['Hard mode', 'Gymnasts’ stats are hidden until the draft ends.']);
     if (league.poolLimit) rows.push(['Draft pool', <>{poolLabel(league.poolLimit)}{oneEach(league.poolLimit) ? ' on each team' : ''} {member && <SeePool limit={league.poolLimit} />}</>]);
     if (league.everyTeam) rows.push(['Every team has', `One of each: ${oneOfEach(league.everyTeam)}. Waivers and trades follow this too.`]);
+    if (league.roundThemes) rows.push(['Theme rounds', <>{member ? <SeeRounds themes={league.roundThemes} spun={league.themesSpun} size={league.rosterSize} /> : roundsRule(league.themesSpun)}{league.tradeMode !== 'none' && ` ${ROUNDS_TRADES}`}</>]);
     rows.push([league.tradeMode === 'waiver' ? 'Waivers' : 'Trades', changesText(league)]);
     rows.push(['Season', seasonText(league)]);
     if (league.format === 'solo' && league.removeInactive && league.tradeMode !== 'none') rows.push(['No lineup', 'A team with no lineup 3 weeks in a row is removed.']);

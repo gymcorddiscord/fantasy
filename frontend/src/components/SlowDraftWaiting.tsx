@@ -9,7 +9,7 @@ import { useNow } from '../lib/useNow';
 import type { DraftControls } from '../lib/useSharedDraft';
 import type { Wheel } from '../lib/wheel';
 import { Dialog } from './Dialog';
-import { GuideActions, WheelStep } from './WheelGuide';
+import { GuideActions, ThemeStep, WheelStep } from './WheelGuide';
 import { DiscordChannelNote } from './DiscordChannelNote';
 import { DraftIcon } from './DraftIcons';
 import { ShareDraftLink } from './ShareDraftLink';
@@ -133,7 +133,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
 }
 
 /** Shown once per person, and again from "How it works". */
-export function SlowDraftGuide({ wheel, title, startAt, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; seconds: number; wheel?: Wheel | null; onMakeList: () => void; onClose: () => void }) {
+export function SlowDraftGuide({ wheel, mixed, spun, title, startAt, seconds, onMakeList, onClose }: { title: string; startAt: Date | null; seconds: number; wheel?: Wheel | null; mixed?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
@@ -144,7 +144,8 @@ export function SlowDraftGuide({ wheel, title, startAt, seconds, onMakeList, onC
             }
         >
             <ol className="dw-guide">
-                {wheel && <WheelStep wheel={wheel} />}
+                {spun !== null && <ThemeStep spun={spun} />}
+                {wheel && <WheelStep wheel={wheel} mixed={mixed} />}
                 {wheel !== 'gymnast' && <li>
                     <DraftIcon name="bookmark" size={24} />
                     <div>

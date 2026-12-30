@@ -20,6 +20,7 @@ import { TeamBadge } from '../components/TeamBadge';
 import { useModals } from '../lib/ModalsContext';
 import { useToast } from '../components/Toast';
 import { tradeErrorMessage } from '../lib/trades';
+import { useTradeFit } from '../lib/roundThemes';
 import { poolFor } from '../lib/otherTeams';
 import { inPool, leavesOut, oneEach, poolRule, schoolmate } from '../lib/draftPool';
 import { FreeAgentPicker } from './Trades';
@@ -118,6 +119,8 @@ export function AddGymnasts() {
     const mine = useMemo(() => new Set([...roster].filter(([, r]) => r.leagueMemberId === membership?.id).map(([id]) => id)), [roster, membership]);
     const takenBy = useMemo(() => new Map([...roster].filter(([, r]) => r.leagueMemberId !== membership?.id).map(([id, r]) => [id, r.teamName])), [roster, membership]);
     const myTeam = useMemo(() => allGymnasts.filter((g) => mine.has(g.id)), [allGymnasts, mine]);
+    const fit = useTradeFit(membership?.league, roster, membership?.league.poolLimit ?? null);
+    const welcome = useMemo(() => fit?.takers(myTeam, []) ?? null, [fit, myTeam]);
     async function handleAdd(gymnast: Gymnast) {
         if (!membership || full || roster.has(gymnast.id)) return;
         setRoster((prev) => new Map(prev).set(gymnast.id, { leagueMemberId: membership.id, teamName: membership.teamName }));
@@ -291,7 +294,8 @@ export function AddGymnasts() {
 
             {method === 'search' ? (
                 <div className="dl-find">
-                    <FreeAgentPicker rostered={NOBODY} poolLimit={membership.league.poolLimit} pool={allGymnasts} myTeam={myTeam} selected={mine} takenBy={takenBy} full={full} onToggle={handleAdd} addButtons onOpen={stats.open} />
+                    {fit && <p className="tr-fine rt-note">Whoever you add has to fit the theme of an open round.</p>}
+                    <FreeAgentPicker only={welcome} rostered={NOBODY} poolLimit={membership.league.poolLimit} pool={allGymnasts} myTeam={myTeam} selected={mine} takenBy={takenBy} full={full} onToggle={handleAdd} addButtons onOpen={stats.open} />
                 </div>
             ) : (
                 <Card elevation="flat">

@@ -40,6 +40,9 @@ export interface LeagueState {
         slow_draft?: boolean;
         /** A wheelie draft: a wheel gives you a school to pick from, or a gymnast. */
         draft_wheel?: Wheel | null;
+        /** Theme rounds: one row for each round, with its name. A wheel can pick which one goes when. */
+        round_themes?: { t?: string; n?: string }[] | null;
+        themes_spun?: boolean;
     };
     /** For a slow draft: when it ends, and the time each pick gets if every spot fills. */
     slow?: { finish_by: string; seconds: number } | null;
@@ -119,9 +122,10 @@ const KIND: Record<string, string> = {
     transfers: 'a transfer', elite: 'a former elite', abroad: 'an international gymnast', injured: 'an injured gymnast'
 };
 
-function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED): string {
+function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED, named = THEMES_NAMED): string {
     const limit = s.league.pool_limit;
     const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '');
+    const themes = themesText(s.league, named);
     // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
     const parts = (limit ?? '').split('+');
     const schools = parts.flatMap((x) => (x.startsWith('division:') ? `Division ${x.slice(9)}` : x.startsWith('conference:') ? x.slice(11) : [])).map((x) => plain(x, 60));
@@ -134,9 +138,25 @@ function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED): string 
     const pool = [listed && `The host's own list of ${listed} gymnasts.`, who && `${who[0].toUpperCase()}${who.slice(1)} only.`, parts.includes('one_per_school') && 'One gymnast per school on each team.', parts.includes('leftovers') && 'Leftover league: players can only draft from gymnasts they don\'t already have in other Gymcord Fantasy teams.'].filter(Boolean).join(' ');
     const each = (s.league.every_team ?? []).map((k) => KIND[k] ?? plain(k, 30));
     const every = each.length < 2 ? each.join('') : `${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}`;
-    const text = how + (pool ? `\n**Draft pool:** ${pool}` : '') + (every ? `\n**Every team has:** ${every}, drafted in any round.` : '');
+    const text = how + (pool ? `\n**Draft pool:** ${pool}` : '') + (every ? `\n**Every team has:** ${every}, drafted in any round.` : '') + (themes ? `\n${themes}` : '');
     // Some drafts need more words, like a slow wheelie draft. They name fewer schools.
-    return text.length > 1024 && picked.length > 1 && most > 1 ? draftText(s, forPost, most - 1) : text;
+    if (text.length > 1024 && themes && named > 0) return draftText(s, forPost, most, named - 1);
+    if (text.length > 1024 && picked.length > 1 && most > 1) return draftText(s, forPost, most - 1, named);
+    return text.length > 1024 ? `${text.slice(0, 1023).trimEnd()}…` : text;
+}
+
+/** What theme rounds are, in the same words as the site (frontend/src/lib/roundThemes.ts). */
+export const ROUNDS_RULE = {
+    set: 'Every round of the draft has its own theme, and you pick someone who fits it.',
+    spun: 'Every round of the draft has its own theme, and you pick someone who fits it. Whoever is first in a round spins a wheel for its theme.'
+};
+/** How many of the themes a post names. */
+const THEMES_NAMED = 6;
+function themesText(league: LeagueState['league'], named: number): string {
+    const names = (league.round_themes ?? []).flatMap((r) => (r.t ? plain(r.n, 40) : []));
+    if (names.length === 0) return '';
+    const shown = names.slice(0, named).join(', ') + (names.length > named ? ` and ${names.length - named} more` : '');
+    return `**Theme rounds:** ${league.themes_spun ? ROUNDS_RULE.spun : ROUNDS_RULE.set}${named > 0 ? ` The themes: ${shown}.` : ''}`;
 }
 
 /** What a slow draft is, in the same words as the site (frontend/src/lib/slowDraft.ts). */
@@ -413,7 +433,12 @@ interface Person { name: string | null; discord_id: string | null }
 /** What slow_draft_next_message() in the database returns. */
 export interface TurnState {
     kind: 'turn' | 'reminder' | 'done';
+    /** What's on the wheel for whoever is up. With theme rounds, other picks can have had another one. */
     wheel?: Wheel | null;
+    /** This round's theme. Missing without theme rounds, for a round that's for anyone, and before it's spun. */
+    theme?: string | null;
+    /** Whoever is up spins for the round's theme first. */
+    spin_theme?: boolean;
     /** Picks made so far. */
     n: number;
     total: number;
@@ -431,7 +456,7 @@ export interface TurnState {
     again: boolean;
     /** The person who's up has a draft list. */
     has_list: boolean;
-    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null }[];
+    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null; wheel?: Wheel | null }[];
 }
 
 /** Shows as their name. Only the person who is up gets a ping (allowed_mentions below). */
@@ -460,12 +485,14 @@ function pickLine(p: TurnState['picks'][number], wheel?: Wheel | null): string {
 }
 
 /** One line for each pick. Two in a row by the same person share one: "Hana picked Ada Archer and Bea Bell." */
-function pickLines(picks: TurnState['picks'], wheel?: Wheel | null): string[] {
+function pickLines(picks: TurnState['picks'], usual?: Wheel | null): string[] {
+    const on = (p?: TurnState['picks'][number]) => (p?.wheel === undefined ? usual : p.wheel);
     const chose = (p?: TurnState['picks'][number]) => p != null && !p.auto && !p.timed_out && !p.away;
     const lines: string[] = [];
     for (let i = 0; i < picks.length; i++) {
         const [p, next] = [picks[i], picks[i + 1]];
-        if (chose(p) && chose(next) && p.by?.discord_id != null && p.by.discord_id === next.by?.discord_id) {
+        const wheel = on(p);
+        if (on(next) === wheel && chose(p) && chose(next) && p.by?.discord_id != null && p.by.discord_id === next.by?.discord_id) {
             const [a, b] = [plain(p.gymnast, 80), plain(next.gymnast, 80)];
             lines.push(
                 wheel === 'school' ? `${who(p.by)} spun ${plain(p.spun, 60)} and picked ${a}, then spun ${plain(next.spun, 60)} and picked ${b}.`
@@ -492,8 +519,8 @@ export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
     const by = `<t:${Math.floor(ends / 1000)}:${easternDay(ends) === easternDay(now) ? 't' : 'f'}>`;
     // They may have spun already, before the reminder or an undone pick.
     const spunAlready = t.wheel === 'school' && (t.undone || t.kind === 'reminder');
-    const choose = `${spunAlready ? 'Take your turn' : t.wheel ? 'Spin the wheel' : 'Choose your gymnast'} here: ${room}`;
-    const time = `You have until ${by}.`;
+    const choose = `${t.spin_theme ? 'Spin the wheel for the theme' : spunAlready ? 'Take your turn' : t.wheel ? 'Spin the wheel' : 'Choose your gymnast'} here: ${room}`;
+    const time = `${t.theme ? `The theme of round ${Math.floor(t.n / t.teams) + 1} is ${plain(t.theme, 40)}. ` : ''}You have until ${by}.`;
     const twice = t.again ? ` You get two ${t.wheel ? 'turns' : 'picks'} in a row.` : '';
     const last = t.picks[t.picks.length - 1];
     // The site picked for them, and they have the next pick too.

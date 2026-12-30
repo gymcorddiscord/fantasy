@@ -1,7 +1,8 @@
 import { CSSProperties, memo, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button, LoadingIndicator, SearchBar, Text } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
-import { api, Gymnast } from '../lib/api';
+import { api, Gymnast, type League } from '../lib/api';
+import { ListRounds } from './DraftRounds';
 import { gymcordAdditions, loadDraftList, saveDraftList, SEARCH_FROM, useCanAddGymcord } from '../lib/draftList';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { EventAverages } from './EventAverages';
@@ -204,7 +205,7 @@ export function useRowActions(actions: RowActions): RowActions {
 }
 
 /** One gymnast on the list. `at` is the row's place on screen, which differs from `index` in a search. */
-export const DraftRow = memo(function DraftRow({ g, index, at, stats, canDrag, logoOnly, help, canPick, actions }: { g: Gymnast; index: number; at: number; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** On a computer in the live draft: what she'd do for your team. */ help?: PickHelp; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later'; actions: RowActions }) {
+export const DraftRow = memo(function DraftRow({ g, index, at, stats, canDrag, logoOnly, help, canPick, actions }: { g: Gymnast; index: number; at: number; /** Shown in place of her averages. */ stats?: RowStats; canDrag: boolean; /** Leave the school's name out: the logo says it. */ logoOnly?: boolean; /** On a computer in the live draft: what she'd do for your team. */ help?: PickHelp; canPick?: /** On your turn, or shown but off until then. */ 'now' | 'later' | /** Not in this round: the theme leaves her out. */ 'misfit'; actions: RowActions }) {
     return (
         <li>
             {canDrag && (
@@ -231,7 +232,7 @@ export const DraftRow = memo(function DraftRow({ g, index, at, stats, canDrag, l
             />
             <GymnastLine g={g} stats={stats} onOpen={actions.open} aaTotal injuryIcon logoOnly={logoOnly} help={help} green />
             {canPick && (
-                <Button className={`ld-mini${canPick === 'now' ? '' : ' ld-mini--later'}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
+                <Button className={`ld-mini${canPick === 'now' ? '' : ` ld-mini--${canPick}`}`} disabled={canPick !== 'now'} title={canPick === 'later' ? 'You can draft her on your turn' : undefined} onClick={() => actions.pick?.(g)} aria-label={`Draft ${fullName(g)}`}>
                     Draft
                 </Button>
             )}
@@ -682,6 +683,7 @@ export function DraftListSummary({
     onEdit,
     live = false,
     autodraft,
+    themed,
     foot
 }: {
     memberId: number;
@@ -696,6 +698,8 @@ export function DraftListSummary({
     live?: boolean;
     /** For an autodraft: the size of the league. */
     autodraft?: DraftSize;
+    /** With theme rounds: the league, so the card can say which rounds the list has someone for. */
+    themed?: League | null;
     /** Something more at the bottom of the card. */
     foot?: ReactNode;
 }) {
@@ -902,7 +906,7 @@ export function DraftListSummary({
                 )}
             </div>
             {statsHidden && <p className="dls__sub">{HARD_MODE_NOTE}</p>}
-            {hasList && goal && <p className="dls__sub dls__goal">{goal}</p>}
+            {themed ? list && <ListRounds league={themed} list={list} /> : hasList && goal && <p className="dls__sub dls__goal">{goal}</p>}
             <OutsidePool count={outside} poolLimit={poolLimit} />
             {hasList && <OneOfEach kinds={everyTeam} live={live} />}
             {!list ? (
@@ -910,7 +914,7 @@ export function DraftListSummary({
             ) : list.length === 0 ? (
                 <div className="dls__empty">
                     {bar}
-                    <p className="dls__sub">{live ? "Rank the gymnasts you want, so they're easy to find when it's your turn." : "Rank the gymnasts you want. The draft gives you the highest one who isn’t taken yet."}{goal && ` ${goal}`}</p>
+                    <p className="dls__sub">{live ? "Rank the gymnasts you want, so they're easy to find when it's your turn." : "Rank the gymnasts you want. The draft gives you the highest one who " + (themed ? 'fits the round and ' : '') + "isn’t taken yet."}{!themed && goal && ` ${goal}`}</p>
                     <OneOfEach kinds={everyTeam} live={live} />
                     <div className="dls__starts">
                         <Button onClick={() => edit()}>

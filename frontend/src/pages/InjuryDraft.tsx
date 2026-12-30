@@ -61,6 +61,7 @@ const byTeam = <T,>(teams: LeagueTeam[], rows: T[], teamOf: (r: T) => number) =>
 // ---- Players: the tab on Trades ---------------------------------------------
 
 export function InjuryDraftTab({
+    rostered,
     membership,
     draft,
     claims,
@@ -71,6 +72,7 @@ export function InjuryDraftTab({
     onChanged,
     onOpen
 }: {
+    rostered: Map<number, number>;
     membership: LeagueMembership;
     draft: InjuryDraft;
     claims: { pending: WaiverClaim[]; recent: WaiverClaim[] };
@@ -121,6 +123,7 @@ export function InjuryDraftTab({
                 </div>
             )}
             <WaiverPanel
+                rostered={rostered}
                 membership={membership}
                 injuryList={mine}
                 claims={{ pending: claims.pending, recent: [] }}

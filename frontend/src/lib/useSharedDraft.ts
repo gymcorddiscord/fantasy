@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftOrder } from './api';
 import { tellTurnNow } from './discord';
-import type { DraftState, DraftTeam } from './liveDraft';
+import { themeSpin, type DraftState, type DraftTeam } from './liveDraft';
+import { wheelAt, type Round } from './roundThemes';
 import { pollWait } from './draftPolling';
 import type { Spin, Wheel } from './wheel';
 import { useRefresh } from './refresh';
@@ -55,6 +56,9 @@ export interface DraftView {
     /** Missing until the database step for wheels is applied. */
     wheel?: Wheel | null;
     spin?: SpinView | null;
+    /** Rows of the league's themes in the order they were spun, and how long ago the last one was (ms). Null when no wheel picks them. */
+    theme_order?: number[] | null;
+    theme_ago?: number | null;
     n: number;
     undos: number;
     ends_at: number | null;
@@ -98,6 +102,8 @@ export interface DraftControls {
     start: () => void;
     /** Resolves to false if the pick didn't go through. */
     pick: (gymnastId: number) => Promise<boolean>;
+    /** With theme rounds on a wheel, spins for this round's theme. */
+    spinTheme: () => void;
     /** On a wheelie draft, spins for your turn. A gymnast wheel picks at the same time. */
     spin: () => void;
     pause: () => void;
@@ -153,6 +159,7 @@ export function useSharedDraft({
     hidden = NOBODY,
     grouped,
     startAt,
+    league,
     onError
 }: {
     leagueId: number;
@@ -165,6 +172,8 @@ export function useSharedDraft({
     grouped: boolean;
     /** Planned start (ms), so waiting for it days ahead asks less often. */
     startAt?: number | null;
+    /** Its themes and its own wheel. These can't change once the draft is on. */
+    league: { draftWheel: Wheel | null; themes: Round[] | null; themesSpun: boolean };
     onError: (message: string) => void;
 }): DraftControls | null {
     const [view, setView] = useState<DraftView | null>(null);
@@ -393,18 +402,25 @@ export function useSharedDraft({
         const byId = new Map(teams.map((t) => [t.id, t]));
         const picks = view.picks.map(([teamId, gymnastId, auto]) => ({ teamId: teamId ?? 0, gymnastId: gymnastId ?? 0, auto }));
         const taken = new Set(picks.map((p) => p.gymnastId));
+        const order = view.theme_order ?? [];
+        const inOrder = view.teams.map((id) => byId.get(id) ?? { id, name: 'New player', color1: null, color2: null });
         return {
             v: 1,
             phase: view.phase,
-            teams: view.teams.map((id) => byId.get(id) ?? { id, name: 'New player', color1: null, color2: null }),
+            teams: inOrder,
             order: view.order,
             random: view.random ?? false,
             rounds: view.rounds,
             seconds: view.seconds,
             slow: view.slow ?? false,
             finishBy: view.finish_by ?? null,
-            wheel: view.wheel,
+            // During the draft, the database says what's on this turn's wheel. The rounds' own wheels are in the themes.
+            wheel: league.themes && view.phase === 'live' ? league.draftWheel : view.wheel,
+            themes: league.themes,
+            themesSpun: league.themesSpun,
+            themeOrder: view.theme_order ?? [],
             spin: toSpin(view.spin, view.now, skew.current.ms),
+            themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams: inOrder, order: view.order, themes: league.themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms) : null,
             picks,
             endsAt: view.ends_at == null ? null : view.ends_at - skew.current.ms,
             pausedMs: view.paused_ms,
@@ -413,7 +429,7 @@ export function useSharedDraft({
             autopick: view.autopick,
             ...(view.phase === 'lobby' ? patch : {})
         };
-    }, [view, teams, list, patch, hidden]);
+    }, [view, teams, list, patch, hidden, league]);
     const here = useMemo(() => new Set(view?.here ?? []), [view]);
     const autopickers = useMemo(() => new Set(view?.autopickers ?? []), [view]);
 
@@ -436,7 +452,8 @@ export function useSharedDraft({
         start: () => void savePatch().then(() => turn('live_draft_start', {}, false)),
         pick: (gymnastId) => turn('live_draft_pick', { p_n: n, p_gymnast: gymnastId }),
         // On a school wheel it's still their turn, so there's nothing new for Discord.
-        spin: () => void (s.wheel === 'gymnast' ? turn : act)('live_draft_spin', { p_n: n }),
+        spin: () => void (wheelAt(s, n) === 'gymnast' ? turn : act)('live_draft_spin', { p_n: n }),
+        spinTheme: () => void act('live_draft_spin_theme', { p_n: n }),
         pause: () => void act('live_draft_pause', { p_paused: true }),
         resume: () => void act('live_draft_pause', { p_paused: false }),
         undo: () => void turn('live_draft_undo', { p_n: n }, false),

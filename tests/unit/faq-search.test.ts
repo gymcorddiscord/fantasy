@@ -39,7 +39,8 @@ describe('searching the FAQ', () => {
         ['roster size', 'What types of leagues can I run?'],
         ['nqs', LIST],
         ['what does median mean', LIST],
-        ['hit rate', LIST]
+        ['hit rate', LIST],
+        ['theme rounds', 'How do theme rounds work?']
     ])('“%s” finds “%s” first', (query, question) => expect(find(query)[0]).toBe(question));
 
     it('knows the words other fantasy sites use', () => {

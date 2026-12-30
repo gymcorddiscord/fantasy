@@ -150,6 +150,11 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
                   ]
                 : []),
             {
+                icon: 'live',
+                title: 'Theme rounds',
+                text: 'Give every round its own theme, like SEC seniors or just transfers. Or let a wheel pick the themes.',
+            },
+            {
                 icon: 'elsewhere',
                 title: 'Draft somewhere else',
                 text: 'Draft on Discord or anywhere you like, then add your teams here.',
