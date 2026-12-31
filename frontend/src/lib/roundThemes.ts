@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, type Gymnast, type League } from './api';
 import { byConference } from './conferences';
 import { inPool, inSchools, schoolmate, schoolsLabel, schoolsShort, type PoolLimit } from './draftPool';
-import type { DraftState } from './liveDraft';
+import { teamForPick, type DraftState } from './liveDraft';
 import { useRefresh } from './refresh';
 import { supabase } from './supabase';
 import { schoolsOf, type Wheel } from './wheel';
@@ -200,21 +200,25 @@ export function fillRounds(rounds: Round[], pool: Gymnast[], facts: ThemeFacts |
 
 // ---------- During a draft ----------
 
-type Themed = Pick<DraftState, 'teams' | 'themes' | 'themesSpun' | 'themeOrder' | 'wheel' | 'phase'>;
+type Themed = Pick<DraftState, 'teams' | 'order' | 'themes' | 'themesSpun' | 'themesOwn' | 'themeOrder' | 'wheel' | 'phase'>;
+
+/** Who decides the themes: the host puts the rounds in order, one spin a round for everyone, or a spin on every turn for your own. */
+export type ThemesBy = 'set' | 'spun' | 'own';
+export const themesBy = (x: { themesSpun?: boolean; themesOwn?: boolean }): ThemesBy => (x.themesOwn ? 'own' : x.themesSpun ? 'spun' : 'set');
 
 /** Which round pick `n` is in, counting from 0. */
 export const roundOf = (s: Pick<DraftState, 'teams'>, n: number) => Math.floor(n / Math.max(1, s.teams.length));
-/** Which row of the themes a round has, or null when nobody has spun for it yet. */
-export const rowOf = (s: Pick<Themed, 'themesSpun' | 'themeOrder'>, round: number): number | null => (s.themesSpun ? s.themeOrder?.[round] ?? null : round);
-/** This round's theme. Null when the league has no themes, or nobody has spun for this one yet. */
-export function themeAt(s: Themed, round: number): Round | null {
-    const row = s.themes ? rowOf(s, round) : null;
+/** Which row of the themes pick `n` has, or null when nobody has spun for it yet. `themeOrder` has a row for each round, or for each pick when everyone spins for their own. */
+export const rowOf = (s: Pick<Themed, 'teams' | 'themesSpun' | 'themesOwn' | 'themeOrder'>, n: number): number | null => (s.themesOwn ? s.themeOrder?.[n] ?? null : s.themesSpun ? s.themeOrder?.[roundOf(s, n)] ?? null : roundOf(s, n));
+/** The theme pick `n` has to fit. Null when the league has no themes, or nobody has spun for this one yet. */
+export function themeAt(s: Themed, n: number): Round | null {
+    const row = s.themes ? rowOf(s, n) : null;
     return row === null ? null : s.themes?.[row] ?? {};
 }
-/** Whoever is up first has to spin for the round's theme. */
-export const unspun = (s: Themed, n: number) => Boolean(s.themes && s.themesSpun) && rowOf(s, roundOf(s, n)) === null;
+/** Whoever is up has to spin for a theme first. */
+export const unspun = (s: Themed, n: number) => Boolean(s.themes && (s.themesSpun || s.themesOwn)) && rowOf(s, n) === null;
 /** What's on the wheel for pick `n`. */
-export const wheelAt = (s: Themed, n: number): Wheel | null => (!s.wheel || !s.themes || s.phase === 'lobby' ? s.wheel ?? null : unspun(s, n) ? null : themeAt(s, roundOf(s, n))?.w ?? s.wheel);
+export const wheelAt = (s: Themed, n: number): Wheel | null => (!s.wheel || !s.themes || s.phase === 'lobby' ? s.wheel ?? null : unspun(s, n) ? null : themeAt(s, n)?.w ?? s.wheel);
 /** A gymnast wheel in every round, so nobody needs a draft list. */
 export const listless = (s: Pick<Themed, 'wheel' | 'themes'>) => Boolean(s.wheel) && (s.themes ? s.themes.every((r) => (r.w ?? s.wheel) === 'gymnast') : s.wheel === 'gymnast');
 /** What the "How it works" pop-ups say about the wheel. Any round with a school wheel is a reason to make a draft list. */
@@ -223,8 +227,13 @@ export function guideWheel(s: Pick<Themed, 'wheel' | 'themes'>): { wheel: Wheel 
     const kinds = new Set(s.themes.map((r) => r.w ?? s.wheel));
     return { wheel: listless(s) ? 'gymnast' : 'school', mixed: kinds.size > 1 };
 }
-/** Rows nobody has had yet. */
-export const rowsLeft = (s: Themed): number[] => (s.themes ?? []).map((_, i) => i).filter((i) => !s.themeOrder?.includes(i));
+/** Rows this team has spun up to and including pick `n`, by the pick, in a league where everyone spins for their own. */
+export const ownRows = (s: Themed, teamId: number, n: number): { n: number; row: number }[] => (s.themeOrder ?? []).slice(0, n + 1).flatMap((row, i) => (s.teams.length > 0 && teamForPick(s, i).id === teamId ? [{ n: i, row }] : []));
+/** What's on the wheel for pick `n`: rows nobody has had yet, or that this team hasn't. */
+export function rowsLeft(s: Themed, n: number): number[] {
+    const had = !s.themesOwn ? s.themeOrder ?? [] : s.teams.length === 0 ? [] : ownRows(s, teamForPick(s, n).id, n - 1).map((x) => x.row);
+    return (s.themes ?? []).map((_, i) => i).filter((i) => !had.includes(i));
+}
 
 /** Everyone who fits each theme, by its text. */
 export type ThemeFits = ReadonlyMap<string, ReadonlySet<number>>;
@@ -292,6 +301,8 @@ export function planRounds(adds: number[], rounds: { round: number; who: Readonl
 export interface RoundTrades {
     themes: Round[];
     spun: boolean;
+    /** Every team spun for its own, so a spot has a theme and no round. */
+    own?: boolean;
     info: RoundInfo;
     /** Everyone nobody has, in this league's draft pool. */
     free: Gymnast[];
@@ -316,7 +327,9 @@ export function openSpots(t: RoundTrades, team: Gymnast[], drops: ReadonlySet<nu
 
 /** What the trade pages ask about a league with theme rounds. */
 export interface TradeFit {
-    /** "Round 3: SEC seniors", for someone who's on a team. */
+    /** What a replacement has to fit, in words. */
+    rule: string;
+    /** "Round 3: SEC seniors", or "Theme: SEC seniors" where every team spun for its own, for someone who's on a team. */
     spot: (g: Gymnast) => string | null;
     /** Who could join this team once `drops` are gone, one at a time. Null for anyone. */
     takers: (team: Gymnast[], drops: Gymnast[]) => ReadonlySet<number> | null;
@@ -326,9 +339,10 @@ export interface TradeFit {
 export function tradeFit(t: RoundTrades): TradeFit {
     const open = (team: Gymnast[], drops: Gymnast[]) => openSpots(t, team, new Set(drops.map((g) => g.id)));
     return {
+        rule: themeTrades(t.own ? 'own' : 'set'),
         spot: (g) => {
             const round = t.info.rounds.get(g.id);
-            return round ? `Round ${round}: ${roundName(themeOfRound(t, round))}` : null;
+            return round ? `${t.own ? 'Theme' : `Round ${round}`}: ${roundName(themeOfRound(t, round))}` : null;
         },
         takers: (team, drops) => {
             const all = new Set<number>();
@@ -346,7 +360,7 @@ export function tradeFit(t: RoundTrades): TradeFit {
     };
 }
 /** Null in leagues without theme rounds and while it loads. The database checks every trade itself. */
-export function useTradeFit(league: Pick<League, 'id' | 'roundThemes' | 'themesSpun' | 'rosterSize'> | null | undefined, rostered: ReadonlyMap<number, unknown>, limit: PoolLimit): TradeFit | null {
+export function useTradeFit(league: Pick<League, 'id' | 'roundThemes' | 'themesSpun' | 'themesOwn' | 'rosterSize'> | null | undefined, rostered: ReadonlyMap<number, unknown>, limit: PoolLimit): TradeFit | null {
     const themes = useRounds(league);
     const info = useRoundInfo(league?.id, Boolean(themes), rostered);
     const [everyone, setEveryone] = useState<Gymnast[] | null>(null);
@@ -359,8 +373,8 @@ export function useTradeFit(league: Pick<League, 'id' | 'roundThemes' | 'themesS
         };
     }, [Boolean(themes)]);
     return useMemo(
-        () => (themes && info && everyone ? tradeFit({ themes, spun: Boolean(league?.themesSpun), info, limit, free: everyone.filter((g) => !rostered.has(g.id) && inPool(g, limit)) }) : null),
-        [themes, info, everyone, rostered, limit, league?.themesSpun]
+        () => (themes && info && everyone ? tradeFit({ themes, spun: Boolean(league?.themesSpun), own: Boolean(league?.themesOwn), info, limit, free: everyone.filter((g) => !rostered.has(g.id) && inPool(g, limit)) }) : null),
+        [themes, info, everyone, rostered, limit, league?.themesSpun, league?.themesOwn]
     );
 }
 
@@ -373,10 +387,13 @@ export const WHEEL_PICKS = 'A wheel picks each round’s theme';
 /** What everyone reads about theme rounds, before joining and in League info. */
 export const ROUNDS_RULE = {
     set: `${HOST_PICKS}, and everyone gets a gymnast who fits it.`,
-    spun: `${WHEEL_PICKS}, and everyone gets a gymnast who fits it. ${WHO_SPINS}`
+    spun: `${WHEEL_PICKS}, and everyone gets a gymnast who fits it. ${WHO_SPINS}`,
+    own: 'On every turn, you spin a wheel for a theme and pick someone who fits it. Every team gets each theme once, in its own random order.'
 };
-export const roundsRule = (spun: boolean) => (spun ? ROUNDS_RULE.spun : ROUNDS_RULE.set);
+export const roundsRule = (by: ThemesBy) => ROUNDS_RULE[by];
 export const ROUNDS_TRADES = 'When a gymnast leaves a team, her replacement takes over her round and has to fit its theme.';
+export const OWN_TRADES = 'When a gymnast leaves a team, her replacement has to fit the same theme.';
+export const themeTrades = (by: ThemesBy) => (by === 'own' ? OWN_TRADES : ROUNDS_TRADES);
 
 /** Memoized for a page: which rows a league has, with none for leagues without themes. Teams can get smaller after the draft, and then the last rounds stay. */
 export const useRounds = (league: { roundThemes: Round[] | null; rosterSize: number } | null | undefined) => useMemo(() => (league?.roundThemes ? fitRounds(league.roundThemes, Math.max(league.rosterSize, league.roundThemes.length)) : null), [league?.roundThemes, league?.rosterSize]);

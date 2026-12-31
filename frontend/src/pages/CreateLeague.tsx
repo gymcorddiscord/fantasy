@@ -43,7 +43,7 @@ import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, lockAt, now, zoneName } from '../lib/season';
 import { justYou } from '../lib/predraft';
 import { isQuicklySlow, LONGEST_TURN, SLOW_DRAFT_SHORT, slowDraftStart, turnShort } from '../lib/slowDraft';
-import { LEAVE_OUT, readyOnly, WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
+import { LEAVE_OUT, OWN_THEME, OWN_THEME_SHORT, readyOnly, WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
@@ -310,14 +310,19 @@ export function CreateLeague() {
     const [pickedWheel, setWheel] = useState<Wheel | null>(null);
     /** Only where people take turns. */
     const draftWheel = draftStyle === 'live' ? pickedWheel : null;
+    /** Everyone spins for their own theme on every turn, in place of a wheel for schools or gymnasts. */
+    const [ownThemes, setOwnThemes] = useState(false);
+    const themesOwn = ownThemes && draftStyle === 'live';
+    /** A wheel on every turn. */
+    const wheelie = draftWheel !== null || themesOwn;
     /** Wheelie leagues are always Solo, and aren't asked. The host's pick is kept in case they turn the wheel off again. */
-    const format: LeagueFormat = draftWheel ? 'solo' : pickedFormat;
+    const format: LeagueFormat = wheelie ? 'solo' : pickedFormat;
     const sideError = format === 'versus' ? sideNameError(sideNames) : null;
     /** The wheel leaves out injured gymnasts and anyone who sat out last season. */
     const [wheelReadyOnly, setWheelReadyOnly] = useState(true);
     // Undefined until the host chooses who can be drafted. Until then that's everyone, or Division I with a wheel.
     const [pickedPool, setPoolLimit] = useState<PoolLimit | undefined>(undefined);
-    const poolLimit = pickedPool !== undefined ? pickedPool : draftWheel ? 'division:I' : null;
+    const poolLimit = pickedPool !== undefined ? pickedPool : wheelie ? 'division:I' : null;
     /** Names of all leagues, so the filled-in name isn't one of them. */
     const [taken, setTaken] = useState<string[]>([]);
     const hostId = user?.id;
@@ -335,9 +340,10 @@ export function CreateLeague() {
     /** Players draft names the host adds after the league is there. */
     const [aliasPick, setAliasPick] = useState(false);
     const [spinThemes, setSpinThemes] = useState(false);
-    /** A wheel picks each round's theme, which needs someone to spin it. */
-    const themesSpun = spinThemes && draftStyle === 'live';
-    const turnOrder = themesSpun ? 'rotating' : draftOrder;
+    /** A wheel picks the themes, which needs someone to spin it. */
+    const themesSpun = (spinThemes || ownThemes) && draftStyle === 'live';
+    /** With one spin a round, everyone has to be first in a round sometime. */
+    const turnOrder = themesSpun && !ownThemes ? 'rotating' : draftOrder;
     const aliases = draftsOnSite && !draftWheel && !themesSpun && aliasPick;
     const [themeWay, setThemeWay] = useState<DraftThemes>('none');
     const [rounds, setRounds] = useState<Round[]>([]);
@@ -455,7 +461,7 @@ export function CreateLeague() {
         own: 'Have you drafted yet?',
         wheel: 'How do players pick?',
         pool: draftsOnSite ? 'Who can be drafted?' : draftDone ? 'Did your draft have any rules?' : 'Does your draft have any rules?',
-        kind: draftWheel ? 'How many teams?' : 'How do teams compete?',
+        kind: wheelie ? 'How many teams?' : 'How do teams compete?',
         sides: format === 'versus' ? 'Who is on which side?' : 'Who plays with whom?',
         score: 'How do teams score?',
         every: 'What does every team need?',
@@ -483,7 +489,7 @@ export function CreateLeague() {
         return true;
     };
     /** The same page asks something else after another answer changes, so it counts as a new one. */
-    const topicKey = (p: Page) => (p === 'when' ? `when ${way}` : p === 'kind' && draftWheel ? 'teams' : p === 'sides' ? `sides ${format}` : p === 'rounds' ? `rounds ${rosterSize}` : p);
+    const topicKey = (p: Page) => (p === 'when' ? `when ${way}` : p === 'kind' && wheelie ? 'teams' : p === 'sides' ? `sides ${format}` : p === 'rounds' ? `rounds ${rosterSize}` : p);
 
     // Opened to point at something on one page. Closing it puts the form back at the start.
     useEffect(() => {
@@ -541,7 +547,7 @@ export function CreateLeague() {
     /** On the page about how players pick. An autodraft doesn't have that page, so there it's with the draft time. */
     const pickOrder = (
         <MoreOptions title="Pick order" current={pickOrderNow}>
-        {themesSpun ? <RotatingOnly /> : (
+        {themesSpun && !themesOwn ? <RotatingOnly /> : (
         <div className="toggle-block">
             <div className="priority-list">
                 {DRAFT_ORDER_OPTIONS.map((o) => {
@@ -617,7 +623,8 @@ export function CreateLeague() {
                 wheelReadyOnly,
                 everyTeam: oneEach ? kinds : null,
                 roundThemes: themed,
-                themesSpun
+                themesSpun: themesSpun && !themesOwn,
+                themesOwn
             },
             hostPlaying ? 1 : 0,
             user?.displayName ?? '',
@@ -714,7 +721,8 @@ export function CreateLeague() {
                 everyTeam: oneEach ? kinds : null,
                 draftWheel,
                 roundThemes: themed,
-                themesSpun,
+                themesSpun: themesSpun && !themesOwn,
+                themesOwn,
                 wheelReadyOnly: draftWheel !== 'gymnast' || wheelReadyOnly,
                 side: picksOwnSide ? mySide : null,
                 savedLeague
@@ -834,6 +842,7 @@ export function CreateLeague() {
         setWheel(null);
         setThemeWay('none');
         setSpinThemes(false);
+        setOwnThemes(false);
         setRounds([]);
         setWheelReadyOnly(true);
         setAliasPick(false);
@@ -883,9 +892,9 @@ export function CreateLeague() {
     /** Every answer, with the page it's on. */
     const answers: { page: Page; label: string; says: (string | false | null)[] }[] = [
         { page: 'draft', label: 'Draft', says: [way === 'own' ? (draftDone ? 'We already drafted' : 'Google Sheet') : WAYS[way].name, draftsOnSite && !aliases && `Hard mode ${hardMode ? 'on' : 'off'}`] },
-        { page: 'wheel', label: 'Picking', says: [draftWheel ? WHEEL_SHORT[draftWheel] : 'Anyone in the draft pool', draftWheel === 'gymnast' && wheelReadyOnly && `Leaves out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}`, themesSpun && WHEEL_PICKS, orderSays] },
+        { page: 'wheel', label: 'Picking', says: [themesOwn ? OWN_THEME_SHORT : draftWheel ? WHEEL_SHORT[draftWheel] : 'Anyone in the draft pool', draftWheel === 'gymnast' && wheelReadyOnly && `Leaves out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}`, themesSpun && !themesOwn && WHEEL_PICKS, orderSays] },
         { page: 'pool', label: draftsOnSite ? 'Draft pool' : 'Draft rules', says: [aliases ? 'Aliases' : poolLimit ? poolLabel(poolLimit) : draftsOnSite ? 'Anyone can be drafted' : 'None', aliases && (hostPlaying ? 'The site matches them to gymnasts' : 'You match them to gymnasts')] },
-        { page: 'kind', label: draftWheel ? 'Teams' : 'League', says: [`${draftWheel ? '' : `${formatName(format)}, `}${oneTeam ? '1 team' : `${draftWheel ? 'Up' : 'up'} to ${teams} teams`}`] },
+        { page: 'kind', label: wheelie ? 'Teams' : 'League', says: [`${wheelie ? '' : `${formatName(format)}, `}${oneTeam ? '1 team' : `${wheelie ? 'Up' : 'up'} to ${teams} teams`}`] },
         {
             page: 'sides',
             label: format === 'versus' ? 'Sides' : 'Partners',
@@ -893,7 +902,7 @@ export function CreateLeague() {
         },
         { page: 'score', label: 'Scoring', says: [`${rosterSize} gymnasts, ${upCount} up, ${countScore} count`] },
         { page: 'every', label: 'Every team has', says: [kinds.map((id) => kindOf(id).name).join(', ')] },
-        { page: 'rounds', label: 'Themes', says: [themesSpun ? (onWheel === 1 ? '1 on the wheel' : `${onWheel} on the wheel`) : YOU_PICK] },
+        { page: 'rounds', label: 'Themes', says: [themesOwn ? `${rosterSize} on the wheel${rosterSize > onWheel ? `, ${rosterSize - onWheel} for anyone` : ''}` : themesSpun ? (onWheel === 1 ? '1 on the wheel' : `${onWheel} on the wheel`) : YOU_PICK] },
         {
             page: 'when',
             label: 'Draft time',
@@ -1130,7 +1139,7 @@ export function CreateLeague() {
 
                         {page === 'wheel' && (
                             <>
-                                <ChoiceList label={TITLES.wheel} value={draftWheel ?? 'none'} onChange={(v) => setWheel(v === 'none' ? null : v)} options={WHEEL_OPTIONS} />
+                                <ChoiceList label={TITLES.wheel} value={themesOwn ? 'theme' : draftWheel ?? 'none'} onChange={(v) => (setOwnThemes(v === 'theme'), setWheel(v === 'none' || v === 'theme' ? null : v))} options={[WHEEL_OPTIONS[0], OWN_THEME, ...WHEEL_OPTIONS.slice(1)]} />
                                 {draftWheel === 'gymnast' && (
                                     <label className="ls-check">
                                         <input type="checkbox" checked={wheelReadyOnly} onChange={(e) => setWheelReadyOnly(e.target.checked)} />
@@ -1140,10 +1149,14 @@ export function CreateLeague() {
                                         </span>
                                     </label>
                                 )}
-                                <div className="cl-spin">
-                                    <SpinThemes on={spinThemes} wheel={draftWheel} where="under “Who can be drafted?”" next="You choose which themes go on the wheel in a later step." onChange={setSpinThemes} />
-                                </div>
-                                {draftWheel && (
+                                {themesOwn ? (
+                                    <p className="cl-deadline">Every team gets each theme once, in its own random order. You choose the themes, like seniors or transfers, in a later step.</p>
+                                ) : (
+                                    <div className="cl-spin">
+                                        <SpinThemes on={spinThemes} wheel={draftWheel} where="under “Who can be drafted?”" next="You choose which themes go on the wheel in a later step." onChange={setSpinThemes} />
+                                    </div>
+                                )}
+                                {wheelie && (
                                     <Text tone="secondary">
                                         {draftWheel === 'school' && `You can pick anyone left at the school, even if she\u2019s injured or sat out ${AVERAGES_SEASON}. `}
                                         This is a wheelie draft.
@@ -1166,7 +1179,7 @@ export function CreateLeague() {
                                         spun={
                                             themesSpun && (
                                                 <p className="cl-deadline">
-                                                    {WHEEL_PICKS}. You choose which themes go on it on the next page.{' '}
+                                                    {themesOwn ? 'Everyone spins for a theme on every turn' : WHEEL_PICKS}. You choose which themes go on it on the next page.{' '}
                                                     <button type="button" className="dl-link" onClick={() => setStep(pages.indexOf('wheel'))}>
                                                         Change how players pick
                                                     </button>
@@ -1182,8 +1195,8 @@ export function CreateLeague() {
 
                         {page === 'rounds' && (
                             <>
-                                <p className="cl-deadline">Pick a theme for at least one round. Rounds without one are open to anyone.</p>
-                                <RoundThemes value={rounds} onChange={setRounds} size={rosterSize} teams={teams} wheel={draftWheel} spun={themesSpun} pool={poolNow} facts={facts} />
+                                <p className="cl-deadline">{themesOwn ? 'Every team gets each of these once. “Anyone” means they can pick whoever they want.' : 'Pick a theme for at least one round. Rounds without one are open to anyone.'}</p>
+                                <RoundThemes value={rounds} onChange={setRounds} size={rosterSize} teams={teams} wheel={draftWheel} spun={themesSpun} own={themesOwn} pool={poolNow} facts={facts} />
                                 <Text size="caption" tone="secondary">Trades follow the themes too. You can change the themes until the draft starts.</Text>
                             </>
                         )}
@@ -1192,7 +1205,7 @@ export function CreateLeague() {
 
                         {page === 'kind' && (
                             <>
-                                {!draftWheel && (
+                                {!wheelie && (
                                     <div className="gr-formats" role="radiogroup" aria-label="League format">
                                         {FORMATS.map((f) => (
                                             <button key={f.value} type="button" role="radio" aria-checked={format === f.value} className="gr-format" onClick={() => {

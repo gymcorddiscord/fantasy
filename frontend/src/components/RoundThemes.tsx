@@ -20,7 +20,7 @@ export const Chevron = () => (
 const many = (n: number, one: string) => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
 
 /** For the league host: a theme for each round, in order or on a wheel. Used when creating a league and in League settings. */
-export function RoundThemes({ value, onChange, size, teams, wheel, spun, pool, facts }: {
+export function RoundThemes({ value, onChange, size, teams, wheel, spun, own, pool, facts }: {
     value: Round[];
     onChange: (rounds: Round[]) => void;
     /** Gymnasts on a team, so that many rounds. */
@@ -29,6 +29,8 @@ export function RoundThemes({ value, onChange, size, teams, wheel, spun, pool, f
     /** What's on the wheel in the rest of a wheelie draft. */
     wheel: Wheel | null;
     spun: boolean;
+    /** Every team gets each one, so they're themes and not rounds. */
+    own?: boolean;
     /** Everyone in the league's draft pool. Null while loading. */
     pool: Gymnast[] | null;
     facts: ThemeFacts | null;
@@ -85,9 +87,9 @@ export function RoundThemes({ value, onChange, size, teams, wheel, spun, pool, f
                             </button>
                         </>
                     ) : empty > 0 && empty < rounds.length ? (
-                        `${empty} of ${rounds.length} rounds ${empty === 1 ? 'is' : 'are'} for anyone`
+                        `${empty} of ${rounds.length} ${own ? 'themes' : 'rounds'} ${empty === 1 ? 'is' : 'are'} for anyone`
                     ) : (
-                        `${rounds.length} rounds`
+                        `${rounds.length} ${own ? 'themes' : 'rounds'}`
                     )}
                 </span>
                 {empty > 0 && value !== filled ? (

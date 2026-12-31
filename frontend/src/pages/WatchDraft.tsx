@@ -25,8 +25,8 @@ import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { useNow } from '../lib/useNow';
 import { usePinned } from '../lib/usePinned';
 import { useWatchedDraft, type WatchedDraft, type WatchedLeague } from '../lib/useWatchedDraft';
-import { onWheel, schoolsOf, sitsOut, useSpinShow, WHEEL_SHORT } from '../lib/wheel';
-import { listless, roundName, roundOf, themeAt, unspun, wheelAt } from '../lib/roundThemes';
+import { onWheel, schoolsOf, sitsOut, useSpinShow, OWN_THEME_SHORT, WHEEL_SHORT } from '../lib/wheel';
+import { listless, roundName, roundOf, themeAt, themesBy, unspun, wheelAt } from '../lib/roundThemes';
 import { RoundsSheet, SeeRounds, ThemeLine } from '../components/DraftRounds';
 import { DRAFT_ORDER_OPTIONS } from './CreateLeague';
 import { Board, PickLog, SidesLine, TeamPanel, TurnClock, UpNext, type Side } from './LiveDraft';
@@ -193,17 +193,17 @@ function Waiting({ draft: { s, league, startAt } }: { draft: WatchedDraft }) {
                 <section className="tr-card lw-rules">
                     <h2>Draft rules</h2>
                     <dl>
-                        {s.wheel && (
+                        {(s.wheel || s.themesOwn) && (
                             <div>
                                 <dt>Picking</dt>
-                                <dd>{WHEEL_SHORT[s.wheel]}</dd>
+                                <dd>{s.wheel ? WHEEL_SHORT[s.wheel] : OWN_THEME_SHORT}</dd>
                             </div>
                         )}
                         {s.themes && (
                             <div>
-                                <dt>Theme rounds</dt>
+                                <dt>{s.themesOwn ? 'Themes' : 'Theme rounds'}</dt>
                                 <dd>
-                                    <SeeRounds themes={s.themes} spun={Boolean(s.themesSpun)} size={s.rounds} />
+                                    <SeeRounds themes={s.themes} by={themesBy(s)} size={s.rounds} />
                                 </dd>
                             </div>
                         )}
@@ -246,7 +246,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
     const ready = Boolean(listless(s) && s.readyOnly);
     const themeShow = useSpinShow(now.themeSpin, !show && now.themeSpin?.n === now.picks.length, fresh);
     const round = roundOf(s, s.picks.length);
-    const theme = s.phase === 'live' && !(themeShow && !themeShow.landed) ? themeAt(s, round) : null;
+    const theme = s.phase === 'live' && !(themeShow && !themeShow.landed) ? themeAt(s, s.picks.length) : null;
     const [roundsOpen, setRoundsOpen] = useState(false);
     const season = useSeason();
     const phone = useMediaQuery(MOBILE_QUERY);
@@ -345,7 +345,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                             </div>
                             {live && !(show && now.picks.length > show.spin.n) && <TurnClock endsAt={s.endsAt} pausedMs={s.pausedMs} seconds={s.seconds} mine={false} slow={s.slow} />}
                         </div>
-                        {live && theme && !themeSpinning && <ThemeLine s={s} round={round} onOpen={() => setRoundsOpen(true)} />}
+                        {live && theme && !themeSpinning && <ThemeLine s={s} n={n} onOpen={() => setRoundsOpen(true)} />}
                         {live && (
                             <div className="ld-last">
                                 <span aria-live="polite">
@@ -354,7 +354,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                                     ) : themeSpinning && onClock ? (
                                         <span key={`theme-${n}`} className="ld-news">
                                             <TeamBadge color1={onClock.color1} color2={onClock.color2} size="sm" />
-                                            <span className="ld-news__who">{onClock.name}</span> <span>{themeShow?.landed ? 'spun' : 'is spinning for the theme'}</span>
+                                            <span className="ld-news__who">{onClock.name}</span> <span>{themeShow?.landed ? 'spun' : s.themesOwn ? 'is spinning for a theme' : 'is spinning for the theme'}</span>
                                             {themeShow?.landed ? <strong>{roundName(theme)}</strong> : themeShow && <MiniWheel />}
                                         </span>
                                     ) : spinning && onClock ? (

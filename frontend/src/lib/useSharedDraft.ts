@@ -192,7 +192,7 @@ export function useSharedDraft({
     /** Planned start (ms), so waiting for it days ahead asks less often. */
     startAt?: number | null;
     /** Its themes and its own wheel. These can't change once the draft is on. */
-    league: { draftWheel: Wheel | null; themes: Round[] | null; themesSpun: boolean };
+    league: { draftWheel: Wheel | null; themes: Round[] | null; themesSpun: boolean; themesOwn: boolean };
     onError: (message: string) => void;
 }): DraftControls | null {
     const [view, setView] = useState<DraftView | null>(null);
@@ -439,10 +439,11 @@ export function useSharedDraft({
             wheel: league.themes && view.phase === 'live' ? league.draftWheel : view.wheel,
             themes: league.themes,
             themesSpun: league.themesSpun,
+            themesOwn: league.themesOwn,
             themeOrder: view.theme_order ?? [],
             readyOnly: view.wheel_ready,
             spin: toSpin(view.spin, view.now, skew.current.ms),
-            themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams: inOrder, order: view.order, themes: league.themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms, view.theme_spin ?? undefined) : null,
+            themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams: inOrder, order: view.order, themes: league.themes, themesOwn: league.themesOwn }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms, view.theme_spin ?? undefined) : null,
             picks,
             endsAt: view.ends_at == null ? null : view.ends_at - skew.current.ms,
             pausedMs: view.paused_ms,

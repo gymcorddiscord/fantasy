@@ -7,7 +7,7 @@
  * Turn order matches the autodraft (run_autodraft_internal in db/migrations).
  */
 import type { DraftOrder } from './api';
-import type { Round } from './roundThemes';
+import { rowsLeft, type Round } from './roundThemes';
 import { HOLD_MS, type Spin, type Wheel } from './wheel';
 
 /**
@@ -56,7 +56,9 @@ export interface DraftState {
     themes?: Round[] | null;
     /** Whoever is first in a round spins for its theme. */
     themesSpun?: boolean;
-    /** Then these are the rows in the order they were spun, and the newest spin. */
+    /** Everyone spins for a theme of their own on every turn, and gets each one once. Never together with the one above or a wheel. */
+    themesOwn?: boolean;
+    /** Then these are the rows in the order they were spun, one for each round or for each pick, and the newest spin. */
     themeOrder?: number[];
     themeSpin?: Spin | null;
     /** That wheel leaves out injured gymnasts and anyone who sat out last season. */
@@ -98,9 +100,9 @@ export const SPIN_EXTRA_MS = 7000;
 const extra = (pressed: boolean | undefined, hold: number | null | undefined) => SPIN_EXTRA_MS - (pressed ? HOLD_MS - (hold ?? 0) : 0);
 
 /** A theme's spin, played like any other. `before` is what was drawn before it, and "schools" are rows here. */
-export const themeSpin = (s: Pick<DraftState, 'teams' | 'order' | 'themes'>, before: number[], row: number, at: number, spun?: Pick<Spin, 'ring' | 'hold' | 'luck'>): Spin => {
-    const n = before.length * s.teams.length;
-    const options = (s.themes ?? []).map((_, i) => i).filter((i) => !before.includes(i));
+export const themeSpin = (s: Pick<DraftState, 'teams' | 'order' | 'themes' | 'themesOwn'>, before: number[], row: number, at: number, spun?: Pick<Spin, 'ring' | 'hold' | 'luck'>): Spin => {
+    const n = before.length * (s.themesOwn ? 1 : s.teams.length);
+    const options = rowsLeft({ ...s, themeOrder: before, phase: 'live' }, n);
     return { n, teamId: teamForPick(s, n)?.id ?? null, schoolId: row, gymnastId: null, options, choices: options.length, ...spun, at };
 };
 
@@ -139,11 +141,19 @@ export function picksUntil(s: DraftState, teamId: number): number | null {
     return null;
 }
 
+/** A team's last theme is the only one left, so nobody spins for it. The database does the same. */
+export function lastTheme(s: DraftState): DraftState {
+    const n = s.picks.length;
+    if (!s.themesOwn || !s.themes || s.phase !== 'live' || (s.themeOrder ?? []).length !== n) return s;
+    const left = rowsLeft(s, n);
+    return left.length === 1 ? { ...s, themeOrder: [...(s.themeOrder ?? []), left[0]] } : s;
+}
+
 function addPicks(s: DraftState, picks: DraftPick[], at: number): DraftState {
     const taken = new Set(picks.map((p) => p.gymnastId));
     const all = [...s.picks, ...picks];
     const done = all.length >= totalPicks(s);
-    return {
+    return lastTheme({
         ...s,
         picks: all,
         list: s.list.filter((id) => !taken.has(id)),
@@ -151,7 +161,7 @@ function addPicks(s: DraftState, picks: DraftPick[], at: number): DraftState {
         // A pick made while paused leaves the draft paused, with a full clock for the next team.
         endsAt: done || s.pausedMs != null ? null : at + s.seconds * 1000,
         pausedMs: done || s.pausedMs == null ? null : s.seconds * 1000
-    };
+    });
 }
 
 export function draftReducer(s: DraftState, a: DraftAction): DraftState {
@@ -159,7 +169,7 @@ export function draftReducer(s: DraftState, a: DraftAction): DraftState {
         case 'settings':
             return s.phase === 'lobby' ? { ...s, ...a.patch } : s;
         case 'start':
-            return s.phase === 'lobby' ? { ...s, phase: 'live', teams: a.teams ?? s.teams, picks: [], spin: null, themeOrder: [], themeSpin: null, endsAt: a.at + s.seconds * 1000, pausedMs: null } : s;
+            return s.phase === 'lobby' ? lastTheme({ ...s, phase: 'live', teams: a.teams ?? s.teams, picks: [], spin: null, themeOrder: [], themeSpin: null, endsAt: a.at + s.seconds * 1000, pausedMs: null }) : s;
         case 'pick':
             // `n` guards against two picks landing on one turn (a tap just as the clock runs out).
             if (s.phase !== 'live' || a.n !== s.picks.length || s.picks.some((p) => p.gymnastId === a.gymnastId)) return s;
@@ -172,15 +182,15 @@ export function draftReducer(s: DraftState, a: DraftAction): DraftState {
             return later(a.spin.gymnastId == null ? s : addPicks(s, [{ teamId: teamForPick(s, a.spin.n).id, gymnastId: a.spin.gymnastId, auto: a.auto }], a.at));
         }
         case 'theme': {
-            // One theme a round, and each one once. Undoing a pick keeps it.
+            // One theme a round, or a turn when everyone spins for their own, and each one once. Undoing a pick keeps it.
             const order = s.themeOrder ?? [];
-            if (s.phase !== 'live' || s.pausedMs != null || order.includes(a.row) || order.length !== Math.floor(s.picks.length / s.teams.length)) return s;
+            if (s.phase !== 'live' || s.pausedMs != null || !rowsLeft(s, s.picks.length).includes(a.row) || order.length !== (s.themesOwn ? s.picks.length : Math.floor(s.picks.length / s.teams.length))) return s;
             return { ...s, themeOrder: [...order, a.row], themeSpin: themeSpin(s, order, a.row, a.at, a.spun), endsAt: s.endsAt == null ? null : s.endsAt + extra(a.pressed, a.spun?.hold) };
         }
         case 'hold':
             return s.phase === 'live' && s.endsAt != null ? { ...s, endsAt: s.endsAt + HOLD_MS } : s;
         case 'pickMany':
-            return s.phase === 'live' && a.picks.length > 0 ? { ...addPicks(s, a.picks, a.at), ...(a.themeOrder && { themeOrder: a.themeOrder }) } : s;
+            return s.phase === 'live' && a.picks.length > 0 ? addPicks({ ...s, ...(a.themeOrder && { themeOrder: a.themeOrder }) }, a.picks, a.at) : s;
         case 'pause':
             return s.phase === 'live' && s.endsAt != null ? { ...s, pausedMs: Math.max(1000, s.endsAt - a.at), endsAt: null } : s;
         case 'resume':

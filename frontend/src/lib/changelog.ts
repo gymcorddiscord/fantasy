@@ -111,6 +111,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.313', date: '2026-12-31', changes: [
         'When you create a league, the name that\u2019s filled in now says what kind of draft it is, like \u201cThemed Wheelie\u201d. If another league has that name, it gets a number. Tap Another idea for more names, or type your own.'
     ] },
+    { version: 'v0.3.312', date: '2026-12-31', changes: [
+        'New kind of wheelie draft: spin for a theme on every turn, like seniors or transfers, then pick anyone who fits. Every team gets each theme once, in its own random order.',
+        'League hosts choose it under \u201cHow do players pick?\u201d when creating a league, or in League settings until the draft starts. It works in live and slow drafts.',
+        'Trades follow the themes too. When a gymnast leaves a team, her replacement has to fit the same theme.'
+    ] },
     { version: 'v0.3.311', date: '2026-12-31', designFixes: [
         'At the top of League info, the league\u2019s icon lines up with its name, and no line starts with a dot.',
         'The links there to your league\u2019s channel and Google Sheet look like buttons now.'

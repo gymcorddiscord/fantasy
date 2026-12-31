@@ -1,5 +1,5 @@
 import { Button } from 'gymcord-design-system';
-import { roundsRule } from '../lib/roundThemes';
+import { roundsRule, type ThemesBy } from '../lib/roundThemes';
 import { WHEEL_LEAVES_OUT, WHEEL_MIXED, WHEEL_RULE, type Wheel } from '../lib/wheel';
 import { DraftIcon } from './DraftIcons';
 
@@ -11,19 +11,19 @@ export function WheelStep({ wheel, mixed, readyOnly }: { wheel: Wheel; /** Not t
             <DraftIcon name="wheel" size={24} />
             <div>
                 <strong>It’s a wheelie draft</strong>
-                <p>{mixed ? WHEEL_MIXED : WHEEL_RULE[wheel]} Hold the button to turn it, and let go when you like.{!mixed && wheel === 'gymnast' && readyOnly && ` ${WHEEL_LEAVES_OUT}`}</p>
+                <p>{mixed ? WHEEL_MIXED : WHEEL_RULE[wheel]} Hold the button to turn the wheel, and let go when you like.{!mixed && wheel === 'gymnast' && readyOnly && ` ${WHEEL_LEAVES_OUT}`}</p>
             </div>
         </li>
     );
 }
 
-export function ThemeStep({ spun }: { spun: boolean }) {
+export function ThemeStep({ by }: { by: ThemesBy }) {
     return (
         <li>
-            {spun ? <DraftIcon name="wheel" size={24} /> : <DraftIcon name="rounds" size={24} />}
+            {by !== 'set' ? <DraftIcon name="wheel" size={24} /> : <DraftIcon name="rounds" size={24} />}
             <div>
-                <strong>It’s a draft with theme rounds</strong>
-                <p>{roundsRule(spun)} If nobody who fits is left, you can pick anyone.</p>
+                <strong>{by === 'own' ? 'It’s a wheelie draft' : 'It’s a draft with theme rounds'}</strong>
+                <p>{roundsRule(by)}{by === 'own' && ' Hold the button to turn the wheel, and let go when you like.'} If nobody who fits is left, you can pick anyone.</p>
             </div>
         </li>
     );

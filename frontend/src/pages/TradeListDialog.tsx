@@ -12,7 +12,7 @@ import { shortAfter, useEveryTeam } from '../lib/everyTeam';
 import { schoolmate } from '../lib/draftPool';
 import { injuryLabel } from '../lib/injury';
 import { usePoolFor } from '../lib/otherTeams';
-import { ROUNDS_TRADES, useTradeFit } from '../lib/roundThemes';
+import { useTradeFit } from '../lib/roundThemes';
 import { inOrder, LIST_LIMIT, pairKey, pairings, type Pairing } from '../lib/tradeList';
 import { fileClaims, tradeErrorMessage, type WaiverClaim } from '../lib/trades';
 import type { TradeSpin } from '../lib/tradeSpin';
@@ -185,7 +185,7 @@ export function TradeListDialog({
 
                 {/* Kept in place so a search or filter is still there when you come back. */}
                 <div hidden={step !== 1}>
-                    {fit && <p className="tr-fine rt-note">{ROUNDS_TRADES}</p>}
+                    {fit && <p className="tr-fine rt-note">{fit.rule}</p>}
                     {injuryList && (
                         <p className="tr-rule-note">
                             {startWith

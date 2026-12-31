@@ -13,7 +13,7 @@ import { tradeWheel, tradeWheelRule } from '../lib/tradeSpin';
 import { readyOnly, WHEEL_LEAVES_OUT, WHEEL_RULE } from '../lib/wheel';
 import { SeePool } from './PoolList';
 import { SeeRounds } from './DraftRounds';
-import { ROUNDS_TRADES, roundsRule } from '../lib/roundThemes';
+import { roundsRule, themesBy, themeTrades } from '../lib/roundThemes';
 import '../styles/info.css';
 
 /** The three numbers every league is about: how many you draft, how many go up, how many count. */
@@ -42,6 +42,7 @@ function draftText(l: League): string {
     if (l.draftStyle === 'previously_drafted') return 'Your league drafts outside this site, and then you add your gymnasts here.';
     if (l.autodraftCompletedAt) return `This league had ${l.slowDraft ? 'a slow draft' : l.draftStyle === 'live' ? 'a live draft' : 'an autodraft'}, and it’s finished.`;
     if (l.draftWheel) return `${l.slowDraft ? 'Slow' : 'Live'} wheelie draft. ${WHEEL_RULE[l.draftWheel]} ${readyOnly(l) ? `${WHEEL_LEAVES_OUT} ` : ''}${l.slowDraft ? slowDraft(l.draftWheel, l.slowSeconds) : 'Everyone comes to the site and takes turns.'}`;
+    if (l.themesOwn) return `${l.slowDraft ? 'Slow' : 'Live'} wheelie draft. ${l.slowDraft ? slowDraft('school', l.slowSeconds) : 'Everyone comes to the site and takes turns.'}`;
     if (l.slowDraft) return `Slow draft. ${slowDraft(null, l.slowSeconds)}`;
     if (l.draftStyle === 'live') return 'Live draft. Everyone comes to the site and takes turns picking.';
     return 'Autodraft. You rank the gymnasts you want, and the site picks for every team.';
@@ -88,7 +89,7 @@ export function LeagueRules({ league, now, teams, partnerName }: { league: Leagu
     else if (hidesStats(league)) rows.push(['Hard mode', 'Gymnasts’ stats are hidden until the draft ends.']);
     if (league.poolLimit) rows.push(['Draft pool', <>{poolLabel(league.poolLimit)}{oneEach(league.poolLimit) ? ' on each team' : ''} {member && <SeePool limit={league.poolLimit} />}</>]);
     if (league.everyTeam) rows.push(['Every team has', `One of each: ${oneOfEach(league.everyTeam)}. Waivers and trades follow this too.`]);
-    if (league.roundThemes) rows.push(['Theme rounds', <>{member ? <SeeRounds themes={league.roundThemes} spun={league.themesSpun} size={league.rosterSize} /> : roundsRule(league.themesSpun)}{league.tradeMode !== 'none' && ` ${ROUNDS_TRADES}`}</>]);
+    if (league.roundThemes) rows.push([league.themesOwn ? 'Themes' : 'Theme rounds', <>{member ? <SeeRounds themes={league.roundThemes} by={themesBy(league)} size={league.rosterSize} /> : roundsRule(themesBy(league))}{league.tradeMode !== 'none' && ` ${themeTrades(themesBy(league))}`}</>]);
     rows.push([league.tradeMode === 'waiver' ? 'Waivers' : 'Trades', changesText(league)]);
     rows.push(['Season', seasonText(league)]);
     if (league.format === 'solo' && league.removeInactive && league.tradeMode !== 'none') rows.push(['No lineup', 'A team with no lineup 3 weeks in a row is removed.']);

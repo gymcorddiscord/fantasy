@@ -31,7 +31,7 @@ import { oneEach, poolLabel } from '../lib/draftPool';
 import { LeagueNumbers } from '../components/LeagueRules';
 import { SeePool } from '../components/PoolList';
 import { SeeRounds } from '../components/DraftRounds';
-import { ROUNDS_TRADES } from '../lib/roundThemes';
+import { themesBy, themeTrades } from '../lib/roundThemes';
 import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
 import { partnerSwapsOn } from '../lib/partnerSwaps';
 import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
@@ -59,6 +59,8 @@ function howDrafted(league: League, alreadyDrafted = false): string {
     const wheel = league.draftWheel;
     if (wheel && done) return `${league.slowDraft ? 'Slow' : 'Live'} wheelie draft. Teams took turns spinning a wheel ${wheel === 'school' ? 'for a school and picking someone from there' : 'for their gymnasts'}${order}.`;
     if (wheel) return `${league.slowDraft ? 'Slow' : 'Live'} wheelie draft. ${WHEEL_RULE[wheel]} ${readyOnly(league) ? `${WHEEL_LEAVES_OUT} ` : ''}Teams take turns on this site${order}. ${league.slowDraft ? `${slowDraft(wheel, league.slowSeconds)} The clock runs day and night.` : `If your time runs out, ${missedTurn(wheel)}.`}`;
+    if (league.themesOwn && done) return `${league.slowDraft ? 'Slow' : 'Live'} wheelie draft. Teams took turns spinning a wheel for a theme and picking someone who fits${order}.`;
+    if (league.themesOwn) return `${league.slowDraft ? 'Slow' : 'Live'} wheelie draft. Teams take turns on this site${order}. ${league.slowDraft ? `${slowDraft('school', league.slowSeconds)} The clock runs day and night.` : `If your time runs out, ${missedTurn('school')}.`}`;
     if (league.slowDraft && done) return `Slow draft. Teams took turns picking on Gymcord Fantasy over several days${order}.`;
     if (league.slowDraft) return `Slow draft on Gymcord Fantasy${order}. ${slowDraft(null, league.slowSeconds)} The clock runs day and night.`;
     if (league.draftStyle === 'live') return `Live draft. Teams ${done ? 'took' : 'take'} turns picking on this site${order}.${done ? '' : " If a team's time runs out, it gets the top gymnast left on its draft list."}`;
@@ -306,10 +308,10 @@ export function LeagueInfo() {
                             <Rule label="Hard mode">{drafted ? 'Gymnasts’ stats were hidden until the draft ended.' : 'Gymnasts’ stats are hidden from everyone until the draft ends.'}</Rule>
                         )}
                         {league.roundThemes && (
-                            <Rule label="Theme rounds">
-                                {drafted && 'Every round of the draft had its own theme. '}
-                                <SeeRounds rule={!drafted} themes={league.roundThemes} spun={league.themesSpun && !drafted} size={league.rosterSize} />
-                                {league.tradeMode !== 'none' && ` ${ROUNDS_TRADES}`}
+                            <Rule label={league.themesOwn ? 'Themes' : 'Theme rounds'}>
+                                {drafted && !league.themesOwn && 'Every round of the draft had its own theme. '}
+                                <SeeRounds themes={league.roundThemes} rule={!drafted || league.themesOwn} by={themesBy({ ...league, themesSpun: league.themesSpun && !drafted })} size={league.rosterSize} />
+                                {league.tradeMode !== 'none' && ` ${themeTrades(themesBy(league))}`}
                             </Rule>
                         )}
                         {league.aliasMode && <Rule label="Aliases">{aliasRule(!isPreDraft(league), league.tradeMode !== 'none')}</Rule>}

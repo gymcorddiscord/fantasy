@@ -140,7 +140,7 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
                       {
                           icon: 'live' as const,
                           title: 'Wheelie draft',
-                          text: 'Let a wheel decide. Spin it for a school to pick from, or for a gymnast, in a live or slow draft.',
+                          text: 'Let a wheel decide. Spin it for a school or a theme to pick from, or for a gymnast, in a live or slow draft.',
                       },
                       {
                           icon: 'live' as const,
@@ -152,7 +152,7 @@ const SECTIONS: { title: string; items: Reason[] }[] = [
             {
                 icon: 'live',
                 title: 'Theme rounds',
-                text: 'Pick a theme for each round, like SEC seniors or just transfers. Or let a wheel pick each round’s theme.',
+                text: 'Pick a theme for each round, like SEC seniors or just transfers. Or let a wheel pick the themes, one for each round or one for every turn.',
             },
             {
                 icon: 'elsewhere',

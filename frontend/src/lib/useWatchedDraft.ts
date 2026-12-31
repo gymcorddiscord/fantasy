@@ -27,6 +27,7 @@ export interface WatchedLeague {
     /** Theme rounds. Missing until the database step for them is applied. */
     round_themes?: Round[] | null;
     themes_spun?: boolean;
+    themes_own?: boolean;
     draft_wheel?: Wheel | null;
 }
 
@@ -189,8 +190,9 @@ export function useWatchedDraft(code: string): { draft: WatchedDraft | null; pro
                 wheel: (themes && view.phase === 'live' ? view.league.draft_wheel : view.wheel) ?? null,
                 themes,
                 themesSpun: view.league.themes_spun ?? false,
+                themesOwn: view.league.themes_own ?? false,
                 themeOrder: order,
-                themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams, order: view.order, themes }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms, view.theme_spin ?? undefined) : null,
+                themeSpin: order.length > 0 && view.theme_ago != null ? themeSpin({ teams, order: view.order, themes, themesOwn: view.league.themes_own }, order.slice(0, -1), order[order.length - 1], view.now - view.theme_ago - skew.current.ms, view.theme_spin ?? undefined) : null,
                 readyOnly: view.wheel_ready,
                 spin: toSpin(view.spin, view.now, skew.current.ms),
                 picks: view.picks.map(([teamId, gymnastId]) => ({ teamId: teamId ?? 0, gymnastId: gymnastId ?? 0, auto: false })),

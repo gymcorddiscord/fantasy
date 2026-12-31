@@ -106,9 +106,9 @@ test.describe('before the season', () => {
         // One of each is under Limits, but not next to a wheel.
         await settings.locator('summary', { hasText: 'Limits' }).click();
         await expect(settings.getByRole('radio', { name: /Every team has one of each/ })).toBeDisabled();
-        await expect(settings.getByText('Doesn’t work with a wheel for schools or gymnasts')).toBeVisible();
+        await expect(settings.getByRole('radiogroup', { name: 'Limits' }).getByText('Doesn’t work with a wheel for schools or gymnasts')).toBeVisible();
         await settings.locator('summary', { hasText: 'How players pick' }).click();
-        await settings.getByRole('checkbox', { name: /round’s theme/ }).check();
+        await settings.getByRole('radio', { name: /round’s theme/ }).click();
         await expect(settings.getByRole('radiogroup', { name: 'A theme for each round' })).toHaveCount(0);
         await shot(about, 'settings-draft');
         await settings.getByRole('button', { name: /^Save/ }).click();

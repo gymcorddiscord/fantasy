@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRounds, countTheme, fillRounds, guideWheel, joinTheme, KINDS, listless, NAME_MAX, openTo, planRounds, ROUNDS_RULE, savedRounds, themeAt, themeName, themeParts, themeTest, tradeFit, unspun, wheelAt, type Round, type ThemeFacts } from '../../frontend/src/lib/roundThemes';
+import { checkRounds, countTheme, fillRounds, guideWheel, joinTheme, KINDS, listless, NAME_MAX, openTo, planRounds, ROUNDS_RULE, savedRounds, themeAt, themeName, themeParts, themeTest, tradeFit, unspun, wheelAt, type Round, type ThemeFacts, ownRows, rowsLeft } from '../../frontend/src/lib/roundThemes';
 import { pairings } from '../../frontend/src/lib/tradeList';
 import { announcement, ROUNDS_RULE as BOT_ROUNDS_RULE, rulesMessage, turnMessage, WHEEL_LEAVES_OUT, WHEEL_RULE, type LeagueState, type TurnState } from '../../supabase/functions/discord-league/message.ts';
 
@@ -67,7 +67,7 @@ describe('during the draft', () => {
     const themes: Round[] = [{ t: 'class:SR', n: 'Seniors' }, { t: 'freshmen', n: 'Freshmen', w: 'gymnast' }, {}];
     const s = (extra: object = {}) => ({ teams: [{}, {}], themes, themesSpun: false, themeOrder: null, wheel: null, phase: 'live', ...extra }) as any;
     it('goes round by round, and each round can have its own wheel', () => {
-        expect([0, 1, 2].map((r) => themeAt(s(), r)?.n)).toEqual(['Seniors', 'Freshmen', undefined]);
+        expect([0, 1, 2, 3, 4].map((n) => themeAt(s(), n)?.n)).toEqual(['Seniors', 'Seniors', 'Freshmen', 'Freshmen', undefined]);
         expect([0, 1, 2, 3, 4].map((n) => wheelAt(s({ wheel: 'school' }), n))).toEqual(['school', 'school', 'gymnast', 'gymnast', 'school']);
         expect(wheelAt(s(), 2)).toBeNull();
     });
@@ -76,6 +76,15 @@ describe('during the draft', () => {
         expect(themeAt(spun, 0)?.n).toBe('Freshmen');
         expect([0, 1, 2].map((n) => unspun(spun, n))).toEqual([false, false, true]);
         expect(wheelAt(spun, 2)).toBeNull();
+    });
+    it('is one for each turn when everyone spins for their own', () => {
+        const own = s({ teams: [{ id: 1 }, { id: 2 }], order: 'snake', themesOwn: true, themeOrder: [1, 1, 0] });
+        expect([0, 1, 2, 3].map((n) => themeAt(own, n)?.n)).toEqual(['Freshmen', 'Freshmen', 'Seniors', undefined]);
+        expect([0, 1, 2, 3].map((n) => unspun(own, n))).toEqual([false, false, false, true]);
+        // Snake: team 2 has picks 1 and 2, team 1 has 0 and 3. Each wheel leaves out what that team had, not what others did.
+        expect(rowsLeft(own, 1)).toEqual([0, 1, 2]);
+        expect(rowsLeft(own, 3)).toEqual([0, 2]);
+        expect(ownRows(own, 2, 3)).toEqual([{ n: 1, row: 1 }, { n: 2, row: 0 }]);
     });
     it('needs no draft list only when every round spins for a gymnast', () => {
         expect(listless(s({ wheel: 'gymnast' }))).toBe(true);

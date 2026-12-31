@@ -11,7 +11,7 @@ import { shortAfter, useEveryTeam } from '../lib/everyTeam';
 import { schoolClash, schoolmate } from '../lib/draftPool';
 import { usePoolFor } from '../lib/otherTeams';
 import { fmtScore } from '../lib/lineups';
-import { ROUNDS_TRADES, useTradeFit } from '../lib/roundThemes';
+import { useTradeFit } from '../lib/roundThemes';
 import { effectiveWeek, formatLock, formatWhen, now as clockNow } from '../lib/season';
 import { LeagueTeam } from '../lib/standings';
 import {
@@ -287,7 +287,7 @@ export function RequestDialog({
                     </p>
                 )}
                 {addClash && <p className="tr-error">{addClash}</p>}
-                {fit && <p className="tr-fine rt-note">{ROUNDS_TRADES}</p>}
+                {fit && <p className="tr-fine rt-note">{fit.rule}</p>}
                 <FreeAgentPicker only={welcome} school={spin?.schoolId} rostered={rostered} poolLimit={myPool} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi={!spin} />
             </div>
             {step === 2 && (

@@ -76,7 +76,7 @@ import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeam
 import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
 import { poolFor, usePoolFor } from '../lib/otherTeams';
-import { ROUNDS_TRADES, useTradeFit, type TradeFit } from '../lib/roundThemes';
+import { useTradeFit, type TradeFit } from '../lib/roundThemes';
 import { inPool, oneEach, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { isSchoolSearch, rankBySearch, searchGone } from '../lib/search';
@@ -1472,7 +1472,7 @@ function DropPicker({
             }
         >
             {mate && <SameSchool mate={mate} />}
-            {fit && !mate && <p className="tr-fine rt-note">Only showing gymnasts {add.firstName} can replace. {ROUNDS_TRADES}</p>}
+            {fit && !mate && <p className="tr-fine rt-note">Only showing gymnasts {add.firstName} can replace. {fit.rule}</p>}
             <DropList fit={fit} roster={mate ? [mate] : roster.filter((g) => works([g]))} canSkip={canSkip} placeholders={placeholders} value={pick} onChange={setPick} onOpen={stats.open} />
         </Dialog>
         {stats.sheet}
@@ -2033,7 +2033,7 @@ function MoveDialog({
                 </div>
                 <div className="tr-move__side" hidden={part !== 'add'}>
                     <p className="tr-kicker">Draft pool</p>
-                    <p className="tr-fine rt-note">{b === FREE ? `Pick who joins ${aName}.` : `Pick who leaves ${bName}.`}{fit && ` ${ROUNDS_TRADES}`}</p>
+                    <p className="tr-fine rt-note">{b === FREE ? `Pick who joins ${aName}.` : `Pick who leaves ${bName}.`}{fit && ` ${fit.rule}`}</p>
                     {b === FREE ? (
                         <FreeAgentPicker only={welcome} rostered={rostered} poolLimit={teamPool} whose="this player’s" selected={new Set(fromB.keys())} onToggle={toggleB} onOpen={stats.open} multi />
                     ) : (

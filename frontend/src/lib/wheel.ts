@@ -29,6 +29,9 @@ export interface Spin {
 }
 
 /** The choices for a league host, the same when creating a league and before the draft. */
+/** Spinning for a theme on every turn goes in the same list, though it's saved apart (leagues.themes_own). */
+export const OWN_THEME = { value: 'theme' as const, label: 'Spin for a theme, then pick a gymnast' };
+export const OWN_THEME_SHORT = 'Spin a wheel for a theme';
 export const WHEEL_OPTIONS: { value: 'none' | Wheel; label: string }[] = [
     { value: 'none', label: 'Pick anyone in the draft pool' },
     { value: 'school', label: 'Spin for a school, then pick a gymnast' },
@@ -96,10 +99,10 @@ export interface Press {
     ring: number[];
     luck: number;
 }
-/** Everyone on it in a new order, 120 at most, and the luck: up to 20 places either way, and about two thirds of a smaller wheel. */
-export function pressWheel(ids: number[]): Press {
+/** Everyone on it in a new order, 120 at most, and the luck: up to 20 places either way, and about two thirds of a smaller wheel. `even` can reach every place: a wheel of your own themes, spun on every turn. */
+export function pressWheel(ids: number[], even = false): Press {
     const ring = shuffle(ids).slice(0, 120);
-    const width = Math.min(41, Math.max(Math.ceil((ring.length * 2) / 3), Math.min(ring.length, 5), 1));
+    const width = even ? Math.max(ring.length, 1) : Math.min(41, Math.max(Math.ceil((ring.length * 2) / 3), Math.min(ring.length, 5), 1));
     return { ring, luck: Math.floor(Math.random() * width) - Math.floor((width - 1) / 2) };
 }
 /** Letting go after this long. Without a time, someone else's: any short one. */
