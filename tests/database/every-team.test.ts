@@ -304,9 +304,9 @@ describe('after the draft', () => {
     }
     const league = (x: any) => x.league;
 
-    it('you can drop anyone, but the last open spot goes to what’s missing', async () => {
+    it('the last open spot goes to what’s missing', async () => {
         const { league, transfer } = await drafted();
-        await t.as(host, 'delete from roster_gymnasts where league_member_id = $1 and gymnast_id = $2', [league.host.id, transfer]);
+        await t.db.query('delete from roster_gymnasts where league_member_id = $1 and gymnast_id = $2', [league.host.id, transfer]);
         const add = (id: number) => t.as(host, 'insert into roster_gymnasts (league_id, league_member_id, gymnast_id) values ($1, $2, $3)', [league.id, league.host.id, id]);
         await expect(add(100 + 1)).rejects.toThrow('This team still needs a transfer, and the draft pool still has someone who fits.');
         await add(transfer);

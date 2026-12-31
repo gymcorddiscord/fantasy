@@ -1,4 +1,5 @@
-import { firstWaiverRun, formatWhen, lockAt, waiverRunLocal } from './season';
+import { firstWaiverRun, formatWhen, isWeekLocked, lockAt, seasonFor, waiverRunLocal } from './season';
+import { spinsForTrades } from './tradeSpin';
 /**
  * Waiver wire, commissioner roster moves and transaction history. Every rule
  * (who may file, roster size, one award per round, idempotent processing) is
@@ -416,6 +417,16 @@ export interface TradeRequest {
 export function tradeRequestsOpen(league: { tradeMode: string; manualInjuryTrades: boolean }) {
     return league.tradeMode === 'no_trades' || (league.tradeMode === 'waiver' && league.manualInjuryTrades);
 }
+
+/**
+ * Leagues that drafted here can ask to replace an injured gymnast as soon as the draft is done, before anything else opens at the Week 1 lock.
+ * Leagues that drafted somewhere else change their own rosters until then. The database checks it too (20270509_injury_requests.sql).
+ */
+export const injuryRequestsEarly = (l: League) =>
+    tradeRequestsOpen(l) && !spinsForTrades(l) && !isWeekLocked(seasonFor(), 1) && (l.draftStyle === 'previously_drafted' ? l.placeholders : l.autodraftCompletedAt !== null);
+
+/** Who can be replaced that early. */
+export const hurt = (l: League, g: Gymnast) => Boolean(g.leftSchool) || g.injuryStatus === 'long_term' || (g.injuryStatus === 'short_term' && !(l.tradeMode === 'waiver' && !l.anyReasonSwaps && l.seasonEndingOnly));
 
 async function hydrateRequests(rows: any[], pool: AliasPool | null): Promise<TradeRequest[]> {
     const aliases = byAlias(pool);

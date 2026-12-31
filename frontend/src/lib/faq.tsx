@@ -80,7 +80,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     q: 'If I leave a league, can I come back?',
                     a: (
                         <p>
-                            Until Week 1 locks, yes, with the invite code. After that, only if your league host lets you. Either way you start with an empty roster, because your gymnasts
+                            Until the draft is done, yes, with the invite code. If your league drafted somewhere else, that’s until Week 1 locks. After that, only if your league host lets you. Either way you start with an empty roster, because your gymnasts
                             went back to the draft pool.
                         </p>
                     )
@@ -457,7 +457,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <>
                             <p>
-                                Until Week 1 locks, you can usually remove gymnasts and add others from the draft pool yourself, on the Draft tab. There are two exceptions. Rosters lock right after the draft if your league has no trades and drafted on this site, and they lock if your league host fills open spots with placeholders.
+                                If your league drafted on this site, rosters lock right after the draft. Until Week 1 locks, you can only ask your league host to replace an injured gymnast, if your league has injury trades or host-approved trades. If you drafted somewhere else, you can add and remove gymnasts yourself on the Draft tab until Week 1 locks, unless your league host fills open spots with placeholders.
                             </p>
                             <p>After Week 1 locks, it depends on your league. A league can use the waiver wire, host-approved trades or both. League info, in your league’s menu, says what yours does.</p>
                             <ul>
@@ -467,7 +467,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             </ul>
                             <p>In a Duel league with trades, partners can also swap gymnasts with each other, unless the league host turns that off.</p>
                             <p>
-                                Trade requests open when Week 1 locks. Waivers start in the week your league host picked: if that’s Week 3, you can start your trade list when Week 2 locks.
+                                All other trade requests open when Week 1 locks. Waivers start in the week your league host picked: if that’s Week 3, you can start your trade list when Week 2 locks.
                             </p>
                         </>
                     )

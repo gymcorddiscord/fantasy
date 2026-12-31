@@ -36,6 +36,8 @@ async function world(settings: object = {}) {
 }
 
 beforeEach(async () => {
+    // After a draft here teams can't drop anyone before Week 1 (20270509_injury_requests). The injury draft's own rules have to hold without that too.
+    await t.db.query('create or replace function public.drafted_here_lock(p_league bigint) returns boolean language sql stable as $$ select false $$');
     await t.db.query('update injury_draft_settings set first_season = 2027');
     await t.db.query("update gymnasts set injury_status = case when id in (1, 2, 11, 21) then 'long_term' else 'healthy' end");
     await world();

@@ -258,9 +258,9 @@ it('aliases nobody drafted stay secret, and nobody can fish for them', async () 
         expect(left).toHaveLength(2);
         expect(known).toHaveLength(10);
         const taken = new Set((await t.db.query('select gymnast_id from roster_gymnasts where league_id = $1', [league.id])).rows.map((r) => Number(r.gymnast_id)));
-        // Before Week 1: dropping someone to draw another alias isn't possible, taking her back is.
+        // Before Week 1: filling an open spot with another alias isn't possible, taking her back is.
         const mine = await roster(t.db, one);
-        await t.as(one.player, 'delete from roster_gymnasts where league_member_id = $1 and gymnast_id = $2', [one.id, mine[0]]);
+        await t.db.query('delete from roster_gymnasts where league_member_id = $1 and gymnast_id = $2', [one.id, mine[0]]);
         for (const id of [2, 4, 6, ...DRAWN].filter((g) => !taken.has(g))) {
             await expect(t.as(one.player, 'insert into roster_gymnasts (league_id, league_member_id, gymnast_id) values ($1, $2, $3)', [league.id, one.id, id])).rejects.toThrow(/come from the draft and from trades/);
         }

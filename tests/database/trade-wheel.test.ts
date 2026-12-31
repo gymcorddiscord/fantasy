@@ -475,6 +475,7 @@ it('can be taken back', async () => {
     await spin(bo, b);
     await press(host, a);
     const file = (x: string) => t.db.query(readFileSync(new URL(`../../db/migrations/${x}.sql`, import.meta.url), 'utf8'));
+    await file('20270509_injury_requests_UNDO');
     await file('20270507_same_school_UNDO'); // it changed one of them later
     await file('20270425_trade_wheel_UNDO');
     await claim(b, await elsewhere(0));
@@ -482,4 +483,5 @@ it('can be taken back', async () => {
     expect(await roster(t.db, b)).toHaveLength(4);
     await file('20270425_trade_wheel');
     await file('20270507_same_school');
+    await file('20270509_injury_requests');
 });

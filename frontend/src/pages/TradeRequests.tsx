@@ -16,6 +16,7 @@ import { effectiveWeek, formatLock, formatWhen, now as clockNow } from '../lib/s
 import { LeagueTeam } from '../lib/standings';
 import {
     cancelTradeRequest,
+    hurt,
     RequestStatus,
     requestTrade,
     reviewTradeRequest,
@@ -68,6 +69,7 @@ export function RequestsPanel({
     membership,
     requests,
     isCommish,
+    early,
     spin,
     onSpin,
     onNew,
@@ -77,6 +79,8 @@ export function RequestsPanel({
     membership: LeagueMembership;
     requests: TradeRequest[];
     isCommish: boolean;
+    /** Before Week 1 locks: only injured gymnasts can be replaced, and this is how many the team has. */
+    early: { opensAt: Date; hurt: number } | null;
     /** This week's spin, in a league with a wheel. */
     spin: TradeSpin | null;
     onSpin: () => void;
@@ -88,8 +92,10 @@ export function RequestsPanel({
     const [busyId, setBusyId] = useState<number | null>(null);
     const pending = requests.filter((r) => r.status === 'pending');
     const past = requests.filter((r) => r.status !== 'pending' && r.status !== 'cancelled').slice(0, 8);
-    const injuryOnly = membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps;
+    const anyReason = !(membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps);
+    const injuryOnly = !anyReason || early !== null;
     const wheel = spinsForTrades(membership.league);
+    const seasonEnding = !anyReason && membership.league.seasonEndingOnly;
 
     async function withdraw(id: number) {
         setBusyId(id);
@@ -110,13 +116,15 @@ export function RequestsPanel({
                 <div className="tr-card__head">
                     <h2>{injuryOnly ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
                     {wheel && <SpinLine spin={spin} waivers={membership.league.tradeMode === 'waiver'} asking />}
-                    {wheel && !spin ? <Button onClick={onSpin}>Spin the wheel</Button> : wheel && spin!.used ? null : <Button onClick={onNew}>{wheel ? 'Ask for her' : 'Request a trade'}</Button>}
+                    {wheel && !spin ? <Button onClick={onSpin}>Spin the wheel</Button> : wheel && spin!.used ? null : early?.hurt === 0 ? null : <Button onClick={onNew}>{wheel ? 'Ask for her' : 'Request a trade'}</Button>}
                 </div>
-                {!spin?.used && <p className="tr-muted">
+                {early?.hurt === 0 && <p className="tr-muted">Nobody on your team is {seasonEnding ? 'out long term' : 'marked injured'} or has left her school’s roster. If that changes, you can ask to replace her here.</p>}
+                {!spin?.used && early?.hurt !== 0 && <p className="tr-muted">
                     {injuryOnly ? "For a gymnast who's hurt or has left her school's roster. " : ''}
                     {!wheel && 'Pick someone from the draft pool, who she replaces, and say why. '}Nothing changes until{' '}
                     {isCommish ? 'you approve it on the Host tab' : 'your league host approves it'}.
                 </p>}
+                {early && anyReason && <p className="tr-muted">Trades for any other reason open when Week 1 locks, {formatLock(early.opensAt)}.</p>}
             </section>
 
             <section className="tr-card">
@@ -170,6 +178,7 @@ export function RequestDialog({
     membership,
     myRoster,
     rostered,
+    early,
     spin,
     onClose,
     onSent
@@ -177,6 +186,8 @@ export function RequestDialog({
     membership: LeagueMembership;
     myRoster: Gymnast[];
     rostered: Map<number, number>;
+    /** Before Week 1 locks, only injured gymnasts can be replaced. */
+    early: boolean;
     /** Who the wheel landed on. */
     spin?: TradeSpin | null;
     onClose: () => void;
@@ -197,7 +208,8 @@ export function RequestDialog({
     const [error, setError] = useState<string | null>(null);
 
     const after = myRoster.length - drop.size + add.size;
-    const mustDrop = Math.max(0, after - size);
+    const canGo = early ? myRoster.filter((g) => hurt(membership.league, g)) : myRoster;
+    const mustDrop = early ? Math.max(0, add.size - drop.size) : Math.max(0, after - size);
     const fit = useTradeFit(membership.league, rostered, myPool);
     const adds = Array.from(add.values());
     const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
@@ -210,8 +222,8 @@ export function RequestDialog({
                 : `${adds.map(fullName).join(', ')} ${adds.length === 1 ? 'doesn’t fit the theme of that spot' : 'don’t all fit the themes of those spots'}.`));
     // Anyone who could take someone's place or an open spot.
     const welcome = useMemo(() => {
-        const replacing = fit?.takers(myRoster, myRoster);
-        const filling = myRoster.length < size ? fit?.takers(myRoster, []) : new Set<number>();
+        const replacing = fit?.takers(myRoster, canGo);
+        const filling = !early && myRoster.length < size ? fit?.takers(myRoster, []) : new Set<number>();
         return replacing && filling ? new Set([...replacing, ...filling]) : null;
     }, [fit, myRoster, size]);
     /** On the team, and from the same school as someone to add. */
@@ -221,7 +233,7 @@ export function RequestDialog({
     const everyTeam = useEveryTeam(membership.league);
     const short = shortAfter(everyTeam, myRoster, [...myRoster.filter((g) => !drop.has(g.id)), ...add.values()], size);
     // Already in drop order: fewest points for this team first. In a school league, only the ones someone you're adding can replace.
-    const sorted = fit?.by === 'school' ? myRoster.filter((g) => drop.has(g.id) || adds.some((a) => fit.takers(myRoster, [g])?.has(a.id) ?? true)) : myRoster;
+    const sorted = fit?.by === 'school' ? canGo.filter((g) => drop.has(g.id) || adds.some((a) => fit.takers(myRoster, [g])?.has(a.id) ?? true)) : canGo;
 
     function toggleAdd(g: Gymnast) {
         setAdd((cur) => {
@@ -314,7 +326,8 @@ export function RequestDialog({
                                   : 'Your roster fits.'}
                         </span>
                     </div>
-                    {sorted.length > 0 && sorted.length < myRoster.length && <p className="tr-fine rt-note">Only showing gymnasts your picks can replace.</p>}
+                    {sorted.length > 0 && sorted.length < canGo.length && <p className="tr-fine rt-note">Only showing gymnasts your picks can replace.</p>}
+                    {early && <p className="tr-fine rt-note">Only showing gymnasts who are hurt or have left their school’s roster.</p>}
                     <ul className="tr-pick-list tr-pick-list--short" role="group" aria-label="Gymnasts to drop">
                         {sorted.map((g) => (
                             <PickRow key={g.id} g={g} on={drop.has(g.id)} mark="box" verb="Drop" drop showPts spot={fit?.spot(g)} onToggle={() => toggleDrop(g.id)} onOpen={stats.open} />
@@ -341,12 +354,18 @@ export function RequestDialog({
 
 /** Commissioner queue on the Commissioner tab. */
 export function ReviewQueue({
+    early,
+    anyReason,
     opensAt,
     beatsWaivers,
     requests,
     teamById,
     onChanged
 }: {
+    /** Only injured gymnasts, until Week 1 locks. */
+    early: boolean;
+    /** The league takes requests for any reason once Week 1 locks. */
+    anyReason: boolean;
     /** When teams can start asking, or null once they can. */
     opensAt: Date | null;
     /** The league has waivers too, so approving can take a gymnast on someone's trade list. */
@@ -391,11 +410,11 @@ export function ReviewQueue({
                     Trade requests {requests.length > 0 && <span className="tq-count">{requests.length}</span>}
                 </h2>
             </div>
-            {beatsWaivers && requests.length > 0 && (
+            {beatsWaivers && !early && requests.length > 0 && (
                 <p className="tr-muted">An approved swap happens right away, before any waiver wire trade for the same gymnast.</p>
             )}
             {requests.length === 0 ? (
-                <p className="tr-muted">{opensAt ? `Teams can send requests once Week 1 locks, ${formatLock(opensAt)}.` : 'No requests waiting for you.'}</p>
+                <p className="tr-muted">{opensAt ? `Teams can send requests once Week 1 locks, ${formatLock(opensAt)}.` : early && anyReason ? 'No requests waiting for you. Until Week 1 locks, teams can only ask to replace gymnasts who are hurt or have left their school’s roster.' : 'No requests waiting for you.'}</p>
             ) : (
                 <ul className="tq-list">
                     {requests.map((r) => {

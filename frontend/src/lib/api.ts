@@ -71,6 +71,8 @@ export interface Gymnast {
     seasonAverage: number | null;
     injuryStatus: InjuryStatus;
     injuryNote: string | null;
+    /** She's not on her school's roster anymore. */
+    leftSchool?: boolean;
     team: NcaaTeam;
 }
 
@@ -317,7 +319,7 @@ export const GYMNAST_SELECT = `
     competes_vault, competes_bars, competes_beam, competes_floor, is_all_around,
     vault_avg, bars_avg, beam_avg, floor_avg, season_average,
     vault_nqs, bars_nqs, beam_nqs, floor_nqs, aa_nqs,
-    injury_status, injury_note,
+    injury_status, injury_note, active,
     ncaa_teams!inner ( id, slug, name, short_name, conference, primary_color, division, logo_url )
 `;
 
@@ -350,6 +352,7 @@ export function toGymnast(g: any): Gymnast {
         seasonAverage: g.season_average,
         injuryStatus: g.injury_status,
         injuryNote: g.injury_note,
+        leftSchool: g.active === false,
         team: toNcaaTeam(g.ncaa_teams)
     };
 }

@@ -368,6 +368,7 @@ export function LeagueInfo() {
                                 You can ask the league host to swap a gymnast for someone from the draft pool
                                 {choice === 'both' ? ' for any reason once Week 1 locks' : league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
                                 The host approves each one.
+                                {league.draftStyle !== 'previously_drafted' && !spinsForTrades(league) && ' For an injured gymnast, you can ask as soon as the draft is done.'}
                                 {choice === 'both' && ' An approved swap happens right away, before any waiver wire trade for the same gymnast.'}
                             </Rule>
                         )}

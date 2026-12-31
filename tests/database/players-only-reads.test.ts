@@ -59,6 +59,7 @@ it('can be undone', async () => {
     const fns = () => t.value(`select string_agg(pg_get_functiondef(p.oid), '') from pg_proc p where proname in ('live_draft_sync', 'waiver_base_order')`);
     expect(await fns()).toContain('may_read_leagues');
     // Newest first.
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270509_injury_requests_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270507_same_school_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270417_drafted_elsewhere_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270328_partner_swaps_UNDO.sql', import.meta.url), 'utf8'));

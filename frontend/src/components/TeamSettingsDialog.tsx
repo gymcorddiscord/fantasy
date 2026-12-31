@@ -83,7 +83,7 @@ export function TeamSettingsDialog({
             >
                 <Text>
                     This removes {membership.teamName} from {membership.league.name} and puts every gymnast on your roster back in the draft
-                    pool. You can't undo it.{hosts ? ' You\'ll still be the league host, so the league stays on your list.' : ' If you leave after Week 1 locks, you can only rejoin if your league host lets you.'}
+                    pool. You can't undo it.{hosts ? ' You\'ll still be the league host, so the league stays on your list.' : ` If you leave after ${membership.league.draftStyle === 'previously_drafted' ? 'Week 1 locks' : 'the draft'}, you can only rejoin if your league host lets you.`}
                 </Text>
                 {leaveError && <p className="tr-error" role="alert">{leaveError}</p>}
             </Dialog>
