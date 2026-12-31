@@ -139,6 +139,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.300', date: '2026-12-31', fixes: [
         'In slow wheelie drafts, you now see the wheel turn when someone else spins, up to 30 seconds later. Most of those spins didn\u2019t show.'
     ] },
+    { version: 'v0.3.299', date: '2026-12-31', fixes: [
+        'If a trade no longer fits your league\u2019s rules when waivers run, only that trade ends. It used to stop waivers for the whole league.'
+    ] },
+    { version: 'v0.3.298', date: '2026-12-31', fixes: [
+        'Roster rules, like the lineup lock, now also count when a gymnast is added at the same moment a team drops her.'
+    ] },
     { version: 'v0.3.297', date: '2026-12-30', changes: [
         'If your slow draft league has no Discord channel yet, the message about it now has the button to make one.'
     ], designFixes: [
