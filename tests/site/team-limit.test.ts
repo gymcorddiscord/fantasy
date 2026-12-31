@@ -161,6 +161,32 @@ test('the Draft tab of a one-team league doesn’t ask for players', async ({ vi
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
 });
 
+test('a league for one never looks for players, also when its host isn’t playing', async ({ visit, db }) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', draft_order: 'snake', max_teams: 1, autodraft_start_at: '2027-01-05T20:00:00Z' });
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    const card = page.getByText('Looking for players?');
+    const open = async (limit: number | null, playing: boolean, where: string) => {
+        await db.query('update leagues set max_teams = $2 where id = $1', [league.id, limit]);
+        await db.query('update league_members set is_playing = $2 where id = $1', [league.host.id, playing]);
+        await page.goto('/fantasy/favicon.png');
+        await page.goto(`/fantasy/#/leagues/${league.host.id}${where}`);
+    };
+    for (const where of ['', '/info']) {
+        for (const playing of [true, false]) {
+            for (const limit of [2, null]) {
+                await open(limit, playing, where);
+                await expect(card).toBeVisible();
+            }
+            await open(1, playing, where);
+            await expect(where ? page.getByRole('region', { name: 'League at a glance' }) : page.getByRole('region', { name: 'Live draft' })).toBeVisible();
+            await page.waitForTimeout(800);
+            await expect(card).toHaveCount(0);
+            await expect(page.getByRole('button', { name: 'Preview my Discord post' })).toHaveCount(0);
+        }
+    }
+});
+
 test('a slow draft stays at two teams or more', async ({ visit, db }) => {
     const page = await visit('/join', await addPlayer(db, 'Host'));
     await page.getByRole('button', { name: 'Start a league' }).click();
