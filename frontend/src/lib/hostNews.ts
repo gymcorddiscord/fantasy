@@ -20,7 +20,7 @@ export const HOST_NEWS: { date: string; sections: NewsSection<Place>[] } = {
         {
             title: 'New kinds of drafts',
             items: [
-                { title: 'Wheelie drafts.', text: 'Players spin a wheel for a school or a gymnast. Bad pick? Blame the wheel.', show: 'wheel' },
+                { title: 'Wheelie drafts.', text: 'Players spin a wheel for a theme, a school or a gymnast. Bad pick? Blame the wheel.', show: 'wheel' },
                 { title: 'Alias leagues.', text: 'Players draft names (e.g. Pokemon, ice skaters, female basketball players), then find out which gymnasts they got when the draft ends.', show: 'alias' },
                 { title: 'Theme rounds.', text: 'Each round has its own theme, like all freshmen. You choose them, or a wheel does.', show: 'themes' },
                 { title: 'Every team has one of each.', text: 'You choose the list, like a senior and a transfer, to draft in any round.', show: 'each' },
