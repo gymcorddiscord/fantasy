@@ -1,4 +1,5 @@
 import { Component, ComponentType, lazy, ReactNode } from 'react';
+import { getFreshPage } from './freshPage';
 import { reportCrash } from './reportCrash';
 
 /**
@@ -6,7 +7,7 @@ import { reportCrash } from './reportCrash';
  * on a phone doesn't mean downloading every page up front.
  *
  * Each release renames the page files. A tab left open across a release asks
- * for a file that is gone, so the first failure reloads the site once to pick
+ * for a file that is gone, so the first failure gets a fresh page once to pick
  * up the new version. A second failure in a row (offline, say) is reported.
  */
 export function lazyPage<K extends string, P = object>(load: () => Promise<Record<K, ComponentType<NoInfer<P>>>>, name: K) {
@@ -15,10 +16,9 @@ export function lazyPage<K extends string, P = object>(load: () => Promise<Recor
         try {
             return await get();
         } catch (e) {
-            // Noted on the history entry, which survives the reload.
+            // Noted on the history entry when the fresh page starts (tidyFreshPage).
             if (window.history.state?.reloadedForUpdate || !navigator.onLine) throw e;
-            window.history.replaceState({ ...window.history.state, reloadedForUpdate: true }, '');
-            window.location.reload();
+            getFreshPage();
             return new Promise<never>(() => {}); // keep the loader up until the reload
         }
     });
