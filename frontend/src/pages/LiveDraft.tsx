@@ -60,6 +60,7 @@ import { RoundsSheet, ThemeLine } from '../components/DraftRounds';
 import { gymnastItem, MiniWheel, schoolItem, SpinWheel, themeItem, WatchWheel } from '../components/SpinWheel';
 import { fitRounds, listless, openTo, ownRows, roundName, roundOf, rowsLeft, themeAt, themesBy, unspun, useRoundInfo, useRounds, wheelAt, type Round, type ThemesBy } from '../lib/roundThemes';
 import { TurnTimeDialog } from '../components/SlowDraftTime';
+import { DotsMenu } from '../components/DotsMenu';
 import { SpecLinkDialog, WATCHED_NOTE } from '../components/SpecLink';
 import { Switch } from '../components/Switch';
 import { EventAverages } from '../components/EventAverages';
@@ -563,7 +564,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     /** Something that affects everyone, waiting for a second tap at the bottom of the screen. */
-    const [ask, setAsk] = useState<{ kind: 'undo' | 'pause' | 'cancel' } | { kind: 'clear' | 'dropPaste'; go: () => void } | null>(null);
+    const [ask, setAsk] = useState<{ kind: 'undo' | 'cancel' } | { kind: 'clear' | 'dropPaste'; go: () => void } | null>(null);
     /** Working on your draft list before the draft starts. */
     const [prepping, setPrepping] = useState(false);
     /** The host's spec link pop-up. */
@@ -669,7 +670,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }, [selected, taken]);
 
     // What you were asked about may be out of date once someone picks or the draft pauses. Pausing still makes sense after a pick.
-    useEffect(() => setAsk((a) => (a?.kind === 'clear' || a?.kind === 'dropPaste' || (a?.kind === 'pause' && !paused) ? a : null)), [n, paused]);
+    useEffect(() => setAsk((a) => (a?.kind === 'clear' || a?.kind === 'dropPaste' ? a : null)), [n, paused]);
 
     // Only one thing at a time fits at the bottom of the screen.
     useEffect(() => {
@@ -1083,7 +1084,6 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             yes: 'Undo the pick',
             go: draft.undo
         },
-        pause: { title: 'Pause the draft?', text: 'It stops for everyone until you tap Resume.', no: 'Keep going', yes: 'Pause', go: draft.pause },
         cancel: {
             title: 'Cancel this draft?',
             text: `${n === 0 ? 'Everyone goes back to waiting for the start.' : `${n === 1 ? 'The 1 pick gets' : `All ${n} picks get`} thrown out, and you can’t undo this.`} Draft lists and the draft order stay the same. The whole league will see that you canceled.`,
@@ -1337,47 +1337,41 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         </>
     );
 
+    /**
+     * What you can do besides picking. Words on a computer. On phones they're in the ••• menu, with what the host needs in a
+     * hurry first, so nobody pauses the draft or undoes a pick by accident.
+     */
+    type Tool = { label: string; /** In the menu, which has room for it. */ long?: string; title?: string; icon: ReactNode; disabled?: boolean; onSelect: () => void };
+    const extras: Tool[] = [];
+    if (playing) extras.push({ label: sound.on ? 'Mute sound' : 'Turn on sound', icon: <DraftIcon name={sound.on ? 'soundOn' : 'soundOff'} size={18} />, onSelect: sound.toggle });
+    if (isHost && membership && draft.watched !== undefined) extras.push({ label: 'Spec link', long: draft.watched ? 'Spec link' : 'Get a spec link', title: 'Let others watch', icon: <DraftIcon name="eye" size={18} />, onSelect: () => setSpecLink(true) });
+    if (!isHost && draft.watched) extras.push({ label: 'Who can watch?', title: WATCHED_NOTE, icon: <DraftIcon name="eye" size={18} />, onSelect: () => toast(WATCHED_NOTE) });
+    if (isHost && !prep && s.slow && s.ownSeconds !== undefined && s.finishBy != null && draft.setTurnTime) extras.push({ label: 'Time limit', long: 'Change time limit', title: 'Change the time for each pick', icon: <ClockIcon size={18} />, onSelect: () => setChangingTime(true) });
+    const control: Tool[] = [];
+    // Whoever opened the menu to pause meant to, and Resume is one tap, so it doesn't ask.
+    // On phones it stays in its place while the draft is paused, so Undo never moves there.
+    if (isHost && !prep && (phone || !paused)) control.push({ label: 'Pause', long: 'Pause draft', title: 'Pause the draft', icon: <PauseIcon size={18} />, disabled: busy || paused, onSelect: draft.pause });
+    if (isHost && !prep && (n > 0 ? lastWheel : wheel) !== 'gymnast') control.push({ label: 'Undo last pick', icon: <DraftIcon name="undo" size={18} />, disabled: busy || n === 0, onSelect: () => askFirst({ kind: 'undo' }) });
+    const tools = phone ? [...control, ...extras] : [...extras, ...control];
+
     return (
         <main className={`page ld ld--room${selected || ask ? ' ld--picking' : ''}`}>
             <div className="ld-bar">
                 {back}
                 <div className="ld-tools">
-                    {playing && (
-                        <button type="button" className="tr-text-btn ld-tool" aria-label={sound.on ? 'Mute sound' : 'Turn on sound'} onClick={sound.toggle}>
-                            <DraftIcon name={sound.on ? 'soundOn' : 'soundOff'} size={18} />
-                            <span>{sound.on ? 'Mute sound' : 'Turn on sound'}</span>
-                        </button>
+                    {/* Without the sound you can miss your turn, so on phones you can see that it's off without opening the menu. Nothing to tap here. */}
+                    {phone && playing && !sound.on && (
+                        <span className="ld-soundoff" role="img" aria-label="Sound is off">
+                            <DraftIcon name="soundOff" size={18} />
+                        </span>
                     )}
-                    {isHost && membership && draft.watched !== undefined && (
-                        <button type="button" className="tr-text-btn ld-tool" aria-label="Spec link" title="Let others watch" onClick={() => setSpecLink(true)}>
-                            <DraftIcon name="eye" size={18} />
-                            <span>Spec link</span>
-                        </button>
-                    )}
-                    {!isHost && draft.watched && (
-                        <button type="button" className="tr-text-btn ld-tool" aria-label="This draft can be watched" title={WATCHED_NOTE} onClick={() => toast(WATCHED_NOTE)}>
-                            <DraftIcon name="eye" size={18} />
-                            <span>Can be watched</span>
-                        </button>
-                    )}
-                    {isHost && !prep && s.slow && s.ownSeconds !== undefined && s.finishBy != null && draft.setTurnTime && (
-                        <button type="button" className="tr-text-btn ld-tool" aria-label="Time limit" title="Change the time for each pick" onClick={() => setChangingTime(true)}>
-                            <ClockIcon size={18} />
-                            <span>Time limit</span>
-                        </button>
-                    )}
-                    {!paused && isHost && !prep && (
-                        <button type="button" className="tr-text-btn ld-tool" aria-label="Pause" title="Pause the draft" disabled={busy} onClick={() => (phone ? askFirst({ kind: 'pause' }) : draft.pause())}>
-                            <PauseIcon size={18} />
-                            <span>Pause</span>
-                        </button>
-                    )}
-                    {isHost && !prep && (n > 0 ? lastWheel : wheel) !== 'gymnast' && (
-                        <button type="button" className="tr-text-btn ld-tool" aria-label="Undo last pick" title="Undo last pick" disabled={busy || n === 0} onClick={() => askFirst({ kind: 'undo' })}>
-                            <DraftIcon name="undo" size={18} />
-                            <span>Undo last pick</span>
-                        </button>
-                    )}
+                    {!phone &&
+                        tools.map((t) => (
+                            <button key={t.label} type="button" className="tr-text-btn ld-tool" title={t.title} disabled={t.disabled} onClick={t.onSelect}>
+                                {t.icon}
+                                <span>{t.label}</span>
+                            </button>
+                        ))}
                     {'skipAhead' in draft && !prep && (!myTurn || s.autopick) && (
                         <button
                             type="button"
@@ -1389,6 +1383,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             <span>{phone ? 'Skip' : s.autopick || until == null ? 'Skip to the end' : 'Skip to my pick'}</span>
                         </button>
                     )}
+                    {phone && tools.length > 0 && <DotsMenu label="Draft options" items={tools.map((t) => ({ ...t, label: t.long ?? t.label }))} />}
                 </div>
             </div>
 

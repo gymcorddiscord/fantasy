@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, popupsClosed, seeTipsAgain, test } from './fixtures';
+import { draftTool, expect, fitsAcross, popupsClosed, seeTipsAgain, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -101,8 +101,9 @@ test('your draft list works from the waiting page to your pick', async ({ visit,
     await expect.poll(picks).toBe(1);
 
     // Undo asks first, and only the host can do it.
-    await expect(jo.getByRole('button', { name: 'Undo last pick' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Undo last pick' }).click();
+    await expect(await draftTool(jo, 'Mute sound')).toBeVisible();
+    for (const role of ['button', 'menuitem'] as const) await expect(jo.getByRole(role, { name: /Undo last pick|^Pause/ })).toHaveCount(0);
+    await (await draftTool(page, 'Undo last pick')).click();
     await page.getByRole('button', { name: 'Keep the pick' }).click();
     expect(await picks()).toBe(1);
     await page.locator('.tr-fa .tr-g__name').first().click();
@@ -112,7 +113,7 @@ test('your draft list works from the waiting page to your pick', async ({ visit,
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(await picks()).toBe(1);
-    await page.getByRole('button', { name: 'Undo last pick' }).click();
+    await (await draftTool(page, 'Undo last pick')).click();
     await page.getByRole('button', { name: 'Undo the pick' }).click();
     await expect.poll(picks).toBe(0);
 });
@@ -126,7 +127,8 @@ test('a host without a team runs the draft but picks for nobody', async ({ visit
     await page.getByRole('button', { name: 'Start draft' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Undo last pick' })).toBeVisible();
+    await expect(await draftTool(page, 'Undo last pick')).toBeVisible();
+    await page.keyboard.press('Escape');
     // A tap anywhere on a row shows her stats, and nothing there picks her.
     await page.locator('.tr-fa .tr-pick__hit').first().click();
     await expect(page.getByRole('dialog')).toBeVisible();

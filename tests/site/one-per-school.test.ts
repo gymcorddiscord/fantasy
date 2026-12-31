@@ -1,5 +1,5 @@
 import { addGymnasts, addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
-import { expect, fitsAcross, test } from './fixtures';
+import { draftTool, expect, fitsAcross, test } from './fixtures';
 
 // Made-up data: 10 schools of 30. Gymnasts 1, 11, 21... are from the same school.
 const SHOTS = process.env.SHOTS;
@@ -74,7 +74,7 @@ test.describe('before the season', () => {
         const clock = page.getByRole('region', { name: 'On the clock' });
         await expect(clock).toContainText(other);
         for (let i = 0; i < 2; i++) {
-            await page.getByRole('button', { name: 'Undo last pick' }).click();
+            await (await draftTool(page, 'Undo last pick')).click();
             await page.getByRole('button', { name: 'Undo the pick' }).click();
             await expect.poll(async () => (await db.query('select count(*)::int as n from live_draft_picks where league_id = $1', [league.id])).rows[0].n).toBe(1 - i);
             // The page has to catch up, or its news of the first undo closes the second question.

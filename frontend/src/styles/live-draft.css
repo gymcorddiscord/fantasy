@@ -84,6 +84,9 @@
 .ld-tools { display: flex; flex: none; gap: 4px; }
 .ld .ld-tool { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; color: var(--text-secondary); }
 .ld .ld-tool--word { color: var(--text-primary); }
+.ld-soundoff { display: grid; place-items: center; width: 32px; color: var(--text-tertiary); }
+/* Over the clock, which stays in view as you scroll. */
+.ld-tools .lu-menu { z-index: 22; }
 .ld-tool svg, .ld-tabs svg { flex: none; }
 .ld-tabs { display: flex; gap: 6px; }
 .ld-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; flex: 1; min-height: 40px; min-width: 0; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-pill); background: var(--bg-2); color: var(--text-secondary); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
@@ -309,11 +312,8 @@
     .ld-hero .gds-button { align-self: stretch; }
     .ld-mark { margin-bottom: -10px; }
     .ld-bar { gap: 4px; min-height: 40px; margin: -4px 0 -6px; }
-    /* The icon says it, and there's no room for the words. */
-    .ld-tools { gap: 0; margin-right: -8px; }
-    .ld-tool { min-width: 42px; }
-    .ld-tool:not(.ld-tool--word) span { display: none; }
-    .ld-tool:not(.ld-tool--word) svg { width: 20px; height: 20px; }
+    .ld-tools { gap: 4px; }
+    .ld-tool { min-width: 44px; min-height: 44px; }
     .ld-top { padding: 10px 12px; gap: 8px; }
     .ld-tabs { gap: 5px; }
     /* One quiet line, so it doesn't look like more tabs. */

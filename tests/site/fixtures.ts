@@ -117,3 +117,12 @@ export async function joinLeague(page: Page) {
     await page.evaluate(() => document.querySelector('.join-end')?.scrollIntoView({ block: 'center' }));
     await join.click();
 }
+
+/** A button at the top of the draft room. On phones it's in the ••• menu, which this opens. */
+export async function draftTool(page: Page, name: string | RegExp) {
+    const menu = page.getByRole('button', { name: 'Draft options' });
+    await expect(page.locator('.ld-tools')).toBeVisible();
+    if (!(await menu.isVisible())) return page.locator('.ld-tools').getByRole('button', { name });
+    if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+    return page.getByRole('menuitem', { name });
+}
