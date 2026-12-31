@@ -34,6 +34,18 @@ export function DraftThemesField({ value, onChange, wheel, spun, alert, children
     );
 }
 
+/** In League settings, for leagues with no wheel or a wheel for schools or gymnasts. */
+export type ThemeWheel = 'none' | 'spun' | 'own';
+export function ThemeWheelField({ value, onChange, blocked }: { value: ThemeWheel; onChange: (v: ThemeWheel) => void; /** There's a wheel for schools or gymnasts already. */ blocked: boolean }) {
+    return (
+        <div className="pool-limit pl" role="radiogroup" aria-label="Theme wheel">
+            <Radio name="theme-wheel" label="No theme wheel" on={value === 'none'} onChange={() => onChange('none')} />
+            <Radio name="theme-wheel" label={WHEEL_PICKS} note={WHO_SPINS} on={value === 'spun'} onChange={() => onChange('spun')} />
+            <Radio name="theme-wheel" label="Spin for a theme on every turn" note={blocked ? 'Doesn’t work with a wheel for schools or gymnasts' : 'Every team gets each theme once, in its own random order'} on={value === 'own'} disabled={blocked && value !== 'own'} onChange={() => onChange('own')} />
+        </div>
+    );
+}
+
 /** On the page about how players pick, because it goes with picking anyone and with both wheels. */
 export function SpinThemes({ on, wheel, next, where, onChange }: { on: boolean; /** The wheel for schools or gymnasts, if there is one. */ wheel?: Wheel | null; /** Where to pick the themes, once it's on. */ next?: string | false; /** Where Draft themes is. */ where: string; onChange: (on: boolean) => void }) {
     return (

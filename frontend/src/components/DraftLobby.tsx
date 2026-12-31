@@ -11,7 +11,7 @@ import { turnShort } from '../lib/slowDraft';
 import { DraftIcon } from './DraftIcons';
 import { PickTimeToggle } from './PickTimeToggle';
 import { SlowTimeField, type SlowTime } from './SlowDraftWaiting';
-import { LEAVE_OUT, WHEEL_OPTIONS, WHEEL_RULE, WHEEL_SHORT, type Wheel } from '../lib/wheel';
+import { LEAVE_OUT, OWN_THEME, OWN_THEME_SHORT, WHEEL_OPTIONS, WHEEL_RULE, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { Switch } from './Switch';
 import { TeamBadge } from './TeamBadge';
 
@@ -93,7 +93,12 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLim
             {isHost ? (
                 <>
                     {/* Older databases don't have wheels yet, and then the page doesn't know. */}
-                    {s.wheel !== undefined && !noWheel && (
+                    {s.themesOwn ? (
+                        <div className="ls-field">
+                            <span className="ls-label">Picking</span>
+                            <p className="tr-fine">{OWN_THEME.label}. {'Every team gets each theme once, in its own random order.'}{!draft.practice && ' Change it in League settings, under Draft.'}</p>
+                        </div>
+                    ) : s.wheel !== undefined && !noWheel && (
                         <div className="ls-field">
                             <span className="ls-label">Picking</span>
                             <Dropdown options={WHEEL_OPTIONS.map((o) => (o.value === 'none' ? o : { ...o, label: WHEEL_SHORT[o.value] }))} value={s.wheel ?? 'none'} onChange={(v) => onSettings(v === 'none' ? { wheel: null } : { wheel: v as Wheel })} />
@@ -107,7 +112,7 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLim
                             {s.wheel === 'gymnast' && s.readyOnly === false && <p className="tr-fine">Gymnasts out for the season stay off the wheel unless nobody else is left.</p>}
                         </div>
                     )}
-                    {s.themes && (
+                    {s.themes && !s.themesOwn && (
                         <div className="ls-field">
                             <span className="ls-label">Theme rounds</span>
                             <p className="tr-fine">{s.themesSpun ? `${WHEEL_PICKS}.` : `${HOST_PICKS}.`}{!draft.practice && ' Change them in League settings, under Draft.'}</p>
@@ -149,7 +154,13 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLim
                                 <dd>{WHEEL_SHORT[s.wheel]}</dd>
                             </div>
                         )}
-                        {s.themes && (
+                        {s.themesOwn && (
+                            <div>
+                                <dt>Picking</dt>
+                                <dd>{OWN_THEME_SHORT}</dd>
+                            </div>
+                        )}
+                        {s.themes && !s.themesOwn && (
                             <div>
                                 <dt>Theme rounds</dt>
                                 <dd>

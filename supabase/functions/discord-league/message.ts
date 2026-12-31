@@ -53,6 +53,8 @@ export interface LeagueState {
         themes_spun?: boolean;
         /** The league drafted somewhere else, and teams spin for new gymnasts. */
         trade_wheel?: Wheel | null;
+        /** Everyone spins for their own theme on every turn. Never with a wheel or the one above. */
+        themes_own?: boolean;
     };
     /** For a slow draft: when it ends, and the time each pick gets if every spot fills. */
     slow?: { finish_by: string; seconds: number } | null;
@@ -159,7 +161,8 @@ function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED, named = 
 /** What theme rounds are, in the same words as the site (frontend/src/lib/roundThemes.ts). */
 export const ROUNDS_RULE = {
     set: 'The league host picks a theme for each round, and everyone gets a gymnast who fits it.',
-    spun: "A wheel picks each round's theme, and everyone gets a gymnast who fits it. Each round starts with a different person, and that person spins the theme."
+    spun: "A wheel picks each round's theme, and everyone gets a gymnast who fits it. Each round starts with a different person, and that person spins the theme.",
+    own: 'On every turn, you spin a wheel for a theme and pick someone who fits it. Every team gets each theme once, in its own random order.'
 };
 /** How many of the themes a post names. */
 const THEMES_NAMED = 6;
@@ -167,6 +170,7 @@ function themesText(league: LeagueState['league'], named: number): string {
     const names = (league.round_themes ?? []).flatMap((r) => (r.t ? plain(r.n, 40) : []));
     if (names.length === 0) return '';
     const shown = names.slice(0, named).join(', ') + (names.length > named ? ` and ${names.length - named} more` : '');
+    if (league.themes_own) return named > 0 ? `**Themes on the wheel:** ${shown}.` : '';
     return `**Theme rounds:** ${league.themes_spun ? ROUNDS_RULE.spun : ROUNDS_RULE.set}${named > 0 ? ` The themes: ${shown}.` : ''}`;
 }
 
@@ -186,7 +190,7 @@ export const missedTurn = (wheel?: Wheel | null) =>
 /** Leads the title of the post, so people scrolling by see it first. */
 function draftType({ league, discord }: LeagueState): string {
     if (discord.already_drafted) return 'Already drafted';
-    if (league.draft_wheel) return `${league.slow_draft ? 'Slow' : 'Live'} wheelie draft`;
+    if (league.draft_wheel || league.themes_own) return `${league.slow_draft ? 'Slow' : 'Live'} wheelie draft`;
     if (league.slow_draft) return 'Slow draft';
     return { live: 'Live draft', autodraft: 'Autodraft', previously_drafted: 'Google Sheet draft' }[league.draft_style];
 }
@@ -198,8 +202,9 @@ function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: bo
     }
     const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}${league.random_draft_order ? ', teams in random order' : ''}` : '';
     const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : league.start_when_full ? '30 minutes after the last spot is taken' : 'Draft time not set yet.';
-    const wheel = league.draft_wheel;
-    const rule = wheel ? ` ${WHEEL_RULE[wheel]}${wheel === 'gymnast' && league.wheel_ready_only ? ` ${WHEEL_LEAVES_OUT}` : ''}` : '';
+    // Spinning for a theme works like a school wheel: spin, then pick someone.
+    const wheel = league.themes_own ? 'school' : league.draft_wheel;
+    const rule = league.themes_own ? ` ${ROUNDS_RULE.own}` : wheel ? ` ${WHEEL_RULE[wheel]}${wheel === 'gymnast' && league.wheel_ready_only ? ` ${WHEEL_LEAVES_OUT}` : ''}` : '';
     if (league.slow_draft && slow) {
         return `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${SLOW_DRAFT.replace(missedTurn(), missedTurn(wheel)).replace('12 hours', turnLength(league.slow_seconds ?? 43200))}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. ${league.slow_seconds ? 'Pick as fast as you can, so the league finishes on time. The site makes any picks that are left at the deadline.' : 'When people pick quickly, the limit goes up for later picks.'} The clock runs day and night.`;
     }
@@ -332,7 +337,7 @@ export const RULES_LINE = "Here are the league's rules.";
 export function spotsMessage(s: LeagueState, joinUrl: string) {
     const at = Math.floor(new Date(s.discord.spots_for!).getTime() / 1000);
     const left = s.league.max_teams - s.teams;
-    const draft = s.league.draft_wheel ? `${s.league.slow_draft ? 'slow' : 'live'} wheelie draft` : s.league.slow_draft ? 'slow draft' : { live: 'live draft', autodraft: 'autodraft', previously_drafted: 'draft' }[s.league.draft_style];
+    const draft = s.league.draft_wheel || s.league.themes_own ? `${s.league.slow_draft ? 'slow' : 'live'} wheelie draft` : s.league.slow_draft ? 'slow draft' : { live: 'live draft', autodraft: 'autodraft', previously_drafted: 'draft' }[s.league.draft_style];
     return {
         content: `Beep boop, this is an automated message. ${left} ${left === 1 ? 'spot' : 'spots'} left in **${plain(s.league.name, 100)}**. The ${draft} starts <t:${at}:R>.`,
         components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Join league', url: joinUrl }] }],
@@ -367,7 +372,7 @@ export function joinedMessages(people: { discord_id: string; team: string | null
 /** To the host, in the league's own channel, when the last spot is taken. Discord keeps the time left up to date. */
 export function fullMessage({ league, discord, host_discord_id: host }: LeagueState) {
     const at = league.draft_style === 'previously_drafted' ? discord.draft_at : league.autodraft_start_at;
-    const draft = league.draft_wheel ? `The ${league.slow_draft ? 'slow' : 'live'} wheelie draft` : league.slow_draft ? 'The slow draft' : { live: 'The live draft', autodraft: 'The autodraft', previously_drafted: 'Your draft' }[league.draft_style];
+    const draft = league.draft_wheel || league.themes_own ? `The ${league.slow_draft ? 'slow' : 'live'} wheelie draft` : league.slow_draft ? 'The slow draft' : { live: 'The live draft', autodraft: 'The autodraft', previously_drafted: 'Your draft' }[league.draft_style];
     return {
         content: `<@${host}> Beep boop, this is an automated message. FYI, the league is now full and the announcement post has been taken down.${at ? ` ${draft} starts ${timeText(at)}.` : league.start_when_full ? ` ${draft} starts in about 30 minutes.` : ''}`,
         allowed_mentions: { parse: [], users: [host] },
@@ -403,6 +408,7 @@ export interface DraftReminder {
     league_name: string;
     draft_style?: string;
     wheel?: Wheel | null;
+    themes_own?: boolean;
     test: boolean;
     channel_id: string;
     guild_id: string | null;
@@ -416,13 +422,14 @@ export interface DraftReminder {
 }
 
 /** A gymnast wheel needs no draft list. On a school wheel, one with lots of schools helps most. */
-function wheelReminder(wheel: Wheel, slow: boolean, name: string, draftAt: string): string {
+function wheelReminder(wheel: Wheel | 'theme', slow: boolean, name: string, draftAt: string): string {
     const at = Math.floor(new Date(draftAt).getTime() / 1000);
-    const list = wheel === 'school' ? ' Before it starts, add your favorites from lots of schools to your draft list.' : '';
-    const missed = wheel === 'school' ? 'the site spins for you and takes the top gymnast on your list from that school' : 'the site spins for you';
+    const rule = wheel === 'theme' ? ROUNDS_RULE.own : WHEEL_RULE[wheel];
+    const list = wheel === 'theme' ? ' Before it starts, add your favorites for each theme to your draft list.' : wheel === 'school' ? ' Before it starts, add your favorites from lots of schools to your draft list.' : '';
+    const missed = wheel === 'theme' ? 'the site spins for you and takes the top gymnast on your list who fits' : wheel === 'school' ? 'the site spins for you and takes the top gymnast on your list from that school' : 'the site spins for you';
     return slow
-        ? `The ${name} slow wheelie draft starts ${timeText(draftAt)}. ${WHEEL_RULE[wheel]}${list} You don't need to be online when it starts. The bot tags you here when it's your turn, with a link to the wheel. If you run out of time, ${missed}.`
-        : `The ${name} live wheelie draft is set for <t:${at}:t> (<t:${at}:R>). ${WHEEL_RULE[wheel]}${list} If you aren't online or run out of time, ${missed}.`;
+        ? `The ${name} slow wheelie draft starts ${timeText(draftAt)}. ${rule}${list} You don't need to be online when it starts. The bot tags you here when it's your turn, with a link to the wheel. If you run out of time, ${missed}.`
+        : `The ${name} live wheelie draft is set for <t:${at}:t> (<t:${at}:R>). ${rule}${list} If you aren't online or run out of time, ${missed}.`;
 }
 
 /** In a league's own channel, shortly before its live draft or autodraft. The button opens each person's Draft tab, where their draft list is. */
@@ -431,8 +438,8 @@ export function draftReminder(r: DraftReminder, leagueUrl: string, emoji: string
     const name = plain(r.league_name, 100);
     const what = r.draft_style === 'autodraft'
         ? `The ${name} autodraft is set for ${timeText(r.draft_at!)}. Before then, add the gymnasts you want to your draft list, with your favorites at the top. You don't need to be online for the draft. The site drafts your team from your list, and if your list runs out, it picks for you.`
-        : r.wheel
-        ? wheelReminder(r.wheel, r.draft_style === 'slow', name, r.draft_at!)
+        : r.wheel || r.themes_own
+        ? wheelReminder(r.themes_own ? 'theme' : r.wheel!, r.draft_style === 'slow', name, r.draft_at!)
         : r.draft_style === 'slow'
         ? `The ${name} slow draft starts ${timeText(r.draft_at!)}. Before then, add the gymnasts you want to your draft list, with your favorites at the top. You don't need to be online when it starts. The bot tags you here when it's your turn, with a link to the draft room. If you run out of time on a pick, the site takes the top one left on your list.`
         : `The ${name} live draft is set for <t:${at}:t> (<t:${at}:R>). You can add your top picks to your draft list before the draft starts to help you make a decision during the live draft. If you aren't online or run out of time on a pick, the site takes the top one left on your list.`;
@@ -483,6 +490,8 @@ export interface TurnState {
     theme?: string | null;
     /** Whoever is up spins for the round's theme first. */
     spin_theme?: boolean;
+    /** Everyone spins for their own theme on every turn. Then `theme` is the one of whoever is up. */
+    own_themes?: boolean;
     /** Picks made so far. */
     n: number;
     total: number;
@@ -505,12 +514,23 @@ export interface TurnState {
     again: boolean;
     /** The person who's up has a draft list. */
     has_list: boolean;
-    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null; wheel?: Wheel | null; /** The round's theme, for the first pick of a round when a wheel picks the themes. */ spun_theme?: { round: number; name: string } | null }[];
+    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null; wheel?: Wheel | null; /** The round's theme, for the first pick of a round when a wheel picks the themes. */ spun_theme?: { round: number; name: string } | null; /** Which pick, counting from 0. */ n?: number; /** Their own theme, where everyone spins for one. */ theme?: string | null }[];
 }
 
 /** Shows as their name. Only the person who is up gets a ping (allowed_mentions below). */
 const who = (p: Person | null) => (p?.discord_id ? `<@${p.discord_id}>` : plain(p?.name, 80) || 'A player');
 const PICKS_SHOWN = 10;
+
+/** Where everyone spins for their own theme. Nobody spins for a team's last one, because it's the only one left. */
+function ownThemeLine(p: TurnState['picks'][number], last: boolean): string {
+    const gymnast = plain(p.gymnast, 80);
+    const theme = plain(p.theme, 40) || 'Anyone';
+    const did = `${last ? `Their last theme was ${theme}` : `The wheel landed on ${theme}`}, and the site picked ${gymnast} ${p.from_list ? 'from their draft list' : 'for them'}.`;
+    if (p.away) return `${who(p.by)} has been away for a few turns. ${did} Autopick is on now, and they can turn it off in the draft room anytime.`;
+    if (p.timed_out) return `${who(p.by)} ran out of time. ${did}`;
+    if (p.auto) return `${who(p.by)} is on autopick. ${did}`;
+    return `${who(p.by)} ${last ? `had ${theme} left` : `spun ${theme}`} and picked ${gymnast}.`;
+}
 
 /** The same for a wheelie draft, with the spin in it. */
 function wheelLine(p: TurnState['picks'][number], wheel: Wheel): string {
@@ -585,7 +605,8 @@ function paceMessage(t: TurnState, p: NonNullable<TurnState['pace']>, now: numbe
 export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
     const room = `[draft room](<${draftUrl}>)`;
     const hidden = t.picks.length - PICKS_SHOWN;
-    const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...t.picks.slice(0, Math.max(0, hidden)).flatMap((p) => (p.spun_theme ? themeLine(p, p.spun_theme) : [])), ...pickLines(t.picks.slice(-PICKS_SHOWN), t.wheel)];
+    const lines = (picks: TurnState['picks']) => (t.own_themes ? picks.slice(-PICKS_SHOWN).map((p) => ownThemeLine(p, (p.n ?? 0) >= t.total - t.teams)) : pickLines(picks.slice(-PICKS_SHOWN), t.wheel));
+    const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...t.picks.slice(0, Math.max(0, hidden)).flatMap((p) => (p.spun_theme ? themeLine(p, p.spun_theme) : [])), ...lines(t.picks)];
     if (t.kind === 'pace' && t.pace) return { content: paceMessage(t, t.pace, now), allowed_mentions: { parse: [] } };
     const madeBySite = t.picks.filter((p) => p.auto || p.timed_out).length;
     if (t.kind === 'done' && t.over_deadline && madeBySite > 0) {
@@ -593,7 +614,7 @@ export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
         const own = t.picks.filter((p) => !p.auto && !p.timed_out);
         return {
             content: [
-                ...pickLines(own.slice(-PICKS_SHOWN), t.wheel),
+                ...lines(own),
                 `Time's up, so the site made ${madeBySite === 1 ? 'the last pick' : `the last ${madeBySite} picks${t.wheel === 'gymnast' ? '' : ', from your draft lists where it could'}`}. The draft is done! Thanks for drafting, everyone. See all the teams here: ${room}`
             ].join('\n'),
             allowed_mentions: { parse: [] }
@@ -607,14 +628,14 @@ export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
     const by = `<t:${Math.floor(ends / 1000)}:${easternDay(ends) === easternDay(now) ? 't' : 'f'}>`;
     // They may have spun already, before the reminder or an undone pick.
     const spunAlready = t.wheel === 'school' && (t.undone || t.kind === 'reminder');
-    const choose = `${t.spin_theme ? 'Spin the wheel for the theme' : spunAlready ? 'Take your turn' : t.wheel ? 'Spin the wheel' : 'Choose your gymnast'} here: ${room}`;
-    const time = `${t.theme ? `The theme of round ${Math.floor(t.n / t.teams) + 1} is ${plain(t.theme, 40)}. ` : ''}You have until ${by}.`;
-    const twice = t.again ? ` You get two ${t.wheel ? 'turns' : 'picks'} in a row.` : '';
+    const choose = `${t.spin_theme ? (t.own_themes ? 'Spin the wheel' : 'Spin the wheel for the theme') : spunAlready ? 'Take your turn' : t.wheel ? 'Spin the wheel' : 'Choose your gymnast'} here: ${room}`;
+    const time = `${t.own_themes ? (t.spin_theme ? '' : `${t.n >= t.total - t.teams ? 'Your last theme is' : 'You spun'} ${plain(t.theme, 40) || 'Anyone'}. `) : t.theme ? `The theme of round ${Math.floor(t.n / t.teams) + 1} is ${plain(t.theme, 40)}. ` : ''}You have until ${by}.`;
+    const twice = t.again ? ` You get two ${t.wheel || t.own_themes ? 'turns' : 'picks'} in a row.` : '';
     const last = t.picks[t.picks.length - 1];
     // The site picked for them, and they have the next pick too.
     const same = last?.by?.discord_id != null && last.by.discord_id === t.up?.discord_id;
     const news =
-        t.kind === 'reminder' ? `Gentle nudge ${who(t.up)}, it's still your turn. ${choose} The site will ${t.wheel === 'gymnast' ? 'spin for you' : t.wheel ? 'finish your turn for you' : t.has_list ? 'pick from your draft list' : 'pick for you'} if you don't ${t.wheel === 'gymnast' ? 'spin' : 'pick'} before ${by}`
+        t.kind === 'reminder' ? `Gentle nudge ${who(t.up)}, it's still your turn. ${choose} The site will ${t.wheel === 'gymnast' ? 'spin for you' : t.wheel || t.own_themes ? 'finish your turn for you' : t.has_list ? 'pick from your draft list' : 'pick for you'} if you don't ${t.wheel === 'gymnast' ? 'spin' : 'pick'} before ${by}`
         : t.started && !last ? `The slow draft is starting on Gymcord Fantasy! ${who(t.up)}, you're up first.${twice} ${choose} ${time}`
         : t.undone ? `The league host took back the last pick. ${who(t.up)}, you're up again.${twice} ${choose} ${time}`
         : `${t.started ? 'The slow draft is starting on Gymcord Fantasy!\n' : ''}${picks.join('\n')}${picks.length === 1 ? ' ' : '\n'}${who(t.up)}, you're up ${same ? 'again' : 'next'}.${twice} ${choose} ${time}`;

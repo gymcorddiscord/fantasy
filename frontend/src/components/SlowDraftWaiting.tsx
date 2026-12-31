@@ -10,6 +10,7 @@ import { useNow } from '../lib/useNow';
 import type { DraftControls } from '../lib/useSharedDraft';
 import type { Wheel } from '../lib/wheel';
 import { Dialog } from './Dialog';
+import type { ThemesBy } from '../lib/roundThemes';
 import { GuideActions, ThemeStep, WheelStep } from './WheelGuide';
 import { DiscordChannelNote } from './DiscordChannelNote';
 import { DraftIcon } from './DraftIcons';
@@ -159,7 +160,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
 }
 
 /** Shown once per person, and again from "How it works". */
-export function SlowDraftGuide({ aliases, wheel, mixed, readyOnly, spun, title, startAt, seconds, own, onMakeList, onClose }: { title: string; /** Players draft aliases. */ aliases: boolean; startAt: Date | null; seconds: number; /** The host chose it, so it stays the same. */ own: boolean; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Whether a wheel picks the themes. Null without theme rounds. */ spun: boolean | null; onMakeList: () => void; onClose: () => void }) {
+export function SlowDraftGuide({ aliases, wheel, mixed, readyOnly, themesBy, title, startAt, seconds, own, onMakeList, onClose }: { title: string; /** Players draft aliases. */ aliases: boolean; startAt: Date | null; seconds: number; /** The host chose it, so it stays the same. */ own: boolean; wheel?: Wheel | null; mixed?: boolean; readyOnly?: boolean; /** Who decides the themes. Null without them. */ themesBy: ThemesBy | null; onMakeList: () => void; onClose: () => void }) {
     return (
         <Dialog
             open
@@ -170,13 +171,13 @@ export function SlowDraftGuide({ aliases, wheel, mixed, readyOnly, spun, title, 
             }
         >
             <ol className="dw-guide">
-                {spun !== null && <ThemeStep spun={spun} />}
+                {themesBy && <ThemeStep by={themesBy} />}
                 {wheel && <WheelStep wheel={wheel} mixed={mixed} readyOnly={readyOnly} />}
                 {wheel !== 'gymnast' && <li>
                     <DraftIcon name="bookmark" size={24} />
                     <div>
                         <strong>Make your draft list</strong>
-                        <p>Rank the {aliases ? 'aliases' : 'gymnasts'} you want, with your favorites first. If you miss your turn, {wheel ? 'the site spins for you and picks from it' : 'the site picks from it'}.{aliases && ' You’ll find out which gymnast each one is when the draft ends.'}</p>
+                        <p>Rank the {aliases ? 'aliases' : 'gymnasts'} you want, with your favorites first. If you miss your turn, {wheel || themesBy === 'own' ? 'the site spins for you and picks from it' : 'the site picks from it'}.{aliases && ' You’ll find out which gymnast each one is when the draft ends.'}</p>
                     </div>
                 </li>}
                 <li>
@@ -189,7 +190,7 @@ export function SlowDraftGuide({ aliases, wheel, mixed, readyOnly, spun, title, 
                 <li>
                     <ClockIcon size={24} />
                     <div>
-                        <strong>{wheel ? 'Spin' : 'Pick'} before your time runs out</strong>
+                        <strong>{wheel || themesBy === 'own' ? 'Spin' : 'Pick'} before your time runs out</strong>
                         <p>You get no more than {turnLength(seconds)} for each pick{own ? '' : ' at the start of the draft. The limit can go up later'}{own ? '. The' : ', and the'} clock runs day and night.</p>
                     </div>
                 </li>

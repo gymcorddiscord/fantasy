@@ -244,10 +244,14 @@ it('the undo file puts every rule back', async () => {
     const all = () => t.value(`select jsonb_object_agg(oid::regprocedure::text, pg_get_functiondef(oid) || coalesce(proacl::text, '')) from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'`) as Promise<any>;
     await t.db.query('delete from live_drafts');
     const now = await all();
+    // It came later and changed some of the same rules.
+    const own = (x: string) => t.db.query(readFileSync(new URL(`../../db/migrations/20270501_own_themes${x}.sql`, import.meta.url), 'utf8'));
+    await own('_UNDO');
     await file('_UNDO');
     const before = await all();
     expect(Object.keys(before).filter((f) => f.startsWith('live_draft_spin('))).toEqual(['live_draft_spin(bigint,integer,integer,integer)']);
     expect(before['live_draft_hold(bigint,integer,boolean)']).toBeUndefined();
     await file('');
+    await own('');
     expect(await all()).toEqual(now);
 });

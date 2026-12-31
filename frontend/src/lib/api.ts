@@ -163,6 +163,8 @@ export interface League {
     themesSpun: boolean;
     /** The league drafted somewhere else, and teams spin for new gymnasts. Ask `tradeWheel()` in lib/tradeSpin.ts, which knows about site drafts too. */
     tradeWheel: Wheel | null;
+    /** Everyone spins for a theme of their own on every turn, and every team gets each row once. Never with the one above or a wheel. */
+    themesOwn: boolean;
     draftOrder: DraftOrder | null;
     /** The site draws which team picks first when the autodraft runs. */
     randomDraftOrder: boolean;
@@ -300,7 +302,8 @@ function toLeague(row: any, joinCode: string | null = null): League {
         everyTeam: row.every_team ?? null,
         roundThemes: row.round_themes ?? null,
         themesSpun: row.themes_spun === true,
-        tradeWheel: row.trade_wheel ?? null
+        tradeWheel: row.trade_wheel ?? null,
+        themesOwn: row.themes_own === true
     };
 }
 
@@ -395,7 +398,7 @@ const LEAGUE_COLUMNS = `
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
     waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
     first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by,
-    slow_draft, slow_seconds, start_when_full, partner_swaps, draft_wheel, wheel_ready_only, every_team, round_themes, themes_spun, alias_mode, trade_wheel
+    slow_draft, slow_seconds, start_when_full, partner_swaps, draft_wheel, wheel_ready_only, every_team, round_themes, themes_spun, themes_own, alias_mode, trade_wheel
 `;
 
 const MEMBERSHIP_SELECT = `id, league_id, user_id, team_name, team_color_1, team_color_2, is_playing, name_locked, my_order, leagues (${LEAGUE_COLUMNS}, league_members (count))`;
@@ -657,6 +660,7 @@ export const api = {
         /** Drafts on the site: a theme for each round. */
         roundThemes?: Round[] | null;
         themesSpun?: boolean;
+        themesOwn?: boolean;
         /** Versus: the side the host plays on, when players pick their own. */
         side: number | null;
         /** Set when an earlier try saved the league but not the host's team: only the team is added. */
@@ -716,7 +720,7 @@ export const api = {
                     ...(params.slowDraft && { slow_draft: true, slow_seconds: params.slowSeconds ?? null, start_when_full: params.startWhenFull ?? false }),
                     ...(params.draftStyle === 'live' && params.draftWheel && { draft_wheel: params.draftWheel, wheel_ready_only: params.wheelReadyOnly ?? false }),
                     ...(params.draftStyle !== 'previously_drafted' && params.everyTeam && { every_team: params.everyTeam }),
-                    ...(params.draftStyle !== 'previously_drafted' && params.roundThemes && { round_themes: params.roundThemes, themes_spun: params.draftStyle === 'live' && params.themesSpun === true })
+                    ...(params.draftStyle !== 'previously_drafted' && params.roundThemes && { round_themes: params.roundThemes, themes_spun: params.draftStyle === 'live' && params.themesSpun === true, ...(params.draftStyle === 'live' && params.themesOwn && { themes_own: true }) })
                 })
                 .select(LEAGUE_COLUMNS)
                 .single();

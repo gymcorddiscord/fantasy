@@ -942,7 +942,7 @@ export function DraftListSummary({
             ) : list.length === 0 ? (
                 <div className="dls__empty">
                     {bar}
-                    <p className="dls__sub">{live ? "Rank the " + whos + " you want, so they’re easy to find when it's your turn." : "Rank the " + whos + " you want. The draft gives you the highest one " + (lists.aliases ? 'that ' : 'who ') + (themed ? 'fits the round and ' : '') + "isn’t taken yet."}{!themed && goal && ` ${goal}`}</p>
+                    <p className="dls__sub">{live ? "Rank the " + whos + " you want, so they’re easy to find when it's your turn." : "Rank the " + whos + " you want. The draft gives you the highest one " + (lists.aliases ? 'that ' : 'who ') + (themed ? `fits the ${themed.themesOwn ? 'theme' : 'round'} and ` : '') + "isn’t taken yet."}{!themed && goal && ` ${goal}`}</p>
                     <OneOfEach kinds={everyTeam} live={live} />
                     <div className="dls__starts">
                         <Button onClick={() => edit()}>

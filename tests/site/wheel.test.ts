@@ -85,6 +85,8 @@ test('a gymnast wheel: every spin puts someone on a team', async ({ visit, db },
             expect(await problems(page, 'Gymnast wheel')).toEqual([]);
             await shot(page, 'before');
         }
+        // The page has two turns in a row, and a second tap on a slow computer would be on the spin before this one.
+        await expect.poll(async () => (await db.query('select count(*)::int as n from live_draft_picks where league_id = $1', [league.id])).rows[0].n, { timeout: 15_000 }).toBe(n);
         // The spin before this one is still being shown.
         await spin(page).click({ timeout: 20_000 });
         if (n === 0) {

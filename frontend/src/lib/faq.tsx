@@ -108,7 +108,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li><strong>Autodraft:</strong> you rank the gymnasts you want, and the site drafts every team from those lists.</li>
                                 {LIVE_DRAFTS && <li><strong>Live draft:</strong> everyone comes to the site at the same time and takes turns picking on a clock.</li>}
                                 {LIVE_DRAFTS && <li><strong>Slow draft:</strong> {SLOW_DRAFT}</li>}
-                                {LIVE_DRAFTS && <li><strong>Wheelie draft:</strong> a live or slow draft where you spin a wheel on your turn. It gives you a school to pick from, or your next gymnast.</li>}
+                                {LIVE_DRAFTS && <li><strong>Wheelie draft:</strong> a live or slow draft where you spin a wheel on your turn. It gives you a school or a theme to pick from, or your next gymnast.</li>}
                                 <li><strong>Google Sheet:</strong> your league takes turns in a sheet your league host makes, then each player adds the gymnasts they drafted. It works the same if you drafted before the league was created. If some picks aren’t on a college roster, the league host can fill those spots with placeholders, which can’t go in lineups.</li>
                             </ul>
                             <p>In drafts on this site, the team order is drawn at random unless your league host sets it.</p>
@@ -168,14 +168,14 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             </p>
                             {LIVE_DRAFTS && (
                                 <p>
-                                    In a live or slow draft, a wheel can pick each round’s theme instead. Each round starts with a different person, and that person spins the theme. That’s why these leagues always use the rotating order. Both kinds work in a wheelie draft too: the wheel for schools or gymnasts only has ones that fit the round’s theme. Each round can also have its own wheel, for schools or for gymnasts.
+                                    In a live or slow draft, a wheel can pick each round’s theme instead. Each round starts with a different person, and that person spins the theme. That’s why these leagues always use the rotating order. Both kinds work with a wheel for schools or gymnasts too: it only has ones that fit the round’s theme. Each round can also have its own wheel, for schools or for gymnasts. Or everyone spins for a theme of their own on every turn, and every team gets each theme once, in its own random order.
                                 </p>
                             )}
                             <p>
-                                If nobody who fits is left for your team, you can pick anyone. That’s also true if the only ones left are out for the season. When the site picks for you, it takes the top gymnast on your draft list who fits the round. If nobody on your list fits, the site chooses someone who does.
+                                If nobody who fits is left for your team, you can pick anyone. That’s also true if the only ones left are out for the season. When the site picks for you, it takes the top gymnast on your draft list who fits. If nobody on your list fits, the site chooses someone who does.
                             </p>
                             <p>
-                                The themes last all season. When a gymnast leaves a team, her replacement takes over her round and has to fit its theme. If nobody who fits is left, you can add anyone. In a round for injured gymnasts, anyone who was injured when the draft started or later counts, even if she’s healthy now.
+                                The themes last all season. When a gymnast leaves a team, her replacement has to fit the same theme. If nobody who fits is left, you can add anyone. In a round for injured gymnasts, anyone who was injured when the draft started or later counts, even if she’s healthy now.
                             </p>
                         </>
                     )
@@ -256,7 +256,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                   <>
                                       <p>
                                           The league host chooses the wheel when creating a live or slow draft league, and can change it on the Draft tab until the draft starts. A <strong>school wheel</strong> gives you a school, and you pick any gymnast who’s left there. A{' '}
-                                          <strong>gymnast wheel</strong> gives you a gymnast, and she joins your team.
+                                          <strong>gymnast wheel</strong> gives you a gymnast, and she joins your team. A <strong>theme wheel</strong> gives you a theme, like seniors or transfers, and you pick anyone who fits it. Every team gets each theme once, in its own random order, so nobody spins for their last one. League hosts turn the theme wheel on when creating the league, or in League settings.
                                       </p>
                                       <p>
                                           Only gymnasts in your league’s draft pool are on the wheel. A new wheelie league starts with Division I. The league host can choose others, like just the Big Ten, until the draft starts.

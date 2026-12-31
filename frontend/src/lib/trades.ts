@@ -294,6 +294,8 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
             return 'changed the themes of the draft rounds';
         case 'themes_spun':
             return to ? 'put the themes of the draft rounds on a wheel' : 'took the themes of the draft rounds off the wheel';
+        case 'themes_own':
+            return to ? 'changed the draft so everyone spins for their own theme on every turn' : 'changed the draft so players no longer spin for their own themes';
         case 'wheel_ready_only':
             return to === false ? `stopped leaving out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}` : to ? `left out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}` : 'changed who the wheel leaves out';
         case 'trade_wheel':
