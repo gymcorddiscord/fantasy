@@ -150,7 +150,7 @@ test('the name and theme follow the rules until the host types their own, and th
         }
     };
     await goOn('Name your league');
-    await expect(name).toHaveValue(`${host.name}’s Freshmen League`);
+    await expect(name).toHaveValue(/^Freshmen Live Draft( \d+)?$/);
     await expect(wizard.getByText('Freshmen only')).toBeVisible();
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/274-${info.project.name}-name.png` });
     await next(wizard);
@@ -180,7 +180,14 @@ test('the name and theme follow the rules until the host types their own, and th
     await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).uncheck();
     await next(wizard);
     await heading(wizard, 'Check your league');
-    await expect(row('Name')).toContainText(`${host.name}’s League`);
+    await expect(row('Name')).toContainText(/NameLive Draft/);
+    // With a wheel it's a wheelie, and themes go in too.
+    await row('Picking').click();
+    await wizard.getByRole('radio', { name: /^Spin for a school/ }).click();
+    await next(wizard);
+    await heading(wizard, 'How many teams?');
+    await next(wizard);
+    await expect(row('Name')).toContainText(/NameWheelie/);
     await expect(row('Name')).toContainText('No theme');
     // Typed words stay.
     await row('Name').click();

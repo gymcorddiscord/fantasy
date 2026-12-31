@@ -1,6 +1,6 @@
 import { addLeague, addPlayer } from '../lib/world.mjs';
 import { expect, test } from './fixtures';
-import { toPage } from './wizard';
+import { pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -18,7 +18,29 @@ test('someone with no league can use it too, with a name filled in', async ({ vi
     const me = await addPlayer(db, 'New');
     const page = await visit('/create', me);
     await toPage(page.getByRole('dialog'), 'Name your league');
-    await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue(`${me.name}’s League`);
+    await expect(page.getByRole('dialog').getByLabel('League name')).toHaveValue(/^Autodraft( \d+)?$/);
+});
+
+test('a name another league has gets a number, and a slow draft with little time is Quickly Slow', async ({ visit, db }, info) => {
+    await db.query("delete from leagues where name ~ '^Quickly Slow Wheelie'");
+    await addLeague(db, await addPlayer(db, 'Other'), { name: 'Quickly slow wheelie' });
+    const page = await visit('/create', await addPlayer(db, 'New'));
+    const wizard = page.getByRole('dialog');
+    await pickDraft(wizard, 'Slow draft');
+    await toPage(wizard, 'How do players pick?');
+    await wizard.getByRole('radio', { name: /^Spin for a school/ }).click();
+    await toPage(wizard, 'Name your league');
+    await expect(wizard.getByLabel('League name')).toHaveValue('Quickly Slow Wheelie 2');
+    // More names, until they type one.
+    const more = wizard.getByRole('button', { name: 'Another idea' });
+    await more.click();
+    await expect(wizard.getByLabel('League name')).toHaveValue(/^Wheelie Good League/);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/idea-${info.project.name}.png` });
+    await wizard.getByLabel('League name').fill('Mine');
+    await expect(more).toHaveCount(0);
+    await wizard.getByLabel('League name').fill('');
+    await more.click();
+    await expect(wizard.getByLabel('League name')).toHaveValue(/^Slow but Not That Slow/);
 });
 
 test('a name that’s too long is cut to what fits', async ({ visit, db }) => {

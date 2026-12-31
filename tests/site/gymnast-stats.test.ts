@@ -281,8 +281,10 @@ test('a pasted list shows only those gymnasts, injured ones too, until it is cle
     await page.reload();
     await expect(page.locator('.st-table tbody tr').first()).toBeVisible();
     await expect(row(page, injured)).toHaveCount(0);
-    const everyone = await page.locator('.st-table tbody tr').count();
     const names = page.locator('.st-table .gt-g__name');
+    // The first rows come before the rest, so count once no more come.
+    let everyone = 0;
+    await expect.poll(async () => everyone === (everyone = await names.count()), { intervals: [300] }).toBe(true);
     const open = async () => {
         await page.getByRole('button', { name: 'More options' }).click();
         await page.getByRole('menuitem', { name: 'Paste a list' }).click();
