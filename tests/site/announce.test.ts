@@ -199,7 +199,7 @@ test('the Draft page reminds the host until they close it, on every page', async
     await dialog.getByLabel('Your pitch (optional)').fill('Hello');
     const next = dialog.getByRole('button', { name: 'See my post' });
     if (await next.isVisible()) await next.click();
-    await expect(dialog.getByRole('group', { name: 'Preview of your Discord post' })).toContainText('90 seconds a pick');
+    await expect(dialog.getByRole('group', { name: 'Preview of your Discord post' })).toContainText('90 seconds for each turn');
     await page.goto(`/fantasy/#/leagues/${league.host.id}`);
     await card.getByRole('button', { name: 'Close Looking for players?' }).click();
     await expect(card).toHaveCount(0);

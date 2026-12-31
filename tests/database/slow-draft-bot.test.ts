@@ -110,7 +110,7 @@ describe('the bot in a slow draft', () => {
         for (const team of teams) expect(allowed).toContain(await discordId(team.player ?? host));
         expect(messages.every((m) => m.channel === channel.id)).toBe(true);
         const rules = JSON.stringify(messages);
-        expect(rules).toContain('low draft');
+        expect(rules).toContain('Teams take turns on Gymcord Fantasy over several days');
         expect(rules).toContain('Gymcord Fantasy');
         // Pressing it again changes nothing.
         await bot({ action: 'channel', leagueId: league.id }, host);
