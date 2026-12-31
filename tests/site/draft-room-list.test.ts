@@ -619,12 +619,15 @@ test('the scores menu stays beside the scoring potential at every width, also wi
         await page.setViewportSize({ width, height: 700 });
         // As narrow as a scroll bar that always shows makes it.
         if (info.project.name !== 'phone') await panel.evaluate((e) => (e.style.width = '300px'));
-        const text = (await label.boundingBox())!;
-        const menu = (await panel.getByRole('group', { name: 'Scores to use for scoring potential' }).boundingBox())!;
-        const events = (await panel.getByRole('list', { name: 'Scoring potential by event' }).boundingBox())!;
-        expect(Math.abs(menu.y - text.y)).toBeLessThan(8);
-        expect(menu.x).toBeGreaterThan(text.x + 116);
-        expect(menu.y + menu.height).toBeLessThan(events.y);
+        // The page may still be moving to its new width.
+        await expect(async () => {
+            const text = (await label.boundingBox())!;
+            const menu = (await panel.getByRole('group', { name: 'Scores to use for scoring potential' }).boundingBox())!;
+            const events = (await panel.getByRole('list', { name: 'Scoring potential by event' }).boundingBox())!;
+            expect(Math.abs(menu.y - text.y)).toBeLessThan(8);
+            expect(menu.x).toBeGreaterThan(text.x + 116);
+            expect(menu.y + menu.height).toBeLessThan(events.y);
+        }).toPass({ timeout: 5000 });
         await fitsAcross(page);
     }
 });

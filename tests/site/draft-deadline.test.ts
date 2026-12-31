@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, seeTips, test, minutesAhead } from './fixtures';
 
 /** Every tip a new player would get first, but not the deadline. */
 const REST = ['switcher-tour', 'league-list-lineups', 'league-list-place', 'live-draft-guide', 'host-settings', 'share-team', 'draft-list-order'];
@@ -15,8 +15,9 @@ const quiet = async (page: any) => {
 /** Opens a page for someone who hasn't had the pop-up yet. `visit` hides tips the first time, so start somewhere calm. */
 async function open(visit: any, db: any, path: string, who: any, tips = REST) {
     const page = await visit('/updates', who);
-    await seeTips(db, who, tips);
+    // The site is closed first, or it could put back the tips it remembers.
     await page.goto('/fantasy/favicon.png');
+    await seeTips(db, who, tips);
     await page.goto(`/fantasy/#${path}`);
     return page;
 }
@@ -109,7 +110,7 @@ test.describe('before the season', () => {
     });
 
     test('stays away from invites, logged-out visitors and live drafts', async ({ visit, db }) => {
-        const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2026-12-28T17:10:00Z' });
+        const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'live', draft_order: 'snake', autodraft_start_at: await minutesAhead(db, 10) });
         await addTeam(db, league, await addPlayer(db, 'Rival'));
         await Promise.all([await open(visit, db, `/join/${league.join_code}`, await addPlayer(db, 'Invited')), await visit('/', null), await open(visit, db, `/leagues/${league.host.id}/info`, league.host.player)].map(quiet));
     });

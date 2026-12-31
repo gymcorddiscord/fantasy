@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, seeTipsAgain, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -75,8 +75,7 @@ test('your draft list works from the waiting page to your pick', async ({ visit,
     const listed = async () => (await db.query('select gymnast_id from draft_list_entries where league_member_id = $1', [league.host.id])).rows.length;
 
     // Before the draft: add someone, take her off again on the Draft tab, and add her back.
-    await seeTips(db, league.host.player, ['draft-list-guide', 'draft-list-order', 'live-draft-guide']);
-    await page.reload();
+    await seeTipsAgain(page, db, league.host.player, ['draft-deadline:2027', 'host-news:2026-12', 'draft-list-guide', 'draft-list-order', 'live-draft-guide']);
     const add = page.locator('.tr-fa').getByRole('button', { name: /^Add [A-Z]/ });
     await page.getByRole('button', { name: 'Pick my own' }).click();
     const name = (await add.nth(1).getAttribute('aria-label'))!.replace('Add ', '');

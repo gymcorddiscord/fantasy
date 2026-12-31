@@ -6,8 +6,10 @@
     "unit": "vitest run --config vitest.unit.ts",
     "database": "vitest run --config vitest.database.ts",
     "build": "node lib/build.mjs",
-    "site": "playwright test --project phone --project computer --project live",
-    "speed": "playwright test --project speed",
+    "site": "playwright test --project=phone --project=computer --project=live",
+    "site:sizes": "playwright test --project=phone --project=computer",
+    "site:live": "playwright test --project=live",
+    "speed": "playwright test --project=speed",
     "all": "npm run unit && npm run database && npm run build && npm run site && npm run speed"
   },
   "devDependencies": {

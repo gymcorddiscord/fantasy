@@ -15,7 +15,8 @@ async function easyToSee(x: Locator, { close = false, tap = 44 } = {}) {
     const width = await x.evaluate((b) => b.querySelector('svg')!.getBoundingClientRect().width || parseFloat(getComputedStyle(b, '::before').width));
     expect(width, 'the X itself').toBeGreaterThanOrEqual(close && phone ? 24 : 20);
     const box = (await x.boundingBox())!;
-    expect(Math.min(box.width, box.height), 'the room to tap it').toBeGreaterThanOrEqual(tap);
+    // Browsers give 44 pixels as 43.999996 now and then.
+    expect(Math.min(box.width, box.height), 'the room to tap it').toBeGreaterThanOrEqual(tap - 0.01);
 }
 
 test('X buttons are easy to see', async ({ visit, db }, info) => {

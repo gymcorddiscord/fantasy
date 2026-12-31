@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, seeTips, seeTipsAgain, test } from './fixtures';
 import { createLeague } from './wizard';
 
 test.use({ moment: 'preseason' });
@@ -9,10 +9,9 @@ const tip = (page: Page) => page.locator('.tour__card');
 const seen = async (db: any, who: { id: string }): Promise<string[]> => (await db.query('select seen_tips from profiles where id = $1', [who.id])).rows[0].seen_tips;
 const picture = (page: Page, name: string, info: { project: { name: string } }) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-${name}.png` });
 
-/** Opens the page again with only these tips behind them. */
+/** Opens the page again with only these tips behind them, and the pop-ups that have tests of their own. */
 async function open(page: Page, db: any, who: { id: string }, tips: string[]) {
-    await seeTips(db, who, tips);
-    await page.reload();
+    await seeTipsAgain(page, db, who, ['draft-deadline:2027', 'host-news:2026-12', ...tips]);
 }
 
 test('a new host is shown League settings once, and the switchers wait for the next visit', async ({ visit, db }, info) => {
@@ -92,7 +91,7 @@ test('a finished live draft points at Share after the confetti', async ({ visit,
     const league = await addLeague(db, await addPlayer(db, 'Hana'), { roster_size: 5, up_count: 2, count_score: 1, draft_style: 'live', draft_order: 'snake', autodraft_start_at: '2026-12-28T17:00:00Z' });
     const jo = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Vault Assault');
     const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
-    await seeTips(db, league.host.player, ['live-draft-guide', 'switcher-tour']);
+    await seeTips(db, league.host.player, ['draft-deadline:2027', 'host-news:2026-12', 'live-draft-guide', 'switcher-tour']);
     if (info.project.name === 'phone') await page.addInitScript(() => (navigator.canShare = () => true));
     await visit(`/leagues/${jo.id}/draft`, jo.player);
     await page.reload();

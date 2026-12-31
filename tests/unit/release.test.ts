@@ -4,7 +4,8 @@ async function releases(env: string) {
     vi.resetModules();
     vi.stubEnv('VITE_SITE_ENV', env);
     vi.stubEnv('DEV', false);
-    const { RELEASES, CURRENT_VERSION } = await import('../../frontend/src/lib/changelog');
+    const { RELEASES } = await import('../../frontend/src/lib/changelog');
+    const { CURRENT_VERSION } = await import('../../frontend/src/lib/version');
     const { LIVE_DRAFTS } = await import('../../frontend/src/lib/liveDraft');
     vi.unstubAllEnvs();
     return { RELEASES, CURRENT_VERSION, LIVE_DRAFTS };

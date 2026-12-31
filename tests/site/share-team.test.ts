@@ -1,5 +1,5 @@
 import { addGymnasts, addLeague, addPlayer, addTeam, putUp } from '../lib/world.mjs';
-import { expect, fitsAcross, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, test } from './fixtures';
 
 test.use({ moment: 'season' });
 
@@ -25,6 +25,7 @@ test('Lineups shares a picture of your own team, in open and locked weeks', asyn
     await expect(share).toHaveCount(0);
 
     // Someone else's team isn't yours to share.
+    await popupsClosed(page);
     await page.goto(`/fantasy/#/leagues/${league.host.id}/lineups?team=${rival.id}`);
     await expect(page.getByText('Back to my team')).toBeVisible();
     await page.getByRole('button', { name: 'Lineup options' }).click();

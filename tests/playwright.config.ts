@@ -15,7 +15,7 @@ export default defineConfig({
     forbidOnly: Boolean(process.env.CI),
     // No second tries: a test that only sometimes passes gets fixed.
     retries: 0,
-    workers: process.env.CI ? 3 : undefined,
+    workers: process.env.CI ? 3 : 4,
     timeout: 45_000,
     expect: { timeout: 10_000 },
     reporter: process.env.CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',

@@ -2,7 +2,8 @@ import { IS_TEST_SITE } from './season';
 
 /**
  * Version history shown on #/updates. Add an entry (newest first) with every
- * release. The footer shows the first entry's version.
+ * release. The footer shows the first entry's version (version.ts).
+ * Only the Updates page may import this file: it's big, and every other page would have to download it too.
  * Keep each line short and in plain words: what a player or host will notice.
  * Bugs go in their own lists, never in `changes`. Leave out a list with nothing in it.
  */
@@ -39,6 +40,9 @@ const PRACTICE_RELEASE: Release = {
 export const RELEASES: Release[] = [
     { version: 'v0.3.329', date: '2026-12-31', fixes: [
         'In drafts with a lot of themes, you can now scroll to the end of the list. The bottom was cut off.'
+    ] },
+    { version: 'v0.3.322', date: '2026-12-31', changes: [
+        'Every page has less to download, because this list of updates now loads only when you open it.'
     ] },
     { version: 'v0.3.321', date: '2026-12-31', changes: [
         'In slow drafts, the bot\u2019s messages say which school each picked gymnast is from.'
@@ -1329,5 +1333,3 @@ export const RELEASES: Release[] = [
         ]
     }
 ];
-
-export const CURRENT_VERSION = RELEASES[0].version;

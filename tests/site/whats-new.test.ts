@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, popupsClosed, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, test, minutesAhead } from './fixtures';
 
 /** Someone who was here before the news, and gets the pop-up once. */
 const before = async (db: Parameters<typeof addPlayer>[0], name: string) => ({ ...(await addPlayer(db, name)), since: '2026-12-01T00:00:00Z' });
@@ -87,7 +87,7 @@ test('never opens during a live draft, on any page', async ({ visit, db }) => {
     // One draft is on, one starts in ten minutes, and one is a week away.
     const on = await addLeague(db, await before(db, 'On'), at('2026-12-28T15:00:00Z'));
     await addTeam(db, on, await addPlayer(db, 'Rival'));
-    const soon = await addLeague(db, await before(db, 'Soon'), at('2026-12-28T17:10:00Z'));
+    const soon = await addLeague(db, await before(db, 'Soon'), at(await minutesAhead(db, 10)));
     const later = await addLeague(db, await before(db, 'Later'), at('2027-01-05T01:00:00Z'));
     const room = await visit(`/leagues/${on.host.id}/draft`, on.host.player);
     await room.getByRole('button', { name: 'Start draft' }).click();

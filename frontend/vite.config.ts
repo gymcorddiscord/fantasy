@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { homePageNews } from './src/lib/newsItems';
+import { siteVersion } from './siteVersion';
 
 // The shared design system's stylesheet pulls its font from Google Fonts. The
 // app hosts the same font itself, so drop that import: one font load instead
@@ -108,6 +109,7 @@ function homeNews(): Plugin {
 // or a user/org root page instead.
 export default defineConfig({
     base: '/fantasy/',
+    define: { __SITE_VERSION__: JSON.stringify(siteVersion()) },
     plugins: [stripGoogleFontImports(), dropUnusedIconWeights(), webManifest(), homeNews(), react()],
     server: {
         port: Number(process.env.PORT) || 5173
