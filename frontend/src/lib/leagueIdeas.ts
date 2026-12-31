@@ -4,23 +4,114 @@ import { nameFits } from './names';
 
 const FORMAT_WORD: Record<LeagueFormat, string> = { solo: '', versus: 'Versus', duel: 'Duel' };
 
+/** What the host has chosen so far. `wheelie`: any wheel spins in the draft, also one that only picks each round's theme. */
+export interface LeaguePlan {
+    way: 'auto' | 'live' | 'slow' | 'own';
+    limit?: PoolLimit;
+    format?: LeagueFormat;
+    wheelie?: boolean;
+    themed?: boolean;
+    oneOfEach?: boolean;
+    aliases?: boolean;
+    hardMode?: boolean;
+    /** A slow draft with little time before its deadline (isQuicklySlow). It's called Quickly Slow then. */
+    quickly?: boolean;
+}
+
+/** Capitals, spaces and punctuation don't make a name different. */
+const key = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}+]/gu, '');
+
+/** The schools the way hosts write them: "SEC", "SEC + ACC", "D2/D3", or '' when there are too many to name. */
+function schoolWords(schools: string[]): string {
+    if (schools.length === 0 || schools.length > 2) return '';
+    const divisions = schools.every((x) => x.startsWith('division:'));
+    return schools.map((x) => (x.startsWith('division:') ? `D${x.length - 'division:'.length}` : schoolName(x))).join(divisions ? '/' : ' + ');
+}
+
 /**
- * A name for a new league, from the host's name and what makes the league different: "Morgan’s SEC League".
- * The host's name keeps two hosts with the same rules from getting the same one. `used` are the names of their other leagues.
+ * Names for a new league. The first says what kind of draft it has: "Themed Wheelie", or "Themed Wheelie 2" when that's taken.
+ * The rest play with the same rules, for "Another idea". `used` are the names of all leagues.
  */
-export function nameIdea(host: string, limit: PoolLimit, format: LeagueFormat, used: string[] = []): string {
-    const p = partsOf(limit);
-    const schools = p.schools.length > 0 && p.schools.length < 3 ? p.schools.map(schoolName).join(' + ') : '';
-    const about = [schools, p.freshmen && 'Freshmen', p.onePerSchool && 'One and Done', p.leftovers && 'Leftover', FORMAT_WORD[format]].filter(Boolean) as string[];
-    const whose = host.trim() ? `${host.trim()}’s` : '';
-    const name = (words: string[], n: number) => [...words, 'League', n > 1 && n].filter(Boolean).join(' ');
-    const taken = new Set(used.map((u) => u.trim().toLowerCase()));
-    for (let n = 1; n <= used.length + 1; n++) {
-        // As much of it as fits.
-        const idea = [[whose, ...about], [whose, about[0]], [whose], about, about.slice(0, 1), []].map((words) => name(words.filter(Boolean), n)).find(nameFits)!;
-        if (!taken.has(idea.toLowerCase())) return idea;
+export function nameIdeas(plan: LeaguePlan, used: string[] = []): string[] {
+    const { way, wheelie, themed, oneOfEach, aliases, hardMode, quickly, format = 'solo' } = plan;
+    const p = partsOf(plan.limit ?? null);
+    const quick = way === 'slow' && quickly;
+    const schools = schoolWords(p.schools);
+    const mega = p.schools.length > 2 && p.schools.every((x) => x.startsWith('conference:'));
+
+    const last = wheelie ? 'Wheelie' : way === 'own' ? 'League' : way === 'auto' ? 'Autodraft' : 'Draft';
+    const shorter = last === 'Autodraft' ? 'Draft' : last;
+    const words = {
+        hard: hardMode ? 'Hard Mode' : '',
+        themed: themed ? 'Themed' : '',
+        freshmen: p.freshmen ? 'Freshmen' : '',
+        quick: quick ? 'Quickly Slow' : '',
+        schools: schools || (mega ? 'Mega Conference' : p.only || p.schools.length > 2 ? 'Handpicked' : ''),
+        leftover: p.leftovers ? 'Leftover' : '',
+        onePerSchool: p.onePerSchool ? 'One and Done' : '',
+        each: oneOfEach ? 'One of Each' : '',
+        format: FORMAT_WORD[format],
+        aliases: aliases ? 'Alias' : '',
+        // Live only when nothing else says what kind of draft it is, so the name stays short.
+        pace: way === 'slow' && !quick ? 'Slow' : way === 'live' && !wheelie && !themed && !oneOfEach && !aliases ? 'Live' : '',
+        last
+    };
+    /** What goes when it doesn't all fit, first to last. Themed and the last word never do. */
+    const steps: Partial<typeof words>[] = [
+        {},
+        { pace: '' },
+        { last: shorter },
+        { hard: '' },
+        { format: '' },
+        // "One and Done" and "One of Each" still make sense by themselves.
+        { last: (p.onePerSchool || oneOfEach) && !wheelie ? '' : shorter },
+        { each: '', last: shorter },
+        { aliases: '' },
+        { onePerSchool: '' },
+        { leftover: '' },
+        { schools: '' },
+        { freshmen: '' },
+        { quick: '' }
+    ];
+    const taken = new Set(used.map(key));
+    /** The name, with a number when it's taken. Nothing when that doesn't fit. */
+    const free = (base: string) => {
+        for (let n = 1; n <= taken.size + 1; n++) {
+            const name = n > 1 ? `${base} ${n}` : base;
+            if (!nameFits(name)) return undefined;
+            if (!taken.has(key(name))) return name;
+        }
+    };
+    let plain: string | undefined;
+    let w = words;
+    for (const step of steps) {
+        w = { ...w, ...step };
+        const said = Object.values(w).filter(Boolean).join(' ');
+        plain ??= free(said === 'League' ? 'Gymcord League' : said);
     }
-    return '';
+
+    const rules = [
+        themed && wheelie && ['Theme Roulette', 'Spin the Theme'],
+        themed && !wheelie && ['Theme Party', 'Theme Park'],
+        wheelie && !themed && ['Wheelie Good League', 'Spin Cycle'],
+        aliases && ['Secret Identities', 'Guess Who’s Who'],
+        schools && [`${schools} League`, p.schools.every((x) => x.startsWith('conference:')) && `${schools} Showdown`, `Strictly ${schools}`],
+        mega && ['Conference Call'],
+        p.freshmen && ['Fresh Faces', 'Freshman Orientation'],
+        p.onePerSchool && ['No Repeats', 'One and Done League'],
+        p.leftovers && ['Hidden Gems', 'Leftover League'],
+        oneOfEach && ['Mix and Match', 'One of Everything'],
+        format === 'versus' && ['Pick a Side'],
+        format === 'duel' && ['Dynamic Duos', 'Double Trouble'],
+        hardMode && ['Trust Your Gut'],
+        quick && ['Slow but Not That Slow', 'Hurry Up and Wait'],
+        way === 'slow' && !quick && ['No Rush', 'Slow and Steady']
+    ].filter(Boolean) as (string | false)[][];
+    // One for every rule before the second one for any.
+    const fits = (all: (string | false)[][]) => [0, 1, 2].flatMap((i) => all.map((r) => r[i])).flatMap((name) => (name && free(name)) || []);
+    let playful = fits(rules);
+    if (playful.length === 0) playful = fits([way === 'auto' ? ['On Autopilot', 'Look, No Hands'] : way === 'own' ? ['Stick the Landing', 'Chalk It Up'] : ['On the Clock', 'Blink and You Miss It']]);
+    return [...new Set([plain ?? '', ...playful])];
 }
 
 /** A theme for a new league, or nothing when no rule says what it's about. A host's own list of gymnasts can be about anything. */

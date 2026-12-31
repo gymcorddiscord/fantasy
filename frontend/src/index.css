@@ -2719,3 +2719,5 @@ html { overscroll-behavior-y: none; }
     :is(.fb, .why__next) .login-help { margin-left: 0; }
     :is(.fb, .why__next) .login-help > summary { justify-content: flex-start; }
 }
+/* The link right under the name it changes. */
+.cl-idea { margin-block: -12px -4px; }

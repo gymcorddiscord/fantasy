@@ -48,6 +48,10 @@ export function slowDraftStart(from: Date): Date {
     return at > latest ? latest : at;
 }
 
+/** A slow draft that starts less than this long before it has to be over is called "Quickly Slow". */
+const QUICKLY_MS = 14 * 24 * 3600_000;
+export const isQuicklySlow = (start: Date, finish = slowDraftFinish()) => finish.getTime() - start.getTime() < QUICKLY_MS;
+
 /** "45 minutes", "1 hour", "1 hour 20 minutes". */
 export function turnLength(seconds: number): string {
     const minutes = Math.round(seconds / 60);

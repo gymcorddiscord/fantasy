@@ -16,7 +16,7 @@ import { useNoStrayClose } from '../lib/useNoStrayClose';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
-import { nameIdea, themeIdea } from '../lib/leagueIdeas';
+import { nameIdeas, themeIdea } from '../lib/leagueIdeas';
 import { launchConfetti } from '../lib/confetti';
 import { announceLeaguesChanged, queueSwitcherTour } from '../lib/firstRun';
 import { markTipSeen } from '../lib/seenTips';
@@ -42,7 +42,7 @@ import { api, AVERAGES_SEASON, DraftOrder, DraftStyle, League, LeagueIcon, Leagu
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, lockAt, now, zoneName } from '../lib/season';
 import { justYou } from '../lib/predraft';
-import { LONGEST_TURN, SLOW_DRAFT_SHORT, slowDraftStart, turnShort } from '../lib/slowDraft';
+import { isQuicklySlow, LONGEST_TURN, SLOW_DRAFT_SHORT, slowDraftStart, turnShort } from '../lib/slowDraft';
 import { LEAVE_OUT, readyOnly, WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
@@ -252,6 +252,7 @@ export function CreateLeague() {
     const [codeCopied, setCodeCopied] = useState(false);
 
     const [typedName, setLeagueName] = useState<string | null>(null); // null until the host types one
+    const [nameAt, setNameAt] = useState(0); // which of the filled-in names
     // From the host page, where people try out a name first.
     useEffect(() => {
         if (createLeagueOpen && createLeagueName) setLeagueName(limitName(createLeagueName, ''));
@@ -317,22 +318,19 @@ export function CreateLeague() {
     // Undefined until the host chooses who can be drafted. Until then that's everyone, or Division I with a wheel.
     const [pickedPool, setPoolLimit] = useState<PoolLimit | undefined>(undefined);
     const poolLimit = pickedPool !== undefined ? pickedPool : draftWheel ? 'division:I' : null;
-    /** Names of the leagues this person hosts, so the filled-in name isn't one of them. */
-    const [hosted, setHosted] = useState<string[]>([]);
+    /** Names of all leagues, so the filled-in name isn't one of them. */
+    const [taken, setTaken] = useState<string[]>([]);
     const hostId = user?.id;
     useEffect(() => {
         if (!createLeagueOpen || !hostId) return;
         let gone = false;
-        void supabase.from('leagues').select('name').eq('commissioner_id', hostId).then(({ data }) => {
-            if (!gone && data) setHosted(data.map((l) => l.name as string));
+        void supabase.from('leagues').select('name').order('id', { ascending: false }).then(({ data }) => {
+            if (!gone && data) setTaken(data.map((l) => l.name as string));
         });
         return () => {
             gone = true;
         };
     }, [createLeagueOpen, hostId]);
-    // Filled in from the rules, and they follow the rules until the host types their own.
-    const leagueName = typedName ?? nameIdea(user?.displayName ?? '', pickedPool ?? null, format, hosted);
-    const themeText = typedTheme ?? themeIdea(pickedPool ?? null);
     const [hardMode, setHardMode] = useState(false);
     /** Players draft names the host adds after the league is there. */
     const [aliasPick, setAliasPick] = useState(false);
@@ -350,6 +348,13 @@ export function CreateLeague() {
     const noneOfEach = draftWheel ? NOT_WITH_WHEEL : clashesWith(poolLimit);
     const oneEach = themeWay === 'each' && !themesSpun && draftsOnSite && !aliases && !noneOfEach;
     const [kinds, setKinds] = useState<string[]>([]);
+    // Filled in from the rules, and they follow the rules until the host types their own.
+    const names = nameIdeas(
+        { way, quickly: slow && isQuicklySlow(whenFull ? season.now : autodraftStart), limit: pickedPool, format, wheelie: draftWheel !== null || themesSpun, themed: byTheme, oneOfEach: oneEach, aliases, hardMode: hardMode && draftsOnSite && !aliases },
+        taken
+    );
+    const leagueName = typedName ?? names[nameAt % names.length];
+    const themeText = typedTheme ?? themeIdea(pickedPool ?? null);
     const everyone = useDraftPool(null, limiting || poolLimit !== null || byTheme || oneEach);
     const facts = useThemeFacts(byTheme);
     const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit]);
@@ -784,6 +789,7 @@ export function CreateLeague() {
         setLinkCopied(false);
         setCodeCopied(false);
         setLeagueName(null);
+        setNameAt(0);
         setThemeText(null);
         setHostPlaying(true);
         setTeamName('');
@@ -1455,6 +1461,15 @@ export function CreateLeague() {
                                     placeholder="e.g. Gymopoly"
                                     disabled={submitting}
                                 />
+                                {/* Not once they've typed one, so it can't be lost. */}
+                                {!typedName?.trim() && (
+                                    <div className="cl-idea">
+                                        <button type="button" className="dl-link" disabled={submitting} onClick={() => { setLeagueName(null); setNameAt((n) => (n + 1) % names.length); }}>
+                                            Another idea
+                                        </button>
+                                        <span className="sr-only" role="status">{nameAt > 0 && leagueName}</span>
+                                    </div>
+                                )}
                                 <LeagueIconRow
                                     value={leagueIcon}
                                     onChange={setLeagueIcon}
