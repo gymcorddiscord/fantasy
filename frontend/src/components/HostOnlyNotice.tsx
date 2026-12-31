@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Button } from 'gymcord-design-system';
+import { Button, LinkSimpleIcon } from 'gymcord-design-system';
 import { LeagueMembership } from '../lib/api';
-import { copyText, inviteLink } from '../lib/clipboard';
+import { copyText, inviteLink, leagueLinkName } from '../lib/clipboard';
 import { useToast } from './Toast';
 import '../styles/lineups.css';
 
@@ -11,20 +11,26 @@ export function HostOnlyNotice({ membership, what, invite }: { membership: Leagu
     const code = membership.league.joinCode;
     async function copyInvite() {
         if (!code) return;
-        if (await copyText(inviteLink(code))) toast('Invite link copied', 'success');
-        else toast(`Couldn't copy the link. Invite code: ${code}`, 'warning');
+        if (await copyText(inviteLink(code))) toast(`${leagueLinkName(membership.full)} copied`, 'success');
+        else toast(`Couldn't copy the link. ${membership.full ? 'League' : 'Invite'} code: ${code}`, 'warning');
     }
+    const share = invite && code && (
+        <Button variant={membership.full ? 'secondary' : 'primary'} icon={<LinkSimpleIcon size={18} />} onClick={copyInvite}>
+            Copy {leagueLinkName(membership.full).toLowerCase()}
+        </Button>
+    );
     return (
         <section className="lu-empty host-only">
             <h2>You're hosting, not playing</h2>
             <p>
-                {what ?? (invite ? 'Invite players to join, then each one sets up a team.' : "You don't have a team in this league.")} You can change any roster from the Trades tab.
+                {what ?? (invite && membership.full ? 'Every spot in your league is taken.' : invite ? 'Invite players to join, then each one sets up a team.' : "You don't have a team in this league.")} You can change any roster from the Trades tab.
             </p>
             <div className="host-only__actions">
-                {invite && code && <Button onClick={copyInvite}>Copy invite link</Button>}
-                <Link to={`/leagues/${membership.id}/leaderboard`} className={`gds-button gds-button--${invite && code ? 'secondary' : 'primary'}`}>
+                {!membership.full && share}
+                <Link to={`/leagues/${membership.id}/leaderboard`} className={`gds-button gds-button--${share && !membership.full ? 'secondary' : 'primary'}`}>
                     See the teams
                 </Link>
+                {membership.full && share}
             </div>
         </section>
     );

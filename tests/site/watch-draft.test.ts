@@ -129,3 +129,50 @@ test('the host creates the spec link, shares it and turns it off, and players se
     await expect(box.getByRole('button', { name: 'Create spec link' })).toBeVisible();
     expect((await db.query('select count(*)::int as n from draft_watch_links where league_id = $1', [league.id])).rows[0].n).toBe(0);
 });
+
+test('the host gets the spec link from the More menu on any page, until the draft is over', async ({ visit, db }, info) => {
+    const league: any = await addLeague(db, await addPlayer(db, 'Hana'), LIVE);
+    const bo = await addTeam(db, league, await addPlayer(db, 'Bo'));
+    const host = await visit(`/leagues/${league.host.id}/info`, league.host.player);
+    const more = host.getByRole('button', { name: 'More', exact: true });
+    const item = host.getByRole('menuitem', { name: 'Get a spec link' });
+    await more.click();
+    await expect(item).toBeVisible();
+    await fitsAcross(host);
+    await host.screenshot({ path: info.outputPath('menu.png') });
+    await item.click();
+    const box = host.getByRole('dialog', { name: 'Spec link' });
+    await box.getByRole('button', { name: 'Create spec link' }).click();
+    await expect(box.getByRole('textbox', { name: 'Spec link' })).toHaveValue(/#\/watch\/[0-9a-f]{16}$/);
+    await fitsAcross(host);
+    expect(await problems(host, 'Spec link from the More menu')).toEqual([]);
+    // Nothing on top of it: on phones it fills the screen, also where the header was.
+    const close = box.getByRole('button', { name: /close/i });
+    expect(await close.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })).toBe(true);
+    await host.screenshot({ path: info.outputPath('dialog.png') });
+    await host.keyboard.press('Escape');
+    await expect(box).toHaveCount(0);
+    // The same link again, not a new one.
+    const { code } = (await db.query('select code from draft_watch_links where league_id = $1', [league.id])).rows[0];
+    await more.click();
+    await item.click();
+    await expect(box.getByRole('textbox', { name: 'Spec link' })).toHaveValue(new RegExp(`/watch/${code}$`));
+
+    const player = await visit(`/leagues/${bo.id}/info`, bo.player);
+    await player.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(player.getByRole('menuitem', { name: 'League info' })).toBeVisible();
+    await expect(player.getByRole('menuitem', { name: /spec link/i })).toHaveCount(0);
+
+    // Not once the draft is over, and never for an autodraft.
+    await db.query('update leagues set autodraft_completed_at = now() where id = $1', [league.id]);
+    const auto: any = await addLeague(db, league.host.player, { ...LIVE, draft_style: 'autodraft' });
+    for (const team of [league.host, auto.host]) {
+        const page = await visit(`/leagues/${team.id}/info`, league.host.player);
+        await page.getByRole('button', { name: 'More', exact: true }).click();
+        await expect(page.getByRole('menuitem', { name: 'Copy league invite link' })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: /spec link/i })).toHaveCount(0);
+    }
+});

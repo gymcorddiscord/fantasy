@@ -43,6 +43,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.305', date: '2026-12-31', fixes: [
         'Opening a link just after an update could show an empty screen. Now the page reloads by itself, and if it still can\u2019t open, you get a message and a Refresh button.'
     ] },
+    { version: 'v0.3.304', date: '2026-12-31', changes: [
+        'League hosts can now get a spec link from the More menu, so other Gymcord members can watch their live or slow draft. It\u2019s there on every page of the league until the draft ends.',
+        'Once your league is full, the invite link is called the league link, because nobody new can join with it. It\u2019s still the same link, and it still works for players already in the league.',
+        'If someone opens the link of a full league, they now see that it\u2019s full on a page of its own, with a button to check again.'
+    ] },
     { version: 'v0.3.303', date: '2026-12-31', changes: [
         'League hosts now see \u201cLooking for players?\u201d in every league that has room and isn\u2019t on Discord yet, also when the draft is somewhere else. Closing it in one league no longer hides it in the others.'
     ] },

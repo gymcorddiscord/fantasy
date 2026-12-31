@@ -118,19 +118,29 @@ test('the league host shares the link to the draft, and it brings back players o
         Object.defineProperty(navigator, 'share', { configurable: true, value: async (d: ShareData) => void (w.sent = d.url) });
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void (w.copied = t) } });
     });
-    await host.getByRole('button', { name: 'Invite link' }).click();
+    await host.getByRole('button', { name: 'League link' }).click();
     const phone = info.project.name === 'phone';
-    if (!phone) await expect(host.getByText('Invite link copied')).toBeVisible();
+    if (!phone) await expect(host.getByText('League link copied')).toBeVisible();
     const link: string = await host.evaluate((k) => (window as any)[k], phone ? 'sent' : 'copied');
     expect(link).toContain(`#/join/${league.join_code}`);
 
     const page = await visit(link.split('#')[1], jo.player);
     await expect(page.getByRole('region', { name: 'Live draft' })).toBeVisible();
     // Only the league host has the button.
-    await expect(page.getByRole('button', { name: 'Invite link' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Invite|League) link$/ })).toHaveCount(0);
 
     const late = await visit(link.split('#')[1], await addPlayer(db, 'Lee'));
-    await expect(late.getByText(/is full/)).toBeVisible();
+    await expect(late.getByRole('heading', { name: /is full$/ })).toBeVisible();
+    await expect(late.getByText('All 2 spots are taken.', { exact: false })).toBeVisible();
+    await fitsAcross(late);
+    expect(await problems(late, 'Full league')).toEqual([]);
+    await late.screenshot({ path: info.outputPath('full-page.png') });
+    await late.getByRole('button', { name: 'Check again' }).click();
+    await expect(late.getByText('Still full')).toBeVisible();
+    // A spot opens, and the same page lets them in.
+    await db.query('delete from league_members where id = $1', [jo.id]);
+    await late.getByRole('button', { name: 'Check again' }).click();
+    await expect(late.getByRole('heading', { name: /^Join / })).toBeVisible();
 });
 
 test('during the draft, the link opens the draft room for players and tells anyone new to wait', async ({ visit, db }) => {

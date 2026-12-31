@@ -209,6 +209,8 @@ export interface LeagueMembership {
     nameLocked: boolean;
     /** Nobody else is in the league. */
     alone: boolean;
+    /** Every spot is taken. Only right for the league's host, who may not have a team themselves. */
+    full: boolean;
     league: League;
 }
 
@@ -356,6 +358,9 @@ async function withInviteCodes(rows: any[]): Promise<LeagueMembership[]> {
 }
 
 function toMembership(row: any): LeagueMembership {
+    const members: number | undefined = row.leagues.league_members?.[0]?.count;
+    // A host who isn't playing is counted too, but takes no spot.
+    const teams = (members ?? 0) - (row.is_playing === false ? 1 : 0);
     return {
         id: row.id,
         leagueId: row.league_id,
@@ -365,7 +370,8 @@ function toMembership(row: any): LeagueMembership {
         teamColor2: row.team_color_2,
         isPlaying: row.is_playing !== false,
         nameLocked: row.name_locked === true,
-        alone: (row.leagues.league_members?.[0]?.count ?? 2) <= 1,
+        alone: (members ?? 2) <= 1,
+        full: teams >= (row.leagues.max_teams ?? 50),
         league: toLeague(row.leagues, inviteCodes.get(row.league_id))
     };
 }

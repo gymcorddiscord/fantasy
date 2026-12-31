@@ -6,6 +6,7 @@ import { tradeErrorMessage } from '../lib/trades';
 import { Dialog } from './Dialog';
 import { DraftIcon } from './DraftIcons';
 import { useToast } from './Toast';
+import '../styles/live-draft.css';
 
 /** What players are told. */
 export const WATCHED_NOTE = 'Gymcord members with the league host’s spec link can watch this draft.';

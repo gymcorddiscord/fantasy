@@ -366,7 +366,7 @@ export function ViewLeague() {
                         <p className="draft-side__kind">Autodraft{league.autodraftStartAt && new Date(league.autodraftStartAt) > season.now ? ' in' : ''}</p>
                         {league.autodraftStartAt ? <DraftCountdown at={new Date(league.autodraftStartAt)} /> : <p className="dls__sub">No draft time yet.</p>}
                         <div className="draft-side__actions">
-                            {isCommish && !justYou(membership) && <ShareDraftLink league={league} />}
+                            {isCommish && !justYou(membership) && <ShareDraftLink league={league} full={membership.full} />}
                             {isCommish && <RunDraftNow at={league.autodraftStartAt} onClick={() => setDraftConfirm(true)} />}
                         </div>
                     </aside>

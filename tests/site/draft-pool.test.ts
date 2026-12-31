@@ -128,7 +128,7 @@ test('an invite to a league its pool can’t grow says it’s full', async ({ vi
     await expect(page.getByText('1 of 2 spots taken')).toBeVisible();
     await addTeam(db, league, await addPlayer(db, 'Quick'));
     const late = await visit(`/join/${league.join_code}`, await addPlayer(db, 'Late'));
-    await expect(late.getByText(`${league.name} is full.`)).toBeVisible();
+    await expect(late.getByRole('heading', { name: `${league.name} is full` })).toBeVisible();
 });
 
 test('combined limits read well everywhere, and turning them off clears them', async ({ visit, db }, info) => {

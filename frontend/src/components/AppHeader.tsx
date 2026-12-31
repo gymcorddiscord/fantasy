@@ -12,6 +12,7 @@ import {
     type LeagueOption,
     type WeekOption
 } from 'gymcord-design-system';
+import { createPortal } from 'react-dom';
 import { Dialog } from './Dialog';
 import { useRefresh } from '../lib/refresh';
 import { useAuth } from '../lib/AuthContext';
@@ -28,7 +29,7 @@ import { LeagueNavExtras } from './LeagueNavExtras';
 import { LeagueOrder } from './LeagueOrder';
 import { LEAGUE_SHEET_QUERY, LeagueSheet } from './LeagueSheet';
 import { useToast } from './Toast';
-import { copyText, inviteLink } from '../lib/clipboard';
+import { copyText, inviteLink, leagueLinkName } from '../lib/clipboard';
 import { announceLeaguesChanged, LEAGUES_CHANGED, type LeaguesChange } from '../lib/firstRun';
 import { knowLeagues } from '../lib/hostNews';
 import { withHostOverride } from '../lib/hostOverride';
@@ -39,6 +40,7 @@ import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
 import type { ShareRosterProps } from './ShareRosterDialog';
 
 const ShareRosterDialog = lazyPage<'ShareRosterDialog', ShareRosterProps>(() => import('./ShareRosterDialog'), 'ShareRosterDialog');
+const SpecLinkDialog = lazyPage<'SpecLinkDialog', { leagueId: number; name: string; onClose: () => void }>(() => import('./SpecLink'), 'SpecLinkDialog');
 
 /** The Draft tab only matters until rosters are set: once Week 1 locks, or the league has drafted on the site. */
 function draftIsOver(m: LeagueMembership | undefined, preseason: boolean): boolean {
@@ -60,6 +62,8 @@ export function AppHeader() {
     const [leaguesOpen, setLeaguesOpen] = useState(false);
     /** The page Share team stats was opened on, so going to another page closes it. */
     const [sharingOn, setSharingOn] = useState<string | null>(null);
+    /** The same for the spec link. */
+    const [specOn, setSpecOn] = useState<string | null>(null);
     // Edit order is open. On phones it covers the league list, which comes back afterwards.
     const [ordering, setOrdering] = useState<{ needsYou: boolean } | null>(null);
     // Leagues just joined or created. They say "New" the first time the league list opens.
@@ -358,6 +362,7 @@ export function AppHeader() {
                     key={location.pathname}
                     active={section === 'info' || section === 'draft-results'}
                     isHost={isHost}
+                    full={thisMembership?.full ?? false}
                     justDrafted={Boolean(thisMembership && justDrafted(thisMembership.league, season.now))}
                     undrafted={predraft ? thisMembership : undefined}
                     onInfo={() => navigate(`/leagues/${membershipId}/info`)}
@@ -374,12 +379,28 @@ export function AppHeader() {
                     onCopyInvite={
                         isHost && inviteCode
                             ? async () => {
-                                  if (await copyText(inviteLink(inviteCode))) toast('Invite link copied', 'success');
-                                  else toast(`Couldn't copy the link. Invite code: ${inviteCode}`, 'warning');
+                                  if (await copyText(inviteLink(inviteCode))) toast(`${leagueLinkName(thisMembership!.full)} copied`, 'success');
+                                  else toast(`Couldn't copy the link. ${thisMembership!.full ? 'League' : 'Invite'} code: ${inviteCode}`, 'warning');
                               }
                             : undefined
                     }
+                    onSpecLink={isHost && predraft && thisMembership?.league.draftStyle === 'live' ? () => setSpecOn(location.pathname) : undefined}
                 />
+                {/* Out of the header, which would cover the top of it. */}
+                {thisMembership && specOn === location.pathname && createPortal(
+                    <PageErrorBoundary path={location.pathname}>
+                        <Suspense
+                            fallback={
+                                <Dialog open title="Spec link" onClose={() => setSpecOn(null)}>
+                                    <LoadingIndicator />
+                                </Dialog>
+                            }
+                        >
+                            <SpecLinkDialog leagueId={thisMembership.leagueId} name={thisMembership.league.name} onClose={() => setSpecOn(null)} />
+                        </Suspense>
+                    </PageErrorBoundary>,
+                    document.body
+                )}
                 {thisMembership && sharingOn === location.pathname && (
                     <PageErrorBoundary path={location.pathname}>
                         <Suspense
