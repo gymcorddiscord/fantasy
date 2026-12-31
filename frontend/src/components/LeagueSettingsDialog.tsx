@@ -179,8 +179,8 @@ export function LeagueSettingsDialog({
     const kindIds = useKinds(oneEach);
     const byTheme = canTheme && (themesSpun || themeWay === 'set');
     const everyone = useDraftPool(null, limiting || poolLimit !== null || byTheme || oneEach);
-    const facts = useThemeFacts(byTheme);
-    const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit]);
+    const facts = useThemeFacts(byTheme || limiting || poolLimit !== null);
+    const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit, facts]);
     const themed = byTheme ? savedRounds(rounds, rosterSize, league.draftWheel) : null;
     const roundChecks = useMemo(() => (byTheme ? checkRounds(fitRounds(rounds, rosterSize), poolNow, facts, teams.length) : []), [byTheme, rounds, rosterSize, poolNow, facts, teams.length]);
     const themeError = !byTheme ? null : !themed ? (themesSpun ? 'Pick at least one theme, or turn the wheel off in How players pick.' : 'Pick a theme for at least one round, or choose No themes.') : roundChecks.some((c) => c.nobody) ? 'Nobody in the draft pool fits one of the themes.' : null;

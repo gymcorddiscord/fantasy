@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { problems } from './axe';
 import { expect, fitsAcross, test } from './fixtures';
-import { finish, heading, next, pickDraft, toPage } from './wizard';
+import { categories, finish, heading, next, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -29,13 +29,16 @@ test('a host asks every team for one of each', async ({ visit, db }, info) => {
     await wizard.getByRole('radio', { name: /Every team has one of each/ }).check();
     expect(await problems(page, 'Limits')).toEqual([]);
     await shot(page, 'pool');
-    // It can't go with freshmen only, and says so.
+    // It can't go with types of gymnasts, and says so.
     await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
-    await expect(wizard.getByRole('checkbox', { name: /^Freshmen only/ })).toBeDisabled();
+    await wizard.getByRole('radio', { name: /^Only certain gymnasts/ }).check();
+    await expect(page.locator('.pp').getByText('Doesn’t work with one of each on every team, under Limits.')).toBeVisible();
+    await expect(page.locator('.pp').getByRole('checkbox', { name: 'Freshmen' })).toHaveCount(0);
+    await page.locator('.pp').getByRole('button', { name: 'Done' }).click();
     await wizard.getByRole('radio', { name: 'No limits' }).check();
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
+    await categories(wizard, { Type: ['Freshmen'] });
     await expect(wizard.getByText('Doesn’t work with freshmen only').first()).toBeVisible();
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).uncheck();
+    await wizard.getByRole('radio', { name: 'Anyone' }).check();
     // Nor with one per school or a theme for each round.
     await wizard.getByRole('radio', { name: /one gymnast per school/ }).check();
     await wizard.locator('summary', { hasText: 'A theme for each round' }).click();

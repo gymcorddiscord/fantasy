@@ -163,7 +163,7 @@ export function turnOf(et: EveryTeam, pool: Gymnast[], taken: ReadonlySet<number
 /** Why a list can't go with these draft pool limits, or null when it can. */
 export function clashesWith(limit: PoolLimit): string | null {
     const p = partsOf(limit);
-    const what = p.freshmen ? 'freshmen only' : p.onePerSchool ? 'one gymnast per school' : p.leftovers ? 'a leftover league' : null;
+    const what = p.freshmen ? 'freshmen only' : p.kinds.length > 0 ? 'only some types of gymnast' : p.onePerSchool ? 'one gymnast per school' : p.leftovers ? 'a leftover league' : null;
     return what && `Doesn’t work with ${what}`;
 }
 

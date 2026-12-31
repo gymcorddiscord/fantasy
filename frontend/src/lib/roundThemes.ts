@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api, type Gymnast, type League } from './api';
 import { byConference } from './conferences';
 import { inPool, inSchools, schoolmate, schoolsLabel, schoolsShort, type PoolLimit } from './draftPool';
 import { teamForPick, type DraftState } from './liveDraft';
+import { KINDS, useThemeFacts, type ThemeFacts } from './kinds';
 import { useRefresh } from './refresh';
 import { supabase } from './supabase';
 import { schoolsOf, type Wheel } from './wheel';
@@ -26,22 +27,7 @@ export const roundName = (r: Round | null | undefined) => (r?.t ? r.n || ANYONE 
 /** What fits in the database. */
 export const NAME_MAX = 40;
 
-/** Kinds of gymnasts, for one tab of the picker. */
-export const KINDS: { value: string; name: string }[] = [
-    { value: 'freshmen', name: 'Freshmen' },
-    { value: 'class:SO', name: 'Sophomores' },
-    { value: 'class:JR', name: 'Juniors' },
-    { value: 'class:SR', name: 'Seniors' },
-    { value: 'class:5TH', name: '5th years' },
-    { value: 'events:4', name: 'All-arounders' },
-    { value: 'events:3', name: '3-eventers' },
-    { value: 'events:2', name: '2-eventers' },
-    { value: 'events:1', name: '1-eventers' },
-    { value: 'transfers', name: 'Transfers' },
-    { value: 'abroad', name: 'International' },
-    { value: 'elite', name: 'Former elites' },
-    { value: 'injured', name: 'Injured' }
-];
+export { KINDS };
 const ONE: Record<string, string> = { freshmen: 'freshman', 'class:SO': 'sophomore', 'class:JR': 'junior', 'class:SR': 'senior', 'class:5TH': '5th-year', 'events:4': 'all-around', 'events:3': '3-event', 'events:2': '2-event', 'events:1': '1-event' };
 const MANY = Object.fromEntries(KINDS.map((k) => [k.value, k.name.toLowerCase()]));
 
@@ -90,8 +76,7 @@ export function themeName(theme: string | undefined): string {
     return short.length <= NAME_MAX ? short : `${short.slice(0, NAME_MAX - 1).trimEnd()}…`;
 }
 
-/** What the page can't tell from a gymnast: who has transferred, comes from abroad or was an elite. */
-export type ThemeFacts = Record<'transfers' | 'abroad' | 'elite', ReadonlySet<number>>;
+export type { ThemeFacts };
 
 /** Whether a gymnast fits, the same as pool_gymnasts() in the database. */
 export function themeTest(theme: string | undefined, facts: ThemeFacts | null): (g: Gymnast) => boolean {
@@ -111,29 +96,7 @@ export function themeTest(theme: string | undefined, facts: ThemeFacts | null): 
         known.every((k) => facts?.[k].has(g.id));
 }
 
-let loadedFacts: ThemeFacts | null = null;
-/** Null until loaded. Themes that need them count nobody until then. */
-export function useThemeFacts(on: boolean): ThemeFacts | null {
-    const [facts, setFacts] = useState(loadedFacts);
-    const [failed, setFailed] = useState(false);
-    const load = useCallback(async () => {
-        const { data, error } = await supabase.rpc('theme_gymnasts', { p_themes: ['transfers', 'abroad', 'elite'] });
-        if (error) return setFailed(true);
-        const v = data as Record<keyof ThemeFacts, number[]>;
-        loadedFacts = { transfers: new Set(v.transfers), abroad: new Set(v.abroad), elite: new Set(v.elite) };
-        setFacts(loadedFacts);
-        setFailed(false);
-    }, []);
-    useEffect(() => {
-        if (on && !facts) void load();
-    }, [on, facts, load]);
-    useEffect(() => {
-        if (!failed) return;
-        const id = window.setTimeout(load, 5000);
-        return () => window.clearTimeout(id);
-    }, [failed, load]);
-    return facts;
-}
+export { useThemeFacts };
 
 export interface ThemeCount {
     gymnasts: number;

@@ -434,6 +434,7 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pl__part > :not(.ls-check) { box-sizing: border-box; padding-left: 28px; }
 .pl__part > .ls-fine { margin-top: 10px; }
 .pl__also { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border-subtle); }
+.pl__part:has(> .pl__menu .pl__opts) { scroll-margin-bottom: 96px; }
 .pl__menu { width: 100%; max-width: 368px; scroll-margin-bottom: 96px; }
 .pl__menu .gds-dropdown__trigger { max-width: 100%; height: auto; min-height: 44px; padding-block: 8px; }
 .pl__opts { display: flex; height: min(440px, 70vh); margin-top: 6px; overflow: hidden; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-1); }
@@ -495,6 +496,11 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pp__tags svg { flex: none; }
 .pp__status { margin: 10px 0 0; color: var(--text-secondary); font-size: 14px; }
 .pool-limit:has(.pl__opts) > [role=status] { display: none; } /* the open list says how many already */
+.pp__intro { margin: 8px 0 12px; color: var(--text-secondary); font-size: 14px; line-height: 20px; }
+.pl__part:has(> .pl__menu) { margin-bottom: 12px; }
+.pl__part > .pl__menu { max-width: 448px; } /* 420px and its indent, so all four tabs fit */
+.pl__menu .pl__opts { height: min(470px, 70vh); }
+.pp__both { display: block; margin-bottom: 2px; color: var(--text-primary); }
 .pp__status--short { color: var(--danger); }
 .pp__buttons { display: flex; align-items: center; min-height: 60px; }
 .pp__buttons .dl-link { min-height: 44px; }

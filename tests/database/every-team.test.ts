@@ -146,9 +146,9 @@ describe('the setting', () => {
             [{ every_team: ['transfers', 'transfers'] }, '8 different kinds'],
             [{ every_team: ['freshmen', 'class:SO', 'class:JR', 'class:SR', 'events:4', 'events:3', 'transfers', 'elite', 'abroad'] }, '8 different kinds'],
             [{ every_team: ['freshmen', 'class:SO', 'class:JR', 'class:SR', 'events:4', 'events:3'] }, 'needs 6 different gymnasts'],
-            [{ pool_limit: 'freshmen' }, 'freshmen only'],
-            [{ pool_limit: 'one_per_school' }, 'freshmen only'],
-            [{ pool_limit: 'leftovers' }, 'freshmen only']
+            [{ pool_limit: 'freshmen' }, 'only some types'],
+            [{ pool_limit: 'one_per_school' }, 'only some types'],
+            [{ pool_limit: 'leftovers' }, 'only some types']
         ] as const) await expect(change(league, patch), JSON.stringify(patch)).rejects.toThrow(why);
         await expect(call(host, 'wheel_settings', league.id, 'school')).rejects.toThrow('wheelie draft');
         await expect(addLeague(t.db, host, { draft_style: 'previously_drafted', every_team: FOUR })).rejects.toThrow('leagues_every_team_check');

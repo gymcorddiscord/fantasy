@@ -362,8 +362,8 @@ export function CreateLeague() {
     const leagueName = typedName ?? names[nameAt % names.length];
     const themeText = typedTheme ?? themeIdea(pickedPool ?? null);
     const everyone = useDraftPool(null, limiting || poolLimit !== null || byTheme || oneEach);
-    const facts = useThemeFacts(byTheme);
-    const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit]);
+    const facts = useThemeFacts(byTheme || limiting || poolLimit !== null);
+    const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit, facts]);
     const [pasting, setPasting] = useState(false);
     /** Without anyone a wheel leaves out. */
     const drafted = poolLimit && forWheel(poolLimit, readyOnly({ draftWheel, wheelReadyOnly }));

@@ -25,7 +25,7 @@ export interface LeagueState {
         first_week?: number | null;
         remove_inactive?: boolean | null;
         other_trade_rules: string | null;
-        /** Who can be drafted: null is everyone, 'freshmen', 'conference:SEC', 'school:Utah', or 'only:12,34' for a list of gymnasts. */
+        /** Who can be drafted: null is everyone, 'freshmen', 'any:class:5TH,transfers', 'conference:SEC', 'school:Utah', or 'only:12,34' for a list of gymnasts. */
         pool_limit?: string | null;
         /** What every team must have one of, like ['class:SR', 'transfers']. */
         every_team?: string[] | null;
@@ -148,7 +148,13 @@ function fit(text: (named: number) => string, most: number): string {
     const shortest = text(0);
     return shortest.length > MOST_CHARACTERS ? `${cut(shortest, MOST_CHARACTERS - 1).trimEnd()}…` : shortest;
 }
-const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+const list = (words: string[], and = 'and') => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${and} ${words[words.length - 1]}`);
+/** The types a draft pool can be made of, in the same words as the site (frontend/src/lib/kinds.ts). */
+const TYPES: Record<string, string> = {
+    freshmen: 'freshmen', 'class:SO': 'sophomores', 'class:JR': 'juniors', 'class:SR': 'seniors', 'class:5TH': '5th years',
+    'events:4': 'all-arounders', 'events:3': '3-eventers', 'events:2': '2-eventers', 'events:1': '1-eventers',
+    transfers: 'transfers', elite: 'former elites', abroad: 'international gymnasts'
+};
 
 /** Who can be drafted, and what every team needs. Names up to `most` single schools. */
 function poolText(league: LeagueState['league'], most: number): string {
@@ -158,9 +164,13 @@ function poolText(league: LeagueState['league'], most: number): string {
     // Someone deciding whether to join wants to know which schools.
     const picked = parts.filter((x) => x.startsWith('school:')).map((x) => plain(x.slice(7), 60));
     schools.push(...(picked.length > most ? [...picked.slice(0, most), `${picked.length - most} other schools`] : picked));
-    const who = [list(schools), parts.includes('freshmen') && 'freshmen'].filter(Boolean).join(' ');
+    // 'any:class:5TH,transfers' is everyone who's at least one of those.
+    const types = parts.includes('freshmen') ? ['freshmen'] : (parts.find((x) => x.startsWith('any:'))?.slice(4).split(',') ?? []).map((k) => TYPES[k] ?? plain(k, 30));
+    // "SEC freshmen and transfers" could be read as every transfer, so schools with several types get a sentence.
+    const both = schools.length > 0 && types.length > 1;
+    const who = both ? `only ${schools.length > 3 ? `gymnasts from ${list(schools)}` : `${list(schools, 'or')} gymnasts`} who are ${list(types, 'or').replace('international gymnasts', 'international')}` : [list(schools), list(types)].filter(Boolean).join(' ');
     const listed = parts.find((x) => x.startsWith('only:'))?.split(',').length;
-    const pool = [listed && `The host's own list of ${listed} gymnasts.`, who && `${who[0].toUpperCase()}${who.slice(1)} only.`, parts.includes('one_per_school') && 'One gymnast per school on each team.', parts.includes('leftovers') && 'Leftover league: players can only draft from gymnasts they don\'t already have in other Gymcord Fantasy teams.'].filter(Boolean).join(' ');
+    const pool = [listed && `The host's own list of ${listed} gymnasts.`, who && `${who[0].toUpperCase()}${who.slice(1)}${both ? '' : ' only'}.`, parts.includes('one_per_school') && 'One gymnast per school on each team.', parts.includes('leftovers') && 'Leftover league: players can only draft from gymnasts they don\'t already have in other Gymcord Fantasy teams.'].filter(Boolean).join(' ');
     const every = list((league.every_team ?? []).map((k) => KIND[k] ?? plain(k, 30)));
     return [pool && `**Draft pool:** ${pool}`, every && `**Every team has:** ${every}, drafted in any round.`].filter(Boolean).join('\n');
 }

@@ -94,6 +94,7 @@ export function PickPage({
     tags = true,
     none,
     hint,
+    intro,
     focusSearch
 }: {
     title: string;
@@ -114,6 +115,8 @@ export function PickPage({
     none?: string;
     /** In the empty search box. With one, there's always a search. */
     hint?: string;
+    /** Above the first choice. */
+    intro?: string;
     /** Ready to type. Not on phones, where the keyboard would cover the list. */
     focusSearch: boolean;
 }) {
@@ -158,7 +161,7 @@ export function PickPage({
                             setTab(v);
                             search('');
                         }}
-                        options={groups.map((g) => ({ value: g.tab!, label: g.tab! }))}
+                        options={[...new Set(groups.map((g) => g.tab!))].map((t) => ({ value: t, label: t }))}
                     />
                 </div>
             )}
@@ -186,9 +189,10 @@ export function PickPage({
                 </span>
             )}
             <div className="pp__list" ref={list}>
+                {intro && <p className="pp__intro">{intro}</p>}
                 {shown.map((g, i) => (
                     <fieldset key={g.title ?? i}>
-                        <legend className={g.title && !tabbed ? undefined : 'sr-only'}>{g.title ?? title}</legend>
+                        <legend className={g.title && (!tabbed || here.length > 1) ? undefined : 'sr-only'}>{g.title ?? title}</legend>
                         {g.options.map((o) => (
                             <Fragment key={o.value}>
                                 {o.value === g.line && !searching && <hr className="conf-line" />}
@@ -201,7 +205,7 @@ export function PickPage({
                                 ) : (
                                     // Keeps the keyboard up while you search for several.
                                     <label className="pp__opt" onMouseDown={(e) => document.activeElement === box.current && e.preventDefault()}>
-                                        <input type="checkbox" checked={picked.has(o.value)} onChange={() => tick(o.value)} />
+                                        <input type="checkbox" aria-label={o.name} aria-description={o.empty ? '0 gymnasts' : o.note} checked={picked.has(o.value)} onChange={() => tick(o.value)} />
                                         <span>{o.name}</span>
                                         {(o.empty || o.note) && <small>{o.empty ? '0 gymnasts' : o.note}</small>}
                                     </label>

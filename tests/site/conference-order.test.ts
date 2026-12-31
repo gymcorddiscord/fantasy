@@ -8,7 +8,7 @@ test.use({ moment: 'preseason' });
 const SHOTS = process.env.SHOTS;
 const NAMES = ['WIAC', 'MAC', 'ACC', 'EAGL', 'Big 12', 'Pac-12', 'Big Ten', 'GEC', 'SEC', 'NCGA', 'MIC', 'MWC'];
 /** The list as it reads from top to bottom, with "line" where the line is. */
-const readOut = (list: Locator) => list.evaluate((el) => [...el.querySelectorAll('label, hr')].map((x) => (x.tagName === 'HR' ? 'line' : x.textContent!.trim())));
+const readOut = (list: Locator) => list.evaluate((el) => [...el.querySelectorAll('label, hr')].map((x) => (x.tagName === 'HR' ? 'line' : (x.querySelector('span') ?? x).textContent!.trim())));
 
 test('conferences: the four picked most, a line, then A to Z, in draft limits and filters', async ({ visit, db }, info) => {
     const page = await visit('/gymnasts', await addPlayer(db, 'Member'));
@@ -45,7 +45,7 @@ test('conferences: the four picked most, a line, then A to Z, in draft limits an
     const wizard = page.getByRole('dialog');
     await toPage(wizard, 'Who can be drafted?');
     await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
-    await wizard.getByRole('radio', { name: /^Only some schools/ }).click();
+    await wizard.getByRole('radio', { name: /^Only certain gymnasts/ }).click();
     await page.locator('.pp').getByRole('tab', { name: 'Conference' }).click();
     const limits = page.getByRole('group', { name: 'Conferences' });
     await expect.poll(() => readOut(limits)).toEqual([...top, 'line', ...rest]);
