@@ -6,7 +6,8 @@ import type { LeagueMembership } from '../lib/api';
 import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { ordinal } from '../lib/lineups';
-import { DRAFTED, EMPTY, groupLeagues, isPreDraft, UNDRAFTED } from '../lib/predraft';
+import { isDrafting, type DraftNow } from '../lib/draftNow';
+import { DRAFTED, DRAFTING, EMPTY, groupLeagues, isPreDraft, UNDRAFTED } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { DraftWhen } from './DraftWhen';
 import { LineupIcon } from './LineupIcons';
@@ -29,7 +30,7 @@ const TIPS_WAIT_MS = 1200;
 
 /**
  * Every league on one full screen, for phones, where the drop-down menu hid
- * some of them below a scroll. The ones that need you go on top, then the ones
+ * some of them below a scroll. Drafts happening now go on top, then the ones that need you, the ones
  * with nobody but you, the ones that haven't drafted, and the rest show your place. Rows shrink to fit more leagues before
  * the list scrolls (see styles/league-sheet.css), and Create stays in view.
  */
@@ -38,6 +39,8 @@ export function LeagueSheet({
     memberships,
     activeLeagueId,
     newLeagueIds,
+    askDrafts,
+    drafts,
     onPick,
     onCreate,
     onClose,
@@ -50,6 +53,9 @@ export function LeagueSheet({
     activeLeagueId: string | null;
     /** Leagues just joined or created: they say "New". */
     newLeagueIds: string[];
+    /** Finds out which drafts are happening now. The answers land in `drafts` too. */
+    askDrafts: () => Promise<Map<number, DraftNow>>;
+    drafts: Map<number, DraftNow>;
     /** `path` is set when the league needs something: the page that deals with it. */
     onPick: (id: string, path?: string) => void;
     onCreate: () => void;
@@ -63,6 +69,8 @@ export function LeagueSheet({
     const [places, setPlaces] = useState<Map<number, number>>(new Map());
     // The leagues on top, decided once per opening. Null until then.
     const [onTop, setOnTop] = useState<Set<string> | null>(null);
+    // The same for the drafts happening now.
+    const [draftsAtOpen, setDraftsAtOpen] = useState(drafts);
     // Tips to show, decided once per opening. One that isn't ready in time comes the next time the list opens.
     const [settled, setSettled] = useState(false);
     const [tips, setTips] = useState<LeagueListTip[]>([]);
@@ -72,12 +80,18 @@ export function LeagueSheet({
         if (memberships.length === 0) return;
         let cancelled = false;
         // The first answer, or running out of time, decides what's on top.
-        const place = (ids: number[]) => !cancelled && setOnTop((was) => was ?? new Set(ids.map(String)));
+        let decided = onTop !== null;
+        const place = (ids: number[], found?: Map<number, DraftNow>) => {
+            if (cancelled || decided) return;
+            decided = true;
+            if (found) setDraftsAtOpen(found);
+            setOnTop(new Set(ids.map(String)));
+        };
         const late = window.setTimeout(() => place([]), WAIT_MS);
-        const needed = leagueNeeds(memberships, season).then(
-            (found) => {
+        const needed = Promise.all([leagueNeeds(memberships, season), askDrafts()]).then(
+            ([found, running]) => {
                 if (!cancelled) setNeeds(found);
-                place([...found.keys()]);
+                place([...found.keys()], running);
             },
             () => place([])
         );
@@ -121,21 +135,23 @@ export function LeagueSheet({
         (listRef.current?.querySelector<HTMLElement>('[aria-current]') ?? listRef.current?.querySelector<HTMLElement>('button'))?.focus();
     };
 
-    const top = leagues.filter((l) => onTop?.has(l.id));
     const waiting = new Map(memberships.filter((m) => isPreDraft(m.league)).map((m) => [String(m.id), m.league]));
-    const split = groupLeagues(memberships, season.now);
+    const split = groupLeagues(memberships, season.now, (m) => isDrafting(m, season.now, draftsAtOpen));
+    const live = leagues.filter((l) => split.live.some((m) => String(m.id) === l.id));
+    const top = leagues.filter((l) => onTop?.has(l.id) && !live.includes(l));
     const inGroup = (group: LeagueMembership[]) => leagues.filter((l) => !onTop?.has(l.id) && group.some((m) => String(m.id) === l.id));
     const empty = inGroup(split.empty);
     const undrafted = inGroup(split.undrafted);
     const rest = inGroup(split.drafted);
     const groups = [
+        { title: DRAFTING, leagues: live },
         { title: 'Needs you', leagues: top },
         { title: EMPTY, leagues: empty },
         { title: UNDRAFTED, leagues: undrafted },
         { title: top.length > 0 ? 'All set' : DRAFTED, leagues: rest }
     ].filter((g) => g.leagues.length > 0);
     // Drafted leagues on their own don't need a heading.
-    const headed = top.length > 0 || empty.length > 0 || undrafted.length > 0;
+    const headed = live.length > 0 || top.length > 0 || empty.length > 0 || undrafted.length > 0;
     const ROW = 'minmax(min-content, 64px)';
     const rows = groups.flatMap((g, i) => [...(headed ? [i ? '44px' : '32px'] : []), ...g.leagues.map(() => ROW)]);
 
@@ -166,7 +182,7 @@ export function LeagueSheet({
                             {need.trades ? <SwapIcon size={22} /> : <LineupIcon name="clipboard" size={22} />}
                         </span>
                     )}
-                    {!need && drafting && <DraftWhen league={drafting} />}
+                    {!need && drafting && <DraftWhen league={drafting} live={live.includes(l)} now={drafts.get(drafting.id)} />}
                     {!need && place && <span className="league-sheet__place" data-tip="place">{ordinal(place)}</span>}
                 </button>
             </li>
