@@ -364,6 +364,7 @@ export function useSharedDraft({
                     { p_member_ids: p.random ? null : p.teams?.map((t) => t.id) ?? null, p_order: p.order ?? null, p_seconds: p.seconds ?? null },
                     false
                 );
+                syncDiscord(leagueId); // the league's post and rules on Discord say all of these
             } catch (e) {
                 errorRef.current(tradeErrorMessage(e));
             }

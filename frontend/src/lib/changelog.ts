@@ -53,6 +53,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.309', date: '2026-12-31', fixes: [
         'If the draft order changes during a draft, the draft board on computers keeps every gymnast under the team that picked her.'
     ] },
+    { version: 'v0.3.308', date: '2026-12-31', changes: [
+        'In slow drafts with theme rounds, the Discord bot names a round\u2019s theme once, when the round starts. If it was spun on a wheel, the bot says who spun it.',
+        'In wheelie leagues that spin for a gymnast, the bot\u2019s league post and rules also say who is left off the wheel.'
+    ] },
     { version: 'v0.3.307', date: '2026-12-31', changes: [
         'When you create a league, all the questions about the draft are now together at the start: hard mode, pick order, themes, and whether you\u2019ve already drafted.',
         'Wheelie leagues are always Solo now, so when you create one, you only choose how many teams it has. Wheelie leagues that already have sides or partners stay the way they are.',

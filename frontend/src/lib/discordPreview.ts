@@ -25,7 +25,7 @@ function slowPlan(start: Date, picks: number, own: number | null) {
 export type PostedLeague = Pick<
     League,
     | 'name' | 'themeText' | 'draftStyle' | 'draftOrder' | 'randomDraftOrder' | 'poolLimit' | 'autodraftStartAt' | 'rosterSize' | 'upCount' | 'countScore' | 'tradeMode' | 'waiverProcessDay'
-    | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'slowSeconds' | 'startWhenFull' | 'draftWheel' | 'everyTeam' | 'roundThemes' | 'themesSpun' | 'aliasMode'
+    | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'slowSeconds' | 'startWhenFull' | 'draftWheel' | 'wheelReadyOnly' | 'everyTeam' | 'roundThemes' | 'themesSpun' | 'aliasMode'
 > & Partial<Pick<League, 'tradeWheel'>>;
 
 /** The post exactly as the bot would write it: both use the same file, so the preview can't drift from the real thing. */
@@ -61,6 +61,7 @@ export function previewPost(league: PostedLeague, teams: number, hostName: strin
             start_when_full: league.startWhenFull,
             slow_seconds: league.slowSeconds,
             draft_wheel: league.draftWheel,
+            wheel_ready_only: league.wheelReadyOnly,
             every_team: league.everyTeam,
             round_themes: league.roundThemes,
             themes_spun: league.themesSpun,
