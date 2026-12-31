@@ -84,3 +84,50 @@ test('an error from something else, like a browser extension, doesn’t interrup
     expect(asked).toBe(1);
     await page.close();
 });
+
+const FAQ = /\/assets\/Faq-[\w-]+\.js$/;
+const gone = (page: Page, file: RegExp, times: number) => {
+    let left = times;
+    return page.route(file, (route) => (left-- > 0 ? route.fulfill({ status: 404, body: '' }) : route.continue()));
+};
+
+test('a tab that got a new copy after one release gets one after the next release too', async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL });
+    await gone(page, FAQ, 1);
+    await page.goto('/fantasy/#/faq');
+    await expect(page.locator('.site-footer')).toBeVisible();
+    await page.unroute(FAQ);
+    // Hours later the phone opens the same tab again from its old copy, and another release has removed the file.
+    await page.clock.setFixedTime(Date.now() + 3 * 60 * 60 * 1000);
+    await gone(page, FAQ, 1);
+    await page.reload();
+    await expect(page.locator('.site-footer')).toBeVisible();
+    await expect(page.getByText("This page didn't load.")).toHaveCount(0);
+    await page.close();
+});
+
+test('a page file that stays gone is tried twice, then says so', async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL });
+    let asked = 0;
+    await page.route(isPage, (route) => (asked++, route.continue()));
+    await gone(page, FAQ, Infinity);
+    await page.goto('/fantasy/#/faq');
+    await expect(page.getByText("This page didn't load.")).toBeVisible();
+    await page.waitForTimeout(1500);
+    expect(asked, 'no endless reloading').toBe(2);
+    await page.close();
+});
+
+test('a page that failed is tried again when you come back to it', async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL });
+    await gone(page, FAQ, Infinity);
+    await page.goto('/fantasy/#/faq');
+    await expect(page.getByText("This page didn't load.")).toBeVisible();
+    await page.unroute(FAQ);
+    await page.evaluate(() => (window.location.hash = '#/updates'));
+    await expect(page.getByText("This page didn't load.")).toHaveCount(0);
+    await page.evaluate(() => (window.location.hash = '#/faq'));
+    await expect(page.locator('.site-footer')).toBeVisible();
+    await expect(page.getByText("This page didn't load.")).toHaveCount(0);
+    await page.close();
+});

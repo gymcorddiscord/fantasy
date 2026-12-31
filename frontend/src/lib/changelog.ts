@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.318', date: '2026-12-31', fixes: [
+        'A tab left open while the site was updated could show \u201cThis page didn\u2019t load\u201d. It now gets the new version by itself.'
+    ] },
     { version: 'v0.3.311', date: '2026-12-31', designFixes: [
         'At the top of League info, the league\u2019s icon lines up with its name, and no line starts with a dot.',
         'The links there to your league\u2019s channel and Google Sheet look like buttons now.'
