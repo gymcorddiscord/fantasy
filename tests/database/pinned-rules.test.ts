@@ -53,6 +53,35 @@ it('writes older pinned rules again once, by editing the same message', async ()
     expect(await tidy()).toEqual([]);
 });
 
+it('answers the timed job in time when Discord is slow, and finishes after that', async () => {
+    let rest: Promise<unknown> | undefined;
+    const slow = makeHandler({ supabaseUrl: 'http://db', serviceKey: 'key', botToken: 'tok', siteUrl: 'https://site/', discordApi: 'http://discord', answerWithin: 50, goOn: (work) => (rest = work) });
+    const stubbed = fetch;
+    let discord!: () => void;
+    const ready = new Promise<void>((ok) => (discord = ok));
+    vi.stubGlobal('fetch', async (url: string, init: any) => {
+        if (url.startsWith('http://discord')) await ready;
+        return stubbed(url, init);
+    });
+    calls = [];
+    const r = await slow(new Request('http://bot', { method: 'POST', body: JSON.stringify({ action: 'tidy' }) }));
+    expect(r.status).toBe(200);
+    expect(calls).toEqual([]);
+    expect(await due()).toEqual([league]);
+    discord();
+    await rest;
+    expect(calls.some((c) => c.method === 'PATCH' && c.path === '/channels/77/messages/9')).toBe(true);
+    expect(await due()).toEqual([]);
+});
+
+it('says when a timed job breaks right away', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', async () => new Response('"no"', { status: 500 }));
+    const broken = makeHandler({ supabaseUrl: 'http://db', serviceKey: 'key', botToken: 'tok', siteUrl: 'https://site/', discordApi: 'http://discord', goOn: () => {} });
+    expect((await broken(new Request('http://bot', { method: 'POST', body: JSON.stringify({ action: 'tidy' }) }))).status).toBe(502);
+    vi.restoreAllMocks();
+});
+
 it('changes the Draft part once when the draft ends', async () => {
     await tidy();
     await q('update leagues set autodraft_completed_at = now() where id = $1', [league]);

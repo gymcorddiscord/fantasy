@@ -41,6 +41,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.329', date: '2026-12-31', fixes: [
         'In drafts with a lot of themes, you can now scroll to the end of the list. The bottom was cut off.'
     ] },
+    { version: 'v0.3.324', date: '2026-12-31', changes: [
+        'The pinned rules in every league\u2019s Discord channel are clearer. They link to your Trades page, and wheelie leagues where you spin for a gymnast get the steps for a trade.'
+    ] },
     { version: 'v0.3.323', date: '2026-12-31', changes: [
         'Leagues where it\u2019s your turn in the draft have their own group at the top of your list of leagues.'
     ] },

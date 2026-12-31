@@ -117,6 +117,27 @@ test.describe('during the season', () => {
         if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-used.png` });
     });
 
+    test('the links in the pinned rules open your own Trades page', async ({ visit, db }) => {
+        const { league, mine } = await team(db, { trade_wheel: 'gymnast', manual_injury_trades: true, season_ending_only: true });
+        const page = await visit(`/league/${league.id}/trades`, mine.player);
+        await expect(page).toHaveURL(new RegExp(`/leagues/${mine.id}/trades$`));
+        await expect(page.getByRole('button', { name: 'Spin the wheel' })).toBeVisible();
+        const injury = await visit(`/league/${league.id}/trades?tab=requests`, mine.player);
+        await expect(injury).toHaveURL(new RegExp(`/leagues/${mine.id}/trades\\?tab=requests$`));
+        await expect(injury.getByRole('heading', { name: 'Replace an injured gymnast' })).toBeVisible();
+        await expect(injury.getByRole('button', { name: 'Spin the wheel' })).toBeVisible();
+
+        // Logging in first doesn't lose the way there.
+        const out = await visit(`/league/${league.id}/trades?tab=requests`);
+        await out.route('**/auth/v1/authorize**', (r) => r.fulfill({ status: 204 }));
+        await out.getByRole('button', { name: 'Log in with Discord' }).click();
+        const saved = await out.evaluate(() => localStorage.getItem('gymcord_pending_league'));
+        expect(saved).toBe(`${league.id}/trades?tab=requests`);
+        await page.evaluate((to) => localStorage.setItem('gymcord_pending_league', to!), saved);
+        await page.evaluate(() => (window.location.hash = '#/'));
+        await expect(page).toHaveURL(new RegExp(`/leagues/${mine.id}/trades\\?tab=requests$`));
+    });
+
     test('leagues without a wheel stay the way they were', async ({ visit, db }) => {
         const { mine } = await team(db);
         const page = await visit(`/leagues/${mine.id}/trades`, mine.player);

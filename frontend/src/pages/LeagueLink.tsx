@@ -19,8 +19,11 @@ const slowDraftOn = ({ league: l }: LeagueMembership) => l.slowDraft && !l.autod
  */
 export function LeagueLink() {
     const { leagueId } = useParams<{ leagueId: string }>();
+    const { pathname, search } = useLocation();
     /** The bot's "Make your pick" button. */
-    const toDraft = useLocation().pathname.endsWith('/draft');
+    const toDraft = pathname.endsWith('/draft');
+    /** The links in the pinned rules, with the tab to open. */
+    const trades = !pathname.endsWith('/trades') ? null : new URLSearchParams(search).get('tab') === 'requests' ? 'requests' : 'trades';
     const id = /^\d{1,15}$/.test(leagueId ?? '') ? Number(leagueId) : null;
     const { user, signInWithDiscord } = useAuth();
     const navigate = useNavigate();
@@ -38,7 +41,7 @@ export function LeagueLink() {
         api.getMembership(id)
             .then((mine) => {
                 if (cancelled) return;
-                if (mine) navigate(toDraft || slowDraftOn(mine) ? draftPage(mine) : leagueStartPage(mine), { replace: true });
+                if (mine) navigate(trades ? `/leagues/${mine.id}/trades${trades === 'requests' ? '?tab=requests' : ''}` : toDraft || slowDraftOn(mine) ? draftPage(mine) : leagueStartPage(mine), { replace: true });
                 else setProblem('not-in');
             })
             .catch(() => {
@@ -47,7 +50,7 @@ export function LeagueLink() {
         return () => {
             cancelled = true;
         };
-    }, [id, user?.id, attempt, navigate, toDraft]);
+    }, [id, user?.id, attempt, navigate, toDraft, trades]);
 
     if (user && !problem) {
         return (
@@ -67,7 +70,7 @@ export function LeagueLink() {
                         <SignInWithDiscordButton
                             label="Log in with Discord"
                             onClick={() => {
-                                if (id !== null) setPendingLeague(id);
+                                if (id !== null) setPendingLeague(id, trades);
                                 signInWithDiscord();
                             }}
                         />

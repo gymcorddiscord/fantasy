@@ -26,6 +26,10 @@ export interface Config {
     testChannelId?: string | null;
     siteUrl: string;
     discordApi?: string;
+    /** Lets a timed job's work go on after its answer is sent. */
+    goOn?: (work: Promise<unknown>) => void;
+    /** How long a timed job may hold up its answer, in milliseconds. */
+    answerWithin?: number;
 }
 
 const VIEW = 1n << 10n, SEND = 1n << 11n, EMBED = 1n << 14n, HISTORY = 1n << 16n;
@@ -482,6 +486,18 @@ export function makeHandler(cfg: Config) {
         return (await r.json())[0]?.live_channel_id ?? null;
     }
 
+    /** What the database's timed jobs ask for. They wait 5 seconds for an answer, and after that count the job as failed. */
+    const timed: Record<string, () => Promise<void>> = {
+        tidy: async () => {
+            await clearOverdue();
+            await pinMissingRules();
+        },
+        remind_drafts: remindDrafts,
+        spots_left: spotsLeft,
+        turns: tellTurns,
+        remind_lineups: remindLineups
+    };
+
     return async (req: Request): Promise<Response> => {
         const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
         if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -489,25 +505,12 @@ export function makeHandler(cfg: Config) {
         try {
             const b = await req.json().catch(() => ({}));
             if (b.action === 'check') return answer(await check());
-            if (b.action === 'tidy') {
-                await clearOverdue();
-                await pinMissingRules();
-                return answer({ ok: true });
-            }
-            if (b.action === 'remind_drafts') {
-                await remindDrafts();
-                return answer({ ok: true });
-            }
-            if (b.action === 'spots_left') {
-                await spotsLeft();
-                return answer({ ok: true });
-            }
-            if (b.action === 'turns') {
-                await tellTurns();
-                return answer({ ok: true });
-            }
-            if (b.action === 'remind_lineups') {
-                await remindLineups();
+            if (Object.hasOwn(timed, b.action)) {
+                const work = timed[b.action]();
+                // Whatever isn't done by then goes on after the answer.
+                cfg.goOn?.(work.catch((e) => console.error(`${b.action}:`, e)));
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                await Promise.race([work, ...(cfg.goOn ? [new Promise((ok) => (timer = setTimeout(ok, cfg.answerWithin ?? 3000)))] : [])]).finally(() => clearTimeout(timer));
                 return answer({ ok: true });
             }
             const user = await signedIn(req);

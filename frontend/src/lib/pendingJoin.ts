@@ -38,8 +38,13 @@ function take(key: string): string | null {
 export const setPendingJoinCode = (code: string) => save(KEY, code);
 export const takePendingJoinCode = () => take(KEY);
 
-export const setPendingLeague = (leagueId: number) => save(LEAGUE_KEY, String(leagueId));
-export const takePendingLeague = () => take(LEAGUE_KEY);
+/** `trades`: they followed a link to its Trades page, or to the requests there. */
+export const setPendingLeague = (leagueId: number, trades: 'trades' | 'requests' | null = null) => save(LEAGUE_KEY, `${leagueId}${trades ? '/trades' : ''}${trades === 'requests' ? '?tab=requests' : ''}`);
+/** What comes after /league/ in the address. */
+export const takePendingLeague = () => {
+    const to = take(LEAGUE_KEY);
+    return to && /^\d{1,15}(\/trades(\?tab=requests)?)?$/.test(to) ? to : null;
+};
 
 /** A spec link's code. */
 export const setPendingWatch = (code: string) => save(WATCH_KEY, code);

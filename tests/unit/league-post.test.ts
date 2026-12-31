@@ -90,7 +90,7 @@ it('a league with aliases says so in its post and its rules, and its players ran
     expect(JSON.stringify(announcement(s, '', null))).not.toContain('liases');
     s.league.alias_mode = 'site';
     for (const text of [JSON.stringify(announcement(s, '', null)), JSON.stringify(rulesMessage(s, ''))]) expect(text).toContain('You draft aliases, and find out which gymnast each one is when the draft ends.');
-    expect(JSON.stringify(rulesMessage(s, ''))).toContain('Rank the aliases you want');
+    expect(JSON.stringify(rulesMessage(s, ''))).toContain('rank the aliases you want');
 });
 
 describe('what the pinned rules say that the post doesn’t', () => {
@@ -98,11 +98,11 @@ describe('what the pinned rules say that the post doesn’t', () => {
     const pin = (more: Partial<LeagueState['league']> = {}, style: LeagueState['league']['draft_style'] = 'live') => {
         const s = league(style);
         Object.assign(s.league, { created_at: '2026-12-20T12:00:00Z' }, more);
-        return rulesMessage(s, '');
+        return rulesMessage(s, 'x');
     };
 
     it('when lineups lock, on the same day as the site', () => {
-        expect(field(pin(), 'Lineups')).toBe('Lineups lock every Friday at 9 AM ET, starting January 8.\nA team with no lineup 3 weeks in a row is removed.');
+        expect(field(pin(), 'Lineups')).toBe('Lineups lock every Friday at 9 AM ET, starting January 8.\nIf you don\'t set a lineup 3 weeks in a row, your team is removed.');
         for (const made of ['2026-12-20T12:00:00Z', '2027-01-20T12:00:00Z', '2027-07-01T03:59:00Z', '2027-07-01T04:01:00Z', '2028-01-01T02:00:00Z', '2029-11-05T00:00:00Z']) {
             for (const week of [1, 4]) {
                 const lock = lockAt(seasonFor(new Date(made)), week).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'long', day: 'numeric' });
@@ -113,7 +113,38 @@ describe('what the pinned rules say that the post doesn’t', () => {
 
     it('nobody is removed in Versus and Duel, without trades, or when the host turned it off', () => {
         for (const more of [{ format: 'versus' }, { format: 'duel' }, { trade_mode: 'none' }, { remove_inactive: false }] as const) expect(JSON.stringify(pin(more))).not.toContain('is removed');
+        expect(JSON.stringify(pin())).toContain('your team is removed');
         expect(field(pin({ format: 'duel' }), 'Lineups')).toContain('the site puts up your top healthy gymnasts');
+    });
+
+    it('how to trade in a gymnast wheel league, step by step', () => {
+        const trades = (more: object) => field(pin({ draft_wheel: 'gymnast', ...more }), 'Trades');
+        expect(trades({ manual_injury_trades: true, season_ending_only: true }).split('\n')).toEqual([
+            '**To trade, you spin for a new gymnast and drop one of yours. Each team gets one spin a week.**',
+            "1. Open your league's [Trades page](x/trades).",
+            '2. Tap **Spin the wheel**. Hold the button, then let go. The wheel stops on one gymnast.',
+            "3. Pick who you'd drop for her, and add the trade to your list.",
+            '4. Trades go through Wednesdays at 11:59 PM ET.',
+            "If one of your gymnasts is out for the season, you don't have to wait for Wednesday. Spin under [Injury trades](x/trades?tab=requests) instead, and ask your league host to swap her for the one the wheel stops on. It's the same one spin a week."
+        ]);
+        expect(trades({ trade_mode: 'no_trades' })).toContain('4. The trade goes through when your league host approves it.');
+        expect(trades({ trade_mode: 'none' })).toBe('No trades.');
+        // Leagues with themes don't spin for trades.
+        expect(trades({ round_themes: [{ t: 'class:SR', n: 'Seniors' }] })).not.toContain('spin');
+        expect(field(pin(), 'Trades')).not.toContain('spin');
+    });
+
+    it('house rules in their own part, never cut off by the trade steps', () => {
+        const rules = 'No trades on Mondays. '.repeat(27).trim();
+        const s = pin({ draft_wheel: 'gymnast', manual_injury_trades: true, season_ending_only: true, other_trade_rules: rules });
+        expect(field(s, 'House rules')).toBe(rules);
+        expect(field(s, 'Trades')).not.toContain('Mondays');
+    });
+
+    it('a theme that only repeats the draft pool is said once', () => {
+        const theme = (theme_text: string) => pin({ pool_limit: 'conference:SEC', theme_text }).embeds[0].description;
+        expect(theme('SEC only')).not.toContain('Theme');
+        expect(theme('Leotards')).toContain('**Theme:** Leotards');
     });
 
     it('who hosts, without pinging them', () => {

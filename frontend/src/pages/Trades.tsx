@@ -370,6 +370,7 @@ export function Trades() {
             setMembership(m);
             if (m.league.tradeMode !== 'waiver' && tradeRequestsOpen(m.league)) setTab('requests');
             if (params.get('tab') === 'history') setTab('history');
+            else if (m.isPlaying && params.get('tab') === 'requests' && tradeRequestsOpen(m.league)) setTab('requests');
             else if (!m.isPlaying || (params.get('tab') === 'host' && m.league.commissionerId === m.userId)) setTab('commish');
             try {
                 const injured = await reload(m, withHostOverride(m.id, hostsHere(m, user)), () => !cancelled);

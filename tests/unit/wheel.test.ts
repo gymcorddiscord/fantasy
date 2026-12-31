@@ -92,7 +92,7 @@ it('the Discord post of a wheelie draft fits with everything on and lots of scho
             discord: { status: 'open', test: false, pitch: 'Hi', time_commitment: 'low', beginners: true }
         } as unknown as LeagueState;
         const fields = (announcement(state) as any).embeds[0].fields;
-        expect(JSON.stringify(fields)).toContain('Slow wheelie draft');
+        expect(JSON.stringify(fields)).toContain('Teams take turns on Gymcord Fantasy over several days');
         for (const f of fields) expect(f.value.length).toBeLessThanOrEqual(1024);
     }
 });
