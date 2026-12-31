@@ -55,6 +55,11 @@ export interface LeagueState {
         trade_wheel?: Wheel | null;
         /** Everyone spins for their own theme on every turn. Never with a wheel or the one above. */
         themes_own?: boolean;
+        /** Partners in a Duel league can swap gymnasts. Null means yes. */
+        partner_swaps?: boolean | null;
+        created_at?: string | null;
+        /** Set once a draft on the site is done. */
+        autodraft_completed_at?: string | null;
     };
     /** For a slow draft: when it ends, and the time each pick gets if every spot fills. */
     slow?: { finish_by: string; seconds: number } | null;
@@ -96,16 +101,19 @@ export interface LeagueState {
     };
 }
 
+/** The start of a text, never ending in half an emoji or half of an escaped character. */
+const cut = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max).replace(/[\ud800-\udbff]$/, '').replace(/(^|[^\\])((?:\\\\)*)\\$/, '$1$2'));
+
 /** Host text as plain words: no links, no pings, no Discord formatting. */
 export function plain(s: string | null | undefined, max = 500): string {
-    return (s ?? '')
+    const text = (s ?? '')
         // Hidden characters can flip text around or break up a link so the next line misses it.
         .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u00ad\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '')
         .replace(/([a-z][a-z0-9+.-]*:\/\/|www\.|discord\.gg\/|discord(app)?\.com\/)\S*/gi, '')
         .replace(/([\\*_~`|>#[\]()<@])/g, '\\$1')
         .replace(/\n{3,}/g, '\n\n')
-        .trim()
-        .slice(0, max);
+        .trim();
+    return cut(text, max);
 }
 
 const ORDER: Record<string, string> = { snake: 'snake order', rotating: 'rotating order', fixed: 'same order every round' };
@@ -117,8 +125,6 @@ function timeText(iso: string): string {
     return `<t:${at}:F> (<t:${at}:R>)`;
 }
 
-/** How many single schools a post names. */
-const MOST_NAMED = 20;
 /** "45 minutes", "1 hour 20 minutes". */
 export function turnLength(seconds: number): string {
     const minutes = Math.round(seconds / 60);
@@ -134,29 +140,65 @@ const KIND: Record<string, string> = {
     transfers: 'a transfer', elite: 'a former elite', abroad: 'an international gymnast', injured: 'an injured gymnast'
 };
 
-function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED, named = THEMES_NAMED): string {
-    const limit = s.league.pool_limit;
-    const how = howDrafted(s, forPost) + (s.league.hard_mode ? '\n**Hard mode:** The site hides gymnasts\' stats until the draft ends.' : '')
-        + (!s.league.alias_mode ? '' : s.league.draft_style === 'previously_drafted' ? '\n**Aliases:** You trade for an alias, and find out which gymnast it is when the trade goes through.' : '\n**Aliases:** You draft aliases, and find out which gymnast each one is when the draft ends.');
-    const themes = themesText(s.league, named);
+/** Discord allows this many characters in one part of a message. */
+const MOST_CHARACTERS = 1024;
+/** The longest version that fits, going down from naming everything. */
+function fit(text: (named: number) => string, most: number): string {
+    for (let named = most; named > 0; named--) if (text(named).length <= MOST_CHARACTERS) return text(named);
+    const shortest = text(0);
+    return shortest.length > MOST_CHARACTERS ? `${cut(shortest, MOST_CHARACTERS - 1).trimEnd()}…` : shortest;
+}
+const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+
+/** Who can be drafted, and what every team needs. Names up to `most` single schools. */
+function poolText(league: LeagueState['league'], most: number): string {
     // The parts are joined by "+", like 'freshmen+conference:SEC+one_per_school'. The site's lib/draftPool.ts says the same.
-    const parts = (limit ?? '').split('+');
+    const parts = (league.pool_limit ?? '').split('+');
     const schools = parts.flatMap((x) => (x.startsWith('division:') ? `Division ${x.slice(9)}` : x.startsWith('conference:') ? x.slice(11) : [])).map((x) => plain(x, 60));
-    // Someone deciding whether to join wants to know which schools. Discord allows 1,024 characters here, so a very long list is cut.
+    // Someone deciding whether to join wants to know which schools.
     const picked = parts.filter((x) => x.startsWith('school:')).map((x) => plain(x.slice(7), 60));
     schools.push(...(picked.length > most ? [...picked.slice(0, most), `${picked.length - most} other schools`] : picked));
-    const names = schools.length < 2 ? schools.join('') : `${schools.slice(0, -1).join(', ')} and ${schools[schools.length - 1]}`;
-    const who = [names, parts.includes('freshmen') && 'freshmen'].filter(Boolean).join(' ');
+    const who = [list(schools), parts.includes('freshmen') && 'freshmen'].filter(Boolean).join(' ');
     const listed = parts.find((x) => x.startsWith('only:'))?.split(',').length;
     const pool = [listed && `The host's own list of ${listed} gymnasts.`, who && `${who[0].toUpperCase()}${who.slice(1)} only.`, parts.includes('one_per_school') && 'One gymnast per school on each team.', parts.includes('leftovers') && 'Leftover league: players can only draft from gymnasts they don\'t already have in other Gymcord Fantasy teams.'].filter(Boolean).join(' ');
-    const each = (s.league.every_team ?? []).map((k) => KIND[k] ?? plain(k, 30));
-    const every = each.length < 2 ? each.join('') : `${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}`;
-    const text = how + (pool ? `\n**Draft pool:** ${pool}` : '') + (every ? `\n**Every team has:** ${every}, drafted in any round.` : '') + (themes ? `\n${themes}` : '');
-    // Some drafts need more words, like a slow wheelie draft. They name fewer schools.
-    if (text.length > 1024 && themes && named > 0) return draftText(s, forPost, most, named - 1);
-    if (text.length > 1024 && picked.length > 1 && most > 1) return draftText(s, forPost, most - 1, named);
-    return text.length > 1024 ? `${text.slice(0, 1023).trimEnd()}…` : text;
+    const every = list((league.every_team ?? []).map((k) => KIND[k] ?? plain(k, 30)));
+    return [pool && `**Draft pool:** ${pool}`, every && `**Every team has:** ${every}, drafted in any round.`].filter(Boolean).join('\n');
 }
+
+/** The pinned rules say this instead of how the draft works, once it's over. The database looks for it to know which rules still need it (pinned_rules_due). */
+export const DRAFT_DONE = 'The draft is done.';
+const isDone = ({ league }: LeagueState) => league.draft_style !== 'previously_drafted' && Boolean(league.autodraft_completed_at);
+
+/** How the league drafts. A wheel or themes get a part of their own, so neither is a wall of text. */
+function draftFields(s: LeagueState, forPost: boolean): { name: string; value: string }[] {
+    const { league } = s;
+    const draft = '📋 Draft';
+    if (!forPost && isDone(s)) {
+        // Trades follow these too, so they stay up all season.
+        const limits = league.trade_mode === 'none' ? '' : poolText(league, 0);
+        if (!limits) return [{ name: draft, value: DRAFT_DONE }];
+        return [{ name: draft, value: fit((n) => `${DRAFT_DONE}${league.pool_limit ? ' Any gymnast you add during the season has to be from the draft pool.' : ''}\n${poolText(league, n).replace(', drafted in any round.', '.')}`, MOST_NAMED) }];
+    }
+    const modes = [
+        league.hard_mode && "**Hard mode:** The site hides gymnasts' stats until the draft ends.",
+        league.alias_mode && (league.draft_style === 'previously_drafted' ? '**Aliases:** You trade for an alias, and find out which gymnast it is when the trade goes through.' : '**Aliases:** You draft aliases, and find out which gymnast each one is when the draft ends.')
+    ].filter(Boolean);
+    const how = [howDrafted(s, forPost), ...modes].join('\n');
+    const themed = themesText(league, 1) !== '';
+    const wheel = Boolean(league.draft_wheel || league.themes_own);
+    if (!wheel && !themed) return [{ name: draft, value: fit((n) => [how, poolText(league, n)].filter(Boolean).join('\n'), MOST_NAMED) }];
+    const rule = league.themes_own ? ROUNDS_RULE.own : league.draft_wheel ? `${WHEEL_RULE[league.draft_wheel]}${league.draft_wheel === 'gymnast' && league.wheel_ready_only ? ` ${WHEEL_LEAVES_OUT}` : ''}` : '';
+    const themes = forPost ? 3 : 6;
+    return [
+        { name: draft, value: how },
+        {
+            name: wheel && themed ? '🎡 Wheel and themes' : wheel ? '🎡 Wheel' : '🎨 Theme rounds',
+            value: fit((n) => [rule, poolText(league, n), themesText(league, Math.min(n, themes))].filter(Boolean).join('\n'), MOST_NAMED)
+        }
+    ];
+}
+/** How many single schools a message names. */
+const MOST_NAMED = 20;
 
 /** What theme rounds are, in the same words as the site (frontend/src/lib/roundThemes.ts). */
 export const ROUNDS_RULE = {
@@ -164,8 +206,6 @@ export const ROUNDS_RULE = {
     spun: "A wheel picks each round's theme, and everyone gets a gymnast who fits it. Each round starts with a different person, and that person spins the theme.",
     own: 'On every turn, you spin a wheel for a theme and pick someone who fits it. Every team gets each theme once, in its own random order.'
 };
-/** How many of the themes a post names. */
-const THEMES_NAMED = 6;
 function themesText(league: LeagueState['league'], named: number): string {
     const names = (league.round_themes ?? []).flatMap((r) => (r.t ? plain(r.n, 40) : []));
     if (names.length === 0) return '';
@@ -173,9 +213,6 @@ function themesText(league: LeagueState['league'], named: number): string {
     if (league.themes_own) return named > 0 ? `**Themes on the wheel:** ${shown}.` : '';
     return `**Theme rounds:** ${league.themes_spun ? ROUNDS_RULE.spun : ROUNDS_RULE.set}${named > 0 ? ` The themes: ${shown}.` : ''}`;
 }
-
-/** What a slow draft is, in the same words as the site (frontend/src/lib/slowDraft.ts). */
-export const SLOW_DRAFT = "Take longer per turn, with up to 12 hours per pick. The Discord bot mentions you when it's your turn. If you miss it, the site picks from your draft list.";
 
 /** What a wheelie draft is, in the same words as the site (frontend/src/lib/wheel.ts). */
 export const WHEEL_RULE: Record<Wheel, string> = {
@@ -195,31 +232,49 @@ function draftType({ league, discord }: LeagueState): string {
     return { live: 'Live draft', autodraft: 'Autodraft', previously_drafted: 'Google Sheet draft' }[league.draft_style];
 }
 
+/** Half the clock for every pick, up to the next quarter of an hour, like the site's calendar (frontend/src/lib/calendar.ts). Most drafts are quicker. */
+export const draftSeconds = (teams: number, rounds: number, seconds: number) => Math.max(1, Math.ceil((teams * rounds * seconds) / 2 / 900)) * 900;
+
 function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: boolean): string {
     if (discord.already_drafted) return 'Already done. Add your gymnasts on Gymcord Fantasy.';
+    const starts = (at: string | null | undefined, otherwise = 'Not set yet') => `**Starts:** ${at ? timeText(at) : otherwise}`;
     if (league.draft_style === 'previously_drafted') {
-        return `The draft is in a Google Sheet. ${forPost ? 'The host shares the link after you join. ' : ''}After the draft, you add your gymnasts on Gymcord Fantasy.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
+        return `${starts(discord.draft_at)}\nThe draft is in a Google Sheet. ${forPost ? 'The host shares the link after you join. ' : ''}After the draft, you add your gymnasts on Gymcord Fantasy.`;
     }
     const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}${league.random_draft_order ? ', teams in random order' : ''}` : '';
-    const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : league.start_when_full ? '30 minutes after the last spot is taken' : 'Draft time not set yet.';
+    const when = starts(league.autodraft_start_at, league.start_when_full ? '30 minutes after the last spot is taken' : undefined);
     // Spinning for a theme works like a school wheel: spin, then pick someone.
     const wheel = league.themes_own ? 'school' : league.draft_wheel;
-    const rule = league.themes_own ? ` ${ROUNDS_RULE.own}` : wheel ? ` ${WHEEL_RULE[wheel]}${wheel === 'gymnast' && league.wheel_ready_only ? ` ${WHEEL_LEAVES_OUT}` : ''}` : '';
+    const missed = missedTurn(wheel);
     if (league.slow_draft && slow) {
-        return `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${SLOW_DRAFT.replace(missedTurn(), missedTurn(wheel)).replace('12 hours', turnLength(league.slow_seconds ?? 43200))}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. ${league.slow_seconds ? 'Pick as fast as you can, so the league finishes on time. The site makes any picks that are left at the deadline.' : 'When people pick quickly, the limit goes up for later picks.'} The clock runs day and night.`;
+        const pace = !league.slow_seconds
+            ? ['When people pick quickly, the limit goes up for later picks.']
+            : forPost ? [] : ['Pick as fast as you can, so the league finishes on time. The site makes any picks that are left at the deadline.'];
+        return [
+            when,
+            `**Done by:** ${timeText(slow.finish_by)}`,
+            `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.`,
+            `**Time for each pick:** Up to ${turnLength(slow.seconds)}, day and night. The bot mentions you when it's your turn. If you miss it, ${missed}.`,
+            ...pace
+        ].join('\n');
     }
     if (league.draft_style === 'live') {
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
-        return `Live ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${pick} a ${wheel ? 'turn' : 'pick'}.\n${when}\nCan't make it? T${missedTurn(wheel).slice(1)}.`;
+        return [
+            when,
+            `Live ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}. ${pick} a ${wheel ? 'turn' : 'pick'}.`,
+            ...(forPost ? [`The draft usually takes less than ${turnLength(draftSeconds(league.max_teams, league.roster_size, seconds))}.`] : []),
+            `Can't make it? T${missed.slice(1)}.`
+        ].join('\n');
     }
-    return `Autodraft${order}. Rank the ${league.alias_mode ? 'aliases' : 'gymnasts'} you want, and the site drafts your team.\n${when}`;
+    return `${when}\nAutodraft${order}. Rank the ${league.alias_mode ? 'aliases' : 'gymnasts'} you want, and the site drafts your team.`;
 }
 
-function tradeText({ league }: LeagueState): string {
+function tradeText({ league }: LeagueState, forPost: boolean): string {
     const lines: string[] = [];
     if (league.trade_mode === 'waiver') {
         const day = DAY[(league.waiver_process_day ?? 'wed').slice(0, 3)] ?? 'Wednesday';
-        lines.push(`Waiver wire. List the trades you want during the week, and they go through ${day}s at 11:59 PM ET.`);
+        lines.push(`Waiver wire. List the trades you want during the week, and they go through ${day}s at 11:59 PM ET.${forPost ? '' : ' The team lowest in the standings gets the first trade.'}`);
         if ((league.waiver_start_week ?? 2) > 2) lines.push(`Waivers start in Week ${league.waiver_start_week}.`);
         if (league.manual_injury_trades && league.any_reason_swaps) lines.push('You can also ask the host for a swap with the draft pool.');
         else if (league.manual_injury_trades) lines.push(league.season_ending_only ? 'You can ask the host for a swap after a season-ending injury.' : 'You can ask the host for an injury swap.');
@@ -231,17 +286,54 @@ function tradeText({ league }: LeagueState): string {
     // In the same words as the site (frontend/src/lib/tradeSpin.ts).
     const wheel = league.trade_mode === 'none' || league.round_themes ? null : league.draft_style === 'previously_drafted' ? league.trade_wheel : league.draft_wheel;
     if (wheel) lines.push(`${wheel === 'school' ? 'To add someone, spin the wheel for a school and pick a gymnast from there.' : 'To add someone, spin the wheel for a gymnast.'} Each team gets one spin ${league.trade_mode === 'waiver' ? 'per waiver run' : 'a week'}.`);
+    if (!forPost && league.trade_mode !== 'none') {
+        if (league.format === 'duel' && league.partner_swaps !== false) lines.push('Partners can also swap one gymnast for another, once a week.');
+        if (themesText(league, 1)) lines.push('A new gymnast has to fit the same theme as the one she replaces. If nobody who fits is left, you can add anyone.');
+        if (league.every_team?.length) lines.push('After a trade, your team still needs one of each kind, unless nobody of that kind is left.');
+        if (league.alias_mode && league.draft_style !== 'previously_drafted') lines.push('Trades are a surprise too. You add an alias, and find out who it is when the trade goes through.');
+    }
     const rules = plain(league.other_trade_rules, 600);
     if (rules) lines.push(`**House rules:** ${rules}`);
+    return fit(() => lines.join('\n'), 0);
+}
+
+/** Only leagues where every team is on its own remove teams, and only when a team could be filled again. */
+const removes = ({ league }: LeagueState) => league.remove_inactive !== false && league.trade_mode !== 'none' && (league.format ?? 'solo') === 'solo';
+const REMOVED = 'A team with no lineup 3 weeks in a row is removed.';
+
+function seasonText(s: LeagueState, forPost: boolean): string {
+    const lines = s.league.practice_and_drop === false
+        ? ['Every week counts.']
+        : [`Week ${s.league.first_week ?? 1} is practice and doesn't count. After it, each team's lowest week is dropped.`];
+    if (forPost && removes(s)) lines.push(REMOVED);
     return lines.join('\n');
 }
 
-function seasonText({ league }: LeagueState): string {
-    const lines = league.practice_and_drop === false
-        ? ['Every week counts.']
-        : [`Week ${league.first_week ?? 1} is practice and doesn't count. After it, each team's lowest week is dropped.`];
-    if (league.remove_inactive !== false && league.trade_mode !== 'none' && (league.format ?? 'solo') === 'solo') lines.push('A team with no lineup 3 weeks in a row is removed.');
+/** "January 8": the Friday a league's first lineups lock. Week 1 is the first Friday from January 2 on, as in the site's lib/season.ts. */
+export function firstLock(createdAt: string, firstWeek: number): string {
+    // July starts the next season, in Eastern time, which is 4 hours behind then.
+    const at = new Date(new Date(createdAt).getTime() - 4 * 3600_000);
+    const season = at.getUTCFullYear() + (at.getUTCMonth() >= 6 ? 1 : 0);
+    const friday = 2 + ((5 - new Date(Date.UTC(season, 0, 2)).getUTCDay() + 7) % 7);
+    return new Date(Date.UTC(season, 0, friday + (firstWeek - 1) * 7)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+}
+
+function lineupsText(s: LeagueState): string {
+    const { league } = s;
+    const lines = [`Lineups lock every Friday at 9 AM ET${league.created_at ? `, starting ${firstLock(league.created_at, league.first_week ?? 1)}` : ''}.`];
+    if (removes(s)) lines.push(REMOVED);
+    if ((league.format ?? 'solo') !== 'solo') lines.push('If you leave an event empty, the site puts up your top healthy gymnasts who have a meet.');
     return lines.join('\n');
+}
+
+function teamText({ league }: LeagueState, forPost: boolean): string {
+    const { roster_size: size, up_count: up, count_score: count } = league;
+    return [
+        `${size} gymnasts per team`,
+        `**${up} up:** Each week, you can put up to ${up} ${up === 1 ? 'gymnast' : 'gymnasts'} on each event.`,
+        `**${count} count:** Your ${count === 1 ? 'best score on each event counts' : `best ${count} scores on each event count`}.`,
+        ...(forPost ? [] : ["A gymnast who doesn't compete scores 0. If she has two meets in one week, her better score on each event counts."])
+    ].join('\n');
 }
 
 /** Nothing for a league where every team is on its own, which is most of them. */
@@ -259,22 +351,30 @@ function formatText({ league }: LeagueState): string | null {
 }
 
 /**
- * Leagues can draft in one place, chat in another and keep score in a third, so each gets its own line.
+ * Leagues can draft in one place, chat in another and keep score in a third, so in the post each gets its own line.
  * A league that doesn't draft on the site drafts in Google Sheets.
  */
 function whereText({ league, discord }: LeagueState, forPost: boolean): string {
-    const draft = discord.already_drafted ? 'Already done' : league.draft_style === 'previously_drafted' ? 'Google Sheets, not Gymcord Fantasy' : 'Gymcord Fantasy';
-    const chat = !forPost ? 'Discord, in this channel' : discord.channel_id ? "Discord, in the league's private channel" : 'Discord. The host will tell you where when you join.';
+    const sheet = league.draft_style === 'previously_drafted';
+    if (!forPost) {
+        if (sheet && !discord.already_drafted) return 'The draft is in Google Sheets. Lineups and scores are on Gymcord Fantasy. Chat is in this channel.';
+        return `${discord.already_drafted ? 'Lineups' : 'Draft, lineups'} and scores are on Gymcord Fantasy. Chat is in this channel.`;
+    }
+    const draft = discord.already_drafted ? 'Already done' : sheet ? 'Google Sheets, not Gymcord Fantasy' : 'Gymcord Fantasy';
+    const chat = discord.channel_id ? "Discord, in the league's private channel" : 'Discord. The host will tell you where when you join.';
     return `**Draft:** ${draft}\n**Chat:** ${chat}\n**League:** Gymcord Fantasy, for lineups, scores and standings`;
 }
 
 /** A full league's post comes down, so its line is only seen for a moment. */
-export function spotsText(teams: number, maxTeams: number): string {
+export function playersText(teams: number, maxTeams: number): string {
     const left = maxTeams - teams;
-    const total = `(${maxTeams} spots total)`;
-    return left > 0 ? `${left} ${left === 1 ? 'spot' : 'spots'} still available! ${total}` : `This league is full. ${total}`;
+    return `${teams} of ${maxTeams} joined. ${left > 0 ? `${left} ${left === 1 ? 'spot' : 'spots'} still available!` : 'This league is full.'}`;
 }
 
+/** Their Discord name. In a message that pings nobody. */
+const hostName = (s: LeagueState) => (s.host_discord_id ? `<@${s.host_discord_id}>` : plain(s.host_name, 80) || 'a Gymcord member');
+
+/** The post is for people deciding whether to join, the pinned rules for people who are in. Each leaves out what only the other needs. */
 export function leagueEmbed(s: LeagueState, forPost: boolean) {
     const { league, discord } = s;
     const theme = plain(league.theme_text, 200);
@@ -282,18 +382,19 @@ export function leagueEmbed(s: LeagueState, forPost: boolean) {
     const answered = discord.answered ?? Boolean(discord.pitch);
     const facts = [
         ...(theme ? [`🎨 **Theme:** ${theme}`] : []),
-        ...(answered ? [`⏱️ **Time commitment:** ${discord.time_commitment}`, `🔰 **Good for beginners?** ${discord.beginners ? 'Yes' : 'No'}`] : [])
+        ...(!forPost ? [`🙋 **League host:** ${hostName(s)}`] : answered ? [`⏱️ **Time commitment:** ${discord.time_commitment}`, `🔰 **Good for beginners?** ${discord.beginners ? 'Yes' : 'No'}`] : [])
     ].join('\n');
     const format = formatText(s);
     const fields = [
         { name: '📍 Where everything happens', value: whereText(s, forPost) },
         ...(format ? [{ name: '🤝 League format', value: format }] : []),
-        { name: '📋 Draft', value: draftText(s, forPost) },
-        { name: '🔁 Trades', value: tradeText(s) },
-        { name: '🤸 Team format', value: `${league.roster_size} gymnasts per team\n${league.up_count} up / ${league.count_score} count` }
+        ...draftFields(s, forPost),
+        ...(forPost ? [] : [{ name: LINEUPS, value: lineupsText(s) }]),
+        { name: '🤸 Teams and scores', value: teamText(s, forPost) },
+        { name: '🔁 Trades', value: tradeText(s, forPost) },
+        { name: '🏆 Season', value: seasonText(s, forPost) },
+        ...(forPost ? [{ name: '👥 Players', value: playersText(s.teams, league.max_teams) }] : [])
     ];
-    if (forPost) fields.push({ name: '👥 Spots', value: spotsText(s.teams, league.max_teams) });
-    else fields.push({ name: '🏆 Season', value: seasonText(s) });
     return {
         title: `${forPost ? `[${draftType(s)}] ` : ''}${plain(league.name, 200) || 'New league'}`,
         description: [plain(discord.pitch), facts].filter(Boolean).join('\n\n'),
@@ -301,11 +402,12 @@ export function leagueEmbed(s: LeagueState, forPost: boolean) {
         ...(forPost ? { footer: { text: 'Please only join if you have time to play, and keep to 5 drafts at a time so everyone gets a turn.' } } : {})
     };
 }
+/** Pinned rules without this part are from before it was added, so the bot writes them again (pinned_rules_due in the database). */
+export const LINEUPS = '🔒 Lineups';
 
 export function announcement(s: LeagueState, joinUrl: string, roleId: string | null) {
-    const host = s.host_discord_id ? `<@${s.host_discord_id}>` : plain(s.host_name, 80) || 'a Gymcord member';
     return {
-        content: `${roleId ? `<@&${roleId}> ` : ''}New league, hosted by ${host}`,
+        content: `${roleId ? `<@&${roleId}> ` : ''}New league, hosted by ${hostName(s)}`,
         embeds: [leagueEmbed(s, true)],
         components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Join league', url: joinUrl }] }],
         // The only ping allowed is the fantasy role.

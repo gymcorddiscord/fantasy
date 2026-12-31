@@ -53,7 +53,7 @@ test('a new league is created and posted in one go, from the answers in the form
     await fitsAcross(page);
     await wizard.getByRole('button', { name: 'See my post' }).click();
     const post = wizard.getByRole('group', { name: 'Preview of your Discord post' });
-    for (const words of ['New league, hosted by Host', '[Autodraft] Chalk Club', 'Come *play* with us', 'Time commitment: High', 'Draft: Gymcord Fantasy', '7 spots still available! (8 spots total)']) await expect(post).toContainText(words);
+    for (const words of ['New league, hosted by Host', '[Autodraft] Chalk Club', 'Come *play* with us', 'Time commitment: High', 'Draft: Gymcord Fantasy', '1 of 8 joined. 7 spots still available!']) await expect(post).toContainText(words);
     await fitsAcross(page);
     expect(sent(asked, 'post')).toEqual([]);
 
