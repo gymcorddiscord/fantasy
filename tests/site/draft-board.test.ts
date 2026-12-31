@@ -69,6 +69,19 @@ test('hard mode hides the totals until the draft ends', async ({ visit, db }, in
     }
 });
 
+test('picks stay under the team that made them when the order changed during the draft', async ({ visit, db }, info) => {
+    test.skip(info.project.name === 'phone', 'Phones have a list instead');
+    const { league, teams } = await draftLeague(db, 3, { draft_style: 'live', autodraft_start_at: '2026-12-28T17:00:00Z' });
+    const [one, two, three] = teams.map((t) => t.id);
+    await db.query(`insert into live_drafts (league_id, phase, team_ids, turn_order, rounds, seconds, n, turn_ends_at, auto_at, started_at) values ($1, 'live', $2, 'rotating', 5, 600, 4, now() + interval '9 minutes', now() + interval '9 minutes', now())`, [league.id, [one, three, two]]);
+    for (const [n, id] of [one, two, three, three].entries()) await db.query('insert into live_draft_picks (league_id, n, league_member_id, gymnast_id) values ($1, $2, $3, $4)', [league.id, n, id, n + 1]);
+    const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+    await page.getByRole('main').getByText('Draft board', { exact: true }).click();
+    const rows = page.locator('.ld-board tbody tr');
+    await expect(rows.nth(0).locator('.db-n')).toHaveText([/1$/, /3$/, /2$/]);
+    await expect(rows.nth(1).locator('.db-n')).toHaveText([/6$/, /4$/, /5$/]);
+});
+
 test('a big league scrolls inside the board, with rounds and names in view', async ({ visit, db }, info) => {
     test.skip(info.project.name === 'phone', 'phones have a list');
     const { league } = await autodrafted(db, 14);

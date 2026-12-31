@@ -105,6 +105,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.309', date: '2026-12-31', fixes: [
+        'If the draft order changes during a draft, the draft board on computers keeps every gymnast under the team that picked her.'
+    ] },
     { version: 'v0.3.305', date: '2026-12-31', fixes: [
         'Opening a link just after an update could show an empty screen. Now the page reloads by itself, and if it still can\u2019t open, you get a message and a Refresh button.'
     ] },

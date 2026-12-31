@@ -2218,10 +2218,11 @@ export function Board({ s, byId, myTeamId, totals, onOpen }: { s: DraftState; by
     const T = s.teams.length;
     const cells = useMemo(() => {
         const m = new Map<string, number>();
-        for (let i = 0; i < totalPicks(s); i++) m.set(`${Math.floor(i / T)}:${teamForPick(s, i).id}`, i);
+        // Who made a pick counts, not whose turn the order says it was: the order can have changed since.
+        for (let i = 0; i < totalPicks(s); i++) m.set(`${Math.floor(i / T)}:${s.picks[i]?.teamId || teamForPick(s, i).id}`, i);
         return m;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [s.teams, s.order, s.rounds]);
+    }, [s.teams, s.order, s.rounds, s.picks]);
     const cell = (r: number, id: number) => {
         const i = cells.get(`${r}:${id}`)!;
         const now = i === n && s.phase === 'live';
