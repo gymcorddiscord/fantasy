@@ -614,6 +614,7 @@ export function CreateLeague() {
                 slowSeconds: slow ? slowPick : null,
                 startWhenFull: whenFull,
                 draftWheel,
+                wheelReadyOnly,
                 everyTeam: oneEach ? kinds : null,
                 roundThemes: themed,
                 themesSpun

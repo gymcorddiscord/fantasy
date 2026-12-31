@@ -318,6 +318,66 @@ describe('with a wheel for schools or gymnasts', () => {
         await call(host, 'live_draft_spin_theme', league.id, 0);
         expect(await t.value('select round_slot($1, 1)', [league.id])).toBeTruthy();
     });
+
+    const news = () => t.value(`select slow_draft_next_message($1)`, [league.id]) as Promise<any>;
+    const forBot = async (settings: object) => {
+        await setUp({ slow_draft: true, ...settings }, false);
+        await t.db.query(`insert into league_discord (league_id, channel_id, test) values ($1, '1', true) on conflict (league_id) do update set channel_id = '1'`, [league.id]);
+        await t.db.query('update discord_settings set live_on = true, test_on = true');
+        await call(host, 'live_draft_start', league.id);
+    };
+    const go = async () => {
+        const d = await draft();
+        const fits = await t.value(`select min(g.id) from gymnasts g where g.active and g.id = any(coalesce(round_open($1, live_draft_team(d, d.n), round_now($1)), array(select id from gymnasts))) and g.id not in (select gymnast_id from roster_gymnasts where league_id = $1)`.replace('from gymnasts g where', 'from gymnasts g, live_drafts d where d.league_id = $1 and'), [league.id]);
+        await pick(host, d.n, Number(fits));
+    };
+
+    it('tells the bot a spun theme once, with the first pick of the round', async () => {
+        await forBot({ themes_spun: true });
+        expect(await news()).toMatchObject({ theme: null, picks: [] });
+        await call(host, 'live_draft_spin_theme', league.id, 0);
+        await go();
+        const name = (await t.value('select round_slot($1, 1)', [league.id]) as any).n ?? 'Anyone';
+        expect(await news()).toMatchObject({ theme: null, picks: [{ spun_theme: { round: 1, name } }] });
+        // Bo has two turns in a row, and spins for the second round. It's one message.
+        await go();
+        expect(await news()).toBeNull();
+        await call(b.player, 'live_draft_spin_theme', league.id, 2);
+        await go();
+        expect(await news()).toMatchObject({ theme: null, picks: [{ spun_theme: null }, { by: { name: expect.stringMatching(/^Bo/) }, spun_theme: { round: 2 } }] });
+        await t.db.query(`update live_drafts set turn_ends_at = now() + interval '1 minute' where league_id = $1`, [league.id]);
+        expect(await news()).toMatchObject({ kind: 'reminder', theme: null, picks: [] });
+    });
+
+    it('still tells the bot a spun theme when the host takes a pick back first', async () => {
+        await forBot({ themes_spun: true });
+        await news();
+        await call(host, 'live_draft_spin_theme', league.id, 0);
+        await go();
+        await go();
+        await call(host, 'live_draft_undo', league.id, 2);
+        await call(host, 'live_draft_pause', league.id, false);
+        const name = (await t.value('select round_slot($1, 1)', [league.id]) as any).n ?? null;
+        expect(await news()).toMatchObject({ undone: true, n: 1, theme: name, picks: [] });
+        await go();
+        await call(host, 'live_draft_undo', league.id, 2);
+        await call(host, 'live_draft_pause', league.id, false);
+        expect(await news()).toMatchObject({ undone: true, n: 1, theme: null });
+    });
+
+    it('tells the bot a theme the host set once, with the first turn of the round', async () => {
+        await forBot({});
+        expect(await news()).toMatchObject({ theme: FIVE[0].n, n: 0 });
+        await go();
+        expect(await news()).toMatchObject({ theme: null, n: 1 });
+        await go();
+        await go();
+        expect(await news()).toMatchObject({ theme: FIVE[1].n, n: 3, picks: [{ spun_theme: null }, { spun_theme: null }] });
+        await t.db.query(`update live_drafts set turn_ends_at = now() + interval '1 minute' where league_id = $1`, [league.id]);
+        expect(await news()).toMatchObject({ kind: 'reminder', theme: null });
+        for (let i = 0; i < 4; i++) await go();
+        expect(await news()).toMatchObject({ theme: FIVE[3].n, n: 7 });
+    });
 });
 
 describe('an autodraft', () => {

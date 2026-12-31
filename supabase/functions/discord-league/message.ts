@@ -46,6 +46,8 @@ export interface LeagueState {
         slow_seconds?: number | null;
         /** A wheelie draft: a wheel gives you a school to pick from, or a gymnast. */
         draft_wheel?: Wheel | null;
+        /** The host can leave injured gymnasts and anyone who sat out last season off a gymnast wheel. */
+        wheel_ready_only?: boolean | null;
         /** Theme rounds: one row for each round, with its name. A wheel can pick which one goes when. */
         round_themes?: { t?: string; n?: string }[] | null;
         themes_spun?: boolean;
@@ -176,6 +178,8 @@ export const WHEEL_RULE: Record<Wheel, string> = {
     school: "On your turn, spin the wheel to get a school. Then pick any gymnast who's left there.",
     gymnast: 'On your turn, spin the wheel. The gymnast it lands on joins your team.'
 };
+/** Who isn't on a gymnast wheel, in the same words as the site. */
+export const WHEEL_LEAVES_OUT = 'Injured gymnasts and anyone who sat out 2026 are left out. Healthy freshmen stay in.';
 export const missedTurn = (wheel?: Wheel | null) =>
     wheel === 'gymnast' ? 'the site spins for you' : wheel ? 'the site spins for you and picks from your draft list' : 'the site picks from your draft list';
 
@@ -195,7 +199,7 @@ function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: bo
     const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}${league.random_draft_order ? ', teams in random order' : ''}` : '';
     const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : league.start_when_full ? '30 minutes after the last spot is taken' : 'Draft time not set yet.';
     const wheel = league.draft_wheel;
-    const rule = wheel ? ` ${WHEEL_RULE[wheel]}` : '';
+    const rule = wheel ? ` ${WHEEL_RULE[wheel]}${wheel === 'gymnast' && league.wheel_ready_only ? ` ${WHEEL_LEAVES_OUT}` : ''}` : '';
     if (league.slow_draft && slow) {
         return `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${SLOW_DRAFT.replace(missedTurn(), missedTurn(wheel)).replace('12 hours', turnLength(league.slow_seconds ?? 43200))}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. ${league.slow_seconds ? 'Pick as fast as you can, so the league finishes on time. The site makes any picks that are left at the deadline.' : 'When people pick quickly, the limit goes up for later picks.'} The clock runs day and night.`;
     }
@@ -475,7 +479,7 @@ export interface TurnState {
     kind: 'turn' | 'reminder' | 'pace' | 'done';
     /** What's on the wheel for whoever is up. With theme rounds, other picks can have had another one. */
     wheel?: Wheel | null;
-    /** This round's theme. Missing without theme rounds, for a round that's for anyone, and before it's spun. */
+    /** This round's theme, if nobody has heard it and the picks don't say it. */
     theme?: string | null;
     /** Whoever is up spins for the round's theme first. */
     spin_theme?: boolean;
@@ -501,7 +505,7 @@ export interface TurnState {
     again: boolean;
     /** The person who's up has a draft list. */
     has_list: boolean;
-    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null; wheel?: Wheel | null }[];
+    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null; wheel?: Wheel | null; /** The round's theme, for the first pick of a round when a wheel picks the themes. */ spun_theme?: { round: number; name: string } | null }[];
 }
 
 /** Shows as their name. Only the person who is up gets a ping (allowed_mentions below). */
@@ -529,7 +533,13 @@ function pickLine(p: TurnState['picks'][number], wheel?: Wheel | null): string {
     return p.auto ? `${who(p.by)} is on autopick and got ${gymnast}.` : `${who(p.by)} picked ${gymnast}.`;
 }
 
-/** One line for each pick. Two in a row by the same person share one: "Hana picked Ada Archer and Bea Bell." */
+/** The only time the bot says a spun theme. If the site finished the turn, it can't tell who spun. */
+function themeLine(p: TurnState['picks'][number], { round, name }: { round: number; name: string }): string {
+    const theme = `the theme for round ${round}: **${plain(name, 90)}**.`;
+    return p.timed_out || p.auto || p.away ? `The wheel picked ${theme}` : `${who(p.by)} spun ${theme}`;
+}
+
+/** One line for each pick, and one before it for a new theme. Two in a row by the same person share one: "Hana picked Ada Archer and Bea Bell." */
 function pickLines(picks: TurnState['picks'], usual?: Wheel | null): string[] {
     const on = (p?: TurnState['picks'][number]) => (p?.wheel === undefined ? usual : p.wheel);
     const chose = (p?: TurnState['picks'][number]) => p != null && !p.auto && !p.timed_out && !p.away;
@@ -537,7 +547,8 @@ function pickLines(picks: TurnState['picks'], usual?: Wheel | null): string[] {
     for (let i = 0; i < picks.length; i++) {
         const [p, next] = [picks[i], picks[i + 1]];
         const wheel = on(p);
-        if (on(next) === wheel && chose(p) && chose(next) && p.by?.discord_id != null && p.by.discord_id === next.by?.discord_id) {
+        if (p.spun_theme) lines.push(themeLine(p, p.spun_theme));
+        if (!next?.spun_theme && on(next) === wheel && chose(p) && chose(next) && p.by?.discord_id != null && p.by.discord_id === next.by?.discord_id) {
             const [a, b] = [plain(p.gymnast, 80), plain(next.gymnast, 80)];
             lines.push(
                 wheel === 'school' ? `${who(p.by)} spun ${plain(p.spun, 60)} and picked ${a}, then spun ${plain(next.spun, 60)} and picked ${b}.`
@@ -574,7 +585,7 @@ function paceMessage(t: TurnState, p: NonNullable<TurnState['pace']>, now: numbe
 export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
     const room = `[draft room](<${draftUrl}>)`;
     const hidden = t.picks.length - PICKS_SHOWN;
-    const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...pickLines(t.picks.slice(-PICKS_SHOWN), t.wheel)];
+    const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...t.picks.slice(0, Math.max(0, hidden)).flatMap((p) => (p.spun_theme ? themeLine(p, p.spun_theme) : [])), ...pickLines(t.picks.slice(-PICKS_SHOWN), t.wheel)];
     if (t.kind === 'pace' && t.pace) return { content: paceMessage(t, t.pace, now), allowed_mentions: { parse: [] } };
     const madeBySite = t.picks.filter((p) => p.auto || p.timed_out).length;
     if (t.kind === 'done' && t.over_deadline && madeBySite > 0) {

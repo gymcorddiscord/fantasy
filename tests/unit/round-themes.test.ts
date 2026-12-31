@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkRounds, countTheme, fillRounds, guideWheel, joinTheme, KINDS, listless, NAME_MAX, openTo, planRounds, ROUNDS_RULE, savedRounds, themeAt, themeName, themeParts, themeTest, tradeFit, unspun, wheelAt, type Round, type ThemeFacts } from '../../frontend/src/lib/roundThemes';
 import { pairings } from '../../frontend/src/lib/tradeList';
-import { announcement, ROUNDS_RULE as BOT_ROUNDS_RULE, turnMessage, type LeagueState, type TurnState } from '../../supabase/functions/discord-league/message.ts';
+import { announcement, ROUNDS_RULE as BOT_ROUNDS_RULE, rulesMessage, turnMessage, WHEEL_LEAVES_OUT, WHEEL_RULE, type LeagueState, type TurnState } from '../../supabase/functions/discord-league/message.ts';
 
 const CLASSES = ['FR', 'SO', 'JR', 'SR'];
 const CONFERENCES = ['SEC', 'Big Ten'];
@@ -144,14 +144,42 @@ describe('the bot', () => {
         expect(say({ theme: '**hi** <@1>' })).not.toMatch(/\*\*hi|<@1>/);
         expect(say({})).not.toContain('theme');
     });
+    it('names a spun theme once, with who spun it', () => {
+        const person = (n: number) => ({ name: `P${n}`, discord_id: `90${n}` });
+        const pick = (n: number, gymnast: string, more = {}) => ({ by: person(n), gymnast, timed_out: false, auto: false, away: false, from_list: false, ...more });
+        const say = (picks: object[], more = {}) =>
+            turnMessage({ kind: 'turn', n: 9, total: 80, teams: 4, rounds: 20, seconds: 3600, ends_at: '2026-12-28T18:00:00Z', started: false, undone: false, channel_id: '1', test: false, up: person(1), again: false, has_list: true, picks, ...more } as unknown as TurnState, 'https://site.test/', Date.parse('2026-12-28T15:00:00Z'));
+        const spun_theme = { round: 3, name: 'SEC seniors' };
+        const until = 'here: [draft room](<https://site.test/>) You have until <t:1798480800:t>.';
+        expect(say([pick(2, 'Ada Archer', { spun_theme })]).content).toBe(`<@902> spun the theme for round 3: **SEC seniors**.\n<@902> picked Ada Archer.\n<@901>, you're up next. Choose your gymnast ${until}`);
+        expect(say([pick(2, 'Ada Archer')]).content).not.toContain('theme');
+        expect(say([pick(2, 'Ada Archer', { spun_theme, auto: true })]).content).toContain('The wheel picked the theme for round 3: **SEC seniors**.');
+        // The last pick of one round and the first of the next.
+        expect(say([pick(2, 'Ada Archer'), pick(2, 'Bea Bell', { spun_theme })]).content).toContain('<@902> picked Ada Archer.\n<@902> spun the theme for round 3: **SEC seniors**.\n<@902> picked Bea Bell.');
+        const wheel = 'school';
+        expect(say([pick(2, 'Ada Archer', { spun_theme, wheel, spun: 'Utah' })], { wheel }).content).toContain('SEC seniors**.\n<@902> spun Utah and picked Ada Archer.');
+        expect(say([pick(2, 'Ada Archer', { spun_theme }), ...Array.from({ length: 11 }, (_, i) => pick(3, `G${i}`))]).content).toContain('2 more picks were made before these.\n<@902> spun the theme for round 3: **SEC seniors**.');
+        const odd = say([pick(2, 'Ada Archer', { spun_theme: { round: 3, name: '**hi** <@1> @everyone' } })]);
+        expect(odd.content).not.toMatch(/\*\*hi|<@1>/);
+        expect(odd.allowed_mentions).toEqual({ parse: [], users: ['901'] });
+    });
     it('fits the post, with the longest names and every other rule on', () => {
-        const state = {
-            league: { id: 1, name: 'Test', pool_limit: `freshmen+${Array.from({ length: 84 }, (_, i) => `school:A Long School Name ${i}`).join('+')}+one_per_school+leftovers`, round_themes: Array.from({ length: 30 }, (_, i) => ({ t: 'class:SR', n: `${i} ${'x'.repeat(40)}`.slice(0, 40) })), themes_spun: true, draft_style: 'live', slow_draft: true, draft_wheel: 'school', draft_order: 'snake', random_draft_order: true, hard_mode: true, autodraft_start_at: '2027-01-01T17:00:00Z', roster_size: 30, up_count: 6, count_score: 5, trade_mode: 'waiver', format: 'solo', max_teams: 8 },
+        const draft = (more: object) => {
+            const state = {
+            league: { id: 1, name: 'Test', pool_limit: `freshmen+${Array.from({ length: 84 }, (_, i) => `school:A Long School Name ${i}`).join('+')}+one_per_school+leftovers`, round_themes: Array.from({ length: 30 }, (_, i) => ({ t: 'class:SR', n: `${i} ${'x'.repeat(40)}`.slice(0, 40) })), themes_spun: true, draft_style: 'live', slow_draft: true, draft_wheel: 'school', slow_seconds: 5400, draft_order: 'snake', random_draft_order: true, hard_mode: true, autodraft_start_at: '2027-01-01T17:00:00Z', roster_size: 30, up_count: 6, count_score: 5, trade_mode: 'waiver', format: 'solo', max_teams: 8, ...more },
             slow: { finish_by: '2027-01-07T17:00:00Z', seconds: 5400 }, host_name: 'Host', host_discord_id: null, seconds: 60, teams: 2, people: [], draft_over: false,
             discord: { status: 'open', test: false, pitch: 'Hi', time_commitment: 'low', beginners: true }
-        } as unknown as LeagueState;
-        const fields = (announcement(state) as any).embeds[0].fields;
-        expect(JSON.stringify(fields)).toContain('Theme rounds');
-        for (const f of fields) expect(f.value.length).toBeLessThanOrEqual(1024);
+            } as unknown as LeagueState;
+            return [announcement(state, '', null), rulesMessage(state, '')].map((m: any) => {
+                for (const f of m.embeds[0].fields) expect(f.value.length).toBeLessThanOrEqual(1024);
+                return m.embeds[0].fields.find((f: any) => f.name.endsWith('Draft')).value as string;
+            });
+        };
+        for (const more of [{}, { draft_wheel: 'gymnast', wheel_ready_only: true }]) for (const text of draft(more)) expect(text).toContain('Theme rounds');
+        // Who's left off a gymnast wheel, in the post and in the pinned rules.
+        for (const text of draft({ draft_wheel: 'gymnast', wheel_ready_only: true })) expect(text).toContain(`${WHEEL_RULE.gymnast} ${WHEEL_LEAVES_OUT}`);
+        for (const more of [{ draft_wheel: 'gymnast', wheel_ready_only: false }, { draft_wheel: 'school', wheel_ready_only: true }, { draft_wheel: null, wheel_ready_only: true }]) for (const text of draft(more)) expect(text).not.toContain('sat out');
+        // A plain one fits with nothing cut.
+        for (const text of draft({ draft_wheel: 'gymnast', wheel_ready_only: true, pool_limit: 'division:I', hard_mode: false })) expect(text).not.toContain('…');
     });
 });
