@@ -108,6 +108,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.318', date: '2026-12-31', fixes: [
         'A tab left open while the site was updated could show \u201cThis page didn\u2019t load\u201d. It now gets the new version by itself.'
     ] },
+    { version: 'v0.3.316', date: '2026-12-31', changes: [
+        'Leagues that are drafting right now come first in your list of leagues, under Draft in progress. They say when it\u2019s your turn.'
+    ] },
     { version: 'v0.3.315', date: '2026-12-31', fixes: [
         'The list of what\u2019s new for league hosts now says that you can choose the time for each pick in a slow draft, and that a wheel can pick themes too.'
     ] },

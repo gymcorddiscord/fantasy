@@ -416,3 +416,39 @@ test('a league nobody else has joined is under Needs players, for its host only'
     await openSwitcher(page);
     await expect.poll(async () => (await list()).heads).toEqual(['Draft upcoming', 'Drafted']);
 });
+
+test('drafts happening now come first and say when it\'s your turn', async ({ visit, db, isMobile }) => {
+    const me = await addPlayer(db, 'Me');
+    const host = await addPlayer(db, 'Host');
+    const { t } = (await db.query('select clock_timestamp() as t')).rows[0];
+    // Listed last to first before grouping. A slow draft starts at its time, an ordinary one when the host starts it.
+    const join = async (name: string, hours: number | null, slow: boolean, live?: { mine?: boolean; paused?: boolean }) => {
+        const start = hours === null ? null : new Date(t.getTime() + hours * 3_600_000).toISOString();
+        const league = await addLeague(db, host, { name, draft_style: 'live', slow_draft: slow, autodraft_start_at: start });
+        const team = await addTeam(db, league, me, `${name} team`);
+        const order = live?.mine ? [team.id, league.host.id] : [league.host.id, team.id];
+        if (live) {
+            await db.query('delete from live_drafts where league_id = $1', [league.id]);
+            await db.query(`insert into live_drafts (league_id, phase, team_ids, rounds, turn_ends_at, auto_at, started_at, paused_ms) values ($1, 'live', $2, 5, now() + interval '9 hours', now() + interval '9 hours', now(), $3)`, [league.id, order, live.paused ? 60000 : null]);
+        }
+        return team;
+    };
+    const later = await join('Later', 500, false);
+    await join('Not started', -1, false);
+    await join('Paused', -1, false, { paused: true });
+    await join('Mine', -48, true, { mine: true });
+    await join('Theirs', -48, true, {});
+    const page = await visit(`/leagues/${later.id}/info`, me);
+    await expect(page.locator('button.gds-league-switcher')).toHaveAccessibleName(/^Later/);
+    await openSwitcher(page);
+    const list = async () => ({
+        heads: isMobile ? await sheet(page).getByRole('heading', { level: 4 }).allTextContents() : await page.locator('.gds-league-switcher__menu .league-group').evaluateAll((all) => all.map((h) => h.getAttribute('data-title'))),
+        names: (await page.locator(isMobile ? '.league-sheet__league' : '.gds-league-switcher__menu .gds-league-switcher__item-league').allTextContents()).slice(0, 5)
+    });
+    await expect.poll(list).toEqual({ heads: ['Draft in progress', 'Draft upcoming'], names: ['Theirs', 'Mine', 'Paused', 'Not started', 'Later'] });
+    const row = (name: string) => page.locator(isMobile ? '.league-sheet__row' : '.gds-league-switcher__item', { hasText: `${name} team` });
+    await expect(row('Mine')).toContainText('Your turn');
+    await expect(row('Paused').locator('.league-when')).toHaveText('Paused');
+    await expect(row('Theirs').locator('.league-when')).toHaveCount(0);
+    await fitsAcross(page);
+});

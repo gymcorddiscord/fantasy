@@ -57,6 +57,8 @@
 /* When a league drafts: the date level with the team name, the time level with the league name. */
 .league-when { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; line-height: 20px; color: var(--text-secondary); white-space: nowrap; }
 .league-when > :last-child { line-height: 18px; }
+.league-when--turn { color: color-mix(in srgb, var(--success) 75%, var(--text-primary)); }
+[data-theme='light'] .league-when--turn { color: color-mix(in srgb, var(--success) 50%, var(--text-primary)); }
 .gds-league-switcher__item:has(.league-when) { padding-right: 72px; }
 .gds-league-switcher__item .league-when { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; line-height: 17px; font-weight: 400; }
 .gds-league-switcher__item .league-when > :last-child { line-height: 15px; }

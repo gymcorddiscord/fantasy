@@ -33,7 +33,9 @@ import { copyText, inviteLink, leagueLinkName } from '../lib/clipboard';
 import { announceLeaguesChanged, LEAGUES_CHANGED, type LeaguesChange } from '../lib/firstRun';
 import { knowLeagues } from '../lib/hostNews';
 import { withHostOverride } from '../lib/hostOverride';
-import { DRAFTED, EMPTY, groupLeagues, isPreDraft, justDrafted, UNDRAFTED } from '../lib/predraft';
+import { isDrafting, type DraftNow } from '../lib/draftNow';
+import { askDrafts } from '../lib/draftsOn';
+import { DRAFTED, DRAFTING, EMPTY, groupLeagues, isPreDraft, justDrafted, UNDRAFTED } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
@@ -68,6 +70,13 @@ export function AppHeader() {
     const [ordering, setOrdering] = useState<{ needsYou: boolean } | null>(null);
     // Leagues just joined or created. They say "New" the first time the league list opens.
     const [newLeagues, setNewLeagues] = useState<{ id: string; seen: boolean }[]>([]);
+    // Which drafts are happening now, by league. Asked again each time the league list opens.
+    const [drafts, setDrafts] = useState<Map<number, DraftNow>>(new Map());
+    const checkDrafts = async () => {
+        const found = await askDrafts(myLeagues, season.now);
+        setDrafts(found);
+        return found;
+    };
     const listed = useRef(myLeagues);
     listed.current = myLeagues;
     useEffect(() => knowLeagues(myLeagues), [myLeagues]);
@@ -177,15 +186,16 @@ export function AppHeader() {
         ],
         [myLeagues]
     );
-    // Leagues with nobody but you come first, then the ones that haven't drafted, each under its own heading.
-    const { empty, undrafted, drafted } = groupLeagues(myLeagues, season.now);
-    const grouped = [empty, undrafted, drafted].filter((g) => g.length > 0).length > 1;
+    // Drafts happening now come first, then leagues with nobody but you, then the ones that haven't drafted, each under its own heading.
+    const { live, empty, undrafted, drafted } = groupLeagues(myLeagues, season.now, (m) => isDrafting(m, season.now, drafts));
+    const grouped = [live, empty, undrafted, drafted].filter((g) => g.length > 0).length > 1;
     const headings = new Map<string, string>();
+    if (live.length > 0) headings.set(String(live[0].id), DRAFTING);
     if (empty.length > 0) headings.set(String(empty[0].id), EMPTY);
     if (undrafted.length > 0) headings.set(String(undrafted[0].id), UNDRAFTED);
     if (grouped && drafted.length > 0) headings.set(String(drafted[0].id), DRAFTED);
     const inMenu = grouped
-        ? [...[...empty, ...undrafted, ...drafted].map((m) => leagueOptions.find((l) => l.id === String(m.id))!), ...leagueOptions.filter((l) => l.id.startsWith('__'))]
+        ? [...[...live, ...empty, ...undrafted, ...drafted].map((m) => leagueOptions.find((l) => l.id === String(m.id))!), ...leagueOptions.filter((l) => l.id.startsWith('__'))]
         : leagueOptions;
     // The design system types teamName as a string but renders it as-is, so a node lets "New", the draft's
     // date and the group's heading sit with the name. Only for its menu: the league sheet and Edit order need the plain name.
@@ -193,9 +203,9 @@ export function AppHeader() {
         if (grouped && l.id === '__order__') return { ...l, leagueName: 'Change the order in each group' };
         const heading = headings.get(l.id);
         const isNew = newLeagues.some((n) => n.id === l.id);
-        const drafting = [...empty, ...undrafted].find((m) => String(m.id) === l.id && isPreDraft(m.league))?.league;
+        const drafting = [...live, ...empty, ...undrafted].find((m) => String(m.id) === l.id && isPreDraft(m.league))?.league;
         if (!heading && !isNew && !drafting) return l;
-        return { ...l, teamName: (<>{heading && <span className="league-group" data-title={heading} />}{l.teamName}{isNew && <span className="league-new">New</span>}{drafting && <DraftWhen league={drafting} />}</>) as unknown as string };
+        return { ...l, teamName: (<>{heading && <span className="league-group" data-title={heading} />}{l.teamName}{isNew && <span className="league-new">New</span>}{drafting && <DraftWhen league={drafting} live={live.some((m) => m.leagueId === drafting.id)} now={drafts.get(drafting.id)} />}</>) as unknown as string };
     });
 
     function handleLeagueChange(id: string) {
@@ -210,7 +220,10 @@ export function AppHeader() {
         const button = (e.target as Element).closest('.gds-league-switcher');
         if (!button) return;
         if (button.getAttribute('aria-expanded') !== 'true') setNewLeagues((was) => was.filter((n) => !n.seen).map((n) => ({ ...n, seen: true })));
-        if (!phone) return;
+        if (!phone) {
+            void checkDrafts();
+            return;
+        }
         e.stopPropagation();
         setLeaguesOpen(true);
     }
@@ -221,7 +234,7 @@ export function AppHeader() {
         const at = (m: LeagueMembership) => ids.indexOf(String(m.id));
         setMyLeagues((was) => [...was].sort((a, b) => at(a) - at(b)));
         announceLeaguesChanged();
-        toast(ordering?.needsYou ? 'Order saved. Leagues that need you still come first.' : grouped ? empty.length > 0 ? 'Order saved. Leagues that need players still come first.' : 'Order saved. Leagues that haven\u2019t drafted still come first.' : 'Order saved', 'success');
+        toast(ordering?.needsYou ? 'Order saved. Leagues that need you still come first.' : live.length > 0 ? 'Order saved. Drafts in progress still come first.' : grouped ? empty.length > 0 ? 'Order saved. Leagues that need players still come first.' : 'Order saved. Leagues that haven\u2019t drafted still come first.' : 'Order saved', 'success');
         setOrdering(null);
     }
 
@@ -247,6 +260,8 @@ export function AppHeader() {
                 memberships={myLeagues}
                 activeLeagueId={activeLeagueId}
                 newLeagueIds={newLeagues.map((n) => n.id)}
+                askDrafts={checkDrafts}
+                drafts={drafts}
                 onPick={(id, path) => close(() => (path ? navigate(path) : id !== activeLeagueId && handleLeagueChange(id)))()}
                 onCreate={close(() => handleLeagueChange('__create__'))}
                 onClose={close()}
