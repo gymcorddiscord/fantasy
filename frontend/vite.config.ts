@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
+import { homePageNews } from './src/lib/newsItems';
 
 // The shared design system's stylesheet pulls its font from Google Fonts. The
 // app hosts the same font itself, so drop that import: one font load instead
@@ -91,13 +92,23 @@ function webManifest(): Plugin {
     };
 }
 
+// What's new, for the box on the Gymcord home page (gymcorddiscord.github.io).
+function homeNews(): Plugin {
+    return {
+        name: 'home-news',
+        generateBundle() {
+            this.emitFile({ type: 'asset', fileName: 'news.json', source: JSON.stringify(homePageNews()) });
+        }
+    };
+}
+
 // Deployed as a GitHub Pages *project* site (https://<org>.github.io/<repo>/),
 // so every asset URL needs the repo name as a base path. Update this if the
 // repo is ever renamed, or drop it to '/' if this moves to a custom domain
 // or a user/org root page instead.
 export default defineConfig({
     base: '/fantasy/',
-    plugins: [stripGoogleFontImports(), dropUnusedIconWeights(), webManifest(), react()],
+    plugins: [stripGoogleFontImports(), dropUnusedIconWeights(), webManifest(), homeNews(), react()],
     server: {
         port: Number(process.env.PORT) || 5173
     },

@@ -4,7 +4,7 @@
  * link while logged out, we'd otherwise lose their destination. Stash the
  * code here before sending them to sign in, and resume it afterward.
  * The same goes for the link to a league in its Discord channel, the host
- * page's link to the Create a league form, Gymnast stats, and a spec link.
+ * page's link to the Create a league form, Gymnast stats or Injuries, and a spec link.
  */
 const KEY = 'gymcord_pending_join_code';
 const LEAGUE_KEY = 'gymcord_pending_league';
@@ -52,5 +52,10 @@ export const takePendingCreate = () => take(CREATE_KEY);
 /** The address that opens the Create a league form, with the name filled in if there is one. */
 export const createLink = (name: string) => (name ? `/create?${new URLSearchParams({ name })}` : '/create');
 
-export const setPendingStats = () => save(STATS_KEY, '1');
-export const takePendingStats = () => take(STATS_KEY) !== null;
+/** The members' page someone opened before logging in: Gymnast stats or Injuries. */
+export const setPendingStats = (page: '/gymnasts' | '/injuries') => save(STATS_KEY, page);
+/** Anything else, like the '1' saved before there were two, is Gymnast stats. */
+export const takePendingStats = () => {
+    const page = take(STATS_KEY);
+    return page === null ? null : page === '/injuries' ? page : '/gymnasts';
+};

@@ -17,7 +17,7 @@ test('only the site owner gets the Leagues tab, and deletes a league by typing i
 
     const other = await visit('/admin', await addPlayer(db, 'Admin', { admin: true }));
     await menu(other);
-    await expect(other.getByText('Injuries', { exact: true })).toBeVisible();
+    await expect(other.getByText('Injuries', { exact: true }).first()).toBeVisible();
     await other.waitForLoadState('networkidle');
     await expect(other.getByText('Leagues', { exact: true })).toHaveCount(0);
 

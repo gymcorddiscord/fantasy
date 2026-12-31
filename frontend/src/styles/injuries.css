@@ -1,0 +1,30 @@
+/* Injuries (pages/Injuries.tsx) */
+/* Narrow, so a name and its Report link stay close together. */
+.page.inj { max-width: 760px; }
+.inj__title { display: flex; align-items: center; gap: 8px; }
+.inj__title svg { flex: none; color: var(--text-tertiary); }
+.inj__tools { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 8px; }
+.inj__search { flex: 1 1 240px; min-width: 0; min-height: 44px; padding: 0 16px; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--surface); color: var(--text-primary); font: inherit; font-size: 16px; }
+.inj__search::placeholder { color: var(--text-tertiary); }
+.inj__group h2 { margin: 24px 0 0; font-size: 16px; line-height: 24px; font-weight: 700; color: var(--text-primary); }
+.inj__group h2 span { margin-left: 4px; font-weight: 400; color: var(--text-tertiary); }
+.inj__group ul { margin: 0; padding: 0; list-style: none; }
+.inj__group li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
+.inj__who p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
+.inj__name { display: block; width: 100%; margin: -8px 0; padding: 8px 0; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 16px; line-height: 24px; text-align: left; cursor: pointer; }
+.inj__name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.inj__name span { font-size: 14px; color: var(--text-tertiary); }
+.inj__end { display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; color: var(--text-tertiary); }
+.inj__end time { line-height: 20px; white-space: nowrap; }
+.inj__end button { min-width: 44px; min-height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 14px; text-align: right; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.inj__end button:hover { color: var(--text-primary); }
+.inj__none, .inj__from, .inj__note { font-size: 14px; color: var(--text-secondary); }
+.inj__none { margin: 24px 0; }
+.inj__from { margin: 24px 0 0; color: var(--text-tertiary); }
+.inj__report { display: grid; gap: 16px; }
+.inj__report .gds-segmented { background: var(--bg); }
+.inj__about { margin: 0; }
+.inj__about span { display: block; font-size: 14px; color: var(--text-secondary); }
+.inj__note, .inj__error { margin: 0; }
+.inj__error { font-size: 14px; color: var(--danger); }
+@media (max-width: 640px) { .inj__group li { grid-template-columns: 24px minmax(0, 1fr) auto; } .inj__tools .gds-segmented { width: 100%; box-sizing: border-box; } .inj__tools .gds-segmented__item { flex: 1 1 auto; padding-inline: 4px; } }

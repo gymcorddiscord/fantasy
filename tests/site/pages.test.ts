@@ -26,7 +26,7 @@ for (const moment of ['preseason', 'season'] as Moment[]) {
 
 test('every page that isn’t in a league', async ({ visit, db }) => {
     const page = await visit('/join', await addPlayer(db, 'Reader', { admin: true }));
-    for (const path of ['/join', '/gymnasts', '/why', '/updates', '/credits', '/add-to-phone', '/admin']) {
+    for (const path of ['/join', '/gymnasts', '/injuries', '/why', '/updates', '/credits', '/add-to-phone', '/admin']) {
         await page.goto(`/fantasy/#${path}`);
         await page.waitForLoadState('networkidle');
         await expect(page.locator('main').first(), path).toContainText(/\w{3}/);

@@ -34,6 +34,7 @@ import { useBackButtonTidy } from './lib/backButton';
 
 const Home = lazyPage(() => import('./pages/Home'), 'Home');
 const Gymnasts = lazyPage(() => import('./pages/Gymnasts'), 'Gymnasts');
+const Injuries = lazyPage(() => import('./pages/Injuries'), 'Injuries');
 const CreateLeague = lazyPage(() => import('./pages/CreateLeague'), 'CreateLeague');
 const JoinLeague = lazyPage(() => import('./pages/JoinLeague'), 'JoinLeague');
 const LeagueLink = lazyPage(() => import('./pages/LeagueLink'), 'LeagueLink');
@@ -151,8 +152,9 @@ function useDefaultLeagueTarget(): string | null | undefined {
                 if (!cancelled) setTarget(createLink(pendingCreate));
                 return;
             }
-            if (takePendingStats()) {
-                if (!cancelled) setTarget('/gymnasts');
+            const pendingStats = takePendingStats();
+            if (pendingStats) {
+                if (!cancelled) setTarget(pendingStats);
                 return;
             }
             // Signed-in people never see the Home dashboard. League members
@@ -328,6 +330,14 @@ function Shell() {
                                 element={
                                     <RequireAuth login={<StatsLogin />}>
                                         <Gymnasts />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/injuries"
+                                element={
+                                    <RequireAuth login={<StatsLogin />}>
+                                        <Injuries />
                                     </RequireAuth>
                                 }
                             />
