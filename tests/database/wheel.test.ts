@@ -383,6 +383,7 @@ it('in a slow draft the message says what they spun', async () => {
     const m = (await t.value('select slow_draft_next_message($1)', [league.id])) as any;
     expect(m.wheel).toBe('school');
     expect(m.picks[0].spun).toBe(await t.value('select short_name from ncaa_teams where id = $1', [school]));
+    expect(m.picks[0].school).toBe(m.picks[0].spun);
 });
 
 it('a league comes back from a copy after someone who spun has deleted their account', async () => {

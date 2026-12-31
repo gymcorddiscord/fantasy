@@ -149,6 +149,36 @@ describe('what the bot writes', () => {
         });
     });
 
+    it('says each gymnast’s school, once', () => {
+        const pick = { ...turn.picks[0], school: 'Utah' }, next = { ...pick, gymnast: 'Bea Bell', school: 'LSU' };
+        const line = (t: Partial<TurnState>) => say(t).content.split(/ ?<@901>/)[0].trim();
+        expect(line({ picks: [pick] })).toBe('<@903> picked Ada Archer (Utah).');
+        expect(line({ picks: [pick, next] })).toBe('<@903> picked Ada Archer (Utah) and Bea Bell (LSU).');
+        expect(line({ picks: [{ ...pick, timed_out: true }] })).toBe('<@903> ran out of time, so we picked Ada Archer (Utah) from their draft list.');
+        expect(line({ wheel: 'gymnast', picks: [pick] })).toBe('<@903> spun the wheel and got Ada Archer (Utah).');
+        expect(line({ wheel: 'gymnast', picks: [pick, next] })).toBe('<@903> spun the wheel twice and got Ada Archer (Utah) and Bea Bell (LSU).');
+        expect(line({ wheel: 'gymnast', picks: [{ ...pick, timed_out: true }] })).toBe('<@903> ran out of time. The site spun for them, and they got Ada Archer (Utah).');
+        expect(line({ own_themes: true, picks: [{ ...pick, theme: 'Seniors' }] })).toBe('<@903> spun Seniors and picked Ada Archer (Utah).');
+        // The wheel's school is in the message already.
+        expect(line({ own_themes: true, picks: [{ ...pick, theme: 'Utah' }] })).toBe('<@903> spun Utah and picked Ada Archer.');
+        expect(line({ wheel: 'school', picks: [{ ...pick, spun: 'Utah' }] })).toBe('<@903> spun Utah and picked Ada Archer.');
+        // An alias has none.
+        expect(line({ picks: [{ ...pick, gymnast: 'Pikachu', school: null }] })).toBe('<@903> picked Pikachu.');
+    });
+
+    it('always fits in one Discord message, and counts the picks it leaves out', () => {
+        const pick = { by: { name: 'P', discord_id: '9'.repeat(19) }, gymnast: 'Alexandria-Josephine Featherstonehaugh', school: 'Southern Connecticut State', theme: 'International Big Ten all-arounders', timed_out: true, auto: true, away: true, from_list: true, spun: 'Southern Connecticut State' };
+        for (const kind of ['turn', 'done'] as const) for (const own_themes of [true, false]) for (const wheel of ['school', 'gymnast', null] as const) for (const count of [10, 14]) {
+            const { content } = say({ kind, own_themes, wheel, n: 40, picks: Array.from({ length: count }, (_, i) => ({ ...pick, gymnast: `${pick.gymnast} ${i}` })) });
+            expect(content.length).toBeLessThanOrEqual(2000);
+            expect(content).toContain(`haugh ${count - 1}`);
+            const said = content.match(/haugh/g)!.length;
+            if (said < count) expect(content).toMatch(new RegExp(`^${count - said} more picks? w(as|ere) made before these`));
+        }
+        // An ordinary message still names all ten.
+        expect(say({ picks: Array.from({ length: 10 }, (_, i) => ({ ...turn.picks[0], by: person(i), school: 'Utah' })) }).content.match(/Utah/g)).toHaveLength(10);
+    });
+
     it('explains picks nobody made', () => {
         const pick = turn.picks[0];
         expect(say({ picks: [{ ...pick, timed_out: true }] }).content).toBe(

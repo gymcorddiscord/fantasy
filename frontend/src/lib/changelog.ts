@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.321', date: '2026-12-31', changes: [
+        'In slow drafts, the bot\u2019s messages say which school each picked gymnast is from.'
+    ] },
     { version: 'v0.3.318', date: '2026-12-31', fixes: [
         'A tab left open while the site was updated could show \u201cThis page didn\u2019t load\u201d. It now gets the new version by itself.'
     ] },

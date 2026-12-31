@@ -626,16 +626,21 @@ export interface TurnState {
     again: boolean;
     /** The person who's up has a draft list. */
     has_list: boolean;
-    picks: { by: Person | null; gymnast: string; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null; wheel?: Wheel | null; /** The round's theme, for the first pick of a round when a wheel picks the themes. */ spun_theme?: { round: number; name: string } | null; /** Which pick, counting from 0. */ n?: number; /** Their own theme, where everyone spins for one. */ theme?: string | null }[];
+    picks: { by: Person | null; gymnast: string; /** Her school. Never there for an alias. */ school?: string | null; timed_out: boolean; auto: boolean; away: boolean; from_list: boolean; /** The school the wheel landed on. */ spun?: string | null; wheel?: Wheel | null; /** The round's theme, for the first pick of a round when a wheel picks the themes. */ spun_theme?: { round: number; name: string } | null; /** Which pick, counting from 0. */ n?: number; /** Their own theme, where everyone spins for one. */ theme?: string | null }[];
 }
 
 /** Shows as their name. Only the person who is up gets a ping (allowed_mentions below). */
 const who = (p: Person | null) => (p?.discord_id ? `<@${p.discord_id}>` : plain(p?.name, 80) || 'A player');
+/** "Ada Archer (Utah)" */
+const withSchool = (p: TurnState['picks'][number]) => `${plain(p.gymnast, 80)}${p.school ? ` (${plain(p.school, 60)})` : ''}`;
 const PICKS_SHOWN = 10;
+/** Discord refuses a longer message, and the person who's up would never hear about their turn. */
+const MOST_IN_A_MESSAGE = 2000;
 
 /** Where everyone spins for their own theme. Nobody spins for a team's last one, because it's the only one left. */
 function ownThemeLine(p: TurnState['picks'][number], last: boolean): string {
-    const gymnast = plain(p.gymnast, 80);
+    // A theme can be her school, and then it's in the message already.
+    const gymnast = p.theme === p.school ? plain(p.gymnast, 80) : withSchool(p);
     const theme = plain(p.theme, 40) || 'Anyone';
     const did = `${last ? `Their last theme was ${theme}` : `The wheel landed on ${theme}`}, and the site picked ${gymnast} ${p.from_list ? 'from their draft list' : 'for them'}.`;
     if (p.away) return `${who(p.by)} has been away for a few turns. ${did} Autopick is on now, and they can turn it off in the draft room anytime.`;
@@ -646,7 +651,8 @@ function ownThemeLine(p: TurnState['picks'][number], last: boolean): string {
 
 /** The same for a wheelie draft, with the spin in it. */
 function wheelLine(p: TurnState['picks'][number], wheel: Wheel): string {
-    const gymnast = plain(p.gymnast, 80);
+    // On a school wheel the spin already says her school.
+    const gymnast = wheel === 'gymnast' ? withSchool(p) : plain(p.gymnast, 80);
     const school = plain(p.spun, 60);
     // They may have spun before their time ran out, so on a school wheel it doesn't say who did.
     const did = wheel === 'gymnast' ? `The site spun for them, and they got ${gymnast}.` : `The wheel landed on ${school}, and the site picked ${gymnast} ${p.from_list ? 'from their draft list' : 'for them'}.`;
@@ -658,7 +664,7 @@ function wheelLine(p: TurnState['picks'][number], wheel: Wheel): string {
 
 function pickLine(p: TurnState['picks'][number], wheel?: Wheel | null): string {
     if (wheel) return wheelLine(p, wheel);
-    const gymnast = plain(p.gymnast, 80);
+    const gymnast = withSchool(p);
     const from = p.from_list ? ' from their draft list' : ' for them';
     if (p.away) return `${who(p.by)} has been away for a few turns, so we picked ${gymnast}${from} and turned on autopick. They can turn it off in the draft room anytime.`;
     if (p.timed_out) return `${who(p.by)} ran out of time, so we picked ${gymnast}${from}.`;
@@ -681,7 +687,7 @@ function pickLines(picks: TurnState['picks'], usual?: Wheel | null): string[] {
         const wheel = on(p);
         if (p.spun_theme) lines.push(themeLine(p, p.spun_theme));
         if (!next?.spun_theme && on(next) === wheel && chose(p) && chose(next) && p.by?.discord_id != null && p.by.discord_id === next.by?.discord_id) {
-            const [a, b] = [plain(p.gymnast, 80), plain(next.gymnast, 80)];
+            const [a, b] = wheel === 'school' ? [plain(p.gymnast, 80), plain(next.gymnast, 80)] : [withSchool(p), withSchool(next)];
             lines.push(
                 wheel === 'school' ? `${who(p.by)} spun ${plain(p.spun, 60)} and picked ${a}, then spun ${plain(next.spun, 60)} and picked ${b}.`
                 : `${who(p.by)} ${wheel ? 'spun the wheel twice and got' : 'picked'} ${a} and ${b}.`
@@ -714,10 +720,18 @@ function paceMessage(t: TurnState, p: NonNullable<TurnState['pace']>, now: numbe
 }
 
 /** One message in the league's channel: who was picked, and who is up now. */
-export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()) {
+export function turnMessage(t: TurnState, draftUrl: string, now = Date.now()): TurnMessage {
+    // With fewer picks written out if it would be too long. The rest are counted.
+    let message = turnWords(t, draftUrl, now, PICKS_SHOWN);
+    for (let shown = PICKS_SHOWN - 1; shown > 0 && message.content.length > MOST_IN_A_MESSAGE; shown--) message = turnWords(t, draftUrl, now, shown);
+    return message;
+}
+interface TurnMessage { content: string; allowed_mentions: { parse: string[]; users?: string[] } }
+
+function turnWords(t: TurnState, draftUrl: string, now: number, most: number): TurnMessage {
     const room = `[draft room](<${draftUrl}>)`;
-    const hidden = t.picks.length - PICKS_SHOWN;
-    const lines = (picks: TurnState['picks']) => (t.own_themes ? picks.slice(-PICKS_SHOWN).map((p) => ownThemeLine(p, (p.n ?? 0) >= t.total - t.teams)) : pickLines(picks.slice(-PICKS_SHOWN), t.wheel));
+    const hidden = t.picks.length - most;
+    const lines = (picks: TurnState['picks']) => (t.own_themes ? picks.slice(-most).map((p) => ownThemeLine(p, (p.n ?? 0) >= t.total - t.teams)) : pickLines(picks.slice(-most), t.wheel));
     const picks = [...(hidden > 0 ? [`${hidden} more ${hidden === 1 ? 'pick was' : 'picks were'} made before these.`] : []), ...t.picks.slice(0, Math.max(0, hidden)).flatMap((p) => (p.spun_theme ? themeLine(p, p.spun_theme) : [])), ...lines(t.picks)];
     if (t.kind === 'pace' && t.pace) return { content: paceMessage(t, t.pace, now), allowed_mentions: { parse: [] } };
     const madeBySite = t.picks.filter((p) => p.auto || p.timed_out).length;
