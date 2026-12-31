@@ -5,26 +5,26 @@ import { inPool } from '../lib/draftPool';
 import { usePoolFor } from '../lib/otherTeams';
 import { tradeErrorMessage } from '../lib/trades';
 import { holdForTrade, spinForTrade, spinHelp, spunName, tradeReady, type TradeSpin } from '../lib/tradeSpin';
-import { onWheel, schoolsOf, useSpinShow, type Wheel } from '../lib/wheel';
+import { onWheel, useSpinShow } from '../lib/wheel';
 import { Dialog } from './Dialog';
 import { SchoolLogo } from './SchoolLogo';
-import { gymnastItem, schoolItem, SpinWheel, type WheelItem } from './SpinWheel';
+import { gymnastItem, SpinWheel } from './SpinWheel';
 
 /** What you spun, and what you can do with it. */
-export function SpinLine({ wheel, spin, waivers, asking, listed }: { wheel: Wheel; spin: TradeSpin | null; waivers: boolean; /** On the Requests tab. */ asking?: boolean; /** She's on the trade list already. */ listed?: boolean }) {
+export function SpinLine({ spin, waivers, asking, listed }: { spin: TradeSpin | null; waivers: boolean; /** On the Requests tab. */ asking?: boolean; /** She's on the trade list already. */ listed?: boolean }) {
     return (
         <div className="ts-line">
             {spin && <SchoolLogo team={spin.school} size={36} />}
             <div>
                 {spin && <strong>You spun {spunName(spin)}</strong>}
-                <p>{spinHelp(wheel, spin, waivers, asking, listed)}</p>
+                <p>{spinHelp(spin, waivers, asking, listed)}</p>
             </div>
         </div>
     );
 }
 
 /** The wheel in a pop-up: spin, see where it lands, go on. Closing it changes nothing, because the spin is saved. */
-export function SpinDialog({ membership, wheel, rostered, waivers, asking, onSpun, onNext, onClose }: { membership: LeagueMembership; wheel: Wheel; rostered: Map<number, number>; waivers: boolean; /** Opened from the Requests tab. */ asking: boolean; /** Called once the wheel has stopped, or when it's closed before that. */ onSpun: (spin: TradeSpin) => void; onNext: () => void; onClose: () => void }) {
+export function SpinDialog({ membership, rostered, waivers, asking, onSpun, onNext, onClose }: { membership: LeagueMembership; rostered: Map<number, number>; waivers: boolean; /** Opened from the Requests tab. */ asking: boolean; /** Called once the wheel has stopped, or when it's closed before that. */ onSpun: (spin: TradeSpin) => void; onNext: () => void; onClose: () => void }) {
     const [all, setAll] = useState<Gymnast[] | null>(null);
     const [spin, setSpin] = useState<TradeSpin | null>(null);
     const [busy, setBusy] = useState(false);
@@ -48,21 +48,16 @@ export function SpinDialog({ membership, wheel, rostered, waivers, asking, onSpu
         if (!all) return [];
         const free = onWheel(
             all.filter((g) => !rostered.has(g.id) && inPool(g, pool)),
-            tradeReady(membership.league, wheel)
+            tradeReady(membership.league)
         );
-        if (wheel === 'school') {
-            // Once it's spun, exactly the schools the database had on it.
-            const schools = schoolsOf(spin ? all : free);
-            return (spin ? schools.filter((t) => spin.options.includes(t.id)) : schools).map(schoolItem);
-        }
-        return (spin?.gymnast && !free.some((g) => g.id === spin.gymnastId) ? [...free, spin.gymnast] : free).map(gymnastItem);
-    }, [all, rostered, pool, wheel, spin, membership.league]);
+        return (spin && !free.some((g) => g.id === spin.gymnastId) ? [...free, spin.gymnast] : free).map(gymnastItem);
+    }, [all, rostered, pool, spin, membership.league]);
 
     /** Anyone who can go by, also when she was picked up a moment ago. */
     const itemOf = useMemo(() => {
-        const by = new Map<number, WheelItem>(wheel === 'school' ? schoolsOf(all ?? []).map((t) => [t.id, schoolItem(t)]) : (all ?? []).map((g) => [g.id, gymnastItem(g)]));
+        const by = new Map((all ?? []).map((g) => [g.id, gymnastItem(g)]));
         return (id: number) => by.get(id);
-    }, [all, wheel]);
+    }, [all]);
 
     async function hold() {
         setError(null);
@@ -100,26 +95,26 @@ export function SpinDialog({ membership, wheel, rostered, waivers, asking, onSpu
         <Dialog
             open
             onClose={close}
-            title={done ? `You spun ${spunName(spin!)}` : wheel === 'school' ? 'Spin for a school' : 'Spin for a gymnast'}
+            title={done ? `You spun ${spunName(spin!)}` : 'Spin for a gymnast'}
             actions={
                 <>
                     <Button variant="tertiary" onClick={close}>
                         {spin ? 'Close' : 'Not now'}
                     </Button>
-                    {done && !spin!.used && <Button onClick={onNext}>{wheel === 'school' ? (asking ? 'Pick a gymnast' : 'Pick gymnasts') : asking ? 'Ask for her' : 'Add her'}</Button>}
+                    {done && !spin!.used && <Button onClick={onNext}>{asking ? 'Ask for her' : 'Add her'}</Button>}
                 </>
             }
         >
             {done ? (
                 <div className="ts-won" role="status">
                     <SchoolLogo team={spin!.school} size={96} />
-                    {spin!.gymnast && <span>{spin!.school.shortName}</span>}
-                    <p>{spinHelp(wheel, spin, waivers, asking)}</p>
+                    <span>{spin!.school.shortName}</span>
+                    <p>{spinHelp(spin, waivers, asking)}</p>
                 </div>
             ) : (
                 <>
                     <p className="tr-muted">You get one spin until {waivers ? 'waivers run' : 'lineups lock'}.</p>
-                    {all ? <SpinWheel items={items} kind={wheel === 'school' ? 'schools' : 'gymnasts'} show={show} itemOf={itemOf} busy={busy} onHold={hold} onLetGo={letGo} /> : !error && <LoadingIndicator />}
+                    {all ? <SpinWheel items={items} kind="gymnasts" show={show} itemOf={itemOf} busy={busy} onHold={hold} onLetGo={letGo} /> : !error && <LoadingIndicator />}
                     {all && items.length === 0 && <p>There’s nobody left on the wheel.</p>}
                 </>
             )}

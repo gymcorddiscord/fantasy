@@ -39,7 +39,7 @@ import {
     fetchContributions,
     sortForDrop
 } from '../lib/trades';
-import { fetchTradeSpin, tradeWheel, type TradeSpin } from '../lib/tradeSpin';
+import { fetchTradeSpin, spinsForTrades, type TradeSpin } from '../lib/tradeSpin';
 import { SpinDialog, SpinLine } from '../components/TradeSpin';
 
 /** The league's host, or an admin helping out. An admin with a team here is a player like everyone else, so only the host moves other teams. */
@@ -77,6 +77,7 @@ import { syncDiscord } from '../lib/discord';
 import { withHostOverride } from '../lib/hostOverride';
 import { poolFor, usePoolFor } from '../lib/otherTeams';
 import { useTradeFit, type TradeFit } from '../lib/roundThemes';
+import { sameSchool } from '../lib/sameSchool';
 import { inPool, oneEach, PoolLimit, poolRule, schoolClash, schoolmate } from '../lib/draftPool';
 import { GYMCORD_RANKING } from '../lib/gymcordList';
 import { isSchoolSearch, rankBySearch, searchGone } from '../lib/search';
@@ -336,7 +337,7 @@ export function Trades() {
             reqOpen && commish ? fetchPendingRequests(m.leagueId, pool) : Promise.resolve([] as TradeRequest[]),
             fetchContributions(m.id, seasonYear).catch(() => new Map<number, number>()),
             m.isPlaying && partnerSwapsOn(m.league) ? fetchPartnerSwap(m.id, seasonYear, effectiveWeek(clockNow())) : Promise.resolve(null),
-            m.isPlaying && tradeWheel(m.league) ? fetchTradeSpin(m.id) : Promise.resolve(null)
+            m.isPlaying && spinsForTrades(m.league) ? fetchTradeSpin(m.id) : Promise.resolve(null)
         ]);
         if (!wanted()) return injured;
         setInjury(injured);
@@ -426,7 +427,7 @@ export function Trades() {
     const refresh = () => Promise.all([reload(membership, isCommish), inactive.reload()]).catch((e) => toast(tradeErrorMessage(e), 'warning'));
     const reqOpen = tradeRequestsOpen(league);
     const isWaiver = league.tradeMode === 'waiver';
-    const wheel = tradeWheel(league);
+    const wheel = spinsForTrades(league);
 
     // A host who isn't playing has no team, and a removed team can't make moves, so only History and the League host tab apply.
     const playing = membership.isPlaying && !myTeamRemoved;
@@ -604,7 +605,6 @@ export function Trades() {
             {spinFor && wheel && (
                 <SpinDialog
                     membership={membership}
-                    wheel={wheel}
                     rostered={rostered}
                     waivers={isWaiver}
                     asking={spinFor === 'requests'}
@@ -705,7 +705,7 @@ export function WaiverPanel({
     const fit = useTradeFit(editing && membership.league, rostered, membership.league.poolLimit);
     const myPos = order.indexOf(membership.id);
     // The injury draft doesn't spin.
-    const wheel = injuryList ? null : tradeWheel(membership.league);
+    const wheel = !injuryList && spinsForTrades(membership.league);
     // A new order shows right away, and until the page has loaded it back, so quick taps don't move the wrong trade.
     const [ids, setIds] = useState<number[] | null>(null);
     const pending = useMemo(() => {
@@ -719,7 +719,7 @@ export function WaiverPanel({
     const running = Boolean(injuryList && nextRun && now >= nextRun);
     const canGo = injuryList ? myRoster.filter((g) => injuryList.has(g.id)) : myRoster;
     /** The wheel gave you one gymnast, and she's on the list. */
-    const herListed = Boolean(wheel && spin?.gymnast && pending.some((c) => c.add.id === spin.gymnastId));
+    const herListed = Boolean(wheel && spin && pending.some((c) => c.add.id === spin.gymnastId));
     const recent = useMemo(() => results(claims.recent).slice(0, 12), [claims.recent]);
 
     // Trades added to a long list go at the end, so the end has to show.
@@ -825,11 +825,11 @@ export function WaiverPanel({
                             </p>
                         )}
                     </div>
-                    {wheel && <SpinLine wheel={wheel} spin={spin} waivers listed={herListed} />}
+                    {wheel && <SpinLine spin={spin} waivers listed={herListed} />}
                     {wheel && !spin ? (
                         <Button onClick={onSpin}>Spin the wheel</Button>
                     ) : spin?.used || herListed || (injuryList && (canGo.length === 0 || running)) ? null : (
-                        <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>{spin?.gymnast ? 'Add her' : wheel ? 'Pick gymnasts' : 'Add trades'}</Button>
+                        <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>{wheel ? 'Add her' : 'Add trades'}</Button>
                     )}
                 </div>
                 {pending.length >= LIST_LIMIT && <p className="tr-fine">Your list is full at {LIST_LIMIT} trades. Remove one to add another.</p>}
@@ -1085,7 +1085,6 @@ export const START_VIEW: PoolView = { event: 'all', more: DRAFT_ROOM_FILTER };
 export function FreeAgentPicker({
     rostered,
     poolLimit,
-    school,
     selected,
     onToggle,
     multi,
@@ -1111,8 +1110,6 @@ export function FreeAgentPicker({
     rostered: Map<number, number>;
     /** The league's limit on who can be drafted, if it has one. */
     poolLimit: PoolLimit;
-    /** Only gymnasts from this school: the wheel landed on it. */
-    school?: number;
     selected: Set<number>;
     onToggle: (g: Gymnast) => void;
     multi?: boolean;
@@ -1156,7 +1153,7 @@ export function FreeAgentPicker({
     /** Aliases have a name and nothing else, so there's nothing to filter, sort or look up. */
     const tradesFor = useAliases();
     const everyoneFree = useFreeAgents(rostered, poolLimit, pool ?? tradesFor ?? undefined);
-    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || (typeof only === 'function' ? only(g) : only.has(g.id))) && (!school || g.team.id === school)) ?? null, [everyoneFree, poolLimit, myTeam, only, school]);
+    const free = useMemo(() => everyoneFree?.filter((g) => !schoolmate(poolLimit, g, myTeam ?? []) && (!only || (typeof only === 'function' ? only(g) : only.has(g.id)))) ?? null, [everyoneFree, poolLimit, myTeam, only]);
     const statsHidden = useStatsHidden();
     const aliases = statsHidden === 'aliases' || tradesFor !== null;
     const clubHighs = useClubHighs(!statsHidden);
@@ -1283,7 +1280,7 @@ export function FreeAgentPicker({
                 </p>
             )}
             <div className={`tr-fa__filters${statsHidden ? ' tr-fa__filters--row' : ''}`}>
-                <SearchBar value={q} onChange={setQ} placeholder={aliases ? (statsHidden ? 'Search aliases' : 'Search aliases or gymnasts') : school ? 'Search by name' : 'Search by name or school'} />
+                <SearchBar value={q} onChange={setQ} placeholder={aliases ? (statsHidden ? 'Search aliases' : 'Search aliases or gymnasts') : 'Search by name or school'} />
                 {!aliases && <div className="tr-fa__row">
                     {!statsHidden && <SegmentedToggle
                         size="sm"
@@ -1313,7 +1310,7 @@ export function FreeAgentPicker({
                     {goneRows}
                 </>
             ) : list.length === 0 ? (
-                <p className="tr-muted">{aliases ? (q.trim() ? 'No alias left matches.' : statsHidden ? 'No aliases left.' : 'No aliases left. Your league host can add more.') : takenBy ? 'No one matches. Try fewer filters.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
+                <p className="tr-muted">{aliases ? (q.trim() ? 'No alias left matches.' : statsHidden ? 'No aliases left.' : 'No aliases left. Your league host can add more.') : takenBy ? 'No one matches. Try fewer filters.' : only && addButtons ? 'No match you can add. She may be on your list already, or not fit the rule above.' : addButtons ? 'No one left to add here. Try fewer filters, or look on your list.' : inRoom ? 'No one left matches. Try fewer filters.' : only ? 'No match you can add. She may be on another team, or not fit the rule above.' : 'No match in the draft pool. Try fewer filters. She may be on another team.'}</p>
             ) : (
                 <>
                 {gone.ahead && goneRows}
@@ -1938,7 +1935,8 @@ function MoveDialog({
     const empty = fromA.size === 0 && fromB.size === 0;
     const kinds = useEveryTeam({ id: leagueId, everyTeam });
     const short = fromB.size > 0 ? shortAfter(kinds, rosterA, [...rosterA.filter((g) => !fromA.has(g.id)), ...fromB.values()], rosterSize) : null;
-    const fit = useTradeFit(league, rostered, teamPool);
+    // In a school league the host can still move anyone, so mistakes can be fixed.
+    const fit = useTradeFit(sameSchool(league) ? null : league, rostered, teamPool);
     const leaving = useMemo(() => rosterA.filter((g) => fromA.has(g.id)), [rosterA, fromA]);
     // With nobody picked to leave a full team yet, anyone who fits one of its rounds.
     const welcome = useMemo(() => fit?.takers(rosterA, leaving.length > 0 || rosterA.length < rosterSize ? leaving : rosterA) ?? null, [fit, rosterA, leaving, rosterSize]);

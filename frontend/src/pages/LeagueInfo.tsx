@@ -8,7 +8,8 @@ import { isPreDraft } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, lockDayTime } from '../lib/season';
 import { NOTICE, slowDraft } from '../lib/slowDraft';
-import { tradeWheel, tradeWheelRule } from '../lib/tradeSpin';
+import { SAME_SCHOOL_RULE, sameSchool } from '../lib/sameSchool';
+import { spinsForTrades, tradeWheelRule } from '../lib/tradeSpin';
 import { missedTurn, readyOnly, WHEEL_LEAVES_OUT, WHEEL_RULE } from '../lib/wheel';
 import { fetchDisplayName, fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { LeagueBadge } from '../components/LeagueBadge';
@@ -355,12 +356,13 @@ export function LeagueInfo() {
                             <Rule label="How it works">
                                 {league.tradeMode === 'none'
                                     ? `No trades in this league. ${noTradesLockText(league.draftStyle, league.placeholders)} and stay that way all season. Only the league host can move a gymnast, to fix a mistake.`
-                                    : league.lateRosterAdds && !league.placeholders && !tradeWheel(league) && !league.aliasMode
+                                    : league.lateRosterAdds && !league.placeholders && !spinsForTrades(league) && !league.aliasMode
                                     ? 'After Week 1 locks, a team with an open roster spot can still add a gymnast from the draft pool.'
                                     : "Rosters stay the same after the draft, unless the league host approves a swap."}
                             </Rule>
                         )}
-                        {tradeWheel(league) && <Rule label="Wheel">{tradeWheelRule(tradeWheel(league)!, isWaiver)}</Rule>}
+                        {spinsForTrades(league) && <Rule label="Wheel">{tradeWheelRule(isWaiver)}</Rule>}
+                        {sameSchool(league) && <Rule label="Same school">{SAME_SCHOOL_RULE} An open spot goes by the school of whoever left it.</Rule>}
                         {injuryRequests && (
                             <Rule label={isWaiver && choice !== 'both' ? 'Injuries' : 'Swaps'}>
                                 You can ask the league host to swap a gymnast for someone from the draft pool

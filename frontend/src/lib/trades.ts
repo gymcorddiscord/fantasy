@@ -299,7 +299,7 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
         case 'wheel_ready_only':
             return to === false ? `stopped leaving out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}` : to ? `left out injured gymnasts and anyone who sat out ${AVERAGES_SEASON}` : 'changed who the wheel leaves out';
         case 'trade_wheel':
-            return to === 'school' ? 'made teams spin for a school to add a gymnast' : to === 'gymnast' ? 'made teams spin for the gymnasts they add' : 'let teams add anyone in the draft pool, without a wheel';
+            return to === 'school' ? 'made new gymnasts come from the same school as the ones they replace' : to === 'gymnast' ? 'made teams spin for the gymnasts they add' : 'let teams add anyone in the draft pool, without a wheel';
         case 'pool_limit':
             return `changed who can be drafted from ${poolWords(from as PoolLimit)} to ${poolWords(to as PoolLimit)}`;
         case 'injury_draft':
@@ -599,8 +599,8 @@ export function tradeRulesSummary(league: {
         else if (league.manualInjuryTrades) parts.push(league.seasonEndingOnly ? 'Swaps for season-ending injuries need the league host’s OK' : 'Injury swaps need the league host’s OK');
     } else {
         parts.push('Swaps with the draft pool need the league host’s OK');
-        if (league.lateRosterAdds && !league.placeholders && !wheel && !league.aliasMode) parts.push('Open roster spots can be filled any time');
+        if (league.lateRosterAdds && !league.placeholders && wheel !== 'gymnast' && !league.aliasMode) parts.push('Open roster spots can be filled any time');
     }
-    if (wheel) parts.push(wheel === 'school' ? 'Teams spin a wheel for a school to add from' : 'Teams spin a wheel for new gymnasts');
+    if (wheel) parts.push(wheel === 'school' ? 'A new gymnast comes from the same school as the one she replaces' : 'Teams spin a wheel for new gymnasts');
     return parts.join(' · ');
 }

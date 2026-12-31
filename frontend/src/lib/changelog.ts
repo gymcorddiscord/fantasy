@@ -109,6 +109,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.329', date: '2026-12-31', fixes: [
         'In drafts with a lot of themes, you can now scroll to the end of the list. The bottom was cut off.'
     ] },
+    { version: 'v0.3.325', date: '2026-12-31', changes: [
+        'In leagues that drafted with a school wheel, nobody spins for trades anymore. A new gymnast has to come from the same school as the one she replaces, and if nobody from there is left, you can add anyone.',
+        'League hosts whose league drafted somewhere else can choose this too, in League settings under Trades.'
+    ] },
     { version: 'v0.3.324', date: '2026-12-31', changes: [
         'The pinned rules in every league\u2019s Discord channel are clearer. They link to your Trades page, and wheelie leagues where you spin for a gymnast get the steps for a trade.'
     ] },

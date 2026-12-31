@@ -294,7 +294,7 @@ export function AddGymnasts() {
 
             {method === 'search' ? (
                 <div className="dl-find">
-                    {fit && <p className="tr-fine rt-note">Whoever you add has to fit the theme of an open round.</p>}
+                    {fit && (fit.by === 'theme' || welcome) && <p className="tr-fine rt-note">{fit.by === 'school' ? 'An open spot has to go to someone from the same school as whoever left it.' : 'Whoever you add has to fit the theme of an open round.'}</p>}
                     <FreeAgentPicker only={welcome} rostered={NOBODY} poolLimit={membership.league.poolLimit} pool={allGymnasts} myTeam={myTeam} selected={mine} takenBy={takenBy} full={full} onToggle={handleAdd} addButtons onOpen={stats.open} />
                 </div>
             ) : (

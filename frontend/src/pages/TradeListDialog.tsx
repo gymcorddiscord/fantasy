@@ -60,16 +60,16 @@ export function TradeListDialog({
     injuryList?: ReadonlySet<number>;
     /** Starts out chosen to go. */
     startWith?: Gymnast | null;
-    /** Where the wheel landed: only that school, or only that gymnast. */
+    /** Who the wheel landed on. */
     spin?: TradeSpin | null;
     onClose: () => void;
     onSubmitted: () => void;
 }) {
     const { poolLimit, rosterSize, placeholders } = membership.league;
-    const [step, setStep] = useState<Step>(spin?.gymnast ? 2 : 1);
-    const [adds, setAdds] = useState<Gymnast[]>(spin?.gymnast ? [spin.gymnast] : []);
+    const [step, setStep] = useState<Step>(spin ? 2 : 1);
+    const [adds, setAdds] = useState<Gymnast[]>(spin ? [spin.gymnast] : []);
     /** The wheel chose who, so the first step is who to drop. */
-    const first: Step = spin?.gymnast ? 2 : 1;
+    const first: Step = spin ? 2 : 1;
     /** Null is an open roster spot. */
     const [drops, setDrops] = useState<(Gymnast | null)[]>(startWith ? [startWith] : []);
     const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
@@ -93,7 +93,7 @@ export function TradeListDialog({
     const mates = allMates.filter((m) => canGo.includes(m.mate));
     /** Her teammate isn't on the injury list, so there's no way to add her. */
     const stuck = allMates.filter((m) => !canGo.includes(m.mate));
-    // In theme rounds, who could take each gymnast's spot. Null is anyone.
+    // In theme rounds and school leagues, who could take each gymnast's spot. Null is anyone.
     const fit = useTradeFit(membership.league, rostered, myPool);
     const takers = useMemo(() => {
         const drops: (Gymnast | null)[] = injuryList ? myRoster.filter((g) => injuryList.has(g.id)) : [...myRoster, ...(myRoster.length < rosterSize ? [null] : [])];
@@ -156,7 +156,7 @@ export function TradeListDialog({
                 open
                 size="lg"
                 onClose={feedback.under(stats.under(onClose))}
-                title={step === 2 && spin?.gymnast ? `Who would you drop for ${fullName(spin.gymnast)}?` : step === 1 && spin ? `Who do you want from ${spin.school.shortName}?` : TITLES[step]}
+                title={step === 2 && spin ? `Who would you drop for ${fullName(spin.gymnast)}?` : TITLES[step]}
                 actions={
                     <>
                         {feedback.button}
@@ -195,7 +195,7 @@ export function TradeListDialog({
                                   : `You have ${canGo.length === 1 ? '1 injured gymnast' : `${canGo.length} injured gymnasts`} to replace. Try to pick ${canGo.length * 2} or more, so you have backups if another team gets your first choice.`}
                         </p>
                     )}
-                    <FreeAgentPicker multi only={welcome} school={spin?.schoolId} rostered={rostered} poolLimit={myPool} selected={new Set(adds.map((g) => g.id))} onToggle={(g) => setAdds((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
+                    <FreeAgentPicker multi only={welcome} rostered={rostered} poolLimit={myPool} selected={new Set(adds.map((g) => g.id))} onToggle={(g) => setAdds((cur) => toggled(cur, g, sameOne))} onOpen={stats.open} />
                 </div>
 
                 {step === 2 && (
@@ -218,8 +218,8 @@ export function TradeListDialog({
                         {fit && (
                             <p className="tr-fine" role="status">
                                 {leftOut.length > 0
-                                    ? `${leftOut.map(fullName).join(', ')} ${leftOut.length === 1 ? 'doesn’t fit the round' : 'don’t fit the rounds'} of anyone you picked to drop. Pick someone else to drop too, or ${leftOut.length === 1 ? 'she' : 'they'} won’t be on your trade list.`
-                                    : canDrop.length < canGo.length && 'Only showing gymnasts your picks can replace.'}
+                                    ? `${leftOut.map(fullName).join(', ')} ${fit.by === 'school' ? `${leftOut.length === 1 ? 'isn’t' : 'aren’t'} from the same school as` : `${leftOut.length === 1 ? 'doesn’t fit the round' : 'don’t fit the rounds'} of`} anyone you picked to drop. Pick someone else to drop too, or ${leftOut.length === 1 ? 'she' : 'they'} won’t be on your trade list.`
+                                    : canDrop.length > 0 && canDrop.length < canGo.length && 'Only showing gymnasts your picks can replace.'}
                             </p>
                         )}
                         <ul className="tr-pick-list" role="group" aria-label="Gymnasts to drop">

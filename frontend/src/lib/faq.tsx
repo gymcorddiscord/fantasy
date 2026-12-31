@@ -514,15 +514,17 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <>
                             <p>
-                                You spin the wheel on Trades before you add anyone, by holding the button and letting go. A school wheel gives you a school to pick from. A gymnast wheel gives you one gymnast. You can only add who the wheel gave you, and you can
-                                also choose not to add anyone.
+                                If your league drafted with a <strong>school wheel</strong>, nobody spins for trades. A new gymnast has to come from the same school as the one she replaces. If nobody from there is left, you can add anyone. An open spot goes by the school of whoever left it.
+                            </p>
+                            <p>
+                                If it drafted with a <strong>gymnast wheel</strong>, you spin on Trades before you add anyone, by holding the button and letting go. You can only add who the wheel gave you, and you can also choose not to add anyone.
                             </p>
                             <p>
                                 Each team gets one spin per waiver run, or one a week if the league only has host-approved trades. It’s good for one gymnast. Closing the page or spinning again won’t change it, and only you
                                 can see what you spun.
                             </p>
-                            <p>If your league drafted somewhere else, the league host turns this on in League settings, under Trades. Leagues that drafted here with a wheel have it already.</p>
-                            <p>Leagues with theme rounds don’t spin for trades. A replacement only has to fit the theme of her round.</p>
+                            <p>If your league drafted somewhere else, the league host can choose one of these in League settings, under Trades. Leagues that drafted here with a wheel have it already.</p>
+                            <p>Leagues with themes don’t spin for trades. A new gymnast has to fit the same theme as the one she replaces.</p>
                         </>
                     )
                 },

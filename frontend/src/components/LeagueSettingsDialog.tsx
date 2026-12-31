@@ -446,7 +446,8 @@ export function LeagueSettingsDialog({
                                         />
                                         <span>
                                             {label}
-                                            {value !== 'none' && !aliases && newBy === value && <span className="ls-fine">Each team gets {perSpin(usesWaivers)}, and it’s final.</span>}
+                                            {!aliases && newBy === value && value === 'gymnast' && <span className="ls-fine">Each team gets {perSpin(usesWaivers)}, and it’s final.</span>}
+                                            {!aliases && newBy === value && value === 'school' && <span className="ls-fine">If nobody from there is left, teams can add anyone.</span>}
                                         </span>
                                     </label>
                                 ))}

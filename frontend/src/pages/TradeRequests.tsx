@@ -22,7 +22,7 @@ import {
     TradeRequest,
     tradeErrorMessage
 } from '../lib/trades';
-import { tradeWheel, type TradeSpin } from '../lib/tradeSpin';
+import { spinsForTrades, type TradeSpin } from '../lib/tradeSpin';
 import { SpinLine } from '../components/TradeSpin';
 import { useDialogFeedback } from '../components/DialogFeedback';
 import { TeamBadge } from '../components/TeamBadge';
@@ -89,7 +89,7 @@ export function RequestsPanel({
     const pending = requests.filter((r) => r.status === 'pending');
     const past = requests.filter((r) => r.status !== 'pending' && r.status !== 'cancelled').slice(0, 8);
     const injuryOnly = membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps;
-    const wheel = tradeWheel(membership.league);
+    const wheel = spinsForTrades(membership.league);
 
     async function withdraw(id: number) {
         setBusyId(id);
@@ -109,8 +109,8 @@ export function RequestsPanel({
             <section className="tr-card tq-intro">
                 <div className="tr-card__head">
                     <h2>{injuryOnly ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
-                    {wheel && <SpinLine wheel={wheel} spin={spin} waivers={membership.league.tradeMode === 'waiver'} asking />}
-                    {wheel && !spin ? <Button onClick={onSpin}>Spin the wheel</Button> : wheel && spin!.used ? null : <Button onClick={onNew}>{spin?.gymnast ? 'Ask for her' : wheel ? 'Pick a gymnast' : 'Request a trade'}</Button>}
+                    {wheel && <SpinLine spin={spin} waivers={membership.league.tradeMode === 'waiver'} asking />}
+                    {wheel && !spin ? <Button onClick={onSpin}>Spin the wheel</Button> : wheel && spin!.used ? null : <Button onClick={onNew}>{wheel ? 'Ask for her' : 'Request a trade'}</Button>}
                 </div>
                 {!spin?.used && <p className="tr-muted">
                     {injuryOnly ? "For a gymnast who's hurt or has left her school's roster. " : ''}
@@ -177,20 +177,20 @@ export function RequestDialog({
     membership: LeagueMembership;
     myRoster: Gymnast[];
     rostered: Map<number, number>;
-    /** Where the wheel landed: only that school, or only that gymnast. */
+    /** Who the wheel landed on. */
     spin?: TradeSpin | null;
     onClose: () => void;
     onSent: () => void;
 }) {
     const size = membership.league.rosterSize;
-    const [step, setStep] = useState<1 | 2>(spin?.gymnast ? 2 : 1);
+    const [step, setStep] = useState<1 | 2>(spin ? 2 : 1);
     const stats = useGymnastSheet();
     const feedback = useDialogFeedback('trade request');
     const myPool = usePoolFor(membership.league.poolLimit, membership.leagueId, membership.userId);
     useEffect(() => {
         document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
     }, [step]);
-    const [add, setAdd] = useState<Map<number, Gymnast>>(new Map(spin?.gymnast ? [[spin.gymnast.id, spin.gymnast]] : []));
+    const [add, setAdd] = useState<Map<number, Gymnast>>(new Map(spin ? [[spin.gymnast.id, spin.gymnast]] : []));
     const [drop, setDrop] = useState<Set<number>>(new Set());
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
@@ -203,20 +203,29 @@ export function RequestDialog({
     const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
     const clash =
         schoolClash(membership.league.poolLimit, myRoster.filter((g) => !drop.has(g.id)), adds) ||
-        (fit && !fit.fits(adds, myRoster, myRoster.filter((g) => drop.has(g.id))) && `${adds.map(fullName).join(', ')} ${adds.length === 1 ? 'doesn’t fit the theme of that spot' : 'don’t all fit the themes of those spots'}.`);
-    const welcome = useMemo(() => fit?.takers(myRoster, myRoster) ?? null, [fit, myRoster]);
+        (fit &&
+            !fit.fits(adds, myRoster, myRoster.filter((g) => drop.has(g.id))) &&
+            (fit.by === 'school'
+                ? adds.length === 1 ? `${fullName(adds[0])} has to replace someone from ${adds[0].team.shortName}.` : 'Each gymnast has to replace someone from her own school.'
+                : `${adds.map(fullName).join(', ')} ${adds.length === 1 ? 'doesn’t fit the theme of that spot' : 'don’t all fit the themes of those spots'}.`));
+    // Anyone who could take someone's place or an open spot.
+    const welcome = useMemo(() => {
+        const replacing = fit?.takers(myRoster, myRoster);
+        const filling = myRoster.length < size ? fit?.takers(myRoster, []) : new Set<number>();
+        return replacing && filling ? new Set([...replacing, ...filling]) : null;
+    }, [fit, myRoster, size]);
     /** On the team, and from the same school as someone to add. */
     const sameSchool = myRoster.filter((g) => !drop.has(g.id) && schoolmate(membership.league.poolLimit, g, Array.from(add.values())));
     /** Two of the gymnasts to add are from one school, so dropping someone can't fix it. */
     const addClash = schoolClash(membership.league.poolLimit, [], Array.from(add.values()));
     const everyTeam = useEveryTeam(membership.league);
     const short = shortAfter(everyTeam, myRoster, [...myRoster.filter((g) => !drop.has(g.id)), ...add.values()], size);
-    const sorted = myRoster; // already in drop order: fewest points for this team first
+    // Already in drop order: fewest points for this team first. In a school league, only the ones someone you're adding can replace.
+    const sorted = fit?.by === 'school' ? myRoster.filter((g) => drop.has(g.id) || adds.some((a) => fit.takers(myRoster, [g])?.has(a.id) ?? true)) : myRoster;
 
     function toggleAdd(g: Gymnast) {
         setAdd((cur) => {
-            // A spin is good for one gymnast.
-            const n = new Map(spin && !cur.has(g.id) ? [] : cur);
+            const n = new Map(cur);
             if (n.has(g.id)) n.delete(g.id);
             else n.set(g.id, g);
             return n;
@@ -249,7 +258,7 @@ export function RequestDialog({
             open
             size="lg"
             onClose={feedback.under(stats.under(onClose))}
-            title={step === 1 ? (spin ? `Who do you want from ${spin.school.shortName}?` : 'Who do you want?') : `Who would ${spin?.gymnast ? `${spin.gymnast.firstName} ${spin.gymnast.lastName}` : 'she'} replace, and why?`}
+            title={step === 1 ? 'Who do you want?' : `Who would ${spin ? `${spin.gymnast.firstName} ${spin.gymnast.lastName}` : 'she'} replace, and why?`}
             actions={
                 <>
                     {feedback.button}
@@ -264,8 +273,8 @@ export function RequestDialog({
                         </>
                     ) : (
                         <>
-                            <Button variant="tertiary" onClick={spin?.gymnast ? onClose : () => setStep(1)}>
-                                {spin?.gymnast ? 'Cancel' : 'Back'}
+                            <Button variant="tertiary" onClick={spin ? onClose : () => setStep(1)}>
+                                {spin ? 'Cancel' : 'Back'}
                             </Button>
                             <Button disabled={busy || mustDrop > 0 || !!clash || reason.trim().length < 3} onClick={submit}>
                                 {busy ? 'Sending' : 'Send to league host'}
@@ -278,7 +287,7 @@ export function RequestDialog({
             {membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps && membership.league.seasonEndingOnly && (
                 <p className="tr-rule-note">In this league, swaps are only for season-ending injuries or gymnasts who've left their school's roster.</p>
             )}
-            {!spin?.gymnast && <RequestSteps step={step} second="Drop and reason" ready={add.size > 0 && !addClash} onStep={setStep} />}
+            {!spin && <RequestSteps step={step} second="Drop and reason" ready={add.size > 0 && !addClash} onStep={setStep} />}
             {/* Kept in place so a search or filter is still there when you come back. */}
             <div hidden={step !== 1}>
                 {add.size > 0 && (
@@ -288,7 +297,7 @@ export function RequestDialog({
                 )}
                 {addClash && <p className="tr-error">{addClash}</p>}
                 {fit && <p className="tr-fine rt-note">{fit.rule}</p>}
-                <FreeAgentPicker only={welcome} school={spin?.schoolId} rostered={rostered} poolLimit={myPool} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi={!spin} />
+                <FreeAgentPicker only={welcome} rostered={rostered} poolLimit={myPool} selected={new Set(add.keys())} onToggle={toggleAdd} onOpen={stats.open} multi />
             </div>
             {step === 2 && (
                 <>
@@ -305,6 +314,7 @@ export function RequestDialog({
                                   : 'Your roster fits.'}
                         </span>
                     </div>
+                    {sorted.length > 0 && sorted.length < myRoster.length && <p className="tr-fine rt-note">Only showing gymnasts your picks can replace.</p>}
                     <ul className="tr-pick-list tr-pick-list--short" role="group" aria-label="Gymnasts to drop">
                         {sorted.map((g) => (
                             <PickRow key={g.id} g={g} on={drop.has(g.id)} mark="box" verb="Drop" drop showPts spot={fit?.spot(g)} onToggle={() => toggleDrop(g.id)} onOpen={stats.open} />
