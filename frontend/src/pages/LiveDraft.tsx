@@ -36,7 +36,7 @@ import { syncDiscord } from '../lib/discord';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { POLL } from '../lib/draftPolling';
-import { LANDED_MS, letGo, onWheel, practiceSpin, pressWheel, schoolsOf, TURN_MS, useSpinShow, wheelChoices, type Press, type Wheel } from '../lib/wheel';
+import { autopickLabel, LANDED_MS, letGo, onWheel, practiceSpin, pressWheel, schoolsOf, TURN_MS, useSpinShow, wheelChoices, type Press, type Wheel } from '../lib/wheel';
 import { DraftListPaste } from '../components/DraftListPaste';
 import { useClubHighs } from '../lib/clubHighs';
 import { contributors, helpWanted, LEAST_SCORES, pickHelp, saveHelpWanted, TOP_AT_SCHOOL, type PickHelp } from '../lib/pickHelp';
@@ -1304,7 +1304,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
                             </button>
                             {wheel === 'gymnast' && playing && (
                                 <Switch on={s.autopick} disabled={busy} onChange={draft.setAutopick}>
-                                    Spin for me
+                                    {autopickLabel(wheel)}
                                 </Switch>
                             )}
                         </div>
@@ -1969,14 +1969,14 @@ function MyList({
                 )}
                 <span className="ld-autopick">
                     <Switch on={autopick} onChange={onAutopick}>
-                        <MagicWandIcon size={18} /> Autopick for me
+                        <MagicWandIcon size={18} /> {autopickLabel(null)}
                     </Switch>
                     <HelpTip label="What is autopick?">
                         {themed === 'own'
-                            ? `On your turn, the site spins for you and picks the top gymnast on your draft list who fits your theme. If nobody on your list fits, the site chooses someone who does.`
+                            ? `As soon as your turn starts, the site spins for you and picks the top gymnast on your draft list who fits your theme. If nobody on your list fits, the site chooses someone who does.`
                             : wheel
-                            ? 'On your turn, the site spins for you and picks the top gymnast from that school on your draft list. If your list has nobody from there, the site chooses someone from that school for you.'
-                            : `On your turn, the site picks the top ${aliases ? 'alias' : 'gymnast'} ${themed ? 'on your draft list who fits the round' : 'left on your draft list'}. If your list is empty, you get ${siteChoice(poolLimit, statsHidden)}.`}
+                            ? 'As soon as your turn starts, the site spins for you and picks the top gymnast from that school on your draft list. If your list has nobody from there, the site chooses someone from that school for you.'
+                            : `As soon as your turn starts, the site picks the top ${aliases ? 'alias' : 'gymnast'} ${themed ? 'on your draft list who fits the round' : 'left on your draft list'}. If your list is empty, you get ${siteChoice(poolLimit, statsHidden)}.`}
                         {!practice && !alone && ` It also turns on if you miss ${missLimit} turns in a row.`}
                     </HelpTip>
                     {/* An easter egg: nothing on screen says what it does until it's on. */}

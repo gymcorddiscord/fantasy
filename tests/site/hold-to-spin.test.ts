@@ -53,7 +53,9 @@ test('holding turns the wheel, letting go sends it off, and it stops where the d
     await expect(top(hana).getByText(/^You spun /)).toHaveCount(0); // not before it stops
     await state(hana, 'landed', 15_000);
     await expect(top(hana).getByText(`You spun ${saved.short_name}`)).toBeVisible();
-    await expect(wheel(hana).locator('.sw__say')).toHaveText(saved.luck ? new RegExp(`^You let go on .+\\. Luck moved it ${Math.abs(saved.luck)} schools? ${saved.luck > 0 ? 'ahead' : 'back'}\\.$`) : /Luck left it there/);
+    // Where they let go, and what luck did to it, only confused people.
+    await expect(wheel(hana).locator('.sw__say')).toBeEmpty();
+    await shot(hana, 'landed');
     await fitsAcross(hana);
     await expect(jo.locator('.ld-news')).toContainText('spun', { timeout: 15_000 });
     expect(await spins(db, league)).toHaveLength(1);

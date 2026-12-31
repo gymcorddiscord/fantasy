@@ -48,7 +48,7 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
     /** 'asking' is pressed, before the database has said what's on the wheel. 'gone' is let go, before it has said where it lands. */
     const [phase, setPhase] = useState<'idle' | 'asking' | 'holding' | 'gone'>('idle');
     const [less, setLess] = useState(still);
-    const press = useRef({ on: false, from: 0, pointer: null as number | null, last: -1e4, at: 0, mine: false });
+    const press = useRef({ on: false, from: 0, pointer: null as number | null, last: -1e4, at: 0 });
     const run = useRef({ onHold, onLetGo, onHolding, phase, busy: Boolean(busy || show) });
     run.current = { onHold, onLetGo, onHolding, phase, busy: Boolean(busy || show) };
 
@@ -130,7 +130,6 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
     }
     async function release(ms: number) {
         press.current.on = false;
-        press.current.mine = true;
         setPhase('gone');
         run.current.phase = 'gone';
         wheel.current?.free(ms);
@@ -158,12 +157,6 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
         return () => document.removeEventListener('visibilitychange', away);
     }, []);
 
-    const size = spun?.ring?.length ?? 0;
-    const from = landed && spun?.hold != null && size > 0 ? itemOf(spun.ring![(((Math.round(held(spun.hold)) % size) + size) % size)]) : undefined;
-    const moved = Math.abs(spun?.luck ?? 0);
-    const word = kind === 'schools' ? (moved === 1 ? 'school' : 'schools') : moved === 1 ? 'place' : 'places';
-    // Nothing to tell when the site spun for them, or there was only one left.
-    const story = from && size > 1 && press.current.mine ? `You let go on ${from.label}. ${moved ? `Luck moved it ${moved} ${word} ${(spun?.luck ?? 0) > 0 ? 'ahead' : 'back'}.` : 'Luck left it there.'}` : '';
     const state = show ? (landed ? 'landed' : 'turning') : phase;
     return (
         <section className="sw" aria-label="Wheel" data-state={state} hidden={items.length === 0 && !show}>
@@ -173,15 +166,14 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
             {onHold && (
                 <>
                     <p className="sw__say" id={hint}>
-                        {landed
-                            ? story
-                            : state === 'turning' || state === 'gone'
-                              ? ''
-                              : state === 'holding' && less
-                                ? 'The wheel won’t move, but your timing counts.'
-                                : state === 'holding'
-                                  ? 'It speeds up as you hold. At 8 seconds it lets go.'
-                                  : 'Your timing picks a spot. Then luck can move it.'}
+                        {/* Empty once it turns, and it keeps its space so the button stays put. */}
+                        {state === 'landed' || state === 'turning' || state === 'gone'
+                            ? ''
+                            : state === 'holding' && less
+                              ? 'The wheel won’t move, but your timing counts.'
+                              : state === 'holding'
+                                ? 'It speeds up as you hold. At 8 seconds it lets go.'
+                                : 'Your timing picks a spot. Then luck can move it.'}
                     </p>
                     <button
                         ref={button}
@@ -240,7 +232,7 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
                     Less motion
                 </label>
             <p className="sr-only" role="status">
-                {landed ? `The wheel landed on ${landed.label}. ${onHold ? story : ''}` : ''}
+                {landed ? `The wheel landed on ${landed.label}.` : ''}
             </p>
         </section>
     );

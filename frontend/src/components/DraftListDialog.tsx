@@ -962,7 +962,7 @@ export function DraftListSummary({
                             {openingCopy ? 'Loading your lists' : 'Copy a list from another team'}
                         </button>
                     )}
-                    <p className="dls__sub">{live ? "If you run out of time without a list, you'll get" : "If you have no list, or it runs out, each turn you’ll get"} {siteChoice(poolLimit, statsHidden)}.</p>
+                    <p className="dls__sub">{live ? 'If the site picks for you and you have no list, you’ll get' : "If you have no list, or it runs out, each turn you’ll get"} {siteChoice(poolLimit, statsHidden)}.</p>
                 </div>
             ) : (
                 <>
@@ -1060,7 +1060,7 @@ export function DraftListSummary({
                     </>
                 }
             >
-                <Text>This takes {list?.length === 1 ? `the 1 ${who}` : `all ${list?.length ?? 0} ${whos}`} off your list. {live ? 'If you run out of time without a list, you’ll get' : 'With an empty list, each turn you’ll get'} {siteChoice(poolLimit, statsHidden)}.</Text>
+                <Text>This takes {list?.length === 1 ? `the 1 ${who}` : `all ${list?.length ?? 0} ${whos}`} off your list. {live ? 'If the site picks for you and you have no list, you’ll get' : 'With an empty list, each turn you’ll get'} {siteChoice(poolLimit, statsHidden)}.</Text>
             </Dialog>
             <GymnastSheet gymnast={sheet} season={season.season} onClose={() => setSheet(null)} />
         </section>

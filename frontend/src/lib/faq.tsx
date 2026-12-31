@@ -217,7 +217,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                   <>
                                       <p>
                                           Make a draft list before it starts. When your time runs out, the site picks the top gymnast left on your list. If you know you can’t be
-                                          there, turn on autopick on your league’s Draft tab, or during the draft. If you miss two turns in a row, autopick turns on for you and stays on until you turn it off.
+                                          there, turn on <strong>Autopick when my turn starts</strong> on your league’s Draft tab, or during the draft. The site then picks as soon as each of your turns starts, without waiting for your time to run out. If you miss two turns in a row, autopick turns on for you and stays on until you turn it off.
                                       </p>
                                       <p>
                                           If your league has its own Discord channel, the bot reminds everyone there before the draft and links to your draft list. The reminder comes 1 hour before, or 10 minutes before if the league was announced that same day.
@@ -273,6 +273,9 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                       <p>
                                           You get one spin each turn. If your time runs out, the site spins for you. On a school wheel, it then picks the top gymnast from that school on your draft list. If your list has nobody from there, the site chooses someone from that school for you.
                                       </p>
+                                      <p>
+                                          If you don’t want to spin yourself, turn on <strong>Spin for me when my turn starts</strong> on a gymnast wheel, or <strong>Autopick when my turn starts</strong> on the others. It’s on the Draft tab and in the draft room. The site then spins as soon as each of your turns starts, or within about a minute in a slow draft. You can turn it off anytime, but a spin that already happened stays.
+                                      </p>
                                   </>
                               )
                           },
@@ -302,7 +305,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                           Up to {turnLength(LONGEST_TURN)}, unless your league host sets a shorter limit. They can go down to {turnLength(SHORTEST_TURN)} and change it during the draft. Pick as fast as you can, so your league finishes on time. The league host can also let the site decide: it divides the time left before Week 1 by the picks left, and the limit goes up for later picks when people pick quickly.
                                       </p>
                                       <p>
-                                          The bot reminds you halfway through your turn. If your time runs out, the site picks the top gymnast left on your draft list. After three missed turns in a row, autopick turns on until you turn it off. The clock runs day and night, so keep your draft list up to date before you go to sleep.
+                                          The bot reminds you halfway through your turn. If your time runs out, the site picks the top gymnast left on your draft list. If you’d rather not wait, turn on <strong>Autopick when my turn starts</strong>, and the site picks within about a minute of your turn starting. After three missed turns in a row, autopick turns on until you turn it off. The clock runs day and night, so keep your draft list up to date before you go to sleep.
                                       </p>
                                       <p>
                                           Once a day, the bot says how quickly picks have to go to finish in time. If the draft isn’t done by {formatLock(autodraftDeadline(season.season))}, the site makes the rest of the picks from your draft lists. In a gymnast wheel draft, it spins for you.

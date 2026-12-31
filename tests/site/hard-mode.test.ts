@@ -114,7 +114,7 @@ test('a practice draft in a hard mode league never shows stats', async ({ visit,
     const page = await visit(`/leagues/${league.host.id}/draft/practice`, league.host.player);
     await page.getByRole('button', { name: 'Start practice draft' }).click();
     await page.getByRole('tab', { name: /list/i }).click();
-    await page.getByRole('switch', { name: 'Autopick for me' }).check();
+    await page.getByRole('switch', { name: 'Autopick when my turn starts' }).check();
     await page.getByRole('button', { name: 'Skip to the end' }).click();
     await expect(page.getByRole('heading', { name: 'Draft finished' })).toBeVisible();
     await expect(page.getByText(/scoring potential/i)).toHaveCount(0);

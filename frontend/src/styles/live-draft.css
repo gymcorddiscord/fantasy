@@ -562,6 +562,8 @@ button.st__team { cursor: pointer; }
 .dw :is(.tr-card h2, .dls__title) { font-size: 16px; }
 .dw__list .dls { gap: 8px; padding: 24px; }
 .dw__auto { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+.dw__auto .an-switch { width: 100%; justify-content: space-between; }
+.dw__auto .tr-meta { margin: 0; line-height: 1.5; }
 .dw__links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .dw__links .dl-link { display: inline-flex; align-items: center; min-height: 44px; margin: 0; padding: 0; }
 .dw .lw-players { grid-template-columns: minmax(0, 1fr); }

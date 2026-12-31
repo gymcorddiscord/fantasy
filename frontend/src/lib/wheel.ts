@@ -66,6 +66,13 @@ export const WHEEL_SHORT: Record<Wheel, string> = { school: 'Spin a wheel for a 
 export const missedTurn = (wheel: Wheel | null | undefined) =>
     wheel === 'gymnast' ? 'the site spins for you' : wheel ? 'the site spins for you and picks from your draft list' : 'the site picks from your draft list';
 
+/** The switch for someone who'd rather not take their own turns, the same words before and during the draft. */
+export const autopickLabel = (wheel: Wheel | null | undefined) => (wheel === 'gymnast' ? 'Spin for me when my turn starts' : 'Autopick when my turn starts');
+
+/** What that switch does. It doesn't wait for the clock, which people couldn't tell from its name. */
+export const autopickNote = (wheel: Wheel | null | undefined) =>
+    `The site ${wheel === 'gymnast' ? 'spins' : wheel ? 'spins and picks from your draft list' : 'picks from your draft list'} as soon as each of your turns starts, without waiting for your time to run out. You can turn this off anytime.`;
+
 /** Holding Spin longer than this doesn't do more (ms). */
 export const HOLD_MS = 8000;
 /** How long the wheel turns after letting go, and how long it then shows where it landed (ms). The database adds 7 seconds to the clock for it. */

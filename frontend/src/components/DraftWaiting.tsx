@@ -9,7 +9,7 @@ import { formatName, groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { autodraftDeadline, formatCountdownClock, formatLock, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
-import { SHORTEST_TURN, slowDraftStart, slowSeconds } from '../lib/slowDraft';
+import { SHORTEST_TURN, slowDraftStart, slowSeconds, turnLength } from '../lib/slowDraft';
 import { useTurnSound } from '../lib/turnSound';
 import { useNow } from '../lib/useNow';
 import { useModals } from '../lib/ModalsContext';
@@ -26,7 +26,7 @@ import { ShareDraftLink } from './ShareDraftLink';
 import { SpecLine } from './SpecLink';
 import { Switch } from './Switch';
 import { GuideActions, ThemeStep, WheelStep } from './WheelGuide';
-import { missedTurn, type Wheel } from '../lib/wheel';
+import { autopickLabel, autopickNote, missedTurn, type Wheel } from '../lib/wheel';
 import { guideWheel, listless, themesBy, useRounds, type ThemesBy } from '../lib/roundThemes';
 import { useToast } from './Toast';
 import '../styles/league.css';
@@ -126,14 +126,17 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
         : draft.s.random ? 'your spot in the draft order'
         : null;
 
-    const autopick = (label: string) =>
-        draft && (
-            <div className="dw__auto">
-                <Switch on={draft.s.autopick} disabled={draft.busy} onChange={draft.setAutopick}>
-                    {label}
-                </Switch>
-            </div>
-        );
+    // Everyone spinning for a theme of their own works like a school wheel here: the site spins, then picks from the list.
+    const autoWheel = listless({ wheel, themes }) ? 'gymnast' : wheel || league.themesOwn ? 'school' : null;
+    const autopick = draft && (
+        <div className="dw__auto">
+            <Switch on={draft.s.autopick} disabled={draft.busy} onChange={draft.setAutopick} describedBy="dw-auto-note">
+                {autopickLabel(autoWheel)}
+            </Switch>
+            <p id="dw-auto-note" className="tr-meta">{autopickNote(autoWheel)}</p>
+        </div>
+    );
+    const turnTime = draft && (slow ? `up to ${turnLength(pickTime?.seconds ?? draft.s.seconds)}` : `${draft.s.seconds} seconds`);
     const here = draft ? draft.s.teams.filter((t) => t.id === membership.id || draft.here?.has(t.id)).length : null;
     const total = draft?.s.teams.length ?? teams.length;
     const specLine = <SpecLine leagueId={league.id} name={league.name} isHost={isHost} watched={draft?.watched} />;
@@ -171,12 +174,12 @@ export function DraftWaiting({ membership, teams, isHost, joined, onMakeList, on
                         {listless({ wheel, themes }) ? (
                             <section className="tr-card">
                                 <h2 className="tr-h2">The wheel picks for everyone</h2>
-                                <p className="tr-meta">If you miss your turn, the site spins for you.</p>
+                                <p className="tr-meta">{turnTime && `You get ${turnTime} to spin on your turn. `}If your time runs out, the site spins for you.</p>
                                 {elsewhere}
-                                {autopick('Can’t make it? Spin for me')}
+                                {autopick}
                             </section>
                         ) : (
-                            list(autopick(slow ? 'Autopick for me' : 'Can’t make it? Autopick for me'))
+                            list(autopick)
                         )}
                     </div>
                 )}
