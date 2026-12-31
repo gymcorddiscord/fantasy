@@ -25,10 +25,10 @@ test.describe('before the season', () => {
         const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
         const settings = page.getByRole('dialog');
         await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
-        await settings.getByText('Who can be drafted').click();
+        await settings.locator('summary', { hasText: 'Gymnasts' }).click();
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-0-off.png` });
         await settings.getByLabel('Leftover league').check();
-        await expect(settings.getByText('Players can only draft from gymnasts they don’t already have in other Gymcord Fantasy teams')).toBeVisible();
+        await expect(settings.getByText('Players can only draft from gymnasts they don’t already have on their other Gymcord Fantasy teams.')).toBeVisible();
         await settings.getByRole('link', { name: 'Request it in feedback' }).scrollIntoViewIfNeeded();
         await fitsAcross(page);
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-1-settings.png` });

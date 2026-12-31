@@ -1,24 +1,30 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ChevronDownIcon } from 'gymcord-design-system';
-import { conferencesOf, inSchools, joinParts, LimitParts, partsOf, PoolCheck, PoolLimit, poolShort, schoolName, schoolsOf, schoolsShort, poolProblem } from '../lib/draftPool';
+import { conferencesOf, inSchools, joinParts, LimitParts, partsOf, PoolCheck, PoolLimit, schoolName, schoolsOf, schoolsShort, poolProblem } from '../lib/draftPool';
 import { byConference, lineAbove } from '../lib/conferences';
 import type { Gymnast } from '../lib/api';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
+import { clashesWith } from '../lib/everyTeam';
 import { MoreOptions } from './MoreOptions';
 import { PoolList } from './PoolList';
+import { Radio } from './Radio';
 import { FullScreen, PickPage, useCloseMenu, type PickOption } from './PickPage';
 
-/** One line that says who can be drafted. Opened, it's two pairs, with one or neither picked from each: some schools or the host's own list, then freshmen only or one per school. A leftover league goes with any of them. It says if that's enough gymnasts. */
+/**
+ * Who can be drafted, in folded lines that show the answer. Each asks one thing: who's in the draft pool, then what each team can have.
+ * Under the lines it says if that's enough gymnasts.
+ */
 export function PoolLimitField({
     value,
     onChange,
     onOpen,
     everyone,
     check,
-    draftsOnSite,
+    note,
     onPending,
     aliases,
-    flat = false
+    each,
+    children
 }: {
     value: PoolLimit;
     onChange: (limit: PoolLimit) => void;
@@ -27,13 +33,16 @@ export function PoolLimitField({
     /** Every active gymnast, for the list of conferences. Null while loading. */
     everyone: Gymnast[] | null;
     check: PoolCheck;
-    draftsOnSite: boolean;
+    /** Added to the last line, once there's a limit. */
+    note?: string;
     /** Pasted names aren't on the list yet: don't let the host save or go on without them. */
     onPending: (pending: boolean) => void;
-    /** For a draft on this site: players can draft aliases, and then none of the limits apply. `need` is how many the draft takes. */
-    aliases?: { on: boolean; set: (on: boolean) => void; more: ReactNode };
-    /** A page of its own: nothing to open, and "Anyone" is a choice too. */
-    flat?: boolean;
+    /** For a draft on this site: players can draft aliases, and then none of the limits apply. */
+    aliases?: { on: boolean; /** Why they can't be chosen here. */ blocked?: string | false; set: (on: boolean) => void; more: ReactNode };
+    /** For a draft on this site: every team drafts one of each kind. */
+    each?: { on: boolean; /** Why it can't be chosen here. */ blocked?: string | null; /** What stops the host from saving. */ alert?: string; set: (on: boolean) => void; /** Under it once it's on. */ more: ReactNode };
+    /** More lines like these. */
+    children?: ReactNode;
 }) {
     // Names still in the box.
     const [pasting, setPasting] = useState(false);
@@ -46,14 +55,16 @@ export function PoolLimitField({
     const kept = useRef<{ schools: string[]; only: Set<number> }>({ schools: [], only: new Set() });
     if (p.schools.length > 0) kept.current.schools = p.schools;
     if (p.only?.size) kept.current.only = p.only;
-    // Ticking the box opens the page of schools. Back out of it with nothing picked and the box is empty again.
+    // Choosing schools opens the page of them. Back out of it with nothing picked and it's anyone again.
     const [picking, setPicking] = useState(false);
-    const bySchool = p.schools.length > 0 || picking;
+    const bySchool = !aliases?.on && (p.schools.length > 0 || picking);
     const schoolBox = useRef<HTMLInputElement>(null);
-    function tickSchools(on: boolean) {
-        setPicking(on);
-        if (on) onOpen();
-        set({ schools: on ? kept.current.schools : [], ...(on && { only: null }) });
+    const set = (change: Partial<LimitParts>) => onChange(joinParts({ ...p, ...change }));
+    function choose(change: Partial<LimitParts>, schools = false) {
+        if (aliases?.on) aliases.set(false);
+        setPicking(schools);
+        setPending(false);
+        set({ schools: [], only: null, ...change });
     }
     function donePicking() {
         setPicking(false);
@@ -61,120 +72,140 @@ export function PoolLimitField({
         // The page took the focus with it, unless it closed because something else was tapped.
         requestAnimationFrame(() => document.activeElement === document.body && schoolBox.current?.focus());
     }
-    const set = (change: Partial<LimitParts>) => onChange(joinParts({ ...p, ...change }));
-    const enough = check.text && (
+    // Chosen, with nobody on it yet.
+    const empty = p.only?.size === 0;
+    const short = !empty && !check.ok;
+    const says = check.text && !empty && (
         <p className={`cl-deadline${check.ok ? '' : ' cl-deadline--error'}`} role="status">
             {check.ok ? check.text : poolProblem(value, check)}
         </p>
     );
-    // Ticked, with nobody on it yet.
-    const empty = p.only?.size === 0;
-    const short = !empty && !check.ok;
-    const aliasTick = aliases && (
-        <Tick
-            className="pl__alias"
-            label="Aliases"
-            note="Draft names (e.g. Pokemon, ice skaters, female basketball players). Each is a secret gymnast."
-            on={aliases.on}
-            onChange={(on) => {
-                setPicking(false);
-                setPending(false);
-                if (on) onChange(null);
-                aliases.set(on);
-            }}
-        />
-    );
-    const choices = aliases?.on ? (
-        <div className={`pool-limit pl${flat ? ' pl--flat' : ''}`}>
-            {flat && <Tick label="Anyone" on={false} onChange={() => aliases.set(false)} />}
-            {aliasTick}
-            <p className="ls-fine al-more">{aliases.more}</p>
-        </div>
-    ) : (
-        <div className={`pool-limit pl${flat ? ' pl--flat' : ''}`}>
-            {flat ? (
-                <>
-                    <Tick
-                        label="Anyone"
-                        on={value === null && !picking}
-                        onChange={() => {
-                            setPicking(false);
-                            setPending(false);
-                            onChange(null);
-                        }}
-                    />
-                    {aliasTick}
-                    <p className="cl-deadline">Or set limits. Pick up to one from each group:</p>
-                </>
-            ) : (
-                <>
-                    {aliasTick}
-                    <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each group, or none for anyone.'}</p>
-                </>
-            )}
-            <div className="pl__limits">
-                <SchoolsMenu
-                    tick={<Tick box={schoolBox} label="Only some schools" note="By division, conference or school" on={bySchool} onChange={tickSchools} />}
-                    on={bySchool}
-                    open={picking}
-                    setOpen={(open) => (open ? setPicking(true) : donePicking())}
-                    value={p.schools}
-                    everyone={everyone}
-                    count={check.count}
-                    short={!check.ok}
-                    onChange={(schools) => set({ schools })}
-                />
-                <div className="pl__part">
-                    <Tick
-                        label="Only gymnasts on my list"
-                        note={p.only?.size ? undefined : 'Paste their names'}
-                        on={p.only !== null}
-                        onChange={(on) => {
-                            setPicking(false);
-                            set(on ? { only: kept.current.only, schools: [] } : { only: null });
-                        }}
-                    />
-                    {p.only && <PoolList ids={p.only} everyone={everyone} says={enough} onChange={(only) => set({ only })} onPending={setPending} />}
-                    {empty && !pasting && <p className="ls-fine">Add at least one name, or take this off.</p>}
-                </div>
-            </div>
-            <div className="pl__also">
-                <Tick label="Freshmen only" on={p.freshmen} onChange={(freshmen) => set({ freshmen, onePerSchool: false })} />
-                <Tick label="Only one gymnast per school on each team" on={p.onePerSchool} onChange={(onePerSchool) => set({ onePerSchool, freshmen: false })} />
-            </div>
-            <div className="pl__also">
-                <Tick label="Leftover league" note="Players can only draft from gymnasts they don’t already have in other Gymcord Fantasy teams" on={p.leftovers} onChange={(leftovers) => set({ leftovers })} />
-            </div>
-            {!p.only && enough}
-            {check.warning && <p className="ls-warn">{check.warning}</p>}
-            {/* When creating a league, there's nothing to follow until something is picked, and no room to spare on a phone. */}
-            {(!flat || value !== null) && <p className="ls-fine">
-                Waivers and trades follow this too.{!flat && ` You can change it until ${draftsOnSite ? 'the draft starts' : 'Week 1 locks'}.`}
-            </p>}
-            {!flat && <AskForMore />}
-        </div>
-    );
-    if (flat) return choices;
+    const whose = p.schools.length > 0 || p.only !== null;
+    const who = whose || p.freshmen || p.leftovers;
+    // Which gymnasts, then which of those: "SEC, freshmen", or "Freshmen only" by itself.
+    const chosen = p.only ? `Your list of ${p.only.size}` : p.schools.length > 0 ? schoolsShort(p.schools) : bySchool ? 'No schools yet' : null;
+    const answer = [chosen, p.freshmen && (chosen || p.leftovers ? (chosen ? 'freshmen' : 'Freshmen') : 'Freshmen only'), p.leftovers && (chosen || p.freshmen ? 'leftover league' : 'Leftover league')].filter(Boolean).join(', ') || 'Anyone';
+    // A team can have one per school or one of each, not both, so choosing one lets go of the other.
+    const limit = p.onePerSchool ? 'One per school' : each?.on ? 'One of each' : null;
+    const eachBlocked = each && (each.blocked || clashesWith(joinParts({ ...p, onePerSchool: false })));
+    // Lines that can't go together say so in both places.
+    const noLeftovers = each?.on && 'Doesn’t work with one of each on every team, under Limits.';
+    const noFreshmen = p.onePerSchool ? 'Doesn’t work with one gymnast per school, under Limits.' : noLeftovers;
+    const noOnePerSchool = p.freshmen && 'Doesn’t work with freshmen only';
+    const limitTo = (to: 'school' | 'each' | null) => {
+        if (p.onePerSchool !== (to === 'school')) set({ onePerSchool: to === 'school' });
+        if (to === 'each' || each?.on) each?.set(to === 'each');
+    };
     return (
-        <MoreOptions
-            title="Who can be drafted"
-            current={aliases?.on ? 'Aliases' : pasting ? 'Names not added yet' : short ? (p.onePerSchool ? 'Not enough schools' : 'Too few gymnasts') : empty ? 'No names yet' : poolShort(value)}
-            alert={pasting || short}
-            // Coming back to it with too few gymnasts: what to do about it is inside.
-            startOpen={short}
-            onToggle={(open) => {
-                if (open) onOpen();
-                // Folded away with nobody on the list: that's no list, and it shouldn't hold up the form.
-                else if (empty && !pasting) set({ only: null });
-            }}
-        >
-            {choices}
-        </MoreOptions>
+        <>
+            <div className="who">
+                <MoreOptions
+                    title="Gymnasts"
+                    hint={aliases?.on || who || pasting || bySchool ? undefined : 'Schools, freshmen, your own list and more'}
+                    current={aliases?.on ? 'Aliases' : pasting ? 'Names not added yet' : empty ? 'No names yet' : answer}
+                    alert={pasting || (short && who)}
+                    // Coming back to it with too few gymnasts: what to do about it is inside.
+                    startOpen={short && who}
+                    onToggle={(open) => {
+                        if (open) onOpen();
+                        // Folded away with nobody on the list: that's no list, and it shouldn't hold up the form.
+                        else if (empty && !pasting) set({ only: null });
+                    }}
+                >
+                    <div className="pool-limit pl" role="radiogroup" aria-label="Gymnasts">
+                        <Radio name="who" label="Anyone" on={!aliases?.on && !bySchool && !p.only} onChange={() => choose({})} />
+                        <SchoolsMenu
+                            tick={
+                                <Radio
+                                    box={schoolBox}
+                                    name="who"
+                                    label="Only some schools"
+                                    note="By division, conference or school"
+                                    on={bySchool}
+                                    onChange={() => {
+                                        onOpen();
+                                        choose({ schools: kept.current.schools }, true);
+                                    }}
+                                />
+                            }
+                            on={bySchool}
+                            open={picking}
+                            setOpen={(open) => (open ? setPicking(true) : donePicking())}
+                            value={p.schools}
+                            everyone={everyone}
+                            count={check.count}
+                            short={!check.ok}
+                            onChange={(schools) => set({ schools })}
+                        />
+                        <div className="pl__part">
+                            <Radio name="who" label="Only gymnasts on my list" note={p.only?.size ? undefined : 'Paste their names'} on={!aliases?.on && p.only !== null} onChange={() => choose({ only: kept.current.only })} />
+                            {p.only && <PoolList ids={p.only} everyone={everyone} says={null} onChange={(only) => set({ only })} onPending={setPending} />}
+                            {empty && !pasting && <p className="ls-fine">Add at least one name, or choose Anyone.</p>}
+                        </div>
+                        {aliases && (
+                            <div className="pl__part">
+                                <Radio
+                                    name="who"
+                                    label="Aliases"
+                                    note={aliases.blocked || 'Draft names (e.g. Pokemon, ice skaters, female basketball players). Each is a secret gymnast. Limits and themes don’t apply.'}
+                                    disabled={Boolean(aliases.blocked)}
+                                    on={aliases.on}
+                                    onChange={() => {
+                                        setPicking(false);
+                                        setPending(false);
+                                        onChange(null);
+                                        aliases.set(true);
+                                    }}
+                                />
+                                {aliases.on && <p className="ls-fine al-more">{aliases.more}</p>}
+                            </div>
+                        )}
+                    </div>
+                    {!aliases?.on && (
+                        <div className="pool-limit pl pl__also">
+                            <label className="ls-check">
+                                <input type="checkbox" checked={p.freshmen} disabled={!p.freshmen && Boolean(noFreshmen)} onChange={(e) => set({ freshmen: e.target.checked })} />
+                                <span>
+                                    Freshmen only
+                                    <small>{noFreshmen || 'From the gymnasts you chose above'}</small>
+                                </span>
+                            </label>
+                            <label className="ls-check">
+                                <input type="checkbox" checked={p.leftovers} disabled={!p.leftovers && Boolean(noLeftovers)} onChange={(e) => set({ leftovers: e.target.checked })} />
+                                <span>
+                                    Leftover league
+                                    <small>{noLeftovers || 'Players can only draft from gymnasts they don’t already have on their other Gymcord Fantasy teams.'}</small>
+                                </span>
+                            </label>
+                        </div>
+                    )}
+                </MoreOptions>
+                {!aliases?.on && (
+                    <MoreOptions title="Limits" hint={limit ? undefined : 'What each team can have, like one per school'} current={each?.alert ?? (limit || 'None')} alert={Boolean(each?.alert) || (short && !who)} startOpen={Boolean(each?.alert) || (short && !who)} onToggle={(open) => open && onOpen()}>
+                        <div className="pool-limit pl" role="radiogroup" aria-label="Limits">
+                            <Radio name="limits" label="No limits" on={!limit} onChange={() => limitTo(null)} />
+                            <Radio name="limits" label="Only one gymnast per school on each team" note={noOnePerSchool || 'AKA “one and done”'} on={p.onePerSchool} disabled={!p.onePerSchool && Boolean(noOnePerSchool)} onChange={() => limitTo('school')} />
+                            {each && <Radio name="limits" label="Every team has one of each" note={eachBlocked || 'One of each kind, like a senior and a transfer, in any round'} on={each.on} disabled={!each.on && Boolean(eachBlocked)} onChange={() => limitTo('each')} />}
+                        </div>
+                        {each?.on && each.more}
+                    </MoreOptions>
+                )}
+                {!aliases?.on && children}
+                {(says || check.warning || value !== null) && !aliases?.on && (
+                    <div className="who__says">
+                        {says}
+                        {check.warning && <p className="ls-warn">{check.warning}</p>}
+                        {value !== null && <p className="ls-fine">Waivers and trades follow this too.{note && ` ${note}`}</p>}
+                    </div>
+                )}
+            </div>
+            <AskForMore />
+        </>
     );
 }
 
 /** The last line about who can be drafted. */
-export const AskForMore = () => (
+const AskForMore = () => (
     <p className="ls-fine ask-more">
         Don’t see what you want?{' '}
         <a className="pool-limit__ask" href="#/feedback" target="_blank" rel="noreferrer">
@@ -182,19 +213,6 @@ export const AskForMore = () => (
         </a>
     </p>
 );
-
-/** One choice, with a smaller line under it if it needs one. Tapping it again takes it off, which a radio button can't do. */
-function Tick({ box, className, label, note, on, onChange }: { box?: Ref<HTMLInputElement>; className?: string; label: string; note?: string; on: boolean; onChange: (on: boolean) => void }) {
-    return (
-        <label className={`ls-check${className ? ` ${className}` : ''}`}>
-            <input ref={box} type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
-            <span>
-                {label}
-                {note && <small>{note}</small>}
-            </span>
-        </label>
-    );
-}
 
 /** Tick any number of divisions, conferences and schools, on the same page as the gymnast filters. */
 function SchoolsMenu({
@@ -208,7 +226,7 @@ function SchoolsMenu({
     short,
     onChange
 }: {
-    /** The box that turns this on. */
+    /** The choice that turns this on. */
     tick: ReactNode;
     on: boolean;
     open: boolean;

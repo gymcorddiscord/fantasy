@@ -28,9 +28,21 @@ test.describe('before the season', () => {
         await pickDraft(wizard, 'Live draft');
         await toPage(wizard, 'How do players pick?');
         await wizard.getByRole('radio', { name: 'Spin for a school, then pick a gymnast' }).click();
+        // A wheel for the themes goes with it, and then the draft pool says so.
+        const wheel = wizard.getByRole('checkbox', { name: /round’s theme/ });
+        await wheel.check();
         await toPage(wizard, 'Who can be drafted?');
-        await wizard.locator('summary', { hasText: 'Draft themes' }).click();
-        await wizard.getByRole('radio', { name: /Theme rounds, in order/ }).click();
+        const themes = wizard.locator('summary', { hasText: 'A theme for each round' });
+        await expect(themes).toContainText('A wheel picks');
+        await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
+        await expect(wizard.getByRole('radio', { name: /^Aliases/ })).toBeDisabled();
+        await themes.click();
+        await expect(wizard.getByRole('radiogroup', { name: 'A theme for each round' })).toHaveCount(0);
+        await wizard.getByRole('button', { name: 'Change how players pick' }).click();
+        await wheel.uncheck();
+        await toPage(wizard, 'Who can be drafted?');
+        await wizard.locator('summary', { hasText: 'A theme for each round' }).click();
+        await wizard.getByRole('radio', { name: /^You pick a theme for each round/ }).click();
         await shot(page, 'pool');
         await toPage(wizard, /theme/i);
         await expect(wizard.locator('.rt__list > li')).toHaveCount(20);
@@ -68,7 +80,7 @@ test.describe('before the season', () => {
         await expect(wizard.locator('[data-grip="1"]')).toBeFocused();
         const name = `Theme Club ${info.project.name}`;
         await toPage(wizard, 'Check your league', { league: name });
-        await expect(wizard.getByRole('button', { name: /^Themes/ })).toContainText('One for each round');
+        await expect(wizard.getByRole('button', { name: /^Themes/ })).toContainText('You pick a theme for each round');
         await finish(wizard, page, name);
         const saved = async () => (await db.query('select id, round_themes, themes_spun from leagues where name = $1', [name])).rows[0];
         const { id, round_themes, themes_spun } = await saved();
@@ -90,13 +102,48 @@ test.describe('before the season', () => {
         await shot(about, 'settings');
         const tab = settings.getByRole('button', { name: /^Draft/ }).or(settings.getByRole('tab', { name: /^Draft/ })).first();
         await tab.click();
-        await settings.getByRole('radio', { name: /Theme rounds on a wheel/ }).click();
-        await shot(about, 'settings-draft');
-        // One of each is there too, but not next to a wheel.
+        await settings.locator('summary', { hasText: 'A theme for each round' }).click();
+        // One of each is under Limits, but not next to a wheel.
+        await settings.locator('summary', { hasText: 'Limits' }).click();
         await expect(settings.getByRole('radio', { name: /Every team has one of each/ })).toBeDisabled();
-        await expect(settings.getByText('Doesn’t work with a wheelie draft')).toBeVisible();
+        await expect(settings.getByText('Doesn’t work with a wheel for schools or gymnasts')).toBeVisible();
+        await settings.locator('summary', { hasText: 'How players pick' }).click();
+        await settings.getByRole('checkbox', { name: /round’s theme/ }).check();
+        await expect(settings.getByRole('radiogroup', { name: 'A theme for each round' })).toHaveCount(0);
+        await shot(about, 'settings-draft');
         await settings.getByRole('button', { name: /^Save/ }).click();
         await expect.poll(async () => (await saved()).themes_spun).toBe(true);
+    });
+
+    test('with a wheel for the themes, the turn order is always rotating', async ({ visit, db }, info) => {
+        const shot = camera(info, 'rotating');
+        const host = await addPlayer(db, 'Host');
+        let page = await visit('/join', host);
+        await page.getByRole('button', { name: 'Start a league' }).click();
+        const wizard = page.getByRole('dialog');
+        await pickDraft(wizard, 'Live draft');
+        await toPage(wizard, 'How do players pick?');
+        await wizard.getByRole('checkbox', { name: /round’s theme/ }).check();
+        await expect(wizard.getByText('Each round starts with a different person, and that person spins the theme.')).toBeVisible();
+        await shot(page, 'spin');
+        await toPage(wizard, 'Which themes are on the wheel?');
+        await wizard.getByRole('button', { name: 'Fill them in for me' }).click();
+        await toPage(wizard, /When/);
+        const order = wizard.locator('summary', { hasText: 'Pick order' });
+        await expect(order).toContainText('Rotating');
+        await order.click();
+        await expect(wizard.getByText('Drafts with a theme wheel always use this order')).toBeVisible();
+        await expect(wizard.getByRole('button', { name: /^Snake/ })).toHaveCount(0);
+        await shot(page, 'order');
+        expect(await problems(page, 'Pick order')).toEqual([]);
+
+        const league = await addLeague(db, host, { ...LIVE, themes_spun: true });
+        await addTeam(db, league, await addPlayer(db, 'Bo'));
+        page = await visit(`/league/${league.id}/draft`, host);
+        await expect(page.getByText('Drafts with a theme wheel always use this order')).toBeVisible();
+        await page.getByText('Drafts with a theme wheel always use this order').scrollIntoViewIfNeeded();
+        await shot(page, 'draft-tab');
+        await fitsAcross(page);
     });
 
     test('themes in order: the draft pool, the list of rounds and the picks all follow them', async ({ visit, db }, info) => {

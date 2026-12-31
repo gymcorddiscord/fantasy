@@ -307,7 +307,8 @@ export function LeagueInfo() {
                         )}
                         {league.roundThemes && (
                             <Rule label="Theme rounds">
-                                <SeeRounds themes={league.roundThemes} spun={league.themesSpun && !drafted} size={league.rosterSize} />
+                                {drafted && 'Every round of the draft had its own theme. '}
+                                <SeeRounds rule={!drafted} themes={league.roundThemes} spun={league.themesSpun && !drafted} size={league.rosterSize} />
                                 {league.tradeMode !== 'none' && ` ${ROUNDS_TRADES}`}
                             </Rule>
                         )}

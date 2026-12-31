@@ -106,7 +106,8 @@ test('a small draft pool makes room for fewer teams in a new league', async ({ v
     const page = await visit('/join', host);
     const wizard = await toFormatStep(page);
     await wizard.getByRole('button', { name: /Back/ }).click();
-    await wizard.getByRole('checkbox', { name: 'Freshmen only' }).check();
+    await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
+    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
     await expect(wizard.getByText('75 freshmen, enough for 3 teams of 20.')).toBeVisible();
     await toPage(wizard, 'Check your league');
     await expect(wizard.getByText('Solo, up to 3 teams')).toBeVisible();

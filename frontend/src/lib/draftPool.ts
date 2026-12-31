@@ -131,18 +131,6 @@ export const poolLabel = (limit: PoolLimit) => (isLeftover(limit) ? `Leftover le
 /** For a button or a line in a form: "Utah", "SEC and Utah", "8 schools", "SEC and 3 more". */
 export const schoolsShort = (schools: string[]) => (schools.length < 3 ? schoolsLabel(schools) : schools.every(single) ? `${schools.length} schools` : `${schoolName(schools[0])} and ${schools.length - 1} more`);
 
-/** What fits next to its name on one line of a phone. */
-const SHORT = 24;
-
-/** As short as it gets, for a line in a form: "Anyone", "Freshmen, SEC", "8 schools, 1 per school", "SEC +3, 1 per school". */
-export function poolShort(limit: PoolLimit): string {
-    const p = partsOf(limit);
-    const all = (schools: string) => [p.only && `list of ${p.only.size}`, p.freshmen && 'freshmen', schools, p.onePerSchool && '1 per school', p.leftovers && 'leftovers'].filter(Boolean).join(', ') || 'anyone';
-    let text = all(schoolsShort(p.schools));
-    if (text.length > SHORT && p.schools.length > 1) text = all(p.schools.every(single) ? `${p.schools.length} schools` : `${schoolName(p.schools[0])} +${p.schools.length - 1}`);
-    return text.replace(/^./, (c) => c.toUpperCase());
-}
-
 /** The limit as the reason for something, in the middle of a sentence. */
 export const poolLimitReason = (limit: PoolLimit) =>
     // Everyone's other teams are different, so they aren't why a league is small.

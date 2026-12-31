@@ -10,7 +10,7 @@ import { SlowStartChoice } from './SlowDraftTime';
 import { Dialog } from './Dialog';
 import { autodraftDeadline, formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
-import { readyOnly } from '../lib/wheel';
+import { readyOnly, WHEEL_SHORT } from '../lib/wheel';
 import { LeagueIconList } from './LeagueIconPicker';
 import { League, LeagueIcon, WaiverPriority } from '../lib/api';
 import { supabase } from '../lib/supabase';
@@ -18,7 +18,8 @@ import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
 import { NumberStepper, WAIVER_DAY_OPTIONS, WAIVER_PRIORITY_OPTIONS } from '../pages/CreateLeague';
 import { themeIdea } from '../lib/leagueIdeas';
-import { DraftThemesField, NOT_WITH_WHEEL, type DraftThemes } from './DraftThemesField';
+import { DraftThemesField, NOT_WITH_THEMES, NOT_WITH_WHEEL, SpinThemes, type DraftThemes } from './DraftThemesField';
+import { MoreOptions } from './MoreOptions';
 import { RoundThemes } from './RoundThemes';
 import { checkRounds, fitRounds, savedRounds, useThemeFacts, type Round } from '../lib/roundThemes';
 import { checkPool, forWheel, inPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
@@ -163,22 +164,24 @@ export function LeagueSettingsDialog({
     const [limiting, setLimiting] = useState(false);
     /** Aliases say who can be drafted, so there are no themes. */
     const canTheme = !aliases && canSetDraftTime && league.draftStyle !== 'previously_drafted';
-    const [themeWay, setThemeWay] = useState<DraftThemes>(league.everyTeam ? 'each' : !league.roundThemes ? 'none' : league.themesSpun ? 'spun' : 'set');
-    const themes = themeWay === 'set' || themeWay === 'spun';
-    const themesSpun = themeWay === 'spun';
+    const [themeWay, setThemeWay] = useState<DraftThemes>(league.everyTeam ? 'each' : !league.roundThemes || league.themesSpun ? 'none' : 'set');
+    const canSpinThemes = canTheme && league.draftStyle === 'live';
+    const [spinThemes, setSpinThemes] = useState(league.themesSpun);
+    /** A wheel picks each round's theme. */
+    const themesSpun = canSpinThemes && spinThemes;
     const [rounds, setRounds] = useState<Round[]>(league.roundThemes ?? []);
     /** Every team has one of each. A wheel can't go with it. */
-    const oneEach = canTheme && themeWay === 'each';
+    const oneEach = canTheme && !themesSpun && themeWay === 'each';
     const noneOfEach = league.draftWheel ? NOT_WITH_WHEEL : clashesWith(poolLimit);
     const [kinds, setKinds] = useState<string[]>(league.everyTeam ?? []);
     const kindIds = useKinds(oneEach);
-    const byTheme = canTheme && themes;
+    const byTheme = canTheme && (themesSpun || themeWay === 'set');
     const everyone = useDraftPool(null, limiting || poolLimit !== null || byTheme || oneEach);
     const facts = useThemeFacts(byTheme);
     const poolNow = useMemo(() => everyone?.filter((g) => inPool(g, poolLimit)) ?? null, [everyone, poolLimit]);
     const themed = byTheme ? savedRounds(rounds, rosterSize, league.draftWheel) : null;
     const roundChecks = useMemo(() => (byTheme ? checkRounds(fitRounds(rounds, rosterSize), poolNow, facts, teams.length) : []), [byTheme, rounds, rosterSize, poolNow, facts, teams.length]);
-    const themeError = !byTheme ? null : !themed ? 'Pick a theme for at least one round, or choose No themes.' : roundChecks.some((c) => c.nobody) ? 'Nobody in the draft pool fits one of the themes.' : null;
+    const themeError = !byTheme ? null : !themed ? (themesSpun ? 'Pick at least one theme, or turn the wheel off in How players pick.' : 'Pick a theme for at least one round, or choose No themes.') : roundChecks.some((c) => c.nobody) ? 'Nobody in the draft pool fits one of the themes.' : null;
     const themesChanged = canTheme && JSON.stringify(themed) !== JSON.stringify(league.roundThemes && savedRounds(league.roundThemes, rosterSize, league.draftWheel));
     const [pasting, setPasting] = useState(false);
     /** Without anyone a wheel leaves out, until the draft. */
@@ -578,22 +581,23 @@ export function LeagueSettingsDialog({
                                 )}
                             </div>
                         )}
-                        {canLimitPool && !(aliases && league.draftStyle === 'previously_drafted') ? (
-                            <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} draftsOnSite={league.draftStyle !== 'previously_drafted'} onPending={setPasting} aliases={canSetDraftTime && !league.draftWheel ? { on: aliases, set: setAliases, more: hostPlays ? 'The site matches them to gymnasts at random, so nobody knows until the draft ends. Save, then add them on the Draft tab.' : 'You match them to gymnasts, so you can’t have a team. Save, then add them on the Draft tab.' } : undefined} />
-                        ) : (
-                            league.poolLimit && !aliases && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
+                        {canSpinThemes && (
+                            <MoreOptions title="How players pick" current={[league.draftWheel ? WHEEL_SHORT[league.draftWheel].replace(' a wheel', '') : 'Anyone', themesSpun && 'theme wheel'].filter(Boolean).join(', ')}>
+                                <SpinThemes on={spinThemes} wheel={league.draftWheel} where="below" next={!league.themesSpun && 'Choose which themes go on the wheel in A theme for each round, below.'} onChange={setSpinThemes} />
+                                <p className="ls-fine">To spin for a school or a gymnast, close League settings and change Picking on the Draft page.</p>
+                            </MoreOptions>
                         )}
-                        {canTheme && (
-                            <DraftThemesField value={themeWay} onChange={setThemeWay} canSpin={league.draftStyle === 'live'} blocked={noneOfEach} alert={themeError ? (themed ? 'Nobody fits a theme' : 'Not picked yet') : themeBad ? 'Not picked yet' : undefined}>
-                                {oneEach ? (
-                                    <KindPicker value={kinds} onChange={setKinds} rosterSize={rosterSize} problem={kindProblem} teams={kindTeams !== null && kindTeams < 50 ? kindTeams : null} />
-                                ) : (
-                                    <>
+                        {canLimitPool && !(aliases && league.draftStyle === 'previously_drafted') ? (
+                            <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} note={`You can change it until ${league.draftStyle !== 'previously_drafted' ? 'the draft starts' : 'Week 1 locks'}.`} onPending={setPasting} aliases={canSetDraftTime ? { blocked: (league.draftWheel || themesSpun) && 'Doesn’t work with a wheel', on: aliases, set: setAliases, more: hostPlays ? 'The site matches them to gymnasts at random, so nobody knows until the draft ends. Save, then add them on the Draft tab.' : 'You match them to gymnasts, so you can’t have a team. Save, then add them on the Draft tab.' } : undefined} each={canTheme ? { on: oneEach, blocked: league.draftWheel ? NOT_WITH_WHEEL : byTheme ? NOT_WITH_THEMES : null, alert: themeBad ? 'Not picked yet' : undefined, set: (on) => setThemeWay(on ? 'each' : 'none'), more: <KindPicker value={kinds} onChange={setKinds} rosterSize={rosterSize} problem={kindProblem} teams={kindTeams !== null && kindTeams < 50 ? kindTeams : null} /> } : undefined}>
+                                {canTheme && (
+                                    <DraftThemesField wheel={league.draftWheel} value={themeWay} onChange={setThemeWay} spun={themesSpun && (themeError ? <></> : <p className="ls-fine">These go on the wheel. To pick each round’s theme yourself, turn the wheel off in How players pick.</p>)} alert={themeError ? (themed ? 'Nobody fits a theme' : 'Not picked yet') : undefined}>
                                         {themeError && <p className="ls-warn">{themeError}</p>}
                                         <RoundThemes value={rounds} onChange={setRounds} size={rosterSize} teams={Math.max(teams.length, 1)} wheel={league.draftWheel} spun={themesSpun} pool={poolNow} facts={facts} />
-                                    </>
+                                    </DraftThemesField>
                                 )}
-                            </DraftThemesField>
+                            </PoolLimitField>
+                        ) : (
+                            league.poolLimit && !aliases && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}
                         {canSetDraftTime && !aliases && <HardModeField value={hardMode} onChange={setHardMode} />}
                         {canRandomize && (
@@ -637,9 +641,9 @@ export function LeagueSettingsDialog({
                         </ol>}
                     </div>
                 )}
-                {section !== 'order' && themeBad && <p className="ls-warn">{kindProblem ?? 'Pick what every team needs.'} It’s under Draft, in Draft themes.</p>}
+                {section !== 'order' && themeBad && <p className="ls-warn">{kindProblem ?? 'Pick what every team needs.'} It’s under Draft, in Limits.</p>}
                 {section !== 'order' && !poolCheck.ok && poolCheck.text && <p className="ls-warn">{poolCheck.text} Change the team size, or the draft pool under Draft.</p>}
-                {section !== 'order' && themeError && <p className="ls-warn">{themeError} It’s under Draft, in Draft themes.</p>}
+                {section !== 'order' && themeError && <p className="ls-warn">{themeError} It’s under Draft, in A theme for each round.</p>}
                 {formatError && <p className="ls-warn">{section === 'format' ? formatError : `${formatError} It’s under Format.`}</p>}
                 {/* Below a long list on phones, so bring it into view. */}
                 {error && <p className="tr-error" role="alert" ref={showError}>{error}</p>}

@@ -19,11 +19,11 @@ const ROW = { x: 8, y: 0 };
 
 const STOPS: Record<Place, Stop> = {
     wheel: { form: 'wheel', targets: ['.create-league [role="radiogroup"][aria-label="How do players pick?"]'], pad: ROW, title: 'Pick a wheel here', body: 'You’ll see this when you create a league with a live or slow draft. You can change it until the draft starts.' },
-    alias: { form: 'pool', targets: ['.pl--flat .pl__alias'], pad: ROW, title: 'Turn on aliases here', body: 'You’ll see this when you create a league. After that, add your aliases on its Draft tab.' },
-    // Theme rounds and one of each are two answers to the same question.
-    themes: { form: 'pool', targets: ['.create-league .cl-more:has([aria-label="Draft themes"])'], pad: ROW, title: 'Pick a draft theme here', body: 'You’ll see this when you create a league. Open it to choose theme rounds, or one of each on every team.' },
+    alias: { form: 'pool', targets: ['.create-league .who > .cl-more:first-child'], pad: ROW, title: 'Turn on aliases here', body: 'You’ll see this when you create a league. Open it and choose Aliases. After that, add your aliases on its Draft tab.' },
+    themes: { form: 'pool', targets: ['.create-league .cl-more:has([aria-label="A theme for each round"])'], pad: ROW, title: 'Pick the themes here', body: 'You’ll see this when you create a league. Open it to pick a theme for each round. If you want a wheel to pick them, go back to “How do players pick?”.' },
+    each: { form: 'pool', targets: ['.create-league .cl-more:has([aria-label="Limits"])'], pad: ROW, title: 'Turn on one of each here', body: 'You’ll see this when you create a league. Open it and choose “Every team has one of each”. You pick the kinds in a later step.' },
     slow: { form: 'draft', works: true, targets: ['[data-way="slow"]'], pad: 0, title: 'Pick Slow draft here', body: 'You’ll see this when you create a league. Choose when it starts, and the site works out how long each pick can take.' },
-    pool: { form: 'pool', targets: ['.pl--flat .pl__limits'], pad: ROW, title: 'Pick who can be drafted here', body: 'You’ll see this when you create a league. Leftover league, further down, leaves out gymnasts each player already has on other teams.' },
+    pool: { form: 'pool', targets: ['.create-league .who'], pad: ROW, title: 'Pick who can be drafted here', body: 'You’ll see this when you create a league. Open a line to change it. Leftover league, under Gymnasts, leaves out gymnasts each player already has on other teams.' },
     spec: { works: true, targets: ['.wd-line'], title: 'Create your spec link here', body: 'Share it with anyone in Gymcord, and turn it off whenever you want.' },
     teams: { targets: ['.ls-section .cl-stepper'], pad: { x: 8, y: 4 }, title: 'Set the number of teams here', body: 'It’s in League settings, under Basics. If your league is posted on Discord, the post updates too.' }
 };

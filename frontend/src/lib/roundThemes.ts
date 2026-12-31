@@ -364,10 +364,16 @@ export function useTradeFit(league: Pick<League, 'id' | 'roundThemes' | 'themesS
     );
 }
 
+/** True because these leagues always use the rotating order. The database sets it (20270428_themes_rotate.sql). */
+export const WHO_SPINS = 'Each round starts with a different person, and that person spins the theme.';
+/** The two kinds of theme rounds. Use these words everywhere. Each also works with a wheel for schools or gymnasts. */
+export const YOU_PICK = 'You pick a theme for each round';
+export const HOST_PICKS = 'The league host picks a theme for each round';
+export const WHEEL_PICKS = 'A wheel picks each round’s theme';
 /** What everyone reads about theme rounds, before joining and in League info. */
 export const ROUNDS_RULE = {
-    set: 'Every round of the draft has its own theme, and you pick someone who fits it.',
-    spun: 'Every round of the draft has its own theme, and you pick someone who fits it. Whoever is first in a round spins a wheel for its theme.'
+    set: `${HOST_PICKS}, and everyone gets a gymnast who fits it.`,
+    spun: `${WHEEL_PICKS}, and everyone gets a gymnast who fits it. ${WHO_SPINS}`
 };
 export const roundsRule = (spun: boolean) => (spun ? ROUNDS_RULE.spun : ROUNDS_RULE.set);
 export const ROUNDS_TRADES = 'When a gymnast leaves a team, her replacement takes over her round and has to fit its theme.';

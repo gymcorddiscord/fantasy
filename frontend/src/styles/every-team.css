@@ -28,12 +28,11 @@
 .et-pick fieldset p { margin: 2px 0 0; }
 .et-need__chips button { position: relative; }
 .et-need__chips button::after { content: ''; position: absolute; inset: -4px 0; }
-.pool-limit.et-theme { gap: 0; }
-.pool-limit.et-theme .ls-check input[type=radio] { box-sizing: border-box; width: 18px; height: 18px; }
 .et-pick__sum { margin-top: 4px; }
 .et-pick__status p { margin: 0; }
 .et-pick input:disabled + span { color: var(--text-secondary); }
 .et-list p { margin: 6px 0 0; }
-.et-theme input[type=radio]:checked::after { content: ''; position: absolute; inset: 0; width: 8px; height: 8px; margin: auto; border-radius: 50%; background: var(--surface); }
 .tr-pick__draft.tr-pick__draft--held { border-color: transparent; color: var(--text-secondary); }
 .wizard-panel > .ask-more { margin-top: -8px; }
+.rotating-only { margin: 0; font-size: 14px; }
+.rotating-only small { display: block; margin-top: 4px; font-size: 12px; line-height: 1.45; color: var(--text-secondary); }

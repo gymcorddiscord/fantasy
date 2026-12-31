@@ -20,20 +20,31 @@ test('a host asks every team for one of each', async ({ visit, db }, info) => {
     const wizard = page.getByRole('dialog');
     await pickDraft(wizard, 'We already drafted');
     await toPage(wizard, 'Who can be drafted?');
-    await expect(wizard.getByText('Draft themes')).toHaveCount(0);
+    await expect(wizard.locator('summary', { hasText: 'A theme for each round' })).toHaveCount(0);
     await wizard.getByRole('button', { name: /Back/ }).click();
     await pickDraft(wizard, 'Autodraft');
     await toPage(wizard, 'Who can be drafted?');
-    await wizard.getByText('Draft themes').click();
+    await wizard.locator('summary', { hasText: 'Limits' }).click();
     await expect(wizard.getByText('You can change it until')).toHaveCount(0);
     await wizard.getByRole('radio', { name: /Every team has one of each/ }).check();
-    expect(await problems(page, 'Draft themes')).toEqual([]);
+    expect(await problems(page, 'Limits')).toEqual([]);
     await shot(page, 'pool');
     // It can't go with freshmen only, and says so.
-    const freshmen = wizard.getByRole('checkbox', { name: /Freshmen/ });
-    await freshmen.check();
+    await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
+    await expect(wizard.getByRole('checkbox', { name: /^Freshmen only/ })).toBeDisabled();
+    await wizard.getByRole('radio', { name: 'No limits' }).check();
+    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
     await expect(wizard.getByText('Doesn’t work with freshmen only').first()).toBeVisible();
-    await freshmen.uncheck();
+    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).uncheck();
+    // Nor with one per school or a theme for each round.
+    await wizard.getByRole('radio', { name: /one gymnast per school/ }).check();
+    await wizard.locator('summary', { hasText: 'A theme for each round' }).click();
+    await wizard.getByRole('radio', { name: /^You pick a theme/ }).check();
+    await expect(wizard.getByRole('radio', { name: /Every team has one of each/ })).toBeDisabled();
+    await wizard.getByRole('radio', { name: 'No themes' }).check();
+    await wizard.getByRole('radio', { name: /Every team has one of each/ }).check();
+    await expect(wizard.getByRole('radio', { name: /one gymnast per school/ })).not.toBeChecked();
+    await expect(wizard.getByRole('radio', { name: /^You pick a theme/ })).toBeDisabled();
     await toPage(wizard, 'What does every team need?');
     await expect(wizard.getByRole('button', { name: /^Next/ })).toBeDisabled();
     for (const kind of ['All-arounder', 'Senior', 'Junior']) await wizard.getByRole('checkbox', { name: kind }).check();
@@ -109,8 +120,8 @@ test('a host changes the list in League settings, until the draft starts', async
     await page.getByRole('button', { name: /settings/i }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.getByText('Draft', { exact: true }).click();
-    await expect(dialog.getByText('Draft themes')).toBeVisible();
-    if (await dialog.getByRole('checkbox', { name: 'Junior' }).isHidden()) await dialog.getByText('Draft themes').click(); // it may be open already
+    await expect(dialog.locator('summary', { hasText: 'Limits' })).toBeVisible();
+    if (await dialog.getByRole('checkbox', { name: 'Junior' }).isHidden()) await dialog.locator('summary', { hasText: 'Limits' }).click(); // it may be open already
     await dialog.getByRole('checkbox', { name: 'Junior' }).uncheck();
     await shot(page, 'settings');
     await dialog.getByRole('button', { name: 'Save' }).click();

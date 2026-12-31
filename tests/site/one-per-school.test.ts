@@ -16,7 +16,8 @@ test.describe('before the season', () => {
         const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
         const settings = page.getByRole('dialog');
         await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
-        await settings.getByText('Who can be drafted').click();
+        await settings.locator('summary', { hasText: 'Limits' }).click();
+        await expect(settings.getByText('AKA “one and done”')).toBeVisible();
         await settings.getByLabel('Only one gymnast per school').check();
         await expect(settings.getByText('Enough schools for 30 teams of 5.')).toBeVisible();
         await settings.getByRole('link', { name: 'Request it in feedback' }).scrollIntoViewIfNeeded();
