@@ -126,9 +126,6 @@ test.describe('before the season', () => {
         await wizard.getByRole('checkbox', { name: /round’s theme/ }).check();
         await expect(wizard.getByText('Each round starts with a different person, and that person spins the theme.')).toBeVisible();
         await shot(page, 'spin');
-        await toPage(wizard, 'Which themes are on the wheel?');
-        await wizard.getByRole('button', { name: 'Fill them in for me' }).click();
-        await toPage(wizard, /When/);
         const order = wizard.locator('summary', { hasText: 'Pick order' });
         await expect(order).toContainText('Rotating');
         await order.click();
@@ -136,6 +133,10 @@ test.describe('before the season', () => {
         await expect(wizard.getByRole('button', { name: /^Snake/ })).toHaveCount(0);
         await shot(page, 'order');
         expect(await problems(page, 'Pick order')).toEqual([]);
+        await toPage(wizard, 'Which themes are on the wheel?');
+        await wizard.getByRole('button', { name: 'Fill them in for me' }).click();
+        await toPage(wizard, /^When/);
+        await expect(order).toHaveCount(0);
 
         const league = await addLeague(db, host, { ...LIVE, themes_spun: true });
         await addTeam(db, league, await addPlayer(db, 'Bo'));
@@ -279,5 +280,42 @@ test.describe('during the season', () => {
         await dialog.getByPlaceholder(/search/i).fill(await name(10));
         await pick(await name(10));
         await shot(page, 'host-add');
+    });
+});
+
+test.describe('the order of the pages', () => {
+    test.use({ moment: 'preseason' });
+
+    test('a bigger team after the themes: the host looks at them again before finishing', async ({ visit, db }) => {
+        await db.query('update discord_settings set live_on = true, test_on = true');
+        const page = await visit('/join', await addPlayer(db, 'Hana'));
+        await page.getByRole('button', { name: 'Start a league' }).click();
+        const wizard = page.getByRole('dialog');
+        await pickDraft(wizard, 'Live draft');
+        await toPage(wizard, 'How do players pick?');
+        // The pick order is here, not with the draft time.
+        await wizard.locator('summary', { hasText: 'Pick order' }).click();
+        await wizard.getByRole('button', { name: /^Fixed/ }).click();
+        await toPage(wizard, 'Who can be drafted?');
+        await wizard.locator('summary', { hasText: 'A theme for each round' }).click();
+        await wizard.getByRole('radio', { name: /^You pick a theme/ }).click();
+        await next(wizard);
+        await heading(wizard, 'Pick a theme for each round');
+        await wizard.getByRole('button', { name: 'Fill them in for me' }).click();
+        await toPage(wizard, 'How do teams score?');
+        await wizard.getByText('Set your own numbers').click();
+        const size = wizard.getByRole('textbox', { name: 'Gymnasts per team' });
+        await size.fill('22');
+        await size.blur();
+        await expect(wizard.getByText(/there are 22 rounds now/)).toBeVisible();
+        await toPage(wizard, 'When is the live draft?');
+        await expect(wizard.locator('summary', { hasText: 'Pick order' })).toHaveCount(0);
+        await toPage(wizard, 'Do you have all your players?');
+        await next(wizard);
+        await heading(wizard, 'Pick a theme for each round');
+        await expect(wizard.locator('.rt__list > li')).toHaveCount(22);
+        await next(wizard);
+        await heading(wizard, 'Check your league');
+        await expect(wizard.getByRole('button', { name: /^Picking/ })).toContainText('Fixed, random order');
     });
 });

@@ -151,6 +151,8 @@ test('a Google Sheet draft keeps its link for the league, not for the post', asy
     await expect(wizard.getByRole('button', { name: /^Next/ })).toBeDisabled();
     await link.fill(sheet);
     await next(wizard);
+    // The draft is still to come, so the question is about now.
+    await expect(wizard.getByRole('heading', { name: 'Does your draft have any rules?' })).toBeVisible();
     await toPage(wizard, 'Check your league');
     await wizard.getByRole('button', { name: 'See my post' }).click();
     const post = wizard.getByRole('group', { name: 'Preview of your Discord post' });
@@ -161,6 +163,8 @@ test('a Google Sheet draft keeps its link for the league, not for the post', asy
     expect((await saved(db, host)).draft_link).toBe(sheet);
 
     await page.getByRole('button', { name: 'Close', exact: true }).click();
+    // The closed pop-up's step in the history goes just after it. Nobody types an address that fast.
+    await page.waitForFunction(() => !history.state?.layer);
     await page.goto(page.url().replace(/(leagues\/\d+).*/, '$1/info'));
     await expect(page.getByRole('link', { name: 'Open the Google Sheet' })).toHaveAttribute('href', sheet);
 });
@@ -177,6 +181,8 @@ test('a league that already drafted is asked nothing about drafting or posting',
     expect(asked.filter((b) => b.action === 'post' || b.action === 'channel')).toEqual([]);
     await expect(page.getByRole('button', { name: 'Add my gymnasts' })).toBeVisible();
     await page.getByRole('button', { name: 'Do this later' }).click();
+    // The closed pop-up's step in the history goes just after it. Nobody types an address that fast.
+    await page.waitForFunction(() => !history.state?.layer);
     await page.goto(page.url().replace(/(leagues\/\d+).*/, '$1/info'));
     await expect(page.getByText('Before the league was created.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Preview my Discord post' })).toHaveCount(0);

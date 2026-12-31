@@ -9,7 +9,7 @@ const LABEL = 'Teams in the league';
 async function toFormatStep(page: Page) {
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
-    await toPage(wizard, 'What kind of league is it?');
+    await toPage(wizard, 'How do teams compete?');
     return wizard;
 }
 
@@ -121,7 +121,7 @@ test('one team: no invite, no Discord post, and straight to a draft alone', asyn
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
     await pickDraft(wizard, 'Live draft');
-    await toPage(wizard, 'What kind of league is it?');
+    await toPage(wizard, 'How do teams compete?');
     const teams = wizard.getByLabel(LABEL, { exact: true });
     await teams.fill('1');
     await teams.blur();
@@ -193,7 +193,7 @@ test('a slow draft stays at two teams or more', async ({ visit, db }) => {
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
     await pickDraft(wizard, 'Slow draft');
-    await toPage(wizard, 'What kind of league is it?');
+    await toPage(wizard, 'How do teams compete?');
     const teams = wizard.getByLabel(LABEL, { exact: true });
     await teams.fill('1');
     await teams.blur();

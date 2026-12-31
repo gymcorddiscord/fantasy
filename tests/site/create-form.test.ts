@@ -14,13 +14,13 @@ async function open(page: Page) {
 const scrolls = (page: Page) => page.locator('.gds-dialog__body').evaluate((b) => b.scrollHeight - b.clientHeight);
 
 const TITLES: Record<Way, string[]> = {
-    Autodraft: ['How will you draft?', 'Who can be drafted?', 'What kind of league is it?', 'How do teams score?', 'When is the autodraft?', 'How do rosters change after the draft?', 'How do waiver wire trades work?', 'Name your league', 'Your team', 'Do you have all your players?', 'Check your league', 'Your Discord post'],
+    Autodraft: ['How will you draft?', 'Who can be drafted?', 'How do teams compete?', 'How do teams score?', 'When is the autodraft?', 'How do rosters change after the draft?', 'How do waiver wire trades work?', 'Name your league', 'Your team', 'Do you have all your players?', 'Check your league', 'Your Discord post'],
     'Live draft': [], 'Slow draft': [], 'We already drafted': []
 };
 TITLES['Live draft'] = TITLES.Autodraft.flatMap((t, i) => [...(i === 1 ? ['How do players pick?'] : []), t.replace('the autodraft', 'the live draft')]);
 TITLES['Slow draft'] = TITLES['Live draft'].map((t) => (t.startsWith('When') ? 'When does the slow draft start?' : t));
 // A league that has drafted has its players, and nothing to post.
-TITLES['We already drafted'] = [...TITLES.Autodraft.slice(0, 4), 'Have you drafted yet?', ...TITLES.Autodraft.slice(5, 9), 'Check your league'];
+TITLES['We already drafted'] = ['How will you draft?', 'Have you drafted yet?', 'Did your draft have any rules?', ...TITLES.Autodraft.slice(2, 4), ...TITLES.Autodraft.slice(5, 9), 'Check your league'];
 
 for (const way of Object.keys(TITLES) as Way[]) {
     for (const width of [360, 320]) test(`${way}: every page in order, with nothing below the fold, ${width} wide`, async ({ visit, db }, info) => {
@@ -90,7 +90,7 @@ test('a small draft pool sets the most teams, and bigger teams lower it', async 
     await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
     await expect(wizard.locator('summary', { hasText: 'Gymnasts' })).toContainText('Freshmen only');
     await expect(wizard.getByText('75 freshmen, enough for 3 teams of 20.')).toBeVisible();
-    await toPage(wizard, 'What kind of league is it?');
+    await toPage(wizard, 'How do teams compete?');
     await expect(wizard.getByRole('textbox', { name: 'Teams in the league' })).toHaveValue('3');
     await expect(wizard.getByText('No more than 3 teams fit, because the draft pool is freshmen only.')).toBeVisible();
     await toPage(wizard, 'How do teams score?');
@@ -110,7 +110,7 @@ test('every checkbox is level with the first line of its words, and its outline 
     const page = await visit('/join', await addPlayer(db, 'Morgan'));
     const wizard = await open(page);
     let seen = 0;
-    for (const title of ['Who can be drafted?', 'What kind of league is it?', 'How do waiver wire trades work?', 'Your team', 'Do you have all your players?']) {
+    for (const title of ['How will you draft?', 'Who can be drafted?', 'How do waiver wire trades work?', 'Your team', 'Do you have all your players?']) {
         await toPage(wizard, title);
         if (title.startsWith('Who')) for (const topic of ['Gymnasts', 'Limits']) await wizard.locator('summary', { hasText: topic }).click();
         if (title.startsWith('How do waiver')) await wizard.getByRole('checkbox', { name: /injury swap/ }).check();
