@@ -35,10 +35,12 @@ import './styles/pull-to-refresh.css';
 import './styles/screens.css'; // after the rest, so its rules win
 import { applyTheme, getInitialTheme } from './lib/theme';
 import { startHomeScreenSupport } from './lib/homeScreen';
+import { tidyFreshPage } from './lib/freshPage';
 import { startBackButton } from './lib/backButton';
 
 // Apply the saved theme before React mounts so we don't flash the wrong colors.
 applyTheme(getInitialTheme());
+tidyFreshPage();
 startHomeScreenSupport();
 startBackButton();
 
