@@ -34,6 +34,8 @@ import {
     fetchMyRequests,
     fetchPendingRequests,
     TradeRequest,
+    injuryRequestsEarly,
+    hurt,
     tradeRequestsOpen,
     waiversOpenAt,
     fetchContributions,
@@ -290,6 +292,7 @@ export function Trades() {
     const [history, setHistory] = useState<Transaction[]>([]);
     const [loading, setLoading] = useState(true);
     const [tab, setTab] = useState<Tab>('waivers');
+    const arriving = useRef(true);
     const [params] = useSearchParams();
     const [claimOpen, setClaimOpen] = useState(false);
     const [requests, setRequests] = useState<TradeRequest[]>([]);
@@ -349,6 +352,9 @@ export function Trades() {
         setQueue(q);
         setTeams(t);
         setMyRoster(sortForDrop(roster.map((r) => r.gymnast), contrib));
+        // Before Week 1, replacing an injured gymnast is the one thing to do here.
+        if (arriving.current && injuryRequestsEarly(m.league) && roster.some((r) => hurt(m.league, r.gymnast))) setTab((cur) => (cur === 'waivers' ? 'requests' : cur));
+        arriving.current = false;
         setRostered(new Map(leagueRoster.map((r) => [r.gymnastId, r.leagueMemberId])));
         setClaims(c);
         setOrder(o);
@@ -360,6 +366,7 @@ export function Trades() {
     useEffect(() => {
         if (!membershipId) return;
         let cancelled = false;
+        arriving.current = true;
         setLoading(true);
         (async () => {
             const m = await api.getMembershipById(Number(membershipId));
@@ -454,6 +461,7 @@ export function Trades() {
         </section>
     );
     // Teams that add their own gymnasts can still change them until Week 1 locks.
+    const early = injuryRequestsEarly(league) && !(injury?.draft && injury.draft.status === 'open');
     const untilThen =
         league.draftStyle !== 'previously_drafted' ? '' : league.placeholders ? ' Rosters are locked until then.' : ' Until Week 1 locks, add and drop gymnasts on the Draft tab.';
     const waiversCard = (
@@ -563,10 +571,11 @@ export function Trades() {
                     />
                 ))}
 
-            {shown === 'requests' && reqOpen && !rostersLocked && requestsCard}
+            {shown === 'requests' && reqOpen && !rostersLocked && !early && requestsCard}
             {shown === 'requests' && reqOpen && seasonOver && seasonOverCard}
-            {shown === 'requests' && reqOpen && rostersLocked && !seasonOver && (
+            {shown === 'requests' && reqOpen && (rostersLocked || early) && !seasonOver && (
                 <RequestsPanel
+                    early={early ? { opensAt: requestsOpenAt, hurt: myRoster.filter((g) => hurt(league, g)).length } : null}
                     membership={membership}
                     requests={requests}
                     isCommish={isCommish}
@@ -598,7 +607,7 @@ export function Trades() {
                         </Suspense>
                     )}
                     {inactive.teams.length > 0 && <InactiveTeams leagueId={league.id} teams={inactive.teams} week={season.week} onChanged={refresh} />}
-                    {reqOpen && <ReviewQueue opensAt={rostersLocked ? null : requestsOpenAt} beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
+                    {reqOpen && <ReviewQueue early={early} anyReason={!injuryOnly} opensAt={rostersLocked || early ? null : requestsOpenAt} beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
                 </CommishPanel>
             )}
 
@@ -636,6 +645,7 @@ export function Trades() {
             )}
             {requestOpen && (
                 <RequestDialog
+                    early={early}
                     spin={wheel ? spin : null}
                     membership={membership}
                     myRoster={myRoster}

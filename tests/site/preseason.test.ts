@@ -97,9 +97,11 @@ test('each trade option says when it opens', async ({ visit, db }) => {
     await expect(page.getByRole('heading', { name: 'Waivers open after Week 4 locks' })).toBeVisible();
     await expect(page.getByText(/The first waivers run Wed, Feb 3/)).toBeVisible();
     await page.getByRole('tab', { name: 'Requests' }).click();
-    await expect(page.getByRole('heading', { name: 'Trade requests open after Week 1 locks' })).toBeVisible();
+    // Only injured gymnasts can be replaced this early.
+    await expect(page.getByText(/Nobody on your team is marked injured/)).toBeVisible();
+    await expect(page.getByText(/Trades for any other reason open when Week 1 locks/)).toBeVisible();
     await page.getByRole('tab', { name: 'Host' }).click();
-    await expect(page.getByText(/Teams can send requests once Week 1 locks/)).toBeVisible();
+    await expect(page.getByText(/Until Week 1 locks, teams can only ask to replace gymnasts who are hurt/)).toBeVisible();
     await expect(page.getByText(/Trade lists open when Week 4 locks/)).toBeVisible();
 });
 

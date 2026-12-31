@@ -35,6 +35,9 @@ async function takeAll(rest: number[]) {
 const BEFORE = '2027-01-05T17:00:00Z';
 const OPEN = '2027-01-11T17:00:00Z';
 
+// After a draft here teams can't drop anyone before Week 1 (20270509_injury_requests). The school rule has to hold without that too.
+beforeEach(() => t.db.query('create or replace function public.drafted_here_lock(p_league bigint) returns boolean language sql stable as $$ select false $$'));
+
 async function setUp(patch: object = {}, now = OPEN) {
     await t.setNow('2026-12-28T17:00:00Z');
     host = await addPlayer(t.db, 'Host');
@@ -265,6 +268,7 @@ it('can be taken back', async () => {
     await setUp({}, BEFORE);
     await drop(b, s[0]);
     const file = (x: string) => readFileSync(new URL(`../../db/migrations/20270507_same_school${x}.sql`, import.meta.url), 'utf8');
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270509_injury_requests_UNDO.sql', import.meta.url), 'utf8')); // it changed one of them later
     await t.db.query(file('_UNDO'));
     await add(b, w[0]);
     await t.db.query(file(''));

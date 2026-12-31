@@ -41,6 +41,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.329', date: '2026-12-31', fixes: [
         'In drafts with a lot of themes, you can now scroll to the end of the list. The bottom was cut off.'
     ] },
+    { version: 'v0.3.327', date: '2026-12-31', changes: [
+        'If your league has injury trades or host-approved trades, you can ask to replace an injured gymnast as soon as the draft is done. Everything else still opens when Week 1 locks.',
+        'After a draft on this site, rosters lock. Until Week 1 locks, only injured gymnasts can be replaced.'
+    ] },
     { version: 'v0.3.325', date: '2026-12-31', changes: [
         'In leagues that drafted with a school wheel, nobody spins for trades anymore. A new gymnast has to come from the same school as the one she replaces, and if nobody from there is left, you can add anyone.',
         'League hosts whose league drafted somewhere else can choose this too, in League settings under Trades.'
