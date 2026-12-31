@@ -1,6 +1,7 @@
 import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiversOpenAt, waiverStartOptions } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Dropdown, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { slowDraftStart } from '../lib/slowDraft';
 import { DateTimePicker } from './DateTimePicker';
 import { Dialog } from './Dialog';
 import { autodraftDeadline, formatLock } from '../lib/season';
@@ -180,9 +181,9 @@ export function LeagueSettingsDialog({
     const maxTeams = Math.min(mostTeams, Math.max(fewestTeams, Math.ceil((pickedTeams ?? savedTeams) / teamStep) * teamStep));
     // A new format can need more room than the league had, so that saves too.
     const maxTeamsChanged = (pickedTeams !== null || (formatDirty && fewestTeams > savedTeams)) && maxTeams !== savedTeams;
-    const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : autodraftDeadline()));
+    const [draftAt, setDraftAt] = useState<Date>(() => (league.autodraftStartAt ? new Date(league.autodraftStartAt) : league.slowDraft ? slowDraftStart(season.now) : autodraftDeadline()));
     const draftDeadline = autodraftDeadline();
-    // Without a time, the picker shows the deadline. That isn't a choice until it's touched.
+    // Without a time, the picker shows the deadline, or in a slow draft the usual start. That isn't a choice until it's touched.
     const [firstDraftAt] = useState(() => draftAt.getTime());
     const draftTimeChangedRaw = () => draftAt.getTime() !== firstDraftAt;
     const draftTooLate = canSetDraftTime && draftTimeChangedRaw() && draftAt.getTime() > draftDeadline.getTime();
@@ -461,7 +462,7 @@ export function LeagueSettingsDialog({
                     <div className="ls-section">
                         {canSetDraftTime && (
                             <div className="ls-field">
-                                <DateTimePicker label={league.slowDraft ? 'Slow draft starts' : league.draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={draftAt} onChange={setDraftAt} />
+                                <DateTimePicker label={league.slowDraft ? 'Slow draft starts' : league.draftStyle === 'live' ? 'Live draft time' : 'Autodraft time'} value={draftAt} onChange={setDraftAt} latest={draftDeadline} />
                                 <p className={`cl-deadline${draftTooLate || draftInPast ? ' cl-deadline--error' : ''}`} role={draftTooLate || draftInPast ? 'alert' : undefined}>
                                     {draftInPast ? 'Pick a time that hasn\u2019t passed. ' : draftTooLate ? 'Too late. ' : ''}The draft has to be {league.slowDraft ? 'done ' : ''}by {formatLock(draftDeadline)}.
                                 </p>

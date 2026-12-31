@@ -118,11 +118,12 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
 .gds-dialog .gds-datetimepicker__panel { position: static; box-sizing: border-box; width: 100%; box-shadow: none; }
 .gds-dialog .gds-datetimepicker__time .gds-segmented { flex: none; width: auto; }
 .gds-dialog .gds-datetimepicker__time .gds-segmented__item { flex: none; padding-inline: 12px; }
-@media (max-width: 600px) {
-    /* A little tighter, so the last day to draft fits under it at 360x700. */
-    .gds-dialog .gds-datetimepicker__panel { padding-block: 10px; }
-    .gds-dialog .gds-datetimepicker__time { margin-top: 8px; padding-top: 8px; }
-}
+/* Two weeks of days leave room for bigger days and time buttons (components/DateTimePicker.tsx). */
+.date-time .gds-datetimepicker__day { height: 40px; padding: 0; white-space: nowrap; }
+.date-time .gds-datetimepicker__day:disabled { color: var(--text-tertiary); opacity: 0.55; background: none; cursor: default; }
+.date-time .gds-datetimepicker__navbtn { width: 40px; height: 40px; }
+.date-time .gds-datetimepicker__navbtn:disabled { opacity: 0.35; cursor: default; }
+.date-time .gds-datetimepicker__stepper button { width: 44px; height: 36px; }
 /* The host's move shows one list at a time, so it's as wide as the other pickers. */
 .gds-dialog:has(.tr-move) { max-width: 640px; }
 .gds-dialog .tr-move { display: block; }

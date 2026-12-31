@@ -457,7 +457,7 @@ function SetupDialog({ league, teams, latest, draft, now, onClose, onSaved }: { 
                           ? `${team(teamOrder[0])?.teamName} picks first. The order flips every round.`
                           : 'Your league didn’t draft on the site, so the site draws a random pick order when you open it. The order flips every round.'}
                 </p>
-                <DateTimePicker label={`It runs (your time, ${zoneName(runAt)})`} value={runAt} onChange={setRunAt} />
+                <DateTimePicker label={`It runs (your time, ${zoneName(runAt)})`} value={runAt} onChange={setRunAt} latest={latest} />
                 {timeProblem && (
                     <p className="ij-warn" role="status">
                         {timeProblem}

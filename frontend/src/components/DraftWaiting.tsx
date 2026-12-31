@@ -9,7 +9,7 @@ import { formatName, groupLabel, leagueGroups } from '../lib/groups';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { autodraftDeadline, formatCountdownClock, formatLock, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
-import { SHORTEST_TURN, slowSeconds } from '../lib/slowDraft';
+import { SHORTEST_TURN, slowDraftStart, slowSeconds } from '../lib/slowDraft';
 import { useTurnSound } from '../lib/turnSound';
 import { useNow } from '../lib/useNow';
 import { useModals } from '../lib/ModalsContext';
@@ -360,8 +360,9 @@ function StartDraft({ league, mine, draft, here, early, sure, setSure, onSetTime
 function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: number; /** Picks in a slow draft, which needs days. */ slowPicks?: number; onClose: () => void; onSaved: () => void }) {
     const season = useSeason();
     const deadline = autodraftDeadline();
-    // Tomorrow at this hour, unless that's too late.
+    // Tomorrow at this hour, unless that's too late. Nobody has to be there when a slow draft starts, so that's sooner.
     const [at, setAt] = useState(() => {
+        if (slowPicks) return slowDraftStart(season.now);
         const next = new Date(season.now.getTime() + 24 * 3600_000);
         next.setMinutes(0, 0, 0);
         return next < deadline ? next : deadline;
@@ -392,7 +393,7 @@ function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: 
                 </>
             }
         >
-            <DateTimePicker label={slowPicks ? 'Slow draft starts' : 'Live draft time'} value={at} onChange={setAt} />
+            <DateTimePicker label={slowPicks ? 'Slow draft starts' : 'Live draft time'} value={at} onChange={setAt} latest={deadline} />
             <p className={`cl-deadline${problem ? ' cl-deadline--error' : ''}`} role={problem ? 'alert' : undefined}>
                 {problem}The draft has to be {slowPicks ? 'done ' : ''}by {formatLock(deadline)}.
             </p>
