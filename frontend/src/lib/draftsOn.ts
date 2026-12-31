@@ -4,9 +4,12 @@ import { isPreDraft } from './predraft';
 import { supabase } from './supabase';
 import type { DraftView } from './useSharedDraft';
 
+/** The leagues to ask about. Most people have none, and then nothing is asked. */
+export const couldBeOn = (memberships: LeagueMembership[], now: Date) => memberships.filter((m) => m.league.draftStyle === 'live' && isPreDraft(m.league) && (!m.league.slowDraft || slowStarted(m, now)));
+
 /** Asks the database about each draft that could be running. One that can't be reached is left out. */
 export async function askDrafts(memberships: LeagueMembership[], now: Date): Promise<Map<number, DraftNow>> {
-    const could = memberships.filter((m) => m.league.draftStyle === 'live' && isPreDraft(m.league) && (!m.league.slowDraft || slowStarted(m, now)));
+    const could = couldBeOn(memberships, now);
     const found = new Map<number, DraftNow>();
     await Promise.all(
         could.map(async (m) => {
