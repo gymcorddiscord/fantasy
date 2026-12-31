@@ -19,9 +19,9 @@ let openedThisVisit = false;
 
 /**
  * For a pop-up that opens by itself: opens it on a calm page, with nothing else open, and never while
- * they're in a live draft. `pending` says whether this person still has to see it.
+ * they're in a live draft. `pending` says whether this person still has to see it, once what it needs to know is `ready`.
  */
-export function useCalmOpen(pending: (user: User) => boolean): [boolean, (open: boolean) => void] {
+export function useCalmOpen(pending: (user: User) => boolean, ready = true): [boolean, (open: boolean) => void] {
     const { user } = useAuth();
     const { createLeagueOpen, rosterMembershipId } = useModals();
     const { pathname, search } = useLocation();
@@ -30,7 +30,7 @@ export function useCalmOpen(pending: (user: User) => boolean): [boolean, (open: 
     // With ?settings= the page is about to open a form, like the Discord post.
     const busy = createLeagueOpen || rosterMembershipId !== null || new URLSearchParams(search).has('settings');
     useEffect(() => {
-        if (!user || open || busy || !newsPage(pathname) || !pending(user)) return;
+        if (!user || !ready || open || busy || !newsPage(pathname) || !pending(user)) return;
         const calm = () => !document.hidden && !tipThisVisit(user.id) && !document.querySelector(BUSY);
         let stopped = false;
         let t = 0;
@@ -55,6 +55,6 @@ export function useCalmOpen(pending: (user: User) => boolean): [boolean, (open: 
             stopped = true;
             window.clearTimeout(t);
         };
-    }, [user, open, busy, pathname]);
+    }, [user, ready, open, busy, pathname]);
     return [open, setOpen];
 }

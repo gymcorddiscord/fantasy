@@ -196,6 +196,7 @@ export function NumberStepper({ label, hint, value, min, max, step = 1, onChange
 }
 
 interface ChoiceCardProps {
+    way?: string;
     /** One of several that can be picked together: shows a tick box. */
     multi?: boolean;
     selected: boolean;
@@ -206,9 +207,9 @@ interface ChoiceCardProps {
     onClick: () => void;
 }
 
-function ChoiceCard({ selected, multi, icon, title, desc, disabled, onClick }: ChoiceCardProps) {
+function ChoiceCard({ way, selected, multi, icon, title, desc, disabled, onClick }: ChoiceCardProps) {
     return (
-        <button type="button" className={`choice-card${selected ? ' choice-card--selected' : ''}`} role={multi ? 'checkbox' : undefined} aria-checked={multi ? selected : undefined} aria-pressed={multi ? undefined : selected} disabled={disabled} onClick={onClick}>
+        <button type="button" data-way={way} className={`choice-card${selected ? ' choice-card--selected' : ''}`} role={multi ? 'checkbox' : undefined} aria-checked={multi ? selected : undefined} aria-pressed={multi ? undefined : selected} disabled={disabled} onClick={onClick}>
             {(selected || multi) && (
                 <span className={`choice-card__badge${multi ? ' choice-card__badge--box' : ''}${selected ? '' : ' choice-card__badge--empty'}`}>
                     {selected && <CheckIcon size={12} />}
@@ -222,7 +223,7 @@ function ChoiceCard({ selected, multi, icon, title, desc, disabled, onClick }: C
 }
 
 export function CreateLeague() {
-    const { createLeagueOpen, createLeagueName, closeCreateLeague, openRoster } = useModals();
+    const { createLeagueOpen, createLeagueName, createLeaguePage, closeCreateLeague, openRoster } = useModals();
     const { user } = useAuth();
     const season = useSeason();
     const navigate = useNavigate();
@@ -466,6 +467,23 @@ export function CreateLeague() {
     };
     /** The same page asks something else after another answer changes, so it counts as a new one. */
     const topicKey = (p: Page) => (p === 'when' ? `when ${way}` : p === 'sides' ? `sides ${format}` : p === 'rounds' ? `rounds ${rosterSize}` : p);
+
+    // Opened to point at something on one page. Closing it puts the form back at the start.
+    useEffect(() => {
+        if (!createLeaguePage) return;
+        // The wheel, aliases and themes are only there for some ways to draft, so it shows one that has them all.
+        const before = pickedWay;
+        if (createLeaguePage !== 'draft') setWay('live');
+        return () => {
+            setWay(before);
+            setStep(0);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [createLeaguePage]);
+    useEffect(() => {
+        if (createLeaguePage) setStep(Math.max(0, pages.indexOf(createLeaguePage)));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [createLeaguePage, draftStyle]);
 
     // Each step starts at its top, not wherever the last one was scrolled to.
     useEffect(() => {
@@ -777,6 +795,7 @@ export function CreateLeague() {
         return (
             <ChoiceCard
                 key={w}
+                way={w}
                 selected={way === w}
                 icon={WAYS[w].icon}
                 title={WAYS[w].name}

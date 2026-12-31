@@ -30,6 +30,7 @@ export type Tip =
     | `alias-reveal:${number}` // who your aliases turned out to be, by membership id: every card is turned over
     | `announce-card:${number}` // "Looking for players?", by league id
     | `has-players:${number}` // the host said they have all their players, by league id: no "Looking for players?" in that league
+    | `host-news:${string}` // what's new for league hosts, by news id
     | `whats-new:${string}` // the What's new pop-up, by news id
     | `whats-new-beta:${string}`; // the test site can announce different things
 

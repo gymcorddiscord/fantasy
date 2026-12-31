@@ -9,19 +9,21 @@ import type { DraftView } from './useSharedDraft';
  *  - To announce something, change the items below and give NEWS a new id and date. Small updates only go in changelog.ts.
  *  - Say only what this site has. Mark anything the live site doesn't have yet with `betaOnly`, and take that off when it ships.
  */
-interface NewsItem {
+export interface NewsItem<Place = never> {
     /** The news in a few words, in bold, with a period. */
     title: string;
     /** A sentence or two about it, the way you'd tell a friend. */
     text: string;
     betaOnly?: boolean;
+    /** Somewhere "Show me" can go (lib/hostNews.ts). */
+    show?: Place;
 }
-interface NewsSection {
+export interface NewsSection<Place = never> {
     title: string;
     /** Real colors or league icons shown under the heading. */
     colors?: string[];
     icons?: LeagueIcon[];
-    items: NewsItem[];
+    items: NewsItem<Place>[];
 }
 
 /** Team color labels and league icons to show. They have to exist in teamColors.ts and leagueIcons.tsx. */

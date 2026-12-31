@@ -10,7 +10,7 @@ export interface TourStep {
     /** A second control to leave lit, like the tab the first one is under. */
     alsoLit?: string;
     /** Room between the control and its ring. */
-    pad?: number;
+    pad?: number | { x: number; y: number };
     title: string;
     body: string;
 }
@@ -37,6 +37,7 @@ export function SpotlightTour({
     onDone,
     onStep,
     canSkip,
+    doneLabel,
     onTarget
 }: {
     steps: readonly TourStep[];
@@ -45,6 +46,8 @@ export function SpotlightTour({
     /** Called as each step starts, to bring its control on screen. */
     onStep?: (step: number) => void;
     canSkip?: boolean;
+    /** What the last button says, instead of Got it or Done. */
+    doneLabel?: string;
     /** Makes the control itself work while it's lit. Without this, only the card's buttons do. */
     onTarget?: () => void;
 }) {
@@ -112,8 +115,8 @@ export function SpotlightTour({
     if (!rect) return null;
 
     const last = step === steps.length - 1;
-    const pad = s.pad ?? 6;
-    const hole = { top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 };
+    const pad = typeof s.pad === 'object' ? s.pad : { x: s.pad ?? 6, y: s.pad ?? 6 };
+    const hole = { top: rect.top - pad.y, left: rect.left - pad.x, width: rect.width + pad.x * 2, height: rect.height + pad.y * 2 };
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const cardW = Math.min(300, vw - 32);
@@ -155,7 +158,7 @@ export function SpotlightTour({
                             Skip
                         </button>
                     )}
-                    <Button onClick={() => (last ? onDone() : setStep(step + 1))}>{!last ? 'Next' : steps.length > 1 ? 'Done' : 'Got it'}</Button>
+                    <Button onClick={() => (last ? onDone() : setStep(step + 1))}>{!last ? 'Next' : doneLabel ? doneLabel : steps.length > 1 ? 'Done' : 'Got it'}</Button>
                 </div>
             </div>
         </div>,

@@ -136,6 +136,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.290', date: '2026-12-30', changes: [
         'Download roster moved from the \u2022\u2022\u2022 menu on Lineups to the More menu, so you can use it from any page in your league, also after lineups lock.'
     ] },
+    { version: 'v0.3.289', date: '2026-12-31', changes: [
+        'League hosts get a list of what\u2019s new for them, once. Tap Show me, and the site takes you to it and points it out.'
+    ] },
     { version: 'v0.3.288', date: '2026-12-30', changes: [
         'When someone joins your league, the bot waits until they\u2019ve named their team before it announces them in your league\u2019s Discord channel. The message now includes the team name. If they haven\u2019t picked one after 10 minutes, the bot says they joined without a name.'
     ] },
