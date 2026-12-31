@@ -57,6 +57,10 @@ export function canAnnounce(league: Pick<League, 'draftStyle' | 'autodraftStartA
     );
 }
 
+/** Nobody has posted it yet, and there's still room. */
+export const needsPost = (league: Pick<League, 'maxTeams'>, post: LeagueDiscord | null, teams: number): boolean =>
+    !post?.wasPosted && !post?.alreadyDrafted && (league.maxTeams == null || teams < league.maxTeams);
+
 export async function fetchLeagueDiscord(leagueId: number): Promise<LeagueDiscord | null> {
     const { data, error } = await supabase.from('league_discord').select('*').eq('league_id', leagueId).maybeSingle();
     if (error || !data) return null;

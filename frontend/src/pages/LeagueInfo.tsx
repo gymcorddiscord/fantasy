@@ -21,7 +21,7 @@ import { useInactiveTeams } from '../lib/inactiveTeams';
 import { useToast } from '../components/Toast';
 import { AnnounceCard, useAnnounceCardClosed } from '../components/AnnounceCard';
 import { AnnounceDialog } from '../components/AnnounceDialog';
-import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, syncDiscord, useDiscordPosting } from '../lib/discord';
+import { canAnnounce, discordChannelUrl, fetchLeagueDiscord, LeagueDiscord, needsPost, syncDiscord, useDiscordPosting } from '../lib/discord';
 import '../styles/info.css';
 import { withHostOverride } from '../lib/hostOverride';
 import { oneOfEach } from '../lib/everyTeam';
@@ -203,7 +203,7 @@ export function LeagueInfo() {
                         <Button variant="secondary" onClick={() => openSettings('announce')}>
                             Edit Discord post
                         </Button>
-                    ) : justYou(membership) ? null : cardClosed ? (
+                    ) : justYou(membership) ? null : cardClosed || !needsPost(league, discord, teams.length) ? (
                         <Button variant="secondary" onClick={() => openSettings('announce')}>
                             Preview my Discord post
                         </Button>

@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.303', date: '2026-12-31', changes: [
+        'League hosts now see \u201cLooking for players?\u201d in every league that has room and isn\u2019t on Discord yet, also when the draft is somewhere else. Closing it in one league no longer hides it in the others.'
+    ] },
     { version: 'v0.3.300', date: '2026-12-31', fixes: [
         'In slow wheelie drafts, you now see the wheel turn when someone else spins, up to 30 seconds later. Most of those spins didn\u2019t show.'
     ] },

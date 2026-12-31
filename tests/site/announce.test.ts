@@ -206,7 +206,7 @@ test('the Draft page reminds the host until they close it, on every page', async
     await expect(card).toHaveCount(0);
 });
 
-test('closing Looking for players? in one league keeps it closed in the host’s other leagues', async ({ visit, db }) => {
+test('closing Looking for players? in one league leaves it in the host’s other leagues', async ({ visit, db }) => {
     await db.query('update discord_settings set live_on = true, test_on = true');
     const draft = { draft_style: 'live', draft_order: 'snake', autodraft_start_at: soon() };
     const host = await addPlayer(db, 'Host');
@@ -217,24 +217,56 @@ test('closing Looking for players? in one league keeps it closed in the host’s
     await card.getByRole('button', { name: /^Close/ }).click();
     await expect(card).toHaveCount(0);
     const saved = async () => (await db.query('select seen_tips from profiles where id = $1', [host.id])).rows[0].seen_tips;
-    await expect.poll(saved).toContain('announce-card');
+    await expect.poll(saved).toContain(`announce-card:${one.id}`);
 
-    const stillClosed = async () => {
+    for (const where of ['/info', '']) {
         await page.goto('/fantasy/favicon.png');
-        await page.goto(`/fantasy/#/leagues/${two.host.id}/info`);
-        await expect(page.getByRole('heading', { name: 'Second League' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Preview my Discord post' })).toBeVisible();
+        await page.goto(`/fantasy/#/leagues/${two.host.id}${where}`);
+        await expect(card).toBeVisible();
+        await page.goto('/fantasy/favicon.png');
+        await page.goto(`/fantasy/#/leagues/${one.host.id}${where}`);
+        await expect(where ? page.getByRole('button', { name: 'Preview my Discord post' }) : page.getByRole('region', { name: 'Live draft' })).toBeVisible();
+        await page.waitForTimeout(800);
         await expect(card).toHaveCount(0);
-        await page.goto(`/fantasy/#/leagues/${two.host.id}`);
-        await expect(page.getByRole('region', { name: 'Live draft' })).toBeVisible();
+    }
+});
+
+test('a league that drafts somewhere else looks for players until it has drafted, is full or was posted', async ({ visit, db }) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'Sheet League', draft_style: 'previously_drafted', max_teams: 2 });
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    const card = page.getByRole('region', { name: 'Looking for players?' });
+    const roster = page.getByRole('region', { name: 'Your roster' });
+    const info = page.getByRole('button', { name: 'Preview my Discord post' });
+    await expect(card).toBeVisible();
+    const [above, below] = await Promise.all([card, roster].map(async (at) => (await at.boundingBox())!));
+    expect(below.y - above.y - above.height).toBeGreaterThanOrEqual(19.5);
+    await fitsAcross(page);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-elsewhere.png` });
+    const gone = async () => {
+        await page.goto('/fantasy/favicon.png');
+        await page.goto(`/fantasy/#/leagues/${league.host.id}`);
+        await expect(roster).toBeVisible();
         await page.waitForTimeout(800);
         await expect(card).toHaveCount(0);
     };
-    await stillClosed();
-    // Closed in one league before one X counted for all of them.
-    await page.goto('/fantasy/favicon.png');
-    await seeTips(db, host, ['switcher-tour', 'live-draft-guide', 'host-settings', 'share-team', `announce-card:${one.id}`]);
-    await stillClosed();
+
+    const guest = await addTeam(db, league, await addPlayer(db, 'Guest'), 'Guest Team');
+    await gone();
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/info`);
+    await expect(info).toBeVisible();
+    await expect(card).toHaveCount(0);
+
+    await db.query('delete from league_members where id = $1', [guest.id]);
+    await db.query(`insert into league_discord (league_id, status, posted_at) values ($1, 'closed', now())`, [league.id]);
+    await gone();
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/info`);
+    await expect(info).toBeVisible();
+    await expect(card).toHaveCount(0);
+
+    await db.query('delete from league_discord where league_id = $1', [league.id]);
+    await db.query('insert into roster_gymnasts (league_id, league_member_id, gymnast_id) select $1, $2, id from gymnasts order by id limit 1', [league.id, league.host.id]);
+    await gone();
 });
 
 test('the host changes the Google Sheet link in League settings', async ({ visit, db }) => {
