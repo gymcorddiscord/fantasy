@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.310', date: '2026-12-31', fixes: [
+        '\u201cLooking for players?\u201d no longer shows in a league for one player when its host isn\u2019t playing.'
+    ] },
     { version: 'v0.3.309', date: '2026-12-31', fixes: [
         'If the draft order changes during a draft, the draft board on computers keeps every gymnast under the team that picked her.'
     ] },
