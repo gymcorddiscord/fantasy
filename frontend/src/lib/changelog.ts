@@ -37,6 +37,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.329', date: '2026-12-31', fixes: [
+        'In drafts with a lot of themes, you can now scroll to the end of the list. The bottom was cut off.'
+    ] },
     { version: 'v0.3.321', date: '2026-12-31', changes: [
         'In slow drafts, the bot\u2019s messages say which school each picked gymnast is from.'
     ] },
