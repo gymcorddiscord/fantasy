@@ -18,11 +18,12 @@ test('a slow draft is on once its time has passed, an ordinary one once the host
 });
 
 test('says whose turn it is', () => {
-    const view = { phase: 'live', paused_ms: null, teams: [7, 8], n: 0, order: 'snake' } as const;
+    const view = { phase: 'live', autopick: false, paused_ms: null, teams: [7, 8], n: 0, order: 'snake' } as const;
     const at = (v: object, me = 7) => draftNow({ ...view, ...v } as any, me);
     expect(at({})).toBe('turn');
     expect(at({}, 8)).toBe('on');
     expect(at({ n: 3 })).toBe('turn'); // snake: 7, 8, 8, 7
+    expect(at({ autopick: true })).toBe('on');
     expect(at({ paused_ms: 5 })).toBe('paused');
     expect(at({ phase: 'lobby' })).toBe('off');
     expect(draftNow(null, 7)).toBe('off');

@@ -16,8 +16,12 @@ export function isDrafting(m: LeagueMembership, now: Date, known: Map<number, Dr
     return answer ? answer !== 'off' : slowStarted(m, now);
 }
 
-export function draftNow(view: Pick<DraftView, 'phase' | 'paused_ms' | 'teams' | 'n' | 'order'> | null, memberId: number): DraftNow {
+/** Is it this player's turn to pick or spin? */
+export const isMyTurn = (m: LeagueMembership, now: Date, known: Map<number, DraftNow>) => known.get(m.leagueId) === 'turn' && isDrafting(m, now, known);
+
+/** On autopick it's never your turn: the site picks for you. */
+export function draftNow(view: Pick<DraftView, 'autopick' | 'phase' | 'paused_ms' | 'teams' | 'n' | 'order'> | null, memberId: number): DraftNow {
     if (view?.phase !== 'live') return 'off';
     if (view.paused_ms !== null) return 'paused';
-    return view.teams.length > 0 && view.teams[seatForPick(view.n, view.teams.length, view.order)] === memberId ? 'turn' : 'on';
+    return !view.autopick && view.teams.length > 0 && view.teams[seatForPick(view.n, view.teams.length, view.order)] === memberId ? 'turn' : 'on';
 }

@@ -15,14 +15,15 @@ export function needsPlayers(m: LeagueMembership, now: Date): boolean {
     return m.alone && !justYou(m) && m.league.commissionerId === m.userId && (isPreDraft(m.league) || (m.league.draftStyle === 'previously_drafted' && now.getTime() < lockAt(seasonFor(now), m.league.firstWeek).getTime()));
 }
 
-/** The league switcher's groups, in the order they show. Each group keeps its order. `drafting` says whose draft is happening now. */
-export function groupLeagues(memberships: LeagueMembership[], now: Date, drafting: (m: LeagueMembership) => boolean): { live: LeagueMembership[]; empty: LeagueMembership[]; undrafted: LeagueMembership[]; drafted: LeagueMembership[] } {
+/** The league switcher's groups, in the order they show. Each group keeps its order. `myTurn` and `drafting` say whose draft is happening now. A league is in one group only. */
+export function groupLeagues(memberships: LeagueMembership[], now: Date, drafting: (m: LeagueMembership) => boolean, myTurn: (m: LeagueMembership) => boolean): { turn: LeagueMembership[]; live: LeagueMembership[]; empty: LeagueMembership[]; undrafted: LeagueMembership[]; drafted: LeagueMembership[] } {
     const waiting = memberships.filter((m) => !drafting(m));
     const others = waiting.filter((m) => !needsPlayers(m, now));
-    return { live: memberships.filter(drafting), empty: waiting.filter((m) => needsPlayers(m, now)), undrafted: others.filter((m) => isPreDraft(m.league)), drafted: others.filter((m) => !isPreDraft(m.league)) };
+    return { turn: memberships.filter(myTurn), live: memberships.filter((m) => drafting(m) && !myTurn(m)), empty: waiting.filter((m) => needsPlayers(m, now)), undrafted: others.filter((m) => isPreDraft(m.league)), drafted: others.filter((m) => !isPreDraft(m.league)) };
 }
 
 /** The headings of those groups. */
+export const MY_TURN = 'Your turn';
 export const DRAFTING = 'Draft in progress';
 export const EMPTY = 'Needs players';
 export const UNDRAFTED = 'Draft upcoming';

@@ -109,6 +109,9 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.329', date: '2026-12-31', fixes: [
         'In drafts with a lot of themes, you can now scroll to the end of the list. The bottom was cut off.'
     ] },
+    { version: 'v0.3.323', date: '2026-12-31', changes: [
+        'Leagues where it\u2019s your turn in the draft have their own group at the top of your list of leagues.'
+    ] },
     { version: 'v0.3.322', date: '2026-12-31', changes: [
         'Every page has less to download, because this list of updates now loads only when you open it.'
     ] },

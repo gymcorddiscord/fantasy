@@ -46,6 +46,10 @@
 .gds-league-switcher__item:has(.league-new) { padding-right: 56px; }
 .gds-league-switcher__item .league-new { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
 
+/* Waiting to hear which drafts are on (AppHeader). */
+.app-header--menu-waits .gds-league-switcher__menu { opacity: 0; }
+.app-header--menu-waits .gds-league-switcher__menu * { pointer-events: none; }
+
 /* A group's heading in the computer menu. It belongs to the group's first league and sits in the space above it. */
 .gds-league-switcher__item:has(.league-group) { margin-top: 34px; }
 .gds-league-switcher__item:has(.league-group):first-child { margin-top: 26px; }
@@ -57,8 +61,8 @@
 /* When a league drafts: the date level with the team name, the time level with the league name. */
 .league-when { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-size: 14px; line-height: 20px; color: var(--text-secondary); white-space: nowrap; }
 .league-when > :last-child { line-height: 18px; }
-.league-when--turn { color: color-mix(in srgb, var(--success) 75%, var(--text-primary)); }
-[data-theme='light'] .league-when--turn { color: color-mix(in srgb, var(--success) 50%, var(--text-primary)); }
+.league-when--turn, .league-sheet__head--turn h4, .gds-league-switcher__item .league-group--turn { color: color-mix(in srgb, var(--success) 75%, var(--text-primary)); }
+[data-theme='light'] :is(.league-when--turn, .league-sheet__head--turn h4, .gds-league-switcher__item .league-group--turn) { color: color-mix(in srgb, var(--success) 50%, var(--text-primary)); }
 .gds-league-switcher__item:has(.league-when) { padding-right: 72px; }
 .gds-league-switcher__item .league-when { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 12px; line-height: 17px; font-weight: 400; }
 .gds-league-switcher__item .league-when > :last-child { line-height: 15px; }
