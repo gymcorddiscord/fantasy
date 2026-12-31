@@ -187,6 +187,24 @@ it('autopick, the bot and spec mode only know aliases', async () => {
     expect(v.league.aliases.every((a: any[]) => a.length === 2)).toBe(true);
 });
 
+it('the bot never says an alias’s school in a slow draft, not even once everyone knows who she is', async () => {
+    const { league, one, two } = await setUp('host', { slow_draft: true, autodraft_start_at: '2026-12-28T16:59:00Z' });
+    await t.db.query(`update discord_settings set live_on = true, test_on = true, live_channel_id = '300'`);
+    await t.db.query(`insert into league_discord (league_id, status, channel_id) values ($1, 'closed', 'chan')`, [league.id]);
+    await t.value('select process_live_drafts()');
+    const picks: any[] = [];
+    let kind = '';
+    for (const [n, seat] of order.entries()) {
+        await call([one, two][seat].player, 'live_draft_pick', league.id, n, -(await aliasId(league, NAMES[n])));
+        const m = (await t.value('select slow_draft_next_message($1)', [league.id])) as any;
+        kind = m.kind;
+        picks.push(...m.picks);
+    }
+    expect(kind).toBe('done');
+    expect(picks.map((p) => p.gymnast)).toEqual(NAMES);
+    expect(picks.every((p) => p.school === null)).toBe(true);
+});
+
 it('limits and hard mode go off with it', async () => {
     const league = await addLeague(t.db, host, { draft_style: 'live', pool_limit: 'one_per_school', hard_mode: true });
     await call(host, 'update_league_settings', league.id, JSON.stringify({ alias_mode: 'site' }));
