@@ -137,8 +137,8 @@ test('the league host shares the link to the draft, and it brings back players o
     await late.screenshot({ path: info.outputPath('full-page.png') });
     await late.getByRole('button', { name: 'Check again' }).click();
     await expect(late.getByText('Still full')).toBeVisible();
-    // A spot opens, and the same page lets them in.
-    await db.query('delete from league_members where id = $1', [jo.id]);
+    // A spot opens, and the same page lets them in. Nobody is removed: Jo's page is still open, and would ask for a draft they're not in.
+    await db.query('update leagues set max_teams = 3 where id = $1', [league.id]);
     await late.getByRole('button', { name: 'Check again' }).click();
     await expect(late.getByRole('heading', { name: /^Join / })).toBeVisible();
 });
