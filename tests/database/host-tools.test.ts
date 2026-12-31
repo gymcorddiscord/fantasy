@@ -215,7 +215,7 @@ it('the undo file puts every function back as it was', async () => {
     const file = (f: string) => readFileSync(new URL(`../../db/migrations/${f}`, import.meta.url), 'utf8');
     const all = () => t.value(`select jsonb_object_agg(oid::regprocedure::text, pg_get_functiondef(oid)) from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'`) as Promise<any>;
     await t.db.query('delete from live_drafts');
-    for (const x of ['20270501_own_themes', '20270429_theme_said_once', '20270427_waivers_keep_going', '20270425_trade_wheel', '20270425_slow_draft_when_full', '20270424_slow_draft_deadline', '20270423_hold_to_spin', '20270421_alias_mode', '20270420_wheel_setup', '20270419_wheel_pick_anyone', '20270416_round_themes']) await t.db.query(file(`${x}_UNDO.sql`)); // they changed one of them later
+    for (const x of ['20270507_same_school', '20270501_own_themes', '20270429_theme_said_once', '20270427_waivers_keep_going', '20270425_trade_wheel', '20270425_slow_draft_when_full', '20270424_slow_draft_deadline', '20270423_hold_to_spin', '20270421_alias_mode', '20270420_wheel_setup', '20270419_wheel_pick_anyone', '20270416_round_themes']) await t.db.query(file(`${x}_UNDO.sql`)); // they changed one of them later
     await t.db.query(file('20270220_owner_deletes_leagues_UNDO.sql')); // changed one of them later
     const after = await all();
     await t.db.query(file('20261227_host_tools_UNDO.sql'));

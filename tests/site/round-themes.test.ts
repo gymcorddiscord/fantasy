@@ -253,7 +253,7 @@ test.describe('during the season', () => {
         await expect(dialog.getByText('takes over her round and has to fit its theme')).toBeVisible();
         // A sophomore who isn't at Amberly fits nothing here.
         await dialog.getByPlaceholder(/search/i).fill(await name(5));
-        await expect(dialog.getByText(/No match in the draft pool/)).toBeVisible();
+        await expect(dialog.getByText(/No match you can add/)).toBeVisible();
         await dialog.getByPlaceholder(/search/i).fill('');
         await shot(page, 'want');
         await dialog.getByPlaceholder(/search/i).fill(await name(15));
@@ -276,7 +276,7 @@ test.describe('during the season', () => {
         await pick(await name(6));
         await dialog.getByRole('button', { name: 'Next', exact: true }).click();
         await dialog.getByPlaceholder(/search/i).fill(await name(11));
-        await expect(dialog.getByText(/No match in the draft pool/)).toBeVisible();
+        await expect(dialog.getByText(/No match you can add/)).toBeVisible();
         await dialog.getByPlaceholder(/search/i).fill(await name(10));
         await pick(await name(10));
         await shot(page, 'host-add');

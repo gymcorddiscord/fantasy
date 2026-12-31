@@ -162,7 +162,7 @@ export interface League {
     roundThemes: Round[] | null;
     /** Whoever is first in a round spins a wheel for its theme. Otherwise the rows go in order. */
     themesSpun: boolean;
-    /** The league drafted somewhere else, and teams spin for new gymnasts. Ask `tradeWheel()` in lib/tradeSpin.ts, which knows about site drafts too. */
+    /** For a league that drafted somewhere else: how teams add a gymnast. Ask `spinsForTrades()` in lib/tradeSpin.ts or `sameSchool()` in lib/sameSchool.ts, which know about site drafts too. */
     tradeWheel: Wheel | null;
     /** Everyone spins for a theme of their own on every turn, and every team gets each row once. Never with the one above or a wheel. */
     themesOwn: boolean;

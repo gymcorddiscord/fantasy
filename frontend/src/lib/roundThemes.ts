@@ -5,6 +5,7 @@ import { inPool, inSchools, schoolmate, schoolsLabel, schoolsShort, type PoolLim
 import { teamForPick, type DraftState } from './liveDraft';
 import { KINDS, useThemeFacts, type ThemeFacts } from './kinds';
 import { useRefresh } from './refresh';
+import { fetchSchoolSpots, sameSchoolNow, schoolFit, type SchoolSpot } from './sameSchool';
 import { supabase } from './supabase';
 import { schoolsOf, type Wheel } from './wheel';
 
@@ -288,8 +289,9 @@ export function openSpots(t: RoundTrades, team: Gymnast[], drops: ReadonlySet<nu
         .map((round) => ({ round, theme: themeOfRound(t, round), who: openTo(themeOfRound(t, round).t, t.info.fits, free) }));
 }
 
-/** What the trade pages ask about a league with theme rounds. */
+/** What the trade pages ask about a league where a replacement has to fit something: the theme of a round, or a school (lib/sameSchool.ts). */
 export interface TradeFit {
+    by: 'theme' | 'school';
     /** What a replacement has to fit, in words. */
     rule: string;
     /** "Round 3: SEC seniors", or "Theme: SEC seniors" where every team spun for its own, for someone who's on a team. */
@@ -302,6 +304,7 @@ export interface TradeFit {
 export function tradeFit(t: RoundTrades): TradeFit {
     const open = (team: Gymnast[], drops: Gymnast[]) => openSpots(t, team, new Set(drops.map((g) => g.id)));
     return {
+        by: 'theme',
         rule: themeTrades(t.own ? 'own' : 'set'),
         spot: (g) => {
             const round = t.info.rounds.get(g.id);
@@ -322,23 +325,46 @@ export function tradeFit(t: RoundTrades): TradeFit {
         }
     };
 }
-/** Null in leagues without theme rounds and while it loads. The database checks every trade itself. */
-export function useTradeFit(league: Pick<League, 'id' | 'roundThemes' | 'themesSpun' | 'themesOwn' | 'rosterSize'> | null | undefined, rostered: ReadonlyMap<number, unknown>, limit: PoolLimit): TradeFit | null {
+/** The open spots that need someone from a school. Null while loading, and in other leagues. `again` changes when it's time for a new look. */
+function useSchoolSpots(leagueId: number | undefined, on: boolean, again: unknown): SchoolSpot[] | null {
+    const [spots, setSpots] = useState<SchoolSpot[] | null>(null);
+    useEffect(() => {
+        if (!on || !leagueId) return;
+        let gone = false;
+        fetchSchoolSpots(leagueId).then((x) => !gone && setSpots(x), () => {});
+        return () => {
+            gone = true;
+        };
+    }, [leagueId, on, again]);
+    return on ? spots : null;
+}
+
+/** Null in leagues without theme rounds or a school wheel, and while it loads. The database checks every trade itself. */
+export function useTradeFit(league: Pick<League, 'id' | 'roundThemes' | 'themesSpun' | 'themesOwn' | 'rosterSize' | 'tradeMode' | 'draftStyle' | 'tradeWheel' | 'draftWheel' | 'aliasMode' | 'placeholders'> | null | undefined, rostered: ReadonlyMap<number, number | { leagueMemberId: number }>, limit: PoolLimit): TradeFit | null {
     const themes = useRounds(league);
+    const school = Boolean(league && sameSchoolNow(league));
+    const spots = useSchoolSpots(league?.id, school, rostered);
     const info = useRoundInfo(league?.id, Boolean(themes), rostered);
     const [everyone, setEveryone] = useState<Gymnast[] | null>(null);
     useEffect(() => {
-        if (!themes) return;
+        if (!themes && !school) return;
         let gone = false;
         api.gymnasts({}).then((r) => !gone && setEveryone(r.gymnasts), () => {});
         return () => {
             gone = true;
         };
-    }, [Boolean(themes)]);
-    return useMemo(
-        () => (themes && info && everyone ? tradeFit({ themes, spun: Boolean(league?.themesSpun), own: Boolean(league?.themesOwn), info, limit, free: everyone.filter((g) => !rostered.has(g.id) && inPool(g, limit)) }) : null),
-        [themes, info, everyone, rostered, limit, league?.themesSpun, league?.themesOwn]
-    );
+    }, [Boolean(themes) || school]);
+    return useMemo(() => {
+        if (!everyone) return null;
+        const free = () => everyone.filter((g) => !rostered.has(g.id) && inPool(g, limit));
+        if (themes && info) return tradeFit({ themes, spun: Boolean(league?.themesSpun), own: Boolean(league?.themesOwn), info, limit, free: free() });
+        if (!school || !spots) return null;
+        const teamOf = (id: number) => {
+            const at = rostered.get(id);
+            return typeof at === 'object' ? at.leagueMemberId : at;
+        };
+        return schoolFit({ spots, teamOf, size: league!.rosterSize, limit, free: free() });
+    }, [themes, info, school, spots, everyone, rostered, limit, league?.rosterSize, league?.themesSpun, league?.themesOwn]);
 }
 
 /** True because these leagues always use the rotating order. The database sets it (20270428_themes_rotate.sql). */

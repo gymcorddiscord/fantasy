@@ -208,7 +208,7 @@ function SwapDialog({ rostered, membership, partner, mine, onClose, onSent }: { 
     }, [step]);
 
     const all = (step === 1 ? theirs : mine) ?? [];
-    // In theme rounds, each one has to fit the round the other was drafted in.
+    // In theme rounds, each one has to fit the round the other was drafted in. In a school league, they're from the same school.
     const fit = useTradeFit(membership.league, rostered, membership.league.poolLimit);
     const swaps = (a: Gymnast, b: Gymnast) => !fit || (fit.fits([a], mine, [b]) && fit.fits([b], theirs ?? [], [a]));
     const ready = all.filter((g) => !waiting.has(g.id));
@@ -289,9 +289,9 @@ function SwapDialog({ rostered, membership, partner, mine, onClose, onSent }: { 
                     </div>
                 )}
                 {fit && theirs && (
-                    <p className="tr-fine">Each gymnast has to fit the theme of the round she takes over on her new team.</p>
+                    <p className="tr-fine">{fit.by === 'school' ? 'You two can only swap gymnasts from the same school.' : 'Each gymnast has to fit the theme of the round she takes over on her new team.'}</p>
                 )}
-                {theirs && list.length === 0 && <p className="tr-muted">{ready.length > 0 ? 'Nobody here fits the themes for a swap.' : `${step === 1 ? `${who} has` : 'You have'} nobody to swap this week.`}</p>}
+                {theirs && list.length === 0 && <p className="tr-muted">{ready.length > 0 ? fit?.by === 'school' ? 'You two have no gymnasts from the same school to swap.' : 'Nobody here fits the themes for a swap.' : `${step === 1 ? `${who} has` : 'You have'} nobody to swap this week.`}</p>}
                 {later.length > 0 && (
                     <p className="tr-fine">
                         {later.map(name).join(', ')} joined this week, so {later.length === 1 ? 'she' : 'they'} can’t be swapped until Week {week} locks.

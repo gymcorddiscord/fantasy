@@ -301,7 +301,7 @@ const houseRules = (league: LeagueState['league']) => plain(league.other_trade_r
 function tradeText({ league }: LeagueState, forPost: boolean, tradesUrl: string): string {
     const lines: string[] = [];
     const day = DAY[(league.waiver_process_day ?? 'wed').slice(0, 3)] ?? 'Wednesday';
-    // In the same words as the site (frontend/src/lib/tradeSpin.ts).
+    // In the same words as the site (frontend/src/lib/tradeSpin.ts and sameSchool.ts).
     const wheel = league.trade_mode === 'none' || league.round_themes ? null : league.draft_style === 'previously_drafted' ? league.trade_wheel : league.draft_wheel;
     const steps = !forPost && wheel === 'gymnast';
     if (steps) lines.push(...spinSteps(league, day, tradesUrl));
@@ -317,7 +317,8 @@ function tradeText({ league }: LeagueState, forPost: boolean, tradesUrl: string)
         lines.push('No trades.');
     }
     if (league.trade_mode === 'waiver' && (league.waiver_start_week ?? 2) > 2) lines.push(`Waivers start in Week ${league.waiver_start_week}.`);
-    if (wheel && !steps) lines.push(`${wheel === 'school' ? 'To add someone, spin the wheel for a school and pick a gymnast from there.' : 'To add someone, spin the wheel for a gymnast.'} Each team gets one spin ${league.trade_mode === 'waiver' ? 'per waiver run' : 'a week'}.`);
+    if (wheel === 'school' && !league.alias_mode) lines.push('A new gymnast has to come from the same school as the one she replaces. If nobody from there is left, you can add anyone.');
+    if (wheel === 'gymnast' && !steps) lines.push(`To add someone, spin the wheel for a gymnast. Each team gets one spin ${league.trade_mode === 'waiver' ? 'per waiver run' : 'a week'}.`);
     if (!forPost && league.trade_mode !== 'none') {
         if (league.format === 'duel' && league.partner_swaps !== false) lines.push('Partners can also swap one gymnast for another, once a week.');
         if (themesText(league, 1)) lines.push('A new gymnast has to fit the same theme as the one she replaces. If nobody who fits is left, you can add anyone.');

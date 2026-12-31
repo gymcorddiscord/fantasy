@@ -6,7 +6,7 @@ import { expect, fitsAcross, popupsClosed, test } from './fixtures';
 const AWAY = { draft_style: 'previously_drafted', name: 'Holiday Wheelie League' };
 const wheel = (page: Page) => page.getByRole('region', { name: 'Wheel' });
 const spinRow = async (db: any, member: number) =>
-    (await db.query(`select s.*, t.short_name, g.first_name || ' ' || g.last_name as who from trade_spins s join ncaa_teams t on t.id = s.ncaa_team_id left join gymnasts g on g.id = s.gymnast_id where league_member_id = $1 order by s.id desc limit 1`, [member])).rows[0];
+    (await db.query(`select s.*, g.first_name || ' ' || g.last_name as who from trade_spins s join ncaa_teams t on t.id = s.ncaa_team_id left join gymnasts g on g.id = s.gymnast_id where league_member_id = $1 order by s.id desc limit 1`, [member])).rows[0];
 
 async function team(db: any, settings = {}) {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { ...AWAY, ...settings });
@@ -18,19 +18,14 @@ async function team(db: any, settings = {}) {
 test.describe('during the season', () => {
     test.use({ moment: 'season' });
 
-    test('a school wheel: spin once, then list gymnasts from that school', async ({ visit, db }, info) => {
-        const shot = (page: Page, n: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-school-${n}.png` });
-        const { mine } = await team(db, { trade_wheel: 'school' });
+    test('a gymnast wheel: only who to drop is left to choose', async ({ visit, db }, info) => {
+        const shot = (page: Page, n: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-gymnast-${n}.png` });
+        const { mine } = await team(db, { trade_wheel: 'gymnast' });
         const page = await visit(`/leagues/${mine.id}/trades`, mine.player);
         const dialog = page.getByRole('dialog');
-        await expect(page.getByText('You get one spin until waivers run.')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Add trades' })).toHaveCount(0);
-        await fitsAcross(page);
-        await shot(page, '1-start');
         await page.getByRole('button', { name: 'Spin the wheel' }).click();
         await expect(wheel(page)).toBeVisible();
         expect(await problems(page, 'Trade wheel')).toEqual([]);
-        await shot(page, '2-wheel');
         const button = wheel(page).locator('.sw__spin');
         await expect(button).toBeInViewport({ ratio: 0.98 });
         await expect(wheel(page).locator('canvas')).toBeInViewport({ ratio: 0.98 });
@@ -40,49 +35,19 @@ test.describe('during the season', () => {
         await expect(wheel(page)).toHaveAttribute('data-state', 'holding');
         await page.waitForTimeout(1500);
         expect(await spinRow(db, mine.id)).toBeUndefined();
-        await shot(page, '2b-holding');
         await page.mouse.up();
-        await expect(wheel(page)).toHaveAttribute('data-state', 'landed', { timeout: 15_000 });
-        expect((await spinRow(db, mine.id)).hold).toBeGreaterThan(1000);
-        await shot(page, '2c-landed');
         await expect(dialog.getByRole('heading', { name: /^You spun / })).toBeVisible({ timeout: 15_000 });
-        const { short_name } = await spinRow(db, mine.id);
-        await expect(dialog.getByRole('heading', { name: `You spun ${short_name}` })).toBeVisible();
+        const { who, hold } = await spinRow(db, mine.id);
+        expect(hold).toBeGreaterThan(1000);
         expect(await problems(page, 'Trade wheel landed')).toEqual([]);
-        await fitsAcross(page);
-        await shot(page, '3-landed');
+        await shot(page, '1-landed');
 
         // Closing it and coming back changes nothing.
         await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
         await popupsClosed(page);
         await page.reload();
-        await expect(page.getByText(`You spun ${short_name}`)).toBeVisible();
-        await shot(page, '4-spun');
-        await page.getByRole('button', { name: 'Pick gymnasts' }).click();
-        const rows = dialog.locator('.tr-pick:visible');
-        await expect(rows.first()).toBeVisible();
-        await shot(page, '5-pick');
-        await rows.first().locator('.tr-pick__hit').click({ position: { x: 8, y: 20 } });
-        await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-        await dialog.locator('.tr-pick:visible').first().locator('.tr-pick__hit').click({ position: { x: 8, y: 20 } });
-        await dialog.getByRole('button', { name: 'Next', exact: true }).click();
-        await dialog.getByRole('button', { name: 'Submit list' }).click();
-        await expect(page.locator('.tr-claim')).toHaveCount(1);
-        const { rows: saved } = await db.query('select t.short_name from waiver_claims c join gymnasts g on g.id = c.add_gymnast_id join ncaa_teams t on t.id = g.ncaa_team_id where c.league_member_id = $1', [mine.id]);
-        expect(saved).toEqual([{ short_name }]);
-    });
-
-    test('a gymnast wheel: only who to drop is left to choose', async ({ visit, db }, info) => {
-        const shot = (page: Page, n: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-gymnast-${n}.png` });
-        const { mine } = await team(db, { trade_wheel: 'gymnast' });
-        const page = await visit(`/leagues/${mine.id}/trades`, mine.player);
-        const dialog = page.getByRole('dialog');
-        await page.getByRole('button', { name: 'Spin the wheel' }).click();
-        await wheel(page).getByRole('button', { name: 'Spin' }).click();
-        await expect(dialog.getByRole('heading', { name: /^You spun / })).toBeVisible({ timeout: 15_000 });
-        const { who } = await spinRow(db, mine.id);
-        await shot(page, '1-landed');
-        await dialog.getByRole('button', { name: 'Add her' }).click();
+        await expect(page.getByText(`You spun ${who}`)).toBeVisible();
+        await page.getByRole('button', { name: 'Add her' }).click();
         await expect(dialog.getByRole('heading', { name: `Who would you drop for ${who}?` })).toBeVisible();
         await expect(dialog.getByRole('button', { name: 'Back', exact: true })).toHaveCount(0);
         await fitsAcross(page);
@@ -156,16 +121,16 @@ test.describe('the setting', () => {
         await page.getByRole('button', { name: 'Edit league settings' }).click();
         await dialog.getByRole('tab', { name: 'Trades', exact: true }).click();
         await expect(dialog.getByRole('radio', { name: 'Pick anyone in the draft pool' })).toBeChecked();
-        await dialog.getByRole('radio', { name: /^Spin for a school/ }).click();
+        await dialog.getByRole('radio', { name: 'Spin for a gymnast' }).click();
         await expect(dialog.getByText('Each team gets one spin per waiver run, and it’s final.')).toBeVisible();
         expect(await problems(page, 'Trade wheel setting')).toEqual([]);
         await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
         if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-setting.png` });
         await dialog.getByRole('button', { name: /^Save/ }).click();
-        await expect(page.getByText(/To add someone, spin the wheel for a school/)).toBeVisible();
-        expect((await db.query('select trade_wheel from leagues where id = $1', [league.id])).rows[0].trade_wheel).toBe('school');
+        await expect(page.getByText(/To add someone, spin the wheel for a gymnast/)).toBeVisible();
+        expect((await db.query('select trade_wheel from leagues where id = $1', [league.id])).rows[0].trade_wheel).toBe('gymnast');
         await page.goto(page.url().replace(/#.*/, `#/leagues/${league.host.id}/trades?tab=history`));
-        await expect(page.getByText('The league host made teams spin for a school to add a gymnast.')).toBeVisible();
+        await expect(page.getByText('The league host made teams spin for the gymnasts they add.')).toBeVisible();
     });
 
     test('a host picks aliases instead, and goes on to add them', async ({ visit, db }, info) => {
@@ -187,7 +152,7 @@ test.describe('the setting', () => {
         };
         await trades();
         await dialog.getByRole('radio', { name: /^Pick an alias/ }).click();
-        await expect(dialog.getByRole('radio', { name: /^Spin for a school/ })).not.toBeChecked();
+        await expect(dialog.getByRole('radio', { name: 'Spin for a gymnast' })).not.toBeChecked();
         await expect(dialog.getByText(/This removes your draft pool limit \(Freshmen/)).toBeVisible();
         expect(await problems(page, 'Alias trades setting')).toEqual([]);
         await fitsAcross(page);

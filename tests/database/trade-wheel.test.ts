@@ -23,7 +23,6 @@ const ask = (team: any, adds: number[], drops: number[] = []) => call(team.playe
 const review = (id: unknown, yes = true) => call(host, 'review_trade_request', id, yes, null);
 const claims = async (team: any) => (await t.db.query('select add_gymnast_id::int as add, status, result_note as note from waiver_claims where league_member_id = $1 order by rank, id', [team.id])).rows;
 const spins = async () => (await t.db.query('select * from trade_spins where league_id = $1 order by id', [league.id])).rows;
-const free = async (school: number, n = 1) => (await t.db.query('select id from gymnasts where ncaa_team_id = $1 and active and id not in (select gymnast_id from roster_gymnasts where league_id = $2) order by id limit $3', [school, league.id, n])).rows.map((r: any) => Number(r.id));
 const elsewhere = async (school: number) => Number(await t.value('select id from gymnasts where ncaa_team_id <> $1 and active and id not in (select gymnast_id from roster_gymnasts where league_id = $2) order by id limit 1', [school, league.id]));
 /** Waivers run on their own Wednesday night. */
 async function wednesday(day = '2027-01-14') {
@@ -35,7 +34,7 @@ async function setUp(patch: object = {}) {
     await t.setNow('2026-12-28T17:00:00Z');
     host = await addPlayer(t.db, 'Host');
     bo = await addPlayer(t.db, 'Bo');
-    league = await addLeague(t.db, host, { draft_style: 'previously_drafted', trade_wheel: 'school', ...patch });
+    league = await addLeague(t.db, host, { draft_style: 'previously_drafted', trade_wheel: 'gymnast', ...patch });
     a = { ...league.host, player: host };
     b = await addTeam(t.db, league, bo);
     const ids = (await t.db.query('select id from gymnasts where active order by id limit 6')).rows.map((r: any) => Number(r.id));
@@ -46,18 +45,17 @@ async function setUp(patch: object = {}) {
     await t.setNow(OPEN);
 }
 
-describe('a school wheel', () => {
+describe('a spin', () => {
     beforeEach(() => setUp());
 
-    it('has to be spun before adding anyone, and who you add comes from that school', async () => {
-        const [any] = await free(Number(await t.value('select ncaa_team_id from gymnasts where active limit 1')));
+    it('has to come before adding anyone', async () => {
+        const any = await elsewhere(0);
         await expect(claim(b, any)).rejects.toThrow('Spin the wheel first');
         const s = await spin(bo, b);
-        expect(s).toMatchObject({ team: b.id, gymnast: null, used: false });
-        expect(s.options).toContain(s.school);
-        expect(s.choices).toBe(s.options.length);
-        await expect(claim(b, await elsewhere(s.school))).rejects.toThrow(/The wheel landed on .+\. Pick someone from there\./);
-        await claim(b, (await free(s.school))[0]);
+        expect(s).toMatchObject({ team: b.id, used: false });
+        expect(s.ring).toContain(s.gymnast);
+        await expect(claim(b, await elsewhere(s.school))).rejects.toThrow(/^The wheel landed on .+, so you can only add her$/);
+        await claim(b, s.gymnast);
     });
 
     it('gives one spin until waivers run, however often you tap, even at the same moment', async () => {
@@ -72,34 +70,13 @@ describe('a school wheel', () => {
         expect((await spin(bo, b)).id).not.toBe(first.id);
     });
 
-    it('gets you one gymnast, and the rest of the list from that school ends', async () => {
+    it('gets you one gymnast', async () => {
         const s = await spin(bo, b);
-        const picks = await free(s.school, 2);
-        expect(picks).toHaveLength(2);
-        await claim(b, picks[0], null, 1);
-        await claim(b, picks[1], null, 2);
+        await claim(b, s.gymnast);
         await wednesday();
-        expect(await claims(b)).toEqual([
-            { add: picks[0], status: 'won', note: 'Round 1' },
-            { add: picks[1], status: 'invalid', note: 'You already got a gymnast with this spin' }
-        ]);
+        expect(await claims(b)).toEqual([{ add: s.gymnast, status: 'won', note: 'Round 1' }]);
         expect(await roster(t.db, b)).toHaveLength(4);
         expect((await spins())[0]).toMatchObject({ used_at: expect.anything(), ended_at: expect.anything() });
-    });
-
-    it('falls back to the next one on the list when another team gets there first', async () => {
-        await spin(host, a);
-        await spin(bo, b);
-        const school = Number((await spins())[0].ncaa_team_id);
-        await t.db.query('update trade_spins set ncaa_team_id = $1 where league_id = $2', [school, league.id]);
-        const [x, y] = await free(school, 2);
-        await claim(a, x);
-        await claim(b, x, null, 1);
-        await claim(b, y, null, 2);
-        await wednesday();
-        const got = [...(await roster(t.db, a)), ...(await roster(t.db, b))];
-        expect(got).toContain(x);
-        expect((await claims(b)).filter((c: any) => c.status === 'won')).toHaveLength(1);
     });
 
     it('can’t be spun for someone else, before trades open, or by someone outside', async () => {
@@ -116,18 +93,18 @@ describe('a school wheel', () => {
         await expect(t.as(host, 'select * from trade_spins')).rejects.toThrow(/permission denied/);
         await expect(t.as(bo, 'delete from trade_spins')).rejects.toThrow(/permission denied/);
         await expect(t.as(bo, 'select * from trade_spin_holds')).rejects.toThrow(/permission denied/);
-        for (const fn of [`trade_spin_problem(${league.id}, ${b.id}, 1)`, `use_trade_spin(${league.id}, ${b.id}, 1, null)`, `trade_spin_now(${b.id}, 'school')`])
+        for (const fn of [`trade_spin_problem(${league.id}, ${b.id}, 1)`, `use_trade_spin(${league.id}, ${b.id}, 1, null)`, `trade_spin_now(${b.id}, 'gymnast')`])
             await expect(t.as(bo, `select ${fn}`)).rejects.toThrow(/permission denied/);
     });
 
     it('switching the setting off and on, or the kind and back, gives no new spin', async () => {
         const s = await spin(bo, b);
         await settings({ trade_wheel: '' });
-        await settings({ trade_wheel: 'school' });
-        expect((await spin(bo, b)).id).toBe(s.id);
         await settings({ trade_wheel: 'gymnast' });
-        await spin(bo, b);
+        expect((await spin(bo, b)).id).toBe(s.id);
         await settings({ trade_wheel: 'school' });
+        await expect(spin(bo, b)).rejects.toThrow('This league doesn\'t spin');
+        await settings({ trade_wheel: 'gymnast' });
         expect((await spin(bo, b)).id).toBe(s.id);
     });
 
@@ -150,9 +127,8 @@ describe('a school wheel', () => {
     it('still counts as used when waivers run late', async () => {
         await t.db.query('update leagues set manual_injury_trades = true, any_reason_swaps = true where id = $1', [league.id]);
         const s = await spin(bo, b);
-        const [x, y] = await free(s.school, 2);
-        await claim(b, x);
-        const id = await ask(b, [y]);
+        await claim(b, s.gymnast);
+        const id = await ask(b, [s.gymnast]);
         await t.setNow('2027-01-14T12:00:00Z');
         expect((await spin(bo, b)).id).toBe(s.id);
         await t.value('select process_due_waivers()');
@@ -164,9 +140,8 @@ describe('a school wheel', () => {
         await t.db.query('update leagues set manual_injury_trades = true, any_reason_swaps = true where id = $1', [league.id]);
         for (let i = 0; i < 6; i++) {
             const s = await spin(bo, b);
-            const [x, y] = await free(s.school, 2);
-            const [{ id }] = await claim(b, x);
-            const req = await ask(b, [y]);
+            const [{ id }] = await claim(b, s.gymnast);
+            const req = await ask(b, [s.gymnast]);
             const size = (await roster(t.db, b)).length;
             const done = await t.together([
                 { who: host, sql: 'select process_waivers_now($1, gen_random_uuid())', params: [league.id] },
@@ -176,13 +151,13 @@ describe('a school wheel', () => {
             expect(done.map((d: any) => d.reason?.code)).not.toContain('40P01');
             expect((await roster(t.db, b)).length).toBe(size + 1);
             await t.db.query('update trade_spins set ended_at = now() where league_id = $1', [league.id]);
-            await t.db.query('delete from roster_gymnasts where league_member_id = $1 and gymnast_id = any($2)', [b.id, [x, y]]);
+            await t.db.query('delete from roster_gymnasts where league_member_id = $1 and gymnast_id = $2', [b.id, s.gymnast]);
         }
     });
 
     it('gives a host no extra spins for running waivers early', async () => {
         const s = await spin(host, a);
-        await claim(a, (await free(s.school))[0]);
+        await claim(a, s.gymnast);
         await call(host, 'process_waivers_now', league.id, '00000000-0000-4000-8000-000000000001');
         expect(await roster(t.db, a)).toHaveLength(4);
         expect(await spin(host, a)).toMatchObject({ id: s.id, used: true });
@@ -261,20 +236,19 @@ describe('trade requests', () => {
     it('use the spin when the host approves, one gymnast at a time', async () => {
         await expect(ask(b, [await elsewhere(0)])).rejects.toThrow('Spin the wheel first');
         const s = await spin(bo, b);
-        const [x, y] = await free(s.school, 2);
-        await expect(ask(b, [x, y])).rejects.toThrow('You can add one gymnast for each spin');
+        const x = s.gymnast;
+        await expect(ask(b, [x, await elsewhere(0)])).rejects.toThrow('You can add one gymnast for each spin');
         const first = await ask(b, [x]);
-        const second = await ask(b, [y]);
+        const second = await ask(b, [x]);
         expect(await review(first)).toBe('approved');
         expect(await t.value('select status from trade_requests where id = $1', [second])).toBe('failed');
-        await expect(ask(b, [y])).rejects.toThrow('You already got a gymnast with this spin');
+        await expect(ask(b, [await elsewhere(0)])).rejects.toThrow('You already got a gymnast with this spin');
         expect(await mine(bo, b)).toMatchObject({ used: true });
     });
 
     it('start over when lineups lock, and one that still waits can be approved', async () => {
         const s = await spin(bo, b);
-        const [x] = await free(s.school);
-        const id = await ask(b, [x]);
+        const id = await ask(b, [s.gymnast]);
         await t.setNow('2027-01-15T14:30:00Z');
         expect(await mine(bo, b)).toBeNull();
         const next = await spin(bo, b);
@@ -363,7 +337,7 @@ describe('the setting', () => {
     });
 
     it('a trade sent in while the host saves is checked against the new rules', async () => {
-        for (const patch of [{ alias_mode: 'site' }, { trade_wheel: 'school' }]) {
+        for (const patch of [{ alias_mode: 'site' }, { trade_wheel: 'gymnast' }]) {
             await setUp({ trade_wheel: null });
             const g = await elsewhere(0);
             await t.db.query('begin');
@@ -415,15 +389,15 @@ describe('the setting', () => {
 });
 
 describe('holding the button', () => {
-    it.each(['school', 'gymnast'])('lands on the %s where it was let go, plus the luck from the press', async (kind) => {
-        await setUp({ trade_wheel: kind });
+    it('lands where it was let go, plus the luck from the press', async () => {
+        await setUp();
         const { ring, ...rest } = await press(bo, b);
         expect(Object.keys(rest).sort()).toEqual(['ago', 'spun']); // nobody hears about the luck
         const [h] = await presses();
         await pressed('9 seconds');
         const s = await letGo(bo, b, 2345);
-        expect(s).toMatchObject({ hold: 2345, luck: h.luck, [kind]: at(ring, Math.round(held(2345)) + h.luck) });
-        expect(kind === 'school' ? s.options : s.ring).toEqual(ring);
+        expect(s).toMatchObject({ hold: 2345, luck: h.luck, gymnast: at(ring, Math.round(held(2345)) + h.luck) });
+        expect(s.ring).toEqual(ring);
         expect(await presses()).toEqual([]);
         expect(await press(bo, b)).toEqual({ spun: true });
         expect((await letGo(bo, b, 100)).id).toBe(s.id);
@@ -446,15 +420,9 @@ describe('holding the button', () => {
         const { ring } = await press(bo, b);
         await pressed('2 days');
         expect((await press(bo, b)).ring).toEqual(ring);
-        await settings({ trade_wheel: 'school' });
-        const school = await press(bo, b);
         await settings({ trade_wheel: '' });
         await settings({ trade_wheel: 'gymnast' });
         expect((await press(bo, b)).ring).toEqual(ring);
-        await settings({ trade_wheel: 'school' });
-        expect((await press(bo, b)).ring).toEqual(school.ring);
-        expect(school.ring).toContain((await letGo(bo, b, 0)).school);
-        expect(await presses()).toHaveLength(1);
         await wednesday();
         expect(await presses()).toEqual([]);
     });
@@ -484,7 +452,7 @@ describe('holding the button', () => {
         await setUp();
         await expect(press(host, b)).rejects.toThrow('That isn\'t your team');
         await expect(call(null, 'trade_spin_hold', b.id)).rejects.toThrow(/permission denied/);
-        for (const fn of [`trade_spin_turn(${b.id}, true, null)`, `trade_wheel_choices(${league.id}, ${b.id}, 'school')`]) await expect(t.as(bo, `select ${fn}`)).rejects.toThrow(/permission denied/);
+        for (const fn of [`trade_spin_turn(${b.id}, true, null)`, `trade_wheel_choices(${league.id}, ${b.id}, 'gymnast')`]) await expect(t.as(bo, `select ${fn}`)).rejects.toThrow(/permission denied/);
         await t.setNow('2027-01-07T17:00:00Z');
         await expect(press(bo, b)).rejects.toThrow('You can\'t spin until trades open');
         expect(await presses()).toEqual([]);
@@ -506,9 +474,12 @@ it('can be taken back', async () => {
     await setUp();
     await spin(bo, b);
     await press(host, a);
-    await t.db.query(readFileSync(new URL('../../db/migrations/20270425_trade_wheel_UNDO.sql', import.meta.url), 'utf8'));
+    const file = (x: string) => t.db.query(readFileSync(new URL(`../../db/migrations/${x}.sql`, import.meta.url), 'utf8'));
+    await file('20270507_same_school_UNDO'); // it changed one of them later
+    await file('20270425_trade_wheel_UNDO');
     await claim(b, await elsewhere(0));
     await wednesday();
     expect(await roster(t.db, b)).toHaveLength(4);
-    await t.db.query(readFileSync(new URL('../../db/migrations/20270425_trade_wheel.sql', import.meta.url), 'utf8'));
+    await file('20270425_trade_wheel');
+    await file('20270507_same_school');
 });

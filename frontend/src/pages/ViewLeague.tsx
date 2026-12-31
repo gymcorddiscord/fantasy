@@ -1,4 +1,4 @@
-import { tradeWheel } from '../lib/tradeSpin';
+import { spinsForTrades } from '../lib/tradeSpin';
 import { AnnounceReminder } from '../components/AnnounceReminder';
 import { syncDiscord } from '../lib/discord';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -291,7 +291,7 @@ export function ViewLeague() {
     const isCommish = withHostOverride(membership.id, Boolean(user && (league.commissionerId === user.id || user.role === 'admin')));
     const noTrades = noTradesLocked(league, rostersLocked);
     const injuryOpen = rostersLocked ? null : injuryDraft;
-    const canAdd = !injuryOpen && !league.placeholders && ((!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds && !tradeWheel(league)));
+    const canAdd = !injuryOpen && !league.placeholders && ((!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds && !spinsForTrades(league)));
     const canRemove = !injuryOpen && !rostersLocked && !noTrades && !league.placeholders;
     const placeholders = placeholderCount(league, rosterRows.length);
     const draftPending = isPreDraft(league);
