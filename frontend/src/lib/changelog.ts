@@ -41,6 +41,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.329', date: '2026-12-31', fixes: [
         'In drafts with a lot of themes, you can now scroll to the end of the list. The bottom was cut off.'
     ] },
+    { version: 'v0.3.328', date: '2026-12-31', changes: [
+        'On phones, the draft room buttons are now in a \u2022\u2022\u2022 menu with labels, so it\u2019s harder to pause the draft or undo a pick by accident.',
+        'If your sound is off, you\u2019ll see a crossed-out speaker next to that menu.'
+    ], designFixes: [
+        'A few draft room icons were thinner than the ones next to them.'
+    ] },
     { version: 'v0.3.327', date: '2026-12-31', changes: [
         'If your league has injury trades or host-approved trades, you can ask to replace an injured gymnast as soon as the draft is done. Everything else still opens when Week 1 locks.',
         'After a draft on this site, rosters lock. Until Week 1 locks, only injured gymnasts can be replaced.'

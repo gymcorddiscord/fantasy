@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, test } from './fixtures';
+import { draftTool, expect, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -53,9 +53,10 @@ test('the your turn sound comes back after another app or a locked screen stoppe
 
     // Coming back to the page starts it again without a tap.
     await stop();
-    await expect(jo.getByRole('button', { name: 'Turn on sound' })).toBeVisible();
+    const off = jo.getByRole('img', { name: 'Sound is off' }).or(jo.getByRole('button', { name: 'Turn on sound' }));
+    await expect(off).toBeVisible();
     await jo.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(jo.getByRole('button', { name: 'Mute sound' })).toBeVisible();
+    await expect(off).toHaveCount(0);
 
     // A turn that starts while it's stopped still makes the sound, once.
     await stop();
@@ -67,7 +68,7 @@ test('the your turn sound comes back after another app or a locked screen stoppe
     // Muted stays quiet.
     await pick(jo);
     await expect.poll(() => dings).toBe(4);
-    await jo.getByRole('button', { name: 'Mute sound' }).click();
+    await (await draftTool(jo, 'Mute sound')).click();
     await pick(jo);
     await stop();
     await pick(hana);

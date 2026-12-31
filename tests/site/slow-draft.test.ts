@@ -1,5 +1,5 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, fitsAcross, test, minutesAhead } from './fixtures';
+import { draftTool, expect, fitsAcross, minutesAhead, test } from './fixtures';
 import { finish, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
@@ -157,7 +157,7 @@ test('a host changes the time before and during the draft, and players can’t',
     await fitsAcross(page);
     await page.getByRole('button', { name: 'Start early' }).click();
     await page.getByRole('button', { name: 'Start now' }).click();
-    await page.getByRole('button', { name: 'Time limit' }).click();
+    await (await draftTool(page, /time limit/i)).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
     await choose(page, dialog, /4 hours/, '12 hours');
@@ -171,5 +171,6 @@ test('a host changes the time before and during the draft, and players can’t',
     const jo = await visit(`/league/${league.id}/draft`, other.player);
     await bot(jo);
     await expect(jo.getByRole('region', { name: 'On the clock' })).toBeVisible();
-    await expect(jo.getByRole('button', { name: 'Time limit' })).toHaveCount(0);
+    await expect(await draftTool(jo, /sound/)).toBeVisible();
+    for (const role of ['button', 'menuitem'] as const) await expect(jo.getByRole(role, { name: /time limit/i })).toHaveCount(0);
 });

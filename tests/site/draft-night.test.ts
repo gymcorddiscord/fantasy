@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test';
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
-import { expect, fitsAcross, test } from './fixtures';
+import { draftTool, expect, fitsAcross, test } from './fixtures';
 import { finish, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
@@ -96,7 +96,7 @@ test('phones and laptops in one draft: a pause, an undo, a reload and a no-show'
         if (n === 9) await page.reload();
         if (n === 5) {
             // The host takes the last pick back, which also pauses the draft, and gives it again.
-            await host.getByRole('button', { name: 'Undo last pick' }).click();
+            await (await draftTool(host, 'Undo last pick')).click();
             await host.getByRole('button', { name: 'Undo the pick' }).click();
             await expect.poll(count).toBe(n - 1);
             await host.getByRole('button', { name: 'Resume' }).click();
@@ -104,7 +104,7 @@ test('phones and laptops in one draft: a pause, an undo, a reload and a no-show'
         }
         if (n === 8) {
             for (const p of pages) await fitsAcross(p);
-            await host.getByRole('button', { name: 'Pause' }).click();
+            await (await draftTool(host, /^Pause/)).click();
             await expect(pages[1].getByText(/paused/i).first()).toBeVisible();
             await host.getByRole('button', { name: 'Resume' }).click();
         }

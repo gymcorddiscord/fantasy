@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, test } from './fixtures';
+import { draftTool, expect, fitsAcross, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -18,13 +18,7 @@ async function paused(db: any, visit: any, picks: number) {
     const other = await visit(`/leagues/${team.id}/draft`, jo);
     await expect(other.getByRole('region', { name: 'On the clock' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cancel draft' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Pause', exact: true }).click();
-    const sure = page.getByRole('region', { name: 'Pause the draft?' });
-    await sure.or(page.getByText('Draft paused')).first().waitFor();
-    if (await sure.isVisible()) {
-        await page.waitForTimeout(500);
-        await sure.getByRole('button', { name: 'Pause' }).click();
-    }
+    await (await draftTool(page, /^Pause/)).click();
     await expect(page.getByText('Draft paused')).toBeVisible();
     return { league, team, page, other };
 }
@@ -91,8 +85,8 @@ test('a canceled draft can start again right away, and settings don’t give it 
     await expect(page.getByRole('region', { name: 'On the clock' })).toBeVisible();
 });
 
-test('on a phone, the question to pause stays when a pick comes in', async ({ visit, db }, info) => {
-    test.skip(info.project.name !== 'phone', 'computers pause right away');
+test('on a phone, the draft room’s buttons are in a menu with words, which stays open when a pick comes in', async ({ visit, db }, info) => {
+    test.skip(info.project.name !== 'phone', 'computers show the words in a row');
     const host = await addPlayer(db, 'Hana');
     const league = await addLeague(db, host, { draft_style: 'live', draft_order: 'snake', random_draft_order: false, autodraft_start_at: '2026-12-28T17:00:00Z' });
     await addTeam(db, league, await addPlayer(db, 'Jo'));
@@ -101,11 +95,25 @@ test('on a phone, the question to pause stays when a pick comes in', async ({ vi
     await page.getByRole('button', { name: 'Start now' }).click();
     const clock = page.getByRole('region', { name: 'On the clock' });
     await expect(clock).toContainText('Your pick');
-    await page.getByRole('button', { name: 'Pause', exact: true }).click();
-    const ask = page.getByRole('region', { name: 'Pause the draft?' });
-    await expect(ask).toBeVisible();
+    // Nothing but the menu to tap by accident.
+    await expect(page.locator('.ld-tools button')).toHaveCount(1);
+    const pause = await draftTool(page, 'Pause draft');
+    await expect(page.getByRole('menuitem')).toHaveText(['Pause draft', 'Undo last pick', 'Mute sound', 'Get a spec link']);
+    // No pick to take back yet.
+    await expect(page.getByRole('menuitem', { name: 'Undo last pick' })).toBeDisabled();
+    await fitsAcross(page);
     await db.query('select live_draft_autopick($1)', [league.id]);
     await expect(clock).not.toContainText('Your pick', { timeout: 15_000 });
-    await ask.getByRole('button', { name: 'Pause' }).click();
+    await pause.click();
     await expect(page.getByText('Draft paused')).toBeVisible();
+    await expect(await draftTool(page, 'Undo last pick')).toBeEnabled();
+    await expect(page.getByRole('menuitem', { name: 'Pause draft' })).toBeDisabled();
+
+    // With the sound off, a crossed-out speaker shows beside the menu until it's back on. Tapping it does nothing.
+    const off = page.getByRole('img', { name: 'Sound is off' });
+    await page.getByRole('menuitem', { name: 'Mute sound' }).click();
+    await expect(off).toBeVisible();
+    await expect(page.locator('.ld-tools button')).toHaveCount(1);
+    await (await draftTool(page, 'Turn on sound')).click();
+    await expect(off).toHaveCount(0);
 });
