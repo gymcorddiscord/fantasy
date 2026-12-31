@@ -2,15 +2,15 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-import { canAnnounce, fetchLeagueDiscord, useDiscordPosting } from '../lib/discord';
+import { canAnnounce, fetchLeagueDiscord, needsPost, useDiscordPosting } from '../lib/discord';
 import { useSeason } from '../lib/SeasonContext';
 import { fetchLeagueTeams } from '../lib/standings';
 import { AnnounceCard, useAnnounceCardClosed } from './AnnounceCard';
 import { DeleteLeagueDialog } from './DeleteLeague';
 import { useToast } from './Toast';
 
-/** On the league's front page until the host posts it or closes it. Only for leagues that draft on the site. */
-export function AnnounceReminder({ membership }: { membership: LeagueMembership }) {
+/** On the league's front page until the host posts it, closes it, or the league is full or has drafted. `drafted`: the host has a roster, which is how we know in a league that drafts elsewhere. */
+export function AnnounceReminder({ membership, drafted = false }: { membership: LeagueMembership; drafted?: boolean }) {
     const { league } = membership;
     const { user } = useAuth();
     const season = useSeason();
@@ -20,13 +20,13 @@ export function AnnounceReminder({ membership }: { membership: LeagueMembership 
     const [deleting, setDeleting] = useState(false);
     const [notPosted, setNotPosted] = useState(false);
     const [closed, close] = useAnnounceCardClosed(league.id);
-    const mayAsk = discordOn && !closed && user?.id === league.commissionerId && league.draftStyle !== 'previously_drafted' && canAnnounce(league, season.now);
+    const mayAsk = discordOn && !closed && user?.id === league.commissionerId && !(league.draftStyle === 'previously_drafted' && drafted) && canAnnounce(league, season.now);
 
     useEffect(() => {
         if (!mayAsk) return;
         let gone = false;
         Promise.all([fetchLeagueDiscord(league.id), fetchLeagueTeams(league.id)])
-            .then(([post, teams]) => !gone && setNotPosted(!post?.wasPosted && (league.maxTeams == null || teams.length < league.maxTeams)))
+            .then(([post, teams]) => !gone && setNotPosted(needsPost(league, post, teams.length)))
             .catch(() => {});
         return () => {
             gone = true;

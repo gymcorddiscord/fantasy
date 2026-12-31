@@ -360,7 +360,7 @@ export function ViewLeague() {
                     </aside>
                 )}
 
-                {!(liveDraft && draftPending) && <AnnounceReminder membership={membership} />}
+                {!(liveDraft && draftPending) && <AnnounceReminder membership={membership} drafted={rosterRows.length > 0} />}
                 {draftPending && !liveDraft && membership.isPlaying && (
                     <aside className="draft-side" aria-label="Draft time">
                         <p className="draft-side__kind">Autodraft{league.autodraftStartAt && new Date(league.autodraftStartAt) > season.now ? ' in' : ''}</p>

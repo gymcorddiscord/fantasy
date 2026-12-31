@@ -43,6 +43,7 @@
 @media (max-width: 760px) {
     /* Scoring potential sits close to the roster it's about. */
     .roster-page.roster-page--ready { gap: 8px; }
+    .roster-page.roster-page--ready > .ac { margin-bottom: 12px; }
     .roster-page--ready .dl-remove svg { width: var(--x-remove, 22px); height: var(--x-remove, 22px); }
     /* As wide as it can be with vault starting right under the name. */
     .roster-page--ready .dls { --ev-gap: clamp(8px, calc((100vw - 158px - 4 * var(--ev)) / 3), 38px); }

@@ -1,16 +1,16 @@
 import { SignInWithDiscordButton } from 'gymcord-design-system';
 import { useState } from 'react';
 import { DISCORD_CHANNEL } from '../lib/discord';
-import { markTipSeen, tipSeen, tipSeenAnywhere } from '../lib/seenTips';
+import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { ThinCloseIcon } from './RowIcons';
 
-/** Closing the card once closes it for good: on every page, and in every league they host now or later. A league that has all its players never shows it. */
+/** Closing the card closes it for good in that league, on every page. The host's other leagues still show it. A league that has all its players never does. */
 export function useAnnounceCardClosed(leagueId: number | undefined): [boolean, () => void] {
     const [, redraw] = useState(0);
     return [
-        tipSeenAnywhere('announce-card') || (leagueId !== undefined && tipSeen(`has-players:${leagueId}`)),
+        leagueId !== undefined && (tipSeen(`announce-card:${leagueId}`) || tipSeen(`has-players:${leagueId}`)),
         () => {
-            markTipSeen('announce-card');
+            if (leagueId !== undefined) markTipSeen(`announce-card:${leagueId}`);
             redraw((n) => n + 1);
         }
     ];
