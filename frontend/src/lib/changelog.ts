@@ -40,6 +40,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.321', date: '2026-12-31', changes: [
         'In slow drafts, the bot\u2019s messages say which school each picked gymnast is from.'
     ] },
+    { version: 'v0.3.320', date: '2026-12-31', changes: [
+        'The switch that spins or picks for you now explains that it works as soon as your turn starts, not when your time runs out.',
+        'The wheel no longer says where you let go and how far luck moved it.'
+    ] },
     { version: 'v0.3.318', date: '2026-12-31', fixes: [
         'A tab left open while the site was updated could show \u201cThis page didn\u2019t load\u201d. It now gets the new version by itself.'
     ] },
