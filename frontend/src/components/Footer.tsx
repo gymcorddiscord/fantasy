@@ -1,6 +1,6 @@
 import { ComponentType, MouseEvent, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { AnalyticsIcon, DownloadSimpleIcon, InfoIcon, LockIcon, TrophyIcon } from 'gymcord-design-system';
+import { AnalyticsIcon, DownloadSimpleIcon, InfoIcon, InjuryIcon, LockIcon, TrophyIcon } from 'gymcord-design-system';
 import { CURRENT_VERSION } from '../lib/changelog';
 import { isInstalled } from '../lib/homeScreen';
 import { useAuth } from '../lib/AuthContext';
@@ -61,7 +61,7 @@ export function Footer() {
         else opening.current = true;
     }
     const resources: FooterLink[] = [
-        ...(user ? [{ label: 'Gymnast stats', href: '#/gymnasts', icon: AnalyticsIcon }] : []),
+        ...(user ? [{ label: 'Gymnast stats', href: '#/gymnasts', icon: AnalyticsIcon }, { label: 'Injuries', href: '#/injuries', icon: InjuryIcon }] : []),
         ...(isInstalled() ? [] : [{ label: 'Add to your phone', href: '#/add-to-phone', icon: DownloadSimpleIcon }])
     ];
     const about: FooterLink[] = [

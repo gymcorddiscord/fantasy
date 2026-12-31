@@ -44,6 +44,10 @@ export const RELEASES: Release[] = [
         'The switch that spins or picks for you now explains that it works as soon as your turn starts, not when your time runs out.',
         'The wheel no longer says where you let go and how far luck moved it.'
     ] },
+    { version: 'v0.3.319', date: '2026-12-31', changes: [
+        'New Injuries page: everyone who\u2019s injured, what it is, and when it was last reported. Find it at the bottom of any page.',
+        'If an injury is wrong or out of date, select Report next to it to let the people who run the site know.'
+    ] },
     { version: 'v0.3.318', date: '2026-12-31', fixes: [
         'A tab left open while the site was updated could show \u201cThis page didn\u2019t load\u201d. It now gets the new version by itself.'
     ] },
