@@ -1,6 +1,9 @@
-import { Component, ComponentType, lazy, ReactNode } from 'react';
-import { getFreshPage } from './freshPage';
+import { Component, ComponentType, createElement, lazy, ReactNode } from 'react';
+import { getFreshPage, isFreshPage } from './freshPage';
 import { reportCrash } from './reportCrash';
+
+// React keeps a failed download as failed for good. These start each failed page over.
+const startOver = new Set<() => void>();
 
 /**
  * A page whose code downloads the first time it's needed, so opening the site
@@ -8,20 +11,25 @@ import { reportCrash } from './reportCrash';
  *
  * Each release renames the page files. A tab left open across a release asks
  * for a file that is gone, so the first failure gets a fresh page once to pick
- * up the new version. A second failure in a row (offline, say) is reported.
+ * up the new version. A second failure within minutes (offline, say) is reported.
  */
 export function lazyPage<K extends string, P = object>(load: () => Promise<Record<K, ComponentType<NoInfer<P>>>>, name: K) {
     const get = () => load().then((m) => ({ default: m[name] }));
-    const Page = lazy(async () => {
-        try {
-            return await get();
-        } catch (e) {
-            // Noted on the history entry when the fresh page starts (tidyFreshPage).
-            if (window.history.state?.reloadedForUpdate || !navigator.onLine) throw e;
-            getFreshPage();
-            return new Promise<never>(() => {}); // keep the loader up until the reload
-        }
-    });
+    const make = () =>
+        lazy(async () => {
+            try {
+                return await get();
+            } catch (e) {
+                if (isFreshPage() || !navigator.onLine) {
+                    startOver.add(() => (Current = make()));
+                    throw e;
+                }
+                getFreshPage();
+                return new Promise<never>(() => {}); // keep the loader up until the reload
+            }
+        });
+    let Current = make();
+    const Page = (props: P) => createElement(Current as ComponentType<any>, props as object);
     return Object.assign(Page, { preload: () => void get().catch(() => {}) });
 }
 
@@ -47,9 +55,12 @@ export class PageErrorBoundary extends Component<{ path: string; children: React
         reportCrash(error);
     }
 
-    // Going to another page clears the message.
+    // Going to another page clears the message, and lets the failed one try again.
     componentDidUpdate(prev: { path: string }) {
-        if (this.state.failed && prev.path !== this.props.path) this.setState({ failed: false });
+        if (!this.state.failed || prev.path === this.props.path) return;
+        startOver.forEach((again) => again());
+        startOver.clear();
+        this.setState({ failed: false });
     }
 
     render() {

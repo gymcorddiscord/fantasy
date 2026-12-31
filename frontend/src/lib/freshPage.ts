@@ -4,6 +4,8 @@
  * index.html does the same if the site can't start at all.
  */
 const FRESH = 'fresh';
+// How long a new copy counts as new. After that a missing file means another release, so it's worth trying again.
+const NEW_FOR_MS = 5 * 60 * 1000;
 
 export function getFreshPage() {
     const url = new URL(window.location.href);
@@ -16,5 +18,14 @@ export function tidyFreshPage() {
     const url = new URL(window.location.href);
     if (!url.searchParams.has(FRESH)) return;
     url.searchParams.delete(FRESH);
-    window.history.replaceState({ ...window.history.state, reloadedForUpdate: true }, '', url.href);
+    window.history.replaceState({ ...window.history.state, freshAt: Date.now() }, '', url.href);
+}
+
+/**
+ * Whether this page was already fetched anew a moment ago, so doing it again won't help.
+ * The note stays with the tab, even when a phone closes it and opens its old copy hours later. That's why it's a time.
+ */
+export function isFreshPage() {
+    const age = Date.now() - (window.history.state?.freshAt ?? 0);
+    return age >= 0 && age < NEW_FOR_MS;
 }
