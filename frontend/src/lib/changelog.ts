@@ -37,6 +37,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.311', date: '2026-12-31', designFixes: [
+        'At the top of League info, the league\u2019s icon lines up with its name, and no line starts with a dot.',
+        'The links there to your league\u2019s channel and Google Sheet look like buttons now.'
+    ] },
     { version: 'v0.3.310', date: '2026-12-31', fixes: [
         '\u201cLooking for players?\u201d no longer shows in a league for one player when its host isn\u2019t playing.'
     ] },

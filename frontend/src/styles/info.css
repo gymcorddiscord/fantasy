@@ -1,7 +1,7 @@
 .li { display: flex; flex-direction: column; gap: 20px; }
-.li-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.li-head { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
 .li-head__text { flex: 1; min-width: 0; }
-.li-title { margin: 0; font-size: 1.6rem; font-weight: 800; }
+.li-title { margin: 0; font-size: 1.6rem; font-weight: 800; line-height: 1.25; }
 .li-meta { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; }
 
 /* The three numbers that define a league, read like a scoreboard. */
@@ -67,6 +67,8 @@
 
 /* Discord post and league channel */
 .li-discord { display: flex; flex-wrap: wrap; gap: 8px; }
+/* On phones the host's Edit button is right above these, so all the buttons sit 8px apart, like one group. */
+@media (max-width: 760px) { .li-head:has(> .gds-button) + .li-discord:not(:has(.ac)) { margin-top: -12px; } }
 
 /* League host: manage a team, delete the league */
 .li-manage { margin-left: auto; flex: none; min-height: 36px; padding: 0 14px; border: 1px solid var(--border-default); border-radius: var(--radius-pill); background: none; color: var(--text-primary); font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
