@@ -1354,8 +1354,10 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     if (isHost && !prep && (n > 0 ? lastWheel : wheel) !== 'gymnast') control.push({ label: 'Undo last pick', icon: <DraftIcon name="undo" size={18} />, disabled: busy || n === 0, onSelect: () => askFirst({ kind: 'undo' }) });
     const tools = phone ? [...control, ...extras] : [...extras, ...control];
 
+    /** A league with any wheel, for gymnasts, schools or themes. On phones its room has no site header, so the Spin button fits on the screen. */
+    const spins = Boolean(s.wheel || s.themesSpun || s.themesOwn);
     return (
-        <main className={`page ld ld--room${selected || ask ? ' ld--picking' : ''}`}>
+        <main className={`page ld ld--room${spins ? ' ld--spins' : ''}${selected || ask ? ' ld--picking' : ''}`}>
             <div className="ld-bar">
                 {back}
                 <div className="ld-tools">
@@ -1723,7 +1725,8 @@ export function TurnClock({ endsAt, pausedMs, seconds, mine, slow = false }: { e
         return (
             <div className="ld-clock ld-clock--slow" role="timer">
                 <span>{turnLeft(left)}<span className="sr-only"> left</span></span>
-                {endsAt != null && <small>until {turnEnds(endsAt)}</small>}
+                {/* Its line stays while you hold the wheel's button and the clock waits, so the time doesn't move. */}
+                {(endsAt != null || mine) && <small>{endsAt != null ? `until ${turnEnds(endsAt)}` : '\u00a0'}</small>}
             </div>
         );
     }

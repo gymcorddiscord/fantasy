@@ -302,6 +302,11 @@
 .app-shell:has(.ld-pickbar) .site-footer__feedback { display: none; }
 
 @media (max-width: 760px) {
+    /* Leagues with a wheel: the room for the wheel and its button. The way out is the league's name on top. Only the bar goes, so open pop-ups stay. */
+    .app-shell:has(> .ld--spins) .app-header--authed > .gds-app-header { display: none; }
+    .ld--spins .ld-back { min-height: 44px; line-height: 44px; }
+    /* Always on its own line. Beside the round, once the clock is gone, it would move the wheel up in the middle of a spin. */
+    .ld--spins .ld-top__ends { flex-basis: 100%; }
     .page.ld { padding: 12px 12px 24px; gap: 10px; }
     .page.ld--picking { padding-bottom: 190px; }
     .ld-lobby { grid-template-columns: minmax(0, 1fr); }

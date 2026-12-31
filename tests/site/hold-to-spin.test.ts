@@ -46,12 +46,16 @@ test('holding turns the wheel, letting go sends it off, and it stops where the d
     expect(await problems(hana, 'Holding the wheel')).toEqual([]);
     await hana.mouse.up();
     await state(hana, 'turning');
+    // The line around the button, which showed how long it was held, is gone.
+    expect(await button(hana).locator('i').evaluate((e) => getComputedStyle(e).getPropertyValue('--held'))).toBe('0%');
     await expect(wheel(jo)).toBeVisible();
     const [saved] = await spins(db, league);
     expect(saved.hold).toBeGreaterThan(1000);
     expect(saved.hold).toBeLessThan(6000);
     await expect(top(hana).getByText(/^You spun /)).toHaveCount(0); // not before it stops
     await state(hana, 'landed', 15_000);
+    // No words on the button then, only for screen readers.
+    await expect(button(hana).locator('span')).toHaveClass('sr-only');
     await expect(top(hana).getByText(`You spun ${saved.short_name}`)).toBeVisible();
     // Where they let go, and what luck did to it, only confused people.
     await expect(wheel(hana).locator('.sw__say')).toBeEmpty();

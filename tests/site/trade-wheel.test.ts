@@ -29,6 +29,7 @@ test.describe('during the season', () => {
         const button = wheel(page).locator('.sw__spin');
         await expect(button).toBeInViewport({ ratio: 0.98 });
         await expect(wheel(page).locator('canvas')).toBeInViewport({ ratio: 0.98 });
+        await shot(page, '0-wheel');
         const box = (await button.boundingBox())!;
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
         await page.mouse.down();
