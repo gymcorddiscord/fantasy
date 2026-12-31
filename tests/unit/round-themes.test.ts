@@ -181,7 +181,7 @@ describe('the bot', () => {
             } as unknown as LeagueState;
             return [announcement(state, '', null), rulesMessage(state, '')].map((m: any) => {
                 for (const f of m.embeds[0].fields) expect(f.value.length).toBeLessThanOrEqual(1024);
-                return m.embeds[0].fields.find((f: any) => f.name.endsWith('Draft')).value as string;
+                return m.embeds[0].fields.filter((f: any) => /Draft$|Wheel|Theme/.test(f.name)).map((f: any) => f.value).join('\n') as string;
             });
         };
         for (const more of [{}, { draft_wheel: 'gymnast', wheel_ready_only: true }]) for (const text of draft(more)) expect(text).toContain('Theme rounds');

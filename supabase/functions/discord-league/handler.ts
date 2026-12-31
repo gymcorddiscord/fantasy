@@ -465,11 +465,9 @@ export function makeHandler(cfg: Config) {
         for (const id of (await rpc('discord_overdue', {})) ?? []) await sync(id).catch((e) => console.warn(`League ${id}: couldn't tidy up.`, String(e)));
     }
 
-    /** Channels with no pinned rules yet, or whose rules are marked to be written again (rules_text set to null). A few at a time. */
+    /** Channels with no pinned rules yet, with rules in older words, or whose draft has ended since they were written. The database says which, a few at a time. */
     async function pinMissingRules(): Promise<void> {
-        const r = await fetch(`${cfg.supabaseUrl}/rest/v1/league_discord?select=league_id&channel_id=not.is.null&rules_text=is.null&order=league_id&limit=10`, { headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` } });
-        if (!r.ok) throw new Error(`league_discord: ${await r.text()}`);
-        for (const { league_id } of await r.json()) await sync(league_id).catch((e) => console.warn(`League ${league_id}: couldn't update its channel.`, String(e)));
+        for (const id of (await rpc('pinned_rules_due', {})) ?? []) await sync(id).catch((e) => console.warn(`League ${id}: couldn't update its channel.`, String(e)));
     }
 
     // The health check needs no login, so repeat calls share one answer instead of asking Discord every time.

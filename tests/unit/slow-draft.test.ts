@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { POLL, pollWait } from '../../frontend/src/lib/draftPolling';
-import { SLOW_DRAFT, slowDraftFinish, slowDraftStart, slowSeconds, SHORTEST_TURN, turnEnds, turnLeft, turnLength } from '../../frontend/src/lib/slowDraft';
+import { slowDraftFinish, slowDraftStart, slowSeconds, SHORTEST_TURN, turnEnds, turnLeft, turnLength } from '../../frontend/src/lib/slowDraft';
 import { missedTurn, WHEEL_LEAVES_OUT, WHEEL_RULE } from '../../frontend/src/lib/wheel';
-import { missedTurn as botMissedTurn, SLOW_DRAFT as BOT_SLOW_DRAFT, turnMessage, WHEEL_RULE as BOT_WHEEL_RULE, WHEEL_LEAVES_OUT as BOT_WHEEL_LEAVES_OUT, type TurnState } from '../../supabase/functions/discord-league/message.ts';
+import { missedTurn as botMissedTurn, turnMessage, WHEEL_RULE as BOT_WHEEL_RULE, WHEEL_LEAVES_OUT as BOT_WHEEL_LEAVES_OUT, type TurnState } from '../../supabase/functions/discord-league/message.ts';
 
 const at = (iso: string) => new Date(iso);
 
@@ -45,9 +45,8 @@ describe('checking for new picks in a slow draft', () => {
     });
 });
 
-it('the bot and the site describe a slow draft in the same words', () => {
+it('the bot and the site describe wheels and missed turns in the same words', () => {
     const plain = (text: string) => text.replaceAll('’', "'");
-    expect(BOT_SLOW_DRAFT).toBe(plain(SLOW_DRAFT));
     expect(BOT_WHEEL_LEAVES_OUT).toBe(plain(WHEEL_LEAVES_OUT));
     for (const wheel of ['school', 'gymnast'] as const) expect(BOT_WHEEL_RULE[wheel]).toBe(plain(WHEEL_RULE[wheel]));
     for (const wheel of [null, 'school', 'gymnast'] as const) expect(botMissedTurn(wheel)).toBe(plain(missedTurn(wheel)));

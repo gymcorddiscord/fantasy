@@ -108,6 +108,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.318', date: '2026-12-31', fixes: [
         'A tab left open while the site was updated could show \u201cThis page didn\u2019t load\u201d. It now gets the new version by itself.'
     ] },
+    { version: 'v0.3.314', date: '2026-12-31', changes: [
+        'League posts in #fantasy say how many players have joined, how long a live draft usually takes, and which week doesn\u2019t count.',
+        'The pinned rules in your league\u2019s Discord channel say when lineups lock, who hosts, how gymnasts score and who gets the first trade.',
+        'When the draft ends, the pinned rules drop the steps for drafting and keep what still matters for trades.'
+    ] },
     { version: 'v0.3.313', date: '2026-12-31', changes: [
         'When you create a league, the name that\u2019s filled in now says what kind of draft it is, like \u201cThemed Wheelie\u201d. If another league has that name, it gets a number. Tap Another idea for more names, or type your own.'
     ] },

@@ -26,7 +26,7 @@ export type PostedLeague = Pick<
     League,
     | 'name' | 'themeText' | 'draftStyle' | 'draftOrder' | 'randomDraftOrder' | 'poolLimit' | 'autodraftStartAt' | 'rosterSize' | 'upCount' | 'countScore' | 'tradeMode' | 'waiverProcessDay'
     | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'slowSeconds' | 'startWhenFull' | 'draftWheel' | 'wheelReadyOnly' | 'everyTeam' | 'roundThemes' | 'themesSpun' | 'themesOwn' | 'aliasMode'
-> & Partial<Pick<League, 'tradeWheel'>>;
+> & Partial<Pick<League, 'tradeWheel' | 'practiceAndDrop' | 'firstWeek' | 'removeInactive'>>;
 
 /** The post exactly as the bot would write it: both use the same file, so the preview can't drift from the real thing. */
 export function previewPost(league: PostedLeague, teams: number, hostName: string, post: PostDetails) {
@@ -66,7 +66,10 @@ export function previewPost(league: PostedLeague, teams: number, hostName: strin
             round_themes: league.roundThemes,
             themes_spun: league.themesSpun,
             trade_wheel: league.tradeWheel,
-            themes_own: league.themesOwn
+            themes_own: league.themesOwn,
+            practice_and_drop: league.practiceAndDrop,
+            first_week: league.firstWeek,
+            remove_inactive: league.removeInactive
         },
         slow: league.slowDraft && (league.autodraftStartAt || league.startWhenFull) ? slowPlan(league.autodraftStartAt ? new Date(league.autodraftStartAt) : now(), league.rosterSize * post.maxTeams, league.slowSeconds) : null,
         host_name: hostName,
