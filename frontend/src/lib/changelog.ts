@@ -106,6 +106,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.330', date: '2026-12-31', changes: [
+        'In wheelie drafts, the Spin button is back in the middle of the wheel, on the left.',
+        'On phones, the wheel is bigger and you can see it and the button without scrolling. The bar at the top of the site is hidden there. Tap your league\u2019s name to leave the draft room.'
+    ] },
     { version: 'v0.3.329', date: '2026-12-31', fixes: [
         'In drafts with a lot of themes, you can now scroll to the end of the list. The bottom was cut off.'
     ] },

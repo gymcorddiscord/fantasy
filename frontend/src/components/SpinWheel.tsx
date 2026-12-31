@@ -43,6 +43,7 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
     const canvas = useRef<HTMLCanvasElement>(null);
     const bar = useRef<HTMLElement>(null);
     const button = useRef<HTMLButtonElement>(null);
+    const middle = useRef<HTMLElement>(null);
     const hint = useId();
     const wheel = useRef<WheelCanvas | null>(null);
     /** 'asking' is pressed, before the database has said what's on the wheel. 'gone' is let go, before it has said where it lands. */
@@ -59,7 +60,10 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
     const landed = show?.landed ? won : undefined;
 
     useLayoutEffect(() => {
-        const w = new WheelCanvas(canvas.current!);
+        const w = new WheelCanvas(canvas.current!, () => {
+            const hub = button.current ?? middle.current;
+            return hub ? hub.offsetLeft + hub.offsetWidth : 0;
+        });
         wheel.current = w;
         return () => {
             w.stop();
@@ -162,19 +166,8 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
         <section className="sw" aria-label="Wheel" data-state={state} hidden={items.length === 0 && !show}>
             <div className="sw__box">
                 <canvas ref={canvas} role="img" aria-label={`Wheel with ${items.length} ${items.length === 1 ? kind.slice(0, -1) : kind}`} />
-            </div>
-            {onHold && (
-                <>
-                    <p className="sw__say" id={hint}>
-                        {/* Empty once it turns, and it keeps its space so the button stays put. */}
-                        {state === 'landed' || state === 'turning' || state === 'gone'
-                            ? ''
-                            : state === 'holding' && less
-                              ? 'The wheel won’t move, but your timing counts.'
-                              : state === 'holding'
-                                ? 'It speeds up as you hold. At 8 seconds it lets go.'
-                                : 'Your timing picks a spot. Then luck can move it.'}
-                    </p>
+                {/* The middle of the wheel. On someone else's turn it's there without anything to press, so the names never move over. */}
+                {onHold ? (
                     <button
                         ref={button}
                         type="button"
@@ -215,22 +208,37 @@ export function SpinWheel({ items, itemOf, kind, show, busy, onHold, onLetGo, on
                         }}
                     >
                         <i ref={bar} aria-hidden="true" />
-                        <span>{state === 'holding' || state === 'asking' ? 'Let go to spin' : state === 'idle' ? 'Hold to spin' : landed ? 'Landed' : 'Spinning'}</span>
+                        {/* Once it stops, the name lit up beside it says enough. A button still needs a name for screen readers. */}
+                        <span className={landed ? 'sr-only' : undefined}>{state === 'holding' || state === 'asking' ? 'Let go to spin' : state === 'idle' ? 'Hold to spin' : landed ? 'Landed' : 'Spinning'}</span>
                     </button>
-                </>
-            )}
-                <label className="sw__less">
-                    <input
-                        type="checkbox"
-                        checked={less}
-                        onChange={(e) => {
-                            saveStill(e.target.checked);
-                            setLess(e.target.checked);
+                ) : (
+                    <i ref={middle} className="sw__hub" aria-hidden="true" />
+                )}
+            </div>
+            <label className="sw__less">
+                <input
+                    type="checkbox"
+                    checked={less}
+                    onChange={(e) => {
+                        saveStill(e.target.checked);
+                        setLess(e.target.checked);
                         if (e.target.checked) wheel.current?.settle();
-                        }}
-                    />
-                    Less motion
-                </label>
+                    }}
+                />
+                Less motion
+            </label>
+            {onHold && (
+                <p className="sw__say" id={hint}>
+                    {/* Empty once it turns, and it keeps its space so nothing below it moves. */}
+                    {state === 'landed' || state === 'turning' || state === 'gone'
+                        ? ''
+                        : state === 'holding' && less
+                          ? 'The wheel won’t move, but your timing counts.'
+                          : state === 'holding'
+                            ? 'It speeds up as you hold. At 8 seconds it lets go.'
+                            : 'Your timing picks a spot. Then luck can move it.'}
+                </p>
+            )}
             <p className="sr-only" role="status">
                 {landed ? `The wheel landed on ${landed.label}.` : ''}
             </p>
@@ -318,7 +326,7 @@ class WheelCanvas {
     private size: ResizeObserver;
     private look: MutationObserver;
 
-    constructor(private cv: HTMLCanvasElement) {
+    constructor(private cv: HTMLCanvasElement, /** Where the button in the middle ends, in pixels from the left. Names stay clear of it. */ private hub: () => number) {
         this.cx = cv.getContext('2d');
         this.colors();
         this.size = new ResizeObserver(() => this.paint());
@@ -476,12 +484,17 @@ class WheelCanvas {
         cx.scale(k, k);
         const logo = x.team && this.logo(x.team);
         if (logo) cx.drawImage(logo, NAME_W - 28, NAME_H / 2 - 13, 26, 26);
-        cx.font = `${won ? 700 : 400} 15px ${getComputedStyle(document.body).fontFamily}`;
+        const font = (px: number) => (cx.font = `${won ? 700 : 400} ${px}px ${getComputedStyle(document.body).fontFamily}`);
         cx.textAlign = 'right';
         cx.textBaseline = 'middle';
         const right = x.team ? NAME_W - 38 : NAME_W - 10;
         let text = x.label;
-        while (text.length > 4 && cx.measureText(text).width > right - 28) text = `${text.replace(/…$/, '').slice(0, -1).trimEnd()}…`;
+        const room = right - Math.max(28, this.clear);
+        // A long name gets a little smaller first, and is only cut if that isn't enough.
+        let px = 15;
+        font(px);
+        while (px > 12 && cx.measureText(text).width > room) font(--px);
+        while (text.length > 4 && cx.measureText(text).width > room) text = `${text.replace(/…$/, '').slice(0, -1).trimEnd()}…`;
         if (won) {
             cx.lineWidth = 4;
             cx.lineJoin = 'round';
@@ -494,6 +507,8 @@ class WheelCanvas {
         return c;
     }
     private scale = 0;
+    /** Where names have to end on the left, in a name's own units. */
+    private clear = 0;
     /** `speed` is in places a second. */
     private paint(speed = 0) {
         const { cv, cx, col, ring, pos, done, rim } = this;
@@ -509,6 +524,11 @@ class WheelCanvas {
         const k = w / W;
         if (k !== this.scale) {
             this.scale = k;
+            this.names.clear();
+        }
+        const clear = (this.hub() * W) / width + 6 - (EDGE - 12 - NAME_W);
+        if (clear !== this.clear) {
+            this.clear = clear;
             this.names.clear();
         }
         const mid = Math.round(pos);
