@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { poolLabel } from '../../frontend/src/lib/draftPool';
 import { announcement, type LeagueState } from '../../supabase/functions/discord-league/message';
 
 const post = (pool_limit: string | null) =>
@@ -26,6 +27,19 @@ it('the Discord post says every kind of draft limit', () => {
         "The host's own list of 3 gymnasts. One gymnast per school on each team.",
         "SEC only. Leftover league: players can only draft from gymnasts they don't already have in other Gymcord Fantasy teams."
     ]);
+});
+
+it('says every type of gymnast in the pool, like the site does', () => {
+    const limits = ['any:class:5TH,transfers', 'any:events:4,elite,abroad', 'any:transfers+conference:SEC', 'any:freshmen,abroad+conference:SEC+school:Utah+leftovers', 'any:freshmen,transfers+division:I+conference:ACC+school:Utah+school:LSU+one_per_school'];
+    expect(limits.map(line)).toEqual([
+        '5th years and transfers only.',
+        'All-arounders, former elites and international gymnasts only.',
+        'SEC transfers only.',
+        "Only SEC or Utah gymnasts who are freshmen or international. Leftover league: players can only draft from gymnasts they don't already have in other Gymcord Fantasy teams.",
+        'Only gymnasts from Division I, ACC, Utah and LSU who are freshmen or transfers. One gymnast per school on each team.'
+    ]);
+    for (const limit of limits.slice(0, 3)) expect(line(limit)).toBe(`${poolLabel(limit)}.`);
+    expect(line('any:freshmen,transfers+conference:SEC')).toBe(`${poolLabel('any:freshmen,transfers+conference:SEC')}.`);
 });
 
 it('names the schools a host picked, and stays under what Discord allows', () => {

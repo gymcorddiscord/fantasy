@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
-import { finish, pickDraft, toPage } from './wizard';
+import { categories, finish, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 const LABEL = 'Teams in the league';
@@ -107,7 +107,7 @@ test('a small draft pool makes room for fewer teams in a new league', async ({ v
     const wizard = await toFormatStep(page);
     await wizard.getByRole('button', { name: /Back/ }).click();
     await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
+    await categories(wizard, { Type: ['Freshmen'] });
     await expect(wizard.getByText('75 freshmen, enough for 3 teams of 20.')).toBeVisible();
     await toPage(wizard, 'Check your league');
     await expect(wizard.getByText('Solo, up to 3 teams')).toBeVisible();

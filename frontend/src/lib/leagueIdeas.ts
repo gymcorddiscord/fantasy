@@ -1,5 +1,6 @@
 import { PoolLimit, partsOf, poolLabel, schoolName } from './draftPool';
 import type { LeagueFormat } from './groups';
+import { kindName } from './kinds';
 import { nameFits } from './names';
 
 const FORMAT_WORD: Record<LeagueFormat, string> = { solo: '', versus: 'Versus', duel: 'Duel' };
@@ -28,6 +29,9 @@ function schoolWords(schools: string[]): string {
     return schools.map((x) => (x.startsWith('division:') ? `D${x.length - 'division:'.length}` : schoolName(x))).join(divisions ? '/' : ' + ');
 }
 
+/** The types the same way: "Freshmen", "5th Years + Transfers", or '' when there are too many to name. */
+const typeWords = (kinds: string[]) => (kinds.length > 2 ? '' : kinds.map((k) => kindName(k).replace(/(^| )[a-z]/g, (c) => c.toUpperCase())).join(' + '));
+
 /**
  * Names for a new league. The first says what kind of draft it has: "Themed Wheelie", or "Themed Wheelie 2" when that's taken.
  * The rest play with the same rules, for "Another idea". `used` are the names of all leagues.
@@ -44,9 +48,9 @@ export function nameIdeas(plan: LeaguePlan, used: string[] = []): string[] {
     const words = {
         hard: hardMode ? 'Hard Mode' : '',
         themed: themed ? 'Themed' : '',
-        freshmen: p.freshmen ? 'Freshmen' : '',
+        types: typeWords(p.kinds),
         quick: quick ? 'Quickly Slow' : '',
-        schools: schools || (mega ? 'Mega Conference' : p.only || p.schools.length > 2 ? 'Handpicked' : ''),
+        schools: schools || (mega ? 'Mega Conference' : p.only || p.schools.length > 2 || p.kinds.length > 2 ? 'Handpicked' : ''),
         leftover: p.leftovers ? 'Leftover' : '',
         onePerSchool: p.onePerSchool ? 'One and Done' : '',
         each: oneOfEach ? 'One of Each' : '',
@@ -70,7 +74,7 @@ export function nameIdeas(plan: LeaguePlan, used: string[] = []): string[] {
         { onePerSchool: '' },
         { leftover: '' },
         { schools: '' },
-        { freshmen: '' },
+        { types: '' },
         { quick: '' }
     ];
     const taken = new Set(used.map(key));

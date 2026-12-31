@@ -6,6 +6,7 @@
 import type { LeagueFormat, PlacedBy } from './groups';
 import { supabase } from './supabase';
 import type { Round } from './roundThemes';
+import { factsFor } from './kinds';
 import type { Wheel } from './wheel';
 import { Category, MetricSet } from './scoreMetrics';
 import { rankBySearch } from './search';
@@ -366,7 +367,13 @@ async function withInviteCodes(rows: any[]): Promise<LeagueMembership[]> {
         const { data } = await supabase.rpc('my_invite_codes');
         for (const c of data ?? []) inviteCodes.set(c.league_id, c.join_code);
     }
-    return rows.map(toMembership);
+    return Promise.all(rows.map(readMembership));
+}
+
+/** toMembership, once the league's draft pool can be worked out. */
+async function readMembership(row: any): Promise<LeagueMembership> {
+    await factsFor([row.leagues.pool_limit]);
+    return toMembership(row);
 }
 
 function toMembership(row: any): LeagueMembership {
@@ -766,13 +773,14 @@ export const api = {
             return { league, membership: existing, pickSecondsSaved };
         }
 
-        return { league, membership: toMembership(memberRow), pickSecondsSaved };
+        return { league, membership: await readMembership(memberRow), pickSecondsSaved };
     },
 
     /** The league an invite leads to. `partner` is the team that sent it, when it's a partner link in a Duel league. */
     getLeagueByCode: async (code: string): Promise<InvitedLeague | null> => {
         const { data, error } = await supabase.rpc('league_by_code', { p_code: code });
         if (error) throw error;
+        await factsFor([data?.pool_limit]);
         return data ? { ...toLeague(data), partner: data.partner ?? null } : null;
     },
 
@@ -815,7 +823,7 @@ export const api = {
             if (error.message.includes('Your team was removed') || error.message.includes('You left this league')) throw new JoinLeagueError('removed', error.message);
             throw error;
         }
-        return toMembership(data);
+        return readMembership(data);
     },
 
     // Single-membership lookup for the current user in a league, independent
@@ -861,7 +869,7 @@ export const api = {
             }
             throw error;
         }
-        return toMembership(data);
+        return readMembership(data);
     },
 
     // Deletes the membership; roster_gymnasts rows for this team cascade-delete

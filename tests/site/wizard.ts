@@ -25,6 +25,20 @@ export async function toPage(wizard: Locator, title: string | RegExp, { league =
     throw new Error(`No page called ${title}`);
 }
 
+/** Ticks (or unticks) categories of "Only certain gymnasts", like { Type: ['Freshmen'] }, and goes back to the form. */
+export async function categories(form: Locator, picks: Record<string, string[]>, on = true) {
+    const page = form.page().locator('.pp');
+    const radio = form.getByRole('radio', { name: /^Only certain gymnasts/ });
+    if (await radio.isChecked()) await form.locator('.pl__part').filter({ has: form.page().getByRole('radio', { name: /^Only certain gymnasts/ }) }).getByRole('button').click();
+    else await radio.check();
+    for (const [tab, names] of Object.entries(picks)) {
+        await page.getByRole('tab', { name: tab }).click();
+        for (const name of names) await page.getByLabel(name, { exact: true }).setChecked(on);
+    }
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page).toHaveCount(0);
+}
+
 /** On the check page, says the host has all their players, so there's no post. The question is only there when leagues can be posted on Discord. */
 export async function ready(wizard: Locator) {
     const players = wizard.getByRole('button', { name: /^Players/ });

@@ -108,6 +108,10 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.318', date: '2026-12-31', fixes: [
         'A tab left open while the site was updated could show \u201cThis page didn\u2019t load\u201d. It now gets the new version by itself.'
     ] },
+    { version: 'v0.3.317', date: '2026-12-31', changes: [
+        'League hosts can mix types of gymnasts in the draft pool, like freshmen and sophomores, or 5th years and transfers. Open Who can be drafted, then Gymnasts, then Only certain gymnasts.',
+        'Types, divisions, conferences and schools are picked in the same place now. Pick transfers and the SEC to draft only SEC transfers.'
+    ] },
     { version: 'v0.3.316', date: '2026-12-31', changes: [
         'Leagues that are drafting right now come first in your list of leagues, under Draft in progress. They say when it\u2019s your turn.'
     ] },

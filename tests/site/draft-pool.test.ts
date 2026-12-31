@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
-import { finish, next, toPage } from './wizard';
+import { categories, finish, next, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -19,19 +19,19 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
     await expect(wizard.getByText(/enough for/)).toHaveCount(0);
     await shot('1-off');
     await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
+    await categories(wizard, { Type: ['Freshmen'] });
     await expect(wizard.getByText('75 freshmen, enough for 3 teams of 20.')).toBeVisible();
     await expect(wizard.getByRole('link', { name: 'Request it in feedback' })).toHaveAttribute('href', '#/feedback');
     await wizard.getByRole('link', { name: 'Request it in feedback' }).scrollIntoViewIfNeeded();
     await shot('2-freshmen');
 
     // Freshmen from one conference: too few, and it says how many are missing while the list is still open.
-    await wizard.getByRole('radio', { name: /^Only some schools/ }).check();
+    await wizard.getByRole('button', { name: 'Freshmen', exact: true }).click();
     // On phones it fills the screen, over the form.
     const schools = page.locator('.pp');
     await schools.getByRole('tab', { name: 'Conference' }).click();
     await schools.getByLabel('Conference 1', { exact: true }).check();
-    await expect(schools.getByRole('status').last()).toHaveText(/^\d+ freshmen, you need 40$/);
+    await expect(schools.getByRole('status').last()).toHaveText(/^Conference 1 gymnasts who are freshmen \d+ freshmen, you need 40$/);
     await shot('3-choose');
     await fitsAcross(page);
     await expect(wizard.getByRole('button', { name: /^Next/, includeHidden: true })).toBeDisabled();
@@ -45,7 +45,7 @@ test('a host limits the pool while creating a league', async ({ visit, db }, inf
     await schools.getByLabel('Division II', { exact: true }).uncheck();
     await schools.getByRole('button', { name: 'Done' }).click();
     await expect(schools).toHaveCount(0);
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).uncheck();
+    await categories(wizard, { Type: ['Freshmen'] }, false);
     await expect(wizard.getByText('90 gymnasts, enough for 4 teams of 20.')).toBeVisible();
     await shot('4-conference');
     await fitsAcross(page);
@@ -82,7 +82,7 @@ test('the host turns it on in League settings, and a player’s list follows', a
     const settings = page.getByRole('dialog');
     await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
     await settings.locator('summary', { hasText: 'Gymnasts' }).click();
-    await settings.getByRole('checkbox', { name: /^Freshmen only/ }).check();
+    await categories(settings, { Type: ['Freshmen'] });
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-5-settings.png` });
     await settings.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Freshmen only. Waivers and trades follow this too.')).toBeVisible();
@@ -140,7 +140,7 @@ test('combined limits read well everywhere, and turning them off clears them', a
     await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
     await settings.locator('summary', { hasText: 'Gymnasts' }).click();
     await settings.locator('summary', { hasText: 'Limits' }).click();
-    await settings.getByRole('radio', { name: /^Only some schools/ }).check();
+    await settings.getByRole('radio', { name: /^Only certain gymnasts/ }).check();
     const schools = page.locator('.pp');
     await schools.getByRole('tab', { name: 'Conference' }).click();
     await schools.getByLabel('Conference 2', { exact: true }).check();
@@ -220,15 +220,15 @@ test('a host picks schools, and players can see which', async ({ visit, db }, in
     const s = page.getByRole('dialog').first();
     await s.getByRole('tab', { name: 'Draft', exact: true }).click();
     await s.locator('summary', { hasText: 'Gymnasts' }).click();
-    await s.getByRole('radio', { name: /^Only some schools/ }).check();
+    await s.getByRole('radio', { name: /^Only certain gymnasts/ }).check();
     const schools = page.locator('.pp');
     // Leaving with nothing picked is no limit.
     await schools.getByRole('button', { name: 'Done' }).click();
-    await expect(s.getByRole('radio', { name: /^Only some schools/ })).not.toBeChecked();
-    await s.getByRole('radio', { name: /^Only some schools/ }).check();
+    await expect(s.getByRole('radio', { name: /^Only certain gymnasts/ })).not.toBeChecked();
+    await s.getByRole('radio', { name: /^Only certain gymnasts/ }).check();
     const search = schools.getByRole('searchbox');
-    // Divisions first, with nothing to search for.
-    await expect(schools.getByRole('checkbox')).toHaveCount(3);
+    // Types first, with nothing to search for.
+    await expect(schools.getByRole('checkbox')).toHaveCount(12);
     await expect(search).toHaveCount(0);
     await schools.getByRole('tab', { name: 'School' }).click();
     await expect(search).toHaveAttribute('placeholder', 'Search 10 schools');
@@ -265,7 +265,7 @@ test('a host picks schools, and players can see which', async ({ visit, db }, in
     // Off and on again: the picks are still there.
     await s.getByRole('radio', { name: 'Anyone' }).check();
     await expect(s.getByRole('button', { name: '5 schools' })).toHaveCount(0);
-    await s.getByRole('radio', { name: /^Only some schools/ }).check();
+    await s.getByRole('radio', { name: /^Only certain gymnasts/ }).check();
     await schools.getByRole('button', { name: 'Done' }).click();
     await expect(s.getByRole('button', { name: '5 schools' })).toBeVisible();
     await shot('schools-settings');
@@ -281,43 +281,94 @@ test('a host picks schools, and players can see which', async ({ visit, db }, in
     if (SHOTS) await late.screenshot({ path: `${SHOTS}/${info.project.name}-schools-which.png` });
 });
 
-test('some schools or a list, with freshmen only and one per school', async ({ visit, db }) => {
+test('several types at once: the counts, what they can’t go with, and who can be picked', async ({ visit, db }, info) => {
     const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'autodraft', autodraft_start_at: '2027-01-05T01:00:00Z', roster_size: 5, up_count: 3, count_score: 2 });
-    const page = await visit(`/leagues/${league.host.id}/info?settings=league`, league.host.player);
+    await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, 1, 1), ($1, 3, 2)', [league.host.id]);
+    // Gymnasts 1 and 2 have transferred. On this page only: other tests share the gymnasts.
+    const facts = { transfers: [1, 2], abroad: [], elite: [] };
+    const page = await visit(`/leagues/${league.host.id}/info`, league.host.player);
+    await page.route('**/rest/v1/rpc/theme_gymnasts', (r) => r.fulfill({ json: facts }));
+    await page.goto(`/fantasy/#/leagues/${league.host.id}/info?settings=league`);
     const s = page.getByRole('dialog').first();
     await s.getByRole('tab', { name: 'Draft', exact: true }).click();
     const row = s.locator('summary', { hasText: 'Gymnasts' });
     await row.click();
     await s.locator('summary', { hasText: 'Limits' }).click();
-    const [some, list, one] = [/^Only some schools/, /^Only gymnasts on my list/, /^Only one gymnast per school/].map((name) => s.getByRole('radio', { name }));
-    const freshmen = s.getByRole('checkbox', { name: /^Freshmen only/ });
-    await some.check();
-    const schools = page.locator('.pp');
-    await schools.getByRole('tab', { name: 'Conference' }).click();
-    await schools.getByLabel('Conference 1', { exact: true }).check();
-    await schools.getByRole('button', { name: 'Done' }).click();
-    await freshmen.check();
-    // One or the other, and each says why.
+    const [certain, list, one] = [/^Only certain gymnasts/, /^Only gymnasts on my list/, /^Only one gymnast per school/].map((name) => s.getByRole('radio', { name }));
+
+    // Freshmen or transfers: being one is enough.
+    await certain.check();
+    const pp = page.locator('.pp');
+    await pp.getByLabel('Freshmen', { exact: true }).check();
+    await expect(pp.getByRole('status').last()).toContainText('75 freshmen, enough for');
+    await pp.getByLabel('Transfers', { exact: true }).check();
+    await expect(pp.getByRole('status').last()).toContainText('77 gymnasts, enough for');
+    await pp.getByRole('tab', { name: 'Conference' }).click();
+    await pp.getByLabel('Conference 1', { exact: true }).check();
+    await expect(pp.getByText('Conference 1 gymnasts who are freshmen or transfers')).toBeVisible();
+    await fitsAcross(page);
+    await pp.getByRole('button', { name: 'Done' }).click();
+    await expect(row).toContainText('Conference 1: freshmen and transfers');
+
+    // Types and one per school: one or the other, and each says why.
     await expect(one).toBeDisabled();
-    await freshmen.uncheck();
+    await categories(s, { Type: ['Freshmen', 'Transfers'] }, false);
     await one.check();
-    await expect(freshmen).toBeDisabled();
+    await s.getByRole('button', { name: 'Conference 1', exact: true }).click();
+    await pp.getByRole('tab', { name: 'Type' }).click();
+    await expect(pp.getByText('Doesn’t work with one gymnast per school, under Limits.')).toBeVisible();
+    await pp.getByRole('button', { name: 'Done' }).click();
     await s.getByRole('radio', { name: 'No limits' }).check();
-    await freshmen.check();
-    await expect(row).toContainText('Conference 1, freshmen');
-    await expect(freshmen).toBeChecked();
-    await expect(some).toBeChecked();
+    await categories(s, { Type: ['Freshmen', 'Transfers'], Conference: [] });
+    await s.getByRole('button', { name: /^Conference 1/ }).click();
+    await pp.getByRole('tab', { name: 'Conference' }).click();
+    await pp.getByLabel('Conference 1', { exact: true }).uncheck();
+    await pp.getByRole('button', { name: 'Done' }).click();
+
+    // A list with nobody on it, folded away, is no list. The categories come back when they're chosen again.
     await list.check();
-    await expect(some).not.toBeChecked();
-    await expect(freshmen).toBeChecked();
-    // Nobody on the list: folding it away takes the list off and nothing else.
+    await expect(certain).not.toBeChecked();
     await row.click();
-    await expect(row).toContainText('Freshmen only');
+    await expect(row).toContainText('Anyone');
     await row.click();
-    await expect(list).not.toBeChecked();
-    await some.check();
-    await schools.getByRole('button', { name: 'Done' }).click();
-    await expect(s.getByRole('button', { name: 'Conference 1' })).toBeVisible();
+    await certain.check();
+    await pp.getByRole('button', { name: 'Done' }).click();
+    await expect(row).toContainText('Freshmen and transfers');
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${info.project.name}-types.png` });
     await s.getByRole('button', { name: 'Save changes' }).click();
-    await expect.poll(async () => (await db.query('select pool_limit from leagues where id = $1', [league.id])).rows[0].pool_limit).toBe('freshmen+conference:Conference 1');
+    await expect(page.getByText('Freshmen and transfers only. Waivers and trades follow this too.')).toBeVisible();
+    expect((await db.query('select pool_limit from leagues where id = $1', [league.id])).rows[0].pool_limit).toBe('any:freshmen,transfers');
+
+    // The Draft tab opened by itself: transfers are there from the start, and nobody else is. 1 stays on the list and 3 is hidden.
+    await page.goto(`/fantasy/#/leagues/${league.host.id}`);
+    await page.reload();
+    await expect(page.getByText('so 1 gymnast from your list isn’t shown')).toBeVisible();
+    await page.getByRole('button', { name: 'Add gymnasts' }).click();
+    const picker = page.locator('.dl-find');
+    await expect(picker.getByText('This league’s draft pool is freshmen and transfers only.')).toBeVisible();
+    const find = picker.getByPlaceholder('Search by name or school');
+    const names = (await db.query("select first_name || ' ' || last_name as n from gymnasts where id in (2, 3, 4) order by id")).rows.map((r) => r.n);
+    for (const [name, there] of [[names[0], 1], [names[1], 0], [names[2], 1]] as const) {
+        await find.fill(name);
+        await expect(picker.locator('.tr-g__name').filter({ hasText: name })).toHaveCount(there);
+    }
+    await fitsAcross(page);
+});
+
+test('a new league for sophomores and transfers says so, and goes by it', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    const page = await visit('/join', host);
+    await page.route('**/rest/v1/rpc/theme_gymnasts', (r) => r.fulfill({ json: { transfers: [], abroad: [], elite: [] } }));
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    const wizard = page.getByRole('dialog');
+    await toPage(wizard, 'Who can be drafted?');
+    await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
+    await categories(wizard, { Type: ['Sophomores', 'Transfers'] });
+    await expect(wizard.locator('summary', { hasText: 'Gymnasts' })).toContainText('Sophomores and transfers');
+    await toPage(wizard, 'Name your league');
+    await expect(wizard.getByLabel('League name')).toHaveValue(/^Sophomores \+ Transfers/);
+    await toPage(wizard, 'Check your league');
+    await expect(wizard.getByRole('button', { name: /^Draft pool/ })).toContainText('Sophomores and transfers only');
+    await finish(wizard, page, 'Chalk Club');
+    expect((await db.query('select pool_limit from leagues where commissioner_id = $1', [host.id])).rows).toEqual([{ pool_limit: 'any:class:SO,transfers' }]);
 });

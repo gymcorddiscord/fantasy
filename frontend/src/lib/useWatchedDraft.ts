@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Row as AliasRow } from './aliases';
 import type { LeagueFormat } from './groups';
+import { factsFor } from './kinds';
 import type { DraftState } from './liveDraft';
 import { useRefresh } from './refresh';
 import { supabase } from './supabase';
@@ -107,6 +108,7 @@ export function useWatchedDraft(code: string): { draft: WatchedDraft | null; pro
         const v = data as WatchView;
         const rtt = Date.now() - sent;
         if (rtt < skew.current.rtt) skew.current = { rtt, ms: v.now - (sent + rtt / 2) };
+        await factsFor([v.league?.pool_limit]);
         const merged = mergeView(have, v);
         if (merged) {
             latest.current = { ...merged, league: v.league ?? have?.league, people: v.people ?? have?.people, mine: v.mine === undefined ? have?.mine : v.mine };

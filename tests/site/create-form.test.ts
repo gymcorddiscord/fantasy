@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer } from '../lib/world.mjs';
 import { expect, fitsAcross, test } from './fixtures';
-import { finish, heading, next, pickDraft, toPage, type Way } from './wizard';
+import { categories, finish, heading, next, pickDraft, toPage, type Way } from './wizard';
 
 test.use({ moment: 'preseason' });
 const SHOTS = process.env.SHOTS;
@@ -87,7 +87,7 @@ test('a small draft pool sets the most teams, and bigger teams lower it', async 
     await toPage(wizard, 'Who can be drafted?');
     await expect(wizard.locator('summary', { hasText: 'Gymnasts' })).toContainText('Anyone');
     await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
+    await categories(wizard, { Type: ['Freshmen'] });
     await expect(wizard.locator('summary', { hasText: 'Gymnasts' })).toContainText('Freshmen only');
     await expect(wizard.getByText('75 freshmen, enough for 3 teams of 20.')).toBeVisible();
     await toPage(wizard, 'How do teams compete?');
@@ -141,7 +141,7 @@ test('the name and theme follow the rules until the host types their own, and th
     await pickDraft(wizard, 'Live draft');
     await toPage(wizard, 'Who can be drafted?');
     await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
+    await categories(wizard, { Type: ['Freshmen'] });
     const goOn = async (to: string) => {
         for (let i = 0; i < 12 && (await wizard.getByRole('heading', { level: 1 }).textContent()) !== to; i++) {
             const at = (await wizard.getByRole('heading', { level: 1 }).textContent())!;
@@ -177,7 +177,7 @@ test('the name and theme follow the rules until the host types their own, and th
     await expect(row('Players')).toContainText('No pitch');
     await row('Draft pool').click();
     await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).uncheck();
+    await categories(wizard, { Type: ['Freshmen'] }, false);
     await next(wizard);
     await heading(wizard, 'Check your league');
     await expect(row('Name')).toContainText(/NameLive Draft/);
@@ -197,7 +197,7 @@ test('the name and theme follow the rules until the host types their own, and th
     await next(wizard);
     await row('Draft pool').click();
     await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
-    await wizard.getByRole('checkbox', { name: /^Freshmen only/ }).check();
+    await categories(wizard, { Type: ['Freshmen'] });
     await next(wizard);
     await expect(row('Name')).toContainText('Chalk Talk');
     await expect(row('Name')).toContainText('Theme: Chalk');
@@ -214,7 +214,7 @@ test('a theme that came from the draft pool changes with it in League settings, 
         const settings = page.getByRole('dialog');
         await settings.getByRole('tab', { name: 'Draft', exact: true }).click();
         await settings.locator('summary', { hasText: 'Gymnasts' }).click();
-        await settings.getByRole('checkbox', { name: /^Freshmen only/ }).uncheck();
+        await categories(settings, { Type: ['Freshmen'] }, false);
         await settings.getByRole('button', { name: 'Save changes' }).click();
         await expect(settings).toHaveCount(0);
         expect((await db.query('select pool_limit, theme_text from leagues where id = $1', [league.id])).rows).toEqual([{ pool_limit: null, theme_text: after }]);
