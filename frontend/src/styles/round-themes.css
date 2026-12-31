@@ -25,6 +25,9 @@
 .rt-line__next { flex: 1 1 0; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 .rt-line svg { flex: none; }
 .rt__sheet { display: flex; flex-direction: column; gap: 16px; }
+/* A full screen page doesn't scroll by itself, so the list in it does. The bar goes past the text, on the edge. */
+.pf-full .gds-dialog__body:has(> .rt__sheet) { margin-right: calc(-1 * var(--dialog-pad)); padding-right: var(--dialog-pad); overflow-y: auto; }
+.pf-full .rt__sheet { flex: none; }
 .rt__sheet h3 { margin: 8px 0 -8px; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
 .rt__row--past { color: var(--text-secondary); }
 div.rt__row { cursor: default; }

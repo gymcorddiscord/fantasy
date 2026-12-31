@@ -69,7 +69,8 @@ export function RoundsSheet({ s, round, own, pick, listed, onShow, onClose }: {
     };
     return (
         <FullScreen title={own ? 'Your themes' : by !== 'set' ? 'Themes' : 'Rounds'} name={own ? 'Your themes' : by !== 'set' ? 'Themes' : 'Rounds'} onClose={onClose}>
-            <div className="rt__sheet">
+            {/* With nothing to tap in it, the keyboard still needs a way in to scroll. */}
+            <div className="rt__sheet" {...(!onShow && { tabIndex: 0, role: 'group', 'aria-label': 'Themes' })}>
                 {known.length > 0 && (
                     <ol className="rt__list">
                         {known.map((x, i) => (

@@ -122,6 +122,39 @@ test.describe('before the season', () => {
         }
     });
 
+    test('with 20 themes, every list of them scrolls to the last one', async ({ visit, db }, info) => {
+        test.setTimeout(90_000);
+        const names = Array.from({ length: 20 }, (_, i) => `Theme ${i + 1}`);
+        const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, roster_size: 20, up_count: 5, round_themes: JSON.stringify(names.map((n, i) => ({ t: ['class:SR', 'class:JR', 'freshmen', 'class:SO'][i % 4], n }))) });
+        await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
+        const page = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+        /** Moves the list the way a finger or a mouse wheel does. scrollIntoView would also move a list that people can't. */
+        const lastOne = async (where: string) => {
+            const rows = page.locator('.rt__list > li');
+            await expect(rows).toHaveCount(20);
+            await expect(rows.last()).not.toBeInViewport();
+            const box = (await page.locator('.rt__sheet').boundingBox())!;
+            await page.mouse.move(box.x + box.width / 2, 300);
+            await expect(async () => {
+                await page.mouse.wheel(0, 400);
+                await expect(rows.last()).toBeInViewport({ ratio: 1, timeout: 300 });
+            }).toPass({ timeout: 5000 });
+            await expect(page.getByRole('button', { name: 'Close' })).toBeInViewport();
+            await camera(info, 'long')(page, where);
+            expect(await problems(page, where)).toEqual([]);
+            await page.keyboard.press('Escape');
+            await expect(rows).toHaveCount(0);
+        };
+        await page.getByRole('button', { name: 'Start draft' }).click();
+        await page.getByRole('button', { name: 'Start now' }).click();
+        await expect(top(page).getByText('Your spin', { exact: true })).toBeVisible({ timeout: 20_000 });
+        await top(page).getByRole('button', { name: /Your themes/ }).click();
+        await lastOne('room');
+        await page.goto(`/fantasy/#/leagues/${league.host.id}/info`);
+        await page.getByRole('button', { name: 'See the themes' }).first().click();
+        await lastOne('info');
+    });
+
     test('a slow draft with two people, one page at a time', async ({ visit, db }, info) => {
         test.setTimeout(120_000);
         const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, slow_draft: true, draft_order: 'fixed' });
