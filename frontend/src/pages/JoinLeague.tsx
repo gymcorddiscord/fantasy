@@ -27,7 +27,7 @@ import { LoginHelp } from '../components/LoginHelp';
 
 const BAD_CODE = "We can't find a league with that code. Check it with your league host.";
 
-type Step = 'code' | 'rules' | 'team' | 'group' | 'welcome';
+type Step = 'code' | 'full' | 'rules' | 'team' | 'group' | 'welcome';
 
 // Accepts either a bare code or a full ".../join/:code" link (including the
 // app's own hash-routed URLs) — pulls just the code segment out either way.
@@ -195,7 +195,10 @@ export function JoinLeague() {
             const [count, most] = await Promise.all([api.leagueMemberCount(found.id), mostTeams(found)]);
             if (found.poolLimit) found.maxTeams = Math.min(found.maxTeams ?? most, most);
             if (count >= (found.maxTeams ?? most)) {
-                setCodeError(`${found.name} is full. Ask the league host if a spot opens up.`);
+                if (step === 'full') toast('Still full');
+                setLeague(found);
+                setMemberCount(count);
+                setStep('full');
                 return;
             }
             setLeagueTeams(found.format !== 'solo' ? await fetchLeagueTeams(found.id) : []);
@@ -332,6 +335,27 @@ export function JoinLeague() {
                             </Button>
                         </div>
                         {!user && <LoginHelp />}
+                    </div>
+                </Card>
+            </main>
+        );
+    }
+
+    if (step === 'full' && league) {
+        return (
+            <main className="page-narrow">
+                <Card elevation="raised">
+                    <div className="wizard-panel">
+                        <Heading level={2}>{league.name} is full</Heading>
+                        <Text>{memberCount === 1 ? 'The only spot is taken.' : `All ${memberCount} spots are taken.`} If one opens up, you can join with the same link or code. The league host can tell you when.</Text>
+                        <div className="wizard-footer wizard-footer--anchored">
+                            <Button variant="tertiary" onClick={codeParam ? openCreateLeague : () => setStep('code')} disabled={submitting}>
+                                {codeParam ? 'Start a league' : '← Back'}
+                            </Button>
+                            <Button variant="secondary" onClick={() => handleContinue()} disabled={submitting}>
+                                {submitting ? 'Checking' : 'Check again'}
+                            </Button>
+                        </div>
                     </div>
                 </Card>
             </main>

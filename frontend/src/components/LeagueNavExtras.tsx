@@ -5,6 +5,7 @@ import type { LeagueMembership } from '../lib/api';
 import { MORE_MENU } from '../lib/firstRun';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
 import { now } from '../lib/season';
+import { DraftIcon } from './DraftIcons';
 import { DOTS_BOLD, LineupIcon } from './LineupIcons';
 
 const DraftCalendarChoices = lazyPage<'DraftCalendarChoices', { membership: LeagueMembership; onDone: () => void }>(() => import('./DraftCalendarChoices'), 'DraftCalendarChoices');
@@ -17,7 +18,7 @@ const DOTS_FILL =
 
 /**
  * The "More" tab at the end of the design system's league nav bar. It opens a
- * small menu: League info, Add draft to calendar (until the draft), Draft results (once an autodraft has run), Share team stats, Download roster, the invite link, Team settings,
+ * small menu: League info, Add draft to calendar (until the draft), Draft results (once an autodraft has run), Share team stats, Download roster, the league's link and the spec link (both league host only), Team settings,
  * then under a line League settings (league host only) and Admin for admins. Gymnast stats is linked in the footer
  * instead (Footer.tsx). The design system's tab list is fixed, and the
  * stable site builds from the same design system, so this tab is rendered into
@@ -26,6 +27,7 @@ const DOTS_FILL =
 export function LeagueNavExtras({
     active,
     isHost,
+    full,
     justDrafted,
     undrafted,
     onInfo,
@@ -35,10 +37,13 @@ export function LeagueNavExtras({
     onShare,
     onDownloadRoster,
     onCopyInvite,
+    onSpecLink,
     onAdmin
 }: {
     active: boolean;
     isHost: boolean;
+    /** Every spot is taken, so the league's link no longer invites anyone. */
+    full: boolean;
     /** The site drafted this league not long ago. */
     justDrafted: boolean;
     /** Your team here, while the league's draft on the site is still ahead. */
@@ -54,6 +59,8 @@ export function LeagueNavExtras({
     /** Left out along with onShare. */
     onDownloadRoster?: () => void;
     onCopyInvite?: () => void;
+    /** Only for the league's host, until a live or slow draft is over. */
+    onSpecLink?: () => void;
     onAdmin?: () => void;
 }) {
     const [row, setRow] = useState<HTMLElement | null>(null);
@@ -184,7 +191,12 @@ export function LeagueNavExtras({
                         )}
                         {onCopyInvite && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onCopyInvite)}>
-                                <LinkSimpleIcon size={18} /> Copy league invite link
+                                <LinkSimpleIcon size={18} /> {full ? 'Copy league link' : 'Copy league invite link'}
+                            </button>
+                        )}
+                        {onSpecLink && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onSpecLink)}>
+                                <DraftIcon name="eye" size={18} /> Get a spec link
                             </button>
                         )}
                         {onTeamSettings && (

@@ -42,7 +42,9 @@ test('a wrong code and a full league explain themselves', async ({ visit, db }) 
     await expect(page.getByText("We can't find a league with that code.")).toBeVisible();
     await box.fill(`https://gymcorddiscord.github.io/fantasy/#/join/${full.join_code}`);
     await page.getByRole('button', { name: /^Next/ }).click();
-    await expect(page.getByText(`${full.name} is full.`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: `${full.name} is full` })).toBeVisible();
+    await page.getByRole('button', { name: /Back/ }).click();
+    await expect(box).toBeVisible();
 });
 
 test('a player pastes the team they drafted', async ({ visit, db }) => {

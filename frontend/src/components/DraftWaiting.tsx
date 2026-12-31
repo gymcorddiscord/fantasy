@@ -313,7 +313,7 @@ function StartDraft({ league, mine, draft, here, early, sure, setSure, onSetTime
                           : 'You need at least two players to draft. Invite them first.'}
                 </p>
                 <div className="ld-actions">
-                    {!onlyMe && <ShareDraftLink league={league} primary />}
+                    {!onlyMe && <ShareDraftLink league={league} full={false} primary />}
                     {alone && (
                         <Button variant={onlyMe ? 'primary' : 'secondary'} onClick={() => setSure(true)}>
                             {onlyMe ? 'Start draft' : 'Draft by myself'}
@@ -350,7 +350,7 @@ function StartDraft({ league, mine, draft, here, early, sure, setSure, onSetTime
         <div className="ld-actions">
             {onSetTime && <Button onClick={onSetTime}>Set a {draft.canceled ? 'new ' : ''}time</Button>}
             {start}
-            <ShareDraftLink league={league} />
+            <ShareDraftLink league={league} full={s.teams.length >= (league.maxTeams ?? 50)} />
         </div>
     );
 }

@@ -182,3 +182,36 @@ test('League settings go down to one team while nobody else is in', async ({ vis
     await expect(page.getByText('League settings saved')).toBeVisible();
     expect((await db.query('select max_teams from leagues where id = $1', [league.id])).rows[0].max_teams).toBe(1);
 });
+
+test('a full league’s link isn’t an invite anymore, until a spot opens', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', draft_order: 'snake', max_teams: 2, autodraft_start_at: '2027-01-05T20:00:00Z' });
+    const bo = await addTeam(db, league, await addPlayer(db, 'Bo'));
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await expect(page.getByRole('button', { name: 'League link' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Invite link' })).toHaveCount(0);
+    await fitsAcross(page);
+    await page.screenshot({ path: info.outputPath('full-1-draft.png') });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'Copy league link' })).toBeVisible();
+    await fitsAcross(page);
+    await page.screenshot({ path: info.outputPath('full-2-menu.png') });
+    await db.query('delete from league_members where id = $1', [bo.id]);
+    const again = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await expect(again.getByRole('button', { name: 'Invite link' })).toBeVisible();
+    await again.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(again.getByRole('menuitem', { name: 'Copy league invite link' })).toBeVisible();
+});
+
+test('a host without a team doesn’t count toward a full league', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'previously_drafted', max_teams: 2 });
+    await db.query(`set session_replication_role = replica; update league_members set is_playing = false where id = ${league.host.id}; set session_replication_role = origin`);
+    await addTeam(db, league, await addPlayer(db, 'Bo'));
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await expect(page.getByRole('button', { name: 'Copy invite link' })).toBeVisible();
+    await addTeam(db, league, await addPlayer(db, 'Cy'));
+    const full = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await expect(full.getByRole('button', { name: 'Copy league link' })).toBeVisible();
+    await expect(full.getByText('Every spot in your league is taken.')).toBeVisible();
+    await fitsAcross(full);
+    await full.screenshot({ path: info.outputPath('full-3-host.png') });
+});

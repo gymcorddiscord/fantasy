@@ -119,7 +119,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
                             {due ? 'Start draft' : 'Start early'}
                         </Button>
                     )}
-                    <ShareDraftLink league={league} primary={!enough} />
+                    <ShareDraftLink league={league} full={s.teams.length >= (league.maxTeams ?? 50)} primary={!enough} />
                     {alone && fits && (
                         <Button variant="secondary" disabled={busy} onClick={() => draft.slowSettings?.({ slow: false })}>
                             Make it a live draft
