@@ -34,3 +34,8 @@
     .news__samples i { width: 16px; height: 16px; }
     .news__samples svg { width: 20px; height: 20px; }
 }
+/* "Show me" at the end of an item. The line stays its height, and the space to tap is taller. */
+.news__show { position: relative; padding: 0; border: 0; background: none; color: var(--text-primary); font: inherit; text-decoration: underline; white-space: nowrap; cursor: pointer; }
+.news__show::after { content: ''; position: absolute; inset: -10px -8px; }
+/* The last one's space to tap ends inside the list, so there's nothing to scroll to under it. */
+.news__section:last-child:has(li:last-child .news__show) { padding-bottom: 10px; }

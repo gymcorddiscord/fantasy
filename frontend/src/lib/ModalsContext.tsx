@@ -7,6 +7,9 @@
  */
 import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 
+/** Pages of the create league form that something new can be pointed out on. */
+export type CreateLeaguePage = 'draft' | 'wheel' | 'pool';
+
 interface ModalsState {
     createLeagueOpen: boolean;
     openCreateLeague: () => void;
@@ -14,6 +17,10 @@ interface ModalsState {
     openCreateLeagueNamed: (name: string) => void;
     /** The name to fill in, or '' for none. */
     createLeagueName: string;
+    /** Opens it on one page, to point at something there (HostNews.tsx). */
+    showCreateLeague: (page: CreateLeaguePage) => void;
+    /** The page it's showing that way. */
+    createLeaguePage: CreateLeaguePage | null;
     closeCreateLeague: () => void;
     /** Which team's roster the Build Your Roster modal is open for — null when closed. */
     rosterMembershipId: number | null;
@@ -34,13 +41,21 @@ export function ModalsProvider({ children }: { children: ReactNode }) {
         setCreateLeagueOpen(true);
     }, []);
     const openCreateLeague = useCallback(() => openCreateLeagueNamed(''), [openCreateLeagueNamed]);
-    const closeCreateLeague = useCallback(() => setCreateLeagueOpen(false), []);
+    const [createLeaguePage, setCreateLeaguePage] = useState<CreateLeaguePage | null>(null);
+    const showCreateLeague = useCallback((page: CreateLeaguePage) => {
+        setCreateLeaguePage(page);
+        openCreateLeague();
+    }, [openCreateLeague]);
+    const closeCreateLeague = useCallback(() => {
+        setCreateLeagueOpen(false);
+        setCreateLeaguePage(null);
+    }, []);
     const openRoster = useCallback((membershipId: number) => setRosterMembershipId(membershipId), []);
     const closeRoster = useCallback(() => setRosterMembershipId(null), []);
 
     return (
         <ModalsContext.Provider
-            value={{ createLeagueOpen, openCreateLeague, openCreateLeagueNamed, createLeagueName, closeCreateLeague, rosterMembershipId, openRoster, closeRoster }}
+            value={{ createLeagueOpen, openCreateLeague, openCreateLeagueNamed, createLeagueName, showCreateLeague, createLeaguePage, closeCreateLeague, rosterMembershipId, openRoster, closeRoster }}
         >
             {children}
         </ModalsContext.Provider>

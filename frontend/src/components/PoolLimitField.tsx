@@ -72,6 +72,7 @@ export function PoolLimitField({
     const short = !empty && !check.ok;
     const aliasTick = aliases && (
         <Tick
+            className="pl__alias"
             label="Aliases"
             note="Draft names (e.g. Pokemon, ice skaters, female basketball players). Each is a secret gymnast."
             on={aliases.on}
@@ -111,29 +112,31 @@ export function PoolLimitField({
                     <p className="cl-deadline">{value ? 'Tap a pick again to take it off.' : 'Pick one from each group, or none for anyone.'}</p>
                 </>
             )}
-            <SchoolsMenu
-                tick={<Tick box={schoolBox} label="Only some schools" note="By division, conference or school" on={bySchool} onChange={tickSchools} />}
-                on={bySchool}
-                open={picking}
-                setOpen={(open) => (open ? setPicking(true) : donePicking())}
-                value={p.schools}
-                everyone={everyone}
-                count={check.count}
-                short={!check.ok}
-                onChange={(schools) => set({ schools })}
-            />
-            <div className="pl__part">
-                <Tick
-                    label="Only gymnasts on my list"
-                    note={p.only?.size ? undefined : 'Paste their names'}
-                    on={p.only !== null}
-                    onChange={(on) => {
-                        setPicking(false);
-                        set(on ? { only: kept.current.only, schools: [] } : { only: null });
-                    }}
+            <div className="pl__limits">
+                <SchoolsMenu
+                    tick={<Tick box={schoolBox} label="Only some schools" note="By division, conference or school" on={bySchool} onChange={tickSchools} />}
+                    on={bySchool}
+                    open={picking}
+                    setOpen={(open) => (open ? setPicking(true) : donePicking())}
+                    value={p.schools}
+                    everyone={everyone}
+                    count={check.count}
+                    short={!check.ok}
+                    onChange={(schools) => set({ schools })}
                 />
-                {p.only && <PoolList ids={p.only} everyone={everyone} says={enough} onChange={(only) => set({ only })} onPending={setPending} />}
-                {empty && !pasting && <p className="ls-fine">Add at least one name, or take this off.</p>}
+                <div className="pl__part">
+                    <Tick
+                        label="Only gymnasts on my list"
+                        note={p.only?.size ? undefined : 'Paste their names'}
+                        on={p.only !== null}
+                        onChange={(on) => {
+                            setPicking(false);
+                            set(on ? { only: kept.current.only, schools: [] } : { only: null });
+                        }}
+                    />
+                    {p.only && <PoolList ids={p.only} everyone={everyone} says={enough} onChange={(only) => set({ only })} onPending={setPending} />}
+                    {empty && !pasting && <p className="ls-fine">Add at least one name, or take this off.</p>}
+                </div>
             </div>
             <div className="pl__also">
                 <Tick label="Freshmen only" on={p.freshmen} onChange={(freshmen) => set({ freshmen, onePerSchool: false })} />
@@ -181,9 +184,9 @@ export const AskForMore = () => (
 );
 
 /** One choice, with a smaller line under it if it needs one. Tapping it again takes it off, which a radio button can't do. */
-function Tick({ box, label, note, on, onChange }: { box?: Ref<HTMLInputElement>; label: string; note?: string; on: boolean; onChange: (on: boolean) => void }) {
+function Tick({ box, className, label, note, on, onChange }: { box?: Ref<HTMLInputElement>; className?: string; label: string; note?: string; on: boolean; onChange: (on: boolean) => void }) {
     return (
-        <label className="ls-check">
+        <label className={`ls-check${className ? ` ${className}` : ''}`}>
             <input ref={box} type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
             <span>
                 {label}

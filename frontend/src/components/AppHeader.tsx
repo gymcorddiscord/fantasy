@@ -30,6 +30,7 @@ import { LEAGUE_SHEET_QUERY, LeagueSheet } from './LeagueSheet';
 import { useToast } from './Toast';
 import { copyText, inviteLink } from '../lib/clipboard';
 import { announceLeaguesChanged, LEAGUES_CHANGED, type LeaguesChange } from '../lib/firstRun';
+import { knowLeagues } from '../lib/hostNews';
 import { withHostOverride } from '../lib/hostOverride';
 import { DRAFTED, EMPTY, groupLeagues, isPreDraft, justDrafted, UNDRAFTED } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
@@ -65,6 +66,7 @@ export function AppHeader() {
     const [newLeagues, setNewLeagues] = useState<{ id: string; seen: boolean }[]>([]);
     const listed = useRef(myLeagues);
     listed.current = myLeagues;
+    useEffect(() => knowLeagues(myLeagues), [myLeagues]);
     // Only the newest request for the list counts: an older one can answer last, from before a change.
     const newest = useRef(0);
 

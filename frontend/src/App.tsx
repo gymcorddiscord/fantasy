@@ -11,6 +11,7 @@ import { AppHeader } from './components/AppHeader';
 import { FirstTimeTips } from './components/FirstTimeTips';
 import { DraftDeadline } from './components/DraftDeadline';
 import { WhatsNew } from './components/WhatsNew';
+import { HostNews } from './components/HostNews';
 import { Footer } from './components/Footer';
 import { Landing } from './pages/Landing';
 import { MembersOnly } from './pages/MembersOnly';
@@ -296,6 +297,7 @@ function Shell() {
             {!closed && <FirstTimeTips />}
             {!closed && <DraftDeadline />}
             {!closed && <WhatsNew />}
+            {!closed && <HostNews />}
             {loading ? (
                 <PageLoader />
             ) : (
