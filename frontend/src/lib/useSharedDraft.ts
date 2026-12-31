@@ -81,6 +81,8 @@ export interface DraftView {
     canceled?: CanceledDraft | null;
     /** Before the start: the planned time (ms), or null without one. Missing until the same step. */
     start_at?: number | null;
+    /** A slow draft that starts once the league is full. */
+    when_full?: boolean | null;
     /** The host made a spec link, so other members can watch. Missing until the database step for this is applied. */
     watch?: boolean;
     /** Teams whose player has the draft room open. */
@@ -133,6 +135,8 @@ export interface DraftControls {
     setAutopick: (on: boolean) => void;
     /** Host, before a real draft: slow or ordinary. */
     slowSettings?: (patch: { slow: boolean }) => void;
+    /** A slow draft that starts once the league is full. Undefined until the page has asked. */
+    whenFull?: boolean;
     /** Host, slow drafts: seconds for each pick, or null to let the site work it out. True once it's saved. */
     setTurnTime?: (seconds: number | null) => Promise<boolean>;
 }
@@ -495,6 +499,7 @@ export function useSharedDraft({
         cancel: () => act('live_draft_cancel', { p_n: n }, false),
         canceled: view?.canceled,
         startAt: view?.start_at,
+        whenFull: view?.when_full ?? undefined,
         watched: view?.watch,
         setList,
         slowSettings: (p) => void act('slow_draft_settings', { p_slow: p.slow }, false),

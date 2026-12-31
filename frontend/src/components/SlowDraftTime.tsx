@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Dropdown, Text } from 'gymcord-design-system';
 import { formatLock } from '../lib/season';
-import { latestEnd, SHORTEST_TURN, slowDraftFinish, slowSeconds, TURN_CHOICES, turnLength, turnShort } from '../lib/slowDraft';
+import { latestEnd, NOTICE, SHORTEST_TURN, slowDraftFinish, slowSeconds, TURN_CHOICES, turnLength, turnShort } from '../lib/slowDraft';
 import type { Wheel } from '../lib/wheel';
 import { useNow } from '../lib/useNow';
 import { Dialog } from './Dialog';
@@ -32,6 +32,30 @@ export function TurnTimeDropdown({ own, workedOut, onChange }: { own: number | n
     );
 }
 
+/** When a slow draft starts. Either way it waits for a full league, unless the host starts it. The picker only matters with a set time. */
+export function SlowStartChoice({ label: title, whenFull, onChange, children }: { /** Where nothing above it asks the question. */ label?: string; whenFull: boolean; onChange: (whenFull: boolean) => void; children: ReactNode }) {
+    const option = (full: boolean, label: string, says: string) => (
+        <button type="button" role="radio" className="priority-opt" aria-checked={whenFull === full} onClick={() => onChange(full)}>
+            <span className={`priority-check cl-radio${whenFull === full ? ' priority-check--on' : ''}`} />
+            <span className="sd-start__text">
+                <span>{label}</span>
+                <small>{says}</small>
+            </span>
+        </button>
+    );
+    return (
+        <div className="sd-start">
+            {title && <span className="sd-start__title">{title}</span>}
+            <div role="radiogroup" aria-label="When the draft starts" className="priority-list">
+                {option(false, 'At a set time', 'If the league isn’t full by then, it waits.')}
+                {!whenFull && <div className="sd-start__under">{children}</div>}
+                {option(true, 'When the league is full', `${NOTICE} minutes after the last spot is taken.`)}
+            </div>
+            <p className="sd-start__title">You can also start it yourself once 2 teams are in.</p>
+        </div>
+    );
+}
+
 interface NoteProps {
     from: Date;
     finish: Date;
@@ -48,13 +72,13 @@ export function TurnTimeNote({ from, finish, picks, own, wheel }: NoteProps) {
     const each = Math.max(0, finish.getTime() - from.getTime()) / 1000 / Math.max(1, picks);
     return (
         <>
-            <strong className="sd-late">You might not finish in time.</strong> Picks need to average {turnLength(Math.max(60, each))} or less. On {formatLock(finish)}, the site {wheel === 'gymnast' ? 'spins for the rest' : `${wheel ? 'spins for the rest and picks' : 'makes the rest of the picks'} from your draft lists`}.
+            <strong className="sd-late">Pick as fast as you can, so your league finishes on time.</strong> Picks need to average less than {turnLength(Math.max(60, each))}. On {formatLock(finish)}, the site {wheel === 'gymnast' ? 'spins for the rest' : `${wheel ? 'spins for the rest and picks' : 'picks the rest'} from your draft lists`}.
         </>
     );
 }
 
 /** What the settings add up to. */
-export function SlowDraftTime({ plan, wheel }: { plan: SlowPlan; wheel?: Wheel | null }) {
+export function SlowDraftTime({ plan, whenFull, wheel }: { plan: SlowPlan; /** No start time, so this is what it would be if the league filled up now. */ whenFull?: boolean; wheel?: Wheel | null }) {
     const { start, teams, rosterSize, own } = plan;
     const { seconds, workedOut, fits } = planSlowDraft(plan);
     const picks = `${teams} teams with ${rosterSize} gymnasts each is ${teams * rosterSize} picks`;
@@ -70,7 +94,7 @@ export function SlowDraftTime({ plan, wheel }: { plan: SlowPlan; wheel?: Wheel |
     }
     const note = (
         <Text size="caption" tone="secondary">
-            {picks}. <TurnTimeNote from={start} finish={slowDraftFinish()} picks={teams * rosterSize} own={own} wheel={wheel} />
+            {(own === null || latestEnd(start, own, teams * rosterSize) <= slowDraftFinish()) && `${picks}. `}<TurnTimeNote from={start} finish={slowDraftFinish()} picks={teams * rosterSize} own={own} wheel={wheel} />{whenFull && ' The longer the league takes to fill, the less time there is.'}
         </Text>
     );
     // The menu above already says a time the host chose.

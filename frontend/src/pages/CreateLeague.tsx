@@ -42,7 +42,7 @@ import { api, AVERAGES_SEASON, DraftOrder, DraftStyle, League, LeagueIcon, Leagu
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, lockAt, now, zoneName } from '../lib/season';
 import { justYou } from '../lib/predraft';
-import { SLOW_DRAFT_SHORT, slowDraftStart, turnShort } from '../lib/slowDraft';
+import { LONGEST_TURN, SLOW_DRAFT_SHORT, slowDraftStart, turnShort } from '../lib/slowDraft';
 import { LEAVE_OUT, readyOnly, WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
@@ -54,7 +54,7 @@ import { ChoiceList } from '../components/ChoiceList';
 import '../styles/announce.css';
 import '../styles/groups.css';
 import '../styles/slow-draft.css';
-import { planSlowDraft, SlowDraftTime, TurnTimeDropdown } from '../components/SlowDraftTime';
+import { planSlowDraft, SlowDraftTime, SlowStartChoice, TurnTimeDropdown } from '../components/SlowDraftTime';
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, forWheel, inPool, PoolLimit, poolLabel, poolLimitReason, useDraftPool, teamsFitting, poolProblem } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
@@ -297,11 +297,14 @@ export function CreateLeague() {
     const [firstPick, setFirstPick] = useState<'joined' | 'random'>('random');
     // Null until the host picks a time, so the default follows the draft type and the clock.
     const [pickedDraftStart, setPickedDraftStart] = useState<Date | null>(null);
+    /** A slow draft without a time: it starts once every spot is taken. */
+    const [pickedWhenFull, setWhenFull] = useState(false);
+    const whenFull = way === 'slow' && pickedWhenFull;
     const autodraftStart = pickedDraftStart ?? defaultDraftStart(way);
 
     const [pickSeconds, setPickSeconds] = useState(DEFAULT_PICK_SECONDS);
     /** A slow draft's time for each pick. Null: the site works it out. */
-    const [slowPick, setSlowPick] = useState<number | null>(null);
+    const [slowPick, setSlowPick] = useState<number | null>(LONGEST_TURN);
     const [pickSecondsSaved, setPickSecondsSaved] = useState(true);
 
     const [pickedWheel, setWheel] = useState<Wheel | null>(null);
@@ -405,10 +408,10 @@ export function CreateLeague() {
         setCountScore(v);
     }
 
-    const autodraftTooLate = draftsOnSite && autodraftStart.getTime() > autodraftDeadline().getTime();
-    const autodraftInPast = draftsOnSite && autodraftStart.getTime() <= season.now.getTime();
+    const autodraftTooLate = draftsOnSite && !whenFull && autodraftStart.getTime() > autodraftDeadline().getTime();
+    const autodraftInPast = draftsOnSite && !whenFull && autodraftStart.getTime() <= season.now.getTime();
     const badDraftTime = autodraftTooLate || autodraftInPast;
-    const slowPlan = { start: autodraftStart, teams, rosterSize, own: slowPick };
+    const slowPlan = { start: whenFull ? season.now : autodraftStart, teams, rosterSize, own: slowPick };
     const slowFits = !slow || planSlowDraft(slowPlan).fits;
     const week1Lock = lockAt(season.season, 1);
     const sheetAt = usesSheet && season.phase === 'preseason' && hasSheetTime === 'Pick a time' ? sheetTime : null;
@@ -520,6 +523,8 @@ export function CreateLeague() {
         setStep(pages.indexOf(p));
     }
 
+    const startPicker = <DateTimePicker label={slow ? `Your time, ${zoneName(autodraftStart)}` : `${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setPickedDraftStart} latest={autodraftDeadline()} />;
+
     /** The post as the bot will write it, before the league exists. */
     const preview = () =>
         previewPost(
@@ -530,7 +535,7 @@ export function CreateLeague() {
                 draftOrder: draftsOnSite ? draftOrder : null,
                 randomDraftOrder: draftsOnSite && firstPick === 'random',
                 poolLimit: poolLimit,
-                autodraftStartAt: draftsOnSite ? autodraftStart.toISOString() : null,
+                autodraftStartAt: draftsOnSite && !whenFull ? autodraftStart.toISOString() : null,
                 rosterSize,
                 upCount,
                 countScore,
@@ -548,6 +553,7 @@ export function CreateLeague() {
                 placedBy,
                 slowDraft: slow,
                 slowSeconds: slow ? slowPick : null,
+                startWhenFull: whenFull,
                 draftWheel,
                 everyTeam: oneEach ? kinds : null,
                 roundThemes: themed,
@@ -624,7 +630,7 @@ export function CreateLeague() {
                 countScore,
                 draftStyle,
                 draftOrder: draftsOnSite ? draftOrder : null,
-                autodraftStartAt: draftsOnSite ? autodraftStart : null,
+                autodraftStartAt: draftsOnSite && !whenFull ? autodraftStart : null,
                 pickSeconds: way !== 'live' || pickSeconds === DEFAULT_PICK_SECONDS ? null : pickSeconds,
                 randomDraftOrder: draftsOnSite && firstPick === 'random',
                 tradeMode: tradeMode === 'both' ? 'waiver' : tradeMode,
@@ -644,6 +650,7 @@ export function CreateLeague() {
                 maxTeams: teams,
                 slowDraft: slow,
                 slowSeconds: slow ? slowPick : null,
+                startWhenFull: whenFull,
                 everyTeam: oneEach ? kinds : null,
                 draftWheel,
                 roundThemes: themed,
@@ -829,7 +836,7 @@ export function CreateLeague() {
             label: draftsOnSite ? 'Draft time' : 'Your draft',
             says: draftsOnSite
                 ? [
-                      `${slow ? 'Starts ' : ''}${formatWhen(autodraftStart)}`,
+                      whenFull ? 'Starts when the league is full' : `${slow ? 'Starts ' : ''}${formatWhen(autodraftStart)}`,
                       way === 'live' && `${pickSeconds % 60 ? `${pickSeconds} sec` : `${pickSeconds / 60} min`} per pick`,
                       slow && slowFits && `No more than ${turnShort(planSlowDraft(slowPlan).seconds)} per pick`,
                       `${DRAFT_ORDER_OPTIONS.find((o) => o.value === draftOrder)!.label.split(' (')[0]}, ${firstPick === 'random' ? 'random order' : 'first to join picks first'}`
@@ -1177,7 +1184,11 @@ export function CreateLeague() {
 
                         {page === 'when' && draftsOnSite && (
                             <div className="panel">
-                                <DateTimePicker label={slow ? `Slow draft starts (your time, ${zoneName(autodraftStart)})` : `${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setPickedDraftStart} latest={autodraftDeadline()} />
+                                {slow ? (
+                                    <SlowStartChoice whenFull={whenFull} onChange={setWhenFull}>
+                                        {startPicker}
+                                    </SlowStartChoice>
+                                ) : startPicker}
                                 {(!slow || badDraftTime) && (
                                     <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
                                     {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(autodraftDeadline())}.
@@ -1190,7 +1201,7 @@ export function CreateLeague() {
                                         <TurnTimeDropdown own={slowPick} workedOut={planSlowDraft(slowPlan).workedOut} onChange={setSlowPick} />
                                     </div>
                                 )}
-                                {slow && !badDraftTime && <SlowDraftTime plan={slowPlan} wheel={draftWheel} />}
+                                {slow && !badDraftTime && <SlowDraftTime plan={slowPlan} whenFull={whenFull} wheel={draftWheel} />}
                                 {way === 'live' && (
                                     <div className="toggle-block">
                                         <span className="ls-label">Time for each pick</span>

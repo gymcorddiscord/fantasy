@@ -15,7 +15,7 @@
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, draftReminder, fullMessage, joinedMessages, lineupReminder, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type LeagueState, type LineupReminder, type TurnState } from './message.ts';
+import { announcement, channelName, draftReminder, fullMessage, hurryMessage, joinedMessages, lineupReminder, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type HurryNote, type LeagueState, type LineupReminder, type TurnState } from './message.ts';
 import { checkSetup, findEmoji, findLineupRole, findPlace, NO_NAME_EMOJI, REMINDER_EMOJI, type Place } from './server.ts';
 
 export interface Config {
@@ -378,6 +378,10 @@ export function makeHandler(cfg: Config) {
         for (const { league_id } of due.slice(0, 20)) {
             // One league's trouble never holds up another's.
             await tellTurn(league_id).catch((e) => console.warn(`League ${league_id}: couldn't say whose turn it is.`, String(e)));
+        }
+        for (const h of ((await rpc('slow_drafts_hurry_claim', {})) ?? []) as HurryNote[]) {
+            await discord('POST', `/channels/${h.channel_id}/messages`, hurryMessage(h, `${cfg.siteUrl}${h.test ? 'beta/' : ''}#/league/${h.league_id}`))
+                .catch((e) => console.warn(`League ${h.league_id}: couldn't tell the host that time is running out.`, String(e)));
         }
     }
 

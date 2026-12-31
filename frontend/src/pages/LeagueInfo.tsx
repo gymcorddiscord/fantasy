@@ -7,7 +7,7 @@ import { LoadRun, useLoad } from '../lib/refresh';
 import { isPreDraft } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { formatLock, lockAt, lockDayTime } from '../lib/season';
-import { slowDraft } from '../lib/slowDraft';
+import { NOTICE, slowDraft } from '../lib/slowDraft';
 import { missedTurn, readyOnly, WHEEL_LEAVES_OUT, WHEEL_RULE } from '../lib/wheel';
 import { fetchDisplayName, fetchLeagueTeams, LeagueTeam } from '../lib/standings';
 import { LeagueBadge } from '../components/LeagueBadge';
@@ -295,7 +295,7 @@ export function LeagueInfo() {
                             </Rule>
                         ) : (
                             league.draftStyle !== 'previously_drafted' && (
-                                <Rule label="Draft time">{league.autodraftStartAt ? formatLock(new Date(league.autodraftStartAt)) : 'Not set yet'}</Rule>
+                                <Rule label="Draft time">{league.autodraftStartAt ? formatLock(new Date(league.autodraftStartAt)) : league.startWhenFull ? `${NOTICE} minutes after the last spot is taken` : 'Not set yet'}</Rule>
                             )
                         )}
                         {league.draftStyle !== 'previously_drafted' && league.randomDraftOrder && (

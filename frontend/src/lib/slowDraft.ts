@@ -31,6 +31,9 @@ export function slowSeconds(from: Date, to: Date, picks: number): number {
 /** When a slow draft for this season has to be over: noon Eastern the day before Week 1 locks. */
 export const slowDraftFinish = autodraftDeadline;
 
+/** Minutes between the last spot being taken and the start, when a draft waited for that. The database has the same number. */
+export const NOTICE = 30;
+
 /** What a host can choose for each pick, in seconds. The database takes any whole minutes between SHORTEST_TURN and LONGEST_TURN. */
 export const TURN_CHOICES = [600, 1800, 3600, 2 * 3600, 3 * 3600, 4 * 3600, 6 * 3600, 8 * 3600, 12 * 3600];
 

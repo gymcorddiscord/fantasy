@@ -17,7 +17,7 @@
     .ld-clock--slow, .ld-pin--small .ld-clock--slow, .ld-sheettop .ld-clock--slow { font-size: 1.1rem; }
 }
 /* The host changing the time during the draft. */
-.sd-late { color: var(--warning); font-weight: 600; }
+.sd-late { color: var(--text-primary); font-weight: 600; }
 .sd-change { display: flex; flex-direction: column; gap: 12px; }
 .sd-change p { margin: 0; }
 @media (max-width: 760px) {
@@ -25,3 +25,11 @@
     :is(.sd-choose, .sd-change) .gds-dropdown__trigger { justify-content: space-between; }
 }
 .ld-top__ends { white-space: nowrap; }
+/* When it starts: at a time, or once the league is full. */
+.sd-start { display: flex; flex-direction: column; gap: 8px; }
+.sd-start .priority-list { gap: 0; }
+.sd-start__title { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.sd-start .priority-opt { min-height: 44px; padding: 5px 0; }
+.sd-start__under { padding: 0 0 6px 30px; }
+.sd-start__text { display: flex; flex-direction: column; gap: 0; text-align: left; font-size: 14px; }
+.sd-start__text small { font-size: 13px; color: var(--text-secondary); }

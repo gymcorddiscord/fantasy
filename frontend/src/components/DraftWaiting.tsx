@@ -20,6 +20,7 @@ import type { LeagueTeam } from '../lib/standings';
 import { DraftControls, toDraftTeam, useSharedDraft } from '../lib/useSharedDraft';
 import { DraftIcon } from './DraftIcons';
 import { DraftPlayers, DraftRules } from './DraftLobby';
+import { SlowStartChoice } from './SlowDraftTime';
 import { SlowDraftGuide, SlowDraftHero, slowTime } from './SlowDraftWaiting';
 import { ShareDraftLink } from './ShareDraftLink';
 import { SpecLine } from './SpecLink';
@@ -367,12 +368,13 @@ function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: 
         next.setMinutes(0, 0, 0);
         return next < deadline ? next : deadline;
     });
+    const [whenFull, setWhenFull] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const problem = at <= season.now ? 'Pick a time that hasn’t passed. ' : at > deadline ? 'Too late. ' : slowPicks && slowSeconds(at, deadline, slowPicks) < SHORTEST_TURN ? 'Too late for a slow draft. Pick an earlier time. ' : '';
+    const problem = whenFull ? '' : at <= season.now ? 'Pick a time that hasn’t passed. ' : at > deadline ? 'Too late. ' : slowPicks && slowSeconds(at, deadline, slowPicks) < SHORTEST_TURN ? 'Too late for a slow draft. Pick an earlier time. ' : '';
     async function save() {
         setBusy(true);
-        const { error: e } = await supabase.rpc('update_league_settings', { p_league: leagueId, p_patch: { autodraft_start_at: at.toISOString() } });
+        const { error: e } = await supabase.rpc('update_league_settings', { p_league: leagueId, p_patch: whenFull ? { start_when_full: true } : { autodraft_start_at: at.toISOString() } });
         if (!e) return onSaved();
         setError(tradeErrorMessage(e));
         setBusy(false);
@@ -393,7 +395,11 @@ function DraftTimeDialog({ leagueId, slowPicks, onClose, onSaved }: { leagueId: 
                 </>
             }
         >
-            <DateTimePicker label={slowPicks ? 'Slow draft starts' : 'Live draft time'} value={at} onChange={setAt} latest={deadline} />
+            {slowPicks ? (
+                <SlowStartChoice whenFull={whenFull} onChange={setWhenFull}>
+                    <DateTimePicker label="Your time" value={at} onChange={setAt} latest={deadline} />
+                </SlowStartChoice>
+            ) : <DateTimePicker label="Live draft time" value={at} onChange={setAt} latest={deadline} />}
             <p className={`cl-deadline${problem ? ' cl-deadline--error' : ''}`} role={problem ? 'alert' : undefined}>
                 {problem}The draft has to be {slowPicks ? 'done ' : ''}by {formatLock(deadline)}.
             </p>
