@@ -361,9 +361,6 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .hard-mode small { display: block; margin-top: 2px; font-size: 12px; color: var(--text-tertiary); }
 .pool-limit { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .pool-limit .cl-deadline, .pool-limit .ls-fine { margin: 0; }
-.cl-more:has(> .cl-more__body > .pool-limit) > summary { white-space: nowrap; }
-.cl-more:has(> .cl-more__body > .pool-limit) > summary span { overflow: hidden; text-overflow: ellipsis; }
-.cl-more[open]:has(> .cl-more__body > .pool-limit) { margin-bottom: 8px; border-bottom: 1px solid var(--border-subtle); }
 .pool-limit__ask { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- copy a draft list from another of your teams (components/CopyListDialog.tsx) ---------- */
@@ -430,22 +427,13 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 
 /* Class, schools and one per school. The list opens in place, so the pop-up scrolls to it instead of cutting it off. */
 .pool-limit.pl { gap: 12px; }
-.pl__limits { display: flex; flex-direction: column; gap: inherit; width: 100%; }
 .gds-dialog__body:has(.pool-limit, .create-league) { margin-left: -4px; padding-left: 4px; } /* room for the ring around a choice */
 .pool-limit .ls-check, .create-league .ls-check { box-sizing: border-box; min-height: 44px; padding-block: 12px; line-height: 20px; color: var(--text-primary); } /* the box is level with the first line */
 .pool-limit .ls-check small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--text-secondary); }
-.pl--flat.pl { gap: 4px; margin-top: -12px; } /* all of it on one phone screen */
-.pl--flat .pl__part + .pl__part { margin-top: 0; }
-.pl--flat .pl__part:has(> .ls-check:only-child) + .pl__part { margin-top: -14px; } /* the ticks bring their own space, like the ones above each other */
-.pl--flat > .cl-deadline + .pl__limits { margin-top: -8px; }
-.pl--flat + .cl-more { margin-top: -12px; }
-.pl--flat + .cl-more + .ask-more { margin-top: -16px; }
-.pl--flat .pl__also { gap: 0; padding-top: 4px; }
 .pl__part { display: flex; flex-direction: column; width: 100%; }
 .pl__part > :not(.ls-check) { box-sizing: border-box; padding-left: 28px; }
-.pl__part + .pl__part { margin-top: -8px; }
 .pl__part > .ls-fine { margin-top: 10px; }
-.pl__also { display: flex; flex-direction: column; gap: 4px; width: 100%; padding-top: 12px; border-top: 1px solid var(--border-default); }
+.pl__also { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border-subtle); }
 .pl__menu { width: 100%; max-width: 368px; scroll-margin-bottom: 96px; }
 .pl__menu .gds-dropdown__trigger { max-width: 100%; height: auto; min-height: 44px; padding-block: 8px; }
 .pl__opts { display: flex; height: min(440px, 70vh); margin-top: 6px; overflow: hidden; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--bg-1); }
@@ -479,7 +467,24 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pp__opt input, .pool-limit .ls-check input, .create-league .ls-check input, .et-pick .ls-check input { appearance: none; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--text-tertiary); border-radius: 5px; cursor: inherit; }
 .pp__opt input:checked, .pool-limit .ls-check input:checked, .create-league .ls-check input:checked, .et-pick .ls-check input:checked { border-color: var(--text-primary); background: var(--text-primary); }
 :is(.pool-limit, .create-league, .et-pick) .ls-check input { margin-top: 1px; } /* 18px in a pop-up, beside a 20px line */
-.pool-limit .ls-check input { border-radius: 50%; } /* round: one of each pair */
+.pool-limit.pool-limit .ls-check input[type=checkbox] { margin-inline: 1px; }
+.pool-limit.pool-limit .ls-check input[type=radio] { width: 20px; height: 20px; margin-top: 0; border-radius: 50%; } /* filled when it's picked, with nothing in it */
+.pool-limit.pl { gap: 0; }
+.pool-limit.pl > [role=radiogroup] { width: 100%; }
+.pool-limit .ls-check:has(input:disabled) { color: var(--text-secondary); cursor: default; }
+/* Lines that fold: a name with what's inside under it, and the answer on the right. */
+.cl-more > summary .cl-more__title { flex: 1; margin-left: 0; text-align: left; color: inherit; }
+.who > .cl-more > summary { min-height: 60px; }
+.cl-more > summary .cl-more__title + span { flex: none; }
+.cl-more__title small { display: block; margin-top: 2px; font-size: 12px; color: var(--text-secondary); }
+.who { width: 100%; }
+.who > .cl-more:first-child { border-top: 0; }
+.who > .cl-more:last-of-type { border-bottom: 1px solid var(--border-subtle); }
+.who .cl-more__body { padding-top: 0; }
+.who__says { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; }
+.who__says p { margin: 0; }
+.cl-spin { padding-top: 4px; border-top: 1px solid var(--border-subtle); }
+.pool-limit.pl .ls-check { min-height: 44px; padding: 10px 0; box-sizing: border-box; }
 .pp__opt--in { color: var(--text-secondary); cursor: default; }
 .pp__opt--in > svg { flex: none; width: 22px; padding: 0 3px; box-sizing: border-box; }
 .gds-dialog .pp__opt--in > svg { width: 18px; padding: 0 1px; }
@@ -527,6 +532,9 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 /* An alias has no stats to open */
 .dl-find .tr-pick span.tr-g__name { text-decoration: none; }
 @media (max-width: 760px) { .dl-find .dl-head--bare { display: none; } }
+.create-league .pool-limit .ls-check + .ls-check { margin-top: 0; }
+.ls-section > .cl-more:has(+ .who) { margin-bottom: -14px; border-bottom: 1px solid var(--border-subtle); }
+.ls-section > .cl-more:has(+ .who) > summary { min-height: 60px; }
 
 /* One of several, among checkboxes in League settings. */
 .ls-check--one input { appearance: none; box-sizing: border-box; border: 1.5px solid var(--text-tertiary); border-radius: 50%; }

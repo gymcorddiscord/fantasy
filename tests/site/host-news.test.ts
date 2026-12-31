@@ -97,8 +97,8 @@ test('Show me points at each one, and comes back to the list', async ({ visit, d
     for (const [what, title] of [
         ['Wheelie drafts.', 'Pick a wheel here'],
         ['Alias leagues.', 'Turn on aliases here'],
-        ['Theme rounds.', 'Pick a draft theme here'],
-        ['Every team has one of each.', 'Pick a draft theme here'],
+        ['Theme rounds.', 'Pick the themes here'],
+        ['Every team has one of each.', 'Turn on one of each here'],
         ['Slow drafts.', 'Pick Slow draft here'],
         ['Choose who can be drafted.', 'Pick who can be drafted here'],
         ['Spec mode.', 'Create your spec link here'],

@@ -1,32 +1,58 @@
 import type { ReactNode } from 'react';
 import { MoreOptions } from './MoreOptions';
+import { Radio } from './Radio';
+import { WHEEL_PICKS, WHO_SPINS, YOU_PICK } from '../lib/roundThemes';
+import type { Wheel } from '../lib/wheel';
 import '../styles/every-team.css';
 
-export type DraftThemes = 'none' | 'each' | 'set' | 'spun';
-const CHOICES: { value: DraftThemes; label: string; note?: string; says: string }[] = [
-    { value: 'none', label: 'No themes', says: 'None' },
-    { value: 'each', label: 'Every team has one of each', note: 'Like a senior and a transfer, in any round', says: 'One of each' },
-    { value: 'set', label: 'Theme rounds, in order', note: 'Like seniors in round 1 and transfers in round 2', says: 'Theme rounds' },
-    { value: 'spun', label: 'Theme rounds on a wheel', note: 'The first player in each round spins for its theme', says: 'Theme rounds on a wheel' }
-];
-export const NOT_WITH_WHEEL = 'Doesn’t work with a wheelie draft';
+/** Theme rounds on a wheel are a choice about how players pick, so they're in SpinThemes. 'each' is one of the limits in PoolLimitField. */
+export type DraftThemes = 'none' | 'each' | 'set';
+/** For whoever has a wheel too: it goes with the themes. */
+const WITH_WHEEL: Record<Wheel, string> = {
+    school: 'The school wheel lands on a school with someone who fits, like a senior in round 1',
+    gymnast: 'The gymnast wheel lands on someone who fits, like a senior in round 1'
+};
+/** The line's name. HostNews looks for it. */
+export const THEMES_LINE = 'A theme for each round';
+/** A league has one or the other. */
+export const NOT_WITH_THEMES = 'Doesn’t work with a theme for each round';
+export const NOT_WITH_WHEEL = 'Doesn’t work with a wheel for schools or gymnasts';
 
-/** One folded line for drafts with themes. `children` shows once there are some. */
-export function DraftThemesField({ value, onChange, canSpin, blocked, alert, children }: { value: DraftThemes; onChange: (v: DraftThemes) => void; /** False where there's nobody to spin: an autodraft. */ canSpin: boolean; /** Why every team can't have one of each here. */ blocked?: string | null; /** What stops the host from saving, as the folded line's answer. */ alert?: string; children?: ReactNode }) {
+/** One folded line for theme rounds. `children` shows once there are some. */
+export function DraftThemesField({ value, onChange, wheel, spun, alert, children }: { value: DraftThemes; onChange: (v: DraftThemes) => void; /** The wheel for schools or gymnasts, if there is one. */ wheel?: Wheel | null; /** A wheel picks each round's theme, so there's nothing to choose here: where to change that. */ spun?: ReactNode | false; /** What stops the host from saving, as the folded line's answer. */ alert?: string; children?: ReactNode }) {
+    const on = value === 'set';
     return (
-        <MoreOptions title="Draft themes" current={alert ?? CHOICES.find((c) => c.value === value)!.says} alert={Boolean(alert)} startOpen={value !== 'none'}>
-            <div className="pool-limit pl et-theme" role="radiogroup" aria-label="Draft themes">
-                {CHOICES.filter((c) => canSpin || c.value !== 'spun').map((c) => (
-                    <label key={c.value} className="ls-check">
-                        <input type="radio" name="draft-themes" checked={value === c.value} disabled={c.value === 'each' && value !== 'each' && Boolean(blocked)} onChange={() => onChange(c.value)} />
-                        <span>
-                            {c.label}
-                            {c.note && <small>{(c.value === 'each' && blocked) || c.note}</small>}
-                        </span>
-                    </label>
-                ))}
-            </div>
-            {value !== 'none' && children}
+        <MoreOptions title={THEMES_LINE} hint={spun || on ? undefined : 'Like seniors in round 1, transfers in round 2'} current={alert ?? (spun ? 'A wheel picks' : on ? 'You pick' : 'None')} alert={Boolean(alert)} startOpen={Boolean(alert)}>
+            {spun || (
+                <div className="pool-limit pl" role="radiogroup" aria-label={THEMES_LINE}>
+                    <Radio name="draft-themes" label="No themes" on={!on} onChange={() => value !== 'each' && onChange('none')} />
+                    <Radio name="draft-themes" label={YOU_PICK} note={value === 'each' ? 'Doesn’t work with one of each on every team, under Limits' : wheel ? WITH_WHEEL[wheel] : 'Like seniors in round 1 and transfers in round 2'} on={on} disabled={value === 'each'} onChange={() => onChange('set')} />
+                </div>
+            )}
+            {(spun || on) && children}
         </MoreOptions>
     );
 }
+
+/** On the page about how players pick, because it goes with picking anyone and with both wheels. */
+export function SpinThemes({ on, wheel, next, where, onChange }: { on: boolean; /** The wheel for schools or gymnasts, if there is one. */ wheel?: Wheel | null; /** Where to pick the themes, once it's on. */ next?: string | false; /** Where Draft themes is. */ where: string; onChange: (on: boolean) => void }) {
+    return (
+        <div className="pool-limit pl">
+            <label className="ls-check">
+                <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+                <span>
+                    {WHEEL_PICKS}
+                    <small>{WHO_SPINS} If it lands on seniors, {wheel === 'gymnast' ? 'the gymnast wheel only has seniors that round' : wheel === 'school' ? 'everyone spins for a school and picks a senior there' : 'everyone picks a senior that round'}.{on ? next && ` ${next}` : ` To pick the themes yourself, leave this off and use “A theme for each round” ${where}.`}</small>
+                </span>
+            </label>
+        </div>
+    );
+}
+
+/** In place of the turn orders to pick from. The database only takes this one with a wheel for the themes. */
+export const RotatingOnly = () => (
+    <p className="rotating-only">
+        Rotating (1, 2, 3, 2, 3, 1)
+        <small>Drafts with a theme wheel always use this order, so everyone gets a turn spinning.</small>
+    </p>
+);

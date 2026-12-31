@@ -5,6 +5,8 @@ import { poolLabel, type PoolLimit } from '../lib/draftPool';
 import { DraftState, shuffled, teamForPick } from '../lib/liveDraft';
 import type { DraftControls, SettingsPatch } from '../lib/useSharedDraft';
 import { DRAFT_ORDER_OPTIONS } from '../pages/CreateLeague';
+import { HOST_PICKS, WHEEL_PICKS } from '../lib/roundThemes';
+import { RotatingOnly } from './DraftThemesField';
 import { turnShort } from '../lib/slowDraft';
 import { DraftIcon } from './DraftIcons';
 import { PickTimeToggle } from './PickTimeToggle';
@@ -108,7 +110,7 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLim
                     {s.themes && (
                         <div className="ls-field">
                             <span className="ls-label">Theme rounds</span>
-                            <p className="tr-fine">{s.themesSpun ? 'Spun on a wheel.' : 'In order.'}{!draft.practice && ' Change them in League settings, under Draft.'}</p>
+                            <p className="tr-fine">{s.themesSpun ? `${WHEEL_PICKS}.` : `${HOST_PICKS}.`}{!draft.practice && ' Change them in League settings, under Draft.'}</p>
                         </div>
                     )}
                     <div className="ls-field">
@@ -126,7 +128,7 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLim
                     </div>
                     <div className="ls-field">
                         <span className="ls-label">Turn order</span>
-                        <Dropdown options={DRAFT_ORDER_OPTIONS} value={s.order} onChange={(v) => onSettings({ order: v as DraftOrder })} />
+                        {s.themes && s.themesSpun ? <RotatingOnly /> : <Dropdown options={DRAFT_ORDER_OPTIONS} value={s.order} onChange={(v) => onSettings({ order: v as DraftOrder })} />}
                     </div>
                     {!s.random && <Rounds s={s} myTeamId={myTeamId} />}
                     {slowTime ? (
@@ -151,7 +153,7 @@ export function DraftRules({ draft, myTeamId, isHost, slowTime, noWheel, poolLim
                             <div>
                                 <dt>Theme rounds</dt>
                                 <dd>
-                                    {s.themesSpun ? 'Spun on a wheel' : 'In order'}
+                                    {s.themesSpun ? WHEEL_PICKS : HOST_PICKS}
                                 </dd>
                             </div>
                         )}

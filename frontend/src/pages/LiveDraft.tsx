@@ -119,6 +119,7 @@ function loadSaved(key: string, fresh: DraftState): DraftState {
         if (!saved || saved.v !== 1 || saved.phase === 'lobby') return fresh;
         // The host changed the themes since, so the rounds in it aren't this league's any more.
         if (JSON.stringify([saved.themes ?? null, saved.themesSpun ?? false]) !== JSON.stringify([fresh.themes ?? null, fresh.themesSpun ?? false])) return fresh;
+        if (fresh.themesSpun && saved.order !== 'rotating') return fresh;
         // Names and colors may have changed since.
         const s = { ...saved, teams: saved.teams.map((t) => fresh.teams.find((f) => f.id === t.id) ?? t) };
         // Coming back to a draft in progress: wait for the player instead of racing through missed turns.
@@ -235,7 +236,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
                     v: 1,
                     phase: 'lobby',
                     teams,
-                    order: m?.league.draftOrder ?? 'snake',
+                    order: m?.league.themesSpun ? 'rotating' : (m?.league.draftOrder ?? 'snake'),
                     random: true,
                     rounds: m?.league.rosterSize ?? 20,
                     seconds: 60,

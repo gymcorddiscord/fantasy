@@ -164,11 +164,11 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <>
                             <p>
-                                Every round of the draft has its own theme, like Big Ten seniors or transfers, and everyone picks someone who fits it. The league host sets the themes when creating a league, and can change them or their order in League settings until the draft starts. Themes only use gymnasts from your league’s draft pool.
+                                Every round of the draft has its own theme, like Big Ten seniors or transfers, and everyone gets a gymnast who fits it. The league host picks a theme for each round when creating a league, and can change them or their order in League settings until the draft starts. Themes only use gymnasts from your league’s draft pool.
                             </p>
                             {LIVE_DRAFTS && (
                                 <p>
-                                    In a live or slow draft, the league host can put the themes on a wheel instead. Whoever is first in a round spins for that round’s theme. In a wheelie draft, each round can also have its own wheel, for schools or for gymnasts.
+                                    In a live or slow draft, a wheel can pick each round’s theme instead. Each round starts with a different person, and that person spins the theme. That’s why these leagues always use the rotating order. Both kinds work in a wheelie draft too: the wheel for schools or gymnasts only has ones that fit the round’s theme. Each round can also have its own wheel, for schools or for gymnasts.
                                 </p>
                             )}
                             <p>
@@ -193,8 +193,8 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 <li>If your time runs out and you have no draft list, you get a random alias.</li>
                                 <li>Trades stay a surprise too. You add an alias, and find out who it is when the trade goes through.</li>
                                 <li>If your league drafted somewhere else, aliases are only for trades. The league host turns them on in League settings, under Trades.</li>
-                                <li>Once a gymnast has been on a team, everyone knows who she is. After a drop, she goes by her own name.</li>
-                                <li>Aliases don’t go together with hard mode, a wheelie draft, draft themes or limits on who can be drafted.</li>
+                                <li>Once a gymnast has been on a team, everyone knows who it is. After a drop, that gymnast goes by their own name.</li>
+                                <li>Aliases don’t go together with hard mode, a wheelie draft, theme rounds or limits on who can be drafted.</li>
                             </ul>
                         </>
                     )
@@ -233,7 +233,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                               a: (
                                   <>
                                       <p>
-                                          The league host picks up to 8 kinds of gymnast, like a senior, a transfer and an all-arounder. Every team has to draft one of each, in any round. The rest of your team can be anyone. Hosts choose it under <strong>Draft themes</strong> when they create the league, and can change it until the draft starts. It doesn’t work with wheelie drafts, freshmen only, one gymnast per school or leftover leagues.
+                                          The league host picks up to 8 kinds of gymnast, like a senior, a transfer and an all-arounder. Every team has to draft one of each, in any round. The rest of your team can be anyone. Hosts choose it under <strong>Limits</strong> when they create the league, and can change it until the draft starts. It doesn’t work with wheelie drafts, freshmen only, one gymnast per school or leftover leagues.
                                       </p>
                                       <p>
                                           One gymnast fills one spot. A senior who transferred counts as your senior or your transfer, and the site moves gymnasts around to fill as many spots as it can.

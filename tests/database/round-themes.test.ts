@@ -194,6 +194,23 @@ describe('a wheel for the theme', () => {
     const spinTheme = (who: Person, n: number) => call(who, 'live_draft_spin_theme', league.id, n);
     beforeEach(() => setUp({ themes_spun: true }));
 
+    it('always uses the rotating order, so everyone gets to spin', async () => {
+        const order = () => t.value('select draft_order from leagues where id = $1', [league.id]);
+        expect(await order()).toBe('rotating'); // the league was made with a snake
+        expect((await draft()).turn_order).toBe('rotating');
+        await setUp({ themes_spun: false }, false);
+        expect(await order()).toBe('snake');
+        await call(host, 'live_draft_settings', league.id, null, 'fixed');
+        expect(await order()).toBe('fixed');
+        await settings({ themes_spun: true });
+        expect(await order()).toBe('rotating');
+        await call(host, 'live_draft_settings', league.id, null, 'snake');
+        expect(await order()).toBe('rotating');
+        await settings({ round_themes: null });
+        await call(host, 'live_draft_settings', league.id, null, 'snake');
+        expect(await order()).toBe('snake');
+    });
+
     it('is spun once a round by whoever is first in it, and uses each theme once', async () => {
         await expect(pick(host, 0, 3)).rejects.toThrow('Spin for this round\'s theme first');
         await expect(spinTheme(b.player, 0)).rejects.toThrow('It\'s not your turn yet');

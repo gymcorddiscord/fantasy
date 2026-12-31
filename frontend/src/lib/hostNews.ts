@@ -12,7 +12,7 @@ import { newsPending, type NewsSection } from './whatsNew';
  *  - To announce something, change SECTIONS and give ID a new name. List only what hosts haven't been told about yet.
  *  - Say only what this site has. Mark anything the live site doesn't have yet with `betaOnly`.
  */
-export type Place = 'wheel' | 'alias' | 'themes' | 'slow' | 'pool' | 'spec' | 'teams';
+export type Place = 'wheel' | 'alias' | 'themes' | 'each' | 'slow' | 'pool' | 'spec' | 'teams';
 
 export const HOST_NEWS: { date: string; sections: NewsSection<Place>[] } = {
     date: '2026-12-31',
@@ -23,7 +23,7 @@ export const HOST_NEWS: { date: string; sections: NewsSection<Place>[] } = {
                 { title: 'Wheelie drafts.', text: 'Players spin a wheel for a school or a gymnast. Bad pick? Blame the wheel.', show: 'wheel' },
                 { title: 'Alias leagues.', text: 'Players draft names (e.g. Pokemon, ice skaters, female basketball players), then find out which gymnasts they got when the draft ends.', show: 'alias' },
                 { title: 'Theme rounds.', text: 'Each round has its own theme, like all freshmen. You choose them, or a wheel does.', show: 'themes' },
-                { title: 'Every team has one of each.', text: 'You choose the list, like a senior and a transfer, to draft in any round.', show: 'themes' },
+                { title: 'Every team has one of each.', text: 'You choose the list, like a senior and a transfer, to draft in any round.', show: 'each' },
                 { title: 'Slow drafts.', text: 'Everyone gets up to 12 hours per pick, so nobody has to find a free night.', show: 'slow' },
                 { title: 'Choose who can be drafted.', text: 'Pick schools, paste a list, or leave out gymnasts each player has on other teams.', show: 'pool' }
             ]

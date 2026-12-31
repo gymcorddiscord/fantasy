@@ -156,8 +156,8 @@ function draftText(s: LeagueState, forPost: boolean, most = MOST_NAMED, named = 
 
 /** What theme rounds are, in the same words as the site (frontend/src/lib/roundThemes.ts). */
 export const ROUNDS_RULE = {
-    set: 'Every round of the draft has its own theme, and you pick someone who fits it.',
-    spun: 'Every round of the draft has its own theme, and you pick someone who fits it. Whoever is first in a round spins a wheel for its theme.'
+    set: 'The league host picks a theme for each round, and everyone gets a gymnast who fits it.',
+    spun: "A wheel picks each round's theme, and everyone gets a gymnast who fits it. Each round starts with a different person, and that person spins the theme."
 };
 /** How many of the themes a post names. */
 const THEMES_NAMED = 6;

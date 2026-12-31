@@ -44,7 +44,8 @@ test('conferences: the four picked most, a line, then A to Z, in draft limits an
     await page.goto(page.url().replace(/#.*/, '#/create'));
     const wizard = page.getByRole('dialog');
     await toPage(wizard, 'Who can be drafted?');
-    await wizard.getByRole('checkbox', { name: /^Only some schools/ }).click();
+    await wizard.locator('summary', { hasText: 'Gymnasts' }).click();
+    await wizard.getByRole('radio', { name: /^Only some schools/ }).click();
     await page.locator('.pp').getByRole('tab', { name: 'Conference' }).click();
     const limits = page.getByRole('group', { name: 'Conferences' });
     await expect.poll(() => readOut(limits)).toEqual([...top, 'line', ...rest]);

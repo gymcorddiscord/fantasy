@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Gymnast } from '../../frontend/src/lib/api';
-import { checkPool, inPool, joinParts, partsOf, poolLabel, poolLimitReason, poolRule, poolShort, poolWords, schoolClash, schoolsOf, siteChoice, without } from '../../frontend/src/lib/draftPool';
+import { checkPool, inPool, joinParts, partsOf, poolLabel, poolLimitReason, poolRule, poolWords, schoolClash, schoolsOf, siteChoice, without } from '../../frontend/src/lib/draftPool';
 
 const FRESHMEN = 'freshmen';
 const ONE_PER_SCHOOL = 'one_per_school';
@@ -91,9 +91,6 @@ it('single schools add up with divisions and conferences', () => {
         'Freshmen from 5 schools only',
         'Gymnasts from SEC and 6 other schools only, with one gymnast per school'
     ]);
-    expect([null, 'one_per_school', 'freshmen+conference:SEC+one_per_school', many(3), 'division:I+conference:SEC+school:Utah', 'only:1,2'].map(poolShort)).toEqual(['Anyone', '1 per school', 'Freshmen, SEC, 1 per school', '3 schools', 'Division I and 2 more', 'List of 2']);
-    // Longer ones are cut down to fit one line.
-    expect(['division:I+conference:SEC+one_per_school', `${many(5)}+one_per_school`].map(poolShort)).toEqual(['Division I +1, 1 per school', '5 schools, 1 per school']);
     expect(checkPool('school:School 5', [g(5), g(6)], { rosterSize: 5, countScore: 1, teams: 2 }).text).toBe('There are only 1 School 5 gymnasts, and 2 teams of 5 need 10.');
 });
 
@@ -111,7 +108,6 @@ it('a leftover league leaves out one player’s other teams, and never saves the
         'Leftover league: anyone who isn’t on your other teams, with one gymnast per school'
     ]);
     expect(poolRule('leftovers', 'this player’s')).toBe('Leftover league: gymnasts on this player’s other teams are hidden');
-    expect(['leftovers', 'freshmen+leftovers'].map(poolShort)).toEqual(['Leftovers', 'Freshmen, leftovers']);
     expect(poolLimitReason('conference:SEC+leftovers')).toBe('the draft pool is SEC only');
     const everyone = Array.from({ length: 300 }, () => g(1));
     const check = (teams: number) => checkPool('leftovers', everyone, { rosterSize: 20, countScore: 5, teams });
