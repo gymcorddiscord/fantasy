@@ -58,7 +58,14 @@ test('a swipe loads every league page again and keeps what was on screen', async
     });
     for (const path of ['lineups', 'leaderboard', 'trades', 'analytics', 'info']) {
         await page.evaluate((to) => (location.hash = to), `#/leagues/${l.host.id}/${path}`);
-        await page.waitForLoadState('networkidle');
+        // 'networkidle' has already happened by now and moving inside the site doesn't reset it, so wait until nothing is asked for a while.
+        let last = Date.now();
+        const busy = () => (last = Date.now());
+        page.on('request', busy);
+        page.on('requestfinished', busy);
+        await expect.poll(() => Date.now() - last, { timeout: 15_000, intervals: [100] }).toBeGreaterThan(1000);
+        page.off('request', busy);
+        page.off('requestfinished', busy);
         await expect(page.locator('main')).toBeVisible();
         await page.evaluate((loader) => {
             const w = window as any;
