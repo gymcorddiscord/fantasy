@@ -101,6 +101,9 @@ export async function seeTipsAgain(page: Page, db: pg.Client, who: { id: string 
     await page.goto(address);
 }
 
+/** A time this many minutes from now on the database's clock, which keeps running: a fixed time a few minutes ahead is long past late in a full run. */
+export const minutesAhead = async (db: pg.Client, minutes: number): Promise<string> => (await db.query('select clock_timestamp() + make_interval(mins => $1) as at', [minutes])).rows[0].at.toISOString();
+
 export async function fitsAcross(page: Page) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${page.url()} scrolls sideways`).toBeLessThanOrEqual(1);
 }

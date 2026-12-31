@@ -1,7 +1,9 @@
 import { defineConfig } from 'vitest/config';
+import { siteVersion } from '../frontend/siteVersion';
 
 // Nothing in a unit test may reach a database, so the address leads nowhere.
 export default defineConfig({
+    define: { __SITE_VERSION__: JSON.stringify(siteVersion()) },
     test: {
         setupFiles: './lib/window.ts',
         include: ['unit/**/*.test.ts'],

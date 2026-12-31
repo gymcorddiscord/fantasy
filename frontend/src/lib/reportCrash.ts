@@ -1,4 +1,4 @@
-import { CURRENT_VERSION } from './changelog';
+import { CURRENT_VERSION } from './version';
 import { supabase } from './supabase';
 
 /** File, line and column of the first of the site's own files in the error, to find the bug with. */

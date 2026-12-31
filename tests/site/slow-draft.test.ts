@@ -1,5 +1,5 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, fitsAcross, test } from './fixtures';
+import { expect, fitsAcross, test, minutesAhead } from './fixtures';
 import { finish, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
@@ -50,7 +50,7 @@ test('a host starts a slow draft league and sees the time for each pick', async 
 });
 
 test('the link from Discord opens your own draft page, ready to pick', async ({ visit, db }) => {
-    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...slow, autodraft_start_at: '2026-12-28T17:30:00Z' });
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...slow, autodraft_start_at: await minutesAhead(db, 30) });
     const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
     await db.query(`insert into league_discord (league_id, status, channel_id, guild_id) values ($1, 'closed', '9', '1')`, [league.id]);
     const picks = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);
@@ -147,7 +147,7 @@ test('a host chooses the time for each pick when creating the league', async ({ 
 });
 
 test('a host changes the time before and during the draft, and players can’t', async ({ visit, db }) => {
-    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...slow, autodraft_start_at: '2026-12-28T17:30:00Z' });
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...slow, autodraft_start_at: await minutesAhead(db, 30) });
     const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
     const saved = async () => (await db.query('select l.slow_seconds, d.seconds from leagues l left join live_drafts d on d.league_id = l.id where l.id = $1', [league.id])).rows[0];
     const page = await visit(`/league/${league.id}/draft`, league.host.player);

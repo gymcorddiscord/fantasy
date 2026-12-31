@@ -1,7 +1,7 @@
 import { ComponentType, MouseEvent, useLayoutEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AnalyticsIcon, DownloadSimpleIcon, InfoIcon, InjuryIcon, LockIcon, TrophyIcon } from 'gymcord-design-system';
-import { CURRENT_VERSION } from '../lib/changelog';
+import { CURRENT_VERSION } from '../lib/version';
 import { isInstalled } from '../lib/homeScreen';
 import { useAuth } from '../lib/AuthContext';
 import { FeedbackButton } from './FeedbackButton';

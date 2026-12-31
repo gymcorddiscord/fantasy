@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, seeTips, test, joinLeague } from './fixtures';
+import { expect, fitsAcross, seeTipsAgain, test, joinLeague } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -13,8 +13,7 @@ test('from the invite link to the draft page in three clicks', async ({ visit, d
     const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, autodraft_start_at: await from(db, 620) });
     const jo = await addPlayer(db, 'Jo');
     const page = await visit(`/join/${league.join_code}`, jo);
-    await seeTips(db, jo, ['switcher-tour']);
-    await page.reload();
+    await seeTipsAgain(page, db, jo, ['draft-deadline:2027', 'host-news:2026-12', 'switcher-tour']);
     await expect(page.getByText(/in\s10\sminutes/)).toBeVisible();
     await expect(page.getByText('1 of 8 spots taken')).toBeVisible();
     await fitsAcross(page);

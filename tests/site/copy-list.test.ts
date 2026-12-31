@@ -1,6 +1,6 @@
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, seeTips, test } from './fixtures';
+import { expect, fitsAcross, seeTipsAgain, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -77,8 +77,7 @@ test('someone just added can go straight to another spot', async ({ visit, db })
     await fill(db, to.host.id, 61, 75);
     const page = await visit(`/leagues/${to.host.id}`, me);
     await expect(page.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
-    await seeTips(db, me, ['draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
-    await page.reload();
+    await seeTipsAgain(page, db, me, ['draft-deadline:2027', 'host-news:2026-12', 'draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
     await page.getByRole('button', { name: 'Add gymnasts' }).click();
     await page.getByRole('button', { name: /^Add [A-Z]/ }).nth(2).click();
     const spot = page.locator('.spot');
@@ -99,8 +98,7 @@ test('the spot and Undo stay side by side, however long the name is', async ({ v
     await fill(db, to.host.id, 61, 66);
     const page = await visit(`/leagues/${to.host.id}`, me);
     await expect(page.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
-    await seeTips(db, me, ['draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
-    await page.reload();
+    await seeTipsAgain(page, db, me, ['draft-deadline:2027', 'host-news:2026-12', 'draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
     await page.getByRole('button', { name: 'Add gymnasts' }).click();
     await page.getByRole('button', { name: /^Add [A-Z]/ }).nth(2).click();
     const middle = (selector: string) => page.locator(selector).evaluate((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });

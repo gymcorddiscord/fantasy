@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, seeTips, test } from './fixtures';
+import { expect, fitsAcross, seeTipsAgain, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -84,8 +84,7 @@ test('names that need a look get a second step', async ({ visit, db }) => {
     await db.query('insert into draft_list_entries (league_member_id, gymnast_id, rank) values ($1, $2, 1)', [id, two.id]);
     const page = await visit(`/leagues/${id}`, me);
     await expect(page.getByRole('button', { name: 'Add gymnasts' })).toBeVisible();
-    await seeTips(db, me, ['draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
-    await page.reload();
+    await seeTipsAgain(page, db, me, ['draft-deadline:2027', 'host-news:2026-12', 'draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
     // From inside the bigger pop-up too: only the box shows, then it goes back there.
     await page.getByRole('button', { name: 'Add gymnasts' }).click();
     await page.getByRole('button', { name: 'Paste a list' }).click();

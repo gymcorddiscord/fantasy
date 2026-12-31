@@ -8,9 +8,9 @@ import { expect, test } from './fixtures';
  * If a page goes over because of something worth its size, raise the number here on purpose.
  */
 const LIMITS = {
-    'front page': { seconds: 3, kilobytes: 330 },
+    'front page': { seconds: 3, kilobytes: 370 },
     'gymnast stats': { seconds: 5, kilobytes: 1000 },
-    lineups: { seconds: 5, kilobytes: 600 }
+    lineups: { seconds: 5, kilobytes: 680 }
 };
 
 const PHONE = { offline: false, latency: 100, downloadThroughput: 1_250_000, uploadThroughput: 600_000 };

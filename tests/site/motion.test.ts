@@ -137,7 +137,7 @@ test.describe('live draft', () => {
         const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', draft_order: 'snake', random_draft_order: false, autodraft_start_at: '2026-12-28T17:00:00Z', up_count: 2, count_score: 1 });
         await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
         const page = await visit('/updates', league.host.player);
-        await seeTips(db, league.host.player, ['draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
+        await seeTips(db, league.host.player, ['draft-deadline:2027', 'host-news:2026-12', 'draft-list-guide', 'draft-list-order', 'live-draft-guide', 'switcher-tour']);
         await watchMoves(page, `/fantasy/#/leagues/${league.host.id}/draft`);
         await page.getByRole('button', { name: 'Start draft' }).click();
         await page.getByRole('button', { name: 'Start now' }).click();

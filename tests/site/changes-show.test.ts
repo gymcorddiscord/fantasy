@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, pickColors, test } from './fixtures';
+import { expect, pickColors, popupsClosed, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -97,7 +97,10 @@ test('a host who leaves their team still has the league', async ({ visit, db }) 
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(/still be the league host/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Leave league' }).click();
-    await expect(page).toHaveURL(/#\/leagues\/\d+/);
+    // The address already named a league before leaving, so wait for the settings to be gone too.
+    await expect(dialog).toHaveCount(0);
+    await popupsClosed(page);
+    await expect(page).toHaveURL(/#\/leagues\/\d+(\/\w+)?$/);
     await switcher(page).click();
     await expect(list(page).getByText('My League')).toBeVisible();
     await expect(list(page).getByText('Host Team')).toHaveCount(0);

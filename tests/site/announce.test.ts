@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, seeTipsAgain, test } from './fixtures';
 import { createLeague, finish, heading, next, pickDraft, toPage, type Way } from './wizard';
 
 test.use({ moment: 'preseason' });
@@ -394,8 +394,7 @@ const guides = (page: Page) => page.evaluate(() => (window as any).guides as str
 test('no guide opens over a new league or its Discord post, and the draft guide comes after', async ({ visit, db }) => {
     const host = await addPlayer(db, 'Host');
     const page = await visit('/join', host);
-    await seeTips(db, host, []);
-    await page.reload();
+    await seeTipsAgain(page, db, host, []);
     await pretendBot(page, db, host);
     await watchGuides(page);
     await page.getByRole('button', { name: 'Start a league' }).click();
@@ -431,8 +430,7 @@ test('no guide opens over a new league or its Discord post, and the draft guide 
 test('closing the new league shows the draft guide, then the tour', async ({ visit, db }) => {
     const host = await addPlayer(db, 'Host');
     const page = await visit('/join', host);
-    await seeTips(db, host, []);
-    await page.reload();
+    await seeTipsAgain(page, db, host, []);
     await watchGuides(page);
     await page.getByRole('button', { name: 'Start a league' }).click();
     await createLeague(page, 'Chalk Club');

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import type pg from 'pg';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
-import { expect, fitsAcross, seeTips, test } from './fixtures';
+import { expect, fitsAcross, seeTipsAgain, test } from './fixtures';
 
 test.use({ moment: 'preseason' });
 
@@ -33,8 +33,7 @@ test('during the draft, the Draft tab goes straight to the draft room, and Back 
     const { league, jo } = await liveLeague(db);
     const page = await visit(`/leagues/${jo.id}/info`, jo.player);
     // Someone who has never seen the live draft guide doesn't get it on the way.
-    await seeTips(db, jo.player, ['switcher-tour']);
-    await page.reload();
+    await seeTipsAgain(page, db, jo.player, ['draft-deadline:2027', 'host-news:2026-12', 'switcher-tour']);
     await expect(page.getByRole('heading', { name: 'Tuesday Tumblers' })).toBeVisible();
     await start(await visit(`/leagues/${league.host.id}`, league.host.player));
 

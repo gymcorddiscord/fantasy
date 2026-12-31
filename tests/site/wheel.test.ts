@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, seeTips, test } from './fixtures';
+import { expect, fitsAcross, seeTips, seeTipsAgain, test, minutesAhead } from './fixtures';
 import { finish, next, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
@@ -171,10 +171,9 @@ test('practice and the first-time guide have the wheel too', async ({ visit, db 
     await spin(page).click();
     await expect(top(page).getByText('Added to your team')).toBeVisible({ timeout: 20_000 });
 
-    await seeTips(db, league.host.player, ['switcher-tour']);
+    await seeTips(db, league.host.player, ['draft-deadline:2027', 'host-news:2026-12', 'switcher-tour']);
     const again = await visit(`/leagues/${league.host.id}/draft-list`, league.host.player);
-    await seeTips(db, league.host.player, ['switcher-tour']);
-    await again.reload();
+    await seeTipsAgain(again, db, league.host.player, ['draft-deadline:2027', 'host-news:2026-12', 'switcher-tour']);
     const guide = again.getByRole('dialog');
     await expect(guide.getByText('It’s a wheelie draft')).toBeVisible();
     await expect(guide.getByText('Make your draft list')).toHaveCount(0);
@@ -251,7 +250,7 @@ test('someone in spec mode sees the spin', async ({ visit, db }, info) => {
 
 test('in a slow draft, everyone sees the wheel turn, also when the pick is in before their page hears about it', async ({ visit, db }) => {
     test.setTimeout(120_000);
-    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, slow_draft: true, draft_wheel: 'school', autodraft_start_at: '2026-12-28T17:30:00Z' });
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { ...LIVE, slow_draft: true, draft_wheel: 'school', autodraft_start_at: await minutesAhead(db, 30) });
     const other = await addTeam(db, league, await addPlayer(db, 'Jo'), 'Jo Team');
     await db.query(`insert into league_discord (league_id, status, channel_id, guild_id) values ($1, 'closed', '9', '1')`, [league.id]);
     const picks = async () => Number((await db.query('select n from live_drafts where league_id = $1', [league.id])).rows[0].n);

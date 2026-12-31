@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { addLeague, addPlayer, addTeam } from '../lib/world.mjs';
 import { problems } from './axe';
-import { expect, fitsAcross, popupsClosed, seeTips, test } from './fixtures';
+import { expect, fitsAcross, popupsClosed, seeTips, test, minutesAhead } from './fixtures';
 
 /** Every tip that goes before this one. */
 const REST = ['switcher-tour', 'league-list-lineups', 'league-list-place', 'live-draft-guide', 'host-settings', 'share-team', 'draft-list-order', 'draft-deadline:2027'];
@@ -26,8 +26,9 @@ const quiet = async (page: Page) => {
 /** Opens a page for someone who hasn't had the list yet. `visit` hides tips the first time, so start somewhere calm. */
 async function open(visit: any, db: any, path: string, who: any, tips = REST): Promise<Page> {
     const page = await visit('/updates', who);
-    await seeTips(db, who, tips);
+    // The site is closed first, or it could put back the tips it remembers.
     await page.goto('/fantasy/favicon.png');
+    await seeTips(db, who, tips);
     await page.goto(`/fantasy/#${path}`);
     return page;
 }
@@ -160,7 +161,7 @@ test('without a live draft coming up, there’s no spec link to show', async ({ 
 });
 
 test('stays away from players, live drafts, and visits with another pop-up', async ({ visit, db }) => {
-    const league = await addLeague(db, await addPlayer(db, 'Host'), { ...LIVE, autodraft_start_at: '2026-12-28T17:10:00Z' });
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { ...LIVE, autodraft_start_at: await minutesAhead(db, 10) });
     const mate = await addTeam(db, league, await addPlayer(db, 'Player'));
     const other = await addLeague(db, await addPlayer(db, 'Other'));
     const pages = await Promise.all([

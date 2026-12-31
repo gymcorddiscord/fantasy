@@ -3,7 +3,7 @@ name: Tests
 # Checks the branch that was pushed, on a throwaway copy of the site and its database.
 # Nothing here touches the real database, and it needs no secrets. How it works: tests/README.md
 # This reports problems. Publishing is deploy.yml's job: it runs the unit and database tests
-# itself and stops if they fail, but doesn't wait for the browser tests here.
+# itself, on both branches, and stops if they fail. It doesn't wait for the browser tests here.
 
 on:
   push:
@@ -19,9 +19,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
+  plan:
+    name: What needs testing
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 5
+    outputs:
+      browser: ${{ steps.compare.outputs.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      # The browser tests use the beta build. When main holds the same code as beta, beta's own run
+      # covers it. Only the version history may differ. If anything else does, or beta can't be
+      # read, main gets the full set.
+      - id: compare
+        run: |
+          browser=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] \
+            && git fetch --quiet --depth=1 origin beta \
+            && git diff --quiet FETCH_HEAD HEAD -- . ':(exclude)frontend/src/lib/changelog.ts'; then
+            browser=false
+            echo "Same code as beta: its run has the phone and computer tests." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "browser=$browser" >> "$GITHUB_OUTPUT"
+
+  # On a push, deploy.yml runs these on both branches.
+  rules:
+    name: Unit and database tests
+    if: ${{ github.event_name != 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       # The site finds the design system in the folder next to its own.
       - uses: actions/checkout@v4
@@ -46,7 +71,6 @@ jobs:
           npm ci --prefix fantasy/tests
           sudo apt-get update -q
           sudo apt-get install -yq postgresql faketime
-
       - name: Unit tests
         run: npm run unit
         working-directory: fantasy/tests
@@ -54,29 +78,108 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run database
         working-directory: fantasy/tests
+
+  browser:
+    name: Phone and computer (${{ matrix.part }} of 5)
+    needs: plan
+    if: ${{ needs.plan.outputs.browser == 'true' }}
+    strategy:
+      # One part failing doesn't stop the others.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      # The site finds the design system in the folder next to its own.
+      - uses: actions/checkout@v4
+        with:
+          path: fantasy
+      - uses: actions/checkout@v4
+        with:
+          repository: gymcorddiscord/gymcord-design-system
+          path: gymcord-design-system
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            fantasy/frontend/package-lock.json
+            fantasy/tests/package-lock.json
+            gymcord-design-system/package-lock.json
+      - name: Install
+        run: |
+          (cd gymcord-design-system && npm ci && npm run build)
+          npm ci --prefix fantasy/frontend
+          npm ci --prefix fantasy/tests
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql faketime
       - name: Build both sites
-        id: build
-        if: ${{ !cancelled() }}
         run: npm run build
         working-directory: fantasy/tests
       - name: Get a browser
-        id: browser
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npx playwright install --with-deps chromium
         working-directory: fantasy/tests
-      - name: Site tests (phone, computer and live)
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
-        run: npm run site
+      - name: Site tests
+        run: npm run site:sizes -- --shard=${{ matrix.part }}/5
+        working-directory: fantasy/tests
+      - name: Keep the pictures of what went wrong
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report-${{ matrix.part }}
+          path: |
+            fantasy/tests/playwright-report
+            fantasy/tests/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  live:
+    name: Live site and speed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # The site finds the design system in the folder next to its own.
+      - uses: actions/checkout@v4
+        with:
+          path: fantasy
+      - uses: actions/checkout@v4
+        with:
+          repository: gymcorddiscord/gymcord-design-system
+          path: gymcord-design-system
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            fantasy/frontend/package-lock.json
+            fantasy/tests/package-lock.json
+            gymcord-design-system/package-lock.json
+      - name: Install
+        run: |
+          (cd gymcord-design-system && npm ci && npm run build)
+          npm ci --prefix fantasy/frontend
+          npm ci --prefix fantasy/tests
+          sudo apt-get update -q
+          sudo apt-get install -yq postgresql faketime
+      - name: Build both sites
+        run: npm run build
+        working-directory: fantasy/tests
+      - name: Get a browser
+        run: npx playwright install --with-deps chromium
+        working-directory: fantasy/tests
+      - name: Live site
+        run: npm run site:live
         working-directory: fantasy/tests
       - name: Speed tests
-        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        if: ${{ !cancelled() }}
         run: npm run speed
         working-directory: fantasy/tests
       - name: Keep the pictures of what went wrong
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-report
+          name: test-report-live
           path: |
             fantasy/tests/playwright-report
             fantasy/tests/test-results

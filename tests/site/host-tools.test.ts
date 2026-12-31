@@ -154,8 +154,7 @@ test('a player who quit mid-season needs the host to let them back in', async ({
     await expect(theirs.getByText(/you can only rejoin if your league host lets you/)).toBeVisible();
     await theirs.screenshot({ path: info.outputPath('9-leave.png') });
     await theirs.getByRole('dialog').getByRole('button', { name: 'Leave league' }).click();
-    await expect(theirs).toHaveURL(/#\/home/);
-    // Home sends someone with no league to Join a league.
+    // Home sends someone with no league on to Join a league, sometimes before the address can be read.
     await expect(theirs.getByRole('heading', { name: 'Join a league' })).toBeVisible();
     await theirs.goto(`/fantasy/#/join/${l.join_code}`);
     await joinLeague(theirs);
