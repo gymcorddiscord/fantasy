@@ -279,11 +279,13 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
         case 'other_trade_rules':
             return 'changed the house rules';
         case 'autodraft_start_at':
-            return `changed the draft time ${fromTo(formatWhen)}`;
+            return to == null ? 'took off the draft time' : from == null ? `set the draft time to ${formatWhen(to as string)}` : `changed the draft time ${fromTo(formatWhen)}`;
         case 'draft_order':
             return `changed how the draft order works ${fromTo((v) => DRAFT_ORDER_LABEL[v] ?? v)}`;
         case 'slow_draft':
             return to ? 'made it a slow draft, with turns that last longer' : 'made it an ordinary live draft';
+        case 'start_when_full':
+            return to ? 'made the slow draft wait until the league is full' : 'gave the slow draft a start time';
         case 'slow_seconds':
             return to == null ? 'let the site work out the time for each pick again' : `changed the time for each pick to ${turnLength(to as number)}`;
         case 'draft_wheel':

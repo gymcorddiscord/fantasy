@@ -237,9 +237,11 @@ it('the deadline can be undone and put back', async () => {
     await t.db.query('update discord_settings set slow_pace_on = true');
     await expect(file('20270424_slow_draft_deadline_UNDO.sql')).rejects.toThrow('Turn off slow_pace_on first');
     await t.db.query('rollback; update discord_settings set slow_pace_on = false');
+    await file('20270425_slow_draft_when_full_UNDO.sql');
     await file('20270424_slow_draft_deadline_UNDO.sql');
     expect(await all()).not.toBe(after);
     await file('20270424_slow_draft_deadline.sql');
+    await file('20270425_slow_draft_when_full.sql');
     expect(await all()).toBe(after);
 });
 

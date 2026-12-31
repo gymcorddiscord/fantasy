@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LIVE_DRAFTS } from './liveDraft';
 import { autodraftDeadline, formatLock, lockAt, lockDayTime, SeasonState } from './season';
-import { LONGEST_TURN, SHORTEST_TURN, SLOW_DRAFT, turnLength } from './slowDraft';
+import { NOTICE, LONGEST_TURN, SHORTEST_TURN, SLOW_DRAFT, turnLength } from './slowDraft';
 import { LIST_STATS } from './statMeanings';
 import { AVERAGES_SEASON } from './api';
 
@@ -286,11 +286,19 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                               )
                           },
                           {
+                              q: 'When does a slow draft start?',
+                              a: (
+                                  <p>
+                                      When the league is full. The league host can set a time, or let it start {NOTICE} minutes after the last spot is taken. If there are open spots at the set time, it waits for them too. The league host can start it sooner with the teams that are in, as long as there are at least 2.
+                                  </p>
+                              )
+                          },
+                          {
                               q: 'How long do I get to pick in a slow draft?',
                               a: (
                                   <>
                                       <p>
-                                          Your league host can set the limit, from {turnLength(SHORTEST_TURN)} to {turnLength(LONGEST_TURN)}, and change it during the draft. If they don’t, the site divides the time left before Week 1 by the picks left, and the limit goes up for later picks when people pick quickly.
+                                          Up to {turnLength(LONGEST_TURN)}, unless your league host sets a shorter limit. They can go down to {turnLength(SHORTEST_TURN)} and change it during the draft. Pick as fast as you can, so your league finishes on time. The league host can also let the site decide: it divides the time left before Week 1 by the picks left, and the limit goes up for later picks when people pick quickly.
                                       </p>
                                       <p>
                                           The bot reminds you halfway through your turn. If your time runs out, the site picks the top gymnast left on your draft list. After three missed turns in a row, autopick turns on until you turn it off. The clock runs day and night, so keep your draft list up to date before you go to sleep.

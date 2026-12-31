@@ -4,7 +4,7 @@ import type { League } from '../lib/api';
 import type { DraftState } from '../lib/liveDraft';
 import { autodraftDeadline, formatCountdownClock, formatLock, now } from '../lib/season';
 import { useSeason } from '../lib/SeasonContext';
-import { SHORTEST_TURN, slowSeconds, turnLength } from '../lib/slowDraft';
+import { NOTICE, SHORTEST_TURN, slowSeconds, turnLength } from '../lib/slowDraft';
 import { TurnTimeDropdown, TurnTimeNote } from './SlowDraftTime';
 import { useNow } from '../lib/useNow';
 import type { DraftControls } from '../lib/useSharedDraft';
@@ -17,6 +17,9 @@ import { ShareDraftLink } from './ShareDraftLink';
 import '../styles/slow-draft.css';
 
 /** The Draft tab while a slow draft is still ahead. It starts by itself and nobody has to be here. */
+
+/** The host hears that time is running out this many days before everything has to be drafted. */
+const HURRY_DAYS = 3;
 
 export interface SlowTime {
     /** The most time a pick gets, once every spot is taken. Fewer teams get more. */
@@ -57,6 +60,7 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
     const season = useSeason();
     const [sure, setSure] = useState(false);
     const time = useNow();
+    const whenFull = draft.whenFull ?? league.startWhenFull;
     const left = startAt === null ? null : startAt - time;
     const due = left !== null && left <= 0;
     /** Something keeps it from starting by itself, like a team without a side. */
@@ -65,13 +69,17 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
     const enough = s.teams.length >= 2;
     /** Nobody to take turns with. A live draft can be done by one person, but Versus and Duel can't. */
     const alone = isHost && mine && s.teams.length === 1 && league.format === 'solo';
-    const canSetTime = startAt === null && season.now < autodraftDeadline();
+    /** Open spots. The draft waits for them, unless the host starts it. */
+    const open = Math.max(0, (league.maxTeams ?? 0) - s.teams.length);
+    const waiting = open > 0 && (startAt === null ? whenFull : due);
+    const hurry = waiting && autodraftDeadline().getTime() - time < HURRY_DAYS * 86_400_000;
+    const canSetTime = startAt === null && !whenFull && season.now < autodraftDeadline();
     return (
         <section className="dw-hero" aria-label="Slow draft">
             <div className="dw-hero__stats">
                 <div className="dw-hero__time">
-                    <h1>{due || left === null ? 'Slow draft' : 'Slow draft starts in'}</h1>
-                    <strong role="timer">{left === null ? 'No time yet' : due ? "It's time" : formatCountdownClock(left)}</strong>
+                    <h1>{waiting ? 'Slow draft starts' : due || left === null ? 'Slow draft' : 'Slow draft starts in'}</h1>
+                    <strong role="timer">{waiting ? 'When full' : left === null ? (whenFull ? 'Starting soon' : 'No time yet') : due ? "It's time" : formatCountdownClock(left)}</strong>
                 </div>
                 <div>
                     <h2>Teams in</h2>
@@ -80,11 +88,20 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
             </div>
             <p className="tr-meta">
                 {startAt !== null && !due && `${formatLock(new Date(startAt))}. `}
-                {startAt === null
+                {waiting
+                    ? `The draft starts ${NOTICE} minutes after the last spot is taken. `
+                    : open > 0 && !due && startAt !== null ? 'If the league isn’t full by then, it waits until it is. '
+                    : startAt === null && whenFull ? 'The league is full. It starts in a moment. '
+                    : startAt === null
                     ? isHost ? 'Set a time, and the draft starts automatically then. ' : 'Your league host can set a time. '
                     : enough && fits && (!due ? 'It starts automatically. ' : !late ? 'It starts in a moment. ' : isHost ? 'It hasn’t started yet. Tap Start draft to see what’s missing. ' : 'It hasn’t started yet. Your league host can start it. ')}
                 The bot tags you on Discord when it’s your turn, with a link to the draft room, so you don’t need to wait here.
             </p>
+            {isHost && hurry && fits && (
+                <p className="ld-slowno" role="alert">
+                    {enough ? 'Start it soon with the teams you have, or the picks get short.' : 'Invite players soon, or the picks get short.'} Everything has to be drafted by {formatLock(autodraftDeadline())}.
+                </p>
+            )}
             <DiscordChannelNote league={league} isHost={isHost} primary={!sure && !canSetTime && enough} link={!sure} />
             {isHost && !enough && (
                 <p className="tr-meta">
@@ -122,12 +139,13 @@ export function SlowDraftHero({ league, mine, startAt, draft, isHost, onSetTime,
             ) : (
                 <div className="ld-actions">
                     {canSetTime && <Button onClick={onSetTime}>Set a {draft.canceled ? 'new ' : ''}time</Button>}
+                    {waiting && <ShareDraftLink league={league} full={false} primary />}
                     {fits && enough && (
                         <Button variant="secondary" disabled={busy} onClick={() => setSure(true)}>
-                            {due ? 'Start draft' : 'Start early'}
+                            {waiting ? `Start with ${s.teams.length} teams` : due ? 'Start draft' : 'Start early'}
                         </Button>
                     )}
-                    <ShareDraftLink league={league} full={s.teams.length >= (league.maxTeams ?? 50)} primary={!enough} />
+                    {!waiting && <ShareDraftLink league={league} full={s.teams.length >= (league.maxTeams ?? 50)} primary={!enough} />}
                     {alone && fits && (
                         <Button variant="secondary" disabled={busy} onClick={() => draft.slowSettings?.({ slow: false })}>
                             Make it a live draft

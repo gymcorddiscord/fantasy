@@ -1,5 +1,6 @@
 import type { League, LeagueMembership } from './api';
 import { formatLock, lockAt, seasonFor } from './season';
+import { NOTICE } from './slowDraft';
 
 /** A league that drafts on the site (autodraft or live draft) and hasn't yet: nobody has a team. */
 export function isPreDraft(league: Pick<League, 'draftStyle' | 'autodraftCompletedAt'> | null | undefined): boolean {
@@ -26,8 +27,8 @@ export const UNDRAFTED = 'Draft upcoming';
 export const DRAFTED = 'Drafted';
 
 /** The draft's date over its time, short enough to sit beside a team name: "Jan 5" and "8 PM", in the viewer's time zone. */
-export function draftDayTime(league: Pick<League, 'autodraftStartAt'>, now: Date): { day: string; time: string } {
-    if (!league.autodraftStartAt) return { day: 'No date', time: 'yet' };
+export function draftDayTime(league: Pick<League, 'autodraftStartAt' | 'startWhenFull'>, now: Date): { day: string; time: string } {
+    if (!league.autodraftStartAt) return league.startWhenFull ? { day: 'When', time: 'full' } : { day: 'No date', time: 'yet' };
     const start = new Date(league.autodraftStartAt);
     return {
         day: start.toDateString() === now.toDateString() ? 'Today' : new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(start),
@@ -41,7 +42,8 @@ export function leagueStartPage(m: Pick<LeagueMembership, 'id' | 'isPlaying' | '
 }
 
 /** One short sentence on when the draft happens, in the viewer's time zone. */
-export function draftWhen(league: Pick<League, 'draftStyle' | 'autodraftStartAt' | 'slowDraft'>, at: Date): string {
+export function draftWhen(league: Pick<League, 'draftStyle' | 'autodraftStartAt' | 'slowDraft' | 'startWhenFull'>, at: Date): string {
+    if (!league.autodraftStartAt && league.startWhenFull) return `The slow draft starts ${NOTICE} minutes after the last spot is taken.`;
     if (!league.autodraftStartAt) return "The league host hasn't set a draft time yet.";
     const start = new Date(league.autodraftStartAt);
     const due = start.getTime() <= at.getTime();

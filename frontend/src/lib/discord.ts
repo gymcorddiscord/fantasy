@@ -48,12 +48,11 @@ export interface LeagueDiscord {
 }
 
 /** Leagues that draft on this site can be posted until they draft. Ones that draft elsewhere, until the season starts. */
-export function canAnnounce(league: Pick<League, 'draftStyle' | 'autodraftStartAt' | 'autodraftCompletedAt'>, now: Date): boolean {
+export function canAnnounce(league: Pick<League, 'draftStyle' | 'autodraftStartAt' | 'autodraftCompletedAt' | 'startWhenFull'>, now: Date): boolean {
     if (league.draftStyle === 'previously_drafted') return now.getTime() < lockAt(seasonFor(now), 1).getTime();
     return (
         !league.autodraftCompletedAt &&
-        Boolean(league.autodraftStartAt) &&
-        new Date(league.autodraftStartAt!).getTime() > now.getTime()
+        (league.autodraftStartAt ? new Date(league.autodraftStartAt).getTime() > now.getTime() : league.startWhenFull)
     );
 }
 

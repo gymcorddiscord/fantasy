@@ -26,10 +26,9 @@ test('a host starts a slow draft league and sees the time for each pick', async 
 
     // It's now noon on Dec 28 there, and the draft is set for within two hours.
     await expect(wizard.locator('.gds-datetimepicker__trigger')).toContainText(/Dec 28, 2026 · (1:45|2:00|2:15|2:30) PM/);
-    const time = wizard.locator('.sd-time');
-    await expect(time).toContainText(/No more than .+ per pick/);
-    await expect(time).toContainText('8 teams with 20 gymnasts each is 160 picks');
-    await expect(wizard.getByRole('button', { name: /Let the site decide/ })).toBeVisible();
+    const time = wizard.locator('.sd-note');
+    await expect(time).toContainText(/Pick as fast as you can, so your league finishes on time\. Picks need to average less than 1 hour/);
+    await expect(wizard.getByRole('button', { name: '12 hours', exact: true })).toBeVisible();
 
     // More teams means less time for each pick.
     const setTeams = async (n: string) => {
@@ -40,13 +39,13 @@ test('a host starts a slow draft league and sees the time for each pick', async 
         for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
     };
     await setTeams('50');
-    await expect(time).toContainText('No more than 14m per pick');
+    await expect(time).toContainText('less than 14 minutes');
     await setTeams('10');
-    await expect(time).toContainText('10 teams');
+    await expect(time).toContainText('less than 1 hour 11 minutes');
     await finish(wizard, page, 'Tuesday Tumblers');
 
-    const { rows } = await db.query('select id, draft_style, slow_draft, max_teams from leagues where commissioner_id = $1', [host.id]);
-    expect(rows[0]).toMatchObject({ draft_style: 'live', slow_draft: true, max_teams: 10 });
+    const { rows } = await db.query('select id, draft_style, slow_draft, slow_seconds, max_teams from leagues where commissioner_id = $1', [host.id]);
+    expect(rows[0]).toMatchObject({ draft_style: 'live', slow_draft: true, slow_seconds: 43_200, max_teams: 10 });
     await expect.poll(() => asked).toContainEqual({ action: 'channel', leagueId: Number(rows[0].id) });
 });
 
@@ -136,12 +135,11 @@ test('a host chooses the time for each pick when creating the league', async ({ 
     const wizard = page.getByRole('dialog');
     await pickDraft(wizard, 'Slow draft');
     await toPage(wizard, 'When does the slow draft start?');
-    const time = wizard.locator('.sd-time');
-    await choose(page, wizard, /Let the site decide/, '12 hours');
+    const time = wizard.locator('.sd-time'); // 12 hours unless the host changes it
     const note = wizard.locator('.sd-note');
     await expect(time).toHaveCount(0); // the menu already says it
-    await expect(note).toContainText(/You might not finish in time\. Picks need to average .+ or less/);
-    await expect(note).toContainText('the site makes the rest of the picks from your draft lists');
+    await expect(note).toContainText(/Pick as fast as you can, so your league finishes on time\. Picks need to average less than/);
+    await expect(note).toContainText('the site picks the rest from your draft lists');
     await choose(page, wizard, /12 hours/, '30 minutes');
     await expect(note).toContainText('Even if everyone uses all of their time');
     await finish(wizard, page, 'Own Time');

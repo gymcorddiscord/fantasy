@@ -126,6 +126,12 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.303', date: '2026-12-31', changes: [
         'League hosts now see \u201cLooking for players?\u201d in every league that has room and isn\u2019t on Discord yet, also when the draft is somewhere else. Closing it in one league no longer hides it in the others.'
     ] },
+    { version: 'v0.3.302', date: '2026-12-31', changes: [
+        'Slow drafts wait until the league is full. If spots are still open at the start time, the draft starts 30 minutes after the last one is taken.',
+        'League hosts can also skip the start time and choose \u201cWhen the league is full\u201d.',
+        'New slow drafts give you up to 12 hours for each pick, unless the league host changes it. The site also says how fast picks have to go on average to finish on time.',
+        'A league that doesn\u2019t fill up can still draft: the league host can start with the teams that are in.'
+    ] },
     { version: 'v0.3.301', date: '2026-12-31', changes: [
         'When you pick a draft time, the calendar shows two weeks instead of a month, so the time is right under the days. Days you can\u2019t pick are gray.',
         'A new slow draft is set to start within two hours instead of the next day. League hosts can change the time.'

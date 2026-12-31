@@ -40,6 +40,8 @@ export interface LeagueState {
         max_teams: number;
         /** A live draft with turns that last hours. The bot mentions whoever is up. */
         slow_draft?: boolean;
+        /** A slow draft without a time: it starts 30 minutes after the last spot is taken. */
+        start_when_full?: boolean;
         /** The host's own time for each pick in a slow draft. Null: worked out from the time left. */
         slow_seconds?: number | null;
         /** A wheelie draft: a wheel gives you a school to pick from, or a gymnast. */
@@ -189,11 +191,11 @@ function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: bo
         return `The draft is in a Google Sheet. ${forPost ? 'The host shares the link after you join. ' : ''}After the draft, you add your gymnasts on Gymcord Fantasy.\n${discord.draft_at ? timeText(discord.draft_at) : 'Draft time not set yet.'}`;
     }
     const order = league.draft_order ? `, ${ORDER[league.draft_order] ?? league.draft_order}${league.random_draft_order ? ', teams in random order' : ''}` : '';
-    const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : 'Draft time not set yet.';
+    const when = league.autodraft_start_at ? timeText(league.autodraft_start_at) : league.start_when_full ? '30 minutes after the last spot is taken' : 'Draft time not set yet.';
     const wheel = league.draft_wheel;
     const rule = wheel ? ` ${WHEEL_RULE[wheel]}` : '';
     if (league.slow_draft && slow) {
-        return `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${SLOW_DRAFT.replace(missedTurn(), missedTurn(wheel)).replace('12 hours', turnLength(league.slow_seconds ?? 43200))}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. ${league.slow_seconds ? 'The site makes any picks that are left at the deadline.' : 'When people pick quickly, the limit goes up for later picks.'} The clock runs day and night.`;
+        return `Slow ${wheel ? 'wheelie ' : ''}draft on Gymcord Fantasy${order}.${rule} ${SLOW_DRAFT.replace(missedTurn(), missedTurn(wheel)).replace('12 hours', turnLength(league.slow_seconds ?? 43200))}\n**Starts:** ${when}\n**Done by:** ${timeText(slow.finish_by)}\n**Time for each pick:** no more than ${turnLength(slow.seconds)}. ${league.slow_seconds ? 'Pick as fast as you can, so the league finishes on time. The site makes any picks that are left at the deadline.' : 'When people pick quickly, the limit goes up for later picks.'} The clock runs day and night.`;
     }
     if (league.draft_style === 'live') {
         const pick = seconds % 60 === 0 && seconds > 60 ? `${seconds / 60} minutes` : `${seconds} seconds`;
@@ -358,11 +360,32 @@ export function fullMessage({ league, discord, host_discord_id: host }: LeagueSt
     const at = league.draft_style === 'previously_drafted' ? discord.draft_at : league.autodraft_start_at;
     const draft = league.draft_wheel ? `The ${league.slow_draft ? 'slow' : 'live'} wheelie draft` : league.slow_draft ? 'The slow draft' : { live: 'The live draft', autodraft: 'The autodraft', previously_drafted: 'Your draft' }[league.draft_style];
     return {
-        content: `<@${host}> Beep boop, this is an automated message. FYI, the league is now full and the announcement post has been taken down.${at ? ` ${draft} starts ${timeText(at)}.` : ''}`,
+        content: `<@${host}> Beep boop, this is an automated message. FYI, the league is now full and the announcement post has been taken down.${at ? ` ${draft} starts ${timeText(at)}.` : league.start_when_full ? ` ${draft} starts in about 30 minutes.` : ''}`,
         allowed_mentions: { parse: [], users: [host] },
         // If two runs get here at once, Discord drops the repeat.
         nonce: `full-${discord.post_message_id}`.slice(0, 25),
         enforce_nonce: true
+    };
+}
+
+export interface HurryNote {
+    league_id: number;
+    league_name: string;
+    channel_id: string;
+    test: boolean;
+    host: string;
+    teams: number;
+    spots: number;
+    finish_by: string;
+}
+
+/** To the host of a slow draft that's still waiting for players when time is running out. */
+export function hurryMessage(h: HurryNote, leagueUrl: string) {
+    const open = h.spots - h.teams;
+    const waits = `Your slow draft is waiting for ${open} more ${open === 1 ? 'player' : 'players'}, and everything has to be drafted by <t:${Math.floor(new Date(h.finish_by).getTime() / 1000)}:F>.`;
+    return {
+        content: `<@${h.host}> ${waits} ${h.teams >= 2 ? `You can start with the ${h.teams} teams you have` : 'You need at least 2 teams to start, so invite someone'} here: [draft page](<${leagueUrl}>)`,
+        allowed_mentions: { parse: [], users: [h.host] }
     };
 }
 
