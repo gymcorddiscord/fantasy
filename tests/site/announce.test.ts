@@ -341,7 +341,8 @@ test('League info has the same space under the league name as between its cards'
     const button = page.getByRole('button', { name: 'Preview my Discord post' });
     await expect(card).toHaveCount(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-info-space-closed.png` });
-    expect(await gaps(button)).toEqual([20, 20, 20]);
+    // On phones it's right under the Edit league settings button, so those two sit close, like one group.
+    expect(await gaps(button)).toEqual([info.project.name === 'phone' ? 8 : 20, 20, 20]);
 });
 
 test('League info has an Edit league settings button at the top, for the host only', async ({ visit, db }, info) => {

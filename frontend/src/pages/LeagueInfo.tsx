@@ -185,9 +185,11 @@ export function LeagueInfo() {
                 <div className="li-head__text">
                     <h1 className="li-title">{league.name}</h1>
                     <p className="li-meta">
-                        {teams.length} team{teams.length === 1 ? '' : 's'}
-                        {hostName && <> · Hosted by {hostName}</>}
-                        {league.themeText && <> · {league.themeText}</>}
+                        <span className="dotted">
+                            <span>{`${teams.length} team${teams.length === 1 ? '' : 's'}`}</span>
+                            {hostName && <span>Hosted by {hostName}</span>}
+                            {league.themeText && <span>{league.themeText}</span>}
+                        </span>
                     </p>
                 </div>
                 {isHost && (
@@ -211,12 +213,12 @@ export function LeagueInfo() {
                         <AnnounceCard title="Looking for players?" onOpen={() => openSettings('announce')} onDismiss={closeCard} onDelete={membership.alone ? () => openSettings('delete') : undefined} />
                     ))}
                     {channelUrl && (
-                        <a className="gds-button gds-button--tertiary" href={channelUrl} target="_blank" rel="noreferrer">
+                        <a className="gds-button gds-button--secondary" href={channelUrl} target="_blank" rel="noreferrer">
                             Open your league’s channel
                         </a>
                     )}
                     {discord?.draftLink && (
-                        <a className="gds-button gds-button--tertiary" href={discord.draftLink} target="_blank" rel="noreferrer">
+                        <a className="gds-button gds-button--secondary" href={discord.draftLink} target="_blank" rel="noreferrer">
                             Open the Google Sheet
                         </a>
                     )}
