@@ -42,7 +42,7 @@ import { api, AVERAGES_SEASON, DraftOrder, DraftStyle, League, LeagueIcon, Leagu
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, lockAt, now, zoneName } from '../lib/season';
 import { justYou } from '../lib/predraft';
-import { SLOW_DRAFT_SHORT, turnShort } from '../lib/slowDraft';
+import { SLOW_DRAFT_SHORT, slowDraftStart, turnShort } from '../lib/slowDraft';
 import { LEAVE_OUT, readyOnly, WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
@@ -127,11 +127,11 @@ export const WAIVER_PRIORITY_OPTIONS: { value: WaiverPriority; label: string }[]
     { value: 'reverse_fixed', label: 'Fixed: same every round' }
 ];
 
-/** 20 minutes from now for a live draft, a day for a slow draft, 4 days for an autodraft, to the next 5 minutes and never past the deadline. */
+/** 20 minutes from now for a live draft, within two hours for a slow draft, 4 days for an autodraft, to the next 5 minutes and never past the deadline. */
 function defaultDraftStart(way: Way): Date {
+    if (way === 'slow') return slowDraftStart(now());
     const d = now();
-    if (way === 'slow') d.setDate(d.getDate() + 1);
-    else if (way === 'live') d.setMinutes(d.getMinutes() + 20);
+    if (way === 'live') d.setMinutes(d.getMinutes() + 20);
     else d.setDate(d.getDate() + 4);
     d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
     const latest = autodraftDeadline();
@@ -1177,7 +1177,7 @@ export function CreateLeague() {
 
                         {page === 'when' && draftsOnSite && (
                             <div className="panel">
-                                <DateTimePicker label={slow ? `Slow draft starts (your time, ${zoneName(autodraftStart)})` : `${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setPickedDraftStart} />
+                                <DateTimePicker label={slow ? `Slow draft starts (your time, ${zoneName(autodraftStart)})` : `${draftStyle === 'live' ? 'Live draft' : 'Autodraft'} time (your time, ${zoneName(autodraftStart)})`} value={autodraftStart} onChange={setPickedDraftStart} latest={autodraftDeadline()} />
                                 {(!slow || badDraftTime) && (
                                     <p className={`cl-deadline${badDraftTime ? ' cl-deadline--error' : ''}`} role={badDraftTime ? 'alert' : undefined}>
                                     {autodraftInPast ? 'Pick a time that hasn’t passed. ' : autodraftTooLate ? 'Too late. ' : ''}The draft has to be by {formatLock(autodraftDeadline())}.

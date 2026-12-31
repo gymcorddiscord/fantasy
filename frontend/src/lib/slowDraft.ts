@@ -37,6 +37,14 @@ export const TURN_CHOICES = [600, 1800, 3600, 2 * 3600, 3 * 3600, 4 * 3600, 6 * 
 /** When the draft would end if every pick took its whole turn. */
 export const latestEnd = (from: Date, seconds: number, picks: number) => new Date(from.getTime() + seconds * picks * 1000);
 
+/** The start a slow draft gets unless the host picks one: within two hours, on a quarter hour, and never past the deadline. */
+export function slowDraftStart(from: Date): Date {
+    const at = new Date(from.getTime() + 2 * 3600_000);
+    at.setMinutes(Math.floor(at.getMinutes() / 15) * 15, 0, 0);
+    const latest = autodraftDeadline();
+    return at > latest ? latest : at;
+}
+
 /** "45 minutes", "1 hour", "1 hour 20 minutes". */
 export function turnLength(seconds: number): string {
     const minutes = Math.round(seconds / 60);

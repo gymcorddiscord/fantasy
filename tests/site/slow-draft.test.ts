@@ -24,6 +24,8 @@ test('a host starts a slow draft league and sees the time for each pick', async 
     await pickDraft(wizard, 'Slow draft');
     await toPage(wizard, 'When does the slow draft start?');
 
+    // It's now noon on Dec 28 there, and the draft is set for within two hours.
+    await expect(wizard.locator('.gds-datetimepicker__trigger')).toContainText(/Dec 28, 2026 · (1:45|2:00|2:15|2:30) PM/);
     const time = wizard.locator('.sd-time');
     await expect(time).toContainText(/No more than .+ per pick/);
     await expect(time).toContainText('8 teams with 20 gymnasts each is 160 picks');
@@ -38,7 +40,7 @@ test('a host starts a slow draft league and sees the time for each pick', async 
         for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /^Next/ }).click();
     };
     await setTeams('50');
-    await expect(time).toContainText('No more than 12m per pick');
+    await expect(time).toContainText('No more than 14m per pick');
     await setTeams('10');
     await expect(time).toContainText('10 teams');
     await finish(wizard, page, 'Tuesday Tumblers');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POLL, pollWait } from '../../frontend/src/lib/draftPolling';
-import { SLOW_DRAFT, slowDraftFinish, slowSeconds, SHORTEST_TURN, turnEnds, turnLeft, turnLength } from '../../frontend/src/lib/slowDraft';
+import { SLOW_DRAFT, slowDraftFinish, slowDraftStart, slowSeconds, SHORTEST_TURN, turnEnds, turnLeft, turnLength } from '../../frontend/src/lib/slowDraft';
 import { missedTurn, WHEEL_RULE } from '../../frontend/src/lib/wheel';
 import { missedTurn as botMissedTurn, SLOW_DRAFT as BOT_SLOW_DRAFT, turnMessage, WHEEL_RULE as BOT_WHEEL_RULE, type TurnState } from '../../supabase/functions/discord-league/message.ts';
 
@@ -159,5 +159,17 @@ describe('what the bot writes', () => {
         expect(say({ picks: [{ ...pick, timed_out: true, away: true }] }).content).toContain('has been away for a few turns');
         expect(say({ picks: [{ ...pick, auto: true }] }).content).toContain('on autopick');
         expect(say({ undone: true }).content).toContain('took back the last pick');
+    });
+});
+
+describe('when a new slow draft starts', () => {
+    it('is within two hours, on a quarter hour', () => {
+        const from = new Date('2026-12-30T17:11:40Z');
+        expect(slowDraftStart(from).toISOString()).toBe('2026-12-30T19:00:00.000Z');
+        expect(slowDraftStart(new Date('2026-12-30T23:59:59Z')).toISOString()).toBe('2026-12-31T01:45:00.000Z');
+    });
+    it('is never past the deadline', () => {
+        const last = slowDraftFinish();
+        expect(slowDraftStart(new Date(last.getTime() - 60_000))).toEqual(last);
     });
 });
