@@ -5,7 +5,7 @@ export function HardModeField({ value, onChange }: { value: boolean; onChange: (
             <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
             <span>
                 Hard mode
-                <small>Gymnasts’ stats are hidden from everyone until the draft ends.</small>
+                <small>Hides gymnasts’ stats until the draft ends.</small>
             </span>
         </label>
     );

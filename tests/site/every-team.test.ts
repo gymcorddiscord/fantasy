@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { addGymnasts, addLeague, addPlayer, addTeam, roster } from '../lib/world.mjs';
 import { problems } from './axe';
 import { expect, fitsAcross, test } from './fixtures';
-import { finish, next, pickDraft, toPage } from './wizard';
+import { finish, heading, next, pickDraft, toPage } from './wizard';
 
 test.use({ moment: 'preseason' });
 
@@ -19,9 +19,9 @@ test('a host asks every team for one of each', async ({ visit, db }, info) => {
     await page.getByRole('button', { name: 'Start a league' }).click();
     const wizard = page.getByRole('dialog');
     await pickDraft(wizard, 'We already drafted');
-    await toPage(wizard, 'Who can be drafted?');
+    await toPage(wizard, 'Did your draft have any rules?');
     await expect(wizard.locator('summary', { hasText: 'A theme for each round' })).toHaveCount(0);
-    await wizard.getByRole('button', { name: /Back/ }).click();
+    for (let i = 0; i < 2; i++) await wizard.getByRole('button', { name: /Back/ }).click();
     await pickDraft(wizard, 'Autodraft');
     await toPage(wizard, 'Who can be drafted?');
     await wizard.locator('summary', { hasText: 'Limits' }).click();
@@ -53,6 +53,7 @@ test('a host asks every team for one of each', async ({ visit, db }, info) => {
     expect(await problems(page, 'What every team needs')).toEqual([]);
     await shot(page, 'needs');
     await next(wizard);
+    await heading(wizard, 'How do teams compete?');
     const name = `Shopping Club ${info.project.name}`;
     await toPage(wizard, 'Check your league', { league: name });
     await expect(wizard.getByRole('button', { name: /^Every team has/ })).toContainText('Junior, Senior, All-arounder');

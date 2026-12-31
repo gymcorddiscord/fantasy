@@ -50,6 +50,11 @@ export const RELEASES: Release[] = [
     { version: 'v0.3.309', date: '2026-12-31', fixes: [
         'If the draft order changes during a draft, the draft board on computers keeps every gymnast under the team that picked her.'
     ] },
+    { version: 'v0.3.307', date: '2026-12-31', changes: [
+        'When you create a league, all the questions about the draft are now together at the start: hard mode, pick order, themes, and whether you\u2019ve already drafted.',
+        'Wheelie leagues are always Solo now, so when you create one, you only choose how many teams it has. Wheelie leagues that already have sides or partners stay the way they are.',
+        'When you create a league, \u201cWhat kind of league is it?\u201d is now called \u201cHow do teams compete?\u201d.'
+    ] },
     { version: 'v0.3.306', date: '2026-12-31', changes: [
         'When you create a league, spinning a wheel for each round\u2019s theme is now under \u201cHow do players pick?\u201d, with the other wheels.',
         '\u201cWho can be drafted?\u201d is sorted into three topics that fold: gymnasts, limits and a theme for each round. Each one shows your choice. League settings match.',

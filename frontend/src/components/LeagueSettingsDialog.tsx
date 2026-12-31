@@ -346,7 +346,8 @@ export function LeagueSettingsDialog({
                     onChange={setSection}
                     options={[
                         { value: 'basics' as Section, label: 'Basics' },
-                        { value: 'format' as Section, label: 'Format' },
+                        // Wheelie leagues are Solo. One from before that with sides or partners keeps its settings.
+                        ...(league.draftWheel && league.format === 'solo' ? [] : [{ value: 'format' as Section, label: 'Format' }]),
                         { value: 'scoring' as Section, label: 'Scoring' },
                         { value: 'trades' as Section, label: 'Trades' },
                         { value: 'order' as Section, label: canSetDraftTime || canLimitPool ? 'Draft' : 'Order' }

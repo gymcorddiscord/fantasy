@@ -24,7 +24,7 @@ test.describe('before the season', () => {
         const page = await visit('/join', host);
         await page.getByRole('button', { name: 'Start a league' }).click();
         const d = page.getByRole('dialog');
-        await toPage(d, 'What kind of league is it?');
+        await toPage(d, 'How do teams compete?');
         await d.getByRole('radio', { name: /^Versus/ }).click();
         await next(d);
         await d.getByLabel('First side').fill('Sun');

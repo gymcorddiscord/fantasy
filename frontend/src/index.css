@@ -2526,6 +2526,12 @@ html { overscroll-behavior-y: none; }
     .cl-choices .choice-card__icon { grid-row: 1; }
     .cl-choices .choice-card__title { padding-right: 26px; }
     .cl-choices .choice-card__desc { grid-column: 1 / -1; margin-top: 2px; }
+    /* Four cards and hard mode, without scrolling on a small phone. */
+    .wizard-panel:has(> .cl-ways) { gap: 12px; }
+    .cl-ways { gap: 8px; }
+    .cl-ways .choice-card { padding: 8px 14px; }
+    .cl-ways .choice-card--selected { padding: 7px 13px; }
+    .cl-ways .choice-card__desc { margin-top: 0; }
 }
 
 .cl-more { border-top: 1px solid var(--border-subtle); }

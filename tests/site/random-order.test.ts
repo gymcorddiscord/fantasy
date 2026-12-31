@@ -12,7 +12,7 @@ for (const style of ['Autodraft', 'Live draft'] as Way[]) {
         await page.getByRole('button', { name: 'Start a league' }).click();
         const wizard = page.getByRole('dialog');
         await pickDraft(wizard, style);
-        await toPage(wizard, /^When/);
+        await toPage(wizard, style === 'Autodraft' ? /^When/ : 'How do players pick?');
         await wizard.getByText('Snake, teams in random order').click();
         await expect(wizard.getByRole('tab', { name: 'Random' })).toHaveAttribute('aria-selected', 'true');
         if (SHOTS) {
