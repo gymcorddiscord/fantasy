@@ -38,6 +38,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.339', date: '2027-01-01', changes: [
+        'New page: All your teams. It adds up every team you have: the schools and gymnasts you drafted most, your places, your best week and your top scorers. Open it from your list of leagues.',
+        'Before Week 1 it shows where your teams stand going by last season\u2019s scores.',
+        'You can share all your teams as a picture and choose what\u2019s in it. It can show a team name, but never a league name.'
+    ] },
     { version: 'v0.3.338', date: '2027-01-01', changes: [
         'If every team in a league needs one of each kind of gymnast, the league\u2019s Discord post now says that trades follow that too. The pinned rules say it more clearly.'
     ] },

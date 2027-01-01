@@ -115,25 +115,29 @@ export async function fetchDisplayName(userId: string): Promise<string | null> {
     return data?.display_name || null;
 }
 
+export const TEAM_WEEK_COLUMNS = 'league_member_id, week_number, total, vault_total, bars_total, beam_total, floor_total, dropped_total, counted_count, scored_count, selection_count';
+/** A row with those columns. */
+export const toTeamWeek = (r: any): TeamWeek => ({
+    total: Number(r.total),
+    byEvent: { vault: Number(r.vault_total), bars: Number(r.bars_total), beam: Number(r.beam_total), floor: Number(r.floor_total) },
+    dropped: Number(r.dropped_total),
+    counted: Number(r.counted_count),
+    scored: Number(r.scored_count),
+    selections: Number(r.selection_count)
+});
+
 /** memberId -> week -> totals. Only weeks the viewer may see come back (the view hides other teams' unlocked picks). */
 export async function fetchTeamWeeks(leagueId: number, season: number): Promise<Map<number, Map<number, TeamWeek>>> {
     const { data, error } = await supabase
         .from('team_week_scores')
-        .select('league_member_id, week_number, total, vault_total, bars_total, beam_total, floor_total, dropped_total, counted_count, scored_count, selection_count')
+        .select(TEAM_WEEK_COLUMNS)
         .eq('league_id', leagueId)
         .eq('season_year', season);
     if (error) throw error;
     const out = new Map<number, Map<number, TeamWeek>>();
     for (const r of data ?? []) {
         const byWeek = out.get(r.league_member_id) ?? new Map<number, TeamWeek>();
-        byWeek.set(r.week_number, {
-            total: Number(r.total),
-            byEvent: { vault: Number(r.vault_total), bars: Number(r.bars_total), beam: Number(r.beam_total), floor: Number(r.floor_total) },
-            dropped: Number(r.dropped_total),
-            counted: Number(r.counted_count),
-            scored: Number(r.scored_count),
-            selections: Number(r.selection_count)
-        });
+        byWeek.set(r.week_number, toTeamWeek(r));
         out.set(r.league_member_id, byWeek);
     }
     return out;

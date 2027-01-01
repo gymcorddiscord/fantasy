@@ -435,7 +435,7 @@ const DB_PAGE = 1000;
  * query must have a unique sort order, or rows could repeat or go missing
  * between pages.
  */
-async function fetchAllPages(
+export async function fetchAllPages(
     page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: unknown }>,
     expectedPages: number
 ): Promise<any[]> {
