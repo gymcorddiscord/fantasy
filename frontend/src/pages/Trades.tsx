@@ -41,7 +41,7 @@ import {
     fetchContributions,
     sortForDrop
 } from '../lib/trades';
-import { fetchTradeSpin, spinsForTrades, type TradeSpin } from '../lib/tradeSpin';
+import { canSpin, fetchTradeSpin, sharedSpin, spinsForTrades, type TradeSpin } from '../lib/tradeSpin';
 import { SpinDialog, SpinLine } from '../components/TradeSpin';
 
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
@@ -632,7 +632,7 @@ export function Trades() {
                         </Suspense>
                     )}
                     {inactive.teams.length > 0 && <InactiveTeams leagueId={league.id} teams={inactive.teams} week={season.week} onChanged={refresh} />}
-                    {reqOpen && <ReviewQueue early={early} anyReason={!injuryOnly} opensAt={rostersLocked || early ? null : requestsOpenAt} beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
+                    {reqOpen && <ReviewQueue spins={wheel} early={early} anyReason={!injuryOnly} opensAt={rostersLocked || early ? null : requestsOpenAt} beatsWaivers={isWaiver} requests={queue} teamById={teamById} onChanged={refresh} />}
                 </CommishPanel>
             )}
 
@@ -642,11 +642,12 @@ export function Trades() {
                     rostered={rostered}
                     waivers={isWaiver}
                     asking={spinFor === 'requests'}
-                    onSpun={setSpin}
-                    onNext={() => {
-                        setSpinFor(null);
-                        if (spinFor === 'waivers') setClaimOpen(true);
-                        else setRequestOpen(true);
+                    early={early}
+                    myRoster={myRoster}
+                    leaving={new Set(requests.flatMap((r) => (r.status === 'pending' ? r.drop.map((g) => g.id) : [])))}
+                    onSpun={(s) => {
+                        setSpin(s);
+                        refresh();
                     }}
                     onClose={() => setSpinFor(null)}
                 />
@@ -673,7 +674,6 @@ export function Trades() {
             )}
             {claimOpen && (
                 <TradeListDialog
-                    spin={wheel && !injuryDraft ? spin : null}
                     membership={membership}
                     myRoster={myRoster}
                     rostered={rostered}
@@ -691,7 +691,6 @@ export function Trades() {
             {requestOpen && (
                 <RequestDialog
                     early={early}
-                    spin={wheel ? spin : null}
                     membership={membership}
                     myRoster={myRoster}
                     rostered={rostered}
@@ -773,8 +772,8 @@ export function WaiverPanel({
     /** The injury draft's time has come. It takes a few minutes, and its lists are closed. */
     const running = Boolean(injuryList && nextRun && now >= nextRun);
     const canGo = injuryList ? myRoster.filter((g) => injuryList.has(g.id)) : myRoster;
-    /** The wheel gave you one gymnast, and she's on the list. */
-    const herListed = Boolean(wheel && spin && pending.some((c) => c.add.id === spin.gymnastId));
+    /** Your spin is the one trade on the list, so it isn't said twice. */
+    const herListed = Boolean(wheel && spin && !spin.ask && spin.state === 'waiting');
     const recent = useMemo(() => results(claims.recent).slice(0, 12), [claims.recent]);
 
     // Trades added to a long list go at the end, so the end has to show.
@@ -835,21 +834,29 @@ export function WaiverPanel({
         }
     }
 
+    const clock = (
+        <>
+            <span className="tr-clock__label">{injuryList ? 'Injury draft runs' : 'Next waivers'}</span>
+        <span className="tr-clock__when">{nextRun ? formatLock(nextRun) : 'Not scheduled'}</span>
+        <span className="tr-clock__meta">
+            {nextRun && (
+                <span className={`tr-clock__left${nextRun.getTime() - now.getTime() < 86400000 ? ' tr-clock__left--soon' : ''}`}>
+                    {running ? 'Running now' : `in ${formatCountdown(nextRun.getTime() - now.getTime())}`}
+                </span>
+            )}
+            {!wheel && myPos >= 0 && order.length > 1 && <span>You're {ordinal(myPos + 1)} in line</span>}
+        </span>
+        </>
+    );
+
     return (
         <div className="tr-grid tr-grid--commish">
+            {wheel ? (
+                // The wheel never gives two teams the same gymnast, so nobody has to go first.
+                <section className="tr-card tr-clock tr-clock--plain">{clock}</section>
+            ) : (
             <details className="tr-card tr-clock">
-                <summary>
-                    <span className="tr-clock__label">{injuryList ? 'Injury draft runs' : 'Next waivers'}</span>
-                    <span className="tr-clock__when">{nextRun ? formatLock(nextRun) : 'Not scheduled'}</span>
-                    <span className="tr-clock__meta">
-                        {nextRun && (
-                            <span className={`tr-clock__left${nextRun.getTime() - now.getTime() < 86400000 ? ' tr-clock__left--soon' : ''}`}>
-                                {running ? 'Running now' : `in ${formatCountdown(nextRun.getTime() - now.getTime())}`}
-                            </span>
-                        )}
-                        {myPos >= 0 && order.length > 1 && <span>You're {ordinal(myPos + 1)} in line</span>}
-                    </span>
-                </summary>
+                <summary>{clock}</summary>
                 <div className="tr-order" aria-label={injuryList ? 'Pick order, round 1' : 'Waiver order, round 1'}>
                     {order.map((id, i) => {
                         const t = teamById.get(id);
@@ -867,28 +874,36 @@ export function WaiverPanel({
                     from the top of its list. {PRIORITY_NOTE[injuryList ? 'reverse_snake' : membership.league.waiverPriority ?? 'reverse_fixed']}{!injuryList && ` ${WEEK_NOTE[membership.league.waiverFirst]}`}
                 </p>
             </details>
+            )}
 
             <section className="tr-card tr-claims">
                 <div className="tr-card__head">
                     <div>
-                        <h2>Your trade list</h2>
+                        <h2>{wheel ? 'Your trade' : 'Your trade list'}</h2>
                         {nextRun && (
                             <p className="tr-fine tr-eff">
                                 {effectiveWeek(nextRun) > lastWeek
                                     ? 'Waivers run after the last lineups lock, so new trades won’t count this season.'
-                                    : `Gymnasts you win can go in your Week ${effectiveWeek(nextRun)} lineup.`}
+                                    : wheel ? `The gymnast you spin can be in your Week ${effectiveWeek(nextRun)} lineup.` : `Gymnasts you win can go in your Week ${effectiveWeek(nextRun)} lineup.`}
                             </p>
                         )}
                     </div>
-                    {wheel && <SpinLine spin={spin} waivers listed={herListed} />}
-                    {wheel && !spin ? (
-                        <Button onClick={onSpin}>Spin the wheel</Button>
-                    ) : spin?.used || herListed || (injuryList && (canGo.length === 0 || running)) ? null : (
-                        <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>{wheel ? 'Add her' : 'Add trades'}</Button>
+                    {wheel && spin && !herListed && <SpinLine spin={spin} waivers />}
+                    {wheel ? (
+                        canSpin(spin) && <Button onClick={onSpin}>{spin ? 'Spin again' : 'Spin the wheel'}</Button>
+                    ) : injuryList && (canGo.length === 0 || running) ? null : (
+                        <Button disabled={pending.length >= LIST_LIMIT} onClick={onNew}>Add trades</Button>
                     )}
                 </div>
                 {pending.length >= LIST_LIMIT && <p className="tr-fine">Your list is full at {LIST_LIMIT} trades. Remove one to add another.</p>}
-                {pending.length === 0 && injuryList ? (
+                {herListed && <p className="tr-muted">This trade goes through when waivers run. You have to keep who you spin, so you can’t change it.</p>}
+                {wheel && !herListed ? (
+                    !spin && (
+                        <p className="tr-muted">
+                            Pick who you’d drop, then spin for the gymnast who takes her place. You have to keep who you spin, and you get one spin until waivers run.{sharedSpin(membership.league)}{order.length > 1 && ' Other teams can’t see your trade.'}
+                        </p>
+                    )
+                ) : pending.length === 0 && injuryList ? (
                     <p className="tr-muted">
                         {canGo.length === 0
                             ? 'None of your gymnasts are on the injury list, so you don’t have to do anything.'
@@ -897,13 +912,13 @@ export function WaiverPanel({
                 ) : pending.length === 0 ? (
                     <p className="tr-muted">
                         No trades on your list yet.{' '}
-                        {wheel ? order.length > 1 && 'Other teams can’t see your list.' : `Choose gymnasts you want from the draft pool and who you’d drop for them. Your roster won’t change until waivers run${order.length > 1 ? ', and other teams can’t see your list' : ''}.`}
+                        {`Choose gymnasts you want from the draft pool and who you’d drop for them. Your roster won’t change until waivers run${order.length > 1 ? ', and other teams can’t see your list' : ''}.`}
                     </p>
                 ) : (
                     <ol className="tr-claim-list" ref={listRef} style={rankRoom(pending.length)}>
                         {shown.map((c, i) => (
-                            <li key={c.id} className="tr-claim">
-                                <RankNumber rank={i + 1} count={() => pending.length} name={swapName(c)} onMove={(to) => move(i, to - 1, true)} />
+                            <li key={c.id} className={`tr-claim${wheel ? ' tr-claim--set' : ''}`}>
+                                {!wheel && <RankNumber rank={i + 1} count={() => pending.length} name={swapName(c)} onMove={(to) => move(i, to - 1, true)} />}
                                 <div className="tr-claim__body">
                                     <div className="tr-claim__row tr-claim__row--add">
                                         <span className="tr-sign tr-sign--add" aria-label="Add">
@@ -918,7 +933,7 @@ export function WaiverPanel({
                                         {c.drop ? <GymnastLine g={c.drop} injuryIcon onOpen={onOpen} /> : <span className="tr-muted">Nobody (open spot)</span>}
                                     </div>
                                 </div>
-                                <div className="tr-claim__actions">
+                                {!wheel && <div className="tr-claim__actions">
                                     <button type="button" className="tr-icon-btn" disabled={i === 0 || busy !== null} onClick={() => move(i, i - 1)} aria-label="Move up">
                                         ↑
                                     </button>
@@ -939,7 +954,7 @@ export function WaiverPanel({
                                     <button type="button" className="tr-text-btn tr-text-btn--danger" disabled={busy !== null} onClick={() => cancel(c)}>
                                         Remove
                                     </button>
-                                </div>
+                                </div>}
                             </li>
                         ))}
                     </ol>

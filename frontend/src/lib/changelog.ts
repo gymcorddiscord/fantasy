@@ -106,6 +106,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.340', date: '2027-01-01', changes: [
+        'In leagues that spin for a gymnast in trades, you have to keep who you spin. You pick who you\u2019d drop first, and the spin makes the trade.',
+        'If your league host says no to that trade, your team stays the same until your next spin. If she joins another team first, you can spin again.',
+        'Those leagues can also replace an injured gymnast as soon as the draft is done, if the league allows injury trades.'
+    ] },
     { version: 'v0.3.339', date: '2027-01-01', changes: [
         'New page: All your teams. It adds up every team you have: the schools and gymnasts you drafted most, your places, your best week and your top scorers. Open it from your list of leagues.',
         'Before Week 1 it shows where your teams stand going by last season\u2019s scores.',

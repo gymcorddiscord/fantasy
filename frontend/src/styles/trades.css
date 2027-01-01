@@ -406,6 +406,10 @@
 .tr-g__alias { margin-left: 6px; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
 
 /* Wheelie trades (components/TradeSpin.tsx). */
+/* A spun trade can't be moved or changed, so it's only the two gymnasts. */
+.tr-claim--set { grid-template-columns: 1fr; }
+.tr-grid > .tr-clock--plain { display: flex; flex-flow: row wrap; align-items: baseline; gap: 2px 12px; grid-row: auto; padding: 12px 20px; }
+@media (max-width: 760px) { .tr-grid > .tr-clock--plain { padding-inline: 14px; } }
 .ts-line { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 .ts-line > :first-child:not(:last-child) { flex: none; }
 .tr-card__head:has(.ts-line) { flex-wrap: wrap; }

@@ -290,15 +290,15 @@ function howDrafted({ league, seconds, slow, discord }: LeagueState, forPost: bo
 function spinSteps(league: LeagueState['league'], day: string, tradesUrl: string): string[] {
     const waivers = league.trade_mode === 'waiver';
     const asks = waivers && league.manual_injury_trades;
+    const hurt = league.season_ending_only ? 'out for the season' : 'injured';
     return [
-        '**To trade, you spin for a new gymnast and drop one of yours. Each team gets one spin a week.**',
+        "**To trade, you pick who you'd drop, then spin for the gymnast who takes her place. You have to keep who you spin. Each team gets one spin a week.**",
         `1. Open your league's [Trades page](${tradesUrl}).`,
-        '2. Tap **Spin the wheel**. Hold the button, then let go. The wheel stops on one gymnast.',
-        ...(waivers
-            ? ["3. Pick who you'd drop for her, and add the trade to your list.", `4. Trades go through ${day}s at 11:59 PM ET.`]
-            : ["3. Ask your league host for her, and say who you'd drop and why.", '4. The trade goes through when your league host approves it.']),
+        `2. Tap **Spin the wheel** and pick who you'd drop${waivers ? '' : ', and say why'}.`,
+        '3. Hold the button, then let go. The wheel stops on one gymnast.',
+        waivers ? `4. The trade goes through on ${day} at 11:59 PM ET.` : '4. The trade goes through when your league host approves it. If they say no, your team stays the same.',
         ...(asks
-            ? [`${league.any_reason_swaps ? 'You' : `If one of your gymnasts is ${league.season_ending_only ? 'out for the season' : 'injured'}, you`} don't have to wait for ${day}. Spin under [${league.any_reason_swaps ? 'Requests' : 'Injury trades'}](${tradesUrl}?tab=requests) instead, and ask your league host to swap ${league.any_reason_swaps ? 'one of your gymnasts' : 'her'} for the one the wheel stops on. It's the same one spin a week.`]
+            ? [`${league.any_reason_swaps ? 'You' : `If one of your gymnasts is ${hurt}, you`} don't have to wait for ${day}. Spin under [${league.any_reason_swaps ? 'Requests' : 'Injury trades'}](${tradesUrl}?tab=requests) instead, and the trade goes through when your league host approves it. It's the same one spin a week.`]
             : [])
     ];
 }
@@ -325,7 +325,7 @@ function tradeText({ league }: LeagueState, forPost: boolean, tradesUrl: string)
     }
     if (league.trade_mode === 'waiver' && (league.waiver_start_week ?? 2) > 2) lines.push(`Waivers start in Week ${league.waiver_start_week}.`);
     if (wheel === 'school' && !league.alias_mode) lines.push('A new gymnast has to come from the same school as the one she replaces. If nobody from there is left, you can add anyone.');
-    if (wheel === 'gymnast' && !steps) lines.push(`To add someone, spin the wheel for a gymnast. Each team gets one spin ${league.trade_mode === 'waiver' ? 'per waiver run' : 'a week'}.`);
+    if (wheel === 'gymnast' && !steps) lines.push(`To add someone, pick who you'd drop, then spin the wheel for a gymnast. You have to keep who you spin. Each team gets one spin ${league.trade_mode === 'waiver' ? 'per waiver run' : 'a week'}.`);
     if (!forPost && league.trade_mode !== 'none' && league.format === 'duel' && league.partner_swaps !== false) lines.push('Partners can also swap one gymnast for another, once a week.');
     // Said in the post too: it changes who you can trade for all season, not only the draft.
     if (league.every_team?.length && league.trade_mode !== 'none') lines.push(`Trades follow the "Every team has" list too. After a trade, your team still needs one of each.${forPost ? '' : ' If nobody who fits is left, you can add anyone.'}`);

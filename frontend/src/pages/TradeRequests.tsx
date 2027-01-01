@@ -23,7 +23,7 @@ import {
     TradeRequest,
     tradeErrorMessage
 } from '../lib/trades';
-import { spinsForTrades, type TradeSpin } from '../lib/tradeSpin';
+import { canSpin, nextSpin, sharedSpin, spinEnds, spinsForTrades, type TradeSpin } from '../lib/tradeSpin';
 import { SpinLine } from '../components/TradeSpin';
 import { useDialogFeedback } from '../components/DialogFeedback';
 import { TeamBadge } from '../components/TeamBadge';
@@ -95,6 +95,11 @@ export function RequestsPanel({
     const anyReason = !(membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps);
     const injuryOnly = !anyReason || early !== null;
     const wheel = spinsForTrades(membership.league);
+    const waivers = membership.league.tradeMode === 'waiver';
+    /** Your spin is the open request below, so it isn't said twice. */
+    const sent = wheel && spin?.ask && spin.state === 'waiting';
+    /** Nobody to replace yet, or this week's spin is used. */
+    const open = early?.hurt !== 0 && (!wheel || canSpin(spin));
     const seasonEnding = !anyReason && membership.league.seasonEndingOnly;
 
     async function withdraw(id: number) {
@@ -114,14 +119,15 @@ export function RequestsPanel({
         <div className="tq">
             <section className="tr-card tq-intro">
                 <div className="tr-card__head">
-                    <h2>{injuryOnly ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
-                    {wheel && <SpinLine spin={spin} waivers={membership.league.tradeMode === 'waiver'} asking />}
-                    {wheel && !spin ? <Button onClick={onSpin}>Spin the wheel</Button> : wheel && spin!.used ? null : early?.hurt === 0 ? null : <Button onClick={onNew}>{wheel ? 'Ask for her' : 'Request a trade'}</Button>}
+                    <h2>{wheel && spin && !open ? 'Your spin' : injuryOnly ? 'Replace an injured gymnast' : 'Ask for a roster change'}</h2>
+                    {wheel && spin && !sent && <SpinLine spin={spin} waivers={waivers} />}
+                    {open && <Button onClick={wheel ? onSpin : onNew}>{!wheel ? 'Request a trade' : spin ? 'Spin again' : 'Spin the wheel'}</Button>}
                 </div>
                 {early?.hurt === 0 && <p className="tr-muted">Nobody on your team is {seasonEnding ? 'out long term' : 'marked injured'} or has left her school’s roster. If that changes, you can ask to replace her here.</p>}
-                {!spin?.used && early?.hurt !== 0 && <p className="tr-muted">
+                {sent && <p className="tr-muted">You have to keep who you spin, so you can’t withdraw your request. {nextSpin(spin, waivers)}</p>}
+                {open && <p className="tr-muted">
                     {injuryOnly ? "For a gymnast who's hurt or has left her school's roster. " : ''}
-                    {!wheel && 'Pick someone from the draft pool, who she replaces, and say why. '}Nothing changes until{' '}
+                    {wheel ? `Pick who you’d drop, say why, then spin for the gymnast who takes her place. You have to keep who you spin, and you get one spin until ${spinEnds(waivers, early !== null)}.${early ? '' : sharedSpin(membership.league)} ` : 'Pick someone from the draft pool, who she replaces, and say why. '}Nothing changes until{' '}
                     {isCommish ? 'you approve it on the Host tab' : 'your league host approves it'}.
                 </p>}
                 {early && anyReason && <p className="tr-muted">Trades for any other reason open when Week 1 locks, {formatLock(early.opensAt)}.</p>}
@@ -141,11 +147,13 @@ export function RequestsPanel({
                                 </div>
                                 <RequestTicket req={r} onOpen={onOpen} />
                                 <p className="tq-reason">“{r.reason}”</p>
-                                <div className="tq-item__actions">
-                                    <Button variant="tertiary" disabled={busyId === r.id} onClick={() => withdraw(r.id)}>
-                                        Withdraw
-                                    </Button>
-                                </div>
+                                {!wheel && (
+                                    <div className="tq-item__actions">
+                                        <Button variant="tertiary" disabled={busyId === r.id} onClick={() => withdraw(r.id)}>
+                                            Withdraw
+                                        </Button>
+                                    </div>
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -179,7 +187,6 @@ export function RequestDialog({
     myRoster,
     rostered,
     early,
-    spin,
     onClose,
     onSent
 }: {
@@ -188,20 +195,18 @@ export function RequestDialog({
     rostered: Map<number, number>;
     /** Before Week 1 locks, only injured gymnasts can be replaced. */
     early: boolean;
-    /** Who the wheel landed on. */
-    spin?: TradeSpin | null;
     onClose: () => void;
     onSent: () => void;
 }) {
     const size = membership.league.rosterSize;
-    const [step, setStep] = useState<1 | 2>(spin ? 2 : 1);
+    const [step, setStep] = useState<1 | 2>(1);
     const stats = useGymnastSheet();
     const feedback = useDialogFeedback('trade request');
     const myPool = usePoolFor(membership.league.poolLimit, membership.leagueId, membership.userId);
     useEffect(() => {
         document.querySelector('.gds-dialog__body')?.scrollTo(0, 0);
     }, [step]);
-    const [add, setAdd] = useState<Map<number, Gymnast>>(new Map(spin ? [[spin.gymnast.id, spin.gymnast]] : []));
+    const [add, setAdd] = useState<Map<number, Gymnast>>(new Map());
     const [drop, setDrop] = useState<Set<number>>(new Set());
     const [reason, setReason] = useState('');
     const [busy, setBusy] = useState(false);
@@ -270,7 +275,7 @@ export function RequestDialog({
             open
             size="lg"
             onClose={feedback.under(stats.under(onClose))}
-            title={step === 1 ? 'Who do you want?' : `Who would ${spin ? `${spin.gymnast.firstName} ${spin.gymnast.lastName}` : 'she'} replace, and why?`}
+            title={step === 1 ? 'Who do you want?' : 'Who would she replace, and why?'}
             actions={
                 <>
                     {feedback.button}
@@ -285,8 +290,8 @@ export function RequestDialog({
                         </>
                     ) : (
                         <>
-                            <Button variant="tertiary" onClick={spin ? onClose : () => setStep(1)}>
-                                {spin ? 'Cancel' : 'Back'}
+                            <Button variant="tertiary" onClick={() => setStep(1)}>
+                                Back
                             </Button>
                             <Button disabled={busy || mustDrop > 0 || !!clash || reason.trim().length < 3} onClick={submit}>
                                 {busy ? 'Sending' : 'Send to league host'}
@@ -299,7 +304,7 @@ export function RequestDialog({
             {membership.league.tradeMode === 'waiver' && !membership.league.anyReasonSwaps && membership.league.seasonEndingOnly && (
                 <p className="tr-rule-note">In this league, swaps are only for season-ending injuries or gymnasts who've left their school's roster.</p>
             )}
-            {!spin && <RequestSteps step={step} second="Drop and reason" ready={add.size > 0 && !addClash} onStep={setStep} />}
+            <RequestSteps step={step} second="Drop and reason" ready={add.size > 0 && !addClash} onStep={setStep} />
             {/* Kept in place so a search or filter is still there when you come back. */}
             <div hidden={step !== 1}>
                 {add.size > 0 && (
@@ -358,6 +363,7 @@ export function ReviewQueue({
     anyReason,
     opensAt,
     beatsWaivers,
+    spins,
     requests,
     teamById,
     onChanged
@@ -370,6 +376,8 @@ export function ReviewQueue({
     opensAt: Date | null;
     /** The league has waivers too, so approving can take a gymnast on someone's trade list. */
     beatsWaivers: boolean;
+    /** Teams spin for who they ask for, and can't take it back. */
+    spins: boolean;
     requests: TradeRequest[];
     teamById: Map<number, LeagueTeam>;
     onChanged: () => void;
@@ -470,7 +478,7 @@ export function ReviewQueue({
                         <p className="tr-muted">
                             {deciding.approve
                                 ? `Rosters change right away, and the swap counts from Week ${effectiveWeek(clockNow())}. The whole league sees it in History.`
-                                : 'The team will see that you declined, and your note if you add one.'}
+                                : `The team will see that you declined, and your note if you add one.${spins ? ` They can’t spin again until ${spinEnds(beatsWaivers, early)}.` : ''}`}
                         </p>
                         <TextField
                             label={deciding.approve ? 'Note for History (optional, their reason shows if blank)' : 'Note for the team (optional)'}
