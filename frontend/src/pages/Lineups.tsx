@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { oneOf, useKept } from '../lib/kept';
 import { injuryLabel } from '../lib/injury';
 import { useStickyOffset } from '../lib/useStickyOffset';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -255,8 +256,8 @@ export function Lineups() {
         }
     };
     const [ordering, setOrdering] = useState(false);
-    const [sortKey, setSortKey] = useState<SortKey>('custom');
-    const [mobileEvent, setMobileEvent] = useState<Event>('vault');
+    const [sortKey, setSortKey] = useKept<SortKey>('sort', 'custom', oneOf('custom', 'name', 'school', 'event', ...EVENTS));
+    const [mobileEvent, setMobileEvent] = useKept<Event>('event', 'vault', oneOf(...EVENTS));
     const [sheetGymnast, setSheetGymnast] = useState<Gymnast | null>(null);
     const [highlight, setHighlight] = useState<string | null>(null);
 

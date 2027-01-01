@@ -30,6 +30,7 @@ import { OutageNotice } from './components/OutageNotice';
 import { ClosedBar, SiteClosed } from './components/SiteClosed';
 import { startSiteSwitch, useReopenings, useSiteSwitch } from './lib/siteSwitch';
 import { refreshAll } from './lib/refresh';
+import { startBackToTab } from './lib/backToTab';
 import { useBackButtonTidy } from './lib/backButton';
 
 const Home = lazyPage(() => import('./pages/Home'), 'Home');
@@ -275,6 +276,7 @@ function Shell() {
     const isAdmin = user?.role === 'admin';
     const shut = closed && !loading && !isAdmin && !ALWAYS_OPEN.includes(pathname);
     useEffect(startSiteSwitch, []);
+    useEffect(startBackToTab, []);
     const reopenings = useReopenings();
     useEffect(() => {
         if (reopenings === 0) return;

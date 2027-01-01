@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 
+/** Pop-ups, tours, open menus, and picking a gymnast in a live draft: nothing is refreshed while one is open. */
+export const BUSY = '[role="dialog"], dialog[open], .gds-dialog-backdrop, .tour, [role="menu"], .gds-dropdown__menu, .pf__panel, .ld-pickbar';
+
 /**
  * Swipe down to refresh (components/PullToRefresh.tsx). Whatever is on screen
  * says here how to load its data again, and a swipe runs all of it. What's

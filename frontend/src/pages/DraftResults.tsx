@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Dropdown, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { oneOf, useKept } from '../lib/kept';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useLoad } from '../lib/refresh';
@@ -43,8 +44,9 @@ export function DraftResults() {
     const [data, setData] = useState<Data | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    const [team, setTeam] = useState('all');
-    const [view, setView] = useState<'board' | 'list'>('board');
+    const [team, setTeam] = useKept('team', 'all');
+    const teamsOf = useRef(membershipId);
+    const [view, setView] = useKept<'board' | 'list'>('view', 'board', oneOf('board', 'list'));
     const phone = useMediaQuery(MOBILE_QUERY);
     const board = useMemo(() => draftTable(data?.results?.picks ?? [], data?.teams ?? []), [data]);
     const drafted = useMemo(() => (data?.results?.picks ?? []).map((p) => p.gymnast), [data]);
@@ -55,7 +57,9 @@ export function DraftResults() {
         if (!run.refresh) {
             setData(null);
             setFailed(false);
-            setTeam('all');
+            // Another league has other teams.
+            if (teamsOf.current !== membershipId) setTeam('all');
+            teamsOf.current = membershipId;
         }
         try {
             const membership = await api.getMembershipById(Number(membershipId));

@@ -2,6 +2,7 @@ import { ComponentProps, createContext, ReactNode, Suspense, useCallback, useCon
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, DownloadSimpleIcon, Dropdown, GearIcon, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
+import { oneOf, useKept } from '../lib/kept';
 import { api, AVERAGES_SEASON, Gymnast, League, LeagueMembership, WaiverFirst } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useRefresh } from '../lib/refresh';
@@ -296,7 +297,9 @@ export function Trades() {
     const [nextRun, setNextRun] = useState<Date | null>(null);
     const [history, setHistory] = useState<Transaction[]>([]);
     const [loading, setLoading] = useState(true);
-    const [tab, setTab] = useState<Tab>('waivers');
+    const [tab, setTab, tabKept] = useKept<Tab>('tab', 'waivers', oneOf('waivers', 'requests', 'partner', 'history', 'commish'));
+    /** The tab from before a reload: nothing picks another one. */
+    const stay = useRef(tabKept);
     const arriving = useRef(true);
     const [params] = useSearchParams();
     const [claimOpen, setClaimOpen] = useState(false);
@@ -372,7 +375,9 @@ export function Trades() {
     useEffect(() => {
         if (!membershipId) return;
         let cancelled = false;
-        arriving.current = true;
+        const staying = stay.current;
+        stay.current = false;
+        arriving.current = !staying;
         setLoading(true);
         (async () => {
             const m = await api.getMembershipById(Number(membershipId));
@@ -382,14 +387,16 @@ export function Trades() {
                 return;
             }
             setMembership(m);
-            if (m.league.tradeMode !== 'waiver' && tradeRequestsOpen(m.league)) setTab('requests');
-            if (params.get('tab') === 'history') setTab('history');
+            if (!staying && m.league.tradeMode !== 'waiver' && tradeRequestsOpen(m.league)) setTab('requests');
+            if (staying) {
+                // It's the tab they were on.
+            } else if (params.get('tab') === 'history') setTab('history');
             else if (m.isPlaying && params.get('tab') === 'requests' && tradeRequestsOpen(m.league)) setTab('requests');
             else if (!m.isPlaying || (params.get('tab') === 'host' && m.league.commissionerId === m.userId)) setTab('commish');
             try {
                 const injured = await reload(m, withHostOverride(m.id, hostsHere(m, user)), () => !cancelled);
                 // Before Week 1, it's what there is to do here.
-                if (!cancelled && injured?.draft && injured.draft.status !== 'cancelled') setTab((cur) => (cur === 'requests' ? 'waivers' : cur));
+                if (!cancelled && !staying && injured?.draft && injured.draft.status !== 'cancelled') setTab((cur) => (cur === 'requests' ? 'waivers' : cur));
             } catch (e) {
                 toast(tradeErrorMessage(e), 'warning');
             }
@@ -1227,7 +1234,7 @@ export function FreeAgentPicker({
     const statsHidden = useStatsHidden();
     const aliases = statsHidden === 'aliases' || tradesFor !== null;
     const clubHighs = useClubHighs(!statsHidden);
-    const [q, setQ] = useState('');
+    const [q, setQ] = useKept('pool-search', '');
     const [more, showMore] = useState<PoolFilter>(() => {
         if (!view || !fewer) return view?.current.more ?? DRAFT_ROOM_FILTER;
         // Injured gymnasts they chose to see stay.
@@ -1607,8 +1614,8 @@ const KIND_LABEL: Record<TxKind, string> = {
 type HistoryFilter = 'all' | 'waiver' | 'trade' | 'moves';
 
 function HistoryPanel({ history, teamById, myMemberId, hostId }: { history: Transaction[]; teamById: Map<number, LeagueTeam>; myMemberId: number; hostId: string }) {
-    const [filter, setFilter] = useState<HistoryFilter>('all');
-    const [mine, setMine] = useState(false);
+    const [filter, setFilter] = useKept<HistoryFilter>('history', 'all', oneOf('all', 'waiver', 'trade', 'moves'));
+    const [mine, setMine] = useKept('history-mine', false);
     const names = useAliasNames();
     const hosts = hostAtEach(history, hostId);
     const shown = history.filter((t) => {

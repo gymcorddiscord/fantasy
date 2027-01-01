@@ -10,6 +10,7 @@ import { gymnastItem, MiniWheel, schoolItem, themeItem, WatchWheel } from '../co
 import { points, usePotentialChoice, type PotentialChoice } from '../components/ScoringPotential';
 import { TeamBadge } from '../components/TeamBadge';
 import { WhoIsWho } from '../components/WhoIsWho';
+import { oneOf, useKept } from '../lib/kept';
 import { api, type Gymnast } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { forWheel, inPool, joinParts, partsOf } from '../lib/draftPool';
@@ -256,7 +257,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
     const wide = useMediaQuery('(min-width: 960px)');
     const statsHidden = useStatsHidden();
     const revealed = Boolean(league.aliases) && s.phase === 'done';
-    const [tab, setTab] = useState<Tab>(revealed ? 'who' : 'board');
+    const [tab, setTab] = useKept<Tab>('tab', revealed ? 'who' : 'board', oneOf('board', 'pool', 'teams', ...(revealed ? ['who'] : [])));
     // The last pick is in, so everyone watching finds out.
     const wasRevealed = useRef(revealed);
     useEffect(() => {

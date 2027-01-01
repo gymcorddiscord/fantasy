@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CloseIcon, LoadingIndicator, TrophyIcon } from 'gymcord-design-system';
+import { oneOf, useKept } from '../lib/kept';
 import { api, LeagueMembership } from '../lib/api';
 import { isPreDraft } from '../lib/predraft';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
@@ -36,7 +37,7 @@ export function Leaderboard() {
     const [error, setError] = useState<string | null>(null);
 
     const g = useMemo(() => leagueGroups(membership?.league, teams), [membership, teams]);
-    const [view, setView] = useState<BoardView>('groups');
+    const [view, setView] = useKept<BoardView>('view', 'groups', oneOf('groups', 'all'));
     const inactive = useInactiveTeams(membership);
     const removed = (memberId: number) => Boolean(inactive.of(memberId)?.removed);
 

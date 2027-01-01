@@ -4,6 +4,7 @@ import { Dialog } from '../components/Dialog';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { CLASSES } from '../components/PoolFilters';
 import { SchoolLogo } from '../components/SchoolLogo';
+import { oneOf, useKept } from '../lib/kept';
 import { api, GYMNAST_SELECT, toGymnast, type Gymnast } from '../lib/api';
 import { injuryParts } from '../lib/injury';
 import { useLoad } from '../lib/refresh';
@@ -53,8 +54,8 @@ export function Injuries() {
     const { season } = useSeason();
     const [list, setList] = useState<InjuryList | null>(null);
     const [failed, setFailed] = useState(false);
-    const [show, setShow] = useState<Show>('all');
-    const [searchText, setSearchText] = useState('');
+    const [show, setShow] = useKept<Show>('show', 'all', oneOf('all', 'long', 'other'));
+    const [searchText, setSearchText] = useKept('search', '');
     const search = useDeferredValue(searchText);
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [reporting, setReporting] = useState<Gymnast | null>(null);

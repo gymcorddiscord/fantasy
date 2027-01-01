@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, ChevronDownIcon, LoadingIndicator, SearchBar, TextField } from 'gymcord-design-system';
+import { useKept } from '../lib/kept';
 import { ALIAS_MAX, SPARE_GYMNASTS, aliasProblem, fetchHostAliases, readAliasNames, readAliasPairs, saveAliases, type AliasPatch, type HostAliases, type PastedAlias } from '../lib/aliases';
 import { api, type Gymnast, type LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
@@ -36,7 +37,7 @@ export function Aliases() {
     const [data, setData] = useState<Data | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    const [q, setQ] = useState('');
+    const [q, setQ] = useKept('search', '');
     const [open, setOpen] = useState<Row | 'new' | 'paste' | 'gymnasts' | null>(null);
 
     useLoad(async (run) => {

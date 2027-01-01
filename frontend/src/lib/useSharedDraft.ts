@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useHoldPage } from './backToTab';
 import type { DraftOrder } from './api';
 import { syncDiscord, tellTurnNow } from './discord';
 import { themeSpin, type DraftState, type DraftTeam } from './liveDraft';
@@ -298,6 +299,7 @@ export function useSharedDraft({
 
     // Keep the phone awake while the draft is on.
     const live = view?.phase === 'live' && !view.slow;
+    useHoldPage(live);
     useEffect(() => {
         if (!live || !('wakeLock' in navigator)) return;
         let lock: WakeLockSentinel | null = null;

@@ -1,6 +1,7 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronLeftIcon, Dropdown, LoadingIndicator, SegmentedToggle } from 'gymcord-design-system';
+import { useHoldPage } from '../lib/backToTab';
 import { api, NcaaTeam } from '../lib/api';
 import { Event, EVENT_LONG, EVENT_SHORT, EVENTS } from '../lib/lineups';
 import { useLoad } from '../lib/refresh';
@@ -264,6 +265,7 @@ function Sheet({ meet, teams, admin, title, onBack }: { meet: ScoreMeet; teams: 
 
     // Leaving with a score that didn't save asks first.
     const unsaved = saving > 0 || trouble.size > 0;
+    useHoldPage(unsaved);
     useEffect(() => {
         if (!unsaved) return;
         const ask = (e: BeforeUnloadEvent) => e.preventDefault();
