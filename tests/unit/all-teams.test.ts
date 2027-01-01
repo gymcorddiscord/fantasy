@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { draftHeadline, draftingStats, placeColumns, preseasonHeadline, preseasonPlaces, seasonHeadline, seasonSoFar, type Counted, type Place } from '../../frontend/src/lib/allTeams';
+import { draftHeadline, draftingStats, LOGOS, placeColumns, preseasonHeadline, preseasonPlaces, seasonHeadline, seasonSoFar, type Counted, type Place } from '../../frontend/src/lib/allTeams';
 import type { Gymnast, LeagueMembership } from '../../frontend/src/lib/api';
+import { LOGO_BOUNDS } from '../../frontend/src/lib/logoBounds';
 import { logoCloud } from '../../frontend/src/lib/logoCloud';
 import type { TeamWeek } from '../../frontend/src/lib/standings';
 
@@ -36,13 +37,30 @@ describe('what you drafted', () => {
         expect(stats(five)).toEqual(['A', 'B', 'C', 'D', 'E']);
         expect(stats([...five, school('F', 'F')])).toEqual(['A', 'B', 'C', 'D', 'Others']);
     });
+    const withLogo = (slug: string) => ({ ...school(slug), logoUrl: `logos/${slug}.png` });
+    const slugs = Object.keys(LOGO_BOUNDS);
+    const cloudOf = (picks: number[], width: number, big?: number) => logoCloud(picks.map((n, i) => ({ team: withLogo(slugs[(i * 7) % slugs.length]), n })), width, big);
     it('packs logos without one covering another or leaving the edge', () => {
-        for (const [width, big] of [[288, 1], [700, 1], [968, 1.5]]) {
-            const { spots, height } = logoCloud(Array.from({ length: 25 }, (_, i) => ({ team: school('x'.repeat(i + 1)), n: 20 - Math.floor(i / 2) })), width, big);
-            expect(spots).toHaveLength(25);
-            for (const s of spots) expect(s.x >= 0 && s.x + s.size <= width + 0.01 && s.y >= 0 && s.y + s.size <= height + 0.01).toBe(true);
-            spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => expect(Math.hypot(a.x + a.size / 2 - b.x - b.size / 2, a.y + a.size / 2 - b.y - b.size / 2)).toBeGreaterThan((a.size + b.size) / 2)));
-        }
+        for (const [width, big] of [[288, 1], [700, 1], [968, 1.5]])
+            for (const picks of [Array.from({ length: 25 }, (_, i) => 20 - Math.floor(i / 2)), Array(25).fill(1), Array(LOGOS).fill(2), [4, 4, 4, 4, 4, 4, 3, 2, 1, 1, 1, 1], [9, 5, 1], [2]]) {
+                const { spots, height } = cloudOf(picks, width, big);
+                expect(spots).toHaveLength(picks.length);
+                // Ties don't make it long.
+                if (picks.length <= LOGOS && width > 300) expect(height).toBeLessThanOrEqual(400 * big);
+                for (const s of spots) expect(s.x >= -0.01 && s.x + s.size <= width + 0.01).toBe(true);
+                const seen = spots.map((s) => s.seen);
+                for (const s of seen) expect(s.x >= -0.01 && s.x + s.w <= width + 0.01 && s.y >= -0.01 && s.y + s.h <= height + 0.01).toBe(true);
+                seen.forEach((a, i) => seen.slice(i + 1).forEach((b) => expect(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y).toBe(true)));
+            }
+    });
+    it('makes the most drafted schools clearly bigger, and equal picks about equal', () => {
+        const teams = ['minnesota', 'washington', 'lsu', 'stanford', 'iowa'].map(withLogo);
+        const { spots } = logoCloud(teams.map((team, i) => ({ team, n: [24, 24, 16, 16, 8][i] })), 328);
+        const side = spots.map((s) => Math.sqrt(s.seen.w * s.seen.h));
+        expect(Math.abs(side[0] / side[1] - 1)).toBeLessThan(0.1);
+        expect(Math.abs(side[2] / side[3] - 1)).toBeLessThan(0.1);
+        expect(side[0]).toBeGreaterThan(side[2] * 2);
+        expect(side[2]).toBeGreaterThan(side[4] * 1.2);
     });
 });
 

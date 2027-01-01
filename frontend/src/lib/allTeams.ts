@@ -37,7 +37,7 @@ function tally<T>(items: T[], key: (item: T) => string): { item: T; n: number }[
 /** How many conferences get their own piece of the bar. The rest are "Others". */
 const CONFERENCES = 4;
 /** Most logos on the page and in the picture (Christa's pick). */
-export const LOGOS = 25;
+export const LOGOS = 18;
 
 export interface Drafting {
     teams: number;

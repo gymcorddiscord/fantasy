@@ -106,6 +106,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.344', date: '2027-01-01', changes: [
+        'On All teams, the schools you drafted most now stand out more: their logos are much bigger than the rest. It\u2019s the same in the picture you share.'
+    ], designFixes: [
+        'Schools with the same number of picks didn\u2019t look equally big on All teams, because some logos are wide or thin. Now they do.'
+    ] },
     { version: 'v0.3.342', date: '2027-01-01', changes: [
         'All your teams is now called All teams, in your list of leagues and on the page itself.',
         'On phones, the All teams page has no bar at the top, so there\u2019s more room. The arrow takes you back to where you were.',
