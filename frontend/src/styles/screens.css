@@ -306,6 +306,9 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .lu-mrow .lu-pick { width: auto; min-width: 88px; padding-left: 5px; }
     /* A long opponent takes two even lines, so the day is never alone on one. */
     .lu-mrow .lu-name__meet { text-wrap: balance; }
+    /* Names matter more than scores here. */
+    .lu-mrow .lu-mrow__name { font-size: 16px; }
+    .lu-mrow .lu-pick--big .lu-pick__score { font-size: 14px; }
     .lu-mrow .lu-name__meet .lu-icon { margin-right: 4px; vertical-align: -2px; }
 
     /* The way back is always in the same spot, above the team's name. */
