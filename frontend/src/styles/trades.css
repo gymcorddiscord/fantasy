@@ -159,6 +159,8 @@
     .page.tr { padding-left: 12px; padding-right: 12px; }
     .tr-title { font-size: 20px; }
     .tr-head { flex-direction: column; align-items: stretch; }
+    /* The links are 44px to tap. Their empty room goes into the page's edge, level with the Draft tab's first line. */
+    .page.tr > .tr-head:first-child:has(> .tr-links) { margin-top: -9px; }
     .tr-grid { grid-template-columns: minmax(0, 1fr); }
     .tr-grid > .tr-card:not(.tr-clock) { grid-column: auto; }
     .tr-grid > .tr-clock { grid-row: auto; }
