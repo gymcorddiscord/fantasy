@@ -35,12 +35,12 @@ import { SeeRounds } from '../components/DraftRounds';
 import { themesBy, themeTrades } from '../lib/roundThemes';
 import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
 import { partnerSwapsOn } from '../lib/partnerSwaps';
-import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel } from '../lib/trades';
+import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiverFirst } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
-    reverse_snake: 'The team lowest in the standings goes first, and the order flips every round.',
-    reverse_rotating: 'The team lowest in the standings goes first. After each round, whoever went first moves to the back.',
-    reverse_fixed: 'The team lowest in the standings goes first, in the same order every round.'
+    reverse_snake: 'Each team gets one trade per round, and the order flips every round.',
+    reverse_rotating: 'Each team gets one trade per round. After each round, whoever went first moves to the back.',
+    reverse_fixed: 'Each team gets one trade per round, in the same order every round.'
 };
 
 const DRAFT_ORDER: Record<string, string> = {
@@ -348,8 +348,10 @@ export function LeagueInfo() {
                                     next week that hasn't locked.
                                 </Rule>
                                 <Rule label="Order">
+                                    {waiverFirst(league.waiverFirst).name}. {waiverFirst(league.waiverFirst).how}
+                                </Rule>
+                                <Rule label="Rounds">
                                     {PRIORITY[league.waiverPriority ?? 'reverse_fixed']}
-                                    {league.practiceAndDrop && league.waiverStartWeek === league.firstWeek + 1 && ` Until Week ${league.firstWeek + 1} locks nobody has a total, so the last team in the draft order goes first.`}
                                 </Rule>
                             </>
                         ) : (

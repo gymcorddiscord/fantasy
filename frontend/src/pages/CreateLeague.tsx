@@ -38,7 +38,7 @@ import {
 } from 'gymcord-design-system';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { Dialog } from '../components/Dialog';
-import { api, AVERAGES_SEASON, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverPriority } from '../lib/api';
+import { api, AVERAGES_SEASON, DraftOrder, DraftStyle, League, LeagueIcon, LeagueTeamNotSavedError, WaiverFirst, WaiverPriority } from '../lib/api';
 import { TeamIdentityStep } from '../components/TeamIdentityStep';
 import { autodraftDeadline, formatLock, formatWhen, lockAt, now, zoneName } from '../lib/season';
 import { justYou } from '../lib/predraft';
@@ -46,7 +46,7 @@ import { isQuicklySlow, LONGEST_TURN, SLOW_DRAFT_SHORT, slowDraftStart, turnShor
 import { LEAVE_OUT, OWN_THEME, OWN_THEME_SHORT, readyOnly, WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
-import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, waiverDayLabel, waiverStartOptions } from '../lib/trades';
+import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, WAIVER_FIRST_OPTIONS, waiverDayLabel, waiverFirst, waiverStartOptions } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
 import { FORMATS, formatName, LeagueFormat, placeChoices, PlacedBy, SIDE_NAME_MAX, sideLabels, sideNameError } from '../lib/groups';
 import { LeagueIconList, LeagueIconRow } from '../components/LeagueIconPicker';
@@ -120,7 +120,7 @@ export const DRAFT_ORDER_OPTIONS: { value: DraftOrder; label: string }[] = [
     { value: 'fixed', label: 'Fixed (1, 2, 3, 1, 2, 3)' }
 ];
 
-/** Round one always starts with the team lowest in the standings; these say what happens after that. */
+/** Who starts round one is WAIVER_FIRST_OPTIONS (lib/trades.ts); these say what happens after that, on the same night. */
 export const WAIVER_PRIORITY_OPTIONS: { value: WaiverPriority; label: string }[] = [
     { value: 'reverse_snake', label: 'Snake: flips every round' },
     { value: 'reverse_rotating', label: 'Rotating: first team moves to the back' },
@@ -404,6 +404,7 @@ export function CreateLeague() {
     const [seasonEndingOnly, setSeasonEndingOnly] = useState(false);
     const [waiverProcessDay, setWaiverProcessDay] = useState('wed_2359');
     const [waiverPriority, setWaiverPriority] = useState<WaiverPriority>('reverse_snake');
+    const [pickedFirst, setPickedFirst] = useState<WaiverFirst | null>(null);
 
     function applyPreset(p: (typeof PRESETS)[number]) {
         setRosterSize(p.rosterSize);
@@ -448,7 +449,9 @@ export function CreateLeague() {
     const pickOrderNow =
         DRAFT_ORDER_OPTIONS.find((o) => o.value === turnOrder)!.label.split(' (')[0] +
         (firstPick === 'random' ? ', teams in random order' : ', first to join goes first');
-    const waiverOrderNow = WAIVER_PRIORITY_OPTIONS.find((o) => o.value === waiverPriority)!.label.split(':')[0];
+    // Until the host picks one, waivers take turns the way the draft does.
+    const waiverFirstNow = pickedFirst ?? (draftsOnSite && turnOrder === 'rotating' ? 'rotating' : 'snake');
+    const waiverOrderNow = waiverFirst(waiverFirstNow).name;
     const injuryNow = !manualInjuryTrades ? 'no injury swaps' : seasonEndingOnly ? 'swaps for season-ending injuries' : 'injury swaps';
 
     const shown: Partial<Record<Page, boolean>> = { own: !draftsOnSite, when: draftsOnSite, wheel: draftStyle === 'live', sides: format !== 'solo', every: oneEach, rounds: byTheme, waivers: isWaiver, players: canPost, post: posting };
@@ -707,6 +710,7 @@ export function CreateLeague() {
                 waiverStartWeek,
                 waiverProcessDay: isWaiver ? waiverProcessDay : null,
                 waiverPriority: isWaiver ? waiverPriority : null,
+                waiverFirst: waiverFirstNow,
                 leagueIcon,
                 poolLimit,
                 hardMode: draftsOnSite && hardMode,
@@ -852,6 +856,7 @@ export function CreateLeague() {
         setWaiverProcessDay('wed_2359');
         setWaiverStart('2');
         setWaiverPriority('reverse_snake');
+        setPickedFirst(null);
     }
 
     // Entries are kept while the pop-up is closed, but not for the next person to log in here.
@@ -1427,28 +1432,30 @@ export function CreateLeague() {
                                     title="Waiver order"
                                     current={waiverOrderNow}
                                 >
-                                <div className="toggle-block">
-                                    <Text size="caption" tone="secondary">
-                                        The team lowest in the standings always goes first in round one.
-                                    </Text>
-                                    <div className="priority-list">
-                                        {WAIVER_PRIORITY_OPTIONS.map((o) => {
-                                            const on = waiverPriority === o.value;
-                                            return (
-                                                <button
-                                                    type="button"
-                                                    key={o.value}
-                                                    className="priority-opt"
-                                                    aria-pressed={on}
-                                                    onClick={() => setWaiverPriority(o.value)}
-                                                >
-                                                    <span className={`priority-check cl-radio${on ? ' priority-check--on' : ''}`} />
-                                                    <Text size="caption">{o.label}</Text>
-                                                </button>
-                                            );
-                                        })}
+                                    <div className="toggle-block">
+                                        <span className="ls-label" id="waiver-first">Who goes first each week</span>
+                                        <div className="priority-list" role="group" aria-labelledby="waiver-first">
+                                            {WAIVER_FIRST_OPTIONS.map((o) => {
+                                                const on = waiverFirstNow === o.value;
+                                                return (
+                                                    <button type="button" key={o.value} className="priority-opt" aria-pressed={on} onClick={() => setPickedFirst(o.value)}>
+                                                        <span className={`priority-check cl-radio${on ? ' priority-check--on' : ''}`} />
+                                                        <span className="wo-opt">
+                                                            <Text size="caption">{o.label}</Text>
+                                                            <Text size="caption" tone="secondary">{o.how}</Text>
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
                                     </div>
-                                </div>
+                                    <div className="toggle-block">
+                                        <span className="ls-label">Order from round to round</span>
+                                        <Dropdown value={waiverPriority} options={WAIVER_PRIORITY_OPTIONS} onChange={setWaiverPriority} />
+                                        <Text size="caption" tone="secondary">
+                                            Each time waivers run, every team gets one trade per round. This sets the order of the later rounds.
+                                        </Text>
+                                    </div>
                                 </MoreOptions>
                                 {tradeMode === 'waiver' && (
                                     <label className="ls-check">

@@ -2,7 +2,7 @@ import { ComponentProps, createContext, ReactNode, Suspense, useCallback, useCon
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, DownloadSimpleIcon, Dropdown, GearIcon, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
-import { api, AVERAGES_SEASON, Gymnast, League, LeagueMembership, User } from '../lib/api';
+import { api, AVERAGES_SEASON, Gymnast, League, LeagueMembership, User, WaiverFirst } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
@@ -104,6 +104,13 @@ const PRIORITY_NOTE: Record<string, string> = {
     reverse_snake: 'The order flips every round.',
     reverse_rotating: 'After each round, whoever went first moves to the back.',
     reverse_fixed: 'The order stays the same every round.'
+};
+
+/** The line on this page is for the next waivers, so this says what changes after them. */
+const WEEK_NOTE: Record<WaiverFirst, string> = {
+    snake: 'Next week’s line is this one in reverse.',
+    rotating: 'Next week, the team that’s first now moves to the back of the line.',
+    standings: 'The team lowest in the standings is first in line.'
 };
 
 function gymnastAvg(g: Gymnast, event: EventPick): number | null {
@@ -862,7 +869,7 @@ export function WaiverPanel({
                 </div>
                 <p className="tr-fine">
                     If two teams want the same gymnast, the team higher in line gets her. Each team gets one trade per round, starting
-                    from the top of its list. {PRIORITY_NOTE[injuryList ? 'reverse_snake' : membership.league.waiverPriority ?? 'reverse_fixed']}
+                    from the top of its list. {PRIORITY_NOTE[injuryList ? 'reverse_snake' : membership.league.waiverPriority ?? 'reverse_fixed']}{!injuryList && ` ${WEEK_NOTE[membership.league.waiverFirst]}`}
                 </p>
             </details>
 

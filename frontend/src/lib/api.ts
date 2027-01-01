@@ -80,6 +80,8 @@ export type DraftStyle = 'previously_drafted' | 'autodraft' | 'live';
 export type DraftOrder = 'snake' | 'rotating' | 'fixed';
 /** 'no_trades' is host-approved trades (its first name); 'none' is a league where teams can't trade at all. */
 export type TradeMode = 'no_trades' | 'waiver' | 'none';
+/** Who goes first in waivers each week. WaiverPriority is only about the rounds within one run. */
+export type WaiverFirst = 'snake' | 'rotating' | 'standings';
 export type WaiverPriority = 'reverse_snake' | 'reverse_rotating' | 'reverse_fixed';
 export type LeagueIcon =
     | 'books'
@@ -175,6 +177,7 @@ export interface League {
     tradeMode: TradeMode;
     waiverProcessDay: string | null;
     waiverPriority: WaiverPriority | null;
+    waiverFirst: WaiverFirst;
     leagueIcon: LeagueIcon;
     autodraftCompletedAt: string | null;
     /** The host's team limit, or null for the site-wide one. */
@@ -283,6 +286,7 @@ function toLeague(row: any, joinCode: string | null = null): League {
         tradeMode: row.trade_mode,
         waiverProcessDay: row.waiver_process_day,
         waiverPriority: row.waiver_priority,
+        waiverFirst: row.waiver_first ?? 'standings',
         leagueIcon: row.league_icon,
         autodraftCompletedAt: row.autodraft_completed_at ?? null,
         maxTeams: row.max_teams ?? null,
@@ -406,7 +410,7 @@ const LEAGUE_COLUMNS = `
     id, name, commissioner_id, roster_size, up_count, count_score, injury_trades_allowed, injury_trade_timing,
     late_roster_adds, manual_injury_trades, season_ending_only, regular_season_trades, other_trade_rules, theme_text,
     draft_style, draft_order, random_draft_order, autodraft_start_at, autodraft_completed_at, trade_mode,
-    waiver_process_day, waiver_priority, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
+    waiver_process_day, waiver_priority, waiver_first, league_icon, max_teams, any_reason_swaps, waiver_start_week, remove_inactive,
     first_week, practice_and_drop, pool_limit, hard_mode, placeholders, format, side_names, placed_by,
     slow_draft, slow_seconds, start_when_full, partner_swaps, draft_wheel, wheel_ready_only, every_team, round_themes, themes_spun, themes_own, alias_mode, trade_wheel
 `;
@@ -648,6 +652,7 @@ export const api = {
         waiverStartWeek: number;
         waiverProcessDay: string | null;
         waiverPriority: WaiverPriority | null;
+        waiverFirst: WaiverFirst;
         leagueIcon: LeagueIcon;
         poolLimit: string | null;
         hardMode: boolean;
@@ -718,6 +723,7 @@ export const api = {
                     trade_mode: params.tradeMode,
                     waiver_process_day: isWaiver ? params.waiverProcessDay : null,
                     waiver_priority: isWaiver ? params.waiverPriority : null,
+                    ...(isWaiver && { waiver_first: params.waiverFirst }),
                     league_icon: params.leagueIcon,
                     pool_limit: params.aliases ? null : params.poolLimit,
                     hard_mode: params.draftStyle !== 'previously_drafted' && params.hardMode && !params.aliases,

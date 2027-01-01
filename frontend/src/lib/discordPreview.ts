@@ -26,7 +26,7 @@ export type PostedLeague = Pick<
     League,
     | 'name' | 'themeText' | 'draftStyle' | 'draftOrder' | 'randomDraftOrder' | 'poolLimit' | 'autodraftStartAt' | 'rosterSize' | 'upCount' | 'countScore' | 'tradeMode' | 'waiverProcessDay'
     | 'manualInjuryTrades' | 'seasonEndingOnly' | 'anyReasonSwaps' | 'waiverStartWeek' | 'otherTradeRules' | 'format' | 'sideNames' | 'placedBy' | 'hardMode' | 'slowDraft' | 'slowSeconds' | 'startWhenFull' | 'draftWheel' | 'wheelReadyOnly' | 'everyTeam' | 'roundThemes' | 'themesSpun' | 'themesOwn' | 'aliasMode'
-> & Partial<Pick<League, 'tradeWheel' | 'practiceAndDrop' | 'firstWeek' | 'removeInactive'>>;
+> & Partial<Pick<League, 'tradeWheel' | 'practiceAndDrop' | 'firstWeek' | 'removeInactive' | 'waiverFirst'>>;
 
 /** The post exactly as the bot would write it: both use the same file, so the preview can't drift from the real thing. */
 export function previewPost(league: PostedLeague, teams: number, hostName: string, post: PostDetails) {
@@ -52,6 +52,7 @@ export function previewPost(league: PostedLeague, teams: number, hostName: strin
             season_ending_only: league.seasonEndingOnly,
             any_reason_swaps: league.anyReasonSwaps,
             waiver_start_week: league.waiverStartWeek,
+            waiver_first: league.waiverFirst,
             other_trade_rules: league.otherTradeRules,
             format: league.format,
             side_names: league.sideNames,

@@ -21,6 +21,7 @@ export interface LeagueState {
         season_ending_only: boolean | null;
         any_reason_swaps?: boolean | null;
         waiver_start_week?: number | null;
+        waiver_first?: 'snake' | 'rotating' | 'standings';
         practice_and_drop?: boolean | null;
         first_week?: number | null;
         remove_inactive?: boolean | null;
@@ -118,6 +119,12 @@ export function plain(s: string | null | undefined, max = 500): string {
 
 /** How the turns go, for someone who has never drafted. */
 const ORDER: Record<string, string> = { snake: 'the order flips every round (snake)', rotating: 'the first team moves to the back every round (rotating)', fixed: 'the order is the same every round' };
+// Who gets a gymnast that several teams want (WAIVER_FIRST_OPTIONS in frontend/src/lib/trades.ts).
+const GOES_FIRST: Record<string, string> = {
+    snake: 'When teams want the same gymnast, whoever is first in line gets her. The first week, whoever picked last in round 1 of the draft is first in line, and the order flips every week.',
+    rotating: 'When teams want the same gymnast, whoever is first in line gets her. The first week, whoever picked last in round 1 of the draft is first in line. Each week after that, the first team moves to the back.',
+    standings: 'When teams want the same gymnast, the team lowest in the standings goes first.'
+};
 const DAY: Record<string, string> = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' };
 
 // Discord shows these in each reader's own time zone.
@@ -308,7 +315,7 @@ function tradeText({ league }: LeagueState, forPost: boolean, tradesUrl: string)
     else if (league.trade_mode === 'waiver') {
         lines.push(forPost
             ? `Waiver wire. List the trades you want during the week, and they go through ${day}s at 11:59 PM ET.`
-            : `**Waiver wire:** During the week, go to your [Trades page](${tradesUrl}) and list the gymnasts you want and who you'd drop for them. Trades go through ${day}s at 11:59 PM ET. When teams want the same gymnast, the team lowest in the standings goes first.`);
+            : `**Waiver wire:** During the week, go to your [Trades page](${tradesUrl}) and list the gymnasts you want and who you'd drop for them. Trades go through ${day}s at 11:59 PM ET. ${GOES_FIRST[league.waiver_first ?? 'standings']}`);
         if (league.manual_injury_trades && league.any_reason_swaps) lines.push('You can also ask the host for a swap with the draft pool.');
         else if (league.manual_injury_trades) lines.push(league.season_ending_only ? 'If one of your gymnasts is out for the season, you can ask your league host to replace her.' : 'If one of your gymnasts is injured, you can ask your league host to replace her.');
     } else if (league.trade_mode === 'no_trades') {

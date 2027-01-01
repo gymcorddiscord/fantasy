@@ -12,7 +12,7 @@ import { turnLength } from './slowDraft';
 import { oneOfEach } from './everyTeam';
 import { formatName, LeagueFormat, PlacedBy } from './groups';
 import { aliasGymnasts, type AliasPool } from './aliases';
-import { AVERAGES_SEASON, Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode } from './api';
+import { AVERAGES_SEASON, Gymnast, GYMNAST_SELECT, League, toGymnast, TradeMode, WaiverFirst } from './api';
 
 export type ClaimStatus = 'pending' | 'won' | 'lost' | 'invalid' | 'cancelled';
 
@@ -230,6 +230,29 @@ export async function fetchHistory(leagueId: number, limit = 80): Promise<Transa
 const DRAFT_ORDER_LABEL: Record<string, string> = { snake: 'Snake', rotating: 'Rotating', fixed: 'Fixed' };
 const WAIVER_ORDER_LABEL: Record<string, string> = { reverse_snake: 'Snake', reverse_rotating: 'Rotating', reverse_fixed: 'Fixed' };
 
+/** Who goes first in waivers each week. `how` always says which order it starts in. */
+export const WAIVER_FIRST_OPTIONS: { value: WaiverFirst; name: string; label: string; how: string }[] = [
+    {
+        value: 'snake',
+        name: 'Snake',
+        label: 'Snake: flips every week',
+        how: 'The first week goes in reverse draft order, so whoever picked last in round 1 of the draft goes first. The next week goes in draft order, and it flips every week after that.'
+    },
+    {
+        value: 'rotating',
+        name: 'Rotating',
+        label: 'Rotating: a new team goes first each week',
+        how: 'The first week goes in reverse draft order, so whoever picked last in round 1 of the draft goes first. Each week after that, the team that went first moves to the back.'
+    },
+    {
+        value: 'standings',
+        name: 'Reverse rank',
+        label: 'Reverse rank: last place goes first',
+        how: 'The team with the lowest season total goes first, and first place goes last. Until teams have season totals, waivers go in reverse draft order.'
+    }
+];
+export const waiverFirst = (v: WaiverFirst) => WAIVER_FIRST_OPTIONS.find((o) => o.value === v)!;
+
 /** One change in plain words, to follow "The league host ". */
 const PLACED_BY_LABEL: Record<PlacedBy, string> = { players: 'the players', random: 'the site, at random', host: 'the league host' };
 
@@ -260,7 +283,9 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
         case 'waiver_process_day':
             return `changed when waivers run ${fromTo(waiverDayLabel)}`;
         case 'waiver_priority':
-            return `changed the waiver order ${fromTo((v) => WAIVER_ORDER_LABEL[v] ?? v)}`;
+            return `changed the order of waiver rounds ${fromTo((v) => WAIVER_ORDER_LABEL[v] ?? v)}`;
+        case 'waiver_first':
+            return `changed who goes first in waivers ${fromTo((v) => WAIVER_FIRST_OPTIONS.find((o) => o.value === v)?.name ?? v)}`;
         case 'waiver_start_week':
             return `changed the first waiver week ${fromTo((v) => `Week ${v}`)}`;
         case 'late_roster_adds':
