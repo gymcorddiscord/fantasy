@@ -1,5 +1,5 @@
 /**
- * Loads "All your teams". The site only reads what a league's players can already read, all leagues in one go, and
+ * Loads "All teams". The site only reads what a league's players can already read, all leagues in one go, and
  * keeps it for a while: nothing here is asked again while the page is open.
  */
 import { draftingStats, preseasonPlaces, seasonSoFar, type Counted, type DraftedTeam, type Drafting, type Facts, type Preseason, type SeasonSoFar } from './allTeams';

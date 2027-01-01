@@ -1,4 +1,4 @@
-/** The sums behind "All your teams" (pages/AllTeams.tsx). Loading is in allTeamsLoad.ts. */
+/** The sums behind "All teams" (pages/AllTeams.tsx). Loading is in allTeamsLoad.ts. */
 import type { Gymnast, LeagueMembership, NcaaTeam } from './api';
 import { eventScores, teamTotals, type EventScores } from './potential';
 import type { ClubHighs } from './clubHighs';

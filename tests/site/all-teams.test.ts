@@ -37,7 +37,7 @@ test.describe('before the season', () => {
         if (isMobile) await page.getByRole('dialog', { name: 'Your leagues' }).getByRole('button', { name: 'All teams' }).click();
         else await page.getByText('All teams', { exact: true }).click();
 
-        await expect(page.getByRole('heading', { level: 1, name: 'All your teams' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: 'All teams' })).toBeVisible();
         const top = page.locator('.at-who li').first();
         await expect(top).toContainText('Ada Archer');
         await expect(top).toContainText('5 of 5 teams');
@@ -59,7 +59,7 @@ test.describe('before the season', () => {
         await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', new RegExp(`/leagues/${teams[0].id}/info$`));
 
         await page.getByRole('button', { name: 'Share' }).click();
-        const share = page.getByRole('dialog', { name: 'Share all your teams' });
+        const share = page.getByRole('dialog', { name: 'Share all teams' });
         const picture = share.locator('.si__image');
         await expect(picture).toHaveAccessibleName(/^I drafted Amberly the most\. Most drafted: Ada Archer, on 5 teams\. Leagues: 5\./);
         await share.getByRole('switch', { name: 'Most drafted' }).click();
@@ -102,7 +102,7 @@ test('places, best week and top scorers during the season', async ({ visit, db }
     await page.goBack();
 
     await page.getByRole('button', { name: 'Share' }).click();
-    const share = page.getByRole('dialog', { name: 'Share all your teams' });
+    const share = page.getByRole('dialog', { name: 'Share all teams' });
     await expect(share.locator('.si__image')).toHaveAccessibleName(/^I’m in 1st place in \d of my 5 leagues\. Top scorer: Ada Archer, \d+\.\d{3} on 5 teams\. Best week: \d+\.\d{3}, Summed Team \d\./);
     await fitsAcross(page);
     await page.keyboard.press('Escape');

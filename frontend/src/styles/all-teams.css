@@ -1,4 +1,4 @@
-/* All your teams (pages/AllTeams.tsx) and its picture's pop-up (components/ShareAllTeams.tsx). */
+/* All teams (pages/AllTeams.tsx) and its picture's pop-up (components/ShareAllTeams.tsx). */
 .at { --c1: #f5f5fa; --c2: #b9b7d0; --c3: #85819f; --c4: #5c5877; --c5: #3c3952; max-width: 760px; padding-top: 24px; }
 [data-theme='light'] .at { --c1: #1f2937; --c2: #4b5563; --c3: #7b8494; --c4: #a8afbb; --c5: #cfd4dc; }
 .at-head .gt-top__title { flex: 1; }

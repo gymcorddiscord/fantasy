@@ -110,7 +110,7 @@
     .gds-league-switcher__item { flex: none; }
     .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(-n + 2) { position: sticky; bottom: 0; height: 50px; margin-top: -2px; border-radius: 0; background: var(--bg-2); }
     .gds-league-switcher__item.gds-league-switcher__item:nth-child(n + 3):nth-last-child(2) { bottom: 50px; border-top: 1px solid var(--border-default); }
-    /* With All your teams as a third, the line moves up to it. */
+    /* With All teams as a third, the line moves up to it. */
     .gds-league-switcher__menu:has([data-all-teams]) .gds-league-switcher__item.gds-league-switcher__item.gds-league-switcher__item:nth-last-child(2) { border-top: 0; }
     .gds-league-switcher__menu:has([data-all-teams]) .gds-league-switcher__item.gds-league-switcher__item.gds-league-switcher__item:nth-last-child(3) { position: sticky; bottom: 100px; height: 50px; margin-top: -2px; border-radius: 0; border-top: 1px solid var(--border-default); background: var(--bg-2); }
     .gds-league-switcher__menu:has([data-all-teams]) .gds-league-switcher__item.gds-league-switcher__item.gds-league-switcher__item:nth-last-child(3):hover { background: var(--bg-3); }
