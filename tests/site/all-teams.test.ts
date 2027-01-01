@@ -143,3 +143,51 @@ test('keeps aliases that haven’t been turned over to itself', async ({ visit, 
     const page = await visit('/all-teams?tab=drafting', me);
     await expect(page.locator('.at-who li').first()).toContainText('2 of 2 teams');
 });
+
+test('lists open further, and close again', async ({ visit, db }) => {
+    const { me, teams } = await world(db, 2);
+    // Twelve more gymnasts on both teams.
+    for (const t of teams) {
+        const ids = Array.from({ length: 12 }, (_, i) => 101 + i);
+        const { rows } = await db.query(`select id from league_transactions where league_id = $1 and kind = 'autodraft'`, [t.leagueId]);
+        for (const id of ids) await db.query(`insert into league_transaction_items (transaction_id, league_member_id, team_name, gymnast_id, action) values ($1, $2, $3, $4, 'add')`, [rows[0].id, t.id, t.name, id]);
+    }
+    const page = await visit('/updates', me);
+    await page.evaluate(() => (location.hash = '#/all-teams?tab=drafting'));
+    const names = page.locator('.at-who li');
+    await expect(names).toHaveCount(5);
+    const section = page.locator('.at-sec').filter({ has: page.locator('.at-who') });
+    await section.getByRole('button', { name: /^See \d+ more$/ }).click();
+    await expect(names.nth(5).getByRole('button')).toBeFocused();
+    await expect(names).not.toHaveCount(5);
+    while (await section.getByRole('button', { name: /^See \d+ more$/ }).count()) await section.getByRole('button', { name: /^See \d+ more$/ }).click();
+    await section.getByRole('button', { name: 'Show less' }).click();
+    await expect(names).toHaveCount(5);
+    await expect(section.getByRole('heading', { name: 'Most drafted' })).toBeInViewport();
+
+    const schools = page.getByRole('button', { name: /^See all \d+ schools$/ });
+    const count = Number((await schools.innerText()).match(/\d+/)![0]);
+    await schools.click();
+    await expect(page.locator('.at-two li')).toHaveCount(count);
+    await fitsAcross(page);
+});
+
+test('the page leaves room for the logos from its first frame', async ({ visit, db }) => {
+    const { me } = await world(db, 2);
+    const page = await visit('/updates', me);
+    await page.evaluate(() => {
+        const tall: number[] = ((window as any).tall = []);
+        // An observer's answer comes after the next frame is drawn, so look at every frame.
+        const look = () => {
+            const cloud = document.querySelector('.at-cloud');
+            if (cloud) tall.push(Math.round(cloud.getBoundingClientRect().height));
+            if (tall.length < 20) requestAnimationFrame(look);
+        };
+        new MutationObserver((_, o) => document.querySelector('.at-cloud') && (o.disconnect(), look())).observe(document.body, { childList: true, subtree: true });
+        location.hash = '#/all-teams?tab=drafting';
+    });
+    await page.waitForFunction(() => (window as any).tall.length >= 20);
+    const tall: number[] = await page.evaluate(() => (window as any).tall);
+    expect(tall[0]).toBeGreaterThan(50);
+    expect(new Set(tall).size, tall.join()).toBe(1);
+});

@@ -18,7 +18,7 @@ describe('what you drafted', () => {
     it('counts picks for schools, and each gymnast once for the rest', () => {
         const facts = new Map([[1, { state: 'Texas', elite: true, major: 'Biology' }], [2, { state: 'Texas', elite: false, major: null }], [3, { state: null, elite: false, major: 'biology' }]]);
         const d = draftingStats([{ m: member(1), picks: [gymnast(1, oak, 9, 'R-FR'), gymnast(2, elm)] }, { m: member(2), picks: [gymnast(1, oak, 9, 'R-FR'), gymnast(3, oak)] }, { m: member(3), picks: [] }], facts);
-        expect(d).toMatchObject({ teams: 2, picks: 4, different: 3, freshmen: 1, elite: 1, states: [{ name: 'Texas', n: 2 }], major: { name: 'Biology', n: 2 } });
+        expect(d).toMatchObject({ teams: 2, picks: 4, different: 3, freshmen: 1, elite: 1, states: [{ name: 'Texas', n: 2 }], allStates: [{ name: 'Texas', n: 2 }], major: { name: 'Biology', n: 2 } });
         expect(d.schools.map((x) => [x.team.shortName, x.n])).toEqual([['Oak', 3], ['Elm', 1]]);
         expect(d.conferences).toEqual([{ name: 'SEC', n: 3 }, { name: 'Big Ten', n: 1 }]);
         expect(d.repeated.map((x) => [x.g.id, x.teams.length])).toEqual([[1, 2]]);

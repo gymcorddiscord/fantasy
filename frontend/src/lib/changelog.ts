@@ -38,6 +38,11 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.346', date: '2027-01-02', changes: [
+        'On All teams, you can open more of each list: most drafted gymnasts, top scorers, home states, and every school with its number of picks.'
+    ], designFixes: [
+        'All teams no longer flickers when it opens.'
+    ] },
     { version: 'v0.3.345', date: '2027-01-01', changes: [
         'If you leave Gymcord Fantasy open and come back later, it gets the newest version by itself, with your filters still on. Before, you had to refresh the page.',
         'After half an hour away, your page also loads the latest picks, trades and scores. It waits if you\u2019re in a live draft, have a pop-up open or are typing something.'

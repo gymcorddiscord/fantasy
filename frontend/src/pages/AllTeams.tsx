@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, ChevronLeftIcon, LoadingIndicator, SegmentedToggle, ShareFatIcon } from 'gymcord-design-system';
 import { GymnastSheet } from '../components/GymnastSheet';
@@ -158,6 +158,56 @@ function Numbers({ of }: { of: ([number | string, string] | null)[] }) {
     );
 }
 
+/** The button under a list: what it opens, then "Show less" once everything is there. */
+function More({ see, left, onMore, onLess }: { see: string; left: boolean; onMore: () => void; onLess: () => void }) {
+    const less = (button: HTMLElement) => {
+        const section = button.closest('section');
+        onLess();
+        // The list gets a lot shorter, so its start can end up far above the screen.
+        requestAnimationFrame(() => section?.scrollIntoView({ block: 'nearest' }));
+    };
+    return (
+        <button type="button" className="at-more" onClick={(e) => (left ? onMore() : less(e.currentTarget))}>
+            {left ? see : 'Show less'}
+        </button>
+    );
+}
+
+/** A list that starts short and grows a few at a time. */
+function useMore<T>(key: string, of: T[]) {
+    const [n, setN] = useKept(key, LISTED, (v) => Number.isInteger(v) && v >= LISTED);
+    const grew = useRef(false);
+    const list = useRef<HTMLOListElement>(null);
+    const left = of.length - n;
+    useEffect(() => {
+        // Keyboards and screen readers go on at the first new name.
+        if (grew.current) list.current?.children[n - MORE]?.querySelector('button')?.focus({ preventScroll: true });
+        grew.current = false;
+    }, [n]);
+    return { list, shown: of.slice(0, n), more: of.length > LISTED && <More see={`See ${Math.min(left, MORE)} more`} left={left > 0} onMore={() => ((grew.current = true), setN(n + MORE))} onLess={() => setN(LISTED)} /> };
+}
+
+/** Everything that was counted, in two columns, one tap away. */
+function FullList({ id, see, of }: { /** One of its kind on the page. */ id: string; see: string; of: { key: string | number; icon?: ReactNode; name: string; n: number }[] }) {
+    const [open, setOpen] = useKept(`all-${id}`, false);
+    return (
+        <div className="at-full">
+            {open && (
+                <ol className="at-two">
+                    {of.map((x) => (
+                        <li key={x.key}>
+                            {x.icon}
+                            <span>{x.name}</span>
+                            <span>{x.n}</span>
+                        </li>
+                    ))}
+                </ol>
+            )}
+            <More see={see} left={!open} onMore={() => setOpen(true)} onLess={() => setOpen(false)} />
+        </div>
+    );
+}
+
 // ---- drafting --------------------------------------------------------------
 
 function DraftingTab({ d, onPick }: { d: Drafting; onPick: Pick }) {
@@ -170,11 +220,8 @@ function DraftingTab({ d, onPick }: { d: Drafting; onPick: Pick }) {
                 <h2>{head.title}</h2>
                 <p className="at-sub">{head.detail}</p>
                 <LogoCloud schools={d.schools.slice(0, LOGOS)} />
-                {(d.schools[0].n > 1 || d.schools.length > LOGOS) && (
-                    <p className="at-cap">
-                        {d.schools[0].n > 1 && <span>The bigger the logo, the more picks.</span>} {d.schools.length > LOGOS && <span>Showing {LOGOS} of {d.schools.length} schools.</span>}
-                    </p>
-                )}
+                {d.schools[0].n > 1 && <p className="at-cap">The bigger the logo, the more picks.</p>}
+                {d.schools.length > 1 && <FullList id="schools" see={`See all ${d.schools.length} schools`} of={d.schools.map(({ team, n }) => ({ key: team.id, icon: <SchoolLogo team={team} size={24} />, name: team.shortName, n }))} />}
                 {d.conferences.length > 1 && (
                     <>
                         <div className="at-conf" aria-hidden="true">
@@ -213,12 +260,12 @@ function DraftingTab({ d, onPick }: { d: Drafting; onPick: Pick }) {
                                     />
                                 )}
                             </div>
-                            <MostDrafted of={who === 'freshmen' && freshmen ? d.repeatedFreshmen : d.repeated} teams={d.teams} onPick={onPick} />
+                            <MostDrafted key={who} of={who === 'freshmen' && freshmen ? d.repeatedFreshmen : d.repeated} teams={d.teams} onPick={onPick} />
                         </>
                     )}
                 </section>
             )}
-            {d.states.length > 0 && <HomeStates of={d.states} />}
+            {d.states.length > 0 && <HomeStates of={d.states} all={d.allStates} />}
             <Numbers of={[[d.different, 'unique gymnasts'], d.freshmen > 0 ? [d.freshmen, d.freshmen === 1 ? 'freshman' : 'freshmen'] : null, d.elite > 0 ? [d.elite, 'competed elite'] : null, d.major && [d.major.name, `top major, ${d.major.n} of ${d.different}`]]} />
         </>
     );
@@ -227,7 +274,9 @@ function DraftingTab({ d, onPick }: { d: Drafting; onPick: Pick }) {
 function LogoCloud({ schools }: { schools: Drafting['schools'] }) {
     const ref = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState(0);
-    useEffect(() => {
+    // Before the first frame, or everything below the logos jumps down once they have their room.
+    useLayoutEffect(() => {
+        setWidth(ref.current!.getBoundingClientRect().width);
         const watch = new ResizeObserver(([e]) => setWidth(e.contentRect.width));
         watch.observe(ref.current!);
         return () => watch.disconnect();
@@ -245,18 +294,18 @@ function LogoCloud({ schools }: { schools: Drafting['schools'] }) {
 }
 
 const LISTED = 5;
+/** How many "See more" adds. */
+const MORE = 10;
 /** Most league icons after a name. */
 const ICONS = 5;
 
 function MostDrafted({ of, teams, onPick }: { of: OnTeams[]; teams: number; onPick: Pick }) {
-    const shown = of.slice(0, LISTED);
-    const last = shown.at(-1)!.teams.length;
-    const more = of.slice(LISTED).filter((o) => o.teams.length === last).length;
+    const { list, shown, more } = useMore('more-drafted', of);
     // One or two stand out. With more on top, nobody does.
     const top = of.filter((o) => o.teams.length === of[0].teams.length).length;
     return (
         <>
-            <ol className="at-who">
+            <ol ref={list} className="at-who">
                 {shown.map(({ g, teams: on }, i) => {
                     const big = top <= 2 && i < top;
                     return (
@@ -281,12 +330,13 @@ function MostDrafted({ of, teams, onPick }: { of: OnTeams[]; teams: number; onPi
                     );
                 })}
             </ol>
-            {more > 0 && <p className="at-note">{more} more {more === 1 ? 'is' : 'are'} on {last} teams too.</p>}
+            {more}
         </>
     );
 }
 
-function HomeStates({ of }: { of: Drafting['states'] }) {
+function HomeStates({ of, all }: { of: Drafting['states']; all: Drafting['allStates'] }) {
+    const others = all.slice(of.length);
     const [shapes, setShapes] = useState<Record<string, string> | null>(null);
     useEffect(() => {
         let gone = false;
@@ -318,6 +368,7 @@ function HomeStates({ of }: { of: Drafting['states'] }) {
                     </figure>
                 ))}
             </div>
+            {others.length > 2 && <FullList id="states" see={`See ${others.length} more states`} of={others.map(({ name, n }) => ({ key: name, name, n }))} />}
         </section>
     );
 }
@@ -332,7 +383,7 @@ const FEW = 3;
 /** Where your teams stand: icons in a column for each place, and a list of all of them one tap away. */
 function Standing({ places, page, before }: { places: Place[]; /** The tab each row opens. */ page: string; before?: boolean }) {
     const few = places.length <= FEW;
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useKept('all-places', false);
     const columns = few ? [] : placeColumns(places);
     const sides = few ? [] : (['ahead', 'level', 'behind'] as const).map((side) => ({ side, of: places.filter((p) => p.side === side) })).filter((x) => x.of.length > 0);
     return (
@@ -368,12 +419,8 @@ function Standing({ places, page, before }: { places: Place[]; /** The tab each 
                     ))}
                 </div>
             )}
-            {!few && (
-                <button type="button" className="at-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-                    {open ? 'Hide the list' : `See all ${places.length} teams`}
-                </button>
-            )}
             {(few || open) && <TeamList places={byPlace(places)} page={page} before={before} />}
+            {!few && <More see={`See all ${places.length} teams`} left={!open} onMore={() => setOpen(true)} onLess={() => setOpen(false)} />}
         </>
     );
 }
@@ -443,6 +490,7 @@ function TeamListTop({ of }: { of: { place: Place; total: number }[] }) {
 
 function SeasonTab({ x, scorers, onPick }: { x: SeasonSoFar; scorers: Map<number, Gymnast>; onPick: Pick }) {
     const head = seasonHeadline(x);
+    const { list, shown, more } = useMore('more-scorers', x.scorers);
     const most = x.scorers[0]?.points ?? 0;
     return (
         <>
@@ -476,8 +524,8 @@ function SeasonTab({ x, scorers, onPick }: { x: SeasonSoFar; scorers: Map<number
                 <section className="at-sec">
                     <h2>Your top scorers</h2>
                     <p className="at-note at-note--head">Points added up across your teams</p>
-                    <ol className="at-pts">
-                        {x.scorers.map((p, i) => {
+                    <ol ref={list} className="at-pts">
+                        {shown.map((p, i) => {
                             const g = scorers.get(p.gymnastId);
                             return g && (
                                 <li key={p.gymnastId} className={i === 0 ? 'is-top' : undefined}>
@@ -497,6 +545,7 @@ function SeasonTab({ x, scorers, onPick }: { x: SeasonSoFar; scorers: Map<number
                             );
                         })}
                     </ol>
+                    {more}
                 </section>
             )}
             <Numbers of={[x.wins > 0 ? [x.wins, x.wins === 1 ? 'weekly win' : 'weekly wins'] : null, x.tens > 0 ? [x.tens, x.tens === 1 ? 'perfect 10' : 'perfect 10s'] : null]} />
