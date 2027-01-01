@@ -759,9 +759,28 @@
     gap: 4px;
     padding: 4px;
     margin: 0 -2px 10px;
+    background: var(--bg);
+    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.5);
+}
+/* Its own square is page colored, so rows sliding under the pinned tabs don't show in the round corners. */
+.lu-evtabs::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border: 1px solid transparent;
     border-radius: var(--radius-md);
     background: var(--bg-2);
-    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.5);
+}
+/* One card with the list under it: the tabs are its top, with a line between them. */
+.lu-evtabs:has(+ .lu-mlist) { margin-bottom: 0; }
+.lu-evtabs:has(+ .lu-mlist)::before {
+    border-color: var(--border-subtle);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+.lu-evtabs + .lu-mlist {
+    border-top: 0;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 .lu-evtab {
     all: unset;
