@@ -106,6 +106,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.333', date: '2027-01-01', changes: [
+        'On phones, the home or away icon on Lineups is now beside the opponent, so almost every name fits on one line.'
+    ], designFixes: [
+        'On phones, the events and the list of gymnasts on Lineups are now one card. Their round corners ran into each other.'
+    ] },
     { version: 'v0.3.332', date: '2027-01-01', designFixes: [
         'On phones, there\u2019s less empty space under the menu on the Draft and Trades tabs.'
     ] },

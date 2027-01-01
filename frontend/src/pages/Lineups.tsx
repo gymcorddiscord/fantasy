@@ -1376,8 +1376,9 @@ function filledNote(events: Event[]): string {
 }
 
 /** `logoOnly` leaves out the school's name unless there's nothing else to show, so the line fits a phone. Screen readers still get it from the logo. */
-function MeetLine({ gymnast, status, logoOnly = false }: { gymnast: Gymnast; status: GymnastStatus; logoOnly?: boolean }) {
+function MeetLine({ gymnast, status, logoOnly = false, place = false }: { gymnast: Gymnast; status: GymnastStatus; logoOnly?: boolean; /** With the home or away icon, where the name needs the room. */ place?: boolean }) {
     const school = gymnast.team.shortName;
+    const icon = place && <PlaceIcon status={status} />;
     if (status.bye) return <span className="lu-name__meet">{logoOnly ? 'Bye week' : `${school} · bye week`}</span>;
     if (status.meets.length === 0) return <span className="lu-name__meet">{school}</span>;
     const before = logoOnly ? '' : `${school} · `;
@@ -1385,7 +1386,7 @@ function MeetLine({ gymnast, status, logoOnly = false }: { gymnast: Gymnast; sta
     if (status.meets.length > 1) {
         return (
             <span className="lu-name__meet">
-                {before}{status.meets.length} meets, {new Intl.ListFormat('en-US').format(status.meets.map(day))}
+                {icon}{before}{status.meets.length} meets, {new Intl.ListFormat('en-US').format(status.meets.map(day))}
             </span>
         );
     }
@@ -1394,7 +1395,11 @@ function MeetLine({ gymnast, status, logoOnly = false }: { gymnast: Gymnast; sta
     const [first, ...others] = (m.opponent ?? 'TBA').split(', ');
     return (
         <span className="lu-name__meet">
-            {before}{m.location === 'away' ? '@' : 'vs'} {first}
+            {icon}
+            {before}
+            {/* The icon says it too, and the line is short on phones. */}
+            <span className={place && (m.location === 'home' || m.location === 'away') ? 'sr-only' : undefined}>{m.location === 'away' ? '@' : 'vs'} </span>
+            {first}
             {others.length > 0 && ` +${others.length}`}, {day(m)}
         </span>
     );
@@ -1409,7 +1414,23 @@ function ByeIcon() {
     );
 }
 
-function StatusIcons({ gymnast, status }: { gymnast: Gymnast; status: GymnastStatus }) {
+function PlaceIcon({ status }: { status: GymnastStatus }) {
+    if (status.location === 'home')
+        return (
+            <span className="lu-icon lu-icon--home" title="Home meet">
+                <HomeIcon size={14} />
+            </span>
+        );
+    if (status.location === 'away')
+        return (
+            <span className="lu-icon lu-icon--away" title="Away meet">
+                <AwayIcon size={14} />
+            </span>
+        );
+    return null;
+}
+
+function StatusIcons({ gymnast, status, place = true }: { gymnast: Gymnast; status: GymnastStatus; /** False where the meet line has the home or away icon. */ place?: boolean }) {
     return (
         <span className="lu-icons">
             {gymnast.injuryStatus !== 'healthy' && (
@@ -1430,16 +1451,7 @@ function StatusIcons({ gymnast, status }: { gymnast: Gymnast; status: GymnastSta
                     2×
                 </span>
             )}
-            {status.location === 'home' && (
-                <span className="lu-icon lu-icon--home" title="Home meet">
-                    <HomeIcon size={14} />
-                </span>
-            )}
-            {status.location === 'away' && (
-                <span className="lu-icon lu-icon--away" title="Away meet">
-                    <AwayIcon size={14} />
-                </span>
-            )}
+            {place && <PlaceIcon status={status} />}
         </span>
     );
 }
@@ -1626,9 +1638,9 @@ function MobileList(props: {
                         <span className="lu-name__text">
                             {g.firstName} {g.lastName}
                         </span>
-                        <StatusIcons gymnast={g} status={st} />
+                        <StatusIcons gymnast={g} status={st} place={false} />
                     </span>
-                    <MeetLine gymnast={g} status={st} logoOnly />
+                    <MeetLine gymnast={g} status={st} logoOnly place />
                 </button>
                 <PickCell
                     key={event}

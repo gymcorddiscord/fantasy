@@ -22,6 +22,38 @@ test('Changing event on a phone starts at the top of the list, and rows leave ou
     expect(await gap()).toBeLessThan(30);
 });
 
+test('On phones the events and the list are one card, pinned or not, and long names fit on one line', async ({ visit, db, isMobile }) => {
+    test.skip(!isMobile, 'Computers have a table');
+    const { host } = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 20, up_count: 5, count_score: 2 });
+    await addGymnasts(db, host, TWENTY);
+    const page = await visit(`/leagues/${host.id}/lineups`, host.player);
+    await expect(page.locator('.lu-mrow')).toHaveCount(20);
+    const look = () =>
+        page.evaluate(() => {
+            const tabs = document.querySelector('.lu-evtabs')!;
+            const list = document.querySelector('.lu-mlist')!;
+            const [panel, page, l] = [getComputedStyle(tabs, '::before'), getComputedStyle(tabs), getComputedStyle(list)];
+            return { gap: list.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom, corners: [panel.borderBottomLeftRadius, l.borderTopLeftRadius], lines: [panel.borderBottomWidth, l.borderTopWidth], behind: page.backgroundColor, body: getComputedStyle(document.body).backgroundColor };
+        });
+    for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 740 });
+        const { gap, ...rest } = await look();
+        expect(Math.abs(gap)).toBeLessThan(0.5);
+        expect(rest).toEqual({ corners: ['0px', '0px'], lines: ['1px', '0px'], behind: rest.body, body: rest.body });
+        // A long name beside a perfect 10.
+        const height = await page.locator('.lu-mrow').first().evaluate((row) => {
+            const name = row.querySelector<HTMLElement>('.lu-name__text')!;
+            row.querySelector('.lu-pick__score')!.textContent = '10.000';
+            name.textContent = 'Joscelyn Roberson';
+            return name.parentElement!.getBoundingClientRect().height;
+        });
+        expect(height, `one line at ${width}px`).toBeLessThan(32);
+    }
+    const first = page.locator('.lu-mrow').first();
+    await expect(first.locator('.lu-name__meet .lu-icon')).toHaveAttribute('title', /^(Home|Away) meet$/);
+    await expect(first.locator('.lu-icons .lu-icon--home, .lu-icons .lu-icon--away')).toHaveCount(0);
+});
+
 test('Your own lineup leaves out the names the header has, and still says when it saves', async ({ visit, db, isMobile }) => {
     const { host } = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 6, up_count: 3, count_score: 2 });
     await addGymnasts(db, host, TWENTY.slice(0, 6));
