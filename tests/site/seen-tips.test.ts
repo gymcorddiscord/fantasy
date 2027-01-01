@@ -17,6 +17,10 @@ test('What you’ve seen on one device doesn’t show on another', async ({ visi
     const phone = await visit(lineups, me);
     const card = phone.getByRole('region', { name: 'Your team is drafted' });
     await expect(card).toBeVisible();
+    // Its X is as big as on the site's other cards, in a button big enough to tap.
+    const x = card.getByRole('button', { name: 'Close' });
+    expect((await x.locator('svg').boundingBox())!.width).toBeGreaterThanOrEqual(22);
+    expect((await x.boundingBox())!.height).toBeGreaterThanOrEqual(43.9);
     await expect(phone.locator('.lu-glow')).toHaveCount(2);
     // Looking at the card isn't closing it: it's still there next time, until the X.
     await expect.poll(() => onAccount(db, me)).toContain('lineup-menus');

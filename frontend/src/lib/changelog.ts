@@ -46,7 +46,8 @@ export const RELEASES: Release[] = [
         'On phones, names on Lineups are a little bigger and scores a little smaller.',
         'On phones, the home or away icon on Lineups is now beside the opponent, so almost every name fits on one line.'
     ], designFixes: [
-        'On phones, the events and the list of gymnasts on Lineups are now one card. Their round corners ran into each other.'
+        'On phones, the events and the list of gymnasts on Lineups are now one card. Their round corners ran into each other.',
+        'The \u201cYour team is drafted\u201d card on Lineups is smaller, and its X is as big as on other cards.'
     ] },
     { version: 'v0.3.332', date: '2027-01-01', designFixes: [
         'On phones, there\u2019s less empty space under the menu on the Draft and Trades tabs.'

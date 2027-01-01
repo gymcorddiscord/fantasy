@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CloseIcon } from 'gymcord-design-system';
 import type { League } from '../lib/api';
 import { groupLabel, leagueGroups } from '../lib/groups';
 import { useSeason } from '../lib/SeasonContext';
 import { justDrafted } from '../lib/predraft';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { fetchLeagueTeams } from '../lib/standings';
+import { ThinCloseIcon } from './RowIcons';
 
 /** Shown on Lineups after the draft until its player closes it. Then it's gone for good, on every device. */
 export function DraftedCard({ memberId, league }: { memberId: number; league: League }) {
@@ -38,7 +38,7 @@ export function DraftedCard({ memberId, league }: { memberId: number; league: Le
     return (
         <section className="drafted" aria-label="Your team is drafted">
             <button type="button" className="drafted__close" aria-label="Close" onClick={close}>
-                <CloseIcon />
+                <ThinCloseIcon />
             </button>
             <h2>Your team is drafted</h2>
             {withWhom && <p>{withWhom}</p>}
