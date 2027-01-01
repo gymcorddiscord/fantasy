@@ -28,6 +28,8 @@
 /* Drafting */
 .at-cloud { position: relative; margin: 20px 0 12px; }
 .at-cloud > span { position: absolute; display: block; }
+/* Phones make every small logo 22px wide (shared.css). Here the size says how many picks. */
+.at-cloud > span > .school-logo:is(img, span) { width: 100% !important; height: 100% !important; }
 .at-cloud img { display: block; object-fit: contain; }
 .at-cap { margin: 0 0 20px; text-align: center; font-size: 14px; line-height: 20px; color: var(--text-secondary); }
 .at-cap span { display: inline-block; }

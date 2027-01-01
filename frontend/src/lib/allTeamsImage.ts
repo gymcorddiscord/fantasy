@@ -144,7 +144,7 @@ export async function drawAllTeams(p: AllTeamsPicture): Promise<Blob> {
         sub: (y += lines.length * 74),
         body: (y += head.detail ? 52 : 8)
     };
-    y += cloud.height > 0 ? 24 + cloud.height + (caption ? 64 : 24) : 0;
+    y += cloud.height > 0 ? 24 + cloud.height + (caption ? 76 : 28) : 0;
     const confTop = y;
     y += conferences.length > 0 ? 100 : 0;
     const stackTop = y + 30;
@@ -188,7 +188,7 @@ export async function drawAllTeams(p: AllTeamsPicture): Promise<Blob> {
         if (img) c.drawImage(img, at.x, at.y, s.size, s.size);
         else text(schools[i].team.shortName, at.x + s.size / 2, at.y + s.size / 2, { size: 26, min: 14, max: s.size, align: 'center' });
     });
-    if (caption) text(caption, W / 2, top.body + 24 + cloud.height + 34, { size: 30, color: INK.soft, align: 'center' });
+    if (caption) text(caption, W / 2, top.body + 24 + cloud.height + 44, { size: 30, color: INK.soft, align: 'center' });
 
     if (conferences.length > 0) {
         const total = conferences.reduce((n, x) => n + x.n, 0);

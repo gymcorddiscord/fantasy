@@ -235,7 +235,7 @@ function LogoCloud({ schools }: { schools: Drafting['schools'] }) {
     return (
         <div className="at-cloud" ref={ref} style={{ height }} role="list" aria-label="Schools by picks">
             {spots.map((s, i) => (
-                <span key={s.team.id} role="listitem" title={`${s.team.shortName}: ${schools[i].n}`} style={{ left: s.x, top: s.y }}>
+                <span key={s.team.id} role="listitem" title={`${s.team.shortName}: ${schools[i].n}`} style={{ left: s.x, top: s.y, width: s.size, height: s.size }}>
                     <SchoolLogo team={s.team} size={s.size} />
                 </span>
             ))}
