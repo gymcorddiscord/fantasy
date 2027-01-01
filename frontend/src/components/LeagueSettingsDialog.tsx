@@ -35,7 +35,7 @@ import { tradeErrorMessage } from '../lib/trades';
 import { limitName, nameCount } from '../lib/names';
 import { fetchLeagueDiscord, saveLeagueDetails, sheetLinkError } from '../lib/discord';
 
-type Section = 'basics' | 'format' | 'scoring' | 'trades' | 'order';
+export type Section = 'basics' | 'format' | 'scoring' | 'trades' | 'order';
 
 function Stepper({ label, value, min, max, onChange, hint }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; hint?: string }) {
     return (
@@ -65,6 +65,7 @@ function Stepper({ label, value, min, max, onChange, hint }: { label: string; va
 const showError = (p: HTMLElement | null) => p?.scrollIntoView({ block: 'nearest' });
 
 export function LeagueSettingsDialog({
+    startAt = 'basics',
     league,
     teams,
     rosterCounts,
@@ -74,6 +75,8 @@ export function LeagueSettingsDialog({
     onAliases,
     onDelete
 }: {
+    /** The tab it opens on. */
+    startAt?: Section;
     league: League;
     teams: LeagueTeam[];
     /** How many gymnasts each team has, by team. Teams with none aren't in it. */
@@ -88,7 +91,7 @@ export function LeagueSettingsDialog({
     onDelete: () => void;
 }) {
     const season = useSeason();
-    const [section, setSection] = useState<Section>('basics');
+    const [section, setSection] = useState<Section>(startAt);
     const maxRoster = Math.max(0, ...rosterCounts.values());
     const [name, setName] = useState(league.name);
     const [icon, setIcon] = useState<LeagueIcon>(league.leagueIcon);
