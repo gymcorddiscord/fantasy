@@ -106,6 +106,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.332', date: '2027-01-01', designFixes: [
+        'On phones, there\u2019s less empty space under the menu on the Draft and Trades tabs.'
+    ] },
     { version: 'v0.3.330', date: '2026-12-31', changes: [
         'In wheelie drafts, the Spin button is back in the middle of the wheel, on the left.',
         'On phones, the wheel is bigger and you can see it and the button without scrolling. The bar at the top of the site is hidden there. Tap your league\u2019s name to leave the draft room.'
