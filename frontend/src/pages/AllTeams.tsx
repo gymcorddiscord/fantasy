@@ -86,7 +86,7 @@ export function AllTeams() {
                     <ChevronLeftIcon size={20} />
                 </Link>
                 <div className="gt-top__title">
-                    <h1 className="page-title">All your teams</h1>
+                    <h1 className="page-title">All teams</h1>
                 </div>
                 {canShare && (
                     <Button variant="secondary" icon={<ShareFatIcon size={18} />} disabled={opening} onClick={share}>

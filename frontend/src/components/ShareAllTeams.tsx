@@ -63,7 +63,7 @@ export function ShareAllTeams({ start, year, drafting, season, scorer, onClose }
     return (
         <>
             <ShareImageDialog
-                title="Share all your teams"
+                title="Share all teams"
                 alt={pictureText(picture())}
                 fileName={`my-${year}-${tab === 'drafting' ? 'drafts' : 'season'}.png`}
                 drawKey={`${tab}:${[...shown].join()}`}
