@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import {
+    AnalyticsIcon,
     AppHeader as DSAppHeader,
     Logo,
     LoadingIndicator,
@@ -35,7 +36,7 @@ import { knowLeagues } from '../lib/hostNews';
 import { withHostOverride } from '../lib/hostOverride';
 import { isDrafting, isMyTurn, type DraftNow } from '../lib/draftNow';
 import { askDrafts, couldBeOn } from '../lib/draftsOn';
-import { DRAFTED, DRAFTING, EMPTY, groupLeagues, isPreDraft, justDrafted, MY_TURN, UNDRAFTED } from '../lib/predraft';
+import { DRAFTED, DRAFTING, EMPTY, groupLeagues, hasSeveralTeams, isPreDraft, justDrafted, MY_TURN, UNDRAFTED } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
@@ -183,6 +184,7 @@ export function AppHeader() {
                 leagueName: m.league.name,
                 icon: <LeagueBadge icon={m.league.leagueIcon} color1={m.teamColor1} color2={m.teamColor2} size="sm" />
             })),
+            ...(hasSeveralTeams(myLeagues) ? [{ id: '__all__', teamName: 'All your teams', leagueName: 'Stats across every league', icon: <span data-all-teams=""><AnalyticsIcon size={18} /></span> }] : []),
             { id: '__create__', teamName: 'Create a league', leagueName: 'Host your own', icon: <PlusIcon size={16} /> },
             ...(myLeagues.length > 1 ? [{ id: '__order__', teamName: 'Edit order', leagueName: 'Put your leagues in any order', icon: <DotsSixIcon size={18} /> }] : [])
         ],
@@ -213,6 +215,7 @@ export function AppHeader() {
 
     function handleLeagueChange(id: string) {
         if (id === '__create__') openCreateLeague();
+        else if (id === '__all__') navigate('/all-teams');
         else if (id === '__order__') setOrdering({ needsYou: false });
         else navigate(`/leagues/${id}`);
     }
@@ -274,6 +277,7 @@ export function AppHeader() {
                 drafts={drafts}
                 onPick={(id, path) => close(() => (path ? navigate(path) : id !== activeLeagueId && handleLeagueChange(id)))()}
                 onCreate={close(() => handleLeagueChange('__create__'))}
+                onAllTeams={hasSeveralTeams(myLeagues) ? close(() => handleLeagueChange('__all__')) : undefined}
                 onClose={close()}
                 onEditOrder={myLeagues.length > 1 ? (needsYou) => setOrdering({ needsYou }) : undefined}
             />

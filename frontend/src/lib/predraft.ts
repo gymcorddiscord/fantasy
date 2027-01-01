@@ -10,6 +10,9 @@ export function isPreDraft(league: Pick<League, 'draftStyle' | 'autodraftComplet
 /** A league its host made for one team, their own. Nobody else can join. */
 export const justYou = (m: Pick<LeagueMembership, 'isPlaying' | 'league'>) => m.isPlaying && m.league.maxTeams === 1;
 
+/** At least two teams that have drafted, so there's something to add up (pages/AllTeams.tsx). */
+export const hasSeveralTeams = (all: LeagueMembership[]) => all.filter((m) => m.isPlaying && !isPreDraft(m.league)).length > 1;
+
 /** You host it, nobody else is in it, and it hasn't drafted yet. A league that drafted somewhere else counts until its first week locks. */
 export function needsPlayers(m: LeagueMembership, now: Date): boolean {
     return m.alone && !justYou(m) && m.league.commissionerId === m.userId && (isPreDraft(m.league) || (m.league.draftStyle === 'previously_drafted' && now.getTime() < lockAt(seasonFor(now), m.league.firstWeek).getTime()));

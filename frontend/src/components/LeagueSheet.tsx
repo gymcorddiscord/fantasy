@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
+import { AnalyticsIcon, Button, PlusIcon, SwapIcon, type LeagueOption } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import type { LeagueMembership } from '../lib/api';
 import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
@@ -43,6 +43,7 @@ export function LeagueSheet({
     drafts,
     onPick,
     onCreate,
+    onAllTeams,
     onClose,
     onEditOrder
 }: {
@@ -59,6 +60,8 @@ export function LeagueSheet({
     /** `path` is set when the league needs something: the page that deals with it. */
     onPick: (id: string, path?: string) => void;
     onCreate: () => void;
+    /** Left out with fewer than two drafted teams. */
+    onAllTeams?: () => void;
     onClose: () => void;
     /** Left out with a single league. `needsYou` says some leagues are on top because they need something. */
     onEditOrder?: (needsYou: boolean) => void;
@@ -200,9 +203,16 @@ export function LeagueSheet({
                 onClose={onClose}
                 title="Your leagues"
                 actions={
-                    <Button variant="secondary" onClick={onCreate}>
-                        <PlusIcon size={18} /> Create a league
-                    </Button>
+                    <>
+                        {onAllTeams && (
+                            <Button variant="secondary" onClick={onAllTeams}>
+                                <AnalyticsIcon size={18} /> All your teams
+                            </Button>
+                        )}
+                        <Button variant="secondary" onClick={onCreate}>
+                            <PlusIcon size={18} /> Create a league
+                        </Button>
+                    </>
                 }
             >
                 {onEditOrder && (

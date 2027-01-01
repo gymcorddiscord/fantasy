@@ -35,6 +35,7 @@ import { useBackButtonTidy } from './lib/backButton';
 const Home = lazyPage(() => import('./pages/Home'), 'Home');
 const Gymnasts = lazyPage(() => import('./pages/Gymnasts'), 'Gymnasts');
 const Injuries = lazyPage(() => import('./pages/Injuries'), 'Injuries');
+const AllTeams = lazyPage(() => import('./pages/AllTeams'), 'AllTeams');
 const CreateLeague = lazyPage(() => import('./pages/CreateLeague'), 'CreateLeague');
 const JoinLeague = lazyPage(() => import('./pages/JoinLeague'), 'JoinLeague');
 const LeagueLink = lazyPage(() => import('./pages/LeagueLink'), 'LeagueLink');
@@ -338,6 +339,14 @@ function Shell() {
                                 element={
                                     <RequireAuth login={<StatsLogin />}>
                                         <Injuries />
+                                    </RequireAuth>
+                                }
+                            />
+                            <Route
+                                path="/all-teams"
+                                element={
+                                    <RequireAuth>
+                                        <AllTeams />
                                     </RequireAuth>
                                 }
                             />
