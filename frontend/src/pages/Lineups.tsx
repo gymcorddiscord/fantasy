@@ -67,7 +67,6 @@ import { ShareWeekButton } from '../components/ShareWeekButton';
 import { WeekScoreCard } from '../components/WeekScoreCard';
 import { fetchWeekScore, type WeekScore } from '../lib/playedWeek';
 import { ShareRosterDialog } from '../components/ShareRosterDialog';
-import { ProjectedTotal } from '../components/ProjectedTotal';
 import { LineupIcon } from '../components/LineupIcons';
 import { Sparkline } from '../components/Sparkline';
 import { TeamBadge } from '../components/TeamBadge';
@@ -86,7 +85,6 @@ import { useClubHighs } from '../lib/clubHighs';
 import { useLineupNumbers, writeNumber } from '../lib/lineupNumbers';
 import { statMeaning } from '../lib/statMeanings';
 import { freshmenOnly } from '../lib/draftPool';
-import { projectTotal } from '../lib/projected';
 import { fetchLockedRoster } from '../lib/bestPossible';
 import '../styles/lineups.css';
 
@@ -388,7 +386,7 @@ export function Lineups() {
         toast("Those stats didn't load, so you're seeing averages. Check your connection and try again.", 'warning');
     });
     /**
-     * What Select top and the projected total go by. A hit rate or a count can't be added up, and only freshmen
+     * What Select top goes by. A hit rate or a count can't be added up, and only freshmen
      * have a Level 10 high, so with those picked it's averages.
      */
     const byAverage = isNumberStat(metric) || (metric === 'club' && !freshmenLeague);
@@ -716,19 +714,6 @@ export function Lineups() {
         [allLastSeason, valueOf]
     );
 
-    const projection = useMemo(() => {
-        const able = new Map(roster.filter(({ gymnast: g }) => g.injuryStatus !== 'long_term' && !statusFor(g).bye).map((r) => [r.gymnastId, r.gymnast]));
-        return projectTotal({
-            able: [...able.keys()],
-            selections,
-            shown: (id, e) => statOf(able.get(id)!, e, totalBy),
-            metrics,
-            countScore,
-            clubHighs: freshmenLeague ? clubHighs : undefined,
-            byClub: totalBy === 'club'
-        });
-    }, [roster, statusFor, selections, statOf, totalBy, metrics, countScore, freshmenLeague, clubHighs]);
-
     /** Marks the key under the list has to explain. */
     const marks = useMemo(() => roster.flatMap((r) => EVENTS.map((e) => shownValue(r.gymnast, e))), [roster, shownValue]);
     const marked = metric !== 'nqs' && marks.some((v) => v.fromLastSeason);
@@ -803,8 +788,6 @@ export function Lineups() {
     const hasAny = [...selections.values()].some((s) => s.size > 0);
     const totalUp = EVENTS.reduce((a, e) => a + counts[e], 0);
     const hiddenPicks = !isOwnTeam && !locked;
-    // A new one for each lineup and score picked, and once Level 10 highs load, so only the player's own changes show as a change.
-    const projected = editable ? <ProjectedTotal key={`${viewing.id}:${viewedWeek}:${clubHighs.size}:${metric}`} projection={projection} metric={totalBy} picked={byAverage ? metric : undefined} countScore={countScore} /> : null;
     const explained = EXPLAINED[metric] ? statMeaning(EXPLAINED[metric]) : undefined;
     // A second tap on a heading goes back to the team's own order.
     const ownOrder = isMobile && isOwnTeam && !results && myOrder;
@@ -987,7 +970,6 @@ export function Lineups() {
                             flaggedEvents={flaggedEvents}
                             onToggle={toggle}
                             onOpen={setSheetGymnast}
-                            projected={projected}
                             ownOrder={ownOrder}
                         />
                     ) : (
@@ -999,10 +981,7 @@ export function Lineups() {
                                             {results ? (
                                                 'Gymnast'
                                             ) : (
-                                                <span className="lu-head-name">
-                                                    <SortHeading label="Gymnast" on={sortKey === 'name'} onClick={() => sortBy('name')} />
-                                                    {projected}
-                                                </span>
+                                                <SortHeading label="Gymnast" on={sortKey === 'name'} onClick={() => sortBy('name')} />
                                             )}
                                         </th>
                                         {EVENTS.map((e) => (
@@ -1601,11 +1580,10 @@ function MobileList(props: {
     flaggedEvents: Set<Event>;
     onToggle: (g: Gymnast, e: Event) => void;
     onOpen: (g: Gymnast) => void;
-    projected: ReactNode;
     /** In the player's own order, instead of best scores first. */
     ownOrder: boolean;
 }) {
-    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, orderOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen, projected, ownOrder } = props;
+    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, orderOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen, ownOrder } = props;
     // Every event starts from its first gymnast, not from wherever the last one was scrolled to.
     const listRef = useRef<HTMLDivElement>(null);
     const openEvent = (e: Event) => {
@@ -1685,7 +1663,6 @@ function MobileList(props: {
                         </button>
                     ))}
                 </div>
-                {projected}
             </div>
             {groups.map((g) =>
                 g.title === null ? (
