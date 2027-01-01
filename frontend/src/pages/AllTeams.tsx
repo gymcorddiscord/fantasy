@@ -144,11 +144,11 @@ function Badge({ m, size, label }: { m: LeagueMembership; size: number; /** Say 
 }
 
 /** Numbers with what they count under them. */
-function Numbers({ of }: { of: ([number, string] | null)[] }) {
+function Numbers({ of }: { of: ([number | string, string] | null)[] }) {
     return (
         <dl className="at-nums">
             {of.map((x) => x && (
-                <div key={x[1]}>
+                <div key={x[1]} className={String(x[0]).length > 11 ? 'is-wide' : undefined}>
                     <dt>{x[1]}</dt>
                     <dd>{x[0]}</dd>
                 </div>
@@ -218,7 +218,7 @@ function DraftingTab({ d, onPick }: { d: Drafting; onPick: Pick }) {
                 </section>
             )}
             {d.states.length > 0 && <HomeStates of={d.states} />}
-            <Numbers of={[[d.different, 'different gymnasts'], d.freshmen > 0 ? [d.freshmen, d.freshmen === 1 ? 'freshman' : 'freshmen'] : null, d.elite > 0 ? [d.elite, 'competed elite'] : null, d.major && [d.major.n, `${d.major.name.toLowerCase()} majors`]]} />
+            <Numbers of={[[d.different, 'unique gymnasts'], d.freshmen > 0 ? [d.freshmen, d.freshmen === 1 ? 'freshman' : 'freshmen'] : null, d.elite > 0 ? [d.elite, 'competed elite'] : null, d.major && [d.major.name, `top major, ${d.major.n} of ${d.different}`]]} />
         </>
     );
 }

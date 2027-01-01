@@ -44,7 +44,7 @@ export function draftRows(d: Drafting, show: ReadonlySet<DraftPart>): Row[] {
         },
         show.has('leagues') && { label: 'Leagues', value: String(d.teams) },
         show.has('picks') && { label: 'Picks', value: String(d.picks) },
-        show.has('different') && { label: 'Different gymnasts', value: String(d.different) },
+        show.has('different') && { label: 'Unique gymnasts', value: String(d.different) },
         show.has('freshmen') && d.freshmen > 0 && { label: 'Freshmen', value: String(d.freshmen) },
         show.has('elite') && d.elite > 0 && { label: 'Competed elite', value: String(d.elite) },
         show.has('state') && d.states[0] && { label: 'Top state', value: `${d.states[0].n} from ${d.states[0].name}` },

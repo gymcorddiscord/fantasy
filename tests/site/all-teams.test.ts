@@ -42,6 +42,7 @@ test.describe('before the season', () => {
         await expect(top).toContainText('Ada Archer');
         await expect(top).toContainText('5 of 5 teams');
         await expect(page.getByRole('heading', { name: 'You drafted Amberly the most' })).toBeVisible();
+        await expect(page.locator('.at-nums')).toContainText('unique gymnasts');
         await fitsAcross(page);
         await page.getByRole('button', { name: 'Ada Archer' }).click();
         await expect(page.getByRole('dialog')).toContainText('Ada Archer');
@@ -56,7 +57,12 @@ test.describe('before the season', () => {
         await expect(page.getByRole('link', { name: /Summed Team 2.*of 2/ }).first()).toBeVisible();
         await fitsAcross(page);
 
-        await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', new RegExp(`/leagues/${teams[0].id}/info$`));
+        // On phones, Back is the only way out, so it has to work after a refresh too.
+        const header = page.locator('.gds-app-header');
+        const back = page.getByRole('link', { name: 'Back' });
+        await expect(header).toBeVisible({ visible: !isMobile });
+        await expect(back).toBeInViewport({ ratio: 1 });
+        await expect(back).toHaveAttribute('href', new RegExp(`/leagues/${teams[0].id}/info$`));
 
         await page.getByRole('button', { name: 'Share' }).click();
         const share = page.getByRole('dialog', { name: 'Share all teams' });
@@ -67,6 +73,12 @@ test.describe('before the season', () => {
         // There are no results to share yet.
         await expect(share.getByText('Performance')).toHaveCount(0);
         await fitsAcross(page);
+
+        await page.reload();
+        await expect(page.getByRole('heading', { level: 1, name: 'All teams' })).toBeVisible();
+        await back.click();
+        await expect(page.getByRole('heading', { level: 1, name: 'All teams' })).toHaveCount(0);
+        await expect(header).toBeVisible();
     });
 
     test('with one team there’s no way in, and no drafts says so', async ({ visit, db, isMobile }) => {

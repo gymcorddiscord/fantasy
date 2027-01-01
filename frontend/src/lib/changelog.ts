@@ -107,7 +107,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 
 export const RELEASES: Release[] = [
     { version: 'v0.3.342', date: '2027-01-01', changes: [
-        'All your teams is now called All teams, in your list of leagues and on the page itself.'
+        'All your teams is now called All teams, in your list of leagues and on the page itself.',
+        'On phones, the All teams page has no bar at the top, so there\u2019s more room. The arrow takes you back to where you were.',
+        'All teams now shows the most common major among the gymnasts you drafted. It also says unique gymnasts instead of different gymnasts.'
     ] },
     { version: 'v0.3.341', date: '2027-01-01', changes: [
         'When a draft with aliases ends, the league host and everyone watching now find out who\u2019s who, one team at a time. Before, only players with a team got to see it.'
