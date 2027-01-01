@@ -42,7 +42,8 @@ export const RELEASES: Release[] = [
         'If every team in a league needs one of each kind of gymnast, the league\u2019s Discord post now says that trades follow that too. The pinned rules say it more clearly.'
     ] },
     { version: 'v0.3.337', date: '2027-01-01', changes: [
-        'If you miss the projected score on Lineups, you can turn it on in the \u2022\u2022\u2022 menu. It stays off until you do.'
+        'If you miss the projected score on Lineups, you can turn it on in the \u2022\u2022\u2022 menu. It stays off until you do.',
+        'Share team stats is only in the More menu at the top now. It was in the \u2022\u2022\u2022 menu on Lineups too.'
     ] },
     { version: 'v0.3.336', date: '2027-01-01', fixes: [
         'Site admins who play in a league they don\u2019t host no longer see the host\u2019s settings on the Draft tab.'

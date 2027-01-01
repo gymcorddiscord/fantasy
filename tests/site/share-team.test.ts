@@ -11,10 +11,14 @@ test('Lineups shares a picture of your own team, in open and locked weeks', asyn
 
     const page = await visit(`/leagues/${league.host.id}/lineups`, league.host.player);
     const button = page.getByRole('button', { name: 'Share team stats' });
-    // An open week has it in the three-dot menu, a locked week as a button.
+    // An open week has it only in the header's More menu, a locked week as a button.
     await page.getByRole('button', { name: 'Lineup options' }).click();
     await fitsAcross(page);
+    await expect(page.getByRole('menuitem', { name: 'Show trend lines' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Share team stats' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(button).toHaveCount(0);
+    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Share team stats' }).click();
     const share = page.getByRole('dialog', { name: 'Share team stats' });
     await expect(share.getByRole('img', { name: /^Host Team: scoring potential by average [\d.]+/ })).toBeVisible();

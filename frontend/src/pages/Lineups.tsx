@@ -15,8 +15,7 @@ import {
     AwayIcon,
     InjuryIcon,
     CopyIcon,
-    GraduationCapIcon,
-    ShareFatIcon
+    GraduationCapIcon
 } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
 import { api, Gymnast, League, LeagueMembership } from '../lib/api';
@@ -67,7 +66,6 @@ import { ShareRosterButton } from '../components/ShareRosterButton';
 import { ShareWeekButton } from '../components/ShareWeekButton';
 import { WeekScoreCard } from '../components/WeekScoreCard';
 import { fetchWeekScore, type WeekScore } from '../lib/playedWeek';
-import { ShareRosterDialog } from '../components/ShareRosterDialog';
 import { ProjectedTotal } from '../components/ProjectedTotal';
 import { LineupIcon } from '../components/LineupIcons';
 import { Sparkline } from '../components/Sparkline';
@@ -266,7 +264,6 @@ export function Lineups() {
     const [fillConflicts, setFillConflicts] = useState<number[]>([]);
     // Last week's lineup, loaded before asking to copy it.
     const [importSource, setImportSource] = useState<SelectionMap>(new Map());
-    const [sharing, setSharing] = useState(false);
     const [bulkBusy, setBulkBusy] = useState(false);
     const [savedAt, setSavedAt] = useState<Date | null>(null);
     const pending = useRef(0);
@@ -918,7 +915,7 @@ export function Lineups() {
                         )}
                         {!isMobile && weekRibbon}
                         <div className="lu-toolbar__end">
-                            {/* Open weeks have it in the menu. */}
+                            {/* In an open week it's only in the header's More menu. */}
                             {results && isOwnTeam &&
                                 // Before any score counts there's nothing to show off, so it's the team's potential.
                                 (results.total > 0 ? (
@@ -948,8 +945,7 @@ export function Lineups() {
                                         ...(editable
                                             ? [
                                                   { icon: <CopyIcon size={18} />, label: 'Copy to later weeks', disabled: bulkBusy || !hasAny || viewedWeek >= season.lastWeek, onSelect: askFill },
-                                                  { icon: <LineupIcon name="clear" />, label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') },
-                                                  { icon: <ShareFatIcon size={18} />, label: 'Share team stats', disabled: false, onSelect: () => setSharing(true) }
+                                                  { icon: <LineupIcon name="clear" />, label: 'Clear this week', disabled: bulkBusy || !hasAny, onSelect: () => setConfirm('clear') }
                                               ]
                                             : [])
                                     ]}
@@ -1199,8 +1195,6 @@ export function Lineups() {
                     onSave={saveOrder}
                 />
             )}
-
-            {sharing && viewing && <ShareRosterDialog membership={viewing} onClose={() => setSharing(false)} />}
 
             <Dialog
                 open={confirm === 'clear'}
