@@ -85,8 +85,6 @@ html:root[data-theme='light'] { --text-tertiary: #5f6673; --text-dim: #5f6673; -
     .gds-m3-tab { flex: 1 1 auto; padding: 5px 0 4px; }
     .gds-m3-tab__indicator { inset: 0 1px; height: auto; border-radius: 14px; }
 }
-/* The event bar on Lineups lines up with the list, and doesn't shade it. */
-.lu-evtabs { margin-inline: 0; box-shadow: none; }
 
 /* ---- Pop-ups ---- */
 .gds-dialog-backdrop { top: var(--test-banner-h, 0px); }

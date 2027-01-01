@@ -22,7 +22,7 @@ test('Changing event on a phone starts at the top of the list, and rows leave ou
     expect(await gap()).toBeLessThan(30);
 });
 
-test('On phones the events and the list are one card, pinned or not, and long names fit on one line', async ({ visit, db, isMobile }) => {
+test('On phones the events and the list are two cards with a gap, pinned or not, and long names fit on one line', async ({ visit, db, isMobile }) => {
     test.skip(!isMobile, 'Computers have a table');
     const { host } = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 20, up_count: 5, count_score: 2 });
     await addGymnasts(db, host, TWENTY);
@@ -31,16 +31,16 @@ test('On phones the events and the list are one card, pinned or not, and long na
     const look = () =>
         page.evaluate(() => {
             const [card, tabs, list] = ['.lu-mobile', '.lu-evtabs', '.lu-mlist'].map((c) => document.querySelector(c)!);
-            const [t, l, top] = [getComputedStyle(tabs), getComputedStyle(list), getComputedStyle(card, '::before')];
-            // The round top is as far above the pinned tabs as the page has scrolled past them.
-            return { gap: list.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom, corners: [t.borderRadius, l.borderTopLeftRadius], lines: [t.borderBottomWidth, l.borderTopWidth], opaque: !/, 0(\.\d+)?\)$/.test(t.backgroundColor), roundTop: tabs.getBoundingClientRect().top - card.getBoundingClientRect().top - parseFloat(top.height) };
+            const [t, panel, l, top] = [getComputedStyle(tabs), getComputedStyle(tabs, '::before'), getComputedStyle(list), getComputedStyle(card, '::before')];
+            // The bar includes the gap, in the page's color, so gymnasts don't show in it. The round top is as far above the pinned tabs as the page has scrolled past them.
+            return { space: parseFloat(panel.bottom), below: list.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom, round: [panel.borderBottomLeftRadius, l.borderTopLeftRadius].every((r) => parseFloat(r) > 8), opaque: t.backgroundColor === getComputedStyle(document.body).backgroundColor, roundTop: tabs.getBoundingClientRect().top - card.getBoundingClientRect().top - parseFloat(top.height) };
         });
     for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 740 });
         await page.evaluate(() => window.scrollTo(0, 0));
-        const { gap, roundTop, ...rest } = await look();
-        expect(Math.abs(gap)).toBeLessThan(0.5);
-        expect(rest).toEqual({ corners: ['0px', '0px'], lines: ['1px', '0px'], opaque: true });
+        const { below, roundTop, ...rest } = await look();
+        expect(Math.abs(below)).toBeLessThan(0.5);
+        expect(rest).toEqual({ space: 10, round: true, opaque: true });
         expect(roundTop).toBeLessThan(0);
         await page.evaluate(() => window.scrollTo(0, 400));
         await expect.poll(async () => (await look()).roundTop, 'pinned, its round corners are gone under the menu').toBeGreaterThan(0);
