@@ -52,7 +52,9 @@ export interface Drafting {
     different: number;
     freshmen: number;
     elite: number;
+    /** The top three. Just one from a state isn't a pattern. */
     states: { name: string; n: number }[];
+    allStates: { name: string; n: number }[];
     major: { name: string; n: number } | null;
 }
 
@@ -67,6 +69,7 @@ export function draftingStats(all: DraftedTeam[], facts: ReadonlyMap<number, Fac
     const byConference = tally(picks.map((g) => g.team.conference).filter((c): c is string => Boolean(c)), (c) => c);
     const top = byConference.slice(0, byConference.length === CONFERENCES + 1 ? CONFERENCES + 1 : CONFERENCES);
     const others = picks.length - top.reduce((n, c) => n + c.n, 0);
+    const states = tally(known.flatMap((f) => f.state ?? []), (s) => s).map(({ item, n }) => ({ name: item, n }));
     const major = tally(known.flatMap((f) => f.major ?? []), (x) => x.toLowerCase())[0];
     return {
         teams: drafted.length,
@@ -78,7 +81,8 @@ export function draftingStats(all: DraftedTeam[], facts: ReadonlyMap<number, Fac
         different: everyone.length,
         freshmen: everyone.filter((o) => isKind(o.g, 'freshmen')).length,
         elite: known.filter((f) => f.elite).length,
-        states: tally(known.flatMap((f) => f.state ?? []), (s) => s).slice(0, 3).filter((s) => s.n > 1).map(({ item, n }) => ({ name: item, n })),
+        states: states.slice(0, 3).filter((s) => s.n > 1),
+        allStates: states,
         // One of them isn't a pattern.
         major: major && major.n > 1 ? { name: major.item, n: major.n } : null
     };
@@ -228,7 +232,7 @@ export interface SeasonSoFar {
 }
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
-const SCORERS = 5;
+const SCORERS = 25;
 
 /** The season so far, or null when nobody has a score yet. `standingsLive`: the week can still change, as on the Leaderboard. `finished`: the last week whose scores are in. */
 export function seasonSoFar(
