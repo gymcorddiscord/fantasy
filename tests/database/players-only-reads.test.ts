@@ -66,6 +66,7 @@ it('can be undone', async () => {
     // Gymnast facts, earlier seasons and stats use may_read_leagues() too, so they go first.
     await t.db.query(readFileSync(new URL('../../db/migrations/20270318_earlier_seasons_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270210_gymnast_facts_UNDO.sql', import.meta.url), 'utf8'));
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270510_waiver_order_choice_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270202_stats_page_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270201_stats_for_members_UNDO.sql', import.meta.url), 'utf8'));
     await t.db.query(readFileSync(new URL('../../db/migrations/20270125_players_only_reads_UNDO.sql', import.meta.url), 'utf8'));

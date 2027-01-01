@@ -1654,6 +1654,9 @@ a.credits-item:hover {
 }
 /* A radio button: round, and filled in when it's picked. */
 .priority-check--on { border-color: var(--text-primary); background: var(--text-primary); }
+/* An option with a line under it that explains it. */
+.wo-opt { display: flex; flex-direction: column; gap: 2px; }
+.create-league .priority-opt:has(.wo-opt) { align-items: flex-start; }
 
 .create-success {
     align-items: center;

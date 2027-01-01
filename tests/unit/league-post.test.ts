@@ -194,3 +194,14 @@ it('cuts long host text between characters, never inside an emoji', () => {
     expect(plain(`${'a'.repeat(499)}*b`)).toBe('a'.repeat(499));
     expect(plain(`${'a'.repeat(498)}*b`)).toBe(`${'a'.repeat(498)}\\*`);
 });
+
+it.each([
+    ['snake', 'whoever picked last in round 1 of the draft is first in line, and the order flips every week'],
+    ['rotating', 'whoever picked last in round 1 of the draft is first in line. Each week after that, the first team moves to the back'],
+    ['standings', 'the team lowest in the standings goes first'],
+    [undefined, 'the team lowest in the standings goes first']
+] as const)('the pinned rules say who goes first in waivers: %s', (waiver_first, words) => {
+    const s = league('live');
+    s.league.waiver_first = waiver_first;
+    expect(JSON.stringify(rulesMessage(s, ''))).toContain(words);
+});

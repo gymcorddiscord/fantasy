@@ -5,6 +5,7 @@ import { autodraftDeadline, formatLock, lockAt, lockDayTime, SeasonState } from 
 import { NOTICE, LONGEST_TURN, SHORTEST_TURN, SLOW_DRAFT, turnLength } from './slowDraft';
 import { LIST_STATS } from './statMeanings';
 import { AVERAGES_SEASON } from './api';
+import { WAIVER_FIRST_OPTIONS } from './trades';
 
 /**
  * Questions and answers on #/faq. Describe what the site does today, and
@@ -492,7 +493,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                 {
                     id: 'waivers',
                     q: 'How do waiver wire trades work?',
-                    also: 'waivers claim claims list priority',
+                    also: 'waivers claim claims list priority order first snake rotating reverse rank standings',
                     a: (
                         <>
                             <p>
@@ -500,9 +501,16 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 has room, you don’t have to drop anyone.
                             </p>
                             <p>
-                                Trade lists are settled once a week, at 11:59 PM Eastern time on the day your league host chose, or earlier if the host runs them. The team lowest in the standings goes
-                                first, and each team gets one trade per turn. If nobody has a season total yet, the last team in the draft order goes first.
+                                Trade lists are settled once a week, at 11:59 PM Eastern time on the day your league host chose, or earlier if the host runs them. Each team gets one trade per round.
                             </p>
+                            <p>Your league host chooses who goes first each week, and League info shows which one your league uses:</p>
+                            <ul>
+                                {WAIVER_FIRST_OPTIONS.map((o) => (
+                                    <li key={o.value}>
+                                        <b>{o.name}.</b> {o.how}
+                                    </li>
+                                ))}
+                            </ul>
                             <p>Other teams can’t see your list. Your league host can see how many trades are on it, but not who they’re for.</p>
                         </>
                     )

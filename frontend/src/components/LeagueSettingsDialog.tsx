@@ -1,4 +1,4 @@
-import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiversOpenAt, waiverStartOptions } from '../lib/trades';
+import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, WAIVER_FIRST_OPTIONS, waiverDayLabel, waiverFirst, waiversOpenAt, waiverStartOptions } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchAliasPool } from '../lib/aliases';
 import { perSpin, TRADE_WHEEL_OPTIONS } from '../lib/tradeSpin';
@@ -12,7 +12,7 @@ import { autodraftDeadline, formatLock } from '../lib/season';
 import { isPreDraft } from '../lib/predraft';
 import { readyOnly, WHEEL_SHORT } from '../lib/wheel';
 import { LeagueIconList } from './LeagueIconPicker';
-import { League, LeagueIcon, WaiverPriority } from '../lib/api';
+import { League, LeagueIcon, WaiverFirst, WaiverPriority } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useSeason } from '../lib/SeasonContext';
 import { LeagueTeam } from '../lib/standings';
@@ -109,6 +109,7 @@ export function LeagueSettingsDialog({
     const waiverDays = WAIVER_DAY_OPTIONS.map((o) => o.value);
     if (league.waiverProcessDay && !waiverDays.includes(league.waiverProcessDay)) waiverDays.push(league.waiverProcessDay);
     const [priority, setPriority] = useState<WaiverPriority>(league.waiverPriority ?? 'reverse_snake');
+    const [goesFirst, setGoesFirst] = useState<WaiverFirst>(league.waiverFirst);
     const [lateAdds, setLateAdds] = useState(league.lateRosterAdds);
     const [injuryTrades, setInjuryTrades] = useState(league.manualInjuryTrades && !league.anyReasonSwaps);
     const takesRequests = tradeMode === 'no_trades' || tradeMode === 'both' || (tradeMode === 'waiver' && injuryTrades);
@@ -240,6 +241,7 @@ export function LeagueSettingsDialog({
         if (usesWaivers && waiverDay !== league.waiverProcessDay) p.waiver_process_day = waiverDay;
         if (usesWaivers && Number(waiverStart) !== league.waiverStartWeek) p.waiver_start_week = Number(waiverStart);
         if (usesWaivers && priority !== league.waiverPriority) p.waiver_priority = priority;
+        if (usesWaivers && goesFirst !== league.waiverFirst) p.waiver_first = goesFirst;
         if (lateAdds !== league.lateRosterAdds) p.late_roster_adds = lateAdds;
         if (usesWaivers) {
             const requests = tradeMode === 'both' || injuryTrades;
@@ -268,7 +270,7 @@ export function LeagueSettingsDialog({
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         if (whenFull && !league.startWhenFull) p.start_when_full = true;
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, lateAdds, injuryTrades, canSpin, newBy, rules, league, poolLimit, hardMode, aliases, hostPlays, draftTimeChanged, draftAt, whenFull, themesChanged, themed, byTheme, themesSpun, own, oneEach, kinds, canTheme]);
+    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, goesFirst, lateAdds, injuryTrades, canSpin, newBy, rules, league, poolLimit, hardMode, aliases, hostPlays, draftTimeChanged, draftAt, whenFull, themesChanged, themed, byTheme, themesSpun, own, oneEach, kinds, canTheme]);
 
     const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
@@ -499,9 +501,15 @@ export function LeagueSettingsDialog({
                                     </label>
                                 )}
                                 <label className="ls-field">
-                                    <span className="ls-label">Waiver order</span>
+                                    <span className="ls-label">Who goes first each week</span>
+                                    <Dropdown options={WAIVER_FIRST_OPTIONS} value={goesFirst} onChange={setGoesFirst} />
+                                    <span className="ls-fine">{waiverFirst(goesFirst).how}</span>
+                                    {waiversStarted && goesFirst !== league.waiverFirst && goesFirst !== 'standings' && <span className="ls-fine">Weeks count from the first waivers in Week {league.waiverStartWeek}, so the next ones may not start with that team.</span>}
+                                </label>
+                                <label className="ls-field">
+                                    <span className="ls-label">Order from round to round</span>
                                     <Dropdown options={WAIVER_PRIORITY_OPTIONS} value={priority} onChange={setPriority} />
-                                    <span className="ls-fine">The team lowest in the standings goes first in round one.</span>
+                                    <span className="ls-fine">Each time waivers run, every team gets one trade per round. This sets the order of the later rounds.</span>
                                 </label>
                                 {tradeMode === 'waiver' && <label className="ls-check">
                                     <input type="checkbox" checked={injuryTrades} onChange={(e) => setInjuryTrades(e.target.checked)} />
@@ -627,7 +635,11 @@ export function LeagueSettingsDialog({
                                 ? `The site draws the team order when ${league.slowDraft ? 'the draft starts' : league.draftStyle === 'live' ? 'you start the draft' : 'the draft runs'}.`
                                 : canRandomize
                                 ? 'The first team here picks first.'
-                                : 'Draft order. Waivers follow the standings, and this only breaks ties: the lower team here goes first.'}
+                                : !usesWaivers
+                                ? 'Draft order.'
+                                : goesFirst === 'standings'
+                                ? 'Draft order. Waivers follow the standings, and this only breaks ties: the lower team here goes first.'
+                                : 'Draft order. Waivers start from the bottom of this list.'}
                         </p>
                         {!randomOrder && <ol className="ls-order">
                             {order.map((t, i) => (
