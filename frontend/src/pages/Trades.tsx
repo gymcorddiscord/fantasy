@@ -2,7 +2,7 @@ import { ComponentProps, createContext, ReactNode, Suspense, useCallback, useCon
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, DownloadSimpleIcon, Dropdown, GearIcon, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
-import { api, AVERAGES_SEASON, Gymnast, League, LeagueMembership, User, WaiverFirst } from '../lib/api';
+import { api, AVERAGES_SEASON, Gymnast, League, LeagueMembership, WaiverFirst } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useRefresh } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
@@ -44,12 +44,6 @@ import {
 import { fetchTradeSpin, spinsForTrades, type TradeSpin } from '../lib/tradeSpin';
 import { SpinDialog, SpinLine } from '../components/TradeSpin';
 
-/** The league's host, or an admin helping out. An admin with a team here is a player like everyone else, so only the host moves other teams. */
-function hostsHere(m: LeagueMembership, user: Pick<User, 'id' | 'role'> | null): boolean {
-    if (!user) return false;
-    return m.league.commissionerId === user.id || (user.role === 'admin' && !(m.userId === user.id && m.isPlaying));
-}
-
 /** Points each of my gymnasts has scored for my team this season (for drop pickers). */
 export const ContribContext = createContext<Map<number, number>>(new Map());
 import { shortAfter, useEveryTeam } from '../lib/everyTeam';
@@ -78,6 +72,7 @@ import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeam
 import { syncDiscord } from '../lib/discord';
 import { announceLeagueUpdated } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
+import { hostsHere } from '../lib/roles';
 import { poolFor, usePoolFor } from '../lib/otherTeams';
 import { useTradeFit, type TradeFit } from '../lib/roundThemes';
 import { sameSchool } from '../lib/sameSchool';
