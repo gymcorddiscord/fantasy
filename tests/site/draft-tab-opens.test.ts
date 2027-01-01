@@ -80,3 +80,25 @@ test('if the draft can\u2019t be checked, the Draft tab still opens', async ({ v
     await page.getByRole('button', { name: 'Draft', exact: true }).or(page.getByRole('tab', { name: 'Draft', exact: true })).first().click();
     await expect(waiting(page)).toBeVisible();
 });
+
+test('an admin who plays in a league they don\u2019t host sees the Draft tab like any player', async ({ visit, db }, info) => {
+    const { league, jo } = await liveLeague(db);
+    const admin = await addPlayer(db, 'Admin', { admin: true });
+    const theirs = await addTeam(db, league, admin);
+    const rules = (page: Page) => page.locator('.lw-rules');
+
+    const page = await visit(`/leagues/${theirs.id}`, admin);
+    const player = await visit(`/leagues/${jo.id}`, jo.player);
+    for (const p of [page, player]) {
+        await expect(rules(p)).toBeVisible();
+        await expect(rules(p).getByText('Set it myself')).toHaveCount(0);
+        await expect(p.getByRole('button', { name: 'Start draft' })).toHaveCount(0);
+    }
+    expect(await rules(page).innerText()).toBe(await rules(player).innerText());
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-admin.png`, fullPage: true });
+
+    // The host still has them.
+    const host = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await expect(host.getByRole('button', { name: 'Start draft' })).toBeVisible();
+    await expect(rules(host).getByText('Set it myself')).toBeVisible();
+});

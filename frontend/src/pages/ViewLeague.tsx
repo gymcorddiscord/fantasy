@@ -50,6 +50,7 @@ import '../styles/trades.css';
 import '../styles/live-draft.css';
 import '../styles/roster.css';
 import { withHostOverride } from '../lib/hostOverride';
+import { hostsHere } from '../lib/roles';
 
 interface RosterRow {
     gymnastId: number;
@@ -288,7 +289,7 @@ export function ViewLeague() {
 
     const league = membership.league;
     const rostersLocked = season.phase !== 'preseason';
-    const isCommish = withHostOverride(membership.id, Boolean(user && (league.commissionerId === user.id || user.role === 'admin')));
+    const isCommish = withHostOverride(membership.id, hostsHere(membership, user));
     const noTrades = noTradesLocked(league, rostersLocked);
     const injuryOpen = rostersLocked ? null : injuryDraft;
     const canAdd = !injuryOpen && !league.placeholders && ((!rostersLocked && !noTrades) || (league.tradeMode === 'no_trades' && league.lateRosterAdds && !spinsForTrades(league)));

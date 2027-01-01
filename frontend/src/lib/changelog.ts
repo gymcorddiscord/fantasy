@@ -106,6 +106,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.336', date: '2027-01-01', fixes: [
+        'Site admins who play in a league they don\u2019t host no longer see the host\u2019s settings on the Draft tab.'
+    ] },
     { version: 'v0.3.335', date: '2027-01-01', changes: [
         'League hosts can choose who goes first in waivers each week: snake, rotating or reverse rank. It\u2019s in the create league form and in League settings.',
         'New leagues use snake, which starts in reverse draft order. If the draft is rotating, waivers rotate too. Leagues that already exist still go in reverse rank order, where last place goes first.'
