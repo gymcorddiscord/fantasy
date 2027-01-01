@@ -4,6 +4,8 @@
 .tr-title { margin: 0; font-size: 24px; font-weight: 700; }
 .tr-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 .tr-links .dl-link { display: inline-flex; align-items: center; }
+.tr-gear { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0 -12px 0 -8px; padding: 0; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
+.tr-gear:hover { color: var(--text-primary); }
 .tr-download { display: inline-flex; align-items: center; gap: 6px; }
 .tr-meta { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; }
 .tr-h2, .tr-card h2 { margin: 0; font-size: 16px; font-weight: 700; }
@@ -159,6 +161,9 @@
     .page.tr { padding-left: 12px; padding-right: 12px; }
     .tr-title { font-size: 20px; }
     .tr-head { flex-direction: column; align-items: stretch; }
+    /* The gear keeps its place at the right edge, also when the links need two lines. */
+    .tr-links:has(> .tr-gear) { position: relative; padding-right: 32px; }
+    .tr-gear { position: absolute; top: 0; right: -13px; margin: 0; }
     /* The links are 44px to tap. Their empty room goes into the page's edge, level with the Draft tab's first line. */
     .page.tr > .tr-head:first-child:has(> .tr-links) { margin-top: -9px; }
     .tr-grid { grid-template-columns: minmax(0, 1fr); }

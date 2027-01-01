@@ -106,6 +106,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.334', date: '2027-01-01', changes: [
+        'League hosts: the gear on the Trades page opens your league\u2019s trade settings.'
+    ] },
     { version: 'v0.3.333', date: '2027-01-01', changes: [
         'The projected score is gone from Lineups.',
         'Lineups uses shorter names for some opponents, like Bama, tOSU and ASU.',

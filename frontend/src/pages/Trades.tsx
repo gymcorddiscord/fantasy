@@ -1,6 +1,6 @@
 import { ComponentProps, createContext, ReactNode, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, DownloadSimpleIcon, Dropdown, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
+import { Button, DownloadSimpleIcon, Dropdown, GearIcon, LoadingIndicator, InjuryIcon, SearchBar, SegmentedToggle, TextField } from 'gymcord-design-system';
 import { Dialog } from '../components/Dialog';
 import { api, AVERAGES_SEASON, Gymnast, League, LeagueMembership, User } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
@@ -76,6 +76,7 @@ import { fetchInjuryDraft, INJURY_DRAFT, type InjuryDraftState } from '../lib/in
 import { fetchPartnerSwap, PARTNER_SWAP, partnerOf, PartnerSwap, partnerSwapsOn } from '../lib/partnerSwaps';
 import { InactiveTeam, restoreTeam, useInactiveTeams } from '../lib/inactiveTeams';
 import { syncDiscord } from '../lib/discord';
+import { announceLeagueUpdated } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { poolFor, usePoolFor } from '../lib/otherTeams';
 import { useTradeFit, type TradeFit } from '../lib/roundThemes';
@@ -93,6 +94,8 @@ import { ClubHighs, clubHighLabel, compareClubHighs, useClubHighs } from '../lib
 // Loaded only when there is one: other pages share this file.
 const InjuryDraftTab = lazyPage<'InjuryDraftTab', ComponentProps<typeof import('./InjuryDraft').InjuryDraftTab>>(() => import('./InjuryDraft'), 'InjuryDraftTab');
 const InjuryDraftCard = lazyPage<'InjuryDraftCard', ComponentProps<typeof import('./InjuryDraft').InjuryDraftCard>>(() => import('./InjuryDraft'), 'InjuryDraftCard');
+/** League settings, downloaded when the host opens them. */
+const LeagueSettingsDialog = lazyPage<'LeagueSettingsDialog', ComponentProps<typeof import('../components/LeagueSettingsDialog').LeagueSettingsDialog>>(() => import('../components/LeagueSettingsDialog'), 'LeagueSettingsDialog');
 
 type Tab = 'waivers' | 'requests' | 'partner' | 'history' | 'commish';
 type EventPick = 'all' | Event;
@@ -306,6 +309,7 @@ export function Trades() {
     /** Someone asked for a backup: the gymnast she'd replace starts out chosen. */
     const [backupFor, setBackupFor] = useState<Gymnast | null>(null);
     const [savingPool, setSavingPool] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(false);
     const [contrib, setContrib] = useState<Map<number, number>>(new Map());
     const seasonYear = season.season;
     const [sheet, setSheet] = useState<Gymnast | null>(null);
@@ -415,6 +419,8 @@ export function Trades() {
     const myRemoval = inactive.of(membership.id)?.removed;
     const myTeamRemoved = Boolean(myRemoval);
     const teamById = new Map(teams.map((t) => [t.memberId, t]));
+    const rosterCounts = new Map<number, number>();
+    for (const memberId of rostered.values()) rosterCounts.set(memberId, (rosterCounts.get(memberId) ?? 0) + 1);
 
     /** Everyone nobody has, checked when tapped so it's never out of date. Best all-around first, like the pickers. */
     async function downloadPool() {
@@ -431,6 +437,15 @@ export function Trades() {
             setSavingPool(false);
         }
     }
+    /** After League settings are saved: shows them here and in the header. */
+    async function showSettings() {
+        const m = await api.getMembershipById(membership!.id);
+        if (!m) return;
+        announceLeagueUpdated(m);
+        if (shownId.current !== m.id) return;
+        setMembership(m);
+        await reload(m, isCommish, () => shownId.current === m.id);
+    }
     const refresh = () => Promise.all([reload(membership, isCommish), inactive.reload()]).catch((e) => toast(tradeErrorMessage(e), 'warning'));
     const reqOpen = tradeRequestsOpen(league);
     const isWaiver = league.tradeMode === 'waiver';
@@ -438,7 +453,6 @@ export function Trades() {
 
     // A host who isn't playing has no team, and a removed team can't make moves, so only History and the League host tab apply.
     const playing = membership.isPlaying && !myTeamRemoved;
-    const shown = !playing && tab !== 'commish' ? 'history' : tab;
     const partner = partnerSwapsOn(league) ? partnerOf(membership.id, teams) : undefined;
     /** Open or done, until Week 1 locks. Nothing else on this page has started by then. */
     const injuryDraft = !rostersLocked && injury?.draft && injury.draft.status !== 'cancelled' ? injury.draft : null;
@@ -450,6 +464,10 @@ export function Trades() {
         { value: 'history' as Tab, label: 'History' },
         ...(isCommish ? [{ value: 'commish' as Tab, label: queue.length ? `Host (${queue.length})` : 'Host' }] : [])
     ];
+    // New league settings can take away the tab that's open.
+    const shown = (tabs.find((t) => t.value === tab) ?? tabs[0]).value;
+    /** League settings are the host's alone. An admin helping out only gets the Host tab. */
+    const ownsLeague = withHostOverride(membership.id, league.commissionerId === user?.id);
 
     const claimsOpenAt = waiversOpenAt(league, season.season);
     const waiversOpen = season.now.getTime() >= claimsOpenAt.getTime();
@@ -488,6 +506,11 @@ export function Trades() {
                     {!league.aliasMode && (
                         <button type="button" className="dl-link tr-download" disabled={savingPool} onClick={downloadPool}>
                             <DownloadSimpleIcon size={18} /> Download the draft pool
+                        </button>
+                    )}
+                    {ownsLeague && (
+                        <button type="button" className="tr-gear" aria-label="Trade settings" title="Trade settings" onClick={() => setSettingsOpen(true)}>
+                            <GearIcon size={18} />
                         </button>
                     )}
                 </div>
@@ -625,6 +648,26 @@ export function Trades() {
                     }}
                     onClose={() => setSpinFor(null)}
                 />
+            )}
+            {settingsOpen && ownsLeague && (
+                <Suspense fallback={null}>
+                    <LeagueSettingsDialog
+                        startAt="trades"
+                        league={league}
+                        teams={teams}
+                        rosterCounts={rosterCounts}
+                        onClose={() => setSettingsOpen(false)}
+                        onDelete={() => navigate(`/leagues/${membership.id}/info?settings=delete`)}
+                        onAliases={() => navigate(`/leagues/${membership.id}/aliases`)}
+                        onSaveFailed={() => void showSettings().catch(() => {})}
+                        onSaved={async () => {
+                            syncDiscord(league.id);
+                            const ok = await showSettings().then(() => true, () => false);
+                            toast(ok ? 'League settings saved' : 'League settings saved. Refresh the page to see it.', 'success');
+                            setSettingsOpen(false);
+                        }}
+                    />
+                </Suspense>
             )}
             {claimOpen && (
                 <TradeListDialog
