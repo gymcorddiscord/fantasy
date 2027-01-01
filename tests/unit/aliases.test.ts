@@ -31,9 +31,9 @@ describe('pasted aliases', () => {
     });
 });
 
-it('only players in a drafted alias league who haven’t met their team go to the reveal', () => {
-    const m = (isPlaying: boolean, aliasMode: 'site' | null, autodraftCompletedAt: string | null) => ({ isPlaying, league: { aliasMode, autodraftCompletedAt } });
-    expect(hasRevealAhead(m(true, 'site', 'x'), false)).toBe(true);
-    for (const [a, seen] of [[m(true, 'site', 'x'), true], [m(false, 'site', 'x'), false], [m(true, null, 'x'), false], [m(true, 'site', null), false]] as const) expect(hasRevealAhead(a, seen)).toBe(false);
+it('everyone in a drafted alias league goes to the reveal once, a host without a team too', () => {
+    const m = (aliasMode: 'site' | null, autodraftCompletedAt: string | null) => ({ league: { aliasMode, autodraftCompletedAt } });
+    expect(hasRevealAhead(m('site', 'x'), false)).toBe(true);
+    for (const [a, seen] of [[m('site', 'x'), true], [m(null, 'x'), false], [m('site', null), false]] as const) expect(hasRevealAhead(a, seen)).toBe(false);
     expect(aliasRule(false, true)).toContain('Trades are a surprise too');
 });

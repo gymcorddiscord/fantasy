@@ -9,6 +9,7 @@ import { SchoolLogo } from '../components/SchoolLogo';
 import { gymnastItem, MiniWheel, schoolItem, themeItem, WatchWheel } from '../components/SpinWheel';
 import { points, usePotentialChoice, type PotentialChoice } from '../components/ScoringPotential';
 import { TeamBadge } from '../components/TeamBadge';
+import { WhoIsWho } from '../components/WhoIsWho';
 import { api, type Gymnast } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { forWheel, inPool, joinParts, partsOf } from '../lib/draftPool';
@@ -230,12 +231,14 @@ function Waiting({ draft: { s, league, startAt } }: { draft: WatchedDraft }) {
     );
 }
 
-type Tab = 'board' | 'pool' | 'teams';
+type Tab = 'who' | 'board' | 'pool' | 'teams';
 const TABS = [
     { value: 'board', label: 'Draft board', short: 'Board', icon: 'board' },
     { value: 'pool', label: 'Draft pool', short: 'Draft pool', icon: 'pool' },
     { value: 'teams', label: 'Teams', short: 'Teams', icon: 'teams' }
 ] as const;
+/** After a draft of aliases: who they all were comes first, and nobody needs the draft pool anymore. */
+const TABS_REVEALED = [{ value: 'who', label: 'Who’s who', short: 'Who’s who', icon: 'mask' }, TABS[0], TABS[2]] as const;
 
 function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: WatchedDraft; everyone: Gymnast[] }) {
     // This page only asks now and then, so it hears about a spin late. The pick can be in already, and then it waits until the wheel has stopped.
@@ -252,7 +255,17 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
     const phone = useMediaQuery(MOBILE_QUERY);
     const wide = useMediaQuery('(min-width: 960px)');
     const statsHidden = useStatsHidden();
-    const [tab, setTab] = useState<Tab>('board');
+    const revealed = Boolean(league.aliases) && s.phase === 'done';
+    const [tab, setTab] = useState<Tab>(revealed ? 'who' : 'board');
+    // The last pick is in, so everyone watching finds out.
+    const wasRevealed = useRef(revealed);
+    useEffect(() => {
+        if (!revealed || wasRevealed.current) return;
+        wasRevealed.current = true;
+        setTab('who');
+        // They can be far down the board.
+        window.scrollTo(0, 0);
+    }, [revealed]);
     /** The team that's open on the Teams tab. Null shows only the list of teams. */
     const [team, setTeam] = useState<number | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
@@ -393,7 +406,7 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
                     </section>
                     {n > 0 && !small && sides.length > 1 && <SidesLine sides={sides} countScore={league.count_score} choice={choice} onOpen={() => open('teams')} />}
                     <div className="dl-tabs ld-tabs" role="tablist">
-                        {TABS.map((t) => (
+                        {(revealed ? TABS_REVEALED : TABS).map((t) => (
                             <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} className={tab === t.value ? 'on' : ''} onClick={() => open(t.value)}>
                                 <DraftIcon name={t.icon} />
                                 <span>{phone ? t.short : t.label}</span>
@@ -405,6 +418,20 @@ function WatchRoom({ draft: { s: now, league, offline }, everyone }: { draft: Wa
             <div className="ld-panels">
                 <WatchWheel items={themeItems} itemOf={themeOf} kind="themes" show={themeShow} top={!small} />
                 {!themeShow && <WatchWheel items={wheelItems} itemOf={wheelItemOf} kind={show?.spin.gymnastId != null ? 'gymnasts' : 'schools'} show={show} top={!small} />}
+                {/* Kept mounted so you come back to the team you were on. */}
+                {revealed && (
+                    <section className="ld-panel" hidden={tab !== 'who'}>
+                        <h2 className="sr-only">Who’s who</h2>
+                        <WhoIsWho
+                            teams={s.teams.map((t) => ({ ...t, gymnasts: rosterOf(t.id) }))}
+                            onOpen={setSheet}
+                            toTop={() => window.scrollTo(0, listTop())}
+                            last={
+                                <Button onClick={() => open('board')}>See the draft board</Button>
+                            }
+                        />
+                    </section>
+                )}
                 {tab === 'board' &&
                     (phone ? (
                         <>

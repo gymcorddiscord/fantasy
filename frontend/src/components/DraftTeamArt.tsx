@@ -1,3 +1,4 @@
+import { useAliasNames } from '../lib/aliases';
 import { CSSProperties } from 'react';
 import type { Gymnast, NcaaTeam } from '../lib/api';
 import { SCHOOL_COLORS } from '../lib/schoolColors';
@@ -21,6 +22,7 @@ export function schoolLook(team: NcaaTeam): CSSProperties {
 
 /** One player's picks as tiles, each with a stripe in the school's color and its logo. */
 export function TeamWall({ gymnasts, onOpen }: { gymnasts: Gymnast[]; onOpen: (g: Gymnast) => void }) {
+    const names = useAliasNames();
     return (
         <ol className="wall">
             {gymnasts.map((g) => (
@@ -29,6 +31,7 @@ export function TeamWall({ gymnasts, onOpen }: { gymnasts: Gymnast[]; onOpen: (g
                         <span className="wall__name">
                             <span>{g.firstName}</span>
                             <strong>{g.lastName}</strong>
+                            {names.has(g.id) && <small>{names.get(g.id)}</small>}
                         </span>
                         <SchoolLogo team={g.team} size={28} />
                     </button>

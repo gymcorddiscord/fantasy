@@ -8,10 +8,11 @@ import { launchConfetti } from '../lib/confetti';
 import { useLoad } from '../lib/refresh';
 import { useSeason } from '../lib/SeasonContext';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
+import { draftTable, fetchDraftResults, type DraftResultPick } from '../lib/draftResults';
 import { fetchLeagueTeams, type LeagueTeam } from '../lib/standings';
 import { GymnastSheet } from '../components/GymnastSheet';
 import { SchoolLogo } from '../components/SchoolLogo';
-import { TeamBadge } from '../components/TeamBadge';
+import { WhoIsWho } from '../components/WhoIsWho';
 import '../styles/league.css';
 import '../styles/trades.css';
 import '../styles/aliases.css';
@@ -21,6 +22,8 @@ interface Data {
     /** What was drafted, with who it is. */
     aliases: (Alias & { name: string; gymnast: Gymnast })[];
     teams: LeagueTeam[];
+    /** Every pick, in order. */
+    picks: DraftResultPick[];
 }
 
 /** Cards turned so far, so leaving half way doesn't start over. */
@@ -33,7 +36,8 @@ function turnedBefore(member: number): number[] {
     }
 }
 
-/** After the draft in a league with aliases: turn over your cards to see who you drafted. Everyone lands here first, until every card is turned. */
+/** After the draft in a league with aliases: turn over your cards to see who you drafted. Everyone lands here first, until every card is turned.
+ * A host without a team has no cards, and sees who everyone else drafted. */
 export function Reveal() {
     const { membershipId } = useParams<{ membershipId: string }>();
     const { user, loading: authLoading } = useAuth();
@@ -59,7 +63,7 @@ export function Reveal() {
             if (!membership || membership.userId !== user?.id) return navigate('/home', { replace: true });
             const { aliasMode, autodraftCompletedAt } = membership.league;
             if (!aliasMode || !autodraftCompletedAt) return navigate(`/leagues/${membership.id}`, { replace: true });
-            const [pool, teams] = await Promise.all([fetchAliasPool(membership.leagueId), fetchLeagueTeams(membership.leagueId)]);
+            const [pool, teams, results] = await Promise.all([fetchAliasPool(membership.leagueId), fetchLeagueTeams(membership.leagueId), fetchDraftResults(membership.leagueId)]);
             if (run.stale) return;
             const byId = new Map(gymnasts.map((g) => [g.id, g]));
             const aliases = pool.aliases.flatMap((a) => {
@@ -67,11 +71,14 @@ export function Reveal() {
                 return a.name && a.pickedBy && gymnast ? [{ ...a, name: a.name, gymnast }] : [];
             });
             const mine = aliases.filter((a) => a.pickedBy === membership.id);
-            // Nothing to turn over: they joined later, or the draft gave them nobody.
-            if (mine.length === 0) markTipSeen(`alias-reveal:${membership.id}`);
+            // Nothing to turn over: they have no team, they joined later, or the draft gave them nobody.
+            if (mine.length === 0) {
+                markTipSeen(`alias-reveal:${membership.id}`);
+                if (!results?.picks.length) return navigate(`/leagues/${membership.id}`, { replace: true });
+            }
             else if (tipSeen(`alias-reveal:${membership.id}`)) setTurned(new Set(mine.map((a) => a.id)));
             else setTurned(new Set(turnedBefore(membership.id)));
-            setData({ membership, aliases, teams });
+            setData({ membership, aliases, teams, picks: results?.picks ?? [] });
         } catch (e) {
             if (run.refresh) throw e;
             if (!run.stale) setFailed(true);
@@ -83,8 +90,8 @@ export function Reveal() {
     if (failed)
         return (
             <main className="page al" data-load-failed>
-                <h1 className="tr-title">Meet your team</h1>
-                <p className="tr-error">Your team didn’t load. Check your connection and try again.</p>
+                <h1 className="tr-title">Who’s who</h1>
+                <p className="tr-error">The names didn’t load. Check your connection and try again.</p>
                 <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
                     Try again
                 </Button>
@@ -97,7 +104,7 @@ export function Reveal() {
             </div>
         );
 
-    const { membership, aliases, teams } = data;
+    const { membership, aliases, teams, picks } = data;
     const mine = aliases.filter((a) => a.pickedBy === membership.id);
     const done = mine.every((a) => turned.has(a.id));
     function turn(ids: number[], one = false) {
@@ -121,7 +128,19 @@ export function Reveal() {
         const me = teams.find((t) => t.memberId === membership.id);
         launchConfetti({ colors: ['#ffffff', me?.color1, me?.color2].filter((c): c is string => Boolean(c)), duration: 1500 }).catch(() => {});
     }
-    const others = teams.map((team) => ({ team, picks: aliases.filter((a) => a.pickedBy === team.memberId) })).filter((x) => x.team.memberId !== membership.id && x.picks.length > 0);
+    const table = draftTable(picks, teams);
+    const others = table.teams.filter((t) => t.id !== membership.id).map((t) => ({ ...t, gymnasts: table.roster(t.id) }));
+    const who = (
+        <WhoIsWho
+            teams={others}
+            onOpen={setSheet}
+            last={
+                <Link to={`/leagues/${membership.id}/draft-results`} className={`gds-button gds-button--${mine.length > 0 ? 'secondary' : 'primary'}`}>
+                    See draft results
+                </Link>
+            }
+        />
+    );
 
     return (
         <AliasNamesProvider value={names}>
@@ -166,30 +185,18 @@ export function Reveal() {
                         )}
                     </section>
                 )}
-                {(done || mine.length === 0) && others.length > 0 && (
-                    <details className="tr-card ld-fold al-teams" open={mine.length === 0}>
+                {mine.length === 0 && others.length > 0 && (
+                    <section className="tr-card">
+                        <h1 className="tr-title">Who’s who</h1>
+                        {who}
+                    </section>
+                )}
+                {mine.length > 0 && done && others.length > 0 && (
+                    <details className="tr-card ld-fold al-teams">
                         <summary>
-                            <h2 className="tr-h2">{mine.length > 0 ? 'Everyone else’s teams' : 'Who everyone drafted'}</h2>
+                            <h2 className="tr-h2">Everyone else’s teams</h2>
                         </summary>
-                        {others.map(({ team, picks }) => (
-                            <section key={team.memberId}>
-                                <h3>
-                                    <TeamBadge color1={team.color1} color2={team.color2} size="sm" />
-                                    {team.teamName}
-                                </h3>
-                                {picks.map((a) => (
-                                    <button key={a.id} type="button" className="al-row" onClick={() => setSheet(a.gymnast)}>
-                                        <span className="al-name">{a.name}</span>
-                                        <span className="al-who">
-                                            <SchoolLogo team={a.gymnast.team} size={22} />
-                                            <span>
-                                                {a.gymnast.firstName} {a.gymnast.lastName}
-                                            </span>
-                                        </span>
-                                    </button>
-                                ))}
-                            </section>
-                        ))}
+                        {who}
                     </details>
                 )}
                 <GymnastSheet gymnast={sheet} season={season} onClose={() => setSheet(null)} />

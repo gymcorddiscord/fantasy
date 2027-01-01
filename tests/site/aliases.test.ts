@@ -182,6 +182,8 @@ test.describe('before the draft', () => {
         await page.getByRole('button', { name: 'Show all' }).click();
         await expect(cards).toHaveCount(0);
         await page.getByText('Everyone else’s teams').click();
+        await page.locator('.who__list li').last().scrollIntoViewIfNeeded();
+        await expect(page.locator('.who__q')).toHaveCount(0);
         await page.waitForTimeout(400);
         await shot('25-reveal-all', true);
         expect(await problems(page)).toEqual([]);
@@ -190,6 +192,63 @@ test.describe('before the draft', () => {
         await page.goto(`/fantasy/#/leagues/${one.id}/draft-results`);
         await expect(page.getByRole('heading', { name: 'Draft results' })).toBeVisible();
         await shot('26-results', true);
+    });
+
+    test('when the draft ends, the host and everyone watching see who’s who', async ({ visit, db }, info) => {
+        test.setTimeout(120_000);
+        const phone = info.project.name === 'phone';
+        const { league, one, two } = await setUp(db, 'host', { roster_size: 5 });
+        await db.query('insert into draft_watch_links (league_id, code) values ($1, $2)', [league.id, `${league.id}`.padStart(16, 'b')]);
+        await as(db, league.host.player, 'select live_draft_start($1)', [league.id]);
+        const ids = (await db.query('select id::text from league_aliases where league_id = $1 order by name', [league.id])).rows.map((r: any) => r.id);
+        const pick = async (n: number) => {
+            // The draft pauses itself while no player is there.
+            await db.query("update live_drafts set paused_ms = null, turn_ends_at = now() + interval '80 seconds', auto_at = now() + interval '80 seconds' where league_id = $1", [league.id]);
+            await as(db, (Math.floor(n / 2) % 2 === n % 2 ? one : two).player, 'select live_draft_pick($1, $2, $3)', [league.id, n, `-${ids[n]}`]);
+        };
+        for (let n = 0; n < 9; n++) await pick(n);
+        const fan = await visit(`/watch/${`${league.id}`.padStart(16, 'b')}`, await addPlayer(db, 'Fan'));
+        const host = await visit(`/leagues/${league.host.id}/draft`, league.host.player);
+        await expect(fan.getByRole('tab', { name: 'Draft pool' })).toBeVisible();
+        await expect(fan.getByRole('tab', { name: 'Who’s who' })).toHaveCount(0);
+        await pick(9);
+
+        const picks = (await db.query('select a.name, a.picked_by::int, g.first_name || \' \' || g.last_name as who from league_aliases a left join gymnasts g on g.id = a.gymnast_id where a.league_id = $1 order by a.name', [league.id])).rows;
+        const secret = picks.filter((p: any) => !p.picked_by);
+        expect(secret).toHaveLength(2);
+        const drafted = (id: number) => picks.filter((p: any) => p.picked_by === id);
+        for (const page of [fan, host]) {
+            // It comes up by itself, one team at a time.
+            await expect(page.getByRole('group', { name: /team 1 of 2/ })).toBeVisible({ timeout: 25_000 });
+            for (const team of [one, two]) {
+                const rows = page.locator('.who__list .al-row');
+                await expect(rows).toHaveCount(5);
+                // Each one turns when it's on screen.
+                await rows.last().scrollIntoViewIfNeeded();
+                for (const p of drafted(team.id)) await expect(rows.filter({ hasText: p.name })).toContainText(p.who);
+                await fitsAcross(page);
+                if (team === one) await page.getByRole('button', { name: /^Next: / }).click();
+            }
+            await expect.poll(() => page.locator('.who').evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0);
+            expect(await problems(page)).toEqual([]);
+            // Then every pick, with both names, and never who an alias nobody drafted is.
+            await page.getByRole(page === fan ? 'button' : 'link', { name: page === fan ? 'See the draft board' : 'See draft results' }).click();
+            const list = page.locator(page === fan ? (phone ? '.ld-log' : '.db') : phone ? '.dr-picks' : '.db');
+            await expect(list.first()).toBeVisible();
+            const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+            for (const p of [...drafted(one.id), ...drafted(two.id)]) expect(text).toContain(p.name), expect(text).toContain(p.who);
+            for (const p of secret) expect(text).not.toContain(p.who), expect(text).not.toContain(p.name);
+            await fitsAcross(page);
+        }
+        // Once is enough: after that the host's league opens as always, and the finished draft has both names too.
+        await host.goto(`/fantasy/#/leagues/${league.host.id}/draft`);
+        await host.reload();
+        await expect(host.getByRole('heading', { name: 'Draft finished' })).toBeVisible();
+        await host.locator('summary').first().click();
+        for (const p of drafted(one.id)) await expect(host.locator('.wall')).toContainText(p.name);
+        await host.locator('summary').last().click();
+        for (const p of [...drafted(one.id), ...drafted(two.id)]) await expect(host.locator(phone ? '.ld-log' : '.db')).toContainText(p.name);
+        await expect(host.getByText('Skipped')).toHaveCount(0);
     });
 });
 
