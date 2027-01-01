@@ -163,6 +163,25 @@ describe('what the pinned rules say that the post doesn’t', () => {
         expect(field(pin({ ...done, pool_limit: 'conference:SEC', trade_mode: 'none' }), 'Draft')).toBe(DRAFT_DONE);
     });
 
+    it('says in the post and the pinned rules that trades follow what every team has', () => {
+        const every = { every_team: ['class:SR', 'transfers'] };
+        const rule = 'Trades follow the "Every team has" list too. After a trade, your team still needs one of each.';
+        for (const trade_mode of ['waiver', 'no_trades'] as const) {
+            const s = league('live');
+            Object.assign(s.league, every, { trade_mode });
+            const post = announcement(s, '', null);
+            expect(field(post, 'Draft')).toContain('**Every team has:** a senior and a transfer, drafted in any round.');
+            expect(field(post, 'Trades').split('\n')).toContain(rule);
+            for (const autodraft_completed_at of [null, '2026-12-30T12:00:00Z']) {
+                const m = pin({ ...every, trade_mode, autodraft_completed_at });
+                expect(field(m, 'Trades').split('\n')).toContain(`${rule} If nobody who fits is left, you can add anyone.`);
+                expect(field(m, 'Draft')).toContain('**Every team has:** a senior and a transfer');
+            }
+        }
+        expect(field(pin({ ...every, trade_mode: 'none' }), 'Trades')).toBe('No trades.');
+        expect(field(pin({ trade_mode: 'waiver' }), 'Trades')).not.toContain('Every team has');
+    });
+
     it('partner swaps only in Duel leagues that have them', () => {
         expect(field(pin({ format: 'duel' }), 'Trades')).toContain('Partners can also swap');
         for (const more of [{ format: 'versus' }, { format: 'duel', partner_swaps: false }, { format: 'duel', trade_mode: 'none' }] as const) expect(field(pin(more), 'Trades')).not.toContain('Partners can also swap');

@@ -326,10 +326,11 @@ function tradeText({ league }: LeagueState, forPost: boolean, tradesUrl: string)
     if (league.trade_mode === 'waiver' && (league.waiver_start_week ?? 2) > 2) lines.push(`Waivers start in Week ${league.waiver_start_week}.`);
     if (wheel === 'school' && !league.alias_mode) lines.push('A new gymnast has to come from the same school as the one she replaces. If nobody from there is left, you can add anyone.');
     if (wheel === 'gymnast' && !steps) lines.push(`To add someone, spin the wheel for a gymnast. Each team gets one spin ${league.trade_mode === 'waiver' ? 'per waiver run' : 'a week'}.`);
+    if (!forPost && league.trade_mode !== 'none' && league.format === 'duel' && league.partner_swaps !== false) lines.push('Partners can also swap one gymnast for another, once a week.');
+    // Said in the post too: it changes who you can trade for all season, not only the draft.
+    if (league.every_team?.length && league.trade_mode !== 'none') lines.push(`Trades follow the "Every team has" list too. After a trade, your team still needs one of each.${forPost ? '' : ' If nobody who fits is left, you can add anyone.'}`);
     if (!forPost && league.trade_mode !== 'none') {
-        if (league.format === 'duel' && league.partner_swaps !== false) lines.push('Partners can also swap one gymnast for another, once a week.');
         if (themesText(league, 1)) lines.push('A new gymnast has to fit the same theme as the one she replaces. If nobody who fits is left, you can add anyone.');
-        if (league.every_team?.length) lines.push('After a trade, your team still needs one of each kind, unless nobody of that kind is left.');
         if (league.alias_mode && league.draft_style !== 'previously_drafted') lines.push('Trades are a surprise too. You add an alias, and find out who it is when the trade goes through.');
     }
     const rules = houseRules(league);
