@@ -2,6 +2,9 @@ import { ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Button, ClockIcon, Dropdown, FastForwardIcon, LoadingIndicator, MagicWandIcon, PauseIcon, SegmentedToggle } from 'gymcord-design-system';
 import { useToast } from '../components/Toast';
+import { EVENTS } from '../lib/lineups';
+import { oneOf, sameShape, useKept, useKeptRef } from '../lib/kept';
+import { useHoldPage } from '../lib/backToTab';
 import { api, Gymnast, LeagueMembership } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { gymcordList } from '../lib/gymcordList';
@@ -169,6 +172,7 @@ export function LiveDraft({ practice = false }: { practice?: boolean }) {
     const { membershipId } = useParams<{ membershipId: string }>();
     const { user, loading: authLoading } = useAuth();
     const navigate = useNavigate();
+    useHoldPage(practice);
     const [setup, setSetup] = useState<Setup | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -554,9 +558,9 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const season = useSeason();
     const phone = useMediaQuery(MOBILE_QUERY);
     const wide = useMediaQuery('(min-width: 1100px)');
-    const [chosenTab, setTab] = useState<Tab>('pick');
+    const [chosenTab, setTab] = useKept<Tab>('tab', 'pick', oneOf('pick', 'board', 'list', 'teams'));
     /** On a computer the draft list or a team stays open beside the draft pool. */
-    const [chosenSide, setSide] = useState<'list' | 'teams'>('list');
+    const [chosenSide, setSide] = useKept<'list' | 'teams'>('side', 'list', oneOf('list', 'teams'));
     // On a gymnast wheel there's nothing to choose, so nobody needs a draft list.
     const noList = listless(s);
     const side = noList ? 'teams' : chosenSide;
@@ -587,7 +591,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const markRef = useRef<HTMLDivElement>(null);
     const { small, listTop } = usePinned(pinRef, markRef, s.phase === 'live' || prep);
     /** The event and filters picked in the draft pool, for after your turn. */
-    const poolView = useRef({ ...START_VIEW });
+    const poolView = useKeptRef('pool', { ...START_VIEW }, (v) => ['all', ...EVENTS].includes(v?.event) && sameShape(v.more, START_VIEW.more));
     /** How far down you were on each tab, for when you come back to it. */
     const places = useRef<Partial<Record<Tab, number>>>({});
     // A host who isn't playing watches and runs the draft without a team.

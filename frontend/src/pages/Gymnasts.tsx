@@ -9,6 +9,7 @@ import { GymnastSheet } from '../components/GymnastSheet';
 import { LineupIcon } from '../components/LineupIcons';
 import { CLASSES, DRAFT_ROOM_FILTER, hiddenByInjury, InjuredButton, InjuredMatches, NO_POOL_FILTER, passesPoolFilter, PoolFilters, type ExtraFilter, type PoolFilter } from '../components/PoolFilters';
 import { SCORE_CHOICES } from '../components/scoreChoices';
+import { oneOf, useKept } from '../lib/kept';
 import { meansOf } from '../lib/statMeanings';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useToast } from '../components/Toast';
@@ -240,7 +241,7 @@ export function Gymnasts() {
     // The season on screen is the one these scores are from. `wanted` runs ahead of it while another season loads.
     const [stats, setStats] = useState<SeasonStats & { season: number }>({ season: LAST_SEASON, gymnasts: new Map(), training: new Map() });
     const { season } = stats;
-    const [wantedSeason, setWantedSeason] = useState(LAST_SEASON);
+    const [wantedSeason, setWantedSeason] = useKept('season', LAST_SEASON);
     const [started, setStarted] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -285,7 +286,7 @@ export function Gymnasts() {
     const view = views[screen];
     const [viewOpen, setViewOpen] = useState(false);
     const viewButton = useRef<HTMLButtonElement>(null);
-    const [event, setEvent] = useState<number | 'all'>('all');
+    const [event, setEvent] = useKept<number | 'all'>('event', 'all', oneOf('all', 0, 1, 2, 3));
     const room = roomFor(width, event, view);
     const columnsOf = (v: View, at: number | 'all') => {
         const on = VIEW_ORDER.filter((s) => v[at === 'all' ? 'all' : 'one'].includes(s) && (s !== 'training' || hasTraining));
@@ -300,12 +301,14 @@ export function Gymnasts() {
     const orderOf = (stat: Stat) => (stat === 'rank' ? 'average' : stat);
     /** Best first by a stat's last column, or by the best three events. */
     const bestFirst = (stat: Stat, at: number | 'all'): StatsSort => ({ stat: orderOf(stat), event: stat === 'best' ? 0 : at, dir: 'desc' });
-    const [sort, setSort] = useState<StatsSort>(() => bestFirst(columns[0], 'all'));
+    const [sort, setSort] = useKept<StatsSort>('sort', bestFirst(columns[0], 'all'), (s) => ['name', ...VIEW_ORDER].includes(s?.stat) && ['all', 0, 1, 2, 3].includes(s.event) && ['asc', 'desc'].includes(s.dir));
     // The list is always in the order of a column on screen, so its arrow says why.
     useEffect(() => {
+        // Some columns only show once the scores are in.
+        if (loading) return;
         if (sort.stat !== 'name' && !columns.some((s) => orderOf(s) === sort.stat)) setSort(bestFirst(columns[0], event));
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [columns]);
+    }, [columns, loading]);
     // Each of these on the page can be filtered by.
     const extras = useMemo((): Extra[] => EXTRAS.filter((e) => (e === 'improving' || e === 'teamRank' ? columns.includes(e) : view.about.includes(e))), [columns, view]);
     function changeView(next: View) {
@@ -343,7 +346,7 @@ export function Gymnasts() {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [wantFacts]);
-    const [moreFilter, setMoreFilter] = useState<Partial<Record<Extra, string[]>>>({});
+    const [moreFilter, setMoreFilter] = useKept<Partial<Record<Extra, string[]>>>('more', {}, (m) => Object.entries(m ?? 0).every(([e, on]) => EXTRAS.includes(e as Extra) && Array.isArray(on)));
     const extraFilters = useMemo((): (ExtraFilter & { of: Extra })[] => {
         const majors = [...new Set([...facts.values()].flatMap((f) => f.major ?? []))].sort((a, b) => a.localeCompare(b));
         const homes = (abroad: boolean) => [...new Set([...facts.values()].flatMap((f) => (f.home && f.abroad === abroad ? [f.home] : [])))].sort();
@@ -388,10 +391,11 @@ export function Gymnasts() {
     };
 
     // A pasted list of the only gymnasts to see. Nobody on it is hidden for an injury at first: they were asked for by name.
-    const [only, setOnly] = useState(lastOnly);
+    const [only, setOnly] = useKept('only', lastOnly);
+    useEffect(() => void (lastOnly = only), [only]);
     const startFilter = only.size > 0 ? NO_POOL_FILTER : DRAFT_ROOM_FILTER;
-    const [filter, setFilter] = useState<PoolFilter>(startFilter);
-    const [searchText, setSearchText] = useState('');
+    const [filter, setFilter] = useKept<PoolFilter>('filter', startFilter);
+    const [searchText, setSearchText] = useKept('search', '');
     // Typing stays smooth: the box updates first and the table catches up.
     const search = useDeferredValue(searchText);
     // Picking a column while searching sorts the results by it, until the search changes.

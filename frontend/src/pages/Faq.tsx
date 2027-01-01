@@ -1,13 +1,14 @@
 import { SearchBar } from 'gymcord-design-system';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useKept } from '../lib/kept';
 import { faqGroups, Question } from '../lib/faq';
 import { searchFaq } from '../lib/faqSearch';
 import { useSeason } from '../lib/SeasonContext';
 
 export function Faq() {
     const season = useSeason();
-    const [query, setQuery] = useState('');
+    const [query, setQuery] = useKept('search', '');
     const groups = faqGroups(season);
     /** A link can open one question: #/faq?open=waivers */
     const asked = useSearchParams()[0].get('open');

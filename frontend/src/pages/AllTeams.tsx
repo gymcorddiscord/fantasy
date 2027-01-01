@@ -6,6 +6,7 @@ import { LeagueBadge } from '../components/LeagueBadge';
 import { SchoolLogo } from '../components/SchoolLogo';
 import { useToast } from '../components/Toast';
 import { ShareAllTeams, type AllTeamsTab } from '../components/ShareAllTeams';
+import { oneOf, useKept } from '../lib/kept';
 import { byPlace, draftHeadline, LOGOS, placeColumns, placeText, preseasonHeadline, seasonHeadline, sideText, type BestWeek, type Drafting, type OnTeams, type Place, type SeasonSoFar } from '../lib/allTeams';
 import { draftedTeams, loadDrafting, loadPerformance, type Performance } from '../lib/allTeamsLoad';
 import { api, type Gymnast, type LeagueMembership } from '../lib/api';
@@ -160,7 +161,7 @@ function Numbers({ of }: { of: ([number | string, string] | null)[] }) {
 // ---- drafting --------------------------------------------------------------
 
 function DraftingTab({ d, onPick }: { d: Drafting; onPick: Pick }) {
-    const [who, setWho] = useState<'all' | 'freshmen'>('all');
+    const [who, setWho] = useKept<'all' | 'freshmen'>('who', 'all', oneOf('all', 'freshmen'));
     const head = draftHeadline(d);
     const freshmen = d.repeatedFreshmen.length > 0 && d.repeatedFreshmen.length < d.repeated.length;
     return (

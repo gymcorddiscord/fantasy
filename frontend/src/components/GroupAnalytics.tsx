@@ -2,6 +2,7 @@ import { ReactNode, useMemo, useState } from 'react';
 import { WeekLineChart } from './WeekLineChart';
 import { TeamBadge } from './TeamBadge';
 import { SchoolLogo } from './SchoolLogo';
+import { oneOf, useKept } from '../lib/kept';
 import { Gymnast, GYMNAST_SELECT, League, toGymnast } from '../lib/api';
 import { Event, EVENT_LONG, EVENTS, fmtScore, ordinal } from '../lib/lineups';
 import { groupEvents, Groups, groupStandings, groupWeek, Weeks } from '../lib/groups';
@@ -60,7 +61,7 @@ export const CardTitle = ({ example, children }: { example?: boolean; children: 
  * With `example`, its made-up gymnasts are shown and nothing is loaded.
  */
 export function GroupAnalytics({ g, league, teams, weeks, week, season, live, me, example }: { g: Groups; league: Pick<League, 'firstWeek' | 'practiceAndDrop'>; teams: LeagueTeam[]; weeks: Weeks; week: number; season: number; live: boolean; me: number; example?: GroupGymnast[] }) {
-    const [view, setView] = useState<Event | 'all'>('all');
+    const [view, setView] = useKept<Event | 'all'>('group-event', 'all', oneOf('all', ...EVENTS));
     const [gymnasts, setGymnasts] = useState<GroupGymnast[] | null>(example ?? null);
     useLoad(async (run) => {
         if (example) return;

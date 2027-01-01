@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronDownIcon, LoadingIndicator } from 'gymcord-design-system';
+import { oneOf, useKept } from '../lib/kept';
 import { api, Gymnast, GYMNAST_SELECT, LeagueMembership, toGymnast } from '../lib/api';
 import { AnalyticsExample } from '../components/AnalyticsExample';
 import { HostOnlyNotice } from '../components/HostOnlyNotice';
@@ -37,11 +38,11 @@ export function Analytics() {
     const [eventContrib, setEventContrib] = useState<Partial<Record<Event, { gymnast: Gymnast; points: number; counted: number }[]>>>({});
     const [openEvent, setOpenEvent] = useState<Event | null>(null);
     const [bestPossible, setBestPossible] = useState<Map<number, EventBest>>(new Map());
-    const [view, setView] = useState<Event | 'all'>('all');
-    const [showBest, setShowBest] = useState(false);
+    const [view, setView] = useKept<Event | 'all'>('event', 'all', oneOf('all', ...EVENTS));
+    const [showBest, setShowBest] = useKept('best', false);
     const [loading, setLoading] = useState(true);
     const g = useMemo(() => leagueGroups(membership?.league, teams), [membership, teams]);
-    const [who, setWho] = useState<'you' | 'group'>('you');
+    const [who, setWho] = useKept<'you' | 'group'>('who', 'you', oneOf('you', 'group'));
 
     const latestLocked = season.phase === 'preseason' ? 0 : season.phase === 'postseason' ? season.lastWeek : season.week - 1;
 

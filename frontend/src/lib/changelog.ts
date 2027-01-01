@@ -38,6 +38,10 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.345', date: '2027-01-01', changes: [
+        'If you leave Gymcord Fantasy open and come back later, it gets the newest version by itself, with your filters still on. Before, you had to refresh the page.',
+        'After half an hour away, your page also loads the latest picks, trades and scores. It waits if you\u2019re in a live draft, have a pop-up open or are typing something.'
+    ] },
     { version: 'v0.3.344', date: '2027-01-01', changes: [
         'On All teams, the schools you drafted most now stand out more: their logos are much bigger than the rest. It\u2019s the same in the picture you share.'
     ], designFixes: [
