@@ -106,6 +106,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.338', date: '2027-01-01', changes: [
+        'If every team in a league needs one of each kind of gymnast, the league\u2019s Discord post now says that trades follow that too. The pinned rules say it more clearly.'
+    ] },
     { version: 'v0.3.336', date: '2027-01-01', fixes: [
         'Site admins who play in a league they don\u2019t host no longer see the host\u2019s settings on the Draft tab.'
     ] },

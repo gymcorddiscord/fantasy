@@ -78,6 +78,17 @@ describe('before Week 1 locks', () => {
         await expect(ask([mine[0]], [free[0]])).rejects.toThrow('Trades open when Week 1 locks');
     });
 
+    it('the new gymnast can\u2019t leave the team without something every team needs', async () => {
+        const ids = (await t.db.query(`select id::int from gymnasts where active and injury_status = 'healthy' order by id limit 12`)).rows.map((r: any) => r.id);
+        await t.db.query(`update gymnasts set class_year = case when id = any ($2) then 'SR' else 'JR' end where id = any ($1)`, [ids, [ids[0], ids[6]]]);
+        await setUp({ every_team: ['class:SR'] });
+        expect([mine[0], free[1]]).toEqual([ids[0], ids[6]]);
+        await expect(ask([mine[0]], [free[0]])).rejects.toThrow('This would leave the team without a senior');
+        expect(await approve(await ask([mine[0]], [free[1]]))).toBe('approved');
+        // Someone who isn't the team's only senior can be replaced by anyone.
+        await ask([mine[1]], [free[0]]);
+    });
+
     it('not when the host has injury trades off, or for someone outside the league', async () => {
         await setUp({ manual_injury_trades: false });
         await expect(ask([mine[0]], [free[0]])).rejects.toThrow('waiver claims');
