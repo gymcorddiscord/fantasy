@@ -14,6 +14,7 @@ import {
     submitScoreImport
 } from '../lib/scoreImport';
 import { Link } from 'react-router-dom';
+import { fmtScore } from '../lib/lineups';
 import { rankBySearch } from '../lib/search';
 
 function GymnastPicker({ gymnasts, onSelect }: { gymnasts: Gymnast[]; onSelect: (g: Gymnast) => void }) {
@@ -101,7 +102,7 @@ function FlaggedRowCard({
                     {row.reason === 'possible_duplicate' ? 'Possible duplicate' : 'No gymnast match'}
                 </span>
                 <span>
-                    {row.meetDate} · {EVENT_LABELS[row.event]} · {row.score.toFixed(3)}
+                    {row.meetDate} · {EVENT_LABELS[row.event]} · {fmtScore(row.score)}
                     {row.meetName ? ` · ${row.meetName}` : ''}
                 </span>
             </div>
@@ -185,7 +186,7 @@ function ImportRow({ outcome }: { outcome: RowOutcome }) {
             <td>{row.gymnastName}</td>
             <td>{row.gymnastSchool}</td>
             <td>{EVENT_LABELS[row.event]}</td>
-            <td>{row.score.toFixed(3)}</td>
+            <td>{fmtScore(row.score)}</td>
             <td>
                 {outcome.kind === 'ready' ? (
                     <span className="badge" style={{ background: 'var(--success)', color: '#fff' }}>

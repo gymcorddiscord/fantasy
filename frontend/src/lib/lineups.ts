@@ -355,8 +355,11 @@ export function computeWeekBreakdown(rosterIds: number[], selections: SelectionM
 }
 
 export function fmtScore(n: number | null | undefined, digits = 3): string {
+    if (n == null) return '—';
     // The nudge rounds 9.7875 up to 9.788, like the database, not down to 9.787.
-    return n == null ? '—' : (n + 1e-9).toFixed(digits);
+    const score = (n + 1e-9).toFixed(digits);
+    // A perfect 10 is as wide as any other score.
+    return score === '10.000' ? '10.00' : score;
 }
 
 /** Scores that get a hint of green, on Gymnast stats, on draft lists and in the picture of a team’s week: 9.9 and up, or 9.95 and up for a season high. */

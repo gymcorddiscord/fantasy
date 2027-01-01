@@ -15,7 +15,7 @@ it('reads a score typed with or without the point', () => {
 
 it('reads back what it shows', () => {
     for (const s of [9.875, 9.8625, 10, 9.9, 0.5]) expect(readScore(showScore(s))).toBe(s);
-    expect([9.875, 9.8625, 10].map(showScore)).toEqual(['9.875', '9.8625', '10.000']);
+    expect([9.875, 9.8625, 10].map(showScore)).toEqual(['9.875', '9.8625', '10.00']);
 });
 
 it('adds up the best five', () => {

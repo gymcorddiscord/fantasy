@@ -58,6 +58,7 @@ import {
     weeksWithSelections,
     withEventPicks
 } from '../lib/lineups';
+import { shortOpponent } from '../lib/opponents';
 import { DotsMenu } from '../components/DotsMenu';
 import { GymnastOrder } from '../components/GymnastOrder';
 import { SchoolLogo } from '../components/SchoolLogo';
@@ -467,13 +468,6 @@ export function Lineups() {
         }
         return list;
     }, [roster, sortKey, mobileEvent, orderOf, results, unlikelyToScore]);
-
-    // Events with someone up who is injured or on a bye week, for the dot on the phone's event tabs.
-    const flaggedEvents = useMemo(() => {
-        const flagged = new Set<Event>();
-        if (editable) for (const r of roster) if (unlikelyToScore(r.gymnast)) selections.get(r.gymnastId)?.forEach((e) => flagged.add(e));
-        return flagged;
-    }, [editable, roster, selections, unlikelyToScore]);
 
     // Which status icons this roster shows, so the key only explains those.
     const rosterStatus = useMemo(() => {
@@ -967,7 +961,6 @@ export function Lineups() {
                             hidePicks={hiddenPicks}
                             unlikelyToScore={unlikelyToScore}
                             eventsOf={eventsOf}
-                            flaggedEvents={flaggedEvents}
                             onToggle={toggle}
                             onOpen={setSheetGymnast}
                             ownOrder={ownOrder}
@@ -1149,11 +1142,6 @@ export function Lineups() {
                                         <span className="lu-icon lu-icon--bye"><ByeIcon /></span> bye week
                                     </li>
                                 )}
-                                {isMobile && flaggedEvents.size > 0 && (
-                                    <li>
-                                        <i className="lu-dot" aria-hidden="true" /> someone up there is injured or on a bye week
-                                    </li>
-                                )}
                             </ul>
                         </div>
                     )}
@@ -1262,12 +1250,11 @@ function Counter({ count, cap }: { count: number; cap: number }) {
 }
 
 /** The same on a phone's event tabs. */
-function TabCount({ count, cap, children }: { count: number; cap: number; children?: ReactNode }) {
+function TabCount({ count, cap }: { count: number; cap: number }) {
     const filled = useTurnedOn(count === cap);
     return (
         <span className={`lu-evtab__sub lu-evtab__sub--${count === cap ? 'full' : 'open'}${filled ? ' lu-evtab__sub--filled' : ''}`}>
             {count}/{cap}
-            {children}
         </span>
     );
 }
@@ -1378,7 +1365,7 @@ function MeetLine({ gymnast, status, logoOnly = false, place = false }: { gymnas
             {before}
             {/* The icon says it too, and the line is short on phones. */}
             <span className={place && (m.location === 'home' || m.location === 'away') ? 'sr-only' : undefined}>{m.location === 'away' ? '@' : 'vs'} </span>
-            {first}
+            {shortOpponent(first)}
             {others.length > 0 && ` +${others.length}`}, {day(m)}
         </span>
     );
@@ -1488,7 +1475,7 @@ function PickCell(props: {
 
     const disabled = !editable || (!checked && atCap);
     const trend = recent && recent.length >= 2 ? `Last ${recent.length} scores: ${recent.map((s) => fmtScore(s)).join(', ')}` : null;
-    const label = `${g.firstName} ${g.lastName}, ${EVENT_LONG[event]}${value.spoken ? `, ${value.spoken}` : value.value != null ? `, ${value.value.toFixed(3)}${value.levelNine ? ' in Level 9' : ''}` : ''}${trend ? `. ${trend}` : ''}`;
+    const label = `${g.firstName} ${g.lastName}, ${EVENT_LONG[event]}${value.spoken ? `, ${value.spoken}` : value.value != null ? `, ${fmtScore(value.value)}${value.levelNine ? ' in Level 9' : ''}` : ''}${trend ? `. ${trend}` : ''}`;
     return (
         <button
             type="button"
@@ -1577,13 +1564,12 @@ function MobileList(props: {
     hidePicks: boolean;
     unlikelyToScore: (g: Gymnast) => boolean;
     eventsOf: (g: Gymnast) => Record<Event, EventUse>;
-    flaggedEvents: Set<Event>;
     onToggle: (g: Gymnast, e: Event) => void;
     onOpen: (g: Gymnast) => void;
     /** In the player's own order, instead of best scores first. */
     ownOrder: boolean;
 }) {
-    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, orderOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, flaggedEvents, onToggle, onOpen, ownOrder } = props;
+    const { rows, placeholders, event, onEvent, counts, upCount, selections, results, recent, notInYet, lastWeek, valueOf, orderOf, statusFor, editable, hidePicks, unlikelyToScore, eventsOf, onToggle, onOpen, ownOrder } = props;
     // Every event starts from its first gymnast, not from wherever the last one was scrolled to.
     const listRef = useRef<HTMLDivElement>(null);
     const openEvent = (e: Event) => {
@@ -1651,14 +1637,7 @@ function MobileList(props: {
                             {results ? (
                                 <span className="lu-evtab__sub">{fmtScore(results.events[e].total)}</span>
                             ) : hidePicks ? null : (
-                                <TabCount count={counts[e]} cap={upCount}>
-                                    {flaggedEvents.has(e) && (
-                                        <>
-                                            <i className="lu-dot" aria-hidden="true" />
-                                            <span className="sr-only">, someone up is injured or on a bye week</span>
-                                        </>
-                                    )}
-                                </TabCount>
+                                <TabCount count={counts[e]} cap={upCount} />
                             )}
                         </button>
                     ))}
