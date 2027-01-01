@@ -34,8 +34,8 @@ test.describe('before the season', () => {
         await db.query('delete from roster_gymnasts where league_member_id = $1 and gymnast_id = 1', [teams[4].id]);
         const page = await visit(`/leagues/${teams[0].id}/info`, me);
         await page.locator('.gds-league-switcher').click();
-        if (isMobile) await page.getByRole('dialog', { name: 'Your leagues' }).getByRole('button', { name: 'All your teams' }).click();
-        else await page.getByText('All your teams', { exact: true }).click();
+        if (isMobile) await page.getByRole('dialog', { name: 'Your leagues' }).getByRole('button', { name: 'All teams' }).click();
+        else await page.getByText('All teams', { exact: true }).click();
 
         await expect(page.getByRole('heading', { level: 1, name: 'All your teams' })).toBeVisible();
         const top = page.locator('.at-who li').first();
@@ -76,7 +76,7 @@ test.describe('before the season', () => {
         const page = await visit(`/leagues/${teams[0].id}/info`, me);
         await page.locator('.gds-league-switcher').click();
         await expect(page.getByText('Create a league').first()).toBeVisible();
-        await expect(page.getByText('All your teams')).toHaveCount(0);
+        await expect(page.getByText('All teams')).toHaveCount(0);
         if (isMobile) await page.keyboard.press('Escape');
         const nobody = await visit('/all-teams', await addPlayer(db, 'New'));
         await expect(nobody.getByText('Your teams show up here once they’ve drafted.')).toBeVisible();

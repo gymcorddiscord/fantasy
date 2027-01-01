@@ -184,7 +184,7 @@ export function AppHeader() {
                 leagueName: m.league.name,
                 icon: <LeagueBadge icon={m.league.leagueIcon} color1={m.teamColor1} color2={m.teamColor2} size="sm" />
             })),
-            ...(hasSeveralTeams(myLeagues) ? [{ id: '__all__', teamName: 'All your teams', leagueName: 'Stats across every league', icon: <span data-all-teams=""><AnalyticsIcon size={18} /></span> }] : []),
+            ...(hasSeveralTeams(myLeagues) ? [{ id: '__all__', teamName: 'All teams', leagueName: 'Stats across every league', icon: <span data-all-teams=""><AnalyticsIcon size={18} /></span> }] : []),
             { id: '__create__', teamName: 'Create a league', leagueName: 'Host your own', icon: <PlusIcon size={16} /> },
             ...(myLeagues.length > 1 ? [{ id: '__order__', teamName: 'Edit order', leagueName: 'Put your leagues in any order', icon: <DotsSixIcon size={18} /> }] : [])
         ],

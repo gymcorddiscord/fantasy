@@ -206,7 +206,7 @@ export function LeagueSheet({
                     <>
                         {onAllTeams && (
                             <Button variant="secondary" onClick={onAllTeams}>
-                                <AnalyticsIcon size={18} /> All your teams
+                                <AnalyticsIcon size={18} /> All teams
                             </Button>
                         )}
                         <Button variant="secondary" onClick={onCreate}>
