@@ -108,7 +108,7 @@ const MEMBERS_ONLY_RELEASE: Release = {
 export const RELEASES: Release[] = [
     { version: 'v0.3.333', date: '2027-01-01', changes: [
         'The projected score is gone from Lineups.',
-        'Lineups uses shorter names for some opponents, like Bama, Mizzou and ASU.',
+        'Lineups uses shorter names for some opponents, like Bama, tOSU and ASU.',
         'A perfect score shows as 10.00, without the extra zero.',
         'The yellow dots on the events in Lineups are gone. Injured gymnasts and bye weeks still have their icons.',
         'On phones, names on Lineups are a little bigger and scores a little smaller.',
