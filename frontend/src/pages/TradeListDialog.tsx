@@ -15,7 +15,6 @@ import { usePoolFor } from '../lib/otherTeams';
 import { useTradeFit } from '../lib/roundThemes';
 import { inOrder, LIST_LIMIT, pairKey, pairings, type Pairing } from '../lib/tradeList';
 import { fileClaims, tradeErrorMessage, type WaiverClaim } from '../lib/trades';
-import type { TradeSpin } from '../lib/tradeSpin';
 import { useDragToReorder } from '../lib/useDragToReorder';
 import { FreeAgentPicker, PickRow } from './Trades';
 
@@ -32,7 +31,6 @@ const HOW_IT_WORKS =
 /** The injury draft runs once, so it says more about backups. */
 const HOW_INJURY_WORKS =
     'When the injury draft runs, the site starts at the top of your list, so put your favorites first and backups below. Each gymnast can only be added or dropped once. Drag the dots or change a number to reorder.';
-const SPIN_HOW_IT_WORKS = 'When waivers run, the site goes through your list from the top. The first trade that works goes through, and the rest are removed. Drag the dots or change a number to reorder.';
 
 const fullName = (g: Gymnast) => `${g.firstName} ${g.lastName}`;
 const toggled = <T,>(list: T[], x: T, same: (a: T, b: T) => boolean) => (list.some((y) => same(x, y)) ? list.filter((y) => !same(x, y)) : [...list, x]);
@@ -46,7 +44,6 @@ export function TradeListDialog({
     saved,
     injuryList,
     startWith,
-    spin,
     onClose,
     onSubmitted
 }: {
@@ -60,16 +57,12 @@ export function TradeListDialog({
     injuryList?: ReadonlySet<number>;
     /** Starts out chosen to go. */
     startWith?: Gymnast | null;
-    /** Who the wheel landed on. */
-    spin?: TradeSpin | null;
     onClose: () => void;
     onSubmitted: () => void;
 }) {
     const { poolLimit, rosterSize, placeholders } = membership.league;
-    const [step, setStep] = useState<Step>(spin ? 2 : 1);
-    const [adds, setAdds] = useState<Gymnast[]>(spin ? [spin.gymnast] : []);
-    /** The wheel chose who, so the first step is who to drop. */
-    const first: Step = spin ? 2 : 1;
+    const [step, setStep] = useState<Step>(1);
+    const [adds, setAdds] = useState<Gymnast[]>([]);
     /** Null is an open roster spot. */
     const [drops, setDrops] = useState<(Gymnast | null)[]>(startWith ? [startWith] : []);
     const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
@@ -156,12 +149,12 @@ export function TradeListDialog({
                 open
                 size="lg"
                 onClose={feedback.under(stats.under(onClose))}
-                title={step === 2 && spin ? `Who would you drop for ${fullName(spin.gymnast)}?` : TITLES[step]}
+                title={TITLES[step]}
                 actions={
                     <>
                         {feedback.button}
-                        <Button variant="tertiary" disabled={busy} onClick={step === first ? onClose : () => toStep((step - 1) as Step)}>
-                            {step === first ? 'Cancel' : 'Back'}
+                        <Button variant="tertiary" disabled={busy} onClick={step === 1 ? onClose : () => toStep((step - 1) as Step)}>
+                            {step === 1 ? 'Cancel' : 'Back'}
                         </Button>
                         {step < 3 ? (
                             <Button disabled={!steps[step][2]} onClick={() => toStep((step + 1) as Step)}>
@@ -176,9 +169,9 @@ export function TradeListDialog({
                 }
             >
                 <div className="tr-steps" role="group" aria-label="Steps">
-                    {steps.slice(first - 1).map(([n, label, ready], i) => (
+                    {steps.map(([n, label, ready]) => (
                         <button key={n} type="button" className={step === n ? 'on' : undefined} aria-current={step === n ? 'step' : undefined} disabled={!ready || busy} onClick={() => toStep(n)}>
-                            <span>{i + 1} {label}</span>
+                            <span>{n} {label}</span>
                         </button>
                     ))}
                 </div>
@@ -240,7 +233,7 @@ export function TradeListDialog({
 
                 {step === 3 && (
                     <>
-                        <p className="tr-fine tl-how">{injuryList ? HOW_INJURY_WORKS : spin ? SPIN_HOW_IT_WORKS : HOW_IT_WORKS}</p>
+                        <p className="tr-fine tl-how">{injuryList ? HOW_INJURY_WORKS : HOW_IT_WORKS}</p>
                         {/* In a new tab, so the list isn't lost. */}
                         <p className="tl-faq">
                             <a href={injuryList ? '#/faq?open=injury-draft' : '#/faq?open=waivers'} target="_blank" rel="noreferrer">

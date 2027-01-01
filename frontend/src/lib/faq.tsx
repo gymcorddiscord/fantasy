@@ -525,12 +525,12 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 If your league drafted with a <strong>school wheel</strong>, nobody spins for trades. A new gymnast has to come from the same school as the one she replaces. If nobody from there is left, you can add anyone. An open spot goes by the school of whoever left it.
                             </p>
                             <p>
-                                If it drafted with a <strong>gymnast wheel</strong>, you spin on Trades before you add anyone, by holding the button and letting go. You can only add who the wheel gave you, and you can also choose not to add anyone.
+                                If it drafted with a <strong>gymnast wheel</strong>, you pick who you’d drop on Trades, then spin for the gymnast who takes her place, by holding the button and letting go. <strong>You have to keep who you spin.</strong> The trade goes through when waivers run, or when your league host approves it. You never have to spin.
                             </p>
                             <p>
-                                Each team gets one spin per waiver run, or one a week if the league only has host-approved trades. It’s good for one gymnast. Closing the page or spinning again won’t change it, and only you
-                                can see what you spun.
+                                Each team gets one spin per waiver run, or one a week if the league only has host-approved trades. If your league has both, they share the same spin. You can’t change who you’d drop after you spin, and only you can see what you spun, unless your league host has to approve it. If the host says no, your team stays the same until your next spin. If she joins another team or leaves her school first, you can spin again.
                             </p>
+                            <p>If your league drafted here and allows injury trades, you can spin to replace an injured gymnast as soon as the draft is done. The host approves it, and that spin lasts until Week 1 locks.</p>
                             <p>If your league drafted somewhere else, the league host can choose one of these in League settings, under Trades. Leagues that drafted here with a wheel have it already.</p>
                             <p>Leagues with themes don’t spin for trades. A new gymnast has to fit the same theme as the one she replaces.</p>
                         </>

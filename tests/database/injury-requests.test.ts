@@ -71,8 +71,7 @@ describe('before Week 1 locks', () => {
 
     it.each([
         ['the draft isn’t done', {}, false],
-        ['the league drafted somewhere else', { draft_style: 'previously_drafted' }, false],
-        ['new gymnasts come off a wheel', { draft_wheel: 'gymnast' }, true]
+        ['the league drafted somewhere else', { draft_style: 'previously_drafted' }, false]
     ])('not when %s', async (_, patch, drafted) => {
         await setUp(patch, drafted);
         await expect(ask([mine[0]], [free[0]])).rejects.toThrow('Trades open when Week 1 locks');

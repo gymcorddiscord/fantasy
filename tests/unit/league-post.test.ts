@@ -120,14 +120,14 @@ describe('what the pinned rules say that the post doesn’t', () => {
     it('how to trade in a gymnast wheel league, step by step', () => {
         const trades = (more: object) => field(pin({ draft_wheel: 'gymnast', ...more }), 'Trades');
         expect(trades({ manual_injury_trades: true, season_ending_only: true }).split('\n')).toEqual([
-            '**To trade, you spin for a new gymnast and drop one of yours. Each team gets one spin a week.**',
+            "**To trade, you pick who you'd drop, then spin for the gymnast who takes her place. You have to keep who you spin. Each team gets one spin a week.**",
             "1. Open your league's [Trades page](x/trades).",
-            '2. Tap **Spin the wheel**. Hold the button, then let go. The wheel stops on one gymnast.',
-            "3. Pick who you'd drop for her, and add the trade to your list.",
-            '4. Trades go through Wednesdays at 11:59 PM ET.',
-            "If one of your gymnasts is out for the season, you don't have to wait for Wednesday. Spin under [Injury trades](x/trades?tab=requests) instead, and ask your league host to swap her for the one the wheel stops on. It's the same one spin a week."
+            "2. Tap **Spin the wheel** and pick who you'd drop.",
+            '3. Hold the button, then let go. The wheel stops on one gymnast.',
+            '4. The trade goes through on Wednesday at 11:59 PM ET.',
+            "If one of your gymnasts is out for the season, you don't have to wait for Wednesday. Spin under [Injury trades](x/trades?tab=requests) instead, and the trade goes through when your league host approves it. It's the same one spin a week."
         ]);
-        expect(trades({ trade_mode: 'no_trades' })).toContain('4. The trade goes through when your league host approves it.');
+        expect(trades({ trade_mode: 'no_trades' })).toContain('4. The trade goes through when your league host approves it. If they say no, your team stays the same.');
         expect(trades({ trade_mode: 'none' })).toBe('No trades.');
         // Leagues with themes don't spin for trades.
         expect(trades({ round_themes: [{ t: 'class:SR', n: 'Seniors' }] })).not.toContain('spin');

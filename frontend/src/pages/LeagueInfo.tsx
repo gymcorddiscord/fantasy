@@ -347,12 +347,13 @@ export function LeagueInfo() {
                                     Waivers run every {waiverDayLabel(league.waiverProcessDay)}. Gymnasts you win count from the
                                     next week that hasn't locked.
                                 </Rule>
-                                <Rule label="Order">
+                                {/* The wheel never gives two teams the same gymnast, so nobody has to go first. */}
+                                {!spinsForTrades(league) && <Rule label="Order">
                                     {waiverFirst(league.waiverFirst).name}. {waiverFirst(league.waiverFirst).how}
-                                </Rule>
-                                <Rule label="Rounds">
+                                </Rule>}
+                                {!spinsForTrades(league) && <Rule label="Rounds">
                                     {PRIORITY[league.waiverPriority ?? 'reverse_fixed']}
-                                </Rule>
+                                </Rule>}
                             </>
                         ) : (
                             <Rule label="How it works">
@@ -370,7 +371,7 @@ export function LeagueInfo() {
                                 You can ask the league host to swap a gymnast for someone from the draft pool
                                 {choice === 'both' ? ' for any reason once Week 1 locks' : league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
                                 The host approves each one.
-                                {league.draftStyle !== 'previously_drafted' && !spinsForTrades(league) && ' For an injured gymnast, you can ask as soon as the draft is done.'}
+                                {league.draftStyle !== 'previously_drafted' && ' For an injured gymnast, you can ask as soon as the draft is done.'}
                                 {choice === 'both' && ' An approved swap happens right away, before any waiver wire trade for the same gymnast.'}
                             </Rule>
                         )}
