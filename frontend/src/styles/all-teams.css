@@ -19,6 +19,12 @@
 .at-badge > * { flex: 1; display: flex; align-items: center; justify-content: center; }
 .at-badge svg { width: 62%; height: 62%; }
 
+@media (max-width: 760px) {
+    /* No site header here on phones, only the page's own Back. It goes by the address, so the header doesn't flash while the page loads. Only the bar goes, so open pop-ups stay. */
+    .app-shell--own-top .app-header--authed > .gds-app-header { display: none; }
+    .at { padding-top: 12px; }
+}
+
 /* Drafting */
 .at-cloud { position: relative; margin: 20px 0 12px; }
 .at-cloud > span { position: absolute; display: block; }
@@ -67,6 +73,8 @@
 .at-nums { margin: 0 0 24px; padding: 24px 0 0; border-top: 1px solid var(--border-default); display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 16px; }
 .at-nums:empty { display: none; }
 .at-nums div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+/* A long major has its own row, first, so there's no hole in the middle. */
+.at-nums .is-wide { grid-column: 1 / -1; order: -1; }
 .at-nums dd { margin: 0; font-size: 24px; line-height: 30px; }
 .at-nums dt { font-size: 14px; line-height: 20px; color: var(--text-secondary); }
 

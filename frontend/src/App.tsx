@@ -282,7 +282,7 @@ function Shell() {
         void refreshAll().catch(() => {});
     }, [reopenings]);
     return (
-        <div className={`app-shell${shut ? ' app-shell--closed' : ''}`}>
+        <div className={`app-shell${shut ? ' app-shell--closed' : ''}${pathname === '/all-teams' ? ' app-shell--own-top' : ''}`}>
             <TestSiteBanner />
             {shut && <SiteClosed message={message} />}
             <AppHeader />

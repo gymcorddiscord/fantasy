@@ -22,7 +22,7 @@ export function ShareAllTeams({ start, year, drafting, season, scorer, onClose }
               drafting.repeated.length > 0 && ['repeated', 'Most drafted'],
               ['leagues', 'Leagues'],
               ['picks', 'Picks'],
-              ['different', 'Different gymnasts'],
+              ['different', 'Unique gymnasts'],
               drafting.freshmen > 0 && ['freshmen', 'Freshmen'],
               drafting.elite > 0 && ['elite', 'Competed elite'],
               drafting.states.length > 0 && ['state', 'Top state'],
