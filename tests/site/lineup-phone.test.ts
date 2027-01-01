@@ -30,20 +30,25 @@ test('On phones the events and the list are one card, pinned or not, and long na
     await expect(page.locator('.lu-mrow')).toHaveCount(20);
     const look = () =>
         page.evaluate(() => {
-            const tabs = document.querySelector('.lu-evtabs')!;
-            const list = document.querySelector('.lu-mlist')!;
-            const [panel, page, l] = [getComputedStyle(tabs, '::before'), getComputedStyle(tabs), getComputedStyle(list)];
-            return { gap: list.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom, corners: [panel.borderBottomLeftRadius, l.borderTopLeftRadius], lines: [panel.borderBottomWidth, l.borderTopWidth], behind: page.backgroundColor, body: getComputedStyle(document.body).backgroundColor };
+            const [card, tabs, list] = ['.lu-mobile', '.lu-evtabs', '.lu-mlist'].map((c) => document.querySelector(c)!);
+            const [t, l, top] = [getComputedStyle(tabs), getComputedStyle(list), getComputedStyle(card, '::before')];
+            // The round top is as far above the pinned tabs as the page has scrolled past them.
+            return { gap: list.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom, corners: [t.borderRadius, l.borderTopLeftRadius], lines: [t.borderBottomWidth, l.borderTopWidth], opaque: !/, 0(\.\d+)?\)$/.test(t.backgroundColor), roundTop: tabs.getBoundingClientRect().top - card.getBoundingClientRect().top - parseFloat(top.height) };
         });
     for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 740 });
-        const { gap, ...rest } = await look();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const { gap, roundTop, ...rest } = await look();
         expect(Math.abs(gap)).toBeLessThan(0.5);
-        expect(rest).toEqual({ corners: ['0px', '0px'], lines: ['1px', '0px'], behind: rest.body, body: rest.body });
+        expect(rest).toEqual({ corners: ['0px', '0px'], lines: ['1px', '0px'], opaque: true });
+        expect(roundTop).toBeLessThan(0);
+        await page.evaluate(() => window.scrollTo(0, 400));
+        await expect.poll(async () => (await look()).roundTop, 'pinned, its round corners are gone under the menu').toBeGreaterThan(0);
+        await page.evaluate(() => window.scrollTo(0, 0));
         // A long name beside a perfect 10.
         const height = await page.locator('.lu-mrow').first().evaluate((row) => {
             const name = row.querySelector<HTMLElement>('.lu-name__text')!;
-            row.querySelector('.lu-pick__score')!.textContent = '10.000';
+            row.querySelector('.lu-pick__score')!.textContent = '10.00';
             name.textContent = 'Joscelyn Roberson';
             return name.parentElement!.getBoundingClientRect().height;
         });

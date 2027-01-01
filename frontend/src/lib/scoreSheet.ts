@@ -1,6 +1,6 @@
 /** Typing a meet's scores in by hand: what the sheet loads, saves and understands, and who can use it. */
 import { supabase } from './supabase';
-import type { Event } from './lineups';
+import { fmtScore, type Event } from './lineups';
 
 export interface ScoreMeet {
     id: number;
@@ -150,8 +150,8 @@ export function readScore(text: string): number | null | undefined {
     return v > 0 && v <= 10 ? v : undefined;
 }
 
-/** Three decimals, or four when a big meet's judges average to one. */
-export const showScore = (v: number) => (Math.abs(v * 1000 - Math.round(v * 1000)) > 0.01 ? v.toFixed(4) : v.toFixed(3));
+/** Three decimals, or four when a big meet's judges average to one. A perfect 10 is 10.00, like everywhere else. */
+export const showScore = (v: number) => (Math.abs(v * 1000 - Math.round(v * 1000)) > 0.01 ? v.toFixed(4) : fmtScore(v));
 
 /** Falls happen, but a score this low is more often a slip of the finger. */
 export const looksLow = (v: number) => v < 8;

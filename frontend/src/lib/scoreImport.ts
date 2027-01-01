@@ -5,6 +5,7 @@
  */
 import { supabase } from './supabase';
 import { Gymnast } from './api';
+import { fmtScore } from './lineups';
 import { MeetLocation } from './scoreMetrics';
 
 export type EventCode = 'vault' | 'bars' | 'beam' | 'floor';
@@ -455,7 +456,7 @@ export async function approveFlaggedRow(row: FlaggedRow, gymnastId: number): Pro
         // She already has one that day, maybe typed in by hand. The same score is fine: approving still teaches the site her name.
         const { data } = await supabase.from('scores').select('score').eq('gymnast_id', gymnastId).eq('event', row.event).eq('meet_date', row.meetDate).maybeSingle();
         if (Number(data?.score) !== Number(row.score)) {
-            throw new Error(`She already has ${data ? Number(data.score).toFixed(3) : 'a score'} on ${EVENT_LABELS[row.event].toLowerCase()} that day. Change it under Scores in Admin first, or skip this one.`);
+            throw new Error(`She already has ${data ? fmtScore(Number(data.score)) : 'a score'} on ${EVENT_LABELS[row.event].toLowerCase()} that day. Change it under Scores in Admin first, or skip this one.`);
         }
         // From now on it isn't only typed: a file or Road to Nationals has it too.
         const { error } = await supabase.from('scores').update({ source_score: row.score }).eq('gymnast_id', gymnastId).eq('event', row.event).eq('meet_date', row.meetDate).not('typed_at', 'is', null);
