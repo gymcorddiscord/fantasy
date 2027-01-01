@@ -39,6 +39,7 @@ const PRACTICE_RELEASE: Release = {
 
 export const RELEASES: Release[] = [
     { version: 'v0.3.333', date: '2027-01-01', changes: [
+        'The projected score is gone from Lineups.',
         'On phones, the home or away icon on Lineups is now beside the opponent, so almost every name fits on one line.'
     ], designFixes: [
         'On phones, the events and the list of gymnasts on Lineups are now one card. Their round corners ran into each other.'

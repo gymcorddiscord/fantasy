@@ -13,12 +13,11 @@ const pick = async (page: Page, name: string, more = false) => {
 };
 /** The vault column, top to bottom. */
 const vaults = (page: Page) => page.getByRole('checkbox', { name: /, Vault/ }).locator('.lu-pick__score').allInnerTexts();
-const total = (page: Page) => page.locator('.lu-proj__num').innerText();
 
 test.describe('in the season', () => {
     test.use({ moment: 'season' });
 
-    test('Lineups shows counts, hit rates and places, and those go by averages for Select top and the total', async ({ visit, db, isMobile }) => {
+    test('Lineups shows counts, hit rates and places, and those go by averages for Select top', async ({ visit, db, isMobile }) => {
         const ids = [0, 1, 2, 3, 4].map((i) => (isMobile ? 21 : 31) + i);
         const { host } = await addLeague(db, await addPlayer(db, 'Host'), { roster_size: 6, up_count: 3, count_score: 2 });
         await addGymnasts(db, host, ids);
@@ -27,15 +26,10 @@ test.describe('in the season', () => {
         let loads = 0;
         page.on('request', (r) => r.url().includes('rpc/gymnast_season_scores') && loads++);
         await pick(page, 'Average');
-        const byAverage = await total(page);
 
         await pick(page, '9.9+ scores', true);
         const counts = async () => (await db.query(`select count(*) filter (where score >= 9.9)::int as n from scores where season_year = 2027 and week_number <= 3 and event = 'vault' and gymnast_id = any($1) group by gymnast_id`, [ids])).rows.map((r) => String(r.n)).sort().reverse();
         await expect.poll(async () => (await vaults(page)).sort().reverse()).toEqual(await counts());
-        expect(await total(page)).toBe(byAverage);
-        await page.getByRole('button', { name: 'About your projected total' }).click();
-        await expect(page.getByRole('tooltip')).toContainText('This is a guess from averages. It doesn’t use “9.9+ scores” because that can’t be added up as a score.');
-        await page.keyboard.press('Escape');
 
         // Three scores this season aren't enough for a hit rate, so it's last season's.
         await pick(page, 'Hit rate %', true);
