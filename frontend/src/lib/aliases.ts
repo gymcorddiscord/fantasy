@@ -139,9 +139,9 @@ export const aliasRule = (drafted: boolean, trades: boolean) =>
           ? 'Gymnasts who haven’t been on a team yet go by an alias. You find out who it is when a trade for it goes through.'
           : 'Teams drafted aliases, and found out which gymnast each one was when the draft ended.';
 
-/** Someone who hasn't met their team yet goes there before anything else spoils it. */
-export const hasRevealAhead = (m: { isPlaying: boolean; league: Pick<League, 'aliasMode' | 'autodraftCompletedAt'> }, seen: boolean) =>
-    Boolean(m.isPlaying && m.league.aliasMode && m.league.autodraftCompletedAt && !seen);
+/** Someone who hasn't met their team yet goes there before anything else spoils it. A host without a team sees everyone else's there. */
+export const hasRevealAhead = (m: { league: Pick<League, 'aliasMode' | 'autodraftCompletedAt'> }, seen: boolean) =>
+    Boolean(m.league.aliasMode && m.league.autodraftCompletedAt && !seen);
 
 /** One line of a pasted list: "Pikachu, Kailin Chio", or a row of two columns from a spreadsheet. Without a gymnast, just the alias. */
 export function splitAliasLine(line: string): [string, string] {

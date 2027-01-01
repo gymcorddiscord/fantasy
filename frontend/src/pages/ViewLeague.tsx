@@ -119,7 +119,8 @@ export function ViewLeague() {
     async function showDrafted() {
         setDraftListOpen(false);
         announceLeaguesChanged();
-        if (membership?.isPlaying) navigate(`/leagues/${membership.id}/${membership.league.aliasMode ? 'reveal' : 'lineups'}`);
+        if (membership?.league.aliasMode) navigate(`/leagues/${membership.id}/reveal`);
+        else if (membership?.isPlaying) navigate(`/leagues/${membership.id}/lineups`);
         else await reloadMembership();
     }
 

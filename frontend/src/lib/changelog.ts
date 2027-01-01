@@ -38,6 +38,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.341', date: '2027-01-01', changes: [
+        'When a draft with aliases ends, the league host and everyone watching now find out who\u2019s who, one team at a time. Before, only players with a team got to see it.'
+    ], fixes: [
+        'League hosts without a team saw an empty draft board after a draft with aliases. Now every pick is there, with both names.',
+        'On phones, the list of picks only showed gymnasts\u2019 real names after a draft with aliases. Now the alias is there too.'
+    ] },
     { version: 'v0.3.340', date: '2027-01-01', changes: [
         'In leagues that spin for a gymnast in trades, you have to keep who you spin. You pick who you\u2019d drop first, and the spin makes the trade.',
         'If your league host says no to that trade, your team stays the same until your next spin. If she joins another team first, you can spin again.',

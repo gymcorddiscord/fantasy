@@ -8,7 +8,7 @@ import { gymcordList } from '../lib/gymcordList';
 import { announceLeaguesChanged } from '../lib/firstRun';
 import { withHostOverride } from '../lib/hostOverride';
 import { loadDraftListIds } from '../lib/draftList';
-import { aliasGymnasts, aliasNames, AliasNamesProvider, fetchAliasPool, hasRevealAhead, isAlias, loadAliasListIds } from '../lib/aliases';
+import { aliasGymnasts, aliasNames, AliasNamesProvider, fetchAliasPool, hasRevealAhead, isAlias, loadAliasListIds, useAliasNames } from '../lib/aliases';
 import { HIDDEN_NOTE, hidesStats, StatsHiddenProvider, useStatsHidden } from '../lib/hardMode';
 import { groupLabel, leagueGroups, sideTeam } from '../lib/groups';
 import { poolFor } from '../lib/otherTeams';
@@ -321,7 +321,7 @@ function SharedDraft({ setup, membership }: { setup: Setup; membership: LeagueMe
     if (!draft) return <Loading />;
     // Everyone waits for the start on the Draft tab, which opens this page when the draft is on.
     if (phase === 'lobby') return <Navigate to={`/leagues/${membership.id}`} replace />;
-    if (phase === 'done' && hasRevealAhead({ isPlaying: membership.isPlaying, league: { aliasMode, autodraftCompletedAt: 'now' } }, tipSeen(`alias-reveal:${membership.id}`))) return <Navigate to={`/leagues/${membership.id}/reveal`} replace />;
+    if (phase === 'done' && hasRevealAhead({ league: { aliasMode, autodraftCompletedAt: 'now' } }, tipSeen(`alias-reveal:${membership.id}`))) return <Navigate to={`/leagues/${membership.id}/reveal`} replace />;
     return (
         <StatsHiddenProvider value={phase !== 'done' && (aliasMode ? 'aliases' : membership.league.hardMode && 'hard')}>
             <AliasNamesProvider value={names}>
@@ -598,7 +598,9 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const choice = usePotentialChoice(poolLimit, pool);
     const [viewTeam, setViewTeam] = useState(playing ? myTeamId : s.teams[0]?.id ?? 0);
 
-    const byId = useMemo(() => new Map(pool.map((g) => [g.id, g])), [pool]);
+    // At the end of a draft of aliases, the picks turn into gymnasts, and those aren't in the pool.
+    const everyPick = s.phase === 'done' ? setup.everyone : pool;
+    const byId = useMemo(() => new Map(everyPick.map((g) => [g.id, g])), [everyPick]);
     const taken = useMemo(() => new Map(s.picks.map((p) => [p.gymnastId, p.teamId])), [s.picks]);
     const gymcordRanked = useMemo(() => gymcordList((id) => byId.has(id) && !isHurt(byId.get(id)!) && inPool(byId.get(id)!, myPool)), [byId, myPool]);
 
@@ -2272,6 +2274,7 @@ export function PickLog({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Ma
     const T = s.teams.length;
     const n = s.picks.length;
     const last = Math.min(n, totalPicks(s) - 1);
+    const names = useAliasNames();
     return (
         <div className="ld-log">
             {Array.from({ length: Math.floor(last / T) + 1 }, (_, i) => Math.floor(last / T) - i).map((r) => (
@@ -2291,9 +2294,12 @@ export function PickLog({ s, byId, myTeamId, onOpen }: { s: DraftState; byId: Ma
                                     ) : g ? (
                                         <button type="button" className="tr-linkish" onClick={() => onOpen(g)}>
                                             <SchoolLogo team={g.team} size={22} />
-                                            <strong>
-                                                {g.firstName} {g.lastName}
-                                            </strong>
+                                            <span>
+                                                <strong>
+                                                    {g.firstName} {g.lastName}
+                                                </strong>
+                                                {names.has(g.id) && <small>{names.get(g.id)}</small>}
+                                            </span>
                                         </button>
                                     ) : (
                                         <span className="tr-muted">{i === n ? onTurn(s) : 'Skipped'}</span>
