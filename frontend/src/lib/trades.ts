@@ -604,6 +604,14 @@ export function noTradesLockText(draftStyle: League['draftStyle'], placeholders 
     return draftStyle === 'previously_drafted' ? 'Rosters lock when Week 1 locks' : 'Rosters lock after the draft';
 }
 
+/** Tells a host that host-approved trades cover injuries too, and when teams can start asking. See injuryRequestsEarly. */
+export function injuryTradesNote(draftStyle: League['draftStyle'], placeholders: boolean, beforeWeekOne: boolean) {
+    if (!beforeWeekOne) return 'Includes injury trades.';
+    if (placeholders) return 'Includes injury trades. Trades for any other reason open when Week\u00a01 locks.';
+    if (draftStyle === 'previously_drafted') return 'Includes injury trades. They all open when Week\u00a01 locks.';
+    return 'Includes injury trades, which open right after the draft. Trades for any other reason open when Week\u00a01 locks.';
+}
+
 /** How many of a team's spots are placeholders. Always 0 unless the host turned them on. */
 export function placeholderCount(league: Pick<League, 'placeholders' | 'rosterSize'>, gymnasts: number) {
     return league.placeholders ? Math.max(0, league.rosterSize - gymnasts) : 0;

@@ -1390,7 +1390,7 @@ export function CreateLeague() {
                                         selected={hasHostTrades(tradeMode)}
                                         icon={<ChatIcon size={22} />}
                                         title="Host-approved trades"
-                                        desc="Teams ask you for a swap, and you approve or decline each one."
+                                        desc="Teams ask you for a swap, injuries included, and you decide."
                                         onClick={() => setTradeMode(toggleTrades(tradeMode, 'no_trades'))}
                                     />
                                     <ChoiceCard

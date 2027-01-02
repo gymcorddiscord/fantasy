@@ -1,4 +1,4 @@
-import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, WAIVER_FIRST_OPTIONS, waiverDayLabel, waiverFirst, waiversOpenAt, waiverStartOptions } from '../lib/trades';
+import { hasHostTrades, hasWaivers, injuryTradesNote, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, WAIVER_FIRST_OPTIONS, waiverDayLabel, waiverFirst, waiversOpenAt, waiverStartOptions } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchAliasPool } from '../lib/aliases';
 import { perSpin, TRADE_WHEEL_OPTIONS } from '../lib/tradeSpin';
@@ -428,13 +428,25 @@ export function LeagueSettingsDialog({
                             </label>
                             <label className="ls-check">
                                 <input type="checkbox" checked={hasHostTrades(tradeMode)} onChange={() => setTradeMode(toggleTrades(tradeMode, 'no_trades'))} />
-                                {TRADE_CHOICE_LABEL.no_trades}
+                                <span>
+                                    <span>{TRADE_CHOICE_LABEL.no_trades}</span>
+                                    {hasHostTrades(tradeMode) && <span className="ls-fine">{injuryTradesNote(league.draftStyle, placeholders, season.phase === 'preseason')}</span>}
+                                </span>
                             </label>
                             <label className="ls-check">
                                 <input type="checkbox" checked={tradeMode === 'none'} onChange={() => setTradeMode('none')} />
                                 {TRADE_CHOICE_LABEL.none}
                             </label>
                         </div>
+                        {tradeMode !== 'none' && format.format === 'solo' && (
+                            <div className="ls-field" role="group" aria-label="Inactive teams">
+                                <span className="ls-label">Inactive teams</span>
+                                <label className="ls-check">
+                                    <input type="checkbox" checked={removeInactive} onChange={(e) => setRemoveInactive(e.target.checked)} />
+                                    Remove a team with no lineup 3 weeks in a row, so its gymnasts go back to the draft pool. You can bring it back.
+                                </label>
+                            </div>
+                        )}
                         {canSpin && (
                             <div className="ls-field" role="radiogroup" aria-label="How teams add a gymnast">
                                 <span className="ls-label">How teams add a gymnast</span>
@@ -534,18 +546,12 @@ export function LeagueSettingsDialog({
                                 Let partners swap one gymnast for another, once a week. They both have to say yes.
                             </label>
                         )}
-                        {tradeMode !== 'none' && format.format === 'solo' && (
-                            <label className="ls-check">
-                                <input type="checkbox" checked={removeInactive} onChange={(e) => setRemoveInactive(e.target.checked)} />
-                                Remove a team with no lineup 3 weeks in a row, so its gymnasts go back to the draft pool. You can bring it back.
-                            </label>
-                        )}
                         <TextField label="House rules (optional, shown on League info)" value={rules} onChange={setRules} multiline rows={3} />
                         <p className="ls-fine">
                             {tradeMode === 'waiver'
                                 ? 'You can also move gymnasts yourself, from the Host tab in Trades.'
                                 : tradeMode === 'both'
-                                ? 'Teams can also ask you for a swap for any reason. Approve or decline them on the Host tab in Trades. An approved swap happens right away, before any waiver wire trade for the same gymnast.'
+                                ? 'Approve or decline trade requests on the Host tab in Trades. An approved swap happens right away, before any waiver wire trade for the same gymnast.'
                                 : tradeMode === 'none'
                                 ? `${noTradesLockText(league.draftStyle, placeholders)}. You can still move a gymnast yourself, to fix a mistake, from the Host tab in Trades.`
                                 : 'Teams ask you for swaps with the draft pool. Approve or decline them on the Host tab in Trades.'}
