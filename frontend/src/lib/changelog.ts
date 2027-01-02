@@ -106,6 +106,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.351', date: '2027-01-02', changes: [
+        'New private league channels on Discord now go in the Fantasy Leagues 4/4 category. Channels that are already there stay where they are.'
+    ] },
     { version: 'v0.3.349', date: '2027-01-02', changes: [
         'League hosts can now post their league to Gymcord from the More menu, while it has open spots and hasn\u2019t drafted. If the post is already up, they can edit it there.'
     ] },

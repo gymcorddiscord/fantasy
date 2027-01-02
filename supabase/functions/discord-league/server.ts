@@ -11,8 +11,8 @@ type Discord = (method: string, path: string, body?: unknown) => Promise<any>;
 // Channel names can have emoji and dividers in them, like "💫｜fantasy-test". Only the words count.
 const words = (name: string) => name.normalize('NFKD').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 const TEXT = [0, 5]; // text and announcement channels
-// League channels go in this category and nowhere else. Its number counts, so "Fantasy Leagues 1/2" doesn't match.
-const CATEGORY = 'fantasy leagues 3 3';
+// New league channels go in this category and nowhere else. The total can change ("4/5"), its own number can't ("3/4").
+const CATEGORY = /^fantasy leagues 4 \d+$/;
 const wordsAndNumbers = (name: string) => name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 export async function findPlace(discord: Discord, testChannelId: string | null = null): Promise<Place> {
@@ -26,8 +26,8 @@ export async function findPlace(discord: Discord, testChannelId: string | null =
         const near = channels.filter((c) => /fantasy|test/i.test(words(c.name))).map((c) => `${c.name} (type ${c.type}, ${c.id})`);
         throw new Error(`Found ${test.length} channels named fantasy-test, not 1. Out of ${channels.length}, close ones: ${near.join('; ') || 'none'}`);
     }
-    const category = channels.filter((c) => c.type === 4 && wordsAndNumbers(c.name) === CATEGORY);
-    if (category.length !== 1) console.warn(`Found ${category.length} categories named ${CATEGORY}. Categories: ${channels.filter((c) => c.type === 4).map((c) => c.name).join('; ')}`);
+    const category = channels.filter((c) => c.type === 4 && CATEGORY.test(wordsAndNumbers(c.name)));
+    if (category.length !== 1) console.warn(`Found ${category.length} categories named Fantasy Leagues 4. Categories: ${channels.filter((c) => c.type === 4).map((c) => c.name).join('; ')}`);
     return { guildId, testChannelId: test[0].id, categoryId: category.length === 1 ? category[0].id : null };
 }
 
