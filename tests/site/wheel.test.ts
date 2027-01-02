@@ -124,7 +124,6 @@ test('a host picks a wheel when creating the league, and can change it until the
     await shot(page, 'wheel-gymnast');
     await wizard.getByRole('radio', { name: 'Spin for a school, then pick a gymnast' }).click();
     await expect(leaves).toHaveCount(0);
-    await expect(wizard.getByText('It starts with only Division I in the draft pool')).toBeVisible();
     expect(await problems(page, 'Choosing a wheel')).toEqual([]);
     await shot(page, 'wheel');
     await next(wizard);

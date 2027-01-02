@@ -3,7 +3,7 @@ import { api, type Gymnast, type League } from './api';
 import { byConference } from './conferences';
 import { inPool, inSchools, schoolmate, schoolsLabel, schoolsShort, type PoolLimit } from './draftPool';
 import { teamForPick, type DraftState } from './liveDraft';
-import { KINDS, useThemeFacts, type ThemeFacts } from './kinds';
+import { KINDS, needsFacts, useThemeFacts, type ThemeFacts } from './kinds';
 import { useRefresh } from './refresh';
 import { fetchSchoolSpots, sameSchoolNow, schoolFit, type SchoolSpot } from './sameSchool';
 import { supabase } from './supabase';
@@ -51,10 +51,26 @@ export const joinTheme = (p: ThemeParts): string | undefined => [...p.schools, .
 
 const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
-/** "SEC seniors", "Injured freshmen", "Senior transfers", "Big Ten and SEC". */
+/** "From Texas or Ohio", "cat or dog mascots": any of these is enough. */
+function extraNames(kinds: string[]): string[] {
+    const of = (start: string) => kinds.filter((k) => k.startsWith(start)).map((k) => k.slice(start.length));
+    const or = (names: string[]) => (names.length < 3 ? names.join(' or ') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`);
+    const [homes, mascots] = [of('home:'), of('mascot:')];
+    return [homes.length > 0 && `from ${or(homes)}`, kinds.includes('stayed_home') && 'stayed in-state for college', mascots.length > 0 && `${or(mascots)} mascots`, kinds.includes('same_initials') && 'same first and last initial'].filter((x): x is string => Boolean(x));
+}
+
+/** "SEC seniors", "Injured freshmen", "Senior transfers", "Big Ten and SEC", "Seniors from Texas", "SEC, cat mascots". */
 export function themeName(theme: string | undefined): string {
     const p = themeParts(theme);
     if (p.only) return 'Host’s picks';
+    const extra = extraNames(p.kinds);
+    if (extra.length > 0) {
+        const rest = joinTheme({ ...p, kinds: p.kinds.filter((k) => extraNames([k]).length === 0) });
+        const [first, ...others] = extra;
+        const start = !rest ? first.replace(/^./, (c) => c.toUpperCase()) : `${themeName(rest)}${first.startsWith('from ') ? ' ' : ', '}${first}`;
+        const whole = [start, ...others].join(', ');
+        return whole.length <= NAME_MAX ? whole : `${whole.slice(0, NAME_MAX - 1).trimEnd()}…`;
+    }
     if (p.schools.length + p.kinds.length === 0) return ANYONE;
     const has = (k: string) => p.kinds.includes(k);
     const years = p.kinds.filter((k) => k === 'freshmen' || k.startsWith('class:'));
@@ -86,7 +102,9 @@ export function themeTest(theme: string | undefined, facts: ThemeFacts | null): 
     const only = p.only && new Set(p.only);
     const years = p.kinds.flatMap((k) => (k === 'freshmen' ? 'FR' : k.startsWith('class:') ? k.slice(6) : []));
     const events = p.kinds.flatMap((k) => (k.startsWith('events:') ? Number(k.slice(7)) : []));
-    const known = (['transfers', 'abroad', 'elite'] as const).filter((k) => p.kinds.includes(k));
+    // Any of the states is enough, and so is any of the mascots. Everything else has to fit too.
+    const known = ['home:', 'mascot:'].map((start) => p.kinds.filter((k) => k.startsWith(start))).filter((any) => any.length > 0);
+    known.push(...['transfers', 'abroad', 'elite', 'stayed_home', 'same_initials'].filter((k) => p.kinds.includes(k)).map((k) => [k]));
     const injured = p.kinds.includes('injured');
     return (g) =>
         (!only || only.has(g.id)) &&
@@ -94,7 +112,7 @@ export function themeTest(theme: string | undefined, facts: ThemeFacts | null): 
         (years.length === 0 || years.includes((g.classYear ?? '').toUpperCase().replace(/^R-/, ''))) &&
         (events.length === 0 || events.includes([g.eventAverages.vault, g.eventAverages.bars, g.eventAverages.beam, g.eventAverages.floor].filter((x) => x !== null).length)) &&
         (!injured || g.injuryStatus !== 'healthy') &&
-        known.every((k) => facts?.[k].has(g.id));
+        known.every((any) => any.some((k) => facts?.[k]?.has(g.id)));
 }
 
 export { useThemeFacts };
@@ -108,7 +126,7 @@ export function countTheme(theme: string | undefined, pool: Gymnast[], facts: Th
     const who = theme ? pool.filter(themeTest(theme, facts)) : pool;
     return { gymnasts: who.length, schools: new Set(who.map((g) => g.team.id)).size };
 }
-const waits = (theme: string | undefined, facts: ThemeFacts | null) => !facts && /(^|\+)(transfers|abroad|elite)(\+|$)/.test(theme ?? '');
+const waits = (theme: string | undefined, facts: ThemeFacts | null) => !facts && needsFacts(themeParts(theme).kinds);
 
 /** One row for each round, whatever the number of rounds was when the host picked them. */
 export const fitRounds = (rounds: Round[], size: number): Round[] => Array.from({ length: size }, (_, i) => rounds[i] ?? {});
@@ -151,7 +169,8 @@ export function fillRounds(rounds: Round[], pool: Gymnast[], facts: ThemeFacts |
     const conferences = [...new Set(pool.map((g) => g.team.conference))].filter((c): c is string => Boolean(c) && c !== 'Independent').sort(byConference).map((c) => `conference:${c}`);
     const kinds = KINDS.map((k) => k.value).filter((k) => k !== 'injured');
     const schools = schoolsOf(pool).map((t) => `school:${t.shortName}`);
-    const main = mixed([...kinds, ...conferences].filter(good));
+    // Division I is most of any draft pool, so it's hardly a theme.
+    const main = mixed([...kinds, ...conferences, 'division:II', 'division:III'].filter(good));
     const open = rounds.filter((r) => !r.t).length;
     const themes = main.length >= open ? main : [...main, ...mixed(schools.filter(good))];
     let i = 0;

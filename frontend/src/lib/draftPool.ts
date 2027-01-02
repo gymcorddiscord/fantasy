@@ -1,7 +1,7 @@
 import type { HiddenStats } from './hardMode';
 import { useEffect, useState } from 'react';
 import { api, AVERAGES_SEASON, type Gymnast } from './api';
-import { factsReady, isKind, kindName, kindsInOrder } from './kinds';
+import { factsReady, isKind, kindName, kindsInOrder, kindsWords as eachWords, hasExtras, whoAre } from './kinds';
 import { byConference } from './conferences';
 import type { LeagueFormat } from './groups';
 import { EVENTS } from './lineups';
@@ -111,21 +111,20 @@ const people = (p: LimitParts, noun: string) => (needsBoth(p) ? `${p.schools.len
 
 const listed = (names: string[], and = 'and') => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`);
 /** In the middle of a sentence: "freshmen and sophomores", "5th years and transfers". Always every one of them. */
-const kindsWords = (kinds: string[]) => listed(kinds.map((k) => (k === 'abroad' ? 'international gymnasts' : kindName(k).toLowerCase())));
+const kindsWords = (kinds: string[]) => listed(eachWords(kinds));
 /** When there are both, so nobody has to guess what the two do together: "SEC or Utah gymnasts who are freshmen or transfers". */
 export function bothWords(schools: string[], kinds: string[]): string {
     const who = schools.length > 3 ? `Gymnasts from ${schoolsShort(schools)}` : `${listed(schools.map(schoolName), 'or')} gymnasts`;
     return `${who} ${whoAre(kinds)}`;
 }
-const whoAre = (kinds: string[]) => `who are ${listed(kinds.map((k) => kindName(k).toLowerCase()), 'or')}`;
 /** Both for a button: "SEC freshmen", "SEC: freshmen and transfers", or "8 schools: 3 types" when they're only counted. */
 export function categoriesLabel(schools: string[], kinds: string[]): string {
     if (kinds.length === 0) return schoolsShort(schools);
     const types = kindsLabel(kinds);
     return schools.length === 0 ? types : `${schoolsShort(schools)}${kinds.length === 1 ? ' ' : ': '}${types[0].toLowerCase()}${types.slice(1)}`;
 }
-/** For a button or a line in a form: "Freshmen and sophomores", or "3 types" when they don't fit. */
-export const kindsLabel = (kinds: string[]) => (kinds.length > 2 ? `${kinds.length} types` : kindsWords(kinds).replace(/^./, (c) => c.toUpperCase()));
+/** For a button or a line in a form: "Freshmen and sophomores", "From Texas, Cat mascots", or "3 types" when they don't fit. */
+export const kindsLabel = (kinds: string[]) => (kinds.length > 2 ? `${kinds.length} types` : hasExtras(kinds) ? kinds.map(kindName).join(', ') : kindsWords(kinds).replace(/^./, (c) => c.toUpperCase()));
 
 /** Who a wheel leaves out. Freshmen can't have sat out, and saying so would be odd when they're the only ones in the pool. */
 const leftOut = (p: LimitParts) => (p.freshmen ? 'injured gymnasts' : `injured gymnasts and anyone who sat out ${AVERAGES_SEASON}`);

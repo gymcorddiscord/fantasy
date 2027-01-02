@@ -444,6 +444,8 @@ li > input[type='text'].dl-rank.dl-rank--edit { position: relative; z-index: 1; 
 .pl__part { display: flex; flex-direction: column; width: 100%; }
 .pl__part > :not(.ls-check) { box-sizing: border-box; padding-left: 28px; }
 .pl__part > .ls-fine { margin-top: 10px; }
+.pl__divs { padding-bottom: 8px; }
+.pl__divs .ls-check.ls-check.ls-check { color: var(--text-primary); } /* the last one on is locked, not unavailable */
 .pl__also { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border-subtle); }
 .pl__part:has(> .pl__menu .pl__opts) { scroll-margin-bottom: 96px; }
 .pl__menu { width: 100%; max-width: 368px; scroll-margin-bottom: 96px; }

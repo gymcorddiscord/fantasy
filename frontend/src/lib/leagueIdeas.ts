@@ -30,7 +30,7 @@ function schoolWords(schools: string[]): string {
 }
 
 /** The types the same way: "Freshmen", "5th Years + Transfers", or '' when there are too many to name. */
-const typeWords = (kinds: string[]) => (kinds.length > 2 ? '' : kinds.map((k) => kindName(k).replace(/(^| )[a-z]/g, (c) => c.toUpperCase())).join(' + '));
+const typeWords = (kinds: string[]) => (kinds.length > 2 ? '' : kinds.map((k) => kindName(k).replace(/^From /, '').replace('Stayed in-state for college', 'Homegrown').replace(/(^| )[a-z]/g, (c) => c.toUpperCase())).join(' + '));
 
 /**
  * Names for a new league. The first says what kind of draft it has: "Themed Wheelie", or "Themed Wheelie 2" when that's taken.

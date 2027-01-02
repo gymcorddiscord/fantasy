@@ -5,6 +5,7 @@ import { byConference, lineAbove } from '../lib/conferences';
 import { conferencesOf, inSchools, schoolName, schoolsOf } from '../lib/draftPool';
 import { checkRounds, countTheme, fillRounds, fitRounds, joinTheme, KINDS, NAME_MAX, roundName, themeName, themeParts, type Round, type RoundCheck, type ThemeFacts } from '../lib/roundThemes';
 import { useDragToReorder } from '../lib/useDragToReorder';
+import { needsFacts, THEME_KINDS } from '../lib/kinds';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import type { Wheel } from '../lib/wheel';
 import { FullScreen, PickPage, useCloseMenu, type PickOption } from './PickPage';
@@ -230,7 +231,7 @@ function Picker({ title, round, check, wheel, teams, pool, facts, onChange, back
                         search: `Search ${schools.length} schools`,
                         options: schools.map((t) => ({ ...option(`school:${t.shortName}`, t.conference ?? undefined), slug: t.slug, fullName: t.name, within: within(`school:${t.shortName}`, t.conference) }))
                     },
-                    { title: 'Types of gymnasts', tab: 'Type', options: KINDS.map((k) => ({ ...k, note: facts || !(k.value in NEEDS_FACTS) ? (counted.get(k.value) ?? 0).toLocaleString('en-US') : undefined })) },
+                    ...THEME_KINDS.map((g) => ({ title: g.title, tab: 'Type', options: g.kinds.map((k) => ({ ...k, note: facts || !needsFacts([k.value]) ? (counted.get(k.value) ?? 0).toLocaleString('en-US') : undefined })) })),
                     {
                         title: 'My list',
                         tab: 'My list',
@@ -276,4 +277,3 @@ function Picker({ title, round, check, wheel, teams, pool, facts, onChange, back
     );
 }
 const KIND = Object.fromEntries(KINDS.map((k) => [k.value, true]));
-const NEEDS_FACTS = { transfers: 1, abroad: 1, elite: 1 };
