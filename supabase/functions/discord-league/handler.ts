@@ -117,7 +117,7 @@ export function makeHandler(cfg: Config) {
         const { guildId, categoryId } = await where();
         if (!categoryId) {
             place = null; // look again next time
-            throw new Problem("The bot can't find the Fantasy Leagues 3/3 category on Discord. Ask a Gymcord admin to let it in there.");
+            throw new Problem("The bot can't find the Fantasy Leagues 4/4 category on Discord. Ask a Gymcord admin to let it in there.");
         }
         botId ??= (await discord('GET', '/users/@me')).id as string;
         const channel = await discord('POST', `/guilds/${guildId}/channels`, {

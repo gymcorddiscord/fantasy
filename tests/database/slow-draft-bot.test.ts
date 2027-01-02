@@ -19,7 +19,7 @@ function discord(method: string, path: string, body: any): Response {
     if (refused) return json(refused[1], refused[0]);
     if (path === '/users/@me') return json({ id: '200' });
     if (path === '/users/@me/guilds') return json([{ id: '100' }]);
-    if (path === '/guilds/100/channels' && method === 'GET') return json([{ id: '300', type: 0, name: 'fantasy' }, { id: '400', type: 0, name: 'fantasy-test' }, { id: CATEGORY, type: 4, name: 'Fantasy Leagues 3/3' }]);
+    if (path === '/guilds/100/channels' && method === 'GET') return json([{ id: '300', type: 0, name: 'fantasy' }, { id: '400', type: 0, name: 'fantasy-test' }, { id: '499', type: 4, name: 'Fantasy Leagues 3/4' }, { id: CATEGORY, type: 4, name: 'Fantasy Leagues 4/4' }]);
     if (path === '/guilds/100/channels') {
         const id = String(900 + Object.keys(channels).length);
         channels[id] = { ...body, id };
