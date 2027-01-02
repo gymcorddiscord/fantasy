@@ -59,6 +59,7 @@ import { planSlowDraft, SlowDraftTime, SlowStartChoice, TurnTimeDropdown } from 
 import { LIVE_DRAFTS } from '../lib/liveDraft';
 import { checkPool, forWheel, inPool, PoolLimit, poolLabel, poolLimitReason, useDraftPool, teamsFitting, poolProblem } from '../lib/draftPool';
 import { HardModeField } from '../components/HardModeField';
+import { PostPicksField } from '../components/PostPicksField';
 import { PitchField } from '../components/PitchField';
 import { supabase } from '../lib/supabase';
 import { MoreOptions } from '../components/MoreOptions';
@@ -338,6 +339,7 @@ export function CreateLeague() {
         };
     }, [createLeagueOpen, hostId]);
     const [hardMode, setHardMode] = useState(false);
+    const [postPicks, setPostPicks] = useState(false);
     /** Players draft names the host adds after the league is there. */
     const [aliasPick, setAliasPick] = useState(false);
     const [spinThemes, setSpinThemes] = useState(false);
@@ -398,6 +400,7 @@ export function CreateLeague() {
     const posting = canPost && !hasPlayers;
     // Hosts who already have their players usually have a chat too. A slow draft needs the channel to tell people it's their turn.
     const isPrivate = discordOn && (slow || (canPost && (pickedChannel ?? posting)));
+    const canPostPicks = way === 'live' && isPrivate;
 
     const [tradeMode, setTradeMode] = useState<TradeChoice>('waiver');
     const [waiverStart, setWaiverStart] = useState('2');
@@ -715,6 +718,7 @@ export function CreateLeague() {
                 leagueIcon,
                 poolLimit,
                 hardMode: draftsOnSite && hardMode,
+                postPicks: canPostPicks && postPicks,
                 aliases,
                 format,
                 sideNames: format === 'versus' ? sides : null,
@@ -939,7 +943,8 @@ export function CreateLeague() {
                 hasPlayers ? 'You have all your players' : 'Looking for players',
                 !hasPlayers && (pitch.trim() || 'No pitch'),
                 !hasPlayers && `${commitment} time, ${beginners ? 'good' : 'not'} for beginners`,
-                isPrivate ? 'Private Discord channel' : 'No private Discord channel'
+                isPrivate ? 'Private Discord channel' : 'No private Discord channel',
+                canPostPicks && postPicks && 'Picks posted after every round'
             ]
         }
     ];
@@ -1577,6 +1582,7 @@ export function CreateLeague() {
                                         </span>
                                     </label>
                                 )}
+                                {canPostPicks && <PostPicksField value={postPicks} onChange={setPostPicks} />}
                             </>
                         )}
 

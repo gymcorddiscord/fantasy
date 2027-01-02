@@ -85,9 +85,9 @@ it('leaves a draft the host paused exactly as it was', async () => {
 
 it('makes the timed waivers, drafts, team removals and missed lineups wait, and nothing else', async () => {
     const { rows } = await t.db.query(`select jobname, command from cron.job where command like '%site_is_closed%' order by 1`);
-    expect(rows.map((r) => r.jobname)).toEqual(['gymcord-autodraft', 'gymcord-inactive-teams', 'gymcord-injury-drafts', 'gymcord-live-drafts', 'gymcord-missed-lineups', 'gymcord-slow-draft-turns', 'gymcord-waivers']);
-    // The slow draft one calls the bot on the internet, which these tests can't do.
-    const here = rows.filter((r) => r.jobname !== 'gymcord-slow-draft-turns');
+    expect(rows.map((r) => r.jobname)).toEqual(['gymcord-autodraft', 'gymcord-draft-rounds', 'gymcord-inactive-teams', 'gymcord-injury-drafts', 'gymcord-live-drafts', 'gymcord-missed-lineups', 'gymcord-slow-draft-turns', 'gymcord-waivers']);
+    // These call the bot on the internet, which these tests can't do.
+    const here = rows.filter((r) => !['gymcord-slow-draft-turns', 'gymcord-draft-rounds'].includes(r.jobname));
     await flip(boss, true);
     for (const { command } of here) expect((await t.db.query(command)).rows).toEqual([]);
     await flip(boss, false);

@@ -262,6 +262,7 @@ it('changes nothing for a league with one spin a round, and the undo file puts e
     await expect(file('_UNDO')).rejects.toThrow('A live draft is running');
     await t.db.query('rollback');
     await t.db.query('delete from live_drafts');
+    await t.db.query(readFileSync(new URL('../../db/migrations/20270512_draft_round_posts_UNDO.sql', import.meta.url), 'utf8')); // it came later and reads themes_own
     const now = await all();
     await file('_UNDO');
     const before = await all();

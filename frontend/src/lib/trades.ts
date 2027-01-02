@@ -346,6 +346,8 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
             return `canceled the live draft${picks ? ` and threw out ${picks === 1 ? 'its 1 pick' : `its ${picks} picks`}` : ' before anyone picked'}`;
         case 'hard_mode':
             return `turned ${to ? 'on' : 'off'} hard mode for the draft`;
+        case 'post_picks':
+            return `turned ${to ? 'on' : 'off'} posting the draft’s picks in the Discord channel`;
         case 'alias_mode':
             return to ? (from ? 'changed who matches the aliases to gymnasts' : 'turned on aliases') : 'turned off aliases';
         case 'format':

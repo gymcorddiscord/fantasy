@@ -106,6 +106,10 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.354', date: '2027-01-02', changes: [
+        'League hosts can have the bot post a live draft\u2019s picks in the league\u2019s private Discord channel. It posts after every round, includes anything people spun, and doesn\u2019t ping anyone.',
+        'It\u2019s off until the league host turns it on, when creating a league or under Draft in League settings.'
+    ] },
     { version: 'v0.3.352', date: '2027-01-02', changes: [
         'Injury trades now have their own checkbox in League settings and when you create a league. Before, you only saw it with the waiver wire on and host-approved trades off. Nothing changes for leagues that are already set up.',
         'When you turn off host-approved trades but keep the waiver wire, injury trades stay on until you turn them off too.'
