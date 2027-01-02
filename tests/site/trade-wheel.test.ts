@@ -251,7 +251,7 @@ test.describe('the setting', () => {
         expect((await db.query('select trade_mode, alias_mode, pool_limit from leagues where id = $1', [league.id])).rows[0]).toEqual({ trade_mode: 'none', alias_mode: null, pool_limit: 'freshmen' });
         await popupsClosed(page);
         await trades();
-        await dialog.getByRole('checkbox', { name: 'Waiver wire' }).click();
+        await dialog.getByRole('checkbox', { name: 'Waiver wire', exact: true }).click();
         await dialog.getByRole('radio', { name: /^Pick an alias/ }).click();
         await dialog.getByRole('button', { name: 'Save and add aliases' }).click();
         await expect(page).toHaveURL(new RegExp(`/leagues/${league.host.id}/aliases`));
