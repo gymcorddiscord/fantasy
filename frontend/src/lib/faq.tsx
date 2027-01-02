@@ -218,7 +218,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                   <>
                                       <p>
                                           Make a draft list before it starts. When your time runs out, the site picks the top gymnast left on your list. If you know you can’t be
-                                          there, turn on <strong>Autopick when my turn starts</strong> on your league’s Draft tab, or during the draft. The site then picks as soon as each of your turns starts, without waiting for your time to run out. If you miss two turns in a row, autopick turns on for you and stays on until you turn it off.
+                                          there, turn on <strong>Autopick when my turn starts</strong> on your league’s Draft tab. During the draft, you’ll find it above your draft list. On phones, it’s also in the ••• menu. The site then picks as soon as each of your turns starts, without waiting for your time to run out. If you miss two turns in a row, autopick turns on for you and stays on until you turn it off.
                                       </p>
                                       <p>
                                           If your league has its own Discord channel, the bot reminds everyone there before the draft and links to your draft list. The reminder comes 1 hour before, or 10 minutes before if the league was announced that same day.
