@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { League } from './api';
+import type { League, LeagueMembership } from './api';
+import { askDrafts } from './draftsOn';
 import { IS_TEST_SITE, lockAt, seasonFor } from './season';
 import { supabase } from './supabase';
 
@@ -59,6 +60,31 @@ export function canAnnounce(league: Pick<League, 'draftStyle' | 'autodraftStartA
 /** It's for more than one player, nobody has posted it yet, and there's still room. No limit counts as more than one. */
 export const needsPost = (league: Pick<League, 'maxTeams'>, post: LeagueDiscord | null, teams: number): boolean =>
     league.maxTeams !== 1 && !post?.wasPosted && !post?.alreadyDrafted && (league.maxTeams == null || teams < league.maxTeams);
+
+/**
+ * For the More menu: whether the host can post this league now, or change a post that's up. Null when there's nothing to offer: it isn't
+ * theirs, it's full, for one player, or has drafted. Closing "Looking for players?" doesn't matter here. Asked again each time the menu opens.
+ */
+export function usePostOption(host: LeagueMembership | undefined, now: Date, menuOpen: boolean): 'post' | 'edit' | null {
+    const on = useDiscordPosting();
+    const [option, setOption] = useState<'post' | 'edit' | null>(null);
+    const may = on && host !== undefined && !host.full && host.league.maxTeams !== 1 && canAnnounce(host.league, now);
+    const league = host?.leagueId;
+    // A league that drafts elsewhere has drafted once its host has a roster.
+    const team = host?.league.draftStyle === 'previously_drafted' ? host.id : null;
+    useEffect(() => {
+        if (!may || host === undefined) return;
+        let gone = false;
+        // The host can start a live draft before its time, which only the draft itself knows.
+        Promise.all([fetchLeagueDiscord(host.leagueId), askDrafts([host], now), team === null ? 0 : supabase.from('roster_gymnasts').select('id', { count: 'exact', head: true }).eq('league_member_id', team).then(({ count }) => count ?? 0)])
+            .then(([post, drafts, picks]) => !gone && setOption((drafts.get(host.leagueId) ?? 'off') !== 'off' ? null : post?.isUp ? 'edit' : post?.alreadyDrafted || picks > 0 ? null : 'post'))
+            .catch(() => {});
+        return () => {
+            gone = true;
+        };
+    }, [may, league, team, menuOpen]);
+    return may ? option : null;
+}
 
 export async function fetchLeagueDiscord(leagueId: number): Promise<LeagueDiscord | null> {
     const { data, error } = await supabase.from('league_discord').select('*').eq('league_id', leagueId).maybeSingle();

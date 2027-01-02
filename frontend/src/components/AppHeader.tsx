@@ -413,6 +413,8 @@ export function AppHeader() {
                               }
                             : undefined
                     }
+                    hosting={isHost ? thisMembership : undefined}
+                    onPost={() => navigate(`/leagues/${membershipId}/info?settings=announce`)}
                     onSpecLink={isHost && predraft && thisMembership?.league.draftStyle === 'live' ? () => setSpecOn(location.pathname) : undefined}
                 />
                 {/* Out of the header, which would cover the top of it. */}

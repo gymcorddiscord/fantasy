@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarIcon, ChevronDownIcon, DownloadSimpleIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, ShareFatIcon } from 'gymcord-design-system';
+import { CalendarIcon, ChevronDownIcon, DiscordIcon, DownloadSimpleIcon, GearIcon, InfoIcon, LinkSimpleIcon, LockIcon, ShareFatIcon } from 'gymcord-design-system';
 import type { LeagueMembership } from '../lib/api';
+import { usePostOption } from '../lib/discord';
 import { MORE_MENU } from '../lib/firstRun';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
 import { now } from '../lib/season';
@@ -18,7 +19,7 @@ const DOTS_FILL =
 
 /**
  * The "More" tab at the end of the design system's league nav bar. It opens a
- * small menu: League info, Add draft to calendar (until the draft), Draft results (once an autodraft has run), Share team stats, Download roster, the league's link and the spec link (both league host only), Team settings,
+ * small menu: League info, Add draft to calendar (until the draft), Draft results (once an autodraft has run), Share team stats, Download roster, the league's link, Post to Gymcord (while it has room and hasn't drafted) and the spec link (all league host only), Team settings,
  * then under a line League settings (league host only) and Admin for admins. Gymnast stats is linked in the footer
  * instead (Footer.tsx). The design system's tab list is fixed, and the
  * stable site builds from the same design system, so this tab is rendered into
@@ -37,6 +38,8 @@ export function LeagueNavExtras({
     onShare,
     onDownloadRoster,
     onCopyInvite,
+    hosting,
+    onPost,
     onSpecLink,
     onAdmin
 }: {
@@ -59,6 +62,10 @@ export function LeagueNavExtras({
     /** Left out along with onShare. */
     onDownloadRoster?: () => void;
     onCopyInvite?: () => void;
+    /** Your place in this league, if you host it. */
+    hosting?: LeagueMembership;
+    /** Opens the league's Discord post. */
+    onPost: () => void;
     /** Only for the league's host, until a live or slow draft is over. */
     onSpecLink?: () => void;
     onAdmin?: () => void;
@@ -69,6 +76,7 @@ export function LeagueNavExtras({
     const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
     const btnRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    const post = usePostOption(hosting, now(), open);
 
     useEffect(() => {
         let raf = 0;
@@ -192,6 +200,11 @@ export function LeagueNavExtras({
                         {onCopyInvite && (
                             <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onCopyInvite)}>
                                 <LinkSimpleIcon size={18} /> {full ? 'Copy league link' : 'Copy league invite link'}
+                            </button>
+                        )}
+                        {post && (
+                            <button type="button" role="menuitem" className="gds-dropdown__item" onClick={pick(onPost)}>
+                                <DiscordIcon size={18} /> {post === 'edit' ? 'Edit Discord post' : 'Post to Gymcord'}
                             </button>
                         )}
                         {onSpecLink && (
