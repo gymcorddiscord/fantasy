@@ -57,4 +57,40 @@ test.describe('the gear on the Trades page', () => {
             await expect(gear(page)).toHaveCount(0);
         }
     });
+
+    test('host-approved trades say they include injury trades, and when those open', async ({ visit, db }) => {
+        const note = /^Includes injury trades/;
+        const open = async (settings: object) => {
+            const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', manual_injury_trades: true, any_reason_swaps: true, ...settings });
+            const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
+            await gear(page).click();
+            const settingsBox = page.getByRole('dialog', { name: 'League settings' });
+            await expect(settingsBox.getByText('House rules')).toBeVisible();
+            return { page, box: settingsBox };
+        };
+        const { page, box } = await open({});
+        await expect(box.getByText(note)).toHaveText('Includes injury trades, which open right after the draft. Trades for any other reason open when Week 1 locks.');
+        // Inactive teams sit right under the trade choices, above the waiver settings.
+        const y = async (text: string) => (await box.getByText(text, { exact: true }).boundingBox())!.y;
+        expect(await y('Inactive teams')).toBeGreaterThan(await y('No trades'));
+        expect(await y('Inactive teams')).toBeLessThan(await y('Waivers run'));
+        await fitsAcross(page);
+        if (process.env.SHOTS) await page.waitForTimeout(600);
+        await shot(page, 'injury-note');
+        await box.getByRole('checkbox', { name: /^Host-approved trades/ }).uncheck();
+        await expect(box.getByText(note)).toHaveCount(0);
+        await expect(box.getByText('Let teams ask you for an injury swap outside of waivers.')).toBeVisible();
+
+        const elsewhere = await open({ draft_style: 'previously_drafted' });
+        await expect(elsewhere.box.getByText(note)).toHaveText('Includes injury trades. They all open when Week 1 locks.');
+        const filled = await open({ draft_style: 'previously_drafted', placeholders: true });
+        await expect(filled.box.getByText(note)).toHaveText('Includes injury trades. Trades for any other reason open when Week 1 locks.');
+    });
+});
+
+test('once Week 1 has locked, every trade is open, so the settings only say injuries are included', async ({ visit, db }) => {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { trade_mode: 'no_trades', waiver_process_day: null });
+    const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
+    await gear(page).click();
+    await expect(page.getByRole('dialog', { name: 'League settings' }).getByText(/^Includes injury trades/)).toHaveText('Includes injury trades.');
 });
