@@ -163,6 +163,25 @@ const TYPES: Record<string, string> = {
     'events:4': 'all-arounders', 'events:3': '3-eventers', 'events:2': '2-eventers', 'events:1': '1-eventers',
     transfers: 'transfers', elite: 'former elites', abroad: 'international gymnasts'
 };
+const isExtra = (k: string) => /^(home:|mascot:|stayed_home$|same_initials$)/.test(k);
+const after = (kinds: string[], start: string) => kinds.filter((k) => k.startsWith(start)).map((k) => plain(k.slice(start.length), 30));
+/** Each type in the middle of a sentence, the same as kindsWords() on the site. */
+function typesWords(kinds: string[]): string[] {
+    const [homes, mascots] = [after(kinds, 'home:'), after(kinds, 'mascot:')];
+    return [
+        ...kinds.filter((k) => !isExtra(k)).map((k) => TYPES[k] ?? plain(k, 30)),
+        homes.length > 0 && `gymnasts from ${list(homes, 'or')}`,
+        kinds.includes('stayed_home') && 'gymnasts who stayed in-state for college',
+        mascots.length > 0 && `gymnasts from schools with ${list(mascots, 'or')} mascots`,
+        kinds.includes('same_initials') && 'gymnasts with the same first and last initial'
+    ].filter((x): x is string => Boolean(x));
+}
+/** After "gymnasts", the same as whoAre() on the site. */
+function whoAre(kinds: string[]): string {
+    const [homes, mascots] = [after(kinds, 'home:'), after(kinds, 'mascot:')];
+    const are = [...kinds.filter((k) => !isExtra(k)).map((k) => (TYPES[k] ?? plain(k, 30)).replace('international gymnasts', 'international')), homes.length > 0 && `from ${list(homes, 'or')}`].filter((x): x is string => Boolean(x));
+    return `who ${[are.length > 0 && `are ${list(are, 'or')}`, kinds.includes('stayed_home') && 'stayed in-state for college', mascots.length > 0 && `compete for a school with a ${list(mascots, 'or')} mascot`, kinds.includes('same_initials') && 'have the same first and last initial'].filter(Boolean).join(', or ')}`;
+}
 
 /** Who can be drafted, and what every team needs. Names up to `most` single schools. */
 function poolText(league: LeagueState['league'], most: number): string {
@@ -173,10 +192,11 @@ function poolText(league: LeagueState['league'], most: number): string {
     const picked = parts.filter((x) => x.startsWith('school:')).map((x) => plain(x.slice(7), 60));
     schools.push(...(picked.length > most ? [...picked.slice(0, most), `${picked.length - most} other schools`] : picked));
     // 'any:class:5TH,transfers' is everyone who's at least one of those.
-    const types = parts.includes('freshmen') ? ['freshmen'] : (parts.find((x) => x.startsWith('any:'))?.slice(4).split(',') ?? []).map((k) => TYPES[k] ?? plain(k, 30));
+    const kinds = parts.includes('freshmen') ? ['freshmen'] : (parts.find((x) => x.startsWith('any:'))?.slice(4).split(',') ?? []);
+    const types = typesWords(kinds);
     // "SEC freshmen and transfers" could be read as every transfer, so schools with several types get a sentence.
-    const both = schools.length > 0 && types.length > 1;
-    const who = both ? `only ${schools.length > 3 ? `gymnasts from ${list(schools)}` : `${list(schools, 'or')} gymnasts`} who are ${list(types, 'or').replace('international gymnasts', 'international')}` : [list(schools), list(types)].filter(Boolean).join(' ');
+    const both = schools.length > 0 && kinds.length > 1;
+    const who = both ? `only ${schools.length > 3 ? `gymnasts from ${list(schools)}` : `${list(schools, 'or')} gymnasts`} ${whoAre(kinds)}` : [list(schools), list(types)].filter(Boolean).join(' ');
     const listed = parts.find((x) => x.startsWith('only:'))?.split(',').length;
     const pool = [listed && `The host's own list of ${listed} gymnasts.`, who && `${who[0].toUpperCase()}${who.slice(1)}${both ? '' : ' only'}.`, parts.includes('one_per_school') && 'One gymnast per school on each team.', parts.includes('leftovers') && 'Leftover league: players can only draft from gymnasts they don\'t already have in other Gymcord Fantasy teams.'].filter(Boolean).join(' ');
     const every = list((league.every_team ?? []).map((k) => KIND[k] ?? plain(k, 30)));

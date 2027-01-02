@@ -89,8 +89,11 @@ it('can be undone, but not while a league uses it', async () => {
     await expect(run(read('20270503_pool_kinds_UNDO'))).rejects.toThrow('several types');
     await run('rollback');
     await run("delete from leagues where pool_limit like '%any:%'");
+    // The types added later come off first.
+    await run(read('20270514_more_themes_UNDO'));
     await run(read('20270503_pool_kinds_UNDO'));
     await expect(addLeague(t.db, host, { draft_style: 'autodraft', pool_limit: LIMIT, roster_size: 5 })).rejects.toThrow('Pick a conference');
     await run(read('20270503_pool_kinds'));
+    await run(read('20270514_more_themes'));
     expect(await defs()).toBe(now);
 });

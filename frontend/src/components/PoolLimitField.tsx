@@ -25,6 +25,7 @@ export function PoolLimitField({
     onPending,
     aliases,
     each,
+    byDivision,
     children
 }: {
     value: PoolLimit;
@@ -42,6 +43,8 @@ export function PoolLimitField({
     aliases?: { on: boolean; /** Why they can't be chosen here. */ blocked?: string | false; set: (on: boolean) => void; more: ReactNode };
     /** For a draft on this site: every team drafts one of each kind. */
     each?: { on: boolean; /** Why it can't be chosen here. */ blocked?: string | null; /** What stops the host from saving. */ alert?: string; set: (on: boolean) => void; /** Under it once it's on. */ more: ReactNode };
+    /** A wheelie league: it starts with Division I, and the host can turn on the other two right under Anyone. */
+    byDivision?: boolean;
     /** More lines like these. */
     children?: ReactNode;
 }) {
@@ -59,7 +62,9 @@ export function PoolLimitField({
     if (p.only?.size) kept.current.only = p.only;
     // Choosing this opens the page of categories. Back out of it with nothing picked and it's anyone again.
     const [picking, setPicking] = useState(false);
-    const byCategory = !aliases?.on && !p.only && (certain || picking);
+    // In a wheelie league, whole divisions are ticked under Anyone.
+    const divisions = byDivision && !p.only && !picking && p.kinds.length === 0 && p.schools.every((x) => DIVISIONS.includes(x)) ? (p.schools.length === 0 ? DIVISIONS : p.schools) : null;
+    const byCategory = !aliases?.on && !p.only && !divisions && (certain || picking);
     const categoryBox = useRef<HTMLInputElement>(null);
     const set = (change: Partial<LimitParts>) => onChange(joinParts({ ...p, ...change }));
     function choose(change: Partial<LimitParts>, categories = false) {
@@ -84,7 +89,7 @@ export function PoolLimitField({
     );
     const whose = p.schools.length > 0 || p.only !== null;
     const who = whose || p.kinds.length > 0 || p.leftovers;
-    const chosen = p.only ? `Your list of ${p.only.size}${p.kinds.length > 0 ? `, ${kindsLabel(p.kinds).toLowerCase()}` : ''}` : certain ? (p.freshmen && p.schools.length === 0 && !p.leftovers ? 'Freshmen only' : categoriesLabel(p.schools, p.kinds)) : byCategory ? 'Nothing picked yet' : null;
+    const chosen = divisions?.length === 2 ? `Divisions ${divisions.map((d) => d.slice(9)).join(' and ')}` : p.only ? `Your list of ${p.only.size}${p.kinds.length > 0 ? `, ${kindsLabel(p.kinds).replace(/^./, (c) => c.toLowerCase())}` : ''}` : certain ? (p.freshmen && p.schools.length === 0 && !p.leftovers ? 'Freshmen only' : categoriesLabel(p.schools, p.kinds)) : byCategory ? 'Nothing picked yet' : null;
     const answer = [chosen, p.leftovers && (chosen ? 'leftover league' : 'Leftover league')].filter(Boolean).join(', ') || 'Anyone';
     // A team can have one per school or one of each, not both, so choosing one lets go of the other.
     const limit = p.onePerSchool ? 'One per school' : each?.on ? 'One of each' : null;
@@ -102,7 +107,7 @@ export function PoolLimitField({
             <div className="who">
                 <MoreOptions
                     title="Gymnasts"
-                    hint={aliases?.on || who || pasting || byCategory ? undefined : 'Schools, freshmen, transfers and more'}
+                    hint={divisions?.join() === DIVISIONS[0] && !aliases?.on && !p.leftovers ? 'You can add Divisions II and III' : aliases?.on || who || pasting || byCategory ? undefined : 'Schools, freshmen, transfers and more'}
                     current={aliases?.on ? 'Aliases' : pasting ? 'Names not added yet' : empty ? 'No names yet' : answer}
                     alert={pasting || (short && who)}
                     // Coming back to it with too few gymnasts: what to do about it is inside.
@@ -114,7 +119,10 @@ export function PoolLimitField({
                     }}
                 >
                     <div className="pool-limit pl" role="radiogroup" aria-label="Gymnasts">
-                        <Radio name="who" label="Anyone" on={!aliases?.on && !byCategory && !p.only} onChange={() => choose({})} />
+                        <div className="pl__part">
+                            <Radio name="who" label={byDivision ? 'Anyone in these divisions' : 'Anyone'} on={!aliases?.on && !byCategory && !p.only} onChange={() => choose(byDivision ? { schools: [DIVISIONS[0]] } : {})} />
+                            {divisions && !aliases?.on && <Divisions on={divisions} everyone={everyone} onChange={(schools) => set({ schools })} />}
+                        </div>
                         <CategoriesMenu
                             tick={
                                 <Radio
@@ -197,6 +205,28 @@ export function PoolLimitField({
             </div>
             <AskForMore />
         </>
+    );
+}
+
+const DIVISIONS = ['division:I', 'division:II', 'division:III'];
+/** Which divisions are in the draft pool. One always stays on, and all three is the same as no limit. */
+function Divisions({ on, everyone, onChange }: { on: string[]; everyone: Gymnast[] | null; onChange: (schools: string[]) => void }) {
+    return (
+        <div className="pl__divs" role="group" aria-label="Divisions">
+            {DIVISIONS.map((d) => {
+                const ticked = on.includes(d);
+                const next = DIVISIONS.filter((x) => (x === d ? !ticked : on.includes(x)));
+                return (
+                    <label className="ls-check" key={d}>
+                        <input type="checkbox" checked={ticked} disabled={ticked && on.length === 1} onChange={() => onChange(next.length === DIVISIONS.length ? [] : next)} />
+                        <span>
+                            {schoolName(d)}
+                            {everyone && <small>{everyone.filter((g) => inSchools(g, d)).length.toLocaleString('en-US')} gymnasts{ticked && on.length === 1 && '. At least one division stays on.'}</small>}
+                        </span>
+                    </label>
+                );
+            })}
+        </div>
     );
 }
 

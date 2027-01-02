@@ -165,7 +165,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                     a: (
                         <>
                             <p>
-                                Every round of the draft has its own theme, like Big Ten seniors or transfers, and everyone gets a gymnast who fits it. The league host picks a theme for each round when creating a league, and can change them or their order in League settings until the draft starts. Themes only use gymnasts from your league’s draft pool.
+                                Every round of the draft has its own theme, like Big Ten seniors, gymnasts from Texas or schools with cat mascots, and everyone gets a gymnast who fits it. The league host picks a theme for each round when creating a league, and can change them or their order in League settings until the draft starts. Themes only use gymnasts from your league’s draft pool.
                             </p>
                             {LIVE_DRAFTS && (
                                 <p>
@@ -612,7 +612,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>
                                 After the draft, teams can change through a waiver wire, host-approved trades, both, or not at all. With only the waiver wire, you can also allow injury trades. If you use waivers, you pick the day they run, Monday to Thursday Eastern time, and the week they start.
                             </p>
-                            <p>You can also limit the draft: the types of gymnasts you pick, like freshmen or transfers, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you pick 5th years and transfers, players can draft both. If you add the SEC, players can only draft the ones on SEC teams. If you have your own list of gymnasts, paste their names.</p>
+                            <p>You can also limit the draft: the types of gymnasts you pick, like freshmen, transfers or gymnasts from Texas, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you pick 5th years and transfers, players can draft both. If you add the SEC, players can only draft the ones on SEC teams. If you have your own list of gymnasts, paste their names.</p>
                             <p>The name and theme are filled in from the rules you picked, and you can change both. If you still need players, you can write a pitch that says why people should join. It goes in your Discord post.</p>
                             <p>In a leftover league, nobody can draft or add a gymnast who’s on one of their other teams, so everyone has their own draft pool. If you add her to another team later, you keep her on both.</p>
                             <p>If you also drafted on another site or in a spreadsheet, you can paste those gymnasts on the Draft tab to hide them from your own draft pool. You can change that list until the draft starts. Other players can’t see it, and the site can’t check it. It’s only for the draft, so you can still add those gymnasts to your team later. If your league changes and your list would leave you too few to pick from, the draft goes ahead without it.</p>

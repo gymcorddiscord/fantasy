@@ -106,6 +106,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.360', date: '2027-01-02', changes: [
+        'Twelve new themes: gymnasts from California, Texas, Florida, Ohio, Pennsylvania or Canada, gymnasts who stayed in-state for college, gymnasts from schools with cat, bird, bear or dog mascots, and gymnasts with the same first and last initial.',
+        'Hosts can put them on a theme wheel, use them for theme rounds, or make a draft pool out of them.',
+        'Wheelie leagues still have only Division I in the draft pool at first. Hosts can now add Divisions II and III under \u201cWho can be drafted?\u201d'
+    ] },
     { version: 'v0.3.358', date: '2027-01-02', designFixes: [
         'The bot\u2019s slow draft messages were missing a period after the draft room link.'
     ] },

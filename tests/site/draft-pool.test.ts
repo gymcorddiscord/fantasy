@@ -227,9 +227,8 @@ test('a host picks schools, and players can see which', async ({ visit, db }, in
     await expect(s.getByRole('radio', { name: /^Only certain gymnasts/ })).not.toBeChecked();
     await s.getByRole('radio', { name: /^Only certain gymnasts/ }).check();
     const search = schools.getByRole('searchbox');
-    // Types first, with nothing to search for.
-    await expect(schools.getByRole('checkbox')).toHaveCount(12);
-    await expect(search).toHaveCount(0);
+    // Types first.
+    await expect(schools.getByRole('checkbox')).toHaveCount(24);
     await schools.getByRole('tab', { name: 'School' }).click();
     await expect(search).toHaveAttribute('placeholder', 'Search 10 schools');
     await search.fill('amb');

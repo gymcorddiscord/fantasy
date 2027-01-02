@@ -211,6 +211,7 @@ it('undo puts every rule back as it was, and stops while a league uses it', asyn
     // These came later and changed some of the same rules, so they're undone first.
     const later = async (name: string, back: string) => t.db.query(readFileSync(new URL(`../../db/migrations/${name}${back}.sql`, import.meta.url), 'utf8'));
     const all = await rules();
+    await later('20270514_more_themes', '_UNDO');
     await later('20270512_draft_round_posts', '_UNDO');
     await later('20270511_keep_who_you_spin', '_UNDO');
     await later('20270509_injury_requests', '_UNDO');
@@ -263,5 +264,6 @@ it('undo puts every rule back as it was, and stops while a league uses it', asyn
     await later('20270509_injury_requests', '');
     await later('20270511_keep_who_you_spin', '');
     await later('20270512_draft_round_posts', '');
+    await later('20270514_more_themes', '');
     expect(await rules()).toEqual(all);
 });

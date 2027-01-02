@@ -1171,7 +1171,6 @@ export function CreateLeague() {
                                     <Text tone="secondary">
                                         {draftWheel === 'school' && `You can pick anyone left at the school, even if she\u2019s injured or sat out ${AVERAGES_SEASON}. `}
                                         This is a wheelie draft.
-                                        {pickedPool === undefined && ' It starts with only Division I in the draft pool, and you can choose others on the next page.'}
                                     </Text>
                                 )}
                                 {pickOrder}
@@ -1181,7 +1180,7 @@ export function CreateLeague() {
 
                         {page === 'pool' && !draftsOnSite && <Text tone="secondary">Like freshmen only, or one per school. Teams can only add gymnasts who fit.</Text>}
                         {page === 'pool' && (
-                            <PoolLimitField onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} onPending={setPasting} aliases={draftsOnSite ? { on: aliases, blocked: (draftWheel || themesSpun) && 'Doesn’t work with a wheel', set: setAliasPick, more: `You’ll add the aliases after you create the league.${hardMode ? ' Hard mode is off, because aliases already hide who everyone is.' : ''}` } : undefined} each={draftsOnSite ? { on: themeWay === 'each' && !themesSpun, blocked: draftWheel ? NOT_WITH_WHEEL : byTheme ? NOT_WITH_THEMES : null, alert: themeWay === 'each' && !themesSpun && noneOfEach ? 'Change this' : undefined, set: (on) => setThemeWay(on ? 'each' : 'none'), more: <p className="cl-deadline">You’ll pick the kinds on the next page.</p> } : undefined}>
+                            <PoolLimitField byDivision={wheelie} onOpen={() => setLimiting(true)} value={poolLimit} onChange={setPoolLimit} everyone={everyone} check={poolCheck} onPending={setPasting} aliases={draftsOnSite ? { on: aliases, blocked: (draftWheel || themesSpun) && 'Doesn’t work with a wheel', set: setAliasPick, more: `You’ll add the aliases after you create the league.${hardMode ? ' Hard mode is off, because aliases already hide who everyone is.' : ''}` } : undefined} each={draftsOnSite ? { on: themeWay === 'each' && !themesSpun, blocked: draftWheel ? NOT_WITH_WHEEL : byTheme ? NOT_WITH_THEMES : null, alert: themeWay === 'each' && !themesSpun && noneOfEach ? 'Change this' : undefined, set: (on) => setThemeWay(on ? 'each' : 'none'), more: <p className="cl-deadline">You’ll pick the kinds on the next page.</p> } : undefined}>
                                 {draftsOnSite && (
                                     <DraftThemesField
                                         value={themeWay}
