@@ -85,10 +85,20 @@ export const LEAGUE_ICON_COMPONENTS: Record<LeagueIcon, (props: IconProps) => JS
     lightning: drawn('lightning'),
     heart: drawn('heart'),
     rainbow: drawn('rainbow'),
-    gem: drawn('gem')
+    gem: drawn('gem'),
+    'ferris-wheel': drawn('ferris-wheel'),
+    'boxing-glove': drawn('boxing-glove'),
+    detective: drawn('detective'),
+    'map-pin': drawn('map-pin'),
+    checklist: drawn('checklist'),
+    pennant: drawn('pennant'),
+    cat: drawn('cat'),
+    dog: drawn('dog'),
+    'speedy-snail': drawn('speedy-snail'),
+    castle: drawn('castle')
 };
 
-/** What a host can pick from (coins, dice and yin yang aren't offered any more, but still draw), in the order the pickers show it. */
+/** What a host can pick from (coins, dice, yin yang, evergreen tree, moon and stars and student aren't offered any more, but still draw), in the order the pickers show it. */
 export const LEAGUE_ICON_GROUPS: { name: string; icons: { value: LeagueIcon; label: string }[] }[] = [
     {
         name: 'Gymnastics',
@@ -130,18 +140,21 @@ export const LEAGUE_ICON_GROUPS: { name: string; icons: { value: LeagueIcon; lab
             { value: 'unicorn', label: 'Unicorn' },
             { value: 'butterfly', label: 'Butterfly' },
             { value: 'paw-print', label: 'Paw print' },
+            { value: 'cat', label: 'Cat' },
+            { value: 'dog', label: 'Dog' },
+            { value: 'speedy-snail', label: 'Speedy snail' },
             { value: 'magic-wand', label: 'Magic wand' },
             { value: 'heart', label: 'Heart' },
-            { value: 'rainbow', label: 'Rainbow' }
+            { value: 'rainbow', label: 'Rainbow' },
+            { value: 'castle', label: 'Castle' }
         ]
     },
     {
-        name: 'Sky and seasons',
+        name: 'Places and seasons',
         icons: [
-            { value: 'moon-stars', label: 'Moon and stars' },
             { value: 'snowflake', label: 'Snowflake' },
-            { value: 'evergreen-tree', label: 'Evergreen tree' },
-            { value: 'globe', label: 'Globe' }
+            { value: 'globe', label: 'Globe' },
+            { value: 'map-pin', label: 'Map pin' }
         ]
     },
     {
@@ -153,7 +166,10 @@ export const LEAGUE_ICON_GROUPS: { name: string; icons: { value: LeagueIcon; lab
             { value: 'palette', label: 'Palette' },
             { value: 'music-notes', label: 'Music notes' },
             { value: 'hand-peace', label: 'Peace sign' },
-            { value: 'fast-forward', label: 'Fast forward' }
+            { value: 'fast-forward', label: 'Fast forward' },
+            { value: 'ferris-wheel', label: 'Ferris wheel' },
+            { value: 'boxing-glove', label: 'Boxing glove' },
+            { value: 'detective', label: 'Detective' }
         ]
     },
     {
@@ -161,8 +177,9 @@ export const LEAGUE_ICON_GROUPS: { name: string; icons: { value: LeagueIcon; lab
         icons: [
             { value: 'books', label: 'Books' },
             { value: 'exam', label: 'Exam' },
-            { value: 'student', label: 'Student' },
-            { value: 'graduation-cap', label: 'Graduation cap' }
+            { value: 'graduation-cap', label: 'Graduation cap' },
+            { value: 'pennant', label: 'Pennant' },
+            { value: 'checklist', label: 'Checklist' }
         ]
     }
 ];

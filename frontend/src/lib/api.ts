@@ -126,7 +126,17 @@ export type LeagueIcon =
     | 'perfect-10'
     | 'rainbow'
     | 'sec'
-    | 'vault';
+    | 'vault'
+    | 'ferris-wheel'
+    | 'boxing-glove'
+    | 'detective'
+    | 'map-pin'
+    | 'checklist'
+    | 'pennant'
+    | 'cat'
+    | 'dog'
+    | 'speedy-snail'
+    | 'castle';
 
 export interface League {
     id: number;
