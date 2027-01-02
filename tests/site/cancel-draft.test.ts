@@ -98,7 +98,7 @@ test('on a phone, the draft room’s buttons are in a menu with words, which sta
     // Nothing but the menu to tap by accident.
     await expect(page.locator('.ld-tools button')).toHaveCount(1);
     const pause = await draftTool(page, 'Pause draft');
-    await expect(page.getByRole('menuitem')).toHaveText(['Pause draft', 'Undo last pick', 'Mute sound', 'Get a spec link']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Pause draft', 'Undo last pick', 'Mute sound', 'Turn on autopick', 'Get a spec link']);
     // No pick to take back yet.
     await expect(page.getByRole('menuitem', { name: 'Undo last pick' })).toBeDisabled();
     await fitsAcross(page);

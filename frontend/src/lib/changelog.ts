@@ -106,6 +106,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.347', date: '2027-01-02', changes: [
+        'On phones, the \u2022\u2022\u2022 menu in a live draft can turn autopick on and off. In a gymnast wheel draft, it\u2019s called \u201cSpin for me\u201d.'
+    ] },
     { version: 'v0.3.346', date: '2027-01-02', changes: [
         'On All teams, you can open more of each list: most drafted gymnasts, top scorers, home states, and every school with its number of picks.'
     ], designFixes: [

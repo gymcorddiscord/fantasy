@@ -39,7 +39,7 @@ import { syncDiscord } from '../lib/discord';
 import { useTurnSound } from '../lib/turnSound';
 import { MOBILE_QUERY, useMediaQuery } from '../lib/useMediaQuery';
 import { POLL } from '../lib/draftPolling';
-import { autopickLabel, LANDED_MS, letGo, onWheel, practiceSpin, pressWheel, schoolsOf, TURN_MS, useSpinShow, wheelChoices, type Press, type Wheel } from '../lib/wheel';
+import { autopickDoes, autopickLabel, LANDED_MS, letGo, onWheel, practiceSpin, pressWheel, schoolsOf, TURN_MS, useSpinShow, wheelChoices, type Press, type Wheel } from '../lib/wheel';
 import { DraftListPaste } from '../components/DraftListPaste';
 import { useClubHighs } from '../lib/clubHighs';
 import { contributors, helpWanted, LEAST_SCORES, pickHelp, saveHelpWanted, TOP_AT_SCHOOL, type PickHelp } from '../lib/pickHelp';
@@ -568,7 +568,7 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     const [selected, setSelected] = useState<Gymnast | null>(null);
     const [sheet, setSheet] = useState<Gymnast | null>(null);
     /** Something that affects everyone, waiting for a second tap at the bottom of the screen. */
-    const [ask, setAsk] = useState<{ kind: 'undo' | 'cancel' } | { kind: 'clear' | 'dropPaste'; go: () => void } | null>(null);
+    const [ask, setAsk] = useState<{ kind: 'undo' | 'cancel' | 'autopick' } | { kind: 'clear' | 'dropPaste'; go: () => void } | null>(null);
     /** Working on your draft list before the draft starts. */
     const [prepping, setPrepping] = useState(false);
     /** The host's spec link pop-up. */
@@ -676,7 +676,12 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     }, [selected, taken]);
 
     // What you were asked about may be out of date once someone picks or the draft pauses. Pausing still makes sense after a pick.
-    useEffect(() => setAsk((a) => (a?.kind === 'clear' || a?.kind === 'dropPaste' ? a : null)), [n, paused]);
+    useEffect(() => setAsk((a) => (a?.kind === 'undo' || a?.kind === 'cancel' ? null : a)), [n, paused]);
+
+    // Missed turns can turn it on while you're being asked.
+    useEffect(() => {
+        if (s.autopick) setAsk((a) => (a?.kind === 'autopick' ? null : a));
+    }, [s.autopick]);
 
     // Only one thing at a time fits at the bottom of the screen.
     useEffect(() => {
@@ -1082,6 +1087,8 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
         </button>
     );
     const lastName = lastG ? `${lastG.firstName} ${lastG.lastName}` : 'The gymnast';
+    /** What autopick covers in the whole draft, not only this round: a wheel for anything else than gymnasts still needs your list. */
+    const autoWheel: Wheel | null = noList ? 'gymnast' : s.wheel || s.themesOwn ? 'school' : null;
     const askBar = ask && {
         undo: {
             title: 'Undo the last pick?',
@@ -1096,6 +1103,13 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
             no: 'Keep the draft',
             yes: n === 0 ? 'Cancel the draft' : `Throw out ${n} pick${n === 1 ? '' : 's'}`,
             go: () => void draft.cancel?.().then((ok) => ok && membership && syncDiscord(membership.leagueId))
+        },
+        autopick: {
+            title: noList ? 'Let the site spin for you?' : 'Turn on autopick?',
+            text: `${!noList && myOpenList.length === 0 ? `Your draft list is empty, so the site ${autoWheel ? 'spins and ' : ''}chooses for you` : `The site ${autopickDoes(autoWheel)}`} as soon as each of your turns starts${myTurn && !paused ? ', including this one' : ''}. You can turn this off anytime.`,
+            no: noList ? 'I’ll spin' : 'I’ll pick',
+            yes: noList ? 'Spin for me' : 'Turn it on',
+            go: () => draft.setAutopick(true)
         },
         clear: {
             title: 'Clear your draft list?',
@@ -1350,6 +1364,14 @@ function DraftRoom({ setup, draft }: { setup: Setup; draft: DraftControls | Prac
     type Tool = { label: string; /** In the menu, which has room for it. */ long?: string; title?: string; icon: ReactNode; disabled?: boolean; onSelect: () => void };
     const extras: Tool[] = [];
     if (playing) extras.push({ label: sound.on ? 'Mute sound' : 'Turn on sound', icon: <DraftIcon name={sound.on ? 'soundOn' : 'soundOff'} size={18} />, onSelect: sound.toggle });
+    // Computers show its switch beside the pool. It asks first, because on your turn the site picks seconds later.
+    if (phone && playing && !prep && (myTurn || until != null))
+        extras.push({
+            label: s.autopick ? (noList ? 'Spin for myself' : 'Turn off autopick') : noList ? 'Spin for me' : 'Turn on autopick',
+            icon: <DraftIcon name="wand" size={18} />,
+            disabled: busy,
+            onSelect: () => (s.autopick ? draft.setAutopick(false) : askFirst({ kind: 'autopick' }))
+        });
     if (isHost && membership && draft.watched !== undefined) extras.push({ label: 'Spec link', long: draft.watched ? 'Spec link' : 'Get a spec link', title: 'Let others watch', icon: <DraftIcon name="eye" size={18} />, onSelect: () => setSpecLink(true) });
     if (!isHost && draft.watched) extras.push({ label: 'Who can watch?', title: WATCHED_NOTE, icon: <DraftIcon name="eye" size={18} />, onSelect: () => toast(WATCHED_NOTE) });
     if (isHost && !prep && s.slow && s.ownSeconds !== undefined && s.finishBy != null && draft.setTurnTime) extras.push({ label: 'Time limit', long: 'Change time limit', title: 'Change the time for each pick', icon: <ClockIcon size={18} />, onSelect: () => setChangingTime(true) });

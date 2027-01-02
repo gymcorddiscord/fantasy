@@ -69,9 +69,12 @@ export const missedTurn = (wheel: Wheel | null | undefined) =>
 /** The switch for someone who'd rather not take their own turns, the same words before and during the draft. */
 export const autopickLabel = (wheel: Wheel | null | undefined) => (wheel === 'gymnast' ? 'Spin for me when my turn starts' : 'Autopick when my turn starts');
 
+/** What the site does on your turns while it's on. */
+export const autopickDoes = (wheel: Wheel | null | undefined) => (wheel === 'gymnast' ? 'spins' : wheel ? 'spins and picks from your draft list' : 'picks from your draft list');
+
 /** What that switch does. It doesn't wait for the clock, which people couldn't tell from its name. */
 export const autopickNote = (wheel: Wheel | null | undefined) =>
-    `The site ${wheel === 'gymnast' ? 'spins' : wheel ? 'spins and picks from your draft list' : 'picks from your draft list'} as soon as each of your turns starts, without waiting for your time to run out. You can turn this off anytime.`;
+    `The site ${autopickDoes(wheel)} as soon as each of your turns starts, without waiting for your time to run out. You can turn this off anytime.`;
 
 /** Holding Spin longer than this doesn't do more (ms). */
 export const HOLD_MS = 8000;
