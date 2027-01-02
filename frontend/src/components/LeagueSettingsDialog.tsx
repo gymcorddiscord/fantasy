@@ -24,6 +24,7 @@ import { RoundThemes } from './RoundThemes';
 import { checkRounds, fitRounds, savedRounds, themesBy, useThemeFacts, type Round } from '../lib/roundThemes';
 import { checkPool, forWheel, inPool, PoolLimit, poolLabel, poolLimitReason, teamsFitting, useDraftPool } from '../lib/draftPool';
 import { HardModeField } from './HardModeField';
+import { PostPicksField } from './PostPicksField';
 import { PoolLimitField } from './PoolLimitField';
 import { KindPicker } from './EveryTeamField';
 import { clashesWith, teamsWithOneEach, useKinds } from '../lib/everyTeam';
@@ -129,24 +130,27 @@ export function LeagueSettingsDialog({
     // The link to the league's Google Sheet. Null while loading, and for leagues without a draft in one.
     const [savedSheet, setSavedSheet] = useState<string | null>(null);
     const [sheetLink, setSheetLink] = useState('');
+    const [hasChannel, setHasChannel] = useState(false);
     useEffect(() => {
-        if (league.draftStyle !== 'previously_drafted') return;
+        if (league.draftStyle === 'autodraft' || league.slowDraft) return;
         let gone = false;
         fetchLeagueDiscord(league.id).then((d) => {
-            if (gone || d?.alreadyDrafted) return;
+            if (!gone) setHasChannel(Boolean(d?.channelId));
+            if (gone || d?.alreadyDrafted || league.draftStyle !== 'previously_drafted') return;
             setSavedSheet(d?.draftLink ?? '');
             setSheetLink(d?.draftLink ?? '');
         });
         return () => {
             gone = true;
         };
-    }, [league.id, league.draftStyle]);
+    }, [league.id, league.draftStyle, league.slowDraft]);
     const sheetChanged = savedSheet !== null && sheetLink.trim() !== savedSheet;
     const sheetError = sheetChanged ? sheetLinkError(sheetLink) : null;
     const [order, setOrder] = useState<LeagueTeam[]>(teams);
     const [orderDirty, setOrderDirty] = useState(false);
     const canSetDraftTime = isPreDraft(league);
     const canRandomize = canSetDraftTime;
+    const canPostPicks = canSetDraftTime && league.draftStyle === 'live' && !league.slowDraft && hasChannel;
     const [randomOrder, setRandomOrder] = useState(canRandomize && league.randomDraftOrder);
     const randomChanged = canRandomize && randomOrder !== league.randomDraftOrder;
     // Fixed once the draft starts, or once Week 1 locks for a draft held elsewhere.
@@ -158,6 +162,7 @@ export function LeagueSettingsDialog({
     const shortTeams = teams.map((t) => ({ name: t.teamName, has: rosterCounts.get(t.memberId) ?? 0 })).filter((t) => t.has < rosterSize);
     const [poolLimit, setPoolLimit] = useState<PoolLimit>(league.poolLimit);
     const [hardMode, setHardMode] = useState(league.hardMode);
+    const [postPicks, setPostPicks] = useState(league.postPicks);
     const [aliases, setAliases] = useState(league.aliasMode !== null);
     const hostPlays = teams.some((t) => t.userId === league.commissionerId);
     const [aliasesLeft, setAliasesLeft] = useState<number | null>(null);
@@ -265,12 +270,13 @@ export function LeagueSettingsDialog({
         if (byTheme && (themesSpun && !own) !== league.themesSpun) p.themes_spun = themesSpun && !own;
         if (byTheme && own !== league.themesOwn) p.themes_own = own;
         if (hardMode !== league.hardMode && !aliases) p.hard_mode = hardMode;
+        if (postPicks !== league.postPicks) p.post_picks = postPicks;
         // Not while the choice is out of sight, for example with No trades.
         if ((canSpin || league.draftStyle !== 'previously_drafted') && aliases !== (league.aliasMode !== null)) p.alias_mode = aliases ? (hostPlays ? 'site' : 'host') : '';
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         if (whenFull && !league.startWhenFull) p.start_when_full = true;
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, goesFirst, lateAdds, takesRequests, canSpin, newBy, rules, league, poolLimit, hardMode, aliases, hostPlays, draftTimeChanged, draftAt, whenFull, themesChanged, themed, byTheme, themesSpun, own, oneEach, kinds, canTheme]);
+    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, goesFirst, lateAdds, takesRequests, canSpin, newBy, rules, league, poolLimit, hardMode, postPicks, aliases, hostPlays, draftTimeChanged, draftAt, whenFull, themesChanged, themed, byTheme, themesSpun, own, oneEach, kinds, canTheme]);
 
     const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
@@ -622,6 +628,7 @@ export function LeagueSettingsDialog({
                             league.poolLimit && !aliases && <p className="ls-fine">Draft pool: {poolLabel(league.poolLimit)}. This can’t change after the draft.</p>
                         )}
                         {canSetDraftTime && !aliases && <HardModeField value={hardMode} onChange={setHardMode} />}
+                        {canPostPicks && <PostPicksField value={postPicks} onChange={setPostPicks} />}
                         {canRandomize && (
                             <div className="ls-field">
                                 <span className="ls-label">Draft order</span>

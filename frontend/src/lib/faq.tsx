@@ -223,6 +223,9 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                       <p>
                                           If your league has its own Discord channel, the bot reminds everyone there before the draft and links to your draft list. The reminder comes 1 hour before, or 10 minutes before if the league was announced that same day.
                                       </p>
+                                      <p>
+                                          The league host can also have the bot post everyone’s picks there after every round, without pinging anyone. It’s off unless the league host turns it on before the draft, in League settings on the <strong>Draft</strong> tab.
+                                      </p>
                                       <p>If nobody is in the room, the draft pauses until a player comes back and resumes it.</p>
                                   </>
                               )

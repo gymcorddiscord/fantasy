@@ -802,3 +802,100 @@ function turnWords(t: TurnState, draftUrl: string, now: number, most: number): T
         : `${t.started ? 'The slow draft is starting on Gymcord Fantasy!\n' : ''}${picks.join('\n')}${picks.length === 1 ? ' ' : '\n'}${who(t.up)}, you're up ${same ? 'again' : 'next'}.${twice} ${choose} ${time}`;
     return { content: news.trim(), allowed_mentions: { parse: [], users: t.up?.discord_id ? [t.up.discord_id] : [] } };
 }
+
+// ---- live drafts, one post per round --------------------------------------
+
+/** What live_draft_rounds_claim() in the database returns. */
+export interface RoundsState {
+    channel_id: string;
+    test: boolean;
+    /** How many rounds the draft has. */
+    total: number;
+    /** The draft just began. */
+    started: boolean;
+    done: boolean;
+    teams: number;
+    /** How many picks have been posted once this is up. */
+    n: number;
+    rounds: {
+        round: number;
+        /** It was posted before, and the league host took back a pick since. */
+        changed: boolean;
+        /** The theme everyone shares this round. */
+        theme: string | null;
+        /** A wheel picks the shared themes. */
+        spun: boolean;
+        picks: {
+            by: string | null; gymnast: string;
+            /** Never there for an alias. */
+            school: string | null;
+            /** The site picked. */
+            site: boolean;
+            wheel: Wheel | null;
+            /** The school the wheel landed on. */
+            spun: string | null;
+            /** Their own theme, where everyone spins for one. */
+            theme: string | null;
+            last_theme: boolean;
+            /** She fits the theme. If not, nobody who fits was left. */
+            fits: boolean;
+        }[];
+    }[];
+}
+
+/** Always on one line, so a name can't look like someone else's pick. */
+const oneLine = (text: string | null, max: number) => plain(text, max).replace(/\s+/g, ' ');
+
+/** "Jo: Avery Neff (Utah), spun Juniors". Plain names, not mentions: nobody gets a ping. */
+function roundLine(p: RoundsState['rounds'][number]['picks'][number]): string {
+    const gymnast = oneLine(p.gymnast, 80);
+    const school = plain(p.school, 60);
+    const theme = oneLine(p.theme, 40);
+    const spun = p.wheel === 'school' && p.spun ? plain(p.spun, 60) : null;
+    return [
+        // The spin already says her school, and so does a theme that's a school.
+        `${oneLine(p.by, 80) || 'A player'}: ${gymnast}${school && !spun && school !== theme ? ` (${school})` : ''}`,
+        ...(spun ? [`spun ${spun}`] : []),
+        ...(theme ? [p.last_theme ? `had ${theme} left${p.fits ? '' : ', but nobody fit'}` : `spun ${theme}${p.fits ? '' : ' but none were left'}`] : p.fits ? [] : ['nobody left fit the theme']),
+        ...(p.site ? ['autopick'] : [])
+    ].join(', ');
+}
+
+function roundTitle(r: RoundsState['rounds'][number], total: number): string {
+    const first = r.picks[0];
+    // If the site made the first pick, it can't tell who spun.
+    const by = r.spun && first && !first.site ? `, spun by ${oneLine(first.by, 80) || 'a player'}` : '';
+    return `**Round ${r.round} of ${total}${r.theme ? `: ${oneLine(r.theme, 90)}${by}` : ''}${r.changed ? ' (changed)' : ''}**`;
+}
+
+/** What's new in a live draft. Usually one message. More only when it doesn't fit in one, and then each starts with a new round if it can. `sent` is how many of the draft's picks are up after it. */
+export function roundMessages(s: RoundsState, draftUrl: string): (TurnMessage & { sent: number })[] {
+    const room = `[draft room](<${draftUrl}>)`;
+    const before = s.rounds.length ? (s.rounds[0].round - 1) * s.teams : s.n;
+    const parts = s.rounds.map((r) => ({ text: [roundTitle(r, s.total), ...r.picks.map(roundLine)].join('\n'), sent: r.round * s.teams }));
+    if (s.started && !s.done) parts.unshift({ text: `The live draft is starting! Make your picks in the ${room}. After each round, everyone's picks will show up here.`, sent: before });
+    if (s.done) {
+        const end = `The draft is done! See all the teams in the ${room}.`;
+        const last = parts.at(-1);
+        if (last) last.text += `\n\n${end}`;
+        else parts.push({ text: end, sent: s.n });
+    }
+    const messages: { content: string; sent: number }[] = [];
+    let now = { content: '', sent: before };
+    for (const part of parts) {
+        if (now.content && now.content.length + 2 + part.text.length > MOST_IN_A_MESSAGE) {
+            messages.push(now);
+            now = { content: '', sent: now.sent };
+        }
+        for (const [i, line] of part.text.split('\n').entries()) {
+            const next = now.content ? `${now.content}${i ? '\n' : '\n\n'}${line}` : line;
+            if (next.length > MOST_IN_A_MESSAGE) {
+                messages.push(now);
+                now = { content: line, sent: now.sent };
+            } else now.content = next;
+        }
+        now.sent = part.sent;
+    }
+    if (now.content) messages.push(now);
+    return messages.map(({ content, sent }) => ({ content, allowed_mentions: { parse: [] }, sent }));
+}

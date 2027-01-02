@@ -7,6 +7,7 @@
 //   { action: 'sync', leagueId }                                              anyone signed in, after joining or leaving
 //   { action: 'channel', leagueId }                                           league host only: a private channel without a post. A slow draft needs one
 //   { action: 'turns' }                                                       every minute while a slow draft has news: mention whoever is up
+//   { action: 'rounds' }                                                      every minute while a live draft has news: post the rounds that finished. Mentions nobody
 //   { action: 'tidy' }                                                        on a schedule: take down posts for leagues that have drafted, say who joined, pin missing rules
 //   { action: 'remind_drafts' }                                               on a schedule: drafts about to start. The database says which ones, and when
 //   { action: 'spots_left' }                                                  on a schedule: leagues with open spots minutes before their draft
@@ -15,7 +16,7 @@
 // Posts from the test site go to #fantasy-test with no ping. The live site's channel is in the discord_settings table.
 // 'sync' only copies what the database says, so calling it extra times changes nothing.
 
-import { announcement, channelName, draftReminder, fullMessage, hurryMessage, joinedMessages, lineupReminder, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type HurryNote, type LeagueState, type LineupReminder, type TurnState } from './message.ts';
+import { announcement, channelName, draftReminder, fullMessage, hurryMessage, joinedMessages, lineupReminder, roundMessages, rulesMessage, spotsMessage, turnMessage, RULES_LINE, type DraftReminder, type HurryNote, type LeagueState, type LineupReminder, type RoundsState, type TurnState } from './message.ts';
 import { checkSetup, findEmoji, findLineupRole, findPlace, NO_NAME_EMOJI, REMINDER_EMOJI, type Place } from './server.ts';
 
 export interface Config {
@@ -389,6 +390,32 @@ export function makeHandler(cfg: Config) {
         }
     }
 
+    /** Posts the rounds that finished in live drafts whose host wants that. The database marks them as posted before they're sent. */
+    async function tellRounds(): Promise<void> {
+        const due: { league_id: number }[] = (await rpc('live_draft_rounds_due', {})) ?? [];
+        // Side by side, so one league's trouble never holds up another's.
+        await Promise.all(due.slice(0, 20).map(({ league_id }) => tellRound(league_id).catch((e) => console.warn(`League ${league_id}: couldn't post its draft picks.`, String(e)))));
+    }
+
+    async function tellRound(league: number): Promise<void> {
+        const r: RoundsState | null = await rpc('live_draft_rounds_claim', { p_league: league });
+        if (!r) return;
+        let sent: number | null = null;
+        try {
+            for (const { sent: upTo, ...message } of roundMessages(r, `${cfg.siteUrl}${r.test ? 'beta/' : ''}#/league/${league}/draft`)) {
+                await discord('POST', `/channels/${r.channel_id}/messages`, message);
+                sent = upTo;
+            }
+        } catch (e) {
+            // Tried again in a minute, without the rounds that are already up.
+            await rpc('live_draft_rounds_not_said', { p_league: league, p_message: r, p_sent: sent });
+            // Someone deleted the channel. Forget it, so the schedule stops trying.
+            if (e instanceof DiscordError && e.code === 10003) await save(league, { channel_id: null, given_access: [], announced: [], rules_message_id: null, rules_text: null });
+            throw e;
+        }
+        await rpc('live_draft_rounds_said', { p_league: league, p_n: r.n });
+    }
+
     async function sync(leagueId: number, removePost = false): Promise<void> {
         // A second person joining at the same moment waits for the first run, so nobody is missed.
         for (let attempt = 0; attempt < 8; attempt++) {
@@ -495,6 +522,7 @@ export function makeHandler(cfg: Config) {
         remind_drafts: remindDrafts,
         spots_left: spotsLeft,
         turns: tellTurns,
+        rounds: tellRounds,
         remind_lineups: remindLineups
     };
 
