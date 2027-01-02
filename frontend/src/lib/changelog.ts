@@ -106,6 +106,11 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.356', date: '2027-01-02', changes: [
+        'Ten new league icons: a Ferris wheel for wheel leagues, a boxing glove for Duel and Versus and a speedy snail for slow drafts, plus a checklist, pennant, detective, map pin, castle, cat and dog.',
+        'The evergreen tree, the moon and stars and the student are gone from the list. No league was using them.',
+        'Hosts can change their league\u2019s icon in League settings.'
+    ] },
     { version: 'v0.3.355', date: '2027-01-02', changes: [
         'In your list of leagues, a shield after the league\u2019s name marks the ones you host.'
     ] },

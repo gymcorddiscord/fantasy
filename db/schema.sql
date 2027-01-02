@@ -182,12 +182,13 @@ create table if not exists public.leagues (
     waiver_process_day  text default 'wed_2359' check (waiver_process_day in ('sun_2359', 'mon_2359', 'tue_2359', 'wed_2359', 'thu_2359', 'fri_2359', 'sat_2359')),
     waiver_priority     text default 'reverse_snake' check (waiver_priority in ('reverse_snake', 'reverse_rotating', 'reverse_fixed')),
     league_icon         text not null default 'star' check (league_icon in (
-        'acc', 'bars', 'beam', 'big-12', 'big-ten', 'books', 'butterfly', 'coins',
-        'confetti', 'crown', 'dice-three', 'evergreen-tree', 'exam', 'fast-forward', 'fire', 'floor',
-        'gem', 'gift', 'globe', 'graduation-cap', 'hair-bow', 'hand-peace', 'heart', 'leotard',
-        'lightning', 'magic-wand', 'medal', 'moon-stars', 'music-notes', 'palette', 'paw-print', 'perfect-10',
-        'rainbow', 'sec', 'shooting-star', 'snowflake', 'sparkle', 'star', 'student', 'trophy',
-        'unicorn', 'vault', 'yin-yang'
+        'acc', 'bars', 'beam', 'big-12', 'big-ten', 'books', 'boxing-glove', 'butterfly',
+        'castle', 'cat', 'checklist', 'coins', 'confetti', 'crown', 'detective', 'dice-three',
+        'dog', 'evergreen-tree', 'exam', 'fast-forward', 'ferris-wheel', 'fire', 'floor', 'gem',
+        'gift', 'globe', 'graduation-cap', 'hair-bow', 'hand-peace', 'heart', 'leotard', 'lightning',
+        'magic-wand', 'map-pin', 'medal', 'moon-stars', 'music-notes', 'palette', 'paw-print', 'pennant',
+        'perfect-10', 'rainbow', 'sec', 'shooting-star', 'snowflake', 'sparkle', 'speedy-snail', 'star',
+        'student', 'trophy', 'unicorn', 'vault', 'yin-yang'
     )),
     created_at      timestamptz not null default now(),
     constraint roster_size_bounds check (roster_size between 5 and 50),
@@ -207,12 +208,13 @@ alter table public.leagues add column if not exists trade_mode text not null def
 alter table public.leagues add column if not exists waiver_process_day text default 'wed_2359' check (waiver_process_day in ('sun_2359', 'mon_2359', 'tue_2359', 'wed_2359', 'thu_2359', 'fri_2359', 'sat_2359'));
 alter table public.leagues add column if not exists waiver_priority text default 'reverse_snake' check (waiver_priority in ('reverse_snake', 'reverse_rotating', 'reverse_fixed'));
 alter table public.leagues add column if not exists league_icon text not null default 'star' check (league_icon in (
-        'acc', 'bars', 'beam', 'big-12', 'big-ten', 'books', 'butterfly', 'coins',
-        'confetti', 'crown', 'dice-three', 'evergreen-tree', 'exam', 'fast-forward', 'fire', 'floor',
-        'gem', 'gift', 'globe', 'graduation-cap', 'hair-bow', 'hand-peace', 'heart', 'leotard',
-        'lightning', 'magic-wand', 'medal', 'moon-stars', 'music-notes', 'palette', 'paw-print', 'perfect-10',
-        'rainbow', 'sec', 'shooting-star', 'snowflake', 'sparkle', 'star', 'student', 'trophy',
-        'unicorn', 'vault', 'yin-yang'
+        'acc', 'bars', 'beam', 'big-12', 'big-ten', 'books', 'boxing-glove', 'butterfly',
+        'castle', 'cat', 'checklist', 'coins', 'confetti', 'crown', 'detective', 'dice-three',
+        'dog', 'evergreen-tree', 'exam', 'fast-forward', 'ferris-wheel', 'fire', 'floor', 'gem',
+        'gift', 'globe', 'graduation-cap', 'hair-bow', 'hand-peace', 'heart', 'leotard', 'lightning',
+        'magic-wand', 'map-pin', 'medal', 'moon-stars', 'music-notes', 'palette', 'paw-print', 'pennant',
+        'perfect-10', 'rainbow', 'sec', 'shooting-star', 'snowflake', 'sparkle', 'speedy-snail', 'star',
+        'student', 'trophy', 'unicorn', 'vault', 'yin-yang'
     ));
 
 create index if not exists idx_leagues_join_code on public.leagues(join_code);

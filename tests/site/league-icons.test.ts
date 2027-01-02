@@ -32,6 +32,28 @@ test('a host picks an icon from the full list', async ({ visit, db }) => {
     expect(rows[0].league_icon).toBe('hair-bow');
 });
 
+test('the newest icons can be picked, and save', async ({ visit, db }) => {
+    const host = await addPlayer(db, 'Host');
+    await addLeague(db, host, { league_icon: 'cat' });
+    const page = await visit('/join', host);
+    await page.getByRole('button', { name: 'Start a league' }).click();
+    const wizard = page.getByRole('dialog');
+    await toPage(wizard, 'Name your league');
+    await wizard.getByLabel('League name').fill('Spin Club');
+    await wizard.getByRole('button', { name: /^See all/ }).click();
+    for (const name of ['Cat', 'Dog', 'Speedy snail', 'Castle', 'Boxing glove', 'Detective', 'Map pin', 'Pennant', 'Checklist'])
+        await expect(wizard.getByRole('button', { name, exact: true })).toBeVisible();
+    await wizard.getByRole('button', { name: 'Ferris wheel' }).click();
+    await next(wizard);
+    await wizard.getByLabel('Team name').fill('Host Hawks');
+    await wizard.getByRole('button', { name: 'Navy' }).click();
+    await wizard.getByRole('button', { name: 'Purple' }).click();
+    await next(wizard);
+    await finish(wizard, page, 'Spin Club');
+    const { rows } = await db.query("select league_icon from leagues where name = 'Spin Club' and commissioner_id = $1", [host.id]);
+    expect(rows[0].league_icon).toBe('ferris-wheel');
+});
+
 test('someone joining sees the icon in their colors and can swap them', async ({ visit, db }) => {
     const host = await addPlayer(db, 'Host');
     await addLeague(db, host, { league_icon: 'beam' });
