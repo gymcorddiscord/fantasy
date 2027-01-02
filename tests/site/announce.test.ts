@@ -442,3 +442,84 @@ test('closing the new league shows the draft guide, then the tour', async ({ vis
     await guide.getByRole('button', { name: 'Not now' }).click();
     await expect(page.locator('.tour')).toBeVisible();
 });
+
+test('the host posts from the More menu while the league has room and hasn’t drafted', async ({ visit, db }, info) => {
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { name: 'Menu League', draft_style: 'live', draft_order: 'snake', max_teams: 3, autodraft_start_at: soon() });
+    const guest = await addTeam(db, league, await addPlayer(db, 'Guest'), 'Guest Team');
+    // Closing the card doesn't take the menu's way in.
+    await db.query(`update profiles set seen_tips = array_append(seen_tips, $1) where id = $2`, [`announce-card:${league.id}`, league.host.player.id]);
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    await pretendBot(page, db, league.host.player);
+    await page.reload();
+    const more = (on: Page) => on.getByRole('button', { name: 'More', exact: true });
+    const item = (on: Page, name: string | RegExp) => on.getByRole('menuitem', { name });
+    const shot = async (name: string) => {
+        if (!process.env.SHOTS) return;
+        await page.waitForTimeout(600); // pop-ups fade in
+        await page.screenshot({ path: `${process.env.SHOTS}/${info.project.name}-menu-${name}.png` });
+    };
+
+    await more(page).click();
+    await expect(item(page, 'Post to Gymcord')).toBeVisible();
+    await fitsAcross(page);
+    await shot('1-post');
+    await item(page, 'Post to Gymcord').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('You\'re allowed to post here.')).toBeVisible();
+    await shot('2-form');
+    const see = dialog.getByRole('button', { name: 'See my post' });
+    if (await see.isVisible()) await see.click();
+    await shot('3-preview');
+    await dialog.getByRole('button', { name: /^Post to #fantasy/ }).click();
+    await expect(page.getByRole('heading', { name: /Menu League is in #fantasy/ })).toBeVisible();
+    await shot('4-done');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await popupsClosed(page);
+
+    // It's up: the same place changes it or takes it down.
+    await more(page).click();
+    await expect(item(page, 'Edit Discord post')).toBeVisible();
+    await expect(item(page, 'Post to Gymcord')).toHaveCount(0);
+    await shot('5-edit');
+    await item(page, 'Edit Discord post').click();
+    await expect(page.getByRole('dialog', { name: 'Edit Discord post' })).toBeVisible();
+    await shot('6-change');
+
+    const offers = async (who: { id: string }, at: number, yes: boolean) => {
+        const on = await visit(`/leagues/${at}/info`, who);
+        await more(on).click();
+        await expect(item(on, 'League info')).toBeVisible();
+        if (!yes) await on.waitForTimeout(800);
+        await expect(item(on, 'Post to Gymcord')).toHaveCount(yes ? 1 : 0);
+    };
+    // Taken down: it can go up again. Players who don't host never see it.
+    await db.query(`update league_discord set status = 'closed', post_message_id = null where league_id = $1`, [league.id]);
+    await offers(league.host.player, league.host.id, true);
+    await offers(guest.player, guest.id, false);
+    const last = await addTeam(db, league, await addPlayer(db, 'Last'), 'Last Team');
+    await offers(league.host.player, league.host.id, false);
+    await db.query('delete from league_members where id = $1', [last.id]);
+    await offers(league.host.player, league.host.id, true);
+    // The host starts the draft days early.
+    await db.query(`insert into live_drafts (league_id, phase, started_at) values ($1, 'live', now()) on conflict (league_id) do update set phase = 'live', started_at = now()`, [league.id]);
+    await offers(league.host.player, league.host.id, false);
+    await db.query(`update live_drafts set phase = 'lobby', started_at = null where league_id = $1`, [league.id]);
+    await offers(league.host.player, league.host.id, true);
+    await db.query('update leagues set autodraft_completed_at = now() where id = $1', [league.id]);
+    await offers(league.host.player, league.host.id, false);
+});
+
+test('a league that drafts somewhere else has Post to Gymcord in the menu until its host has a roster', async ({ visit, db }) => {
+    await db.query('update discord_settings set live_on = true, test_on = true');
+    const league = await addLeague(db, await addPlayer(db, 'Host'), { draft_style: 'previously_drafted', max_teams: 4 });
+    const page = await visit(`/leagues/${league.host.id}`, league.host.player);
+    const item = page.getByRole('menuitem', { name: 'Post to Gymcord' });
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(item).toBeVisible();
+    await db.query('insert into roster_gymnasts (league_id, league_member_id, gymnast_id) select $1, $2, id from gymnasts order by id limit 1', [league.id, league.host.id]);
+    await page.reload();
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await expect(page.getByRole('menuitem', { name: 'League info' })).toBeVisible();
+    await page.waitForTimeout(800);
+    await expect(item).toHaveCount(0);
+});

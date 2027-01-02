@@ -106,6 +106,9 @@ const MEMBERS_ONLY_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.349', date: '2027-01-02', changes: [
+        'League hosts can now post their league to Gymcord from the More menu, while it has open spots and hasn\u2019t drafted. If the post is already up, they can edit it there.'
+    ] },
     { version: 'v0.3.348', date: '2027-01-02', changes: [
         'Host-approved trades now says that it includes injury trades, in League settings and when you create a league. League settings also says when teams can start asking for them.',
         'The checkbox that removes inactive teams moved up, next to the other checkboxes.'
