@@ -35,7 +35,7 @@ import { SeeRounds } from '../components/DraftRounds';
 import { themesBy, themeTrades } from '../lib/roundThemes';
 import { groupLabel, leagueGroups, sideLabels } from '../lib/groups';
 import { partnerSwapsOn } from '../lib/partnerSwaps';
-import { noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiverFirst } from '../lib/trades';
+import { hasHostTrades, noTradesLockText, tradeChoice, tradeRequestsOpen, waiverDayLabel, waiverFirst } from '../lib/trades';
 
 const PRIORITY: Record<string, string> = {
     reverse_snake: 'Each team gets one trade per round, and the order flips every round.',
@@ -367,9 +367,9 @@ export function LeagueInfo() {
                         {spinsForTrades(league) && <Rule label="Wheel">{tradeWheelRule(isWaiver)}</Rule>}
                         {sameSchool(league) && <Rule label="Same school">{SAME_SCHOOL_RULE} An open spot goes by the school of whoever left it.</Rule>}
                         {injuryRequests && (
-                            <Rule label={isWaiver && choice !== 'both' ? 'Injuries' : 'Swaps'}>
+                            <Rule label={hasHostTrades(choice) ? 'Swaps' : 'Injuries'}>
                                 You can ask the league host to swap a gymnast for someone from the draft pool
-                                {choice === 'both' ? ' for any reason once Week 1 locks' : league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
+                                {hasHostTrades(choice) ? ' for any reason once Week 1 locks' : league.seasonEndingOnly ? ' if she has a season-ending injury or leaves her school’s roster' : ' for an injury or roster removal'}.
                                 The host approves each one.
                                 {league.draftStyle !== 'previously_drafted' && ' For an injured gymnast, you can ask as soon as the draft is done.'}
                                 {choice === 'both' && ' An approved swap happens right away, before any waiver wire trade for the same gymnast.'}

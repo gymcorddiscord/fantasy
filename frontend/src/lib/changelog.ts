@@ -38,6 +38,12 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.352', date: '2027-01-02', changes: [
+        'Injury trades now have their own checkbox in League settings and when you create a league. Before, you only saw it with the waiver wire on and host-approved trades off. Nothing changes for leagues that are already set up.',
+        'When you turn off host-approved trades but keep the waiver wire, injury trades stay on until you turn them off too.'
+    ], fixes: [
+        'In leagues with host-approved trades and no waiver wire, League info said you could only ask for a swap if a gymnast was injured. You can ask for any reason once Week 1 locks.'
+    ] },
     { version: 'v0.3.351', date: '2027-01-02', changes: [
         'New private league channels on Discord now go in the Fantasy Leagues 4/4 category. Channels that are already there stay where they are.'
     ] },

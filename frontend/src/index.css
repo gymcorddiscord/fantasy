@@ -2517,6 +2517,10 @@ html { overscroll-behavior-y: none; }
 .create-league .preset-btn span { display: block; margin-top: 2px; font-size: 14px; }
 
 .cl-choices { grid-template-columns: 1fr; }
+/* A card that another choice decides: only its box fades, so the reason stays readable. */
+.cl-choices .choice-card:disabled { opacity: 1; }
+.cl-choices .choice-card:disabled .choice-card__badge { opacity: 0.45; }
+.cl-trades > .cl-under { margin-block: -6px -2px; } /* Close to its card. */
 .cl-choices .choice-card { display: grid; grid-template-columns: 24px 1fr; gap: 2px 12px; padding: 12px 40px 12px 14px; }
 .cl-choices .choice-card--selected { padding: 11px 39px 11px 13px; }
 .cl-choices .choice-card__icon { grid-row: 1 / 3; align-self: center; }
@@ -2529,12 +2533,12 @@ html { overscroll-behavior-y: none; }
     .cl-choices .choice-card__icon { grid-row: 1; }
     .cl-choices .choice-card__title { padding-right: 26px; }
     .cl-choices .choice-card__desc { grid-column: 1 / -1; margin-top: 2px; }
-    /* Four cards and hard mode, without scrolling on a small phone. */
-    .wizard-panel:has(> .cl-ways) { gap: 12px; }
-    .cl-ways { gap: 8px; }
-    .cl-ways .choice-card { padding: 8px 14px; }
-    .cl-ways .choice-card--selected { padding: 7px 13px; }
-    .cl-ways .choice-card__desc { margin-top: 0; }
+    /* Four cards, without scrolling on a small phone. */
+    .wizard-panel:has(> :is(.cl-ways, .cl-trades)) { gap: 12px; }
+    :is(.cl-ways, .cl-trades) { gap: 8px; }
+    :is(.cl-ways, .cl-trades) .choice-card { padding: 8px 14px; }
+    :is(.cl-ways, .cl-trades) .choice-card--selected { padding: 7px 13px; }
+    :is(.cl-ways, .cl-trades) .choice-card__desc { margin-top: 0; }
 }
 
 .cl-more { border-top: 1px solid var(--border-subtle); }

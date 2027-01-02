@@ -34,7 +34,8 @@ import {
     SegmentedToggle,
     SwapIcon,
     Text,
-    TextField
+    TextField,
+    InjuryIcon
 } from 'gymcord-design-system';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { Dialog } from '../components/Dialog';
@@ -46,7 +47,7 @@ import { isQuicklySlow, LONGEST_TURN, SLOW_DRAFT_SHORT, slowDraftStart, turnShor
 import { LEAVE_OUT, OWN_THEME, OWN_THEME_SHORT, readyOnly, WHEEL_OPTIONS, WHEEL_SHORT, type Wheel } from '../lib/wheel';
 import { useSeason } from '../lib/SeasonContext';
 import { copyText } from '../lib/clipboard';
-import { hasHostTrades, hasWaivers, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, WAIVER_FIRST_OPTIONS, waiverDayLabel, waiverFirst, waiverStartOptions } from '../lib/trades';
+import { hasHostTrades, hasInjuryTrades, hasWaivers, INJURY_INCLUDED, INJURY_NEEDS_WAIVERS, INJURY_TRADES, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, WAIVER_FIRST_OPTIONS, waiverDayLabel, waiverFirst, waiverStartOptions } from '../lib/trades';
 import { useModals } from '../lib/ModalsContext';
 import { FORMATS, formatName, LeagueFormat, placeChoices, PlacedBy, SIDE_NAME_MAX, sideLabels, sideNameError } from '../lib/groups';
 import { LeagueIconList, LeagueIconRow } from '../components/LeagueIconPicker';
@@ -209,7 +210,7 @@ interface ChoiceCardProps {
 
 function ChoiceCard({ way, selected, multi, icon, title, desc, disabled, onClick }: ChoiceCardProps) {
     return (
-        <button type="button" data-way={way} className={`choice-card${selected ? ' choice-card--selected' : ''}`} role={multi ? 'checkbox' : undefined} aria-checked={multi ? selected : undefined} aria-pressed={multi ? undefined : selected} disabled={disabled} onClick={onClick}>
+        <button type="button" data-way={way} className={`choice-card${selected && !(multi && disabled) ? ' choice-card--selected' : ''}`} role={multi ? 'checkbox' : undefined} aria-checked={multi ? selected : undefined} aria-pressed={multi ? undefined : selected} disabled={disabled} onClick={onClick}>
             {(selected || multi) && (
                 <span className={`choice-card__badge${multi ? ' choice-card__badge--box' : ''}${selected ? '' : ' choice-card__badge--empty'}`}>
                     {selected && <CheckIcon size={12} />}
@@ -452,7 +453,7 @@ export function CreateLeague() {
     // Until the host picks one, waivers take turns the way the draft does.
     const waiverFirstNow = pickedFirst ?? (draftsOnSite && turnOrder === 'rotating' ? 'rotating' : 'snake');
     const waiverOrderNow = waiverFirst(waiverFirstNow).name;
-    const injuryNow = !manualInjuryTrades ? 'no injury swaps' : seasonEndingOnly ? 'swaps for season-ending injuries' : 'injury swaps';
+    const injuryNow = !manualInjuryTrades ? 'No injury trades' : seasonEndingOnly ? 'Injury trades, only for season-ending injuries' : INJURY_TRADES;
 
     const shown: Partial<Record<Page, boolean>> = { own: !draftsOnSite, when: draftsOnSite, wheel: draftStyle === 'live', sides: format !== 'solo', every: oneEach, rounds: byTheme, waivers: isWaiver, players: canPost, post: posting };
     const topics = TOPICS.map((t) => ({ ...t, pages: t.pages.filter((p) => shown[p] !== false) })).filter((t) => t.pages.length > 0);
@@ -923,11 +924,11 @@ export function CreateLeague() {
             label: 'Your draft',
             says: [draftDone ? 'Finished' : sheetAt ? formatWhen(sheetAt) : 'Time not set yet', usesSheet && (sheetLink.trim() ? 'Link to your sheet added' : 'No link to your sheet yet')]
         },
-        { page: 'trades', label: 'Trades', says: [TRADE_CHOICE_LABEL[tradeMode]] },
+        { page: 'trades', label: 'Trades', says: [TRADE_CHOICE_LABEL[tradeMode], tradeMode === 'waiver' && injuryNow] },
         {
             page: 'waivers',
             label: 'Waivers',
-            says: [`${waiverDayLabel(waiverProcessDay).split(',')[0]}s, from Week ${waiverStartWeek}`, `${waiverOrderNow} order${tradeMode === 'waiver' ? `, ${injuryNow}` : ''}`]
+            says: [`${waiverDayLabel(waiverProcessDay).split(',')[0]}s, from Week ${waiverStartWeek}`, `${waiverOrderNow} order`]
         },
         { page: 'name', label: 'Name', says: [leagueName.trim(), themeText.trim() ? `Theme: ${themeText.trim()}` : byTheme ? '' : 'No theme'] },
         { page: 'team', label: 'Your team', says: [hostPlaying ? teamName.trim() : 'You’re not playing'] },
@@ -1374,9 +1375,9 @@ export function CreateLeague() {
 
                         {page === 'trades' && (
                             <>
-                                <Text tone="secondary">Teams swap gymnasts with the draft pool, which is everyone not on a team. Pick one, both, or no trades.</Text>
+                                <Text tone="secondary">Teams swap gymnasts with the draft pool, which is everyone not on a team.</Text>
 
-                                <div className="card-grid cl-choices">
+                                <div className="card-grid cl-choices cl-trades">
                                     <ChoiceCard
                                         multi
                                         selected={isWaiver}
@@ -1390,9 +1391,24 @@ export function CreateLeague() {
                                         selected={hasHostTrades(tradeMode)}
                                         icon={<ChatIcon size={22} />}
                                         title="Host-approved trades"
-                                        desc="Teams ask you for a swap, injuries included, and you decide."
+                                        desc="Teams ask you for a swap, and you decide."
                                         onClick={() => setTradeMode(toggleTrades(tradeMode, 'no_trades'))}
                                     />
+                                    <ChoiceCard
+                                        multi
+                                        selected={hasInjuryTrades(tradeMode, manualInjuryTrades)}
+                                        disabled={tradeMode !== 'waiver'}
+                                        icon={<InjuryIcon size={22} />}
+                                        title={INJURY_TRADES}
+                                        desc={tradeMode === 'none' ? INJURY_NEEDS_WAIVERS : tradeMode === 'waiver' ? 'You approve swaps for injured gymnasts.' : INJURY_INCLUDED}
+                                        onClick={() => setManualInjuryTrades(!manualInjuryTrades)}
+                                    />
+                                    {tradeMode === 'waiver' && manualInjuryTrades && (
+                                        <label className="ls-check cl-under">
+                                            <input type="checkbox" checked={seasonEndingOnly} onChange={(e) => setSeasonEndingOnly(e.target.checked)} />
+                                            Only for season-ending injuries (ACL, Achilles, surgery)
+                                        </label>
+                                    )}
                                     <ChoiceCard
                                         multi
                                         selected={tradeMode === 'none'}
@@ -1457,18 +1473,6 @@ export function CreateLeague() {
                                         </Text>
                                     </div>
                                 </MoreOptions>
-                                {tradeMode === 'waiver' && (
-                                    <label className="ls-check">
-                                        <input type="checkbox" checked={manualInjuryTrades} onChange={(e) => setManualInjuryTrades(e.target.checked)} />
-                                        Let teams ask me for an injury swap outside of waivers
-                                    </label>
-                                )}
-                                {tradeMode === 'waiver' && manualInjuryTrades && (
-                                    <label className="ls-check cl-under">
-                                        <input type="checkbox" checked={seasonEndingOnly} onChange={(e) => setSeasonEndingOnly(e.target.checked)} />
-                                        Only for season-ending injuries (ACL, Achilles, surgery)
-                                    </label>
-                                )}
                             </div>
                         )}
 

@@ -110,10 +110,10 @@ test('every checkbox is level with the first line of its words, and its outline 
     const page = await visit('/join', await addPlayer(db, 'Morgan'));
     const wizard = await open(page);
     let seen = 0;
-    for (const title of ['How will you draft?', 'Who can be drafted?', 'How do waiver wire trades work?', 'Your team', 'Do you have all your players?']) {
+    for (const title of ['How will you draft?', 'Who can be drafted?', 'How do rosters change after the draft?', 'Your team', 'Do you have all your players?']) {
         await toPage(wizard, title);
         if (title.startsWith('Who')) for (const topic of ['Gymnasts', 'Limits']) await wizard.locator('summary', { hasText: topic }).click();
-        if (title.startsWith('How do waiver')) await wizard.getByRole('checkbox', { name: /injury swap/ }).check();
+        if (title.startsWith('How do rosters')) await wizard.getByRole('checkbox', { name: /^Injury trades/ }).click();
         for (const row of await wizard.locator('.ls-check:visible').all()) {
             seen++;
             const { off, room } = await row.evaluate((r) => {
