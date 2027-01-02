@@ -107,7 +107,7 @@ test('the host can turn it off in League settings, and the rules say so', async 
     await expect(box).toBeChecked();
     await d.getByRole('checkbox', { name: 'No trades' }).check();
     await expect(box).toHaveCount(0);
-    await d.getByRole('checkbox', { name: 'Waiver wire' }).check();
+    await d.getByRole('checkbox', { name: 'Waiver wire', exact: true }).check();
     await box.scrollIntoViewIfNeeded();
     await shot(page, 'd-setting', info);
     await box.uncheck();
