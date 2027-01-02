@@ -38,6 +38,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.358', date: '2027-01-02', designFixes: [
+        'The bot\u2019s slow draft messages were missing a period after the draft room link.'
+    ] },
     { version: 'v0.3.356', date: '2027-01-02', changes: [
         'Ten new league icons: a Ferris wheel for wheel leagues, a boxing glove for Duel and Versus and a speedy snail for slow drafts, plus a checklist, pennant, detective, map pin, castle, cat and dog.',
         'The evergreen tree, the moon and stars and the student are gone from the list. No league was using them.',

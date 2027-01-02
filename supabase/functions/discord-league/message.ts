@@ -776,20 +776,20 @@ function turnWords(t: TurnState, draftUrl: string, now: number, most: number): T
         return {
             content: [
                 ...lines(own),
-                `Time's up, so the site made ${madeBySite === 1 ? 'the last pick' : `the last ${madeBySite} picks${t.wheel === 'gymnast' ? '' : ', from your draft lists where it could'}`}. The draft is done! Thanks for drafting, everyone. See all the teams here: ${room}`
+                `Time's up, so the site made ${madeBySite === 1 ? 'the last pick' : `the last ${madeBySite} picks${t.wheel === 'gymnast' ? '' : ', from your draft lists where it could'}`}. The draft is done! Thanks for drafting, everyone. See all the teams here: ${room}.`
             ].join('\n'),
             allowed_mentions: { parse: [] }
         };
     }
     if (t.kind === 'done') {
-        return { content: [...picks, `That's the last pick, so the draft is done! Thanks for drafting, everyone. See all the teams here: ${room}`].join('\n'), allowed_mentions: { parse: [] } };
+        return { content: [...picks, `That's the last pick, so the draft is done! Thanks for drafting, everyone. See all the teams here: ${room}.`].join('\n'), allowed_mentions: { parse: [] } };
     }
     const ends = new Date(t.ends_at!).getTime();
     // Discord shows the time in each reader's own time zone. The date is there only when it isn't today.
     const by = `<t:${Math.floor(ends / 1000)}:${easternDay(ends) === easternDay(now) ? 't' : 'f'}>`;
     // They may have spun already, before the reminder or an undone pick.
     const spunAlready = t.wheel === 'school' && (t.undone || t.kind === 'reminder');
-    const choose = `${t.spin_theme ? (t.own_themes ? 'Spin the wheel' : 'Spin the wheel for the theme') : spunAlready ? 'Take your turn' : t.wheel ? 'Spin the wheel' : 'Choose your gymnast'} here: ${room}`;
+    const choose = `${t.spin_theme ? (t.own_themes ? 'Spin the wheel' : 'Spin the wheel for the theme') : spunAlready ? 'Take your turn' : t.wheel ? 'Spin the wheel' : 'Choose your gymnast'} here: ${room}.`;
     const time = `${t.own_themes ? (t.spin_theme ? '' : `${t.n >= t.total - t.teams ? 'Your last theme is' : 'You spun'} ${plain(t.theme, 40) || 'Anyone'}. `) : t.theme ? `The theme of round ${Math.floor(t.n / t.teams) + 1} is ${plain(t.theme, 40)}. ` : ''}You have until ${by}.`;
     const twice = t.again ? ` You get two ${t.wheel || t.own_themes ? 'turns' : 'picks'} in a row.` : '';
     const last = t.picks[t.picks.length - 1];

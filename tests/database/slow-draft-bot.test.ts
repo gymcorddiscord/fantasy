@@ -132,7 +132,7 @@ describe('the bot in a slow draft', () => {
         const m = messages[0].body;
         expect(m.allowed_mentions).toEqual({ parse: [], users: [up] });
         expect(m.content).toContain(`The slow draft is starting on Gymcord Fantasy! <@${up}>, you're up first.`);
-        expect(m.content).toContain(`Choose your gymnast here: [draft room](<https://site.test/beta/#/league/${league.id}/draft>)`);
+        expect(m.content).toContain(`Choose your gymnast here: [draft room](<https://site.test/beta/#/league/${league.id}/draft>).`);
 
         await pick(0, 10);
         await bot({ action: 'turns' });

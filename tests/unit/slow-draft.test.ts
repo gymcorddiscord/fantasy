@@ -63,7 +63,7 @@ describe('what the bot writes', () => {
     it('says who went, who’s up, where to pick and until when', () => {
         const { content } = say();
         expect(content).toBe(
-            "<@903> picked Ada Archer. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>) You have until <t:1798480800:t>."
+            "<@903> picked Ada Archer. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>). You have until <t:1798480800:t>."
         );
     });
 
@@ -104,7 +104,7 @@ describe('what the bot writes', () => {
 
     it('reminds gently, and says when the same person is up again', () => {
         expect(say({ kind: 'reminder' }).content).toBe(
-            "Gentle nudge <@901>, it's still your turn. Choose your gymnast here: [draft room](<https://site.test/>) The site will pick from your draft list if you don't pick before <t:1798480800:t>"
+            "Gentle nudge <@901>, it's still your turn. Choose your gymnast here: [draft room](<https://site.test/>). The site will pick from your draft list if you don't pick before <t:1798480800:t>"
         );
         expect(say({ up: person(3) }).content).toContain("<@903>, you're up again.");
     });
@@ -112,7 +112,7 @@ describe('what the bot writes', () => {
     it('says two picks in a row together', () => {
         const [first, second] = [turn.picks[0], { ...turn.picks[0], gymnast: 'Bea Bell' }];
         expect(say({ picks: [first, second] }).content).toBe(
-            "<@903> picked Ada Archer and Bea Bell. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>) You have until <t:1798480800:t>."
+            "<@903> picked Ada Archer and Bea Bell. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>). You have until <t:1798480800:t>."
         );
         expect(say({ picks: [first, { ...second, timed_out: true }] }).content).toContain('<@903> picked Ada Archer.\n<@903> ran out of time, so we picked Bea Bell from their draft list.\n<@901>');
         expect(say({ picks: [first, { ...second, by: person(4) }] }).content).toContain('<@903> picked Ada Archer.\n<@904> picked Bea Bell.\n<@901>');
@@ -129,7 +129,7 @@ describe('what the bot writes', () => {
         const gymnast = (...picks: TurnState['picks']) => say({ wheel: 'gymnast', picks }).content;
 
         it('puts the spin and the pick in one message', () => {
-            expect(school(first)).toBe("<@903> spun UCLA and picked Ada Archer. <@901>, you're up next. Spin the wheel here: [draft room](<https://site.test/>) You have until <t:1798480800:t>.");
+            expect(school(first)).toBe("<@903> spun UCLA and picked Ada Archer. <@901>, you're up next. Spin the wheel here: [draft room](<https://site.test/>). You have until <t:1798480800:t>.");
             expect(school(first, second)).toContain('<@903> spun UCLA and picked Ada Archer, then spun LSU and picked Bea Bell. <@901>');
             expect(gymnast(first)).toContain('<@903> spun the wheel and got Ada Archer. <@901>');
             expect(gymnast(first, second)).toContain('<@903> spun the wheel twice and got Ada Archer and Bea Bell. <@901>');
@@ -144,7 +144,7 @@ describe('what the bot writes', () => {
         });
 
         it('reminds people to spin', () => {
-            expect(say({ kind: 'reminder', wheel: 'school' }).content).toContain("Take your turn here: [draft room](<https://site.test/>) The site will finish your turn for you if you don't pick before");
+            expect(say({ kind: 'reminder', wheel: 'school' }).content).toContain("Take your turn here: [draft room](<https://site.test/>). The site will finish your turn for you if you don't pick before");
             expect(say({ kind: 'reminder', wheel: 'gymnast' }).content).toContain("The site will spin for you if you don't spin before");
         });
     });
@@ -182,7 +182,7 @@ describe('what the bot writes', () => {
     it('explains picks nobody made', () => {
         const pick = turn.picks[0];
         expect(say({ picks: [{ ...pick, timed_out: true }] }).content).toBe(
-            "<@903> ran out of time, so we picked Ada Archer from their draft list. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>) You have until <t:1798480800:t>."
+            "<@903> ran out of time, so we picked Ada Archer from their draft list. <@901>, you're up next. Choose your gymnast here: [draft room](<https://site.test/>). You have until <t:1798480800:t>."
         );
         expect(say({ picks: [{ ...pick, timed_out: true, from_list: false }] }).content).toContain('we picked Ada Archer for them.');
         expect(say({ kind: 'reminder', has_list: false }).content).toContain("The site will pick for you if you don't pick before <t:1798480800:t>");

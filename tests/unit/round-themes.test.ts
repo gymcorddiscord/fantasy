@@ -159,7 +159,7 @@ describe('the bot', () => {
         const say = (picks: object[], more = {}) =>
             turnMessage({ kind: 'turn', n: 9, total: 80, teams: 4, rounds: 20, seconds: 3600, ends_at: '2026-12-28T18:00:00Z', started: false, undone: false, channel_id: '1', test: false, up: person(1), again: false, has_list: true, picks, ...more } as unknown as TurnState, 'https://site.test/', Date.parse('2026-12-28T15:00:00Z'));
         const spun_theme = { round: 3, name: 'SEC seniors' };
-        const until = 'here: [draft room](<https://site.test/>) You have until <t:1798480800:t>.';
+        const until = 'here: [draft room](<https://site.test/>). You have until <t:1798480800:t>.';
         expect(say([pick(2, 'Ada Archer', { spun_theme })]).content).toBe(`<@902> spun the theme for round 3: **SEC seniors**.\n<@902> picked Ada Archer.\n<@901>, you're up next. Choose your gymnast ${until}`);
         expect(say([pick(2, 'Ada Archer')]).content).not.toContain('theme');
         expect(say([pick(2, 'Ada Archer', { spun_theme, auto: true })]).content).toContain('The wheel picked the theme for round 3: **SEC seniors**.');
