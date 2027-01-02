@@ -23,6 +23,7 @@ import { useSeason } from '../lib/SeasonContext';
 import { weekRangeShort, weekStatus } from '../lib/season';
 import { useModals } from '../lib/ModalsContext';
 import { DraftWhen } from './DraftWhen';
+import { HostBadge } from './HostBadge';
 import { LeagueBadge } from './LeagueBadge';
 import { AccountMenu, LeagueAccountMenu } from './AccountMenu';
 import { WeekArrows } from './WeekArrows';
@@ -36,7 +37,7 @@ import { knowLeagues } from '../lib/hostNews';
 import { withHostOverride } from '../lib/hostOverride';
 import { isDrafting, isMyTurn, type DraftNow } from '../lib/draftNow';
 import { askDrafts, couldBeOn } from '../lib/draftsOn';
-import { DRAFTED, DRAFTING, EMPTY, groupLeagues, hasSeveralTeams, isPreDraft, justDrafted, MY_TURN, UNDRAFTED } from '../lib/predraft';
+import { DRAFTED, DRAFTING, EMPTY, groupLeagues, hasSeveralTeams, isHostOf, isPreDraft, justDrafted, MY_TURN, UNDRAFTED } from '../lib/predraft';
 import { rememberPage } from '../lib/lastPage';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { lazyPage, PageErrorBoundary } from '../lib/lazyPage';
@@ -202,9 +203,11 @@ export function AppHeader() {
     const inMenu = grouped
         ? [...[...turn, ...live, ...empty, ...undrafted, ...drafted].map((m) => leagueOptions.find((l) => l.id === String(m.id))!), ...leagueOptions.filter((l) => l.id.startsWith('__'))]
         : leagueOptions;
-    // The design system types teamName as a string but renders it as-is, so a node lets "New", the draft's
-    // date and the group's heading sit with the name. Only for its menu: the league sheet and Edit order need the plain name.
-    const menuLeagues = inMenu.map((l) => {
+    const hosted = new Set(myLeagues.filter(isHostOf).map((m) => String(m.id)));
+    // The design system types both names as strings but renders them as-is, so a node lets "New", the draft's
+    // date, the group's heading and the host's shield sit with them. Only for its menu: the league sheet and Edit order need the plain name.
+    const menuLeagues = inMenu.map((option) => {
+        const l = hosted.has(option.id) ? { ...option, leagueName: (<>{option.leagueName}<HostBadge /></>) as unknown as string } : option;
         if (grouped && l.id === '__order__') return { ...l, leagueName: 'Change the order in each group' };
         const heading = headings.get(l.id);
         const isNew = newLeagues.some((n) => n.id === l.id);

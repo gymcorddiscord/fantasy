@@ -466,3 +466,39 @@ test('a draft where it\'s your turn comes first, then the others happening now',
     await openSwitcher(page);
     await expect.poll(async () => (await list()).heads).toEqual(['Draft in progress', 'Draft upcoming']);
 });
+
+test('a shield marks the leagues you host, also when you don\'t play in them', async ({ visit, db, isMobile }) => {
+    const me = await addPlayer(db, 'Me');
+    const other = await addPlayer(db, 'Host');
+    const mine = await addLeague(db, me, { name: 'My Very Long League Name 28' });
+    const joined = await addLeague(db, other, { name: 'Joined League' });
+    await addTeam(db, joined, me, 'Guest Team');
+    const watching = await addLeague(db, me, { name: 'Watching League' });
+    await db.query('update league_members set is_playing = false where id = $1', [watching.host.id]);
+    const page = await visit(`/leagues/${mine.host.id}/leaderboard`, me);
+    await openSwitcher(page);
+    const list = isMobile ? sheet(page) : page.locator('.gds-league-switcher__menu');
+    const row = (league: string) => list.getByRole(isMobile ? 'button' : 'menuitem').filter({ hasText: league });
+    await expect(row('My Very Long League Name 28')).toHaveAccessibleName(/You host this league/);
+    await expect(row('Watching League')).toHaveAccessibleName(/You host this league/);
+    await expect(row('Joined League')).toBeVisible();
+    await expect(row('Joined League')).not.toHaveAccessibleName(/You host this league/);
+    await expect(list.locator('.league-host')).toHaveCount(2);
+    // Right after the league's name, on the same line, also when the name is long.
+    for (const league of ['Watching League', 'My Very Long League Name 28']) {
+        const badge = (await row(league).locator('.league-host').boundingBox())!;
+        const words = await row(league).getByText(league).evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents([...el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!);
+            const { right, top, bottom } = range.getBoundingClientRect();
+            return { right, top, bottom, color: getComputedStyle(el).color };
+        });
+        await expect(row(league).locator('.league-host')).toHaveCSS('color', words.color);
+        expect(badge.x - words.right).toBeGreaterThanOrEqual(3);
+        expect(badge.x - words.right).toBeLessThan(10);
+        expect(Math.abs(badge.y + badge.height / 2 - (words.top + words.bottom) / 2)).toBeLessThan(3);
+    }
+    // Only in the list: the header button stays plain.
+    await expect(page.locator('button.gds-league-switcher .league-host').filter({ visible: true })).toHaveCount(0);
+    await fitsAcross(page);
+});

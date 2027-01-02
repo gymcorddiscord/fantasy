@@ -46,6 +46,12 @@
 .gds-league-switcher__item:has(.league-new) { padding-right: 56px; }
 .gds-league-switcher__item .league-new { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
 
+/* The shield after the name of a league you host, in the name's own gray, on phones and in the computer menu. */
+.league-sheet__line { min-width: 0; display: flex; align-items: center; gap: 5px; }
+.league-host { flex: none; display: inline-flex; color: var(--text-secondary); }
+.gds-league-switcher__item .league-host { margin-left: 5px; vertical-align: -1px; }
+.gds-league-switcher .league-host { display: none; }
+
 /* Waiting to hear which drafts are on (AppHeader). */
 .app-header--menu-waits .gds-league-switcher__menu { opacity: 0; }
 .app-header--menu-waits .gds-league-switcher__menu * { pointer-events: none; }

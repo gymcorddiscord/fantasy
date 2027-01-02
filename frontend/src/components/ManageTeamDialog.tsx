@@ -1,6 +1,6 @@
 import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, CloseIcon, CrownIcon, TextField } from 'gymcord-design-system';
+import { Button, CloseIcon, TextField } from 'gymcord-design-system';
 import { Dialog } from './Dialog';
 import { League } from '../lib/api';
 import { InactiveTeam } from '../lib/inactiveTeams';
@@ -8,6 +8,7 @@ import { handOverLeague, hostToolError, removeTeam, renameTeam } from '../lib/ho
 import { isPreDraft } from '../lib/predraft';
 import { LeagueTeam } from '../lib/standings';
 import { limitName, nameCount } from '../lib/names';
+import { HostShield } from './HostBadge';
 import { LineupIcon } from './LineupIcons';
 
 type Step = 'pick' | 'rename' | 'host' | 'remove';
@@ -173,7 +174,7 @@ export function ManageTeamDialog({
                 <p className="ls-fine">{team.ownerName}’s team{removed && '. It was removed.'}</p>
                 <div>
                     {row(<LineupIcon name="rename" size={20} />, 'Rename team', 'For a name that doesn’t belong in your league', 'rename')}
-                    {!removed && row(<CrownIcon size={20} />, 'Make league host', 'Hand the league over to this player', 'host')}
+                    {!removed && row(<HostShield size={20} />, 'Make league host', 'Hand the league over to this player', 'host')}
                     {!removed && row(<CloseIcon size={20} />, 'Remove team', 'Take this team out of play', 'remove')}
                 </div>
                 {removed && (

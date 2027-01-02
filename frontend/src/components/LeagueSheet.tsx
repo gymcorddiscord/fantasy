@@ -7,9 +7,10 @@ import { leagueNeeds, myPlaces, type LeagueNeed } from '../lib/leagueNeeds';
 import { markTipSeen, tipSeen } from '../lib/seenTips';
 import { ordinal } from '../lib/lineups';
 import { isDrafting, isMyTurn, type DraftNow } from '../lib/draftNow';
-import { DRAFTED, DRAFTING, EMPTY, groupLeagues, isPreDraft, MY_TURN, UNDRAFTED } from '../lib/predraft';
+import { DRAFTED, DRAFTING, EMPTY, groupLeagues, isHostOf, isPreDraft, MY_TURN, UNDRAFTED } from '../lib/predraft';
 import { useSeason } from '../lib/SeasonContext';
 import { DraftWhen } from './DraftWhen';
+import { HostBadge } from './HostBadge';
 import { LineupIcon } from './LineupIcons';
 import { SpotlightTour } from './SpotlightTour';
 
@@ -139,6 +140,7 @@ export function LeagueSheet({
         (listRef.current?.querySelector<HTMLElement>('[aria-current]') ?? listRef.current?.querySelector<HTMLElement>('button'))?.focus();
     };
 
+    const hosted = new Set(memberships.filter(isHostOf).map((m) => String(m.id)));
     const waiting = new Map(memberships.filter((m) => isPreDraft(m.league)).map((m) => [String(m.id), m.league]));
     const split = groupLeagues(memberships, season.now, (m) => isDrafting(m, season.now, draftsAtOpen), (m) => isMyTurn(m, season.now, draftsAtOpen));
     const of = (group: LeagueMembership[]) => leagues.filter((l) => group.some((m) => String(m.id) === l.id));
@@ -181,7 +183,10 @@ export function LeagueSheet({
                             <span className="league-sheet__team">{l.teamName}</span>
                             {newLeagueIds.includes(l.id) && <span className="league-new">New</span>}
                         </span>
-                        <span className="league-sheet__league">{l.leagueName}</span>
+                        <span className="league-sheet__line">
+                            <span className="league-sheet__league">{l.leagueName}</span>
+                            {hosted.has(l.id) && <HostBadge />}
+                        </span>
                     </span>
                     {need && (
                         <span className="league-sheet__place" role="img" aria-label={need.label} data-tip={need.trades ? undefined : 'lineups'}>

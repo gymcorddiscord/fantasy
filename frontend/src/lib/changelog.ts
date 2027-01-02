@@ -38,6 +38,9 @@ const PRACTICE_RELEASE: Release = {
 };
 
 export const RELEASES: Release[] = [
+    { version: 'v0.3.355', date: '2027-01-02', changes: [
+        'In your list of leagues, a shield after the league\u2019s name marks the ones you host.'
+    ] },
     { version: 'v0.3.354', date: '2027-01-02', changes: [
         'League hosts can have the bot post a live draft\u2019s picks in the league\u2019s private Discord channel. It posts after every round, includes anything people spun, and doesn\u2019t ping anyone.',
         'It\u2019s off until the league host turns it on, when creating a league or under Draft in League settings.'
