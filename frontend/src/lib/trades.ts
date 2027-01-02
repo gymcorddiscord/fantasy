@@ -290,7 +290,7 @@ function changeText({ what, from, to, picks, count, added, removed, order }: Lea
         case 'late_roster_adds':
             return `turned ${to ? 'on' : 'off'} filling open roster spots after Week 1 locks`;
         case 'manual_injury_trades':
-            return `turned ${to ? 'on' : 'off'} injury swaps`;
+            return `turned ${to ? 'on' : 'off'} injury trades`;
         case 'any_reason_swaps':
             return `turned ${to ? 'on' : 'off'} host-approved trades beside waivers`;
         case 'partner_swaps':
@@ -393,7 +393,7 @@ export function changeSummary(t: Transaction, hostId: string): { text: string; l
     const leftWaivers = changed.has('trade_mode') && changed.get('trade_mode')!.to !== 'waiver';
     const parts = t.changes
         .filter((c) => !(c.what === 'any_reason_swaps' && leftWaivers))
-        .filter((c) => !(c.what === 'manual_injury_trades' && (leftWaivers || changed.has('any_reason_swaps'))))
+        .filter((c) => !(c.what === 'manual_injury_trades' && (leftWaivers || changed.get('any_reason_swaps')?.to === true)))
         .map(changeText);
     if (parts.length === 1) return { text: `${who} ${parts[0]}.`, list: [] };
     return { text: `${who} made ${parts.length} changes:`, list: parts.map((p) => p[0].toUpperCase() + p.slice(1)) };
@@ -580,6 +580,12 @@ export function toggleTrades(c: TradeChoice, kind: 'waiver' | 'no_trades'): Trad
     return waivers && host ? 'both' : waivers ? 'waiver' : host ? 'no_trades' : 'none';
 }
 
+/** Injury trades always come with host-approved trades. Beside the waiver wire alone, the host decides (`own`). With no trades, there are none. */
+export const hasInjuryTrades = (c: TradeChoice, own: boolean) => hasHostTrades(c) || (c === 'waiver' && own);
+export const INJURY_TRADES = 'Injury trades';
+export const INJURY_INCLUDED = 'Included with host-approved trades.';
+export const INJURY_NEEDS_WAIVERS = 'Turn on the waiver wire to allow these.';
+
 /** When a waiver league opens: the week before its start week locks. */
 export function waiversOpenAt(league: Pick<League, 'waiverStartWeek'>, season: number): Date {
     return lockAt(season, league.waiverStartWeek - 1);
@@ -604,12 +610,18 @@ export function noTradesLockText(draftStyle: League['draftStyle'], placeholders 
     return draftStyle === 'previously_drafted' ? 'Rosters lock when Week 1 locks' : 'Rosters lock after the draft';
 }
 
-/** Tells a host that host-approved trades cover injuries too, and when teams can start asking. See injuryRequestsEarly. */
-export function injuryTradesNote(draftStyle: League['draftStyle'], placeholders: boolean, beforeWeekOne: boolean) {
-    if (!beforeWeekOne) return 'Includes injury trades.';
-    if (placeholders) return 'Includes injury trades. Trades for any other reason open when Week\u00a01 locks.';
-    if (draftStyle === 'previously_drafted') return 'Includes injury trades. They all open when Week\u00a01 locks.';
-    return 'Includes injury trades, which open right after the draft. Trades for any other reason open when Week\u00a01 locks.';
+/** Under the Injury trades box: what they are, or why the box can't be changed, and when teams can start asking. See injuryRequestsEarly. */
+export function injuryTradesNote(c: TradeChoice, league: Pick<League, 'draftStyle' | 'seasonEndingOnly'>, placeholders: boolean, beforeWeekOne: boolean) {
+    if (c === 'none') return INJURY_NEEDS_WAIVERS;
+    const draftedHere = league.draftStyle !== 'previously_drafted';
+    if (hasHostTrades(c)) {
+        if (!beforeWeekOne) return INJURY_INCLUDED;
+        if (placeholders) return `${INJURY_INCLUDED} Other swaps open when Week\u00a01 locks.`;
+        if (!draftedHere) return `${INJURY_INCLUDED} All swaps open when Week\u00a01 locks.`;
+        return `${INJURY_INCLUDED} They open right after the draft, and other swaps open when Week\u00a01 locks.`;
+    }
+    const when = !beforeWeekOne || placeholders ? 'without waiting for waivers' : draftedHere ? 'as soon as the draft is done' : 'once Week\u00a01 locks';
+    return `Teams can ask you to replace ${league.seasonEndingOnly ? 'a gymnast who’s out for the season' : 'an injured gymnast'} ${when}. You approve each one.`;
 }
 
 /** How many of a team's spots are placeholders. Always 0 unless the host turned them on. */

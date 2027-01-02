@@ -460,10 +460,11 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                             <p>
                                 If your league drafted on this site, rosters lock right after the draft. Until Week 1 locks, you can only ask your league host to replace an injured gymnast, if your league has injury trades or host-approved trades. If you drafted somewhere else, you can add and remove gymnasts yourself on the Draft tab until Week 1 locks, unless your league host fills open spots with placeholders.
                             </p>
-                            <p>After Week 1 locks, it depends on your league. A league can use the waiver wire, host-approved trades or both. League info, in your league’s menu, says what yours does.</p>
+                            <p>After Week 1 locks, it depends on your league. A league can use the waiver wire, host-approved trades or both. Some leagues with only the waiver wire allow injury trades too. League info, in your league’s menu, says what yours does.</p>
                             <ul>
                                 <li><strong>Waiver wire:</strong> you list the gymnasts you want from the draft pool, which is everyone your league can draft who’s not on a team.</li>
                                 <li><strong>Host-approved trades:</strong> you ask the league host to swap one of your gymnasts for someone in the draft pool.</li>
+                                <li><strong>Injury trades:</strong> in a waiver league, you ask the league host to replace an injured gymnast without waiting for waivers. Host-approved trades always include these.</li>
                                 <li><strong>No trades:</strong> you keep the same team all season.</li>
                             </ul>
                             <p>In a Duel league with trades, partners can also swap gymnasts with each other, unless the league host turns that off.</p>
@@ -606,7 +607,7 @@ export function faqGroups(season: SeasonState): QuestionGroup[] {
                                 Next, choose {LIVE_DRAFTS ? 'an autodraft, a live draft, a slow draft or a draft in your own Google Sheet' : 'an autodraft or a draft in your own Google Sheet'}. If you already drafted, you can say that too.
                             </p>
                             <p>
-                                After the draft, teams can change through a waiver wire, host-approved trades, both, or not at all. If you use waivers, you pick the day they run, Monday to Thursday Eastern time, and the week they start.
+                                After the draft, teams can change through a waiver wire, host-approved trades, both, or not at all. With only the waiver wire, you can also allow injury trades. If you use waivers, you pick the day they run, Monday to Thursday Eastern time, and the week they start.
                             </p>
                             <p>You can also limit the draft: the types of gymnasts you pick, like freshmen or transfers, the divisions, conferences and schools you pick, one gymnast per school on each team, or a mix of those. If you pick 5th years and transfers, players can draft both. If you add the SEC, players can only draft the ones on SEC teams. If you have your own list of gymnasts, paste their names.</p>
                             <p>The name and theme are filled in from the rules you picked, and you can change both. If you still need players, you can write a pitch that says why people should join. It goes in your Discord post.</p>

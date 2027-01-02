@@ -5,6 +5,21 @@ import { expect, fitsAcross, test } from './fixtures';
 const shot = async (page: Page, name: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${name}.png` })));
 const gear = (page: Page) => page.getByRole('button', { name: 'Trade settings' });
 
+const WAIVERS_ONLY = /^Teams can ask you to replace an injured gymnast/;
+const INCLUDED = /^Included with host-approved trades/;
+
+/** A new league's trade settings, opened from its Trades page. */
+async function openTrades(visit: (path: string, player: any) => Promise<Page>, db: any, settings: object) {
+    const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', ...settings });
+    const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
+    await expect(gear(page)).toBeVisible();
+    await shot(page, '1-gear');
+    await gear(page).click();
+    const box = page.getByRole('dialog', { name: 'League settings' });
+    await expect(box.getByText('House rules')).toBeVisible();
+    return { page, box, league };
+}
+
 test.describe('the gear on the Trades page', () => {
     test.use({ moment: 'preseason' });
 
@@ -58,39 +73,84 @@ test.describe('the gear on the Trades page', () => {
         }
     });
 
-    test('host-approved trades say they include injury trades, and when those open', async ({ visit, db }) => {
-        const note = /^Includes injury trades/;
-        const open = async (settings: object) => {
-            const league = await addLeague(db, await addPlayer(db, 'Hana'), { draft_style: 'live', manual_injury_trades: true, any_reason_swaps: true, ...settings });
-            const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
-            await gear(page).click();
-            const settingsBox = page.getByRole('dialog', { name: 'League settings' });
-            await expect(settingsBox.getByText('House rules')).toBeVisible();
-            return { page, box: settingsBox };
-        };
-        const { page, box } = await open({});
-        await expect(box.getByText(note)).toHaveText('Includes injury trades, which open right after the draft. Trades for any other reason open when Week 1 locks.');
+    test('injury trades have their own box, which host-approved trades include and no trades rules out', async ({ visit, db }) => {
+        const { page, box, league } = await openTrades(visit, db, {});
+        const injury = box.getByRole('checkbox', { name: /^Injury trades/ });
+        const [waivers, host, none] = [/^Waiver wire/, /^Host-approved trades/, /^No trades/].map((name) => box.getByRole('checkbox', { name }));
+        const saved = async () => (await db.query('select trade_mode, manual_injury_trades, any_reason_swaps from leagues where id = $1', [league.id])).rows[0];
+        await expect(injury).not.toBeChecked();
+        await expect(injury).toBeEnabled();
+        await expect(box.getByText(WAIVERS_ONLY)).toHaveText('Teams can ask you to replace an injured gymnast as soon as the draft is done. You approve each one.');
         // Inactive teams sit right under the trade choices, above the waiver settings.
         const y = async (text: string) => (await box.getByText(text, { exact: true }).boundingBox())!.y;
+        expect(await y('Injury trades')).toBeGreaterThan(await y('Host-approved trades'));
+        expect(await y('Injury trades')).toBeLessThan(await y('No trades'));
         expect(await y('Inactive teams')).toBeGreaterThan(await y('No trades'));
         expect(await y('Inactive teams')).toBeLessThan(await y('Waivers run'));
-        await fitsAcross(page);
         if (process.env.SHOTS) await page.waitForTimeout(600);
-        await shot(page, 'injury-note');
-        await box.getByRole('checkbox', { name: /^Host-approved trades/ }).uncheck();
-        await expect(box.getByText(note)).toHaveCount(0);
-        await expect(box.getByText('Let teams ask you for an injury swap outside of waivers.')).toBeVisible();
+        await shot(page, '2-waivers');
 
-        const elsewhere = await open({ draft_style: 'previously_drafted' });
-        await expect(elsewhere.box.getByText(note)).toHaveText('Includes injury trades. They all open when Week 1 locks.');
-        const filled = await open({ draft_style: 'previously_drafted', placeholders: true });
-        await expect(filled.box.getByText(note)).toHaveText('Includes injury trades. Trades for any other reason open when Week 1 locks.');
+        await injury.check();
+        await fitsAcross(page);
+        await shot(page, '3-injury');
+        await host.check();
+        await expect(injury).toBeChecked();
+        await expect(injury).toBeDisabled();
+        await expect(box.getByText(INCLUDED)).toHaveText('Included with host-approved trades. They open right after the draft, and other swaps open when Week 1 locks.');
+        await shot(page, '4-host');
+        await none.check();
+        await expect(injury).not.toBeChecked();
+        await expect(injury).toBeDisabled();
+        await expect(box.getByText('Turn on the waiver wire to allow these.')).toBeVisible();
+        await fitsAcross(page);
+        await shot(page, '5-none');
+        // Back to the waiver wire, and the host's own choice is still there.
+        await waivers.check();
+        await expect(injury).toBeChecked();
+        await box.getByRole('button', { name: 'Save changes' }).click();
+        await expect(box).toHaveCount(0);
+        expect(await saved()).toEqual({ trade_mode: 'waiver', manual_injury_trades: true, any_reason_swaps: false });
+        await expect(page.getByRole('radio', { name: 'Injury trades' }).or(page.getByRole('button', { name: 'Injury trades' })).or(page.getByRole('tab', { name: 'Injury trades' })).first()).toBeVisible();
+        await shot(page, '6-trades');
+    });
+
+    test('turning off host-approved trades leaves injury trades on, and History says what changed', async ({ visit, db }) => {
+        const both = { manual_injury_trades: true, any_reason_swaps: true };
+        const one = await openTrades(visit, db, both);
+        await addTeam(db, one.league, await addPlayer(db, 'Jo')); // History starts once someone else is in the league.
+        await one.box.getByRole('checkbox', { name: /^Host-approved trades/ }).uncheck();
+        const injury = one.box.getByRole('checkbox', { name: /^Injury trades/ });
+        await expect(injury).toBeChecked();
+        await expect(injury).toBeEnabled();
+        await expect(one.box.getByText('Trade requests you haven\'t answered are canceled.')).toHaveCount(0);
+        await injury.uncheck();
+        await expect(one.box.getByText('Trade requests you haven\'t answered are canceled.')).toBeVisible();
+        await one.box.getByRole('button', { name: 'Save changes' }).click();
+        await expect(one.box).toHaveCount(0);
+        expect((await db.query('select trade_mode, manual_injury_trades, any_reason_swaps from leagues where id = $1', [one.league.id])).rows[0]).toEqual({ trade_mode: 'waiver', manual_injury_trades: false, any_reason_swaps: false });
+        await one.page.getByText('History', { exact: true }).first().click();
+        await expect(one.page.getByText('Turned off host-approved trades beside waivers')).toBeVisible();
+        await expect(one.page.getByText('Turned off injury trades')).toBeVisible();
+    });
+
+    test('opening the settings changes nothing by itself', async ({ visit, db }) => {
+        for (const settings of [{}, { manual_injury_trades: true }, { manual_injury_trades: true, any_reason_swaps: true }, { trade_mode: 'no_trades', waiver_process_day: null }, { trade_mode: 'no_trades', manual_injury_trades: true, season_ending_only: true, waiver_process_day: null }, { trade_mode: 'none', waiver_process_day: null }]) {
+            const { box } = await openTrades(visit, db, settings);
+            await expect(box.getByRole('button', { name: 'Save changes' }), JSON.stringify(settings)).toBeDisabled();
+        }
+    });
+
+    test('the line under injury trades says when they open', async ({ visit, db }) => {
+        const elsewhere = await openTrades(visit, db, { draft_style: 'previously_drafted', manual_injury_trades: true, any_reason_swaps: true });
+        await expect(elsewhere.box.getByText(INCLUDED)).toHaveText('Included with host-approved trades. All swaps open when Week 1 locks.');
+        const filled = await openTrades(visit, db, { draft_style: 'previously_drafted', placeholders: true, manual_injury_trades: true, any_reason_swaps: true });
+        await expect(filled.box.getByText(INCLUDED)).toHaveText('Included with host-approved trades. Other swaps open when Week 1 locks.');
+        const ending = await openTrades(visit, db, { manual_injury_trades: true, season_ending_only: true });
+        await expect(ending.box.getByText(/who’s out for the season/)).toHaveText('Teams can ask you to replace a gymnast who’s out for the season as soon as the draft is done. You approve each one.');
     });
 });
 
-test('once Week 1 has locked, every trade is open, so the settings only say injuries are included', async ({ visit, db }) => {
-    const league = await addLeague(db, await addPlayer(db, 'Hana'), { trade_mode: 'no_trades', waiver_process_day: null });
-    const page = await visit(`/leagues/${league.host.id}/trades`, league.host.player);
-    await gear(page).click();
-    await expect(page.getByRole('dialog', { name: 'League settings' }).getByText(/^Includes injury trades/)).toHaveText('Includes injury trades.');
+test('once Week 1 has locked, every trade is open, so the settings don’t say when', async ({ visit, db }) => {
+    const { box } = await openTrades(visit, db, { trade_mode: 'no_trades', waiver_process_day: null });
+    await expect(box.getByText(INCLUDED)).toHaveText('Included with host-approved trades.');
 });

@@ -1,4 +1,4 @@
-import { hasHostTrades, hasWaivers, injuryTradesNote, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, WAIVER_FIRST_OPTIONS, waiverDayLabel, waiverFirst, waiversOpenAt, waiverStartOptions } from '../lib/trades';
+import { hasHostTrades, hasInjuryTrades, hasWaivers, INJURY_TRADES, injuryTradesNote, noTradesLockText, toggleTrades, TRADE_CHOICE_LABEL, TradeChoice, tradeChoice, tradeRequestsOpen, WAIVER_FIRST_OPTIONS, waiverDayLabel, waiverFirst, waiversOpenAt, waiverStartOptions } from '../lib/trades';
 import { useEffect, useMemo, useState } from 'react';
 import { fetchAliasPool } from '../lib/aliases';
 import { perSpin, TRADE_WHEEL_OPTIONS } from '../lib/tradeSpin';
@@ -111,8 +111,9 @@ export function LeagueSettingsDialog({
     const [priority, setPriority] = useState<WaiverPriority>(league.waiverPriority ?? 'reverse_snake');
     const [goesFirst, setGoesFirst] = useState<WaiverFirst>(league.waiverFirst);
     const [lateAdds, setLateAdds] = useState(league.lateRosterAdds);
-    const [injuryTrades, setInjuryTrades] = useState(league.manualInjuryTrades && !league.anyReasonSwaps);
-    const takesRequests = tradeMode === 'no_trades' || tradeMode === 'both' || (tradeMode === 'waiver' && injuryTrades);
+    // Stays as it is now if the host only turns off host-approved trades.
+    const [injuryTrades, setInjuryTrades] = useState(tradeRequestsOpen(league));
+    const takesRequests = hasInjuryTrades(tradeMode, injuryTrades);
     const [partnerSwaps, setPartnerSwapsOn] = useState(league.partnerSwaps);
     const [rules, setRules] = useState(league.otherTradeRules ?? '');
     const [removeInactive, setRemoveInactive] = useState(league.removeInactive);
@@ -244,8 +245,7 @@ export function LeagueSettingsDialog({
         if (usesWaivers && goesFirst !== league.waiverFirst) p.waiver_first = goesFirst;
         if (lateAdds !== league.lateRosterAdds) p.late_roster_adds = lateAdds;
         if (usesWaivers) {
-            const requests = tradeMode === 'both' || injuryTrades;
-            if (requests !== league.manualInjuryTrades) p.manual_injury_trades = requests;
+            if (takesRequests !== league.manualInjuryTrades) p.manual_injury_trades = takesRequests;
             if ((tradeMode === 'both') !== league.anyReasonSwaps) p.any_reason_swaps = tradeMode === 'both';
         } else if (league.anyReasonSwaps) {
             p.any_reason_swaps = false;
@@ -270,7 +270,7 @@ export function LeagueSettingsDialog({
         if (draftTimeChanged) p.autodraft_start_at = draftAt.toISOString();
         if (whenFull && !league.startWhenFull) p.start_when_full = true;
         return p;
-    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, goesFirst, lateAdds, injuryTrades, canSpin, newBy, rules, league, poolLimit, hardMode, aliases, hostPlays, draftTimeChanged, draftAt, whenFull, themesChanged, themed, byTheme, themesSpun, own, oneEach, kinds, canTheme]);
+    }, [name, icon, rosterSize, up, count, tradeMode, usesWaivers, waiverDay, waiverStart, priority, goesFirst, lateAdds, takesRequests, canSpin, newBy, rules, league, poolLimit, hardMode, aliases, hostPlays, draftTimeChanged, draftAt, whenFull, themesChanged, themed, byTheme, themesSpun, own, oneEach, kinds, canTheme]);
 
     const dirty = Object.keys(patch).length > 0 || formatDirty || orderDirty || randomChanged || removeInactive !== league.removeInactive || swapsChanged || placeholders !== league.placeholders || maxTeamsChanged || sheetChanged;
 
@@ -421,16 +421,20 @@ export function LeagueSettingsDialog({
                 {section === 'trades' && (
                     <div className="ls-section">
                         <div className="ls-field" role="group" aria-label="How rosters change">
-                            <span className="ls-label">How rosters change (pick one, both, or no trades)</span>
+                            <span className="ls-label">How rosters change (pick all you want, or no trades)</span>
                             <label className="ls-check">
                                 <input type="checkbox" checked={usesWaivers} onChange={() => setTradeMode(toggleTrades(tradeMode, 'waiver'))} />
                                 {TRADE_CHOICE_LABEL.waiver}
                             </label>
                             <label className="ls-check">
                                 <input type="checkbox" checked={hasHostTrades(tradeMode)} onChange={() => setTradeMode(toggleTrades(tradeMode, 'no_trades'))} />
+                                {TRADE_CHOICE_LABEL.no_trades}
+                            </label>
+                            <label className="ls-check">
+                                <input type="checkbox" checked={takesRequests} disabled={tradeMode !== 'waiver'} onChange={(e) => setInjuryTrades(e.target.checked)} />
                                 <span>
-                                    <span>{TRADE_CHOICE_LABEL.no_trades}</span>
-                                    {hasHostTrades(tradeMode) && <span className="ls-fine">{injuryTradesNote(league.draftStyle, placeholders, season.phase === 'preseason')}</span>}
+                                    <span>{INJURY_TRADES}</span>
+                                    <span className="ls-fine">{injuryTradesNote(tradeMode, league, placeholders, season.phase === 'preseason')}</span>
                                 </span>
                             </label>
                             <label className="ls-check">
@@ -523,10 +527,6 @@ export function LeagueSettingsDialog({
                                     <Dropdown options={WAIVER_PRIORITY_OPTIONS} value={priority} onChange={setPriority} />
                                     <span className="ls-fine">Each time waivers run, every team gets one trade per round. This sets the order of the later rounds.</span>
                                 </label>
-                                {tradeMode === 'waiver' && <label className="ls-check">
-                                    <input type="checkbox" checked={injuryTrades} onChange={(e) => setInjuryTrades(e.target.checked)} />
-                                    Let teams ask you for an injury swap outside of waivers. You approve each one.
-                                </label>}
                             </>
                         ) : tradeMode === 'none' || placeholders || aliases || (canSpin ? newBy !== 'none' : league.draftWheel && !league.roundThemes) ? null : (
                             <label className="ls-check">
